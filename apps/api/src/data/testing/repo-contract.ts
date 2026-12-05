@@ -634,6 +634,71 @@ export function describeRepoContract(
       }
       expect(await units.list()).toEqual([ocean, pixel]);
     });
+
+    test('setActive(false) khi Unit còn nhân viên Active: in-use, không đổi gì', async () => {
+      const h = await make();
+      const ocean = (await h.units.add('Ocean'))!;
+      await h.seedEmployees([{ ...employee, unit: { id: ocean.id, name: 'Ocean' } }]);
+      expect(await h.units.setActive(ocean.id, false)).toBe('in-use');
+      expect(await h.units.list()).toEqual([ocean]);
+    });
+
+    test('setActive(false) khi Unit chỉ còn nhân viên không Active: ngừng dùng; setActive(true): dùng lại', async () => {
+      const h = await make();
+      const ocean = (await h.units.add('Ocean'))!;
+      await h.seedEmployees([{ ...employee, active: false, unit: { id: ocean.id, name: 'Ocean' } }]);
+      expect(await h.units.setActive(ocean.id, false)).toEqual({ ...ocean, active: false });
+      expect(await h.units.list()).toEqual([{ ...ocean, active: false }]);
+      expect(await h.units.setActive(ocean.id, true)).toEqual(ocean);
+      expect(await h.units.list()).toEqual([ocean]);
+    });
+
+    test('setActive id không có: not-found', async () => {
+      const { units } = await make();
+      for (const id of ['999999', 'abc', '', '99999999999']) {
+        expect(await units.setActive(id, false)).toBe('not-found');
+      }
+    });
+
+    test('usedIds: Unit có nhân viên (mọi trạng thái) hoặc bản ghi chấm công', async () => {
+      const h = await make();
+      const [byActive, byInactive, byRecord] = await Promise.all(['A', 'B', 'C'].map(async (n) => (await h.units.add(n))!));
+      await h.units.add('Unused');
+      await h.seedEmployees([
+        { ...employee, unit: { id: byActive!.id, name: 'A' } },
+        { ...employee, personnelId: 'TNM002', email: 'b@tenomad.com', active: false, unit: { id: byInactive!.id, name: 'B' } },
+      ]);
+      const id = recordIdOf(d('2026-12-01'), 'TNM003');
+      await h.attendance.mutate(id, () => record(d('2026-12-01'), 'TNM003', { unit: { id: byRecord!.id, name: 'C' } }));
+      expect((await h.units.usedIds()).sort()).toEqual([byActive!.id, byInactive!.id, byRecord!.id].sort());
+    });
+
+    test('remove Unit chưa từng dùng: removed, không còn trong danh mục', async () => {
+      const { units } = await make();
+      const ocean = (await units.add('Ocean'))!;
+      const pixel = (await units.add('Pixel'))!;
+      expect(await units.remove(ocean.id)).toBe('removed');
+      expect(await units.list()).toEqual([pixel]);
+    });
+
+    test('remove Unit có nhân viên không Active hoặc bản ghi chấm công: in-use, không xóa', async () => {
+      const h = await make();
+      const ocean = (await h.units.add('Ocean'))!;
+      const pixel = (await h.units.add('Pixel'))!;
+      await h.seedEmployees([{ ...employee, active: false, unit: { id: ocean.id, name: 'Ocean' } }]);
+      const id = recordIdOf(d('2026-12-01'), 'TNM009');
+      await h.attendance.mutate(id, () => record(d('2026-12-01'), 'TNM009', { unit: { id: pixel.id, name: 'Pixel' } }));
+      expect(await h.units.remove(ocean.id)).toBe('in-use');
+      expect(await h.units.remove(pixel.id)).toBe('in-use');
+      expect(await h.units.list()).toEqual([ocean, pixel]);
+    });
+
+    test('remove id không có: not-found', async () => {
+      const { units } = await make();
+      for (const id of ['999999', 'abc', '', '99999999999']) {
+        expect(await units.remove(id)).toBe('not-found');
+      }
+    });
   });
 
   group('exports', `${label}: export store`, () => {

@@ -44,7 +44,7 @@ import {
 } from './messages.js';
 import { toActionDto, toDto } from './serialize.js';
 import { punchOpensAt, todayPage } from './today.js';
-import { addUnit, renameUnit, unitList, type UnitWrite } from './units.js';
+import { addUnit, removeUnit, renameUnit, setUnitActive, unitList, type UnitWrite } from './units.js';
 
 const UNAUTHENTICATED = 'Not signed in.';
 const BAD_ORIGIN = 'Invalid request.';
@@ -85,7 +85,7 @@ async function readJsonObject(req: HonoRequest): Promise<Record<string, unknown>
 
 /**
  * Tầng JSON `/api/*`, cùng phiên `hr_session` với site. Khác site: không phiên → 401 JSON
- * (không redirect), POST/PUT sai `Origin` → 403 JSON. Đăng nhập vẫn qua `/auth/*` của site.
+ * (không redirect), POST/PUT/DELETE sai `Origin` → 403 JSON. Đăng nhập vẫn qua `/auth/*` của site.
  */
 export function createApi(deps: SiteDeps): Hono<ApiEnv> {
   const { site } = deps.config;
@@ -93,7 +93,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
   const app = new Hono<ApiEnv>();
 
   app.use('/api/*', async (c, next) => {
-    if ((c.req.method === 'POST' || c.req.method === 'PUT') && c.req.header('Origin') !== origin) {
+    if (['POST', 'PUT', 'DELETE'].includes(c.req.method) && c.req.header('Origin') !== origin) {
       return c.json({ error: BAD_ORIGIN } satisfies ApiError, 403);
     }
     const upn = await readSessionAndRenew(c, site, deps.clock);
@@ -291,7 +291,15 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
   app.put('/api/units/:id', async (c) => {
     const body = await readJsonObject(c.req);
     if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
-    return unitReply(c, await renameUnit(deps, c.req.param('id'), body));
+    // Body có `active`: ngừng dùng hoặc dùng lại; không có: đổi tên.
+    const id = c.req.param('id');
+    return unitReply(c, 'active' in body ? await setUnitActive(deps, id, body.active) : await renameUnit(deps, id, body));
+  });
+
+  app.delete('/api/units/:id', async (c) => {
+    const id = c.req.param('id');
+    const result = await removeUnit(deps, id);
+    return result.kind === 'removed' ? c.json({ id }) : unitReply(c, result);
   });
 
   app.use('/api/admin/*', async (c, next) => {

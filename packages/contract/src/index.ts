@@ -354,6 +354,8 @@ export interface UnitDto {
   id: string;
   name: string;
   active: boolean;
+  /** Đã có nhân viên (mọi trạng thái) hoặc bản ghi chấm công: không xóa được, chỉ ngừng dùng. */
+  used: boolean;
 }
 
 /** Một lựa chọn trong form chấm hộ của Admin (`GET /api/admin/employees`). */

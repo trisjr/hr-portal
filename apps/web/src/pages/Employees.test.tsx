@@ -8,7 +8,7 @@ afterEach(() => vi.unstubAllGlobals());
 const adminMe: MeDto = { upn: 'a@x.vn', isOwner: false, employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null } };
 const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, employee: null };
 
-const unit = (id: string, name: string, active = true): UnitDto => ({ id, name, active });
+const unit = (id: string, name: string, active = true): UnitDto => ({ id, name, active, used: true });
 const UNITS = [unit('u1', 'Ocean'), unit('u2', 'Pixel'), unit('u3', 'Old', false)];
 
 const person = (personnelId: string, patch: Partial<EmployeeDto> = {}): EmployeeDto => ({
@@ -161,6 +161,21 @@ test('dropdown Unit chỉ liệt kê Unit đang dùng, kèm No Unit', async () =
   fireEvent.keyDown(trigger, { key: 'ArrowDown' });
   const options = (await screen.findAllByRole('option')).map((o) => o.textContent);
   expect(options).toEqual(['No Unit', 'Ocean', 'Pixel']);
+});
+
+test('sửa người thuộc Unit ngừng dùng: dropdown vẫn có Unit đó, kể cả sau khi chọn Unit khác', async () => {
+  setup([person('P1', { active: false, unit: { id: 'u3', name: 'Old' } })]);
+  renderRoute('/admin/nhan-vien');
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Người P1' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Edit employee' });
+  const trigger = within(dialog).getByLabelText('Unit');
+  await waitFor(() => expect(trigger).toHaveTextContent('Old'));
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+  fireEvent.click(await screen.findByRole('option', { name: 'Ocean' }));
+  await waitFor(() => expect(trigger).toHaveTextContent('Ocean'));
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+  const options = (await screen.findAllByRole('option')).map((o) => o.textContent);
+  expect(options).toEqual(['No Unit', 'Ocean', 'Pixel', 'Old (inactive)']);
 });
 
 test('sửa nhân viên: gửi PUT không kèm mã, đóng dialog và tải lại danh sách', async () => {

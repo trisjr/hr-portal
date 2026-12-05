@@ -4,6 +4,7 @@ import { integerIdOf } from './codec.js';
 import type { Database } from './db.js';
 
 const UNIQUE_VIOLATION = '23505';
+const FOREIGN_KEY_VIOLATION = '23503';
 
 interface Row {
   id: number;
@@ -44,5 +45,40 @@ export class PgUnitRepo implements UnitRepo {
       if ((e as { code?: unknown }).code === UNIQUE_VIOLATION) return 'duplicate' as const;
       throw e;
     });
+  }
+
+  async setActive(id: string, active: boolean): Promise<CatalogUnit | 'not-found' | 'in-use'> {
+    const key = integerIdOf(id);
+    if (key === null) return 'not-found';
+    // Một câu lệnh: kiểm tra nhân viên Active và ngừng dùng cùng lúc, không có khe cho lượt ghi khác chen vào.
+    const { rows } = await this.db.query<Row>(
+      `UPDATE units SET active = $2 WHERE id = $1
+         AND ($2::boolean OR NOT EXISTS (SELECT 1 FROM employees WHERE unit_id = $1 AND active))
+       RETURNING id, name, active`,
+      [key, active],
+    );
+    if (rows[0]) return toUnit(rows[0]);
+    const found = await this.db.query('SELECT 1 FROM units WHERE id = $1', [key]);
+    return found.rows.length === 0 ? 'not-found' : 'in-use';
+  }
+
+  async usedIds(): Promise<string[]> {
+    const { rows } = await this.db.query<{ unit_id: number }>(
+      'SELECT unit_id FROM employees WHERE unit_id IS NOT NULL UNION SELECT unit_id FROM attendance_records WHERE unit_id IS NOT NULL',
+    );
+    return rows.map((r) => String(r.unit_id));
+  }
+
+  async remove(id: string): Promise<'removed' | 'not-found' | 'in-use'> {
+    const key = integerIdOf(id);
+    if (key === null) return 'not-found';
+    // Khóa ngoại `unit_id` của nhân viên và chấm công chặn xóa Unit đã dùng.
+    return this.db
+      .query('DELETE FROM units WHERE id = $1 RETURNING id', [key])
+      .then(({ rows }) => (rows.length > 0 ? ('removed' as const) : ('not-found' as const)))
+      .catch((e: unknown) => {
+        if ((e as { code?: unknown }).code === FOREIGN_KEY_VIOLATION) return 'in-use' as const;
+        throw e;
+      });
   }
 }

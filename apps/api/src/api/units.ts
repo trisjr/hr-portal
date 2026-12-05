@@ -5,11 +5,19 @@ import type { SiteDeps } from '../site/deps.js';
 const MAX_UNIT_NAME = 100;
 const NAME_REQUIRED = 'Enter a Unit name.';
 const NAME_TOO_LONG = `Unit name must be at most ${MAX_UNIT_NAME} characters.`;
+const ACTIVE_REQUIRED = 'Active must be true or false.';
 const duplicate = (name: string) => `Unit "${name}" already exists.`;
+const hasActiveEmployees = (name: string) => `Unit "${name}" still has active employees. Move or deactivate them first.`;
+const usedUnit = (name: string) => `Unit "${name}" has been used and cannot be deleted. Deactivate it instead.`;
 
 export type UnitWrite = { kind: 'ok'; value: UnitDto } | { kind: 'invalid'; error: string } | { kind: 'not-found' };
 
-const toDto = (u: CatalogUnit): UnitDto => ({ id: u.id, name: u.name, active: u.active });
+const toDto = (u: CatalogUnit, used: Set<string>): UnitDto => ({ id: u.id, name: u.name, active: u.active, used: used.has(u.id) });
+
+/** DTO của một Unit vừa ghi, kèm `used` đọc lại từ repo. */
+async function dtoOf(deps: Pick<SiteDeps, 'units'>, u: CatalogUnit): Promise<UnitDto> {
+  return toDto(u, new Set(await deps.units.usedIds()));
+}
 
 /** Tên đã cắt khoảng trắng, hoặc câu lỗi. */
 function nameOf(value: unknown): { name: string } | { error: string } {
@@ -21,7 +29,8 @@ function nameOf(value: unknown): { name: string } | { error: string } {
 
 /** Danh mục Unit (ADR 0004) theo tên, kể cả Unit ngừng dùng. */
 export async function unitList(deps: Pick<SiteDeps, 'units'>): Promise<UnitDto[]> {
-  return (await deps.units.list()).map(toDto);
+  const [units, used] = await Promise.all([deps.units.list(), deps.units.usedIds()]);
+  return units.map((u) => toDto(u, new Set(used)));
 }
 
 /** Thêm Unit đang dùng. Tên cắt khoảng trắng, không trống, không trùng Unit đã có (không phân biệt hoa thường). */
@@ -29,7 +38,7 @@ export async function addUnit(deps: Pick<SiteDeps, 'units'>, body: Record<string
   const parsed = nameOf(body.name);
   if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
   const created = await deps.units.add(parsed.name);
-  return created === null ? { kind: 'invalid', error: duplicate(parsed.name) } : { kind: 'ok', value: toDto(created) };
+  return created === null ? { kind: 'invalid', error: duplicate(parsed.name) } : { kind: 'ok', value: await dtoOf(deps, created) };
 }
 
 /** Đổi tên Unit, cùng luật tên như khi thêm; tên trùng Unit khác thì từ chối (không gộp). Ghi chú `UnitHistory` giữ nguyên. */
@@ -45,5 +54,28 @@ export async function renameUnit(
   if (result === 'duplicate') return { kind: 'invalid', error: duplicate(parsed.name) };
   // Cache nhân viên giữ tên Unit cũ; nạp lại để danh sách, báo cáo, bảng công thấy tên mới ngay.
   await deps.refreshCache();
-  return { kind: 'ok', value: toDto(result) };
+  return { kind: 'ok', value: await dtoOf(deps, result) };
+}
+
+/** Ngừng dùng (`active: false`) hoặc dùng lại (`active: true`). Ngừng dùng bị từ chối khi Unit còn nhân viên Active. */
+export async function setUnitActive(deps: Pick<SiteDeps, 'units'>, id: string, active: unknown): Promise<UnitWrite> {
+  if (typeof active !== 'boolean') return { kind: 'invalid', error: ACTIVE_REQUIRED };
+  const result = await deps.units.setActive(id, active);
+  if (result === 'not-found') return { kind: 'not-found' };
+  if (result === 'in-use') return { kind: 'invalid', error: hasActiveEmployees(await nameOfUnit(deps, id)) };
+  return { kind: 'ok', value: await dtoOf(deps, result) };
+}
+
+/** Xóa Unit chưa từng dùng; Unit đã có nhân viên hoặc bản ghi chấm công thì từ chối (ADR 0004). */
+export async function removeUnit(deps: Pick<SiteDeps, 'units'>, id: string): Promise<UnitWrite | { kind: 'removed' }> {
+  const name = await nameOfUnit(deps, id);
+  const result = await deps.units.remove(id);
+  if (result === 'not-found') return { kind: 'not-found' };
+  if (result === 'in-use') return { kind: 'invalid', error: usedUnit(name) };
+  return { kind: 'removed' };
+}
+
+/** Tên Unit `id` cho câu báo lỗi; Unit vừa bị xóa ở lượt khác thì trả chính id. */
+async function nameOfUnit(deps: Pick<SiteDeps, 'units'>, id: string): Promise<string> {
+  return (await deps.units.list()).find((u) => u.id === id)?.name ?? id;
 }
