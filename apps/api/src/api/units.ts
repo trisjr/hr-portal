@@ -6,6 +6,7 @@ const MAX_UNIT_NAME = 100;
 const NAME_REQUIRED = 'Enter a Unit name.';
 const NAME_TOO_LONG = `Unit name must be at most ${MAX_UNIT_NAME} characters.`;
 const ACTIVE_REQUIRED = 'Active must be true or false.';
+const ONE_CHANGE = 'Send either a new name or active, not both.';
 const duplicate = (name: string) => `Unit "${name}" already exists.`;
 const hasActiveEmployees = (name: string) => `Unit "${name}" still has active employees. Move or deactivate them first.`;
 const usedUnit = (name: string) => `Unit "${name}" has been used and cannot be deleted. Deactivate it instead.`;
@@ -30,7 +31,8 @@ function nameOf(value: unknown): { name: string } | { error: string } {
 /** Danh mục Unit (ADR 0004) theo tên, kể cả Unit ngừng dùng. */
 export async function unitList(deps: Pick<SiteDeps, 'units'>): Promise<UnitDto[]> {
   const [units, used] = await Promise.all([deps.units.list(), deps.units.usedIds()]);
-  return units.map((u) => toDto(u, new Set(used)));
+  const usedSet = new Set(used);
+  return units.map((u) => toDto(u, usedSet));
 }
 
 /** Thêm Unit đang dùng. Tên cắt khoảng trắng, không trống, không trùng Unit đã có (không phân biệt hoa thường). */
@@ -57,8 +59,13 @@ export async function renameUnit(
   return { kind: 'ok', value: await dtoOf(deps, result) };
 }
 
-/** Ngừng dùng (`active: false`) hoặc dùng lại (`active: true`). Ngừng dùng bị từ chối khi Unit còn nhân viên Active. */
-export async function setUnitActive(deps: Pick<SiteDeps, 'units'>, id: string, active: unknown): Promise<UnitWrite> {
+/**
+ * Ngừng dùng (`active: false`) hoặc dùng lại (`active: true`). Ngừng dùng bị từ chối khi Unit còn nhân viên Active.
+ * Body chỉ đổi một thứ: có cả `name` thì từ chối, không lặng lẽ bỏ tên.
+ */
+export async function setUnitActive(deps: Pick<SiteDeps, 'units'>, id: string, body: Record<string, unknown>): Promise<UnitWrite> {
+  if ('name' in body) return { kind: 'invalid', error: ONE_CHANGE };
+  const { active } = body;
   if (typeof active !== 'boolean') return { kind: 'invalid', error: ACTIVE_REQUIRED };
   const result = await deps.units.setActive(id, active);
   if (result === 'not-found') return { kind: 'not-found' };
@@ -68,10 +75,9 @@ export async function setUnitActive(deps: Pick<SiteDeps, 'units'>, id: string, a
 
 /** Xóa Unit chưa từng dùng; Unit đã có nhân viên hoặc bản ghi chấm công thì từ chối (ADR 0004). */
 export async function removeUnit(deps: Pick<SiteDeps, 'units'>, id: string): Promise<UnitWrite | { kind: 'removed' }> {
-  const name = await nameOfUnit(deps, id);
   const result = await deps.units.remove(id);
   if (result === 'not-found') return { kind: 'not-found' };
-  if (result === 'in-use') return { kind: 'invalid', error: usedUnit(name) };
+  if (result === 'in-use') return { kind: 'invalid', error: usedUnit(await nameOfUnit(deps, id)) };
   return { kind: 'removed' };
 }
 

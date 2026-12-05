@@ -200,7 +200,7 @@ function UnitsContent() {
               u.name,
               u.active ? <Badge variant="success">Active</Badge> : <Badge variant="outline">Inactive</Badge>,
               <div className="flex justify-end gap-1">
-                <Button variant="ghost" size="icon" aria-label={`Rename ${u.name}`} onClick={() => setRenaming(u)}>
+                <Button variant="ghost" size="icon" aria-label={`Rename ${u.name}`} disabled={busy} onClick={() => setRenaming(u)}>
                   <PencilIcon aria-hidden="true" />
                 </Button>
                 <Button variant="outline" size="sm" disabled={busy} onClick={() => toggle(u)}>

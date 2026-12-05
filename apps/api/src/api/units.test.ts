@@ -213,6 +213,15 @@ describe('ngừng dùng và dùng lại: PUT /api/units/:id với { active }', (
     const { setActive } = await setup();
     expect((await setActive('999999', false)).status).toBe(404);
   });
+
+  test('body có cả name và active: 400, không đổi gì', async () => {
+    const { h, rename, unitId, retireAll } = await setup();
+    await retireAll('Pixel');
+    const res = await rename(await unitId('Pixel'), { name: 'Điểm', active: false });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Send either a new name or active, not both.' } satisfies ApiError);
+    expect((await h.repos.units.list()).find((u) => u.name === 'Pixel')!.active).toBe(true);
+  });
 });
 
 describe('DELETE /api/units/:id', () => {

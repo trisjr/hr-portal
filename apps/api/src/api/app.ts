@@ -293,7 +293,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
     // Body có `active`: ngừng dùng hoặc dùng lại; không có: đổi tên.
     const id = c.req.param('id');
-    return unitReply(c, 'active' in body ? await setUnitActive(deps, id, body.active) : await renameUnit(deps, id, body));
+    return unitReply(c, 'active' in body ? await setUnitActive(deps, id, body) : await renameUnit(deps, id, body));
   });
 
   app.delete('/api/units/:id', async (c) => {

@@ -50,7 +50,8 @@ export class PgUnitRepo implements UnitRepo {
   async setActive(id: string, active: boolean): Promise<CatalogUnit | 'not-found' | 'in-use'> {
     const key = integerIdOf(id);
     if (key === null) return 'not-found';
-    // Một câu lệnh: kiểm tra nhân viên Active và ngừng dùng cùng lúc, không có khe cho lượt ghi khác chen vào.
+    // Một câu lệnh: kiểm tra nhân viên Active và ngừng dùng cùng lúc. Phía lưu nhân viên kiểm tra `active` của Unit
+    // trong code trước khi ghi, nên một lượt lưu chạy song song vẫn có thể lọt (chấp nhận được với vài Admin).
     const { rows } = await this.db.query<Row>(
       `UPDATE units SET active = $2 WHERE id = $1
          AND ($2::boolean OR NOT EXISTS (SELECT 1 FROM employees WHERE unit_id = $1 AND active))
