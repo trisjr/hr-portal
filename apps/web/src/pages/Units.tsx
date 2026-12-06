@@ -52,47 +52,68 @@ function HeadCell({ unit }: { unit: UnitDto }) {
 
 type UnitTarget = { kind: 'add' } | { kind: 'rename'; unit: UnitDto };
 
+/** Lỗi 400 về Folder ClickUp (ADR 0005); các lỗi khác (tên rỗng, trùng) thuộc ô tên. */
+const isFolderError = (message: string) => /^(The ClickUp|ClickUp|Could not check ClickUp) /.test(message);
+
 /**
  * Dialog thêm Unit hoặc đổi tên một Unit. Lỗi 400 của server (tên rỗng hoặc trùng) hiện dưới ô tên và ô nhận focus;
- * đã gõ tên thì bấm ra ngoài hay Esc không đóng (DESIGN.md "Dialog").
+ * đã gõ tên thì bấm ra ngoài hay Esc không đóng (DESIGN.md "Dialog"). Server bật bản lưu ClickUp (`clickUpArchive`)
+ * thì có thêm ô Folder ClickUp, để trống là Unit không có Folder; lỗi Folder hiện dưới ô đó.
  */
-function UnitDialog({ target, onClose, onSaved }: { target: UnitTarget | null; onClose: () => void; onSaved: () => void }) {
+function UnitDialog({
+  target,
+  clickUpArchive,
+  onClose,
+  onSaved,
+}: {
+  target: UnitTarget | null;
+  clickUpArchive: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   // Giữ target vừa mở để nội dung không đổi trong lúc dialog chạy hiệu ứng đóng.
   const [shown, setShown] = useState(target);
-  const [initial, setInitial] = useState('');
+  const [initial, setInitial] = useState({ name: '', folder: '' });
   const [name, setName] = useState('');
-  const [serverError, setServerError] = useState<string | null>(null);
+  const [folder, setFolder] = useState('');
+  const [serverError, setServerError] = useState<{ folder: boolean; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const folderRef = useRef<HTMLInputElement>(null);
   if (target !== null && target !== shown) {
-    const start = target.kind === 'rename' ? target.unit.name : '';
+    const start = target.kind === 'rename' ? { name: target.unit.name, folder: target.unit.clickUpFolderId ?? '' } : { name: '', folder: '' };
     setShown(target);
     setInitial(start);
-    setName(start);
+    setName(start.name);
+    setFolder(start.folder);
     setServerError(null);
   }
   const renaming = shown?.kind === 'rename' ? shown.unit : null;
-  const dirty = name !== initial;
+  const dirty = name !== initial.name || folder !== initial.folder;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (busy || shown === null) return;
     setServerError(null);
     setBusy(true);
+    // Server chưa bật bản lưu ClickUp thì không gửi Folder.
+    const body = clickUpArchive ? { name, clickUpFolderId: folder } : { name };
     const request =
       renaming === null
-        ? api.post<UnitDto>(API, { name })
-        : api.put<UnitDto>(`${API}/${encodeURIComponent(renaming.id)}`, { name });
+        ? api.post<UnitDto>(API, body)
+        : api.put<UnitDto>(`${API}/${encodeURIComponent(renaming.id)}`, body);
     request
       .then(
         (saved) => {
-          toast.success(renaming === null ? `Added ${saved.name}.` : `Renamed to ${saved.name}.`);
+          toast.success(renaming === null ? `Added ${saved.name}.` : `Saved ${saved.name}.`);
           onSaved();
           onClose();
         },
         (err: unknown) => {
-          setServerError(messageOf(err));
-          inputRef.current?.focus();
+          const message = messageOf(err);
+          const onFolder = clickUpArchive && isFolderError(message);
+          setServerError({ folder: onFolder, message });
+          (onFolder ? folderRef : inputRef).current?.focus();
         },
       )
       .finally(() => setBusy(false));
@@ -118,7 +139,7 @@ function UnitDialog({ target, onClose, onSaved }: { target: UnitTarget | null; o
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-          <FormField label="Unit name" required error={serverError}>
+          <FormField label="Unit name" required error={serverError?.folder === false ? serverError.message : null}>
             <Input
               ref={inputRef}
               value={name}
@@ -129,6 +150,24 @@ function UnitDialog({ target, onClose, onSaved }: { target: UnitTarget | null; o
               }}
             />
           </FormField>
+          {clickUpArchive && (
+            <FormField
+              label="ClickUp Folder id"
+              hint="Where this Unit's logwork archive goes. The last number in the Folder URL (…/v/o/f/<id>). Leave empty for none."
+              error={serverError?.folder === true ? serverError.message : null}
+            >
+              <Input
+                ref={folderRef}
+                value={folder}
+                inputMode="numeric"
+                placeholder="E.g. 901813005462"
+                onChange={(e) => {
+                  setFolder(e.target.value);
+                  setServerError(null);
+                }}
+              />
+            </FormField>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
@@ -212,6 +251,7 @@ function UnitActions({ unit: u, busy, onRename, onDelete }: { unit: UnitDto; bus
 }
 
 function UnitsContent() {
+  const clickUpArchive = useMe().clickUpArchive === true;
   const { state, retry, refresh } = useApi<UnitDto[]>(API);
   const [dialog, setDialog] = useState<UnitTarget | null>(null);
   const [deleting, setDeleting] = useState<UnitDto | null>(null);
@@ -259,7 +299,7 @@ function UnitsContent() {
         ) : (
           <DataTable
             caption="Unit list"
-            columns={['Name', 'Head', 'Active members', 'Status', '']}
+            columns={clickUpArchive ? ['Name', 'Head', 'Active members', 'ClickUp Folder', 'Status', ''] : ['Name', 'Head', 'Active members', 'Status', '']}
             rowHeader
             stack
             rows={state.data.map((u) => [
@@ -267,12 +307,15 @@ function UnitsContent() {
               <span className="font-sans text-sm font-medium tracking-normal whitespace-normal normal-case">{u.name}</span>,
               <HeadCell unit={u} />,
               String(u.activeMembers),
+              ...(clickUpArchive
+                ? [u.clickUpFolderId ?? <span className="text-muted-foreground">Not set</span>]
+                : []),
               <UnitStatus unit={u} busy={busy} onToggle={() => toggle(u)} />,
               <UnitActions unit={u} busy={busy} onRename={() => setDialog({ kind: 'rename', unit: u })} onDelete={() => setDeleting(u)} />,
             ])}
           />
         ))}
-      <UnitDialog target={dialog} onClose={() => setDialog(null)} onSaved={refresh} />
+      <UnitDialog target={dialog} clickUpArchive={clickUpArchive} onClose={() => setDialog(null)} onSaved={refresh} />
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
