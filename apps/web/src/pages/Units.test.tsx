@@ -91,7 +91,14 @@ test('danh sách rỗng hiện hướng dẫn', async () => {
   expect(await screen.findByText('No Units yet')).toBeInTheDocument();
 });
 
-test('thêm Unit: gửi tên, xóa ô nhập, danh sách tải lại', async () => {
+/** Mở dialog thêm Unit từ nút ở đầu trang. */
+const openAddDialog = async () => {
+  await table();
+  fireEvent.click(screen.getByRole('button', { name: 'Add Unit' }));
+  return screen.findByRole('dialog', { name: 'Add Unit' });
+};
+
+test('thêm Unit: nút đầu trang mở dialog, gửi tên, dialog đóng, danh sách tải lại', async () => {
   const s = setup([unit('1', 'Ocean')], adminMe, {
     [`POST ${API}`]: () => {
       s.set([...s.current(), unit('2', 'Pixel')]);
@@ -99,22 +106,30 @@ test('thêm Unit: gửi tên, xóa ô nhập, danh sách tải lại', async () 
     },
   });
   renderRoute(PATH);
-  const input = await screen.findByLabelText('Unit name');
+  const dialog = await openAddDialog();
+  const input = within(dialog).getByLabelText('Unit name');
+  expect(input).toHaveValue('');
   fireEvent.change(input, { target: { value: 'Pixel' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Add Unit' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Add Unit' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(await within(await table()).findByText('Pixel')).toBeInTheDocument();
   expect(bodyOf(callsTo(s.mock, `POST ${API}`)[0]!)).toEqual({ name: 'Pixel' });
-  await waitFor(() => expect(input).toHaveValue(''));
 });
 
-test('thêm Unit lỗi: hiện lỗi server ngay trên form', async () => {
+test('thêm Unit lỗi: lỗi server hiện dưới ô tên, ô nhận focus, dialog không đóng', async () => {
   setup([unit('1', 'Ocean')], adminMe, {
     [`POST ${API}`]: () => json({ error: 'Unit "ocean" already exists.' }, 400),
   });
   renderRoute(PATH);
-  fireEvent.change(await screen.findByLabelText('Unit name'), { target: { value: 'ocean' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Add Unit' }));
-  expect(await screen.findByText('Unit "ocean" already exists.')).toBeInTheDocument();
+  const dialog = await openAddDialog();
+  const input = within(dialog).getByLabelText('Unit name');
+  fireEvent.change(input, { target: { value: 'ocean' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Add Unit' }));
+  expect(await within(dialog).findByText('Unit "ocean" already exists.')).toBeInTheDocument();
+  expect(input).toHaveAttribute('aria-invalid', 'true');
+  expect(input).toHaveAccessibleDescription('Unit "ocean" already exists.');
+  expect(input).toHaveFocus();
+  expect(screen.getByRole('dialog', { name: 'Add Unit' })).toBeInTheDocument();
 });
 
 const rowOf = async (name: string) => within(await table()).getByRole('row', { name: new RegExp(`^${name}\\b`) });
@@ -129,7 +144,7 @@ test('đổi tên Unit: dialog điền sẵn tên cũ, gửi PUT, danh sách t�
   renderRoute(PATH);
   fireEvent.click(within(await rowOf('Ocean')).getByRole('button', { name: 'Rename Ocean' }));
   const dialog = await screen.findByRole('dialog', { name: 'Rename Unit' });
-  const input = within(dialog).getByLabelText('Name');
+  const input = within(dialog).getByLabelText('Unit name');
   expect(input).toHaveValue('Ocean');
   fireEvent.change(input, { target: { value: 'Biển' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
@@ -145,13 +160,13 @@ test('đổi tên trùng Unit khác: hiện lỗi server trong dialog, không đ
   renderRoute(PATH);
   fireEvent.click(within(await rowOf('Pixel')).getByRole('button', { name: 'Rename Pixel' }));
   const dialog = await screen.findByRole('dialog', { name: 'Rename Unit' });
-  fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'ocean' } });
+  fireEvent.change(within(dialog).getByLabelText('Unit name'), { target: { value: 'ocean' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
   expect(await within(dialog).findByText('Unit "ocean" already exists.')).toBeInTheDocument();
   expect(screen.getByRole('dialog', { name: 'Rename Unit' })).toBeInTheDocument();
 });
 
-test('ngừng dùng và dùng lại gửi PUT active, danh sách tải lại', async () => {
+test('công tắc Active: tắt là ngừng dùng, bật là dùng lại, gửi PUT active, danh sách tải lại', async () => {
   const s = setup([unit('1', 'Ocean'), unit('2', 'Old', false)], adminMe, {
     [`PUT ${API}/1`]: () => {
       s.set([unit('1', 'Ocean', false), unit('2', 'Old', false)]);
@@ -160,13 +175,28 @@ test('ngừng dùng và dùng lại gửi PUT active, danh sách tải lại', a
     [`PUT ${API}/2`]: () => json(unit('2', 'Old')),
   });
   renderRoute(PATH);
-  fireEvent.click(within(await rowOf('Ocean')).getByRole('button', { name: 'Deactivate Ocean' }));
+  const ocean = within(await rowOf('Ocean')).getByRole('switch', { name: 'Active: Ocean' });
+  expect(ocean).toBeChecked();
+  fireEvent.click(ocean);
   await waitFor(() => expect(callsTo(s.mock, `PUT ${API}/1`)).toHaveLength(1));
   expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ active: false });
   expect(await within(await rowOf('Ocean')).findByText('Inactive')).toBeInTheDocument();
-  fireEvent.click(within(await rowOf('Old')).getByRole('button', { name: 'Reactivate Old' }));
+  const old = within(await rowOf('Old')).getByRole('switch', { name: 'Active: Old' });
+  expect(old).not.toBeChecked();
+  fireEvent.click(old);
   await waitFor(() => expect(callsTo(s.mock, `PUT ${API}/2`)).toHaveLength(1));
   expect(bodyOf(callsTo(s.mock, `PUT ${API}/2`)[0]!)).toEqual({ active: true });
+});
+
+test('Unit còn nhân viên Active: công tắc khóa kèm lý do, không gửi PUT; Unit ngừng dùng vẫn bật lại được', async () => {
+  const s = setup([unit('1', 'Ocean', true, true, ['Phạm Head Ocean'], 8), unit('2', 'Old', false)]);
+  renderRoute(PATH);
+  const ocean = within(await rowOf('Ocean')).getByRole('switch', { name: 'Active: Ocean' });
+  expect(ocean).toBeDisabled();
+  expect(ocean).toHaveAccessibleDescription('Has 8 active members. Move or deactivate them first.');
+  fireEvent.click(ocean);
+  expect(callsTo(s.mock, `PUT ${API}/1`)).toHaveLength(0);
+  expect(within(await rowOf('Old')).getByRole('switch', { name: 'Active: Old' })).toBeEnabled();
 });
 
 test('nút Delete chỉ có ở Unit chưa từng dùng', async () => {
