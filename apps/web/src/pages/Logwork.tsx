@@ -438,6 +438,8 @@ function ClickUpSyncPanel() {
     );
   };
   const blocked = data.blockedReason !== null;
+  // Bị chặn (không có Unit hay Folder) chỉ cấm bật; người đang bật vẫn tắt được.
+  const locked = blocked && !data.enabled;
 
   return (
     <section aria-labelledby={headingId} className="mb-6 rounded-md border bg-card">
@@ -458,7 +460,7 @@ function ClickUpSyncPanel() {
         <Switch
           className="mt-0.5"
           checked={data.enabled}
-          disabled={blocked}
+          disabled={locked}
           aria-label="Sync to ClickUp"
           aria-describedby={blocked ? reasonId : undefined}
           onCheckedChange={toggle}

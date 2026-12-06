@@ -350,6 +350,20 @@ describe('Sync ClickUp', () => {
     expect(toggle).toHaveAccessibleDescription('Your Unit has no ClickUp Folder yet. Ask an Admin to set one.');
   });
 
+  test('đang bật mà Unit mất Folder: vẫn tắt được', async () => {
+    const reason = 'Your Unit has no ClickUp Folder yet. Ask an Admin to set one.';
+    const mock = setupSync(week({ enabled: true, blockedReason: reason }), {
+      'PUT /api/clickup-sync': () => json(week({ blockedReason: reason })),
+    });
+    renderRoute(`/logwork/${MONTH}`);
+    const toggle = await screen.findByRole('switch', { name: 'Sync to ClickUp' });
+    expect(toggle).toBeEnabled();
+    expect(within(panel()).getByText(reason)).toBeInTheDocument();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Sync to ClickUp' })).toBeDisabled());
+    expect(bodyOf(callsTo(mock, 'PUT /api/clickup-sync')[0]!)).toEqual({ enabled: false });
+  });
+
   test('server từ chối bật: báo lỗi, công tắc giữ trạng thái cũ', async () => {
     setupSync(week(), { 'PUT /api/clickup-sync': () => json({ error: 'Your Unit has no ClickUp Folder yet.' }, 400) });
     renderRoute(`/logwork/${MONTH}`);
