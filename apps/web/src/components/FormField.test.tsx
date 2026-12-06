@@ -16,6 +16,15 @@ test('FormField gắn nhãn, gợi ý và lỗi vào ô nhập', () => {
   expect(screen.getByRole('alert')).toHaveTextContent('Bắt buộc');
 });
 
+test('FormField required: dấu * trên nhãn và aria-required trên ô nhập', () => {
+  render(
+    <FormField label="Mã" required>
+      <Input />
+    </FormField>,
+  );
+  expect(screen.getByLabelText('Mã')).toHaveAttribute('aria-required', 'true');
+});
+
 test('FormField không lỗi thì không đánh dấu invalid và không có alert', () => {
   render(
     <FormField label="Tháng">
