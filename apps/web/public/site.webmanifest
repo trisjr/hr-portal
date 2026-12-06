@@ -1,0 +1,24 @@
+{
+  "name": "HR Portal",
+  "short_name": "HR Portal",
+  "description": "Tenomad attendance, logwork and timesheets",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a1c2e",
+  "theme_color": "#0a1c2e",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
