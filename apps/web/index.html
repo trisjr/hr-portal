@@ -18,6 +18,10 @@
         if (saved === 'light' || saved === 'dark') {
           var meta = document.querySelector('meta[name="color-scheme"]');
           if (meta) meta.setAttribute('content', saved);
+          var themes = document.querySelectorAll('meta[name="theme-color"][data-scheme]');
+          for (var i = 0; i < themes.length; i++) {
+            themes[i].setAttribute('media', themes[i].getAttribute('data-scheme') === saved ? 'all' : 'not all');
+          }
         }
       } catch (e) {}
     </script>
