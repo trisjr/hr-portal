@@ -103,6 +103,9 @@ export function createHarness(options: HarnessOptions) {
     botState: dataRepos.botState,
     config,
     refreshCache: () => cache.refresh(),
+    clickUp: options.clickUpArchive === false ? null : clickUp,
+    units: repos.units,
+    clickUpArchives: repos.clickUpArchives,
   };
 
   const harness = {

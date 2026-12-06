@@ -107,7 +107,15 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     data.botState,
   );
 
-  const jobs = createJobs({ ...viewDeps, cards, exporter, refreshCache: () => cache.refresh() });
+  const jobs = createJobs({
+    ...viewDeps,
+    cards,
+    exporter,
+    refreshCache: () => cache.refresh(),
+    clickUp: ports.clickUp ?? null,
+    units: repos.units,
+    clickUpArchives: repos.clickUpArchives,
+  });
   const deps: BotDeps = { ...viewDeps, cards, exporter, rescanLeaves: jobs.rescanLeaves };
   const reports = createReportBuilder({ rules, shifts });
   const siteDeps: SiteDeps = {
