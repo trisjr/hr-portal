@@ -15,6 +15,11 @@ export interface CatalogUnit extends Unit {
   clickUpFolderId: string | null;
 }
 
+/** Unit `id` trong danh mục `units`; không có thì `undefined`. */
+export async function findUnit(units: { list(): Promise<CatalogUnit[]> }, id: string): Promise<CatalogUnit | undefined> {
+  return (await units.list()).find((u) => u.id === id);
+}
+
 /** Cùng một Unit (theo id); `null` chỉ bằng `null`. */
 export const sameUnit = (a: Unit | null, b: Unit | null): boolean =>
   a === null || b === null ? a === b : a.id === b.id;

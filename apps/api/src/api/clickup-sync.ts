@@ -1,7 +1,8 @@
 import type { ClickUpSyncWeekDto } from '@hr-portal/contract';
 import { syncWeek } from '../clickup/archive-sync.js';
-import { isoWeekLabel } from '../shared/model/clickup-archive.js';
+import { archiveTaskLinks, isoWeekLabel } from '../shared/model/clickup-archive.js';
 import type { Employee } from '../shared/model/employee.js';
+import { findUnit } from '../shared/model/unit.js';
 import type { ClickUpPort } from '../shared/ports/clickup.js';
 import { addDays, isoWeekOf, localDateOf, mondayOfIsoWeek, type IsoWeek } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
@@ -22,7 +23,7 @@ export const currentIsoWeek = (deps: Pick<SiteDeps, 'clock'>): IsoWeek => isoWee
 /** Vì sao `employee` không bật được Sync ClickUp; `null` khi bật được. */
 async function blockedReason(deps: ClickUpSiteDeps, employee: Employee): Promise<string | null> {
   if (employee.unit === null) return CLICKUP_NO_UNIT;
-  const unit = (await deps.units.list()).find((u) => u.id === employee.unit!.id);
+  const unit = await findUnit(deps.units, employee.unit.id);
   return unit?.clickUpFolderId == null ? CLICKUP_NO_FOLDER : null;
 }
 
@@ -41,9 +42,7 @@ export async function clickUpWeek(deps: ClickUpSiteDeps, employee: Employee, wee
     blockedReason: blocked,
     canSync: employee.clickUpSyncEnabled && (entries.length > 0 || archives.length > 0),
     lastSync: status && { at: status.at.toISOString(), outcome: status.outcome, error: status.error },
-    tasks: archives
-      .map((a) => ({ category: a.category, url: a.url }))
-      .sort((a, b) => (a.category < b.category ? -1 : a.category > b.category ? 1 : 0)),
+    tasks: archiveTaskLinks(archives),
   };
 }
 

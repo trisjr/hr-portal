@@ -1,6 +1,6 @@
 import type { UnitDto } from '@hr-portal/contract';
 import type { Employee } from '../shared/model/employee.js';
-import { sameUnit, unitNeedsHead, type CatalogUnit } from '../shared/model/unit.js';
+import { findUnit, sameUnit, unitNeedsHead, type CatalogUnit } from '../shared/model/unit.js';
 import type { SiteDeps } from '../site/deps.js';
 
 const MAX_UNIT_NAME = 100;
@@ -122,7 +122,7 @@ export async function renameUnit(
 ): Promise<UnitWrite> {
   const parsed = nameOf(body.name);
   if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
-  const current = (await deps.units.list()).find((u) => u.id === id);
+  const current = await findUnit(deps.units, id);
   if (current === undefined) return { kind: 'not-found' };
   const folder = await folderChange(deps, body, current.clickUpFolderId);
   if (folder.kind === 'invalid') return folder;

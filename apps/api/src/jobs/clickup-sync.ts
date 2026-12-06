@@ -2,6 +2,7 @@
 import { syncWeek } from '../clickup/archive-sync.js';
 import { isoWeekLabel } from '../shared/model/clickup-archive.js';
 import type { Employee } from '../shared/model/employee.js';
+import { findUnit } from '../shared/model/unit.js';
 import { isoWeekOf } from '../shared/time.js';
 import { clip, sendAdminAlert, type SendRun } from './send.js';
 import type { JobContext } from './types.js';
@@ -49,7 +50,7 @@ async function alertTokenRejected(
   week: string,
   error: string,
 ): Promise<void> {
-  const unit = person.unit === null ? undefined : (await ctx.units.list()).find((u) => u.id === person.unit!.id);
+  const unit = person.unit === null ? undefined : await findUnit(ctx.units, person.unit.id);
   ctx.logger.error('Sync ClickUp cuối ngày dừng: ClickUp từ chối token', { personnelId: person.personnelId, week });
   await sendAdminAlert(
     ctx,

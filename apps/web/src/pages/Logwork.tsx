@@ -13,7 +13,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import { EntryRow, entryKey, LineForm } from '@/components/view-cards/LogworkEditor';
 import type { Act } from '@/components/view-cards/shared';
-import { formatDate, formatDateTime, formatLongDate, todayVn } from '@/lib/format';
+import { formatDate, formatDateTime, formatLongDate, isoWeekOf, todayVn } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
@@ -391,14 +391,6 @@ function MonthToolbar({ month, person }: { month: string; person: string | null 
 }
 
 const ABOUT = 'Your working days and the work you logged on each.';
-
-/** Tuần ISO `YYYY-Www` có Thứ 2 `monday`: năm và số tuần lấy theo Thứ 5 của tuần. */
-function isoWeekOf(monday: string): string {
-  const thursday = new Date(Date.parse(`${monday}T00:00:00Z`) + 3 * 86_400_000);
-  const year = thursday.getUTCFullYear();
-  const week = Math.floor((thursday.getTime() - Date.UTC(year, 0, 1)) / (7 * 86_400_000)) + 1;
-  return `${year}-W${String(week).padStart(2, '0')}`;
-}
 
 /**
  * Các tuần ISO của bảng tháng (Thứ 2 có thể thuộc tháng trước), bỏ tuần chưa tới; tháng chưa có tuần nào đã bắt đầu thì

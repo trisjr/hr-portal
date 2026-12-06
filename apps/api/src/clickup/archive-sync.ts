@@ -1,11 +1,12 @@
 // Sync ClickUp (ADR 0005): ghi logwork một tuần của một người thành các bản lưu ClickUp, mỗi hạng mục một task.
 // Mọi lối vào (bật Sync ClickUp, sync tay, job cuối ngày, Admin) đều đi qua `syncWeek`.
 import type { BotDeps } from '../bot/deps.js';
-import { leaveFor } from '../jobs/recipients.js';
+import { isFullDayLeave } from '../jobs/recipients.js';
 import { KeyedQueue } from '../shared/keyed-queue.js';
-import { isoWeekLabel, type ClickUpArchive, type ClickUpSyncOutcome } from '../shared/model/clickup-archive.js';
+import { archiveTaskLinks, isoWeekLabel, type ClickUpArchive, type ClickUpSyncOutcome } from '../shared/model/clickup-archive.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { LogworkEntry } from '../shared/model/logwork.js';
+import { findUnit } from '../shared/model/unit.js';
 import type { ClickUpList, ClickUpPort, ClickUpResult } from '../shared/ports/clickup.js';
 import type { ClickUpArchiveRepo, UnitRepo } from '../shared/ports/repos.js';
 import { addDays, mondayOfIsoWeek, type IsoWeek, type LocalDate } from '../shared/time.js';
@@ -63,7 +64,7 @@ async function runSync(
   trigger: ClickUpSyncTrigger,
 ): Promise<ClickUpSyncResult> {
   const { personnelId } = person;
-  const unit = person.unit === null ? undefined : (await deps.units.list()).find((u) => u.id === person.unit!.id);
+  const unit = person.unit === null ? undefined : await findUnit(deps.units, person.unit.id);
   const folderId = unit?.clickUpFolderId ?? null;
   const result: WriteResult =
     folderId === null
@@ -74,10 +75,7 @@ async function runSync(
   if (result.outcome === 'failed') deps.logger.error('Sync ClickUp lỗi', meta);
   else deps.logger.info('Đã sync ClickUp', meta);
   const archives = await deps.clickUpArchives.listWeek(personnelId, week);
-  const tasks = archives
-    .map((a) => ({ category: a.category, url: a.url }))
-    .sort((a, b) => (a.category < b.category ? -1 : a.category > b.category ? 1 : 0));
-  return { ...result, tasks };
+  return { ...result, tasks: archiveTaskLinks(archives) };
 }
 
 async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoWeek, folderId: string): Promise<WriteResult> {
@@ -97,10 +95,9 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
   for (let date = monday; date <= sunday; date = addDays(date, 1)) {
     const scheduled =
       date >= deps.config.goLiveDate && date >= person.startDate && (person.endDate === null || date <= person.endDate);
-    const fullDayLeave =
-      leaveFor(leaves, requests, personnelId, date, 'Sáng') !== undefined &&
-      leaveFor(leaves, requests, personnelId, date, 'Chiều') !== undefined;
-    if (scheduled && deps.rules.isWorkingDay(date, holidayDates) && !fullDayLeave) days.push(date);
+    if (scheduled && deps.rules.isWorkingDay(date, holidayDates) && !isFullDayLeave(leaves, requests, personnelId, date)) {
+      days.push(date);
+    }
   }
 
   // Chỉ đọc List của Folder khi cần tạo task, và đọc một lần cho cả lượt sync.

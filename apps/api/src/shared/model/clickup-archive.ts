@@ -14,6 +14,12 @@ export interface ClickUpArchive {
   url: string;
 }
 
+/** Link các task của các bản lưu, theo tên hạng mục. */
+export const archiveTaskLinks = (archives: ClickUpArchive[]): { category: string; url: string }[] =>
+  archives
+    .map((a) => ({ category: a.category, url: a.url }))
+    .sort((a, b) => (a.category < b.category ? -1 : a.category > b.category ? 1 : 0));
+
 /** `noFolder`: người đó không có Unit hoặc Unit chưa có Folder ClickUp, không ghi gì. */
 export type ClickUpSyncOutcome = 'synced' | 'failed' | 'noFolder';
 

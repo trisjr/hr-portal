@@ -1,6 +1,7 @@
 import type { AdminClickUpSyncDto } from '@hr-portal/contract';
 import { syncWeek } from '../clickup/archive-sync.js';
 import { isoWeekLabel, parseIsoWeek } from '../shared/model/clickup-archive.js';
+import { findUnit } from '../shared/model/unit.js';
 import type { ClickUpSiteDeps } from './clickup-sync.js';
 
 export const CLICKUP_NOBODY_ON = 'Nobody in this Unit has Sync ClickUp on, so nothing was synced.';
@@ -17,7 +18,7 @@ export async function adminClickUpSync(
   body: Record<string, unknown>,
 ): Promise<{ kind: 'ok'; value: AdminClickUpSyncDto } | { kind: 'invalid'; error: string }> {
   const { unitId, personnelId } = body;
-  const unit = (await deps.units.list()).find((u) => u.id === unitId);
+  const unit = typeof unitId === 'string' ? await findUnit(deps.units, unitId) : undefined;
   if (unit === undefined) return { kind: 'invalid', error: NO_UNIT };
   const week = typeof body.week === 'string' ? parseIsoWeek(body.week) : null;
   if (week === null) return { kind: 'invalid', error: BAD_WEEK };

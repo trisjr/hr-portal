@@ -25,7 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
-import { todayVn } from '@/lib/format';
+import { isoWeekOf, todayVn } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
@@ -186,15 +186,6 @@ function UnitDialog({
       </DialogContent>
     </Dialog>
   );
-}
-
-/** Tuần ISO `YYYY-Www` chứa ngày `date` (`YYYY-MM-DD`): tuần của Thứ 5 cùng tuần. */
-function isoWeekOf(date: string): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
-  const year = d.getUTCFullYear();
-  const week = Math.ceil(((d.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7);
-  return `${year}-W${String(week).padStart(2, '0')}`;
 }
 
 /** Radix Select không nhận value rỗng, nên "mọi người" dùng giá trị này và không gửi `personnelId`. */
