@@ -17,8 +17,12 @@ Role trưởng một Unit. Không duyệt đơn; nhận cảnh báo và báo cá
 _Avoid_: leader, trưởng nhóm
 
 **Unit**:
-Một đơn vị của công ty (ví dụ Mountain, Ocean, Pixel, Moon Nomad), nằm trong danh mục Unit do Admin và owner quản lý. Head bắt buộc thuộc 1 Unit trong danh mục; Member, Admin và CEO có thể không thuộc Unit nào; Admin và CEO thuộc một Unit chỉ để xếp nhóm, không có thêm quyền gì. Member không thuộc Unit nào chỉ do Admin và CEO theo dõi, không Head nào nhận cảnh báo hay báo cáo về người đó. Head của Unit là người có role Head thuộc Unit đó, không phải thuộc tính của Unit. Đổi tên Unit là sửa tên của cùng Unit đó, áp dụng cả cho các ngày đã qua.
+Một đơn vị của công ty (ví dụ Mountain, Ocean, Pixel, Moon Nomad), nằm trong danh mục Unit do Admin và owner quản lý. Head bắt buộc thuộc 1 Unit trong danh mục; Member, Admin và CEO có thể không thuộc Unit nào; Admin và CEO thuộc một Unit chỉ để xếp nhóm, không có thêm quyền gì. Member không thuộc Unit nào chỉ do Admin và CEO theo dõi, không Head nào nhận cảnh báo hay báo cáo về người đó. Head của Unit là người có role Head thuộc Unit đó, không phải thuộc tính của Unit. Đổi tên Unit là sửa tên của cùng Unit đó, áp dụng cả cho các ngày đã qua. Unit có thể có một nơi lưu ClickUp (một Folder trên ClickUp) chứa các bản lưu ClickUp của người thuộc Unit; không có thì người thuộc Unit không bật được Sync ClickUp.
 _Avoid_: team, phòng ban
+
+**Tên ngắn** (`ShortName`):
+Tên gọi ngắn, không bắt buộc, của một nhân viên (ví dụ TrisJr), không trùng giữa các nhân viên. Dùng thay họ tên ở những chỗ cần tên gọn; không có thì dùng họ tên.
+_Avoid_: nickname, mã nhân viên
 
 **Unit ngừng dùng** (`inactive Unit`):
 Unit không còn nhân viên đang hoạt động nào và đã được Admin hoặc owner ngừng dùng. Không gán được cho nhân viên nữa nhưng vẫn hiện trong báo cáo các ngày cũ; có thể dùng lại.
@@ -111,3 +115,11 @@ _Avoid_: hoạt động ClickUp, task report, báo cáo ngày
 **Ngày thiếu logwork** (`MissingLogwork`):
 Ngày làm việc mà người phải logwork vẫn chưa có dòng logwork nào lúc cuối ngày. Admin Accept hoặc Reject trong Nhóm Admin; chỉ Reject mới là vi phạm. Người đó thêm dòng trước khi Admin quyết thì việc xong là "đã có logwork" (`Has logwork`), không cần quyết; xóa hết dòng thì việc mở lại.
 _Avoid_: giải trình (không còn đơn giải trình), thiếu task
+
+**Bản lưu ClickUp** (`ClickUpArchive`):
+Task ClickUp chứa logwork một tuần của một người cho một hạng mục, nằm trong nơi lưu ClickUp của Unit. Chỉ để lưu trữ: nội dung luôn chép lại từ logwork trên HR Portal, sửa trên ClickUp sẽ bị ghi đè; xóa hết dòng thì bản lưu còn lại với nội dung rỗng. Mỗi người tự bật cho mình, mặc định tắt.
+_Avoid_: task report, báo cáo tuần, nguồn logwork
+
+**Sync ClickUp** (`ClickUpSync`):
+Lượt ghi các bản lưu ClickUp của một người cho một tuần từ logwork trên HR Portal, một chiều. Tự động cuối mỗi ngày cho tuần hiện tại; tuần đã qua chỉ sync khi có người chủ động kích hoạt.
+_Avoid_: đồng bộ hai chiều, đọc ClickUp
