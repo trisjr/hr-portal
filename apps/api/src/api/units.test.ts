@@ -1,4 +1,4 @@
-import type { ApiError, EmployeeDto, UnitDto } from '@hr-portal/contract';
+import type { ApiError, EmployeeDto, EmployeeUpdateDto, UnitDto } from '@hr-portal/contract';
 import ExcelJS from 'exceljs';
 import { describe, expect, test } from 'vitest';
 import { OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
@@ -95,7 +95,56 @@ test('GET trả mọi Unit theo tên; `used` cho biết Unit đã từng dùng',
     ['Ocean', true, true],
     ['Pixel', true, true],
   ]);
-  expect(Object.keys(units[0]!).sort()).toEqual(['active', 'id', 'name', 'used']);
+  expect(Object.keys(units[0]!).sort()).toEqual(['active', 'activeMembers', 'heads', 'id', 'name', 'used']);
+});
+
+describe('Head và số nhân viên Active của từng Unit', () => {
+  const summary = async (s: Awaited<ReturnType<typeof setup>>) =>
+    ((await (await s.list()).json()) as UnitDto[]).map((u) => [u.name, u.heads, u.activeMembers]);
+
+  test('đếm mọi nhân viên Active của Unit; Head là người role Head của Unit đó', async () => {
+    const s = await setup();
+    await s.add({ name: 'Moon' });
+    expect(await summary(s)).toEqual([
+      ['Moon', [], 0],
+      ['Ocean', ['Phạm Head Ocean'], 2],
+      ['Pixel', ['Đỗ Head Pixel 2', 'Võ Head Pixel 1'], 3],
+    ]);
+  });
+
+  test('nhân viên không Active không được đếm và không hiện là Head', async () => {
+    const s = await setup();
+    const head = (await s.h.repos.employees.list()).find((e) => e.personnelId === 'TNM010')!;
+    s.h.repos.employees.update(head.id, { active: false });
+    await s.h.cache.refresh();
+    expect((await summary(s)).find(([name]) => name === 'Ocean')).toEqual(['Ocean', [], 1]);
+  });
+
+  test('chuyển nhân viên sang Unit khác ở trang Nhân viên: số đếm đổi ngay', async () => {
+    const s = await setup();
+    const moon = (await (await s.add({ name: 'Moon' })).json()) as UnitDto;
+    const res = await s.app.request('/api/employees/TNM001', {
+      method: 'PUT',
+      headers: { Cookie: await s.cookie(ADMIN), Origin: s.origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName: 'Nguyễn Văn A',
+        email: 'tnm001@tenomad.test',
+        unitId: moon.id,
+        role: 'Member',
+        attendanceRequired: true,
+        logworkRequired: true,
+        active: true,
+        startDate: '2026-01-01',
+        endDate: '',
+      } satisfies EmployeeUpdateDto),
+    });
+    expect(res.status).toBe(200);
+    expect(await summary(s)).toEqual([
+      ['Moon', [], 1],
+      ['Ocean', ['Phạm Head Ocean'], 1],
+      ['Pixel', ['Đỗ Head Pixel 2', 'Võ Head Pixel 1'], 3],
+    ]);
+  });
 });
 
 describe('POST /api/units', () => {
@@ -104,7 +153,7 @@ describe('POST /api/units', () => {
     const res = await add({ name: '  Moon Nomad ' });
     expect(res.status).toBe(200);
     const created = (await res.json()) as UnitDto;
-    expect(created).toEqual({ id: expect.any(String) as string, name: 'Moon Nomad', active: true, used: false });
+    expect(created).toEqual({ id: expect.any(String) as string, name: 'Moon Nomad', active: true, used: false, heads: [], activeMembers: 0 });
     expect(((await (await list()).json()) as UnitDto[]).map((u) => u.name)).toEqual(['Moon Nomad', 'Ocean', 'Pixel']);
   });
 
@@ -135,7 +184,14 @@ describe('PUT /api/units/:id', () => {
     const id = await unitId('Ocean');
     const res = await rename(id, { name: '  Biển ' });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ id, name: 'Biển', active: true, used: true } satisfies UnitDto);
+    expect(await res.json()).toEqual({
+      id,
+      name: 'Biển',
+      active: true,
+      used: true,
+      heads: ['Phạm Head Ocean'],
+      activeMembers: 2,
+    } satisfies UnitDto);
     expect(((await (await list()).json()) as UnitDto[]).map((u) => [u.id, u.name])).toEqual([
       [id, 'Biển'],
       [await unitId('Pixel'), 'Pixel'],
@@ -190,7 +246,14 @@ describe('ngừng dùng và dùng lại: PUT /api/units/:id với { active }', (
     await retireAll('Pixel');
     const off = await setActive(pixel, false);
     expect(off.status).toBe(200);
-    expect(await off.json()).toEqual({ id: pixel, name: 'Pixel', active: false, used: true } satisfies UnitDto);
+    expect(await off.json()).toEqual({
+      id: pixel,
+      name: 'Pixel',
+      active: false,
+      used: true,
+      heads: [],
+      activeMembers: 0,
+    } satisfies UnitDto);
     const on = await setActive(pixel, true);
     expect(on.status).toBe(200);
     expect(((await on.json()) as UnitDto).active).toBe(true);

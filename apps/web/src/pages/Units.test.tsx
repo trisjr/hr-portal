@@ -10,7 +10,14 @@ const API = '/api/units';
 const adminMe: MeDto = { upn: 'a@x.vn', isOwner: false, employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null } };
 const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, employee: null };
 
-const unit = (id: string, name: string, active = true, used = true): UnitDto => ({ id, name, active, used });
+const unit = (id: string, name: string, active = true, used = true, heads: string[] = [], activeMembers = 0): UnitDto => ({
+  id,
+  name,
+  active,
+  used,
+  heads,
+  activeMembers,
+});
 
 /** Danh sách sống trong mock: mỗi lần ghi thì GET sau trả bản mới. */
 function setup(initial: UnitDto[], me: MeDto = adminMe, extra: Parameters<typeof mockApi>[0] = {}) {
@@ -32,6 +39,27 @@ test('hiện Unit theo tên với trạng thái', async () => {
   expect(within(rows[2]!).getByText('Old')).toBeInTheDocument();
   expect(within(rows[2]!).getByText('Inactive')).toBeInTheDocument();
 });
+
+test('mỗi Unit hiện Head và số nhân viên Active; cảnh báo khi còn người mà không đúng 1 Head', async () => {
+  setup([
+    unit('1', 'Ocean', true, true, ['Phạm Head Ocean'], 2),
+    unit('2', 'Pixel', true, true, ['Đỗ Head 2', 'Võ Head 1'], 3),
+    unit('3', 'Sea', true, true, [], 4),
+    unit('4', 'Moon', true, false, [], 0),
+  ]);
+  renderRoute(PATH);
+  const cells = async (name: string) => within(await rowOf(name)).getAllByRole('cell').map((c) => c.textContent);
+  expect(within(await table()).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
+    'Name',
+    'Head',
+    'Active members',
+    'Status',
+    'Actions',
+  ]);
+  expect((await cells('Ocean')).slice(0, 2)).toEqual(['Phạm Head Ocean', '2']);
+  expect((await cells('Pixel')).slice(0, 2)).toEqual(['2 HeadsĐỗ Head 2, Võ Head 1', '3']);
+  expect((await cells('Sea')).slice(0, 2)).toEqual(['No Head', '4']);
+  expect((await cells('Moon')).slice(0, 2)).toEqual(['—', '0']);});
 
 test('owner không có hồ sơ vào được', async () => {
   setup([unit('1', 'Ocean')], ownerMe);
