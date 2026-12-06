@@ -167,5 +167,5 @@ export async function removeUnit(deps: Pick<SiteDeps, 'units'>, id: string): Pro
 
 /** Tên Unit `id` cho câu báo lỗi; Unit vừa bị xóa ở lượt khác thì trả chính id. */
 async function nameOfUnit(deps: Pick<SiteDeps, 'units'>, id: string): Promise<string> {
-  return (await deps.units.list()).find((u) => u.id === id)?.name ?? id;
+  return (await findUnit(deps.units, id))?.name ?? id;
 }
