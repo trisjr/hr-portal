@@ -1,6 +1,7 @@
 import type { EmployeeDto, EmployeeImportResultDto, EmployeeUpdateDto, NewEmployeeDto, Role, UnitDto } from '@hr-portal/contract';
 import { DownloadIcon, FileUpIcon, PencilIcon, SaveIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
 import { useId, useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { toast } from 'sonner';
 
 import { api, ApiHttpError } from '@/api';
@@ -12,6 +13,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { DataTable } from '@/components/ui/data-table';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { FieldLegend, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -63,7 +65,7 @@ function ServerErrors({ message, errors }: ServerError) {
   );
 }
 
-type FieldErrors = Partial<Record<'personnelId' | 'fullName' | 'email' | 'startDate', string>>;
+type FieldErrors = Partial<Record<'personnelId' | 'fullName' | 'email' | 'unitId' | 'startDate', string>>;
 
 /** Dialog form của trang: thêm người mới hoặc sửa một người đã có. */
 type EmployeeTarget = { kind: 'add' } | { kind: 'edit'; employee: EmployeeDto };
@@ -105,48 +107,97 @@ interface DialogProps {
 interface EmployeeDialogProps {
   /** `null` là dialog đóng. */
   target: EmployeeTarget | null;
+  /** Danh sách đang hiện, để báo trùng mã và email ngay cạnh ô trước khi gửi (server vẫn kiểm tra lại). */
+  people: EmployeeDto[];
   onClose: () => void;
   onSaved: () => void;
 }
 
-function EmployeeDialog({ target, onClose, onSaved }: EmployeeDialogProps) {
+function EmployeeDialog({ target, people, onClose, onSaved }: EmployeeDialogProps) {
   // Giữ target vừa mở để tiêu đề và form không đổi trong lúc dialog chạy hiệu ứng đóng.
   const [shown, setShown] = useState(target);
-  const [form, setForm] = useState(() => formOf(target));
+  const [initial, setInitial] = useState(() => formOf(target));
+  const [form, setForm] = useState(initial);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<ServerError | null>(null);
   const [busy, setBusy] = useState(false);
   // Mỗi lần mở là một target mới: nạp lại form và xóa lỗi của lần trước.
   if (target !== null && target !== shown) {
+    const next = formOf(target);
     setShown(target);
-    setForm(formOf(target));
+    setInitial(next);
+    setForm(next);
     setFieldErrors({});
     setServerError(null);
   }
   const editing = shown?.kind === 'edit';
+  // Form đã sửa thì bấm ra ngoài hay nhấn Esc không đóng dialog, để khỏi mất dữ liệu; Cancel và nút X vẫn đóng.
+  const dirty = (Object.keys(form) as (keyof NewEmployeeDto)[]).some((k) => form[k] !== initial[k]);
+  const formRef = useRef<HTMLFormElement>(null);
+  const fullNameRef = useRef<HTMLInputElement>(null);
+  const serverErrorRef = useRef<HTMLDivElement>(null);
   const unitFieldId = useId();
   const roleFieldId = useId();
   // Chỉ Unit đang dùng được chọn; Unit hiện tại của người đang sửa (kể cả đã ngừng dùng) vẫn hiện, kể cả sau khi chọn
-  // Unit khác, để chọn lại được.
-  const units = useApi<UnitDto[]>('/api/units').state;
-  const currentUnitId = shown?.kind === 'edit' ? shown.employee.unit?.id : undefined;
-  const unitOptions = (units.status === 'ready' ? units.data : []).filter((u) => u.active || u.id === currentUnitId);
+  // Unit khác, để chọn lại được. Chưa tải được danh sách thì vẫn hiện Unit hiện tại trên ô đang khóa.
+  const { state: units, retry: retryUnits } = useApi<UnitDto[]>('/api/units');
+  const currentUnit = shown?.kind === 'edit' ? shown.employee.unit : null;
+  const unitOptions =
+    units.status === 'ready'
+      ? units.data
+          .filter((u) => u.active || u.id === currentUnit?.id)
+          .map((u) => ({ id: u.id, name: u.active ? u.name : `${u.name} (inactive)` }))
+      : currentUnit !== null
+        ? [currentUnit]
+        : [];
+  const unitError =
+    units.status === 'error' ? (
+      <span className="flex flex-wrap items-center gap-x-2">
+        Couldn't load the Unit list.
+        <Button type="button" variant="link" className="h-auto min-h-11 p-0 text-xs md:min-h-0" onClick={retryUnits}>
+          Retry
+        </Button>
+      </span>
+    ) : (
+      fieldErrors.unitId
+    );
 
   const set = <K extends keyof NewEmployeeDto>(key: K, value: NewEmployeeDto[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
-    setFieldErrors((e) => ({ ...e, [key]: undefined }));
+    // Đổi Role thì lỗi "Head cần Unit" có thể không còn đúng nữa.
+    setFieldErrors((e) => ({ ...e, [key]: undefined, ...(key === 'role' && { unitId: undefined }) }));
+  };
+
+  const validate = (): FieldErrors => {
+    const found: FieldErrors = {};
+    const personnelId = form.personnelId.trim();
+    const email = form.email.trim().toLowerCase();
+    if (personnelId === '') found.personnelId = 'Enter an employee ID.';
+    else if (!editing && people.some((p) => p.personnelId === personnelId)) {
+      found.personnelId = `Employee ID "${personnelId}" already exists.`;
+    }
+    if (form.fullName.trim() === '') found.fullName = 'Enter a full name.';
+    if (!/^[^\s@]+@[^\s@]+$/.test(email)) found.email = 'Enter a valid login email.';
+    else {
+      // Cùng cách so của server: không phân biệt hoa thường, bỏ qua chính người đang sửa.
+      const owner = people.find((p) => p.email.toLowerCase() === email && p.personnelId !== personnelId);
+      if (owner !== undefined) found.email = `This email is already used by ${owner.fullName} (${owner.personnelId}).`;
+    }
+    if (form.role === 'Head' && form.unitId === '') found.unitId = 'Choose a Unit for this Head.';
+    if (form.startDate === '') found.startDate = 'Select a start date.';
+    return found;
   };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    const found: FieldErrors = {};
-    if (form.personnelId.trim() === '') found.personnelId = 'Enter an employee ID.';
-    if (form.fullName.trim() === '') found.fullName = 'Enter a full name.';
-    if (!/^[^\s@]+@[^\s@]+$/.test(form.email.trim())) found.email = 'Enter a valid login email.';
-    if (form.startDate === '') found.startDate = 'Select a start date.';
-    setFieldErrors(found);
-    if (Object.keys(found).length > 0) return;
+    const found = validate();
+    // Render lỗi ngay để đưa focus tới ô lỗi đầu tiên; trên điện thoại ô đó thường đã cuộn khỏi màn hình.
+    flushSync(() => setFieldErrors(found));
+    if (Object.keys(found).length > 0) {
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      return;
+    }
     setServerError(null);
     setBusy(true);
     const { personnelId, ...changes } = form;
@@ -160,118 +211,176 @@ function EmployeeDialog({ target, onClose, onSaved }: EmployeeDialogProps) {
           onSaved();
           onClose();
         },
-        (err: unknown) => setServerError(serverErrorOf(err)),
+        (err: unknown) => {
+          // Lỗi server hiện ở đầu form, xa nút Save: cuộn tới và đưa focus vào đó.
+          flushSync(() => setServerError(serverErrorOf(err)));
+          serverErrorRef.current?.focus();
+        },
       )
       .finally(() => setBusy(false));
   };
 
   return (
     <Dialog open={target !== null} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
+      <DialogContent
+        // Cả dialog cuộn, chỉ chân dính đáy: nút Save và Cancel luôn thấy trên điện thoại. Không giữ cố định phần đầu,
+        // vì khi phóng chữ lớn đầu và chân cố định chiếm gần hết chiều cao, thân form chỉ còn một ô.
+        className="max-h-[90dvh] grid-cols-1 gap-0 overflow-y-auto p-0 sm:max-w-xl"
+        onOpenAutoFocus={(e) => {
+          // Khi sửa, Radix sẽ focus và bôi đen cả ô Full name; gõ nhầm là ghi đè tên. Đặt con trỏ ở cuối thay vào đó.
+          if (!editing) return;
+          e.preventDefault();
+          const input = fullNameRef.current;
+          input?.focus();
+          input?.setSelectionRange(input.value.length, input.value.length);
+        }}
+        onInteractOutside={(e) => {
+          if (dirty) e.preventDefault();
+        }}
+        onEscapeKeyDown={(e) => {
+          if (dirty) e.preventDefault();
+        }}
+      >
+        <DialogHeader className="pt-6 pr-14 pb-4 pl-6">
           <DialogTitle>{editing ? 'Edit employee' : 'Add employee'}</DialogTitle>
-          <DialogDescription>This email is used by the employee to sign in to HR Portal.</DialogDescription>
+          <DialogDescription>
+            {shown?.kind === 'edit'
+              ? `${shown.employee.personnelId} · ${shown.employee.fullName}`
+              : 'Fields marked * are required.'}
+          </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-          {serverError !== null && <ServerErrors {...serverError} />}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField
-              label="Employee ID"
-              required
-              error={fieldErrors.personnelId}
-              hint={editing ? 'Employee ID cannot be changed.' : undefined}
-            >
-              <Input
-                value={form.personnelId}
-                onChange={(e) => set('personnelId', e.target.value)}
-                placeholder="TNM001"
-                disabled={editing}
-              />
-            </FormField>
-            <FormField label="Full name" required error={fieldErrors.fullName}>
-              <Input
-                value={form.fullName}
-                onChange={(e) => set('fullName', e.target.value)}
-                placeholder="Enter full name"
-                autoComplete="name"
-              />
-            </FormField>
-            <FormField label="Email" required error={fieldErrors.email}>
-              <Input
-                type="email"
-                value={form.email}
-                onChange={(e) => set('email', e.target.value)}
-                placeholder="name@tenomad.vn"
-                autoComplete="email"
-              />
-            </FormField>
-            <FormField label="Unit" hint="Leave blank for anyone not in a Unit (not allowed for Head).">
-              <Select
-                value={form.unitId === '' ? NO_UNIT : form.unitId}
-                onValueChange={(v) => set('unitId', v === NO_UNIT ? '' : v)}
-                {...{ id: unitFieldId }}
+        <form ref={formRef} onSubmit={submit} noValidate>
+          <div className="flex flex-col gap-5 px-6 pb-6">
+            {serverError !== null && (
+              <div ref={serverErrorRef} tabIndex={-1} className="rounded-md outline-none">
+                <ServerErrors {...serverError} />
+              </div>
+            )}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField
+                label="Employee ID"
+                required
+                error={fieldErrors.personnelId}
+                hint={editing ? 'Employee ID cannot be changed.' : undefined}
               >
-                <SelectTrigger id={unitFieldId} className="w-full">
-                  <SelectValue placeholder="Select a unit" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NO_UNIT}>No Unit</SelectItem>
-                  {unitOptions.map((u) => (
-                    <SelectItem key={u.id} value={u.id}>
-                      {u.active ? u.name : `${u.name} (inactive)`}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="Role" required>
-              <Select value={form.role} onValueChange={(v) => set('role', v as Role)} {...{ id: roleFieldId }}>
-                <SelectTrigger id={roleFieldId} className="w-full">
-                  <SelectValue placeholder="Select a role" />
-                </SelectTrigger>
-                <SelectContent>
-                  {ROLES.map((r) => (
-                    <SelectItem key={r} value={r}>
-                      {ROLE_LABELS[r]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="Start date" required error={fieldErrors.startDate}>
-              <DatePicker
-                value={form.startDate}
-                onChange={(v) => set('startDate', v)}
-                placeholder="Select start date"
-                captionLayout="dropdown"
-              />
-            </FormField>
-            <FormField label="End date">
-              <DatePicker
-                value={form.endDate}
-                onChange={(v) => set('endDate', v)}
-                placeholder="Select end date (optional)"
-                captionLayout="dropdown"
-                clearable
-              />
-            </FormField>
+                <Input
+                  value={form.personnelId}
+                  onChange={(e) => set('personnelId', e.target.value)}
+                  placeholder="Enter employee ID"
+                  disabled={editing}
+                />
+              </FormField>
+              <FormField label="Full name" required error={fieldErrors.fullName}>
+                <Input
+                  ref={fullNameRef}
+                  value={form.fullName}
+                  onChange={(e) => set('fullName', e.target.value)}
+                  placeholder="Enter full name"
+                  autoComplete="name"
+                />
+              </FormField>
+              <FormField
+                label="Email"
+                required
+                error={fieldErrors.email}
+                hint="Used to sign in to HR Portal."
+                className="sm:col-span-2"
+              >
+                <Input
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => set('email', e.target.value)}
+                  placeholder="name@tenomad.vn"
+                  autoComplete="email"
+                />
+              </FormField>
+              {/* Role đứng trước Unit: Role quyết định có được để No Unit hay không. */}
+              <FormField label="Role" required>
+                <Select value={form.role} onValueChange={(v) => set('role', v as Role)} {...{ id: roleFieldId }}>
+                  {/* FormField gắn aria lên con trực tiếp là Select gốc (không render DOM), nên gắn tay lên trigger. */}
+                  <SelectTrigger id={roleFieldId} className="w-full" aria-required>
+                    <SelectValue placeholder="Select a role" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ROLES.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {ROLE_LABELS[r]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormField>
+              <FormField
+                label="Unit"
+                hint={form.role === 'Head' ? 'A Head must belong to a Unit.' : 'Choose No Unit for people outside any Unit.'}
+                error={unitError}
+              >
+                <Select
+                  value={form.unitId === '' ? NO_UNIT : form.unitId}
+                  onValueChange={(v) => set('unitId', v === NO_UNIT ? '' : v)}
+                  disabled={units.status !== 'ready'}
+                  {...{ id: unitFieldId }}
+                >
+                  <SelectTrigger
+                    id={unitFieldId}
+                    className="w-full"
+                    aria-invalid={unitError !== undefined || undefined}
+                    aria-describedby={`${unitFieldId}-hint${unitError !== undefined ? ` ${unitFieldId}-error` : ''}`}
+                  >
+                    <SelectValue placeholder="Select a unit" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_UNIT}>No Unit</SelectItem>
+                    {unitOptions.map((u) => (
+                      <SelectItem key={u.id} value={u.id}>
+                        {u.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormField>
+              <FormField label="Start date" required error={fieldErrors.startDate}>
+                <DatePicker
+                  value={form.startDate}
+                  onChange={(v) => set('startDate', v)}
+                  placeholder="Select start date"
+                  captionLayout="dropdown"
+                />
+              </FormField>
+              <FormField label="End date">
+                <DatePicker
+                  value={form.endDate}
+                  onChange={(v) => set('endDate', v)}
+                  placeholder="Select end date (optional)"
+                  captionLayout="dropdown"
+                  clearable
+                />
+              </FormField>
+            </div>
+            <FieldSet className="gap-0">
+              <FieldLegend className="label-caps mb-2 text-label">Tracking</FieldLegend>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <ChoiceRow label="Attendance required" description="Punches in and out each shift; counted in attendance reports.">
+                  <Checkbox checked={form.attendanceRequired} onCheckedChange={(v) => set('attendanceRequired', v === true)} />
+                </ChoiceRow>
+                <ChoiceRow label="Logwork required" description="Must log work for each workday.">
+                  <Checkbox checked={form.logworkRequired} onCheckedChange={(v) => set('logworkRequired', v === true)} />
+                </ChoiceRow>
+              </div>
+            </FieldSet>
+            {/* Active tách riêng: bỏ chọn là ngừng hoạt động một người, nặng hơn hẳn hai tùy chọn theo dõi. */}
+            <FieldSet className="gap-0">
+              <FieldLegend className="label-caps mb-2 text-label">Status</FieldLegend>
+              <ChoiceRow label="Active" description="Can sign in to HR Portal and receives notifications.">
+                <Checkbox checked={form.active} onCheckedChange={(v) => set('active', v === true)} />
+              </ChoiceRow>
+            </FieldSet>
           </div>
-          <div className="grid gap-2.5 sm:grid-cols-3">
-            <ChoiceRow label="Attendance required">
-              <Checkbox checked={form.attendanceRequired} onCheckedChange={(v) => set('attendanceRequired', v === true)} />
-            </ChoiceRow>
-            <ChoiceRow label="Logwork required">
-              <Checkbox checked={form.logworkRequired} onCheckedChange={(v) => set('logworkRequired', v === true)} />
-            </ChoiceRow>
-            <ChoiceRow label="Active">
-              <Checkbox checked={form.active} onCheckedChange={(v) => set('active', v === true)} />
-            </ChoiceRow>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+          <DialogFooter className="sticky bottom-0 border-t bg-popover px-6 py-4">
+            <Button type="button" variant="outline" className="h-11 md:h-9" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" loading={busy}>
+            <Button type="submit" className="h-11 md:h-9" loading={busy}>
               {editing ? <SaveIcon aria-hidden="true" /> : <UserPlusIcon aria-hidden="true" />}
               {editing ? 'Save changes' : 'Save employee'}
             </Button>
@@ -438,7 +547,12 @@ function EmployeesContent() {
         ) : (
           <EmployeeTable people={state.data} onEdit={(employee) => setDialog({ kind: 'edit', employee })} />
         ))}
-      <EmployeeDialog target={dialog?.kind === 'import' ? null : dialog} onClose={() => setDialog(null)} onSaved={refresh} />
+      <EmployeeDialog
+        target={dialog?.kind === 'import' ? null : dialog}
+        people={state.status === 'ready' ? state.data : []}
+        onClose={() => setDialog(null)}
+        onSaved={refresh}
+      />
       <ImportDialog
         open={dialog?.kind === 'import'}
         onOpenChange={(o) => setDialog(o ? { kind: 'import' } : null)}

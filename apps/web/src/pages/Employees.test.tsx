@@ -94,7 +94,7 @@ async function fillAdd() {
   fill('Email', 'moi@x.vn');
   fireEvent.click(within(dialog).getByLabelText('Start date'));
   fireEvent.click(await screen.findByRole('button', { name: /December 1st, 2026/ }));
-  fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Logwork required' }));
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: /^Logwork required/ }));
   return dialog;
 }
 
@@ -148,7 +148,7 @@ test('sửa nhân viên: dialog điền sẵn, mã nhân viên khóa', async () 
   expect(within(dialog).getByLabelText('Email')).toHaveAttribute('placeholder', 'name@tenomad.vn');
   expect(within(dialog).getByLabelText('Role')).toHaveTextContent('Head of Unit');
   expect(within(dialog).getByLabelText('End date')).toHaveTextContent('31/12/2026');
-  expect(within(dialog).getByRole('checkbox', { name: 'Logwork required' })).not.toBeChecked();
+  expect(within(dialog).getByRole('checkbox', { name: /^Logwork required/ })).not.toBeChecked();
   expect(within(dialog).getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
 });
 
@@ -227,6 +227,88 @@ test('sửa xong rồi bấm Add employee: form trống lại', async () => {
   const add = await screen.findByRole('dialog', { name: 'Add employee' });
   expect(within(add).getByLabelText('Employee ID')).toHaveValue('');
   expect(within(add).getByLabelText('Employee ID')).toBeEnabled();
+});
+
+async function openAdd() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Add employee' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add employee' });
+  const fill = (label: string, value: string) => fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
+  return { dialog, fill, save: () => fireEvent.click(within(dialog).getByRole('button', { name: 'Save employee' })) };
+}
+
+test('thêm nhân viên: lưu khi thiếu trường thì focus vào ô lỗi đầu tiên', async () => {
+  setup([]);
+  renderRoute('/admin/nhan-vien');
+  const { dialog, save } = await openAdd();
+  save();
+  expect(within(dialog).getByLabelText('Employee ID')).toHaveFocus();
+});
+
+test('thêm nhân viên: mã hoặc email đã có thì báo cạnh ô, không gửi', async () => {
+  const mock = setup([person('P1'), person('P2')]);
+  renderRoute('/admin/nhan-vien');
+  await table();
+  const { dialog, fill, save } = await openAdd();
+  fill('Employee ID', 'P1');
+  fill('Full name', 'Người Mới');
+  fill('Email', 'P2@X.VN');
+  save();
+  expect(within(dialog).getByText('Employee ID "P1" already exists.')).toBeInTheDocument();
+  expect(within(dialog).getByText('This email is already used by Người P2 (P2).')).toBeInTheDocument();
+  expect(callsTo(mock, 'POST /api/employees')).toHaveLength(0);
+});
+
+test('Head không có Unit thì báo ở ô Unit, focus vào đó, không gửi', async () => {
+  const mock = setup([]);
+  renderRoute('/admin/nhan-vien');
+  const { dialog, fill, save } = await openAdd();
+  fill('Employee ID', 'P9');
+  fill('Full name', 'Người Mới');
+  fill('Email', 'moi@x.vn');
+  fireEvent.keyDown(within(dialog).getByLabelText('Role'), { key: 'ArrowDown' });
+  fireEvent.click(await screen.findByRole('option', { name: 'Head of Unit' }));
+  save();
+  expect(within(dialog).getByText('Choose a Unit for this Head.')).toBeInTheDocument();
+  expect(within(dialog).getByLabelText('Unit')).toHaveFocus();
+  expect(callsTo(mock, 'POST /api/employees')).toHaveLength(0);
+});
+
+test('không tải được danh sách Unit: báo ở ô Unit, khóa ô, Retry tải lại', async () => {
+  let fail = true;
+  setup([], { 'GET /api/units': () => (fail ? json({ error: 'Lỗi' }, 500) : json(UNITS)) });
+  renderRoute('/admin/nhan-vien');
+  const { dialog } = await openAdd();
+  expect(await within(dialog).findByText("Couldn't load the Unit list.")).toBeInTheDocument();
+  expect(within(dialog).getByLabelText('Unit')).toBeDisabled();
+  fail = false;
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(within(dialog).getByLabelText('Unit')).toBeEnabled());
+  expect(within(dialog).queryByText("Couldn't load the Unit list.")).not.toBeInTheDocument();
+});
+
+test('form đã sửa thì Esc không đóng dialog; form chưa sửa thì Esc đóng', async () => {
+  setup([]);
+  renderRoute('/admin/nhan-vien');
+  const first = await openAdd();
+  first.fill('Full name', 'Người Mới');
+  fireEvent.keyDown(first.dialog, { key: 'Escape' });
+  expect(screen.getByRole('dialog', { name: 'Add employee' })).toBeInTheDocument();
+  fireEvent.click(within(first.dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const second = await openAdd();
+  fireEvent.keyDown(second.dialog, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+test('sửa nhân viên: mô tả ghi mã và tên, con trỏ ở cuối ô Full name, không bôi đen', async () => {
+  setup([person('P1')]);
+  renderRoute('/admin/nhan-vien');
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Người P1' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Edit employee' });
+  expect(dialog).toHaveAccessibleDescription('P1 · Người P1');
+  const fullName = within(dialog).getByLabelText<HTMLInputElement>('Full name');
+  await waitFor(() => expect(fullName).toHaveFocus());
+  expect([fullName.selectionStart, fullName.selectionEnd]).toEqual([fullName.value.length, fullName.value.length]);
 });
 
 async function openImport() {

@@ -3,11 +3,11 @@ import { cloneElement, useId, type ReactElement, type ReactNode } from 'react';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { cn } from '@/lib/utils';
 
-type ControlProps = { id?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean };
+type ControlProps = { id?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean; 'aria-required'?: boolean };
 
 export interface FormFieldProps {
   label: string;
-  /** Hiển thị dấu `*` đỏ trực quan khi trường bắt buộc. */
+  /** Dấu `*` đỏ sau nhãn, kèm `aria-required` trên control để trình đọc màn hình cũng báo. */
   required?: boolean;
   /** Gợi ý ngắn dưới ô nhập. */
   hint?: ReactNode;
@@ -31,13 +31,15 @@ export function FormField({ label, required = false, hint, counter, error, child
     .join(' ');
 
   return (
-    <Field className={cn('gap-1.5', className)} data-invalid={hasError || undefined}>
+    // Field của shadcn tô đỏ cả khối khi lỗi, kể cả giá trị trong ô; DESIGN.md chỉ đổi viền và thêm dòng lỗi.
+    <Field className={cn('gap-1.5 data-[invalid=true]:text-inherit', className)} data-invalid={hasError || undefined}>
       <div className="flex items-center justify-between gap-2">
         <FieldLabel
           htmlFor={id}
           className={cn(
-            'text-sm font-medium text-foreground',
-            required && "after:ml-0.5 after:text-destructive after:content-['*']",
+            // gap-0: dấu * (::after) là một phần tử flex, gap-2 của FieldLabel đẩy nó xa nhãn.
+            'gap-0 text-sm font-medium text-foreground',
+            required && "after:ml-0.5 after:text-destructive-soft-foreground after:content-['*']",
           )}
         >
           {label}
@@ -48,6 +50,7 @@ export function FormField({ label, required = false, hint, counter, error, child
         id,
         'aria-describedby': describedBy || undefined,
         'aria-invalid': hasError ? true : children.props['aria-invalid'],
+        'aria-required': required || children.props['aria-required'],
       })}
       {hasHint && (
         <FieldDescription id={`${id}-hint`} className="text-xs text-muted-foreground">
@@ -55,7 +58,8 @@ export function FormField({ label, required = false, hint, counter, error, child
         </FieldDescription>
       )}
       {hasError && (
-        <FieldError id={`${id}-error`} className="text-xs font-medium text-destructive">
+        // Alarm Red đặc chỉ đạt 4.2:1 trên Raised Panel ở theme tối; chữ đỏ mềm đạt AA ở cả hai theme.
+        <FieldError id={`${id}-error`} className="text-xs font-medium text-destructive-soft-foreground">
           {error}
         </FieldError>
       )}
