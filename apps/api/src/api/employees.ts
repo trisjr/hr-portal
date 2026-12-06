@@ -10,6 +10,7 @@ import type { Viewer } from '../site/viewer.js';
 export const EMPLOYEES_FORBIDDEN = 'Only owner and Admin can access this page.';
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 const UNIT_NOT_FOUND = 'Unit not found.';
+const unitInactive = (name: string) => `Unit "${name}" is inactive.`;
 
 /** Cột của file import, cũng là thứ tự cột của file mẫu. */
 const COLUMNS = [
@@ -71,7 +72,8 @@ function emailConflicts(rows: NewEmployee[], existing: Employee[]): string[] {
 
 /**
  * Đọc body JSON của form thành một hàng, cùng kiểm tra với import. `unitId` là id một Unit đang dùng trong danh mục
- * (chuỗi rỗng: không có Unit); Unit ngừng dùng chỉ được giữ khi đó là `current`, Unit hiện tại của người được sửa.
+ * (chuỗi rỗng: không có Unit); Unit ngừng dùng chỉ được giữ khi đó là `current`, Unit hiện tại của người được sửa,
+ * và người đó lưu ở trạng thái không Active.
  */
 function parseFormBody(
   body: Record<string, unknown>,
@@ -88,10 +90,14 @@ function parseFormBody(
   // Một hàng duy nhất: bỏ tiền tố số dòng ("2: ").
   const errors = parsed.errors.map((e) => e.replace(/^\d+: /, ''));
   const unitId = cell('unitId');
-  const unit = unitId === '' ? null : units.find((u) => u.id === unitId && (u.active || u.id === current?.id));
+  const unit = unitId === '' ? null : units.find((u) => u.id === unitId);
   if (unit === undefined) return { kind: 'invalid', errors: [...errors, UNIT_NOT_FOUND] };
   if (errors.length > 0) return { kind: 'invalid', errors };
-  return { kind: 'ok', value: { ...parsed.rows[0]!, unit: unit && { id: unit.id, name: unit.name } } };
+  const row = parsed.rows[0]!;
+  if (unit !== null && !unit.active && (row.active || unit.id !== current?.id)) {
+    return { kind: 'invalid', errors: [unitInactive(unit.name)] };
+  }
+  return { kind: 'ok', value: { ...row, unit: unit && { id: unit.id, name: unit.name } } };
 }
 
 /** Ghi một hàng từ form nếu email không thuộc người khác, rồi trả bản mới qua cache. */
@@ -173,7 +179,8 @@ export async function importEmployees(deps: SiteDeps, file: File): Promise<Emplo
   } catch {
     return { kind: 'invalid', errors: ['Could not read file. Please check that it is a valid .csv or .xlsx file.'] };
   }
-  const parsed = parseEmployeeRows(table, await deps.units.list());
+  const units = await deps.units.list();
+  const parsed = parseEmployeeRows(table, units);
   if (parsed.errors.length > 0) return { kind: 'invalid', errors: parsed.errors };
   if (parsed.rows.length === 0) return { kind: 'invalid', errors: ['File contains no employee rows.'] };
   const existing = await deps.employees.list();
@@ -182,11 +189,19 @@ export async function importEmployees(deps: SiteDeps, file: File): Promise<Emplo
   const header = new Set(table[0]!.map((h) => h.trim()));
   const absent = Object.entries(OPTIONAL_FIELDS).filter(([col]) => !header.has(col)).map(([, field]) => field);
   const known = new Map(existing.map((e) => [e.personnelId, e]));
-  for (const row of parsed.rows) {
+  const merged = parsed.rows.map((row): NewEmployee => {
     const current = known.get(row.personnelId);
-    const kept = current === undefined ? {} : Object.fromEntries(absent.map((f) => [f, current[f]]));
-    await deps.hrWriter.upsertEmployee({ ...row, ...kept });
-  }
+    return { ...row, ...(current === undefined ? {} : Object.fromEntries(absent.map((f) => [f, current[f]]))) };
+  });
+  // File không có cột Unit thì người đã có giữ Unit cũ, có thể là Unit ngừng dùng: không cho người đó thành Active.
+  // Không có lỗi đọc nên dòng i của `merged` là dòng i + 2 của file.
+  const inactiveUnits = new Map(units.filter((u) => !u.active).map((u) => [u.id, u.name]));
+  const unitErrors = merged.flatMap((r, i) => {
+    const name = r.unit === null ? undefined : inactiveUnits.get(r.unit.id);
+    return name !== undefined && r.active ? [`${i + 2}: Unit "${name}" đã ngừng dùng`] : [];
+  });
+  if (unitErrors.length > 0) return { kind: 'invalid', errors: unitErrors };
+  for (const row of merged) await deps.hrWriter.upsertEmployee(row);
   await deps.refreshCache();
   const updated = parsed.rows.filter((r) => known.has(r.personnelId)).length;
   return { kind: 'ok', value: { created: parsed.rows.length - updated, updated } };

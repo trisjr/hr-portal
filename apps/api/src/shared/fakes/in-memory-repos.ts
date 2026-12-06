@@ -74,6 +74,11 @@ export class InMemoryEmployeeRepo extends HrEditableList<Employee> implements Em
   list(): Promise<Employee[]> {
     return Promise.resolve(this.all().map((e) => withCatalogName(e, this.units)));
   }
+
+  /** Unit mà từng người đang thuộc, kể cả người không Active. */
+  unitReferences(): UnitReference[] {
+    return this.all().flatMap((e) => (e.unit === null ? [] : [{ unitId: e.unit.id, activeEmployee: e.active }]));
+  }
 }
 
 export class InMemoryLeaveRepo extends HrEditableList<Leave> implements LeaveRepo {
@@ -104,6 +109,11 @@ export class InMemoryAttendanceRepo implements AttendanceRepo {
 
   private read(r: AttendanceRecord): AttendanceRecord {
     return withCatalogName(copy(r), this.units);
+  }
+
+  /** Unit của từng bản ghi chấm công. */
+  unitReferences(): UnitReference[] {
+    return [...this.records.values()].flatMap((r) => (r.unit === null ? [] : [{ unitId: r.unit.id, activeEmployee: false }]));
   }
 
   get(recordId: string): Promise<AttendanceRecord | null> {
@@ -304,9 +314,21 @@ export class InMemoryLogworkCategoryRepo implements LogworkCategoryRepo {
   }
 }
 
+/** Một chỗ tham chiếu Unit, như khóa ngoại `unit_id` của Postgres. `activeEmployee`: nhân viên Active. */
+interface UnitReference {
+  unitId: string;
+  activeEmployee: boolean;
+}
+
 export class InMemoryUnitRepo implements UnitRepo {
   private readonly units: CatalogUnit[] = [];
   private seq = 0;
+  // Gắn sau khi tạo, vì nhân viên và chấm công cần danh mục trước để đọc tên Unit.
+  private references: () => UnitReference[] = () => [];
+
+  linkReferences(references: () => UnitReference[]): void {
+    this.references = references;
+  }
 
   /** Nạp sẵn các Unit mà `employees` tham chiếu, giữ id, đang dùng (dữ liệu mẫu của test và `pnpm dev`). */
   seedFromEmployees(employees: { unit: Unit | null }[]): void {
@@ -335,6 +357,26 @@ export class InMemoryUnitRepo implements UnitRepo {
     if (this.units.some((u) => u.id !== id && u.name.toLowerCase() === name.toLowerCase())) return Promise.resolve('duplicate');
     unit.name = name;
     return Promise.resolve(copy(unit));
+  }
+
+  setActive(id: string, active: boolean): Promise<CatalogUnit | 'not-found' | 'in-use'> {
+    const unit = this.units.find((u) => u.id === id);
+    if (unit === undefined) return Promise.resolve('not-found');
+    if (!active && this.references().some((r) => r.unitId === id && r.activeEmployee)) return Promise.resolve('in-use');
+    unit.active = active;
+    return Promise.resolve(copy(unit));
+  }
+
+  usedIds(): Promise<string[]> {
+    return Promise.resolve([...new Set(this.references().map((r) => r.unitId))]);
+  }
+
+  remove(id: string): Promise<'removed' | 'not-found' | 'in-use'> {
+    const i = this.units.findIndex((u) => u.id === id);
+    if (i < 0) return Promise.resolve('not-found');
+    if (this.references().some((r) => r.unitId === id)) return Promise.resolve('in-use');
+    this.units.splice(i, 1);
+    return Promise.resolve('removed');
   }
 
   /** Tên hiện tại của Unit `id`; `undefined` khi không có trong danh mục. */
@@ -384,11 +426,14 @@ export class InMemoryNotificationRepo implements NotificationRepo {
 
 export function createInMemoryRepos(clock: Clock) {
   const units = new InMemoryUnitRepo();
+  const employees = new InMemoryEmployeeRepo(units);
+  const attendance = new InMemoryAttendanceRepo(units);
+  units.linkReferences(() => [...employees.unitReferences(), ...attendance.unitReferences()]);
   return {
-    employees: new InMemoryEmployeeRepo(units),
+    employees,
     leaves: new InMemoryLeaveRepo(),
     holidays: new InMemoryHolidayRepo(),
-    attendance: new InMemoryAttendanceRepo(units),
+    attendance,
     requests: new InMemoryRequestRepo(clock),
     logs: new InMemoryAdjustmentLogRepo(),
     botState: new InMemoryBotStateRepo(clock),

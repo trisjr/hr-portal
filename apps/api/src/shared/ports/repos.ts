@@ -77,6 +77,12 @@ export interface UnitRepo {
   add(name: string): Promise<CatalogUnit | null>;
   /** Đổi tên, giữ id. Tên thuộc Unit khác thì `duplicate`; khi đó không đổi gì. */
   rename(id: string, name: string): Promise<CatalogUnit | 'not-found' | 'duplicate'>;
+  /** Ngừng dùng (`false`) hoặc dùng lại (`true`). Ngừng dùng khi Unit còn nhân viên Active thì `in-use`, không đổi gì. */
+  setActive(id: string, active: boolean): Promise<CatalogUnit | 'not-found' | 'in-use'>;
+  /** Id các Unit đã từng dùng: có nhân viên (mọi trạng thái) hoặc bản ghi chấm công. Không hứa thứ tự. */
+  usedIds(): Promise<string[]>;
+  /** Xóa Unit chưa từng dùng. Unit đã dùng thì `in-use`, không xóa (chỉ ngừng dùng được). */
+  remove(id: string): Promise<'removed' | 'not-found' | 'in-use'>;
 }
 
 export interface RequestRepo {

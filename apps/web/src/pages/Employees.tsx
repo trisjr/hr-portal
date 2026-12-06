@@ -123,9 +123,11 @@ function EmployeeDialog({ target, onClose, onSaved }: EmployeeDialogProps) {
     setServerError(null);
   }
   const editing = shown?.kind === 'edit';
-  // Chỉ Unit đang dùng được chọn; Unit hiện tại của người đang sửa (kể cả đã ngừng dùng) vẫn hiện để không mất giá trị.
+  // Chỉ Unit đang dùng được chọn; Unit hiện tại của người đang sửa (kể cả đã ngừng dùng) vẫn hiện, kể cả sau khi chọn
+  // Unit khác, để chọn lại được.
   const units = useApi<UnitDto[]>('/api/units').state;
-  const unitOptions = (units.status === 'ready' ? units.data : []).filter((u) => u.active || u.id === form.unitId);
+  const currentUnitId = shown?.kind === 'edit' ? shown.employee.unit?.id : undefined;
+  const unitOptions = (units.status === 'ready' ? units.data : []).filter((u) => u.active || u.id === currentUnitId);
 
   const set = <K extends keyof NewEmployeeDto>(key: K, value: NewEmployeeDto[K]) => {
     setForm((f) => ({ ...f, [key]: value }));

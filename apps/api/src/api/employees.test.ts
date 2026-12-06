@@ -254,6 +254,74 @@ describe('PUT /api/employees/:personnelId', () => {
   });
 });
 
+describe('Unit ngừng dùng', () => {
+  /** Thêm Unit Moon rồi ngừng dùng; `retire`: TNM001 nghỉ việc và đang thuộc Moon. */
+  async function withMoon(retire = false) {
+    const s = await setup();
+    const moon = (await s.h.repos.units.add('Moon'))!;
+    expect(await s.h.repos.units.setActive(moon.id, false)).toMatchObject({ active: false });
+    if (retire) {
+      const a = s.h.people.find((p) => p.personnelId === 'TNM001')!;
+      s.h.repos.employees.update(a.id, { active: false, unit: { id: moon.id, name: 'Moon' } });
+      await s.h.cache.refresh();
+    }
+    return { ...s, moon };
+  }
+  const INACTIVE = 'Unit "Moon" is inactive.';
+
+  test.each([true, false])('thêm người (active=%s) vào Unit ngừng dùng: 400, không ghi', async (active) => {
+    const { add, cached, moon } = await withMoon();
+    const res = await add({ unitId: moon.id, active });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual([INACTIVE]);
+    expect(await cached()).not.toContain('TNM100');
+  });
+
+  test('chuyển người Active sang Unit ngừng dùng: 400, không ghi', async () => {
+    const { h, edit, moon } = await withMoon();
+    const res = await edit('TNM001', { unitId: moon.id });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual([INACTIVE]);
+    expect((await h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!.unit!.name).toBe('Ocean');
+  });
+
+  test('người không Active đang thuộc Unit ngừng dùng: lưu giữ nguyên Unit được', async () => {
+    const { edit, moon } = await withMoon(true);
+    const res = await edit('TNM001', { unitId: moon.id, active: false, fullName: 'Tên mới' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ fullName: 'Tên mới', unit: { name: 'Moon' }, active: false });
+  });
+
+  test('người không Active đang thuộc Unit ngừng dùng, lưu thành Active: 400, không ghi', async () => {
+    const { h, edit, moon } = await withMoon(true);
+    const res = await edit('TNM001', { unitId: moon.id, active: true });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual([INACTIVE]);
+    expect((await h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!.active).toBe(false);
+  });
+
+  test('import: dòng có Unit ngừng dùng là lỗi theo dòng, không ghi', async () => {
+    const { upload, cached } = await withMoon();
+    const before = await cached();
+    const res = await upload(csv('TNM100,Người Mới,moi@tenomad.test,Moon,Member,true,true,false,2026-12-01'));
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual(['2: Unit "Moon" đã ngừng dùng']);
+    expect(await cached()).toEqual(before);
+  });
+
+  test('import không có cột Unit: người đang thuộc Unit ngừng dùng thành Active là lỗi theo dòng, không ghi', async () => {
+    const { h, upload } = await withMoon(true);
+    const file = new File(
+      ['PersonnelID,FullName,Email,Role,StartDate,Active\nTNM002,B,tnm002@tenomad.test,Member,2026-01-01,true\nTNM001,A,tnm001@tenomad.test,Member,2026-01-01,true'],
+      'nv.csv',
+    );
+    const res = await upload(file);
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual(['3: Unit "Moon" đã ngừng dùng']);
+    expect((await h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!.active).toBe(false);
+  });
+});
+
 describe('POST /api/employees/import', () => {
   test('CSV: thêm người mới, ghi đè người cùng mã, đếm đúng', async () => {
     const { h, upload, cached } = await setup();

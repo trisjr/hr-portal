@@ -30,22 +30,48 @@ async function setup() {
       headers: { Cookie: await cookie(upn), Origin: origin, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
+  const setActive = async (id: string, active: unknown, upn = ADMIN) =>
+    app.request(`/api/units/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: { Cookie: await cookie(upn), Origin: origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ active }),
+    });
+  const remove = async (id: string, upn = ADMIN, headers: Record<string, string> = { Origin: origin }) =>
+    app.request(`/api/units/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Cookie: await cookie(upn), ...headers } });
   /** Id của Unit trong danh mục của harness. */
   const unitId = async (name: string) => (await h.repos.units.list()).find((u) => u.name === name)!.id;
-  return { h, app, origin, cookie, list, add, rename, unitId };
+  /** Cho mọi nhân viên của Unit `name` nghỉ việc (không Active). */
+  const retireAll = async (name: string) => {
+    for (const e of await h.repos.employees.list()) if (e.unit?.name === name) h.repos.employees.update(e.id, { active: false });
+    await h.cache.refresh();
+  };
+  return { h, app, origin, cookie, list, add, rename, setActive, remove, unitId, retireAll };
 }
 
 describe('quyền', () => {
   test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test', 'tnm030@tenomad.test', 'la@tenomad.test'])(
-    '%s nhận 403 khi xem, thêm và đổi tên',
+    '%s nhận 403 khi xem, thêm, đổi tên, ngừng dùng, dùng lại và xóa',
     async (upn) => {
-      const { h, list, add, rename, unitId } = await setup();
+      const { h, list, add, rename, setActive, remove, unitId } = await setup();
       const ocean = await unitId('Ocean');
-      for (const res of [await list(upn), await add({ name: 'Moon' }, upn), await rename(ocean, { name: 'Biển' }, upn)]) {
+      const moon = (await h.repos.units.add('Moon'))!;
+      await h.repos.units.setActive(moon.id, false);
+      for (const res of [
+        await list(upn),
+        await add({ name: 'Sun' }, upn),
+        await rename(ocean, { name: 'Biển' }, upn),
+        await setActive(ocean, false, upn),
+        await setActive(moon.id, true, upn),
+        await remove(moon.id, upn),
+      ]) {
         expect(res.status).toBe(403);
         expect(await res.json()).toEqual({ error: 'Only owner and Admin can access this page.' });
       }
-      expect((await h.repos.units.list()).map((u) => u.name)).toEqual(['Ocean', 'Pixel']);
+      expect((await h.repos.units.list()).map((u) => [u.name, u.active])).toEqual([
+        ['Moon', false],
+        ['Ocean', true],
+        ['Pixel', true],
+      ]);
     },
   );
 
@@ -60,14 +86,16 @@ describe('quyền', () => {
   });
 });
 
-test('GET trả mọi Unit theo tên', async () => {
-  const { list } = await setup();
+test('GET trả mọi Unit theo tên; `used` cho biết Unit đã từng dùng', async () => {
+  const { list, add } = await setup();
+  await add({ name: 'Moon' });
   const units = (await (await list()).json()) as UnitDto[];
-  expect(units.map((u) => [u.name, u.active])).toEqual([
-    ['Ocean', true],
-    ['Pixel', true],
+  expect(units.map((u) => [u.name, u.active, u.used])).toEqual([
+    ['Moon', true, false],
+    ['Ocean', true, true],
+    ['Pixel', true, true],
   ]);
-  expect(Object.keys(units[0]!).sort()).toEqual(['active', 'id', 'name']);
+  expect(Object.keys(units[0]!).sort()).toEqual(['active', 'id', 'name', 'used']);
 });
 
 describe('POST /api/units', () => {
@@ -76,7 +104,7 @@ describe('POST /api/units', () => {
     const res = await add({ name: '  Moon Nomad ' });
     expect(res.status).toBe(200);
     const created = (await res.json()) as UnitDto;
-    expect(created).toEqual({ id: expect.any(String) as string, name: 'Moon Nomad', active: true });
+    expect(created).toEqual({ id: expect.any(String) as string, name: 'Moon Nomad', active: true, used: false });
     expect(((await (await list()).json()) as UnitDto[]).map((u) => u.name)).toEqual(['Moon Nomad', 'Ocean', 'Pixel']);
   });
 
@@ -107,7 +135,7 @@ describe('PUT /api/units/:id', () => {
     const id = await unitId('Ocean');
     const res = await rename(id, { name: '  Biển ' });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ id, name: 'Biển', active: true } satisfies UnitDto);
+    expect(await res.json()).toEqual({ id, name: 'Biển', active: true, used: true } satisfies UnitDto);
     expect(((await (await list()).json()) as UnitDto[]).map((u) => [u.id, u.name])).toEqual([
       [id, 'Biển'],
       [await unitId('Pixel'), 'Pixel'],
@@ -142,6 +170,105 @@ describe('PUT /api/units/:id', () => {
     const res = await rename('999999', { name: 'Biển' });
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: 'Unit not found.' } satisfies ApiError);
+  });
+});
+
+describe('ngừng dùng và dùng lại: PUT /api/units/:id với { active }', () => {
+  test('Unit còn nhân viên Active: 400 kèm câu báo, vẫn đang dùng', async () => {
+    const { h, setActive, unitId } = await setup();
+    const res = await setActive(await unitId('Ocean'), false);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: 'Unit "Ocean" still has active employees. Move or deactivate them first.',
+    } satisfies ApiError);
+    expect((await h.repos.units.list()).find((u) => u.name === 'Ocean')!.active).toBe(true);
+  });
+
+  test('Unit chỉ còn nhân viên không Active: ngừng dùng được; dùng lại được', async () => {
+    const { list, setActive, unitId, retireAll } = await setup();
+    const pixel = await unitId('Pixel');
+    await retireAll('Pixel');
+    const off = await setActive(pixel, false);
+    expect(off.status).toBe(200);
+    expect(await off.json()).toEqual({ id: pixel, name: 'Pixel', active: false, used: true } satisfies UnitDto);
+    const on = await setActive(pixel, true);
+    expect(on.status).toBe(200);
+    expect(((await on.json()) as UnitDto).active).toBe(true);
+    expect(((await (await list()).json()) as UnitDto[]).map((u) => u.active)).toEqual([true, true]);
+  });
+
+  test('Unit chưa có ai: ngừng dùng được', async () => {
+    const { add, setActive } = await setup();
+    const moon = (await (await add({ name: 'Moon' })).json()) as UnitDto;
+    expect((await setActive(moon.id, false)).status).toBe(200);
+  });
+
+  test.each(['false', 0, null])('active không phải boolean: 400 (%j)', async (active) => {
+    const { setActive, unitId } = await setup();
+    const res = await setActive(await unitId('Ocean'), active);
+    expect(res.status).toBe(400);
+  });
+
+  test('Unit không có: 404', async () => {
+    const { setActive } = await setup();
+    expect((await setActive('999999', false)).status).toBe(404);
+  });
+
+  test('body có cả name và active: 400, không đổi gì', async () => {
+    const { h, rename, unitId, retireAll } = await setup();
+    await retireAll('Pixel');
+    const res = await rename(await unitId('Pixel'), { name: 'Điểm', active: false });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Send either a new name or active, not both.' } satisfies ApiError);
+    expect((await h.repos.units.list()).find((u) => u.name === 'Pixel')!.active).toBe(true);
+  });
+});
+
+describe('DELETE /api/units/:id', () => {
+  test('Unit chưa từng dùng: xóa khỏi danh mục', async () => {
+    const { list, add, remove } = await setup();
+    const moon = (await (await add({ name: 'Moon' })).json()) as UnitDto;
+    const res = await remove(moon.id);
+    expect(res.status).toBe(200);
+    expect(((await (await list()).json()) as UnitDto[]).map((u) => u.name)).toEqual(['Ocean', 'Pixel']);
+  });
+
+  test('Unit có nhân viên (kể cả không Active): 400, không xóa', async () => {
+    const { h, remove, unitId, retireAll, setActive } = await setup();
+    const pixel = await unitId('Pixel');
+    await retireAll('Pixel');
+    await setActive(pixel, false);
+    const res = await remove(pixel);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: 'Unit "Pixel" has been used and cannot be deleted. Deactivate it instead.',
+    } satisfies ApiError);
+    expect((await h.repos.units.list()).map((u) => u.name)).toEqual(['Ocean', 'Pixel']);
+  });
+
+  test('Unit chỉ có bản ghi chấm công: 400, không xóa', async () => {
+    const { h, add, remove } = await setup();
+    const moon = (await (await add({ name: 'Moon' })).json()) as UnitDto;
+    const day = '2026-12-04';
+    await h.repos.attendance.mutate(recordIdOf(parseLocalDate(day), 'TNM001'), () =>
+      makeRecord('TNM001', day, { unit: { id: moon.id, name: 'Moon' } }),
+    );
+    expect((await remove(moon.id)).status).toBe(400);
+    expect((await h.repos.units.list()).map((u) => u.name)).toContain('Moon');
+  });
+
+  test('Unit không có: 404', async () => {
+    const { remove } = await setup();
+    expect((await remove('999999')).status).toBe(404);
+  });
+
+  test('thiếu hoặc sai Origin: 403, không xóa', async () => {
+    const { h, add, remove } = await setup();
+    const moon = (await (await add({ name: 'Moon' })).json()) as UnitDto;
+    for (const headers of [{}, { Origin: 'https://evil.com' }] as Record<string, string>[]) {
+      expect((await remove(moon.id, ADMIN, headers)).status).toBe(403);
+    }
+    expect((await h.repos.units.list()).map((u) => u.name)).toContain('Moon');
   });
 });
 

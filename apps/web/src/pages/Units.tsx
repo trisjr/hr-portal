@@ -1,11 +1,21 @@
 import type { UnitDto } from '@hr-portal/contract';
-import { Building2Icon, PencilIcon, PlusIcon, SaveIcon } from 'lucide-react';
+import { Building2Icon, PencilIcon, PlusIcon, SaveIcon, Trash2Icon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
 import { api } from '@/api';
 import { FormField } from '@/components/FormField';
 import { Alert, AlertTitle } from '@/components/ui/alert';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
@@ -143,6 +153,27 @@ function RenameDialog({ target, onClose, onSaved }: { target: UnitDto | null; on
 function UnitsContent() {
   const { state, retry, refresh } = useApi<UnitDto[]>(API);
   const [renaming, setRenaming] = useState<UnitDto | null>(null);
+  const [deleting, setDeleting] = useState<UnitDto | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  /** Ngừng dùng, dùng lại, xóa: ghi ngay, lỗi (vd Unit còn nhân viên Active) thì báo toast; xong luôn tải lại danh sách. */
+  const write = (request: () => Promise<unknown>, success: string) => {
+    setBusy(true);
+    request()
+      .then(
+        () => toast.success(success),
+        (err: unknown) => toast.error(messageOf(err)),
+      )
+      .finally(() => {
+        setBusy(false);
+        refresh();
+      });
+  };
+
+  const toggle = (u: UnitDto) =>
+    write(() => api.put(`${API}/${encodeURIComponent(u.id)}`, { active: !u.active }), `${u.active ? 'Deactivated' : 'Reactivated'} ${u.name}.`);
+
+  const remove = (u: UnitDto) => write(() => api.delete(`${API}/${encodeURIComponent(u.id)}`), `Deleted ${u.name}.`);
 
   return (
     <section>
@@ -168,15 +199,44 @@ function UnitsContent() {
             rows={state.data.map((u) => [
               u.name,
               u.active ? <Badge variant="success">Active</Badge> : <Badge variant="outline">Inactive</Badge>,
-              <div className="flex justify-end">
-                <Button variant="ghost" size="icon" aria-label={`Rename ${u.name}`} onClick={() => setRenaming(u)}>
+              <div className="flex justify-end gap-1">
+                <Button variant="ghost" size="icon" aria-label={`Rename ${u.name}`} disabled={busy} onClick={() => setRenaming(u)}>
                   <PencilIcon aria-hidden="true" />
                 </Button>
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => toggle(u)}>
+                  <span aria-hidden="true">{u.active ? 'Deactivate' : 'Reactivate'}</span>
+                  <span className="sr-only">{`${u.active ? 'Deactivate' : 'Reactivate'} ${u.name}`}</span>
+                </Button>
+                {/* Unit đã có nhân viên hoặc chấm công chỉ ngừng dùng được, không xóa (ADR 0004). */}
+                {!u.used && (
+                  <Button variant="ghost" size="icon" aria-label={`Delete ${u.name}`} disabled={busy} onClick={() => setDeleting(u)}>
+                    <Trash2Icon aria-hidden="true" />
+                  </Button>
+                )}
               </div>,
             ])}
           />
         ))}
       <RenameDialog target={renaming} onClose={() => setRenaming(null)} onSaved={refresh} />
+      <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{`Delete ${deleting?.name ?? ''}?`}</AlertDialogTitle>
+            <AlertDialogDescription>This Unit has never been used. Deleting it removes it from the list for good.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (deleting !== null) remove(deleting);
+                setDeleting(null);
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }

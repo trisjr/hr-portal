@@ -10,7 +10,7 @@ const API = '/api/units';
 const adminMe: MeDto = { upn: 'a@x.vn', isOwner: false, employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null } };
 const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, employee: null };
 
-const unit = (id: string, name: string, active = true): UnitDto => ({ id, name, active });
+const unit = (id: string, name: string, active = true, used = true): UnitDto => ({ id, name, active, used });
 
 /** Danh sách sống trong mock: mỗi lần ghi thì GET sau trả bản mới. */
 function setup(initial: UnitDto[], me: MeDto = adminMe, extra: Parameters<typeof mockApi>[0] = {}) {
@@ -110,4 +110,46 @@ test('đổi tên trùng Unit khác: hiện lỗi server trong dialog, không đ
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
   expect(await within(dialog).findByText('Unit "ocean" already exists.')).toBeInTheDocument();
   expect(screen.getByRole('dialog', { name: 'Rename Unit' })).toBeInTheDocument();
+});
+
+test('ngừng dùng và dùng lại gửi PUT active, danh sách tải lại', async () => {
+  const s = setup([unit('1', 'Ocean'), unit('2', 'Old', false)], adminMe, {
+    [`PUT ${API}/1`]: () => {
+      s.set([unit('1', 'Ocean', false), unit('2', 'Old', false)]);
+      return json(unit('1', 'Ocean', false));
+    },
+    [`PUT ${API}/2`]: () => json(unit('2', 'Old')),
+  });
+  renderRoute(PATH);
+  fireEvent.click(within(await rowOf('Ocean')).getByRole('button', { name: 'Deactivate Ocean' }));
+  await waitFor(() => expect(callsTo(s.mock, `PUT ${API}/1`)).toHaveLength(1));
+  expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ active: false });
+  expect(await within(await rowOf('Ocean')).findByText('Inactive')).toBeInTheDocument();
+  fireEvent.click(within(await rowOf('Old')).getByRole('button', { name: 'Reactivate Old' }));
+  await waitFor(() => expect(callsTo(s.mock, `PUT ${API}/2`)).toHaveLength(1));
+  expect(bodyOf(callsTo(s.mock, `PUT ${API}/2`)[0]!)).toEqual({ active: true });
+});
+
+test('nút Delete chỉ có ở Unit chưa từng dùng', async () => {
+  setup([unit('1', 'Ocean'), unit('2', 'Fresh', true, false), unit('3', 'Old', false)]);
+  renderRoute(PATH);
+  expect(within(await rowOf('Fresh')).getByRole('button', { name: 'Delete Fresh' })).toBeInTheDocument();
+  expect(within(await rowOf('Ocean')).queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument();
+  expect(within(await rowOf('Old')).queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument();
+});
+
+test('xóa Unit: hỏi xác nhận, gửi DELETE, danh sách tải lại', async () => {
+  const s = setup([unit('1', 'Ocean'), unit('2', 'Fresh', true, false)], adminMe, {
+    [`DELETE ${API}/2`]: () => {
+      s.set([unit('1', 'Ocean')]);
+      return json({ id: '2' });
+    },
+  });
+  renderRoute(PATH);
+  fireEvent.click(within(await rowOf('Fresh')).getByRole('button', { name: 'Delete Fresh' }));
+  const dialog = await screen.findByRole('alertdialog', { name: 'Delete Fresh?' });
+  expect(callsTo(s.mock, `DELETE ${API}/2`)).toHaveLength(0);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(callsTo(s.mock, `DELETE ${API}/2`)).toHaveLength(1));
+  await waitFor(async () => expect(within(await table()).queryByText('Fresh')).not.toBeInTheDocument());
 });
