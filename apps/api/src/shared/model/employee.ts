@@ -19,6 +19,8 @@ export interface Employee {
   startDate: LocalDate;
   endDate: LocalDate | null;
   unitHistory: string | null;
+  /** Tên ngắn (`ShortName`), ví dụ `TrisJr`: duy nhất không phân biệt hoa thường, không có khoảng trắng. */
+  shortName: string | null;
 }
 
 /** Người phải logwork: chỉ theo `LogworkRequired` (ADR 0003). */

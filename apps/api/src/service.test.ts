@@ -91,6 +91,7 @@ async function pgWithPeople() {
       startDate: parseLocalDate('2026-01-01'),
       endDate: null,
       unitHistory: null,
+      shortName: null,
     });
   }
   const flow = heldFlow();

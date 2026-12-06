@@ -218,6 +218,11 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE attendance_records DROP COLUMN unit;
   ALTER TABLE attendance_records ADD COLUMN unit_id integer REFERENCES units (id);
   `,
+  // Tên ngắn của nhân viên, dùng trong tên task Bản lưu ClickUp (ADR 0005, issue #105).
+  `
+  ALTER TABLE employees ADD COLUMN short_name text;
+  CREATE UNIQUE INDEX employees_short_name ON employees (lower(short_name)) WHERE short_name IS NOT NULL;
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */
