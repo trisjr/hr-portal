@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { ConfigError, loadConfig } from './config.js';
+import { CONFIG_KEYS, ConfigError, loadConfig } from './config.js';
 
 const valid = {
   APP_ENV: 'development',
@@ -180,4 +181,10 @@ describe('loadConfig', () => {
       expect(errorOf({ ...valid, DEV_CLOCK_START: value }).variables).toEqual(['DEV_CLOCK_START']);
     },
   );
+
+  test('.env.example liệt kê mọi biến loadConfig đọc', () => {
+    const example = readFileSync(new URL('../../.env.example', import.meta.url), 'utf8');
+    const listed = [...example.matchAll(/^([A-Z_]+)=/gm)].map((m) => m[1]);
+    expect(CONFIG_KEYS.filter((k) => !listed.includes(k))).toEqual([]);
+  });
 });

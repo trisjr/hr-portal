@@ -177,6 +177,9 @@ const schema = z
     }
   });
 
+/** Tên mọi biến môi trường service đọc; `.env.example` phải liệt kê đủ (có test). */
+export const CONFIG_KEYS = Object.keys(schema.shape);
+
 export function loadConfig(env: Record<string, string | undefined>): Config {
   const input: Record<string, string> = { ...DEFAULTS };
   for (const [key, value] of Object.entries(env)) {

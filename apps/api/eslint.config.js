@@ -18,6 +18,19 @@ const openStatusBan = {
   message: "Đơn còn mở gồm cả 'Tạm hoãn': dùng isOpenRequest thay vì so với 'Chờ duyệt'.",
 };
 
+// Domain là hàm thuần: chỉ import trong domain và shared, không I/O, không thư viện ngoài.
+const domainImports = {
+  patterns: [
+    { regex: '^\\.\\./(?!shared/)', message: 'Domain chỉ import từ domain và shared.' },
+    { regex: '^(?!\\.)', message: 'Domain là hàm thuần, không import thư viện ngoài hay node:*.' },
+  ],
+};
+
+// Báo cáo và xuất công đọc kết quả tính công qua port AttendanceRules, không gọi hay chép lại domain.
+const noDomainImports = {
+  patterns: [{ regex: '/domain/', message: 'Lấy kết quả tính công qua shared/ports/attendance-rules, không import domain.' }],
+};
+
 export default tseslint.config(
   { ignores: ['node_modules', 'dist', '.spike'] },
   js.configs.recommended,
@@ -39,5 +52,15 @@ export default tseslint.config(
   {
     files: ['src/shared/model/request.ts'],
     rules: { 'no-restricted-syntax': realTimeBan },
+  },
+  {
+    files: ['src/domain/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: { 'no-restricted-imports': ['error', domainImports] },
+  },
+  {
+    files: ['src/reports/**/*.ts', 'src/export/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: { 'no-restricted-imports': ['error', noDomainImports] },
   },
 );
