@@ -1,6 +1,6 @@
 import type { UnitDto } from '@hr-portal/contract';
 import type { Employee } from '../shared/model/employee.js';
-import type { CatalogUnit } from '../shared/model/unit.js';
+import { sameUnit, type CatalogUnit } from '../shared/model/unit.js';
 import type { SiteDeps } from '../site/deps.js';
 
 const MAX_UNIT_NAME = 100;
@@ -18,7 +18,7 @@ type UnitDeps = Pick<SiteDeps, 'units' | 'employees'>;
 
 /** Head và số người suy ra từ nhân viên `Active` (qua cache), cùng luật lỗi `UNIT_HEAD_COUNT` của báo cáo Admin. */
 function toDto(u: CatalogUnit, used: Set<string>, employees: Employee[]): UnitDto {
-  const members = employees.filter((e) => e.active && e.unit?.id === u.id);
+  const members = employees.filter((e) => e.active && sameUnit(e.unit, u));
   const heads = members
     .filter((e) => e.role === 'Head')
     .map((e) => e.fullName)
@@ -57,7 +57,7 @@ export async function addUnit(deps: UnitDeps, body: Record<string, unknown>): Pr
 
 /** Đổi tên Unit, cùng luật tên như khi thêm; tên trùng Unit khác thì từ chối (không gộp). Ghi chú `UnitHistory` giữ nguyên. */
 export async function renameUnit(
-  deps: Pick<SiteDeps, 'units' | 'employees' | 'refreshCache'>,
+  deps: UnitDeps & Pick<SiteDeps, 'refreshCache'>,
   id: string,
   body: Record<string, unknown>,
 ): Promise<UnitWrite> {

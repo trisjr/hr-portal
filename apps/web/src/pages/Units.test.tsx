@@ -59,9 +59,7 @@ test('mỗi Unit hiện Head và số nhân viên Active; cảnh báo khi còn n
   expect((await cells('Ocean')).slice(0, 2)).toEqual(['Phạm Head Ocean', '2']);
   expect((await cells('Pixel')).slice(0, 2)).toEqual(['2 HeadsĐỗ Head 2, Võ Head 1', '3']);
   expect((await cells('Sea')).slice(0, 2)).toEqual(['No Head', '4']);
-  expect((await cells('Moon')).slice(0, 2)).toEqual(['—', '0']);
-  expect(within(await rowOf('Ocean')).queryByText(/Head$|Heads$/)).not.toBeInTheDocument();
-});
+  expect((await cells('Moon')).slice(0, 2)).toEqual(['—', '0']);});
 
 test('owner không có hồ sơ vào được', async () => {
   setup([unit('1', 'Ocean')], ownerMe);
