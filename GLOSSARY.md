@@ -13,11 +13,11 @@ Chức năng nhập và sửa dữ liệu nhân sự, nghỉ phép, ngày lễ t
 _Avoid_: dùng "HR" để chỉ người duyệt đơn
 
 **Head** (`Head`):
-Role trưởng một Unit. Không duyệt đơn; nhận cảnh báo và báo cáo của Unit mình. Mỗi Unit phải có đúng 1 Head đang hoạt động.
+Role trưởng một Unit. Không duyệt đơn; nhận cảnh báo và báo cáo của Unit mình. Mỗi Unit có Member hoặc Head đang hoạt động phải có đúng 1 Head đang hoạt động; Unit chỉ có Admin hoặc CEO thì không cần Head.
 _Avoid_: leader, trưởng nhóm
 
 **Unit**:
-Một đơn vị của công ty (ví dụ Mountain, Ocean, Pixel, Moon Nomad), nằm trong danh mục Unit do Admin và owner quản lý. Member và Head bắt buộc thuộc 1 Unit trong danh mục; Admin và CEO có thể không thuộc Unit nào. Head của Unit là người có role Head thuộc Unit đó, không phải thuộc tính của Unit. Đổi tên Unit là sửa tên của cùng Unit đó, áp dụng cả cho các ngày đã qua.
+Một đơn vị của công ty (ví dụ Mountain, Ocean, Pixel, Moon Nomad), nằm trong danh mục Unit do Admin và owner quản lý. Head bắt buộc thuộc 1 Unit trong danh mục; Member, Admin và CEO có thể không thuộc Unit nào; Admin và CEO thuộc một Unit chỉ để xếp nhóm, không có thêm quyền gì. Member không thuộc Unit nào chỉ do Admin và CEO theo dõi, không Head nào nhận cảnh báo hay báo cáo về người đó. Head của Unit là người có role Head thuộc Unit đó, không phải thuộc tính của Unit. Đổi tên Unit là sửa tên của cùng Unit đó, áp dụng cả cho các ngày đã qua.
 _Avoid_: team, phòng ban
 
 **Unit ngừng dùng** (`inactive Unit`):

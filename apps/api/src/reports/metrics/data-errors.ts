@@ -1,5 +1,5 @@
 import type { AttendanceRecord } from '../../shared/model/attendance.js';
-import { sameUnit } from '../../shared/model/unit.js';
+import { sameUnit, unitNeedsHead } from '../../shared/model/unit.js';
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
 import type { CardIntent } from '../../shared/ports/card-sender.js';
 import type { ReportDataset } from '../../shared/ports/reports.js';
@@ -58,12 +58,14 @@ export function dataErrors(dataset: ReportDataset, date: LocalDate, rules: Atten
     (a, b) => a.name.localeCompare(b.name),
   );
   for (const unit of units) {
+    // Unit chỉ có Admin, CEO thì không cần Head.
+    if (!unitNeedsHead(unit, active)) continue;
     const heads = active.filter((e) => sameUnit(e.unit, unit) && e.role === 'Head').length;
     if (heads !== 1) errors.push({ kind: 'UNIT_HEAD_COUNT', text: L.unitHeadCount(unit.name, heads) });
   }
 
   for (const e of active) {
-    if ((e.role === 'Member' || e.role === 'Head') && e.unit === null) {
+    if (e.role === 'Head' && e.unit === null) {
       errors.push({ kind: 'UNIT_MISSING', text: L.unitMissing(e.fullName) });
     }
   }

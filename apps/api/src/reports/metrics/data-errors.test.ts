@@ -69,17 +69,38 @@ test('dataErrors: Unit có 0 Head và Unit có 2 Head', () => {
   expect(errors.map((e) => e.text)).toEqual([L.unitHeadCount('Ocean', 2), L.unitHeadCount('Pixel', 0)]);
 });
 
+test('dataErrors: Unit chỉ có Admin và CEO không cần Head', () => {
+  const ds = world();
+  ds.employees.push(makeEmployee({ personnelId: 'TNM818', unit: unitOf('BOD'), role: 'CEO' }));
+  ds.employees.push(makeEmployee({ personnelId: 'TNM819', unit: unitOf('BOD'), role: 'Admin' }));
+  expect(dataErrors(ds, DAY, rules)).toEqual([]);
+});
+
+test('dataErrors: Unit chỉ có 1 Head, không có Member, không phải lỗi', () => {
+  const ds = world();
+  ds.employees.push(makeEmployee({ personnelId: 'TNM820', unit: unitOf('Moon Nomad'), role: 'Head' }));
+  expect(dataErrors(ds, DAY, rules)).toEqual([]);
+});
+
 test('dataErrors: Unit không còn người Active không bị báo số Head', () => {
   const ds = world();
   ds.employees.push(makeEmployee({ personnelId: 'TNM814', unit: unitOf('Pixel'), active: false, endDate: d('2026-11-30') }));
   expect(dataErrors(ds, DAY, rules)).toEqual([]);
 });
 
-test('dataErrors: Member không có Unit', () => {
+test('dataErrors: Member, Admin, CEO không có Unit không phải lỗi', () => {
   const ds = world();
-  ds.employees.push(makeEmployee({ personnelId: 'TNM812', fullName: 'Thiếu Unit', unit: null, role: 'Member' }));
+  ds.employees.push(makeEmployee({ personnelId: 'TNM812', unit: null, role: 'Member' }));
+  ds.employees.push(makeEmployee({ personnelId: 'TNM815', unit: null, role: 'Admin' }));
+  ds.employees.push(makeEmployee({ personnelId: 'TNM816', unit: null, role: 'CEO' }));
+  expect(dataErrors(ds, DAY, rules)).toEqual([]);
+});
+
+test('dataErrors: Head không có Unit', () => {
+  const ds = world();
+  ds.employees.push(makeEmployee({ personnelId: 'TNM817', fullName: 'Head lạc', unit: null, role: 'Head' }));
   expect(dataErrors(ds, DAY, rules)).toEqual([
-    { kind: 'UNIT_MISSING', text: L.unitMissing('Thiếu Unit') },
+    { kind: 'UNIT_MISSING', text: 'Head lạc: Head is missing a Unit' },
   ]);
 });
 

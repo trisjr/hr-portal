@@ -1,3 +1,5 @@
+import type { Employee } from './employee.js';
+
 /** Unit mà nhân viên và bản ghi chấm công tham chiếu (ADR 0004): so sánh theo `id`, hiển thị `name`. */
 export interface Unit {
   id: string;
@@ -12,3 +14,9 @@ export interface CatalogUnit extends Unit {
 /** Cùng một Unit (theo id); `null` chỉ bằng `null`. */
 export const sameUnit = (a: Unit | null, b: Unit | null): boolean =>
   a === null || b === null ? a === b : a.id === b.id;
+
+/** Unit cần đúng 1 Head khi có ít nhất một Member hoặc Head `Active`; Unit chỉ có Admin, CEO thì không. */
+export const unitNeedsHead = (
+  unit: Unit,
+  employees: readonly Pick<Employee, 'active' | 'role' | 'unit'>[],
+): boolean => employees.some((e) => e.active && (e.role === 'Member' || e.role === 'Head') && sameUnit(e.unit, unit));

@@ -1,6 +1,6 @@
 import type { UnitDto } from '@hr-portal/contract';
 import type { Employee } from '../shared/model/employee.js';
-import { sameUnit, type CatalogUnit } from '../shared/model/unit.js';
+import { sameUnit, unitNeedsHead, type CatalogUnit } from '../shared/model/unit.js';
 import type { SiteDeps } from '../site/deps.js';
 
 const MAX_UNIT_NAME = 100;
@@ -23,7 +23,15 @@ function toDto(u: CatalogUnit, used: Set<string>, employees: Employee[]): UnitDt
     .filter((e) => e.role === 'Head')
     .map((e) => e.fullName)
     .sort((a, b) => a.localeCompare(b));
-  return { id: u.id, name: u.name, active: u.active, used: used.has(u.id), heads, activeMembers: members.length };
+  return {
+    id: u.id,
+    name: u.name,
+    active: u.active,
+    used: used.has(u.id),
+    heads,
+    activeMembers: members.length,
+    needsHead: unitNeedsHead(u, members),
+  };
 }
 
 /** DTO của một Unit vừa ghi, kèm `used` và nhân viên đọc lại. */
