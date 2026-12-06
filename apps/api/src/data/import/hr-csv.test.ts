@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { parseEmployees, parseHolidayDates, parseHolidays, parseLeaves } from './hr-csv.js';
+import type { Employee } from '../../shared/model/employee.js';
+import { keepExistingFields, parseEmployees, parseHolidayDates, parseHolidays, parseLeaves } from './hr-csv.js';
 
 /** Danh mục Unit của các ca test: Dev đang dùng, Old đã ngừng dùng. */
 const UNITS = [
@@ -210,5 +211,53 @@ describe('parseHolidayDates', () => {
       rows: ['2026-12-25'],
       errors: [expect.stringMatching(/^3: Date /)],
     });
+  });
+});
+
+describe('keepExistingFields (import:hr)', () => {
+  /** TNM001 đã có trong DB, có tên ngắn và đã bật Sync ClickUp. */
+  const EXISTING: Employee[] = [
+    {
+      id: '7',
+      personnelId: 'TNM001',
+      fullName: 'Nguyễn An',
+      email: 'an@tenomad.com',
+      unit: null,
+      role: 'Member',
+      attendanceRequired: true,
+      logworkRequired: true,
+      active: true,
+      startDate: '2026-01-05' as Employee['startDate'],
+      endDate: null,
+      unitHistory: null,
+      shortName: 'An.N',
+      clickUpSyncEnabled: true,
+    },
+  ];
+  const rowsOf = (text: string) => parseEmployees(text, null).rows;
+
+  test('file không có cột ShortName: người đã có giữ tên ngắn và Sync ClickUp', () => {
+    const text = ['PersonnelID,FullName,Email,Role,StartDate', 'TNM001,Nguyễn An Mới,an@tenomad.com,Member,2026-01-05'].join('\n');
+    expect(keepExistingFields(text, rowsOf(text), EXISTING)).toEqual([
+      expect.objectContaining({ personnelId: 'TNM001', fullName: 'Nguyễn An Mới', shortName: 'An.N', clickUpSyncEnabled: true }),
+    ]);
+  });
+
+  test('cột ShortName có mặt: ô trống xóa tên ngắn, ô có giá trị thay tên ngắn; Sync ClickUp vẫn giữ', () => {
+    const text = ['PersonnelID,FullName,Email,Role,StartDate,ShortName', 'TNM001,Nguyễn An,an@tenomad.com,Member,2026-01-05,'].join('\n');
+    expect(keepExistingFields(text, rowsOf(text), EXISTING)).toEqual([
+      expect.objectContaining({ personnelId: 'TNM001', shortName: null, clickUpSyncEnabled: true }),
+    ]);
+    const renamed = ['PersonnelID,FullName,Email,Role,StartDate,ShortName', 'TNM001,Nguyễn An,an@tenomad.com,Member,2026-01-05,AnN'].join('\n');
+    expect(keepExistingFields(renamed, rowsOf(renamed), EXISTING)).toEqual([
+      expect.objectContaining({ personnelId: 'TNM001', shortName: 'AnN', clickUpSyncEnabled: true }),
+    ]);
+  });
+
+  test('người mới: giữ giá trị trong file, Sync ClickUp tắt', () => {
+    const text = ['PersonnelID,FullName,Email,Role,StartDate', 'TNM002,Trần Bình,binh@tenomad.com,Member,2026-02-01'].join('\n');
+    expect(keepExistingFields(text, rowsOf(text), EXISTING)).toEqual([
+      expect.objectContaining({ personnelId: 'TNM002', shortName: null, clickUpSyncEnabled: false }),
+    ]);
   });
 });

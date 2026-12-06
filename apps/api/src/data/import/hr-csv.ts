@@ -165,6 +165,28 @@ export function parseEmployeeRows(table: string[][], units: CatalogUnit[] | null
   });
 }
 
+/**
+ * `import:hr` ghi đè người đã có theo `rows` (đọc từ `text`), nhưng giữ Sync ClickUp (file không bao giờ có cột này,
+ * người đó tự bật trên trang Logwork) và giữ tên ngắn khi file không có cột `ShortName`. Người mới giữ nguyên dòng.
+ */
+export function keepExistingFields(
+  text: string,
+  rows: Omit<Employee, 'id'>[],
+  existing: Employee[],
+): Omit<Employee, 'id'>[] {
+  const hasShortName = (parseCsv(text)[0] ?? []).some((h) => h.trim() === 'ShortName');
+  const known = new Map(existing.map((e) => [e.personnelId, e]));
+  return rows.map((row) => {
+    const current = known.get(row.personnelId);
+    if (current === undefined) return row;
+    return {
+      ...row,
+      shortName: hasShortName ? row.shortName : current.shortName,
+      clickUpSyncEnabled: current.clickUpSyncEnabled,
+    };
+  });
+}
+
 export function parseLeaves(text: string): ParseResult<Omit<Leave, 'id'>> {
   return parseTable(parseCsv(text), ['PersonnelID', 'Date', 'Type', 'Half'], (r) => ({
     personnelId: r.required('PersonnelID'),

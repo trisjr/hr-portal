@@ -9,7 +9,14 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { parseEmployees, parseHolidayDates, parseHolidays, parseLeaves, type ParseResult } from '../src/data/import/hr-csv.js';
+import {
+  keepExistingFields,
+  parseEmployees,
+  parseHolidayDates,
+  parseHolidays,
+  parseLeaves,
+  type ParseResult,
+} from '../src/data/import/hr-csv.js';
 import { connectPostgres } from '../src/data/postgres/db.js';
 import { createPgRepos } from '../src/data/postgres/index.js';
 import { systemClock } from '../src/shared/clock.js';
@@ -92,9 +99,9 @@ try {
   const units = await repos.units.list();
   const withUnits = load('Nhân viên', opts.employees, (text) => parseEmployees(text, units));
   if (failed) throw new Error('cột Unit có tên không dùng được, không ghi gì. Tạo Unit trên trang Units rồi chạy lại.');
-  // File không có Sync ClickUp (người đó tự bật trên trang Logwork): người đã có giữ giá trị trong DB.
-  const syncEnabled = new Set((await repos.employees.list()).filter((e) => e.clickUpSyncEnabled).map((e) => e.personnelId));
-  for (const e of withUnits) await w.upsertEmployee({ ...e, clickUpSyncEnabled: syncEnabled.has(e.personnelId) });
+  // Người đã có giữ Sync ClickUp, và giữ tên ngắn khi file không có cột ShortName.
+  const text = opts.employees === undefined ? '' : readFileSync(opts.employees, 'utf8');
+  for (const e of keepExistingFields(text, withUnits, await repos.employees.list())) await w.upsertEmployee(e);
   for (const l of leaves) await w.addLeave(l);
   for (const h of holidays) await w.addHoliday(h);
   let leavesRemoved = 0;
