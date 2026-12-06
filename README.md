@@ -1,6 +1,6 @@
 # HR Portal
 
-Chấm công 2 ca mỗi ngày, logwork nhập trên site, báo cáo và bảng công tháng cho Tenomad. Thuật ngữ nằm ở [GLOSSARY.md](GLOSSARY.md), thiết kế ở [docs/superpowers/specs/](docs/superpowers/specs/).
+Chấm công 2 ca mỗi ngày, logwork nhập trên site, báo cáo và bảng công tháng cho Tenomad. Thuật ngữ nằm ở [GLOSSARY.md](GLOSSARY.md), quyết định ở [docs/adr/](docs/adr/).
 
 ## Cấu trúc
 

@@ -1,6 +1,6 @@
 # Bảng đối chiếu chức năng SSR và FE
 
-Nguồn: spec `docs/superpowers/specs/2026-11-30-power-automate-site-design.md` mục 6.1 và 6.2, kiểm lại với bản SSR đã xóa ở commit `40b91a8` (`apps/api/src/site/render/{punch,request,report,view}.ts` và `apps/api/src/site/pages/*.ts`; xem lại bằng `git show 40b91a8^:<đường dẫn>`).
+Nguồn: spec `docs/superpowers/specs/2026-11-30-power-automate-site-design.md` mục 6.1 và 6.2 (đã xóa khỏi repo, xem bằng `git show 475a687:<đường dẫn>`), kiểm lại với bản SSR đã xóa ở commit `40b91a8` (`apps/api/src/site/render/{punch,request,report,view}.ts` và `apps/api/src/site/pages/*.ts`; xem lại bằng `git show 40b91a8^:<đường dẫn>`).
 Task 8 chỉ được xóa SSR khi mọi dòng đã tích. Chữ hiển thị giữ y nguyên bản SSR (nguồn chữ ghi ở cột đầu khi cần). Tên trang/component là tên dự kiến, test là tên dự kiến (`file › kịch bản`).
 
 | Chức năng | Trang / component FE (dự kiến) | Test phủ | Xong |

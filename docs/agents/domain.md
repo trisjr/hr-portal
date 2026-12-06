@@ -38,6 +38,10 @@ Multi-context repo (presence of `GLOSSARY-MAP.md` at the root):
         └── docs/adr/
 ```
 
+## Tests are the behavior spec
+
+There is no separate spec of current behavior. To learn what the system does now, read the tests of the area (domain tests name their rule, e.g. `R14 đơn Từ chối không tính`), then the ADRs for why. If a doc disagrees with a passing test, the test describes what runs: flag the conflict instead of following the doc.
+
 ## Use the glossary's vocabulary
 
 When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md`. Don't drift to synonyms the glossary explicitly avoids.

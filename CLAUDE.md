@@ -33,7 +33,7 @@ Time: store UTC, compute business logic in `Asia/Ho_Chi_Minh`, and take `now` fr
 
 ## Domain sources and precedence
 
-`ADR (docs/adr/)` and `GLOSSARY.md` > `docs/superpowers/specs/` design > `docs/requirements/` original spec. Specs were written for SharePoint + Microsoft Graph + a Teams bot; `specs/2026-12-01-no-entra-sqlite-design.md` replaced that with Postgres, Power Automate notifications and magic-link login. Old names (`HR_Employees`, `HR_Adjustment_Logs`, "bot", "card") survive in code and docs. Some `.claude/agents/*` descriptions and `docs/agents/team-conventions.md` (directory ownership) still describe the SharePoint/Teams-SDK era.
+The current spec is `docs/adr/` and `GLOSSARY.md` (decisions and terms) plus the tests (behavior). Domain tests carry rule IDs such as `R8` or `R14` in their names; the test name itself states the rule. `docs/requirements/` is the original spec, written for SharePoint + Microsoft Graph + a Teams bot: read it for background, and where it differs, ADR, glossary and tests win. Issues hold the reason for each change. The build-out design specs and plans were removed; read them with `git show 475a687:docs/superpowers/<path>` only for history. Old names (`HR_Employees`, `HR_Adjustment_Logs`, "bot", "card") survive in code and docs. Some `.claude/agents/*` descriptions still describe the SharePoint/Teams-SDK era.
 
 Code identifiers use the English term from `GLOSSARY.md`; docs, comments and log messages are in Vietnamese.
 
