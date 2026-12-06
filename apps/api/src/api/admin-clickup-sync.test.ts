@@ -149,7 +149,7 @@ describe('quyền và dữ liệu vào', () => {
     [{ unitId: 'OCEAN' }, 'Week must be in YYYY-Www format, e.g. 2026-W50.'],
     [{ unitId: 'OCEAN', week: '2026-W50', personnelId: 7 }, 'Employee not found.'],
     [{ unitId: 'OCEAN', week: '2026-W50', personnelId: 'TNM999' }, 'Employee not found.'],
-  ])('body %j: 400 %s, không gọi ClickUp', async (body, error) => {
+  ])('body %j: 400 %s, không gọi ClickUp', async (body: Record<string, unknown>, error) => {
     const s = await setup();
     await s.enable('TNM001');
     const res = await s.sync(body.unitId === 'OCEAN' ? { ...body, unitId: s.ocean.id } : body);
