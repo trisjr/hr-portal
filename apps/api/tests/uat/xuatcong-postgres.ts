@@ -97,6 +97,9 @@ export async function xuatcongOnPostgres() {
     ...data,
     config,
     refreshCache: () => cache.refresh(),
+    clickUp: null,
+    units: db.units,
+    clickUpArchives: db.clickUpArchives,
   });
   const deps: BotDeps = {
     clock,

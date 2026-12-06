@@ -44,6 +44,7 @@ const config: Config = {
   data: { dir: './khong-dung', databaseUrl: 'postgres://khong-dung/db' },
   notify: { flowUrls: [], flowSecret: SECRET, adminChatId: null },
   devClockStart: null,
+  clickUp: { archiveToken: null },
 };
 
 interface FlowCall {
@@ -119,6 +120,8 @@ async function startService(dir: string, flowUrl: string, clock: FakeClock, exis
         startDate: parseLocalDate('2026-01-01'),
         endDate: null,
         unitHistory: null,
+        shortName: null,
+        clickUpSyncEnabled: false,
       });
     }
   }

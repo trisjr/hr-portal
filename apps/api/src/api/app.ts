@@ -3,11 +3,13 @@ import type {
   ApiError,
   ApprovalListDto,
   ApprovalListItemDto,
+  ClickUpSyncWeekDto,
   EmployeeErrorDto,
   LogworkMonthDto,
   MeDto,
   ReportDto,
   TodayDto,
+  UnitErrorDto,
 } from '@hr-portal/contract';
 import { Hono, type Context, type HonoRequest } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -15,6 +17,7 @@ import { exportMonth } from '../bot/commands/export.js';
 import { REMOVED_VERB_MESSAGE, REMOVED_VERBS } from '../bot/action-data.js';
 import { routeAction } from '../bot/router.js';
 import type { HrRequest } from '../shared/model/request.js';
+import { parseIsoWeek } from '../shared/model/clickup-archive.js';
 import { localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import { audienceFor, loadReport } from '../site/reports.js';
 import type { SiteDeps } from '../site/deps.js';
@@ -22,8 +25,10 @@ import { pendingForViewer } from '../site/pending.js';
 import { readSessionAndRenew } from '../site/session.js';
 import { resolveViewer, type Viewer } from '../site/viewer.js';
 import { ADMIN_ONLY, proxyOptions } from './admin.js';
+import { adminClickUpSync } from './admin-clickup-sync.js';
 import { approvalDetailView } from './approvals.js';
 import { canReadLogwork, logworkMonth, logworkPeople, parseMonth } from './logwork.js';
+import { CLICKUP_OWN_ONLY, clickUpWeek, currentIsoWeek, setClickUpSync, syncOwnWeek, type ClickUpSiteDeps } from './clickup-sync.js';
 import { addCategory, categoryList, reorderCategories, updateCategory, type CategoryWrite } from './logwork-categories.js';
 import {
   addEmployee,
@@ -107,6 +112,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     const me: MeDto = {
       upn,
       isOwner,
+      clickUpArchiveEnabled: deps.clickUp !== null,
       employee: employee && {
         personnelId: employee.personnelId,
         fullName: employee.fullName,
@@ -221,6 +227,47 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     }
   });
 
+  // Sync ClickUp của chính người xem (ADR 0005). Không có `CLICKUP_ARCHIVE_TOKEN` thì như không có route.
+  // `/api/clickup-sync/*` của Hono khớp cả `/api/clickup-sync`.
+  app.use('/api/clickup-sync/*', async (c, next) => {
+    if (deps.clickUp === null) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
+    const employee = c.get('viewer').employee;
+    if (employee === null) return c.json({ error: UNKNOWN_VIEWER } satisfies ApiError, 403);
+    // Chỉ xem, sync tuần của chính mình; Admin sync hộ người khác qua route riêng.
+    const person = c.req.query('person');
+    if (person !== undefined && person !== employee.personnelId) {
+      return c.json({ error: CLICKUP_OWN_ONLY } satisfies ApiError, 403);
+    }
+    await next();
+  });
+  const clickUpDeps = deps as ClickUpSiteDeps;
+
+  app.get('/api/clickup-sync', async (c) => {
+    const page: ClickUpSyncWeekDto = await clickUpWeek(clickUpDeps, c.get('viewer').employee!, currentIsoWeek(deps));
+    return c.json(page);
+  });
+
+  app.get('/api/clickup-sync/:week', async (c) => {
+    const week = parseIsoWeek(c.req.param('week'));
+    if (week === null) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
+    const page: ClickUpSyncWeekDto = await clickUpWeek(clickUpDeps, c.get('viewer').employee!, week);
+    return c.json(page);
+  });
+
+  app.put('/api/clickup-sync', async (c) => {
+    const body = await readJsonObject(c.req);
+    if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
+    const result = await setClickUpSync(clickUpDeps, c.get('viewer').employee!, body);
+    return result.kind === 'ok' ? c.json(result.value) : c.json({ error: result.error } satisfies ApiError, 400);
+  });
+
+  app.post('/api/clickup-sync/:week', async (c) => {
+    const week = parseIsoWeek(c.req.param('week'));
+    if (week === null) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
+    const result = await syncOwnWeek(clickUpDeps, c.get('viewer').employee!, week);
+    return result.kind === 'ok' ? c.json(result.value) : c.json({ error: result.error } satisfies ApiError, 400);
+  });
+
   // Trang Nhân viên: owner (kể cả khi không có hồ sơ) và Admin.
   app.use('/api/employees/*', async (c, next) => {
     if (!canManageEmployees(c.get('viewer'))) return c.json({ error: EMPLOYEES_FORBIDDEN } satisfies ApiError, 403);
@@ -274,7 +321,10 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       case 'ok':
         return c.json(result.value);
       case 'invalid':
-        return c.json({ error: result.error } satisfies ApiError, 400);
+        return c.json(
+          (result.field === undefined ? { error: result.error } : { error: result.error, field: result.field }) satisfies UnitErrorDto,
+          400,
+        );
       case 'not-found':
         return c.json({ error: UNIT_NOT_FOUND } satisfies ApiError, 404);
     }
@@ -319,6 +369,15 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     // Admin đã được middleware `/api/admin/*` bảo đảm; `exportMonth` nhận `MM/YYYY`.
     const result = await exportMonth(deps, c.get('viewer').employee!, `${match[2]}/${match[1]}`);
     return c.json(toActionDto(result));
+  });
+
+  // Admin sync ClickUp một tuần cho một Unit hoặc một người (ADR 0005). Không có `CLICKUP_ARCHIVE_TOKEN` thì như không có route.
+  app.post('/api/admin/clickup-sync', async (c) => {
+    if (deps.clickUp === null) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
+    const body = await readJsonObject(c.req);
+    if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
+    const result = await adminClickUpSync(clickUpDeps, body);
+    return result.kind === 'ok' ? c.json(result.value) : c.json({ error: result.error } satisfies ApiError, 400);
   });
 
   // Hạng mục logwork (#67): chỉ Admin, qua middleware `/api/admin/*`.

@@ -1,4 +1,4 @@
-import type { ApiError, EmployeeDto, EmployeeUpdateDto, UnitDto } from '@hr-portal/contract';
+import type { ApiError, EmployeeDto, EmployeeUpdateDto, MeDto, UnitDto, UnitErrorDto } from '@hr-portal/contract';
 import ExcelJS from 'exceljs';
 import { describe, expect, test } from 'vitest';
 import { OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
@@ -10,9 +10,10 @@ import { sessionCookie } from '../site/testing.js';
 import { createApi } from './app.js';
 
 const ADMIN = 'tnm020@tenomad.test';
+const FOLDER = '901813005462';
 
-async function setup() {
-  const h = createHarness({ now: vn('2026-12-07', '09:00'), ownerEmail: OWNER_EMAIL });
+async function setup(options: { clickUpArchiveEnabled?: boolean } = {}) {
+  const h = createHarness({ now: vn('2026-12-07', '09:00'), ownerEmail: OWNER_EMAIL, ...options });
   await h.cache.refresh();
   const app = createApi(h.siteDeps);
   const origin = new URL(h.siteDeps.config.site.baseUrl).origin;
@@ -63,6 +64,7 @@ describe('quyền', () => {
         await setActive(ocean, false, upn),
         await setActive(moon.id, true, upn),
         await remove(moon.id, upn),
+        await rename(ocean, { name: 'Ocean', clickUpFolderId: FOLDER }, upn),
       ]) {
         expect(res.status).toBe(403);
         expect(await res.json()).toEqual({ error: 'Only owner and Admin can access this page.' });
@@ -72,6 +74,7 @@ describe('quyền', () => {
         ['Ocean', true],
         ['Pixel', true],
       ]);
+      expect(h.clickUp.calls).toEqual([]);
     },
   );
 
@@ -95,7 +98,7 @@ test('GET trả mọi Unit theo tên; `used` cho biết Unit đã từng dùng',
     ['Ocean', true, true],
     ['Pixel', true, true],
   ]);
-  expect(Object.keys(units[0]!).sort()).toEqual(['active', 'activeMembers', 'heads', 'id', 'name', 'needsHead', 'used']);
+  expect(Object.keys(units[0]!).sort()).toEqual(['active', 'activeMembers', 'clickUpFolderId', 'heads', 'id', 'name', 'needsHead', 'used']);
 });
 
 describe('Head và số nhân viên Active của từng Unit', () => {
@@ -136,6 +139,7 @@ describe('Head và số nhân viên Active của từng Unit', () => {
         active: true,
         startDate: '2026-01-01',
         endDate: '',
+        shortName: '',
       } satisfies EmployeeUpdateDto),
     });
     expect(res.status).toBe(200);
@@ -169,7 +173,16 @@ describe('POST /api/units', () => {
     const res = await add({ name: '  Moon Nomad ' });
     expect(res.status).toBe(200);
     const created = (await res.json()) as UnitDto;
-    expect(created).toEqual({ id: expect.any(String) as string, name: 'Moon Nomad', active: true, used: false, heads: [], activeMembers: 0, needsHead: false });
+    expect(created).toEqual({
+      id: expect.any(String) as string,
+      name: 'Moon Nomad',
+      active: true,
+      used: false,
+      heads: [],
+      activeMembers: 0,
+      needsHead: false,
+      clickUpFolderId: null,
+    });
     expect(((await (await list()).json()) as UnitDto[]).map((u) => u.name)).toEqual(['Moon Nomad', 'Ocean', 'Pixel']);
   });
 
@@ -208,6 +221,7 @@ describe('PUT /api/units/:id', () => {
       heads: ['Phạm Head Ocean'],
       activeMembers: 2,
       needsHead: true,
+      clickUpFolderId: null,
     } satisfies UnitDto);
     expect(((await (await list()).json()) as UnitDto[]).map((u) => [u.id, u.name])).toEqual([
       [id, 'Biển'],
@@ -271,6 +285,7 @@ describe('ngừng dùng và dùng lại: PUT /api/units/:id với { active }', (
       heads: [],
       activeMembers: 0,
       needsHead: false,
+      clickUpFolderId: null,
     } satisfies UnitDto);
     const on = await setActive(pixel, true);
     expect(on.status).toBe(200);
@@ -411,5 +426,137 @@ describe('sau khi đổi tên', () => {
     wb.eachSheet((sheet) => sheet.eachRow((row) => row.eachCell((cell) => cells.push(cell.text))));
     expect(cells).toContain(RENAMED);
     expect(cells.some((c) => c.replaceAll('Phạm Head Ocean', '').includes('Ocean'))).toBe(false);
+  });
+});
+
+describe('Folder ClickUp của Unit', () => {
+  /** Harness có ClickUp giả với Folder `FOLDER` và `901800000000`. */
+  async function withFolders(options: { clickUpArchiveEnabled?: boolean } = {}) {
+    const s = await setup(options);
+    s.h.clickUp.addFolder(FOLDER, [{ id: '901', name: 'Sprint 24 (30/11 - 13/12)', status: 'active' }]);
+    s.h.clickUp.addFolder('901800000000', []);
+    return s;
+  }
+  const folderOf = async (s: Awaited<ReturnType<typeof setup>>, name: string) =>
+    ((await (await s.list()).json()) as UnitDto[]).find((u) => u.name === name)!.clickUpFolderId;
+
+  test.each([ADMIN, OWNER_EMAIL])('%s đặt, đổi rồi xóa Folder của Unit; đặt và đổi đều kiểm tra Folder trên ClickUp', async (upn) => {
+    const s = await withFolders();
+    const ocean = await s.unitId('Ocean');
+    const set = await s.rename(ocean, { name: 'Ocean', clickUpFolderId: ` ${FOLDER} ` }, upn);
+    expect(set.status).toBe(200);
+    expect(((await set.json()) as UnitDto).clickUpFolderId).toBe(FOLDER);
+    expect(await folderOf(s, 'Ocean')).toBe(FOLDER);
+    expect((await s.rename(ocean, { name: 'Ocean', clickUpFolderId: '901800000000' }, upn)).status).toBe(200);
+    expect(await folderOf(s, 'Ocean')).toBe('901800000000');
+    expect(s.h.clickUp.calls).toEqual([
+      { op: 'listLists', id: FOLDER },
+      { op: 'listLists', id: '901800000000' },
+    ]);
+    const cleared = await s.rename(ocean, { name: 'Ocean', clickUpFolderId: '' }, upn);
+    expect(cleared.status).toBe(200);
+    expect(((await cleared.json()) as UnitDto).clickUpFolderId).toBeNull();
+    expect(s.h.clickUp.calls).toHaveLength(2);
+  });
+
+  test('xóa bằng null cũng được và không gọi ClickUp, kể cả khi token hỏng', async () => {
+    const s = await withFolders();
+    const ocean = await s.unitId('Ocean');
+    await s.rename(ocean, { name: 'Ocean', clickUpFolderId: FOLDER });
+    s.h.clickUp.tokenRejected = true;
+    expect((await s.rename(ocean, { name: 'Ocean', clickUpFolderId: null })).status).toBe(200);
+    expect(await folderOf(s, 'Ocean')).toBeNull();
+    expect(s.h.clickUp.calls).toHaveLength(1);
+  });
+
+  test('thêm Unit kèm Folder: kiểm tra rồi lưu cùng Unit mới', async () => {
+    const s = await withFolders();
+    const res = await s.add({ name: 'Moon', clickUpFolderId: FOLDER });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as UnitDto).clickUpFolderId).toBe(FOLDER);
+    expect(await folderOf(s, 'Moon')).toBe(FOLDER);
+  });
+
+  test('Folder không có trên ClickUp: 400, không đổi tên cũng không đổi Folder', async () => {
+    const s = await withFolders();
+    const ocean = await s.unitId('Ocean');
+    const res = await s.rename(ocean, { name: 'Biển', clickUpFolderId: '123' });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'ClickUp Folder 123 was not found.', field: 'clickUpFolderId' } satisfies UnitErrorDto);
+    expect((await s.h.repos.units.list()).find((u) => u.id === ocean)).toMatchObject({ name: 'Ocean', clickUpFolderId: null });
+  });
+
+  test('token không vào được Folder: 400 với câu báo riêng', async () => {
+    const s = await withFolders();
+    s.h.clickUp.deniedFolders.add(FOLDER);
+    const res = await s.rename(await s.unitId('Ocean'), { name: 'Ocean', clickUpFolderId: FOLDER });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: `The ClickUp token cannot access Folder ${FOLDER}.`,
+      field: 'clickUpFolderId',
+    } satisfies UnitErrorDto);
+    expect(await folderOf(s, 'Ocean')).toBeNull();
+  });
+
+  test('thêm Unit với Folder không có: 400, không thêm Unit', async () => {
+    const s = await withFolders();
+    expect((await s.add({ name: 'Moon', clickUpFolderId: '123' })).status).toBe(400);
+    expect((await s.h.repos.units.list()).map((u) => u.name)).toEqual(['Ocean', 'Pixel']);
+  });
+
+  test('đổi tên mà giữ nguyên Folder: không kiểm tra lại, ClickUp lỗi vẫn đổi tên được', async () => {
+    const s = await withFolders();
+    const ocean = await s.unitId('Ocean');
+    await s.rename(ocean, { name: 'Ocean', clickUpFolderId: FOLDER });
+    s.h.clickUp.tokenRejected = true;
+    expect((await s.rename(ocean, { name: 'Biển', clickUpFolderId: FOLDER })).status).toBe(200);
+    expect(s.h.clickUp.calls).toHaveLength(1);
+  });
+
+  test('body đổi tên không có clickUpFolderId: giữ Folder đã lưu', async () => {
+    const s = await withFolders();
+    const ocean = await s.unitId('Ocean');
+    await s.rename(ocean, { name: 'Ocean', clickUpFolderId: FOLDER });
+    expect((await s.rename(ocean, { name: 'Biển' })).status).toBe(200);
+    expect(await folderOf(s, 'Biển')).toBe(FOLDER);
+  });
+
+  test.each([5, true, {}])('clickUpFolderId không phải chuỗi: 400 (%j)', async (value) => {
+    const s = await withFolders();
+    const res = await s.rename(await s.unitId('Ocean'), { name: 'Ocean', clickUpFolderId: value });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'ClickUp Folder id must be text.', field: 'clickUpFolderId' } satisfies UnitErrorDto);
+    expect(s.h.clickUp.calls).toEqual([]);
+  });
+
+  test('body có cả active và clickUpFolderId: 400, không đổi gì', async () => {
+    const s = await withFolders();
+    const { h, rename, unitId, retireAll } = s;
+    await retireAll('Pixel');
+    const res = await rename(await unitId('Pixel'), { active: false, clickUpFolderId: FOLDER });
+    expect(res.status).toBe(400);
+    expect((await h.repos.units.list()).find((u) => u.name === 'Pixel')).toMatchObject({ active: true, clickUpFolderId: null });
+  });
+
+  describe('chưa đặt CLICKUP_ARCHIVE_TOKEN', () => {
+    test('/api/me báo tính năng tắt; có token thì bật', async () => {
+      for (const [clickUpArchiveEnabled, expected] of [[false, false], [true, true]] as const) {
+        const s = await setup({ clickUpArchiveEnabled });
+        const me = await s.app.request('/api/me', { headers: { Cookie: await s.cookie(ADMIN) } });
+        expect(((await me.json()) as MeDto).clickUpArchiveEnabled).toBe(expected);
+      }
+    });
+
+    test('đặt Folder: 400, không lưu; Folder rỗng thì bỏ qua, vẫn thêm và đổi tên được', async () => {
+      const s = await withFolders({ clickUpArchiveEnabled: false });
+      const ocean = await s.unitId('Ocean');
+      const res = await s.rename(ocean, { name: 'Ocean', clickUpFolderId: FOLDER });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'ClickUp archive is not set up on this server.', field: 'clickUpFolderId' } satisfies UnitErrorDto);
+      expect(await folderOf(s, 'Ocean')).toBeNull();
+      expect((await s.rename(ocean, { name: 'Biển', clickUpFolderId: '' })).status).toBe(200);
+      expect((await s.add({ name: 'Moon', clickUpFolderId: null })).status).toBe(200);
+      expect(s.h.clickUp.calls).toEqual([]);
+    });
   });
 });

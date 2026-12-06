@@ -64,6 +64,12 @@ export function dayOfWeek(date: LocalDate): 1 | 2 | 3 | 4 | 5 | 6 | 7 {
   return (js === 0 ? 7 : js) as 1 | 2 | 3 | 4 | 5 | 6 | 7;
 }
 
+/** Thứ 2 của tuần ISO `w` (tuần 1 là tuần chứa ngày 4/1). */
+export function mondayOfIsoWeek(w: IsoWeek): LocalDate {
+  const jan4 = parseLocalDate(`${w.year}-01-04`);
+  return addDays(jan4, 1 - dayOfWeek(jan4) + 7 * (w.week - 1));
+}
+
 export function isoWeekOf(date: LocalDate): IsoWeek {
   const [y, m, d] = splitDate(date);
   // Nửa trưa giờ máy để không lệch ngày ở mọi múi giờ.

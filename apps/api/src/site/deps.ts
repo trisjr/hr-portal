@@ -1,12 +1,14 @@
 import type { BotDeps } from '../bot/deps.js';
+import type { ClickUpPort } from '../shared/ports/clickup.js';
 import type { ExportReader } from '../shared/ports/export-store.js';
 import type { HrDataWriter } from '../shared/ports/hr-writer.js';
-import type { UnitRepo } from '../shared/ports/repos.js';
+import type { ClickUpArchiveRepo, UnitRepo } from '../shared/ports/repos.js';
 import type { ReportBuilder, ReportDatasetLoader } from '../shared/ports/reports.js';
 
 /**
  * Mọi thứ trang site cần: handler của `src/bot/`, bộ dựng báo cáo, bộ đọc file xuất công, và chỗ ghi nhân viên
- * của trang Nhân viên (`refreshCache` để bot thấy ngay người vừa thêm), danh mục Unit.
+ * của trang Nhân viên (`refreshCache` để bot thấy ngay người vừa thêm), danh mục Unit. `clickUp` là `null` khi chưa
+ * có `CLICKUP_ARCHIVE_TOKEN`: tính năng bản lưu ClickUp tắt hẳn (ADR 0005).
  */
 export type SiteDeps = BotDeps & {
   reports: ReportBuilder;
@@ -15,4 +17,6 @@ export type SiteDeps = BotDeps & {
   hrWriter: Pick<HrDataWriter, 'upsertEmployee'>;
   units: UnitRepo;
   refreshCache: () => Promise<void>;
+  clickUp: ClickUpPort | null;
+  clickUpArchives: ClickUpArchiveRepo;
 };

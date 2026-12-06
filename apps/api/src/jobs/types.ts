@@ -1,4 +1,6 @@
 import type { BotDeps } from '../bot/deps.js';
+import type { ClickUpPort } from '../shared/ports/clickup.js';
+import type { ClickUpArchiveRepo, UnitRepo } from '../shared/ports/repos.js';
 import type { RescanLeaves } from '../shared/ports/rescan.js';
 import type { LocalDate } from '../shared/time.js';
 
@@ -9,6 +11,11 @@ import type { LocalDate } from '../shared/time.js';
 export type JobDeps = Omit<BotDeps, 'rescanLeaves'> & {
   /** Làm mới cache từ SharePoint; test không cần cache thì truyền hàm rỗng. */
   refreshCache: () => Promise<void>;
+  /** Ghi bản lưu ClickUp ở job cuối ngày; `null` khi chưa có `CLICKUP_ARCHIVE_TOKEN` (không sync). */
+  clickUp: ClickUpPort | null;
+  /** Folder ClickUp của Unit. */
+  units: UnitRepo;
+  clickUpArchives: ClickUpArchiveRepo;
 };
 
 export interface Jobs {

@@ -55,6 +55,8 @@ export function stressEmployees(startDate: LocalDate, unit: Unit): Omit<Employee
     startDate,
     endDate: null,
     unitHistory: null,
+    shortName: null,
+    clickUpSyncEnabled: false,
   }));
 }
 

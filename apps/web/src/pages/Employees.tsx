@@ -34,8 +34,8 @@ const NO_UNIT = '__none__';
 
 /** File mẫu: cột như `import:hr`; ô true/false nhận cả có/không/1/0, ô trống là true. */
 const TEMPLATE = [
-  'PersonnelID,FullName,Email,Unit,Role,AttendanceRequired,LogworkRequired,Active,StartDate,EndDate',
-  'TNM001,Nguyễn Văn A,a@tenomad.vn,Ocean,Member,true,true,true,2026-01-01,',
+  'PersonnelID,FullName,Email,Unit,Role,AttendanceRequired,LogworkRequired,Active,StartDate,EndDate,ShortName',
+  'TNM001,Nguyễn Văn A,a@tenomad.vn,Ocean,Member,true,true,true,2026-01-01,,NguyenA',
 ].join('\r\n');
 // BOM để Excel mở đúng tiếng Việt.
 const TEMPLATE_HREF = `data:text/csv;charset=utf-8,${encodeURIComponent(String.fromCharCode(0xfeff) + TEMPLATE)}`;
@@ -65,7 +65,7 @@ function ServerErrors({ message, errors }: ServerError) {
   );
 }
 
-type FieldErrors = Partial<Record<'personnelId' | 'fullName' | 'email' | 'unitId' | 'startDate', string>>;
+type FieldErrors = Partial<Record<'personnelId' | 'fullName' | 'email' | 'unitId' | 'startDate' | 'shortName', string>>;
 
 /** Dialog form của trang: thêm người mới hoặc sửa một người đã có. */
 type EmployeeTarget = { kind: 'add' } | { kind: 'edit'; employee: EmployeeDto };
@@ -84,6 +84,7 @@ const formOf = (target: EmployeeTarget | null): NewEmployeeDto =>
         active: target.employee.active,
         startDate: target.employee.startDate,
         endDate: target.employee.endDate ?? '',
+        shortName: target.employee.shortName ?? '',
       }
     : {
         personnelId: '',
@@ -96,6 +97,7 @@ const formOf = (target: EmployeeTarget | null): NewEmployeeDto =>
         active: true,
         startDate: todayVn(),
         endDate: '',
+        shortName: '',
       };
 
 interface DialogProps {
@@ -107,7 +109,7 @@ interface DialogProps {
 interface EmployeeDialogProps {
   /** `null` là dialog đóng. */
   target: EmployeeTarget | null;
-  /** Danh sách đang hiện, để báo trùng mã và email ngay cạnh ô trước khi gửi (server vẫn kiểm tra lại). */
+  /** Danh sách đang hiện, để báo trùng mã, email và tên ngắn ngay cạnh ô trước khi gửi (server vẫn kiểm tra lại). */
   people: EmployeeDto[];
   onClose: () => void;
   onSaved: () => void;
@@ -185,6 +187,13 @@ function EmployeeDialog({ target, people, onClose, onSaved }: EmployeeDialogProp
     }
     if (form.role === 'Head' && form.unitId === '') found.unitId = 'Choose a Unit for this Head.';
     if (form.startDate === '') found.startDate = 'Select a start date.';
+    // Tên ngắn không bắt buộc; cùng luật của server: không khoảng trắng, không trùng người khác (không phân biệt hoa thường).
+    const shortName = form.shortName.trim();
+    if (/\s/.test(shortName)) found.shortName = 'Short name cannot contain spaces.';
+    else if (shortName !== '') {
+      const owner = people.find((p) => p.shortName?.toLowerCase() === shortName.toLowerCase() && p.personnelId !== personnelId);
+      if (owner !== undefined) found.shortName = `This short name is already used by ${owner.fullName} (${owner.personnelId}).`;
+    }
     return found;
   };
 
@@ -356,6 +365,14 @@ function EmployeeDialog({ target, people, onClose, onSaved }: EmployeeDialogProp
                   clearable
                 />
               </FormField>
+              <FormField label="Short name" error={fieldErrors.shortName} hint="Optional. No spaces, e.g. TrisJr.">
+                <Input
+                  value={form.shortName}
+                  onChange={(e) => set('shortName', e.target.value)}
+                  placeholder="Enter short name (optional)"
+                  autoComplete="off"
+                />
+              </FormField>
             </div>
             <FieldSet className="gap-0">
               <FieldLegend className="label-caps mb-2 text-label">Tracking</FieldLegend>
@@ -446,7 +463,7 @@ function ImportDialog({ open, onOpenChange, onSaved }: DialogProps) {
           <Alert variant="warning" role="note">
             <AlertTitle>Existing employee IDs will be overwritten by the file</AlertTitle>
             <AlertDescription>
-              Blank cells clear optional fields (Unit, EndDate) or default to &quot;true&quot;
+              Blank cells clear optional fields (Unit, EndDate, ShortName) or default to &quot;true&quot;
               (AttendanceRequired, LogworkRequired, Active). Columns omitted from the file keep their existing values.
             </AlertDescription>
           </Alert>

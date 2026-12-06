@@ -21,6 +21,11 @@ export function isScheduled(e: Employee, date: LocalDate, goLiveDate: LocalDate)
   );
 }
 
+/** Người đó nghỉ cả hai ca ngày `date` (nghỉ cả ngày, hoặc nghỉ từng ca đủ hai ca). */
+export const isFullDayLeave = (leaves: Leave[], requests: HrRequest[], personnelId: string, date: LocalDate): boolean =>
+  leaveFor(leaves, requests, personnelId, date, 'Sáng') !== undefined &&
+  leaveFor(leaves, requests, personnelId, date, 'Chiều') !== undefined;
+
 /**
  * Nghỉ phép phủ ca `shift` ngày `date` của người đó, `undefined` nếu không nghỉ. Hai nguồn, theo thứ tự: dòng nghỉ phép
  * (`Cả ngày` hoặc đúng ca), rồi ca vắng Admin đã quyết P hoặc KL (ca đó, hoặc ca sáng quyết "Full day"). Mọi nơi cần

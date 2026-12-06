@@ -77,7 +77,17 @@ export function ErrorState({ title = 'Unable to load data', children, icon, onRe
   );
 }
 
-export type LoadingVariant = 'text' | 'block' | 'today' | 'table' | 'detail' | 'form' | 'report' | 'session' | 'logwork';
+export type LoadingVariant =
+  | 'text'
+  | 'block'
+  | 'today'
+  | 'table'
+  | 'detail'
+  | 'form'
+  | 'report'
+  | 'session'
+  | 'logwork'
+  | 'clickup-sync';
 
 /** Skeleton đồng bộ bố cục từng màn hình; luôn công bố `role="status"` ("Đang tải") cho trình đọc màn hình. */
 export function LoadingState({ variant = 'block', lines = 3 }: { variant?: LoadingVariant; lines?: number }) {
@@ -271,6 +281,20 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
             ))}
           </div>
         </div>
+      )}
+
+      {variant === 'clickup-sync' && (
+        // Phần dưới dòng tiêu đề của panel Sync ClickUp trên trang Logwork: dòng chọn tuần, rồi dòng kết quả sync.
+        <>
+          <div className="flex flex-wrap items-center gap-2 border-t px-3.5 py-2.5">
+            <Skeleton className="h-4 w-10" />
+            <Skeleton className="h-8 w-12" />
+            <Skeleton className="h-8 w-12" />
+          </div>
+          <div className="border-t px-3.5 py-2.5">
+            <Skeleton className="h-4 w-56 max-w-full" />
+          </div>
+        </>
       )}
 
       {variant === 'form' && (

@@ -20,6 +20,8 @@ interface EmployeeRow {
   start_date: string;
   end_date: string | null;
   unit_history: string | null;
+  short_name: string | null;
+  click_up_sync_enabled: boolean;
 }
 
 interface LeaveRow {
@@ -50,6 +52,8 @@ function toEmployee(r: EmployeeRow): Employee {
     startDate: r.start_date as LocalDate,
     endDate: r.end_date as LocalDate | null,
     unitHistory: r.unit_history,
+    shortName: r.short_name,
+    clickUpSyncEnabled: r.click_up_sync_enabled,
   };
 }
 
@@ -119,17 +123,26 @@ export class PgHrDataWriter implements HrDataWriter {
         [e.email, e.personnelId],
       );
       if (owner.rows[0]) throw new Error(`Email đã thuộc về ${owner.rows[0].personnel_id}`);
+      if (e.shortName !== null) {
+        const holder = await tx.query<{ personnel_id: string }>(
+          'SELECT personnel_id FROM employees WHERE lower(short_name) = lower($1) AND personnel_id <> $2',
+          [e.shortName, e.personnelId],
+        );
+        if (holder.rows[0]) throw new Error(`Tên ngắn đã thuộc về ${holder.rows[0].personnel_id}`);
+      }
       await tx.query(
         `INSERT INTO employees (personnel_id, full_name, email, unit_id, role,
-           attendance_required, logwork_required, active, start_date, end_date, unit_history)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+           attendance_required, logwork_required, active, start_date, end_date, unit_history, short_name,
+           click_up_sync_enabled)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
          ON CONFLICT (personnel_id) DO UPDATE SET
            full_name = EXCLUDED.full_name, email = EXCLUDED.email, unit_id = EXCLUDED.unit_id,
            role = EXCLUDED.role,
            attendance_required = EXCLUDED.attendance_required,
            logwork_required = EXCLUDED.logwork_required, active = EXCLUDED.active,
            start_date = EXCLUDED.start_date, end_date = EXCLUDED.end_date,
-           unit_history = EXCLUDED.unit_history`,
+           unit_history = EXCLUDED.unit_history, short_name = EXCLUDED.short_name,
+           click_up_sync_enabled = EXCLUDED.click_up_sync_enabled`,
         [
           e.personnelId,
           e.fullName,
@@ -142,6 +155,8 @@ export class PgHrDataWriter implements HrDataWriter {
           e.startDate,
           e.endDate,
           e.unitHistory,
+          e.shortName,
+          e.clickUpSyncEnabled,
         ],
       );
       return readEmployee(tx, e.personnelId);

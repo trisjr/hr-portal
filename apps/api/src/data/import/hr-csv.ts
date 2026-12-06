@@ -125,6 +125,7 @@ export function parseEmployees(text: string, units: CatalogUnit[] | null): Parse
 export function parseEmployeeRows(table: string[][], units: CatalogUnit[] | null): ParseResult<Omit<Employee, 'id'>> {
   const seen = new Map<string, number>();
   const seenEmail = new Map<string, number>();
+  const seenShortName = new Map<string, number>();
   return parseTable(table, ['PersonnelID', 'FullName', 'Email', 'Role', 'StartDate'], (r, line) => {
     const personnelId = r.required('PersonnelID');
     const email = r.required('Email');
@@ -141,6 +142,9 @@ export function parseEmployeeRows(table: string[][], units: CatalogUnit[] | null
       startDate: r.date('StartDate'),
       endDate: r.optionalDate('EndDate'),
       unitHistory: r.optional('UnitHistory'),
+      shortName: r.optional('ShortName'),
+      // Không có cột trong file: người đó tự bật trên trang Logwork; import giữ giá trị cũ (`importEmployees`).
+      clickUpSyncEnabled: false,
     };
     const first = seen.get(personnelId);
     if (personnelId !== '' && first !== undefined) {
@@ -149,7 +153,37 @@ export function parseEmployeeRows(table: string[][], units: CatalogUnit[] | null
     const firstEmail = seenEmail.get(email.toLowerCase());
     if (email !== '' && firstEmail !== undefined) r.errors.push(`Email "${email}" trùng với dòng ${firstEmail}`);
     else if (email !== '') seenEmail.set(email.toLowerCase(), line);
+    // Tên ngắn: không khoảng trắng, không trùng trong cùng file (không phân biệt hoa thường).
+    const shortName = e.shortName;
+    if (shortName !== null && /\s/.test(shortName)) r.errors.push(`ShortName "${shortName}" không được chứa khoảng trắng`);
+    else if (shortName !== null) {
+      const firstShortName = seenShortName.get(shortName.toLowerCase());
+      if (firstShortName !== undefined) r.errors.push(`ShortName "${shortName}" trùng với dòng ${firstShortName}`);
+      else seenShortName.set(shortName.toLowerCase(), line);
+    }
     return e;
+  });
+}
+
+/**
+ * `import:hr` ghi đè người đã có theo `rows` (đọc từ `text`), nhưng giữ Sync ClickUp (file không bao giờ có cột này,
+ * người đó tự bật trên trang Logwork) và giữ tên ngắn khi file không có cột `ShortName`. Người mới giữ nguyên dòng.
+ */
+export function keepExistingFields(
+  text: string,
+  rows: Omit<Employee, 'id'>[],
+  existing: Employee[],
+): Omit<Employee, 'id'>[] {
+  const hasShortName = (parseCsv(text)[0] ?? []).some((h) => h.trim() === 'ShortName');
+  const known = new Map(existing.map((e) => [e.personnelId, e]));
+  return rows.map((row) => {
+    const current = known.get(row.personnelId);
+    if (current === undefined) return row;
+    return {
+      ...row,
+      shortName: hasShortName ? row.shortName : current.shortName,
+      clickUpSyncEnabled: current.clickUpSyncEnabled,
+    };
   });
 }
 

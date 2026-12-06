@@ -161,6 +161,7 @@ const EMPLOYEES: EmployeeDto[] = [
   active: true,
   startDate: '2025-03-01',
   endDate: null,
+  shortName: null,
 }));
 
 const REPORT: ReportDto = {

@@ -1,10 +1,11 @@
-import type { UnitDto } from '@hr-portal/contract';
-import { Building2Icon, LockIcon, PencilIcon, PlusIcon, SaveIcon, Trash2Icon } from 'lucide-react';
-import { useRef, useState, type FormEvent } from 'react';
+import type { AdminClickUpSyncDto, ClickUpSyncOutcomeDto, EmployeeDto, UnitDto } from '@hr-portal/contract';
+import { AlertCircleIcon, Building2Icon, LockIcon, PencilIcon, PlusIcon, RefreshCwIcon, SaveIcon, Trash2Icon } from 'lucide-react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
-import { api } from '@/api';
+import { api, ApiHttpError } from '@/api';
 import { FormField } from '@/components/FormField';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,9 +21,11 @@ import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { isoWeekOf, todayVn } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
@@ -54,45 +57,66 @@ type UnitTarget = { kind: 'add' } | { kind: 'rename'; unit: UnitDto };
 
 /**
  * Dialog thêm Unit hoặc đổi tên một Unit. Lỗi 400 của server (tên rỗng hoặc trùng) hiện dưới ô tên và ô nhận focus;
- * đã gõ tên thì bấm ra ngoài hay Esc không đóng (DESIGN.md "Dialog").
+ * đã gõ tên thì bấm ra ngoài hay Esc không đóng (DESIGN.md "Dialog"). Server bật bản lưu ClickUp (`clickUpArchiveEnabled`)
+ * thì có thêm ô Folder ClickUp, để trống là Unit không có Folder; lỗi Folder hiện dưới ô đó.
  */
-function UnitDialog({ target, onClose, onSaved }: { target: UnitTarget | null; onClose: () => void; onSaved: () => void }) {
+function UnitDialog({
+  target,
+  clickUpArchiveEnabled,
+  onClose,
+  onSaved,
+}: {
+  target: UnitTarget | null;
+  clickUpArchiveEnabled: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   // Giữ target vừa mở để nội dung không đổi trong lúc dialog chạy hiệu ứng đóng.
   const [shown, setShown] = useState(target);
-  const [initial, setInitial] = useState('');
+  const [initial, setInitial] = useState({ name: '', folder: '' });
   const [name, setName] = useState('');
-  const [serverError, setServerError] = useState<string | null>(null);
+  const [folder, setFolder] = useState('');
+  const [serverError, setServerError] = useState<{ folder: boolean; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const folderRef = useRef<HTMLInputElement>(null);
   if (target !== null && target !== shown) {
-    const start = target.kind === 'rename' ? target.unit.name : '';
+    const start = target.kind === 'rename' ? { name: target.unit.name, folder: target.unit.clickUpFolderId ?? '' } : { name: '', folder: '' };
     setShown(target);
     setInitial(start);
-    setName(start);
+    setName(start.name);
+    setFolder(start.folder);
     setServerError(null);
   }
   const renaming = shown?.kind === 'rename' ? shown.unit : null;
-  const dirty = name !== initial;
+  const dirty = name !== initial.name || folder !== initial.folder;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (busy || shown === null) return;
     setServerError(null);
     setBusy(true);
+    // Server chưa bật bản lưu ClickUp thì không gửi Folder.
+    const body = clickUpArchiveEnabled ? { name, clickUpFolderId: folder } : { name };
     const request =
       renaming === null
-        ? api.post<UnitDto>(API, { name })
-        : api.put<UnitDto>(`${API}/${encodeURIComponent(renaming.id)}`, { name });
+        ? api.post<UnitDto>(API, body)
+        : api.put<UnitDto>(`${API}/${encodeURIComponent(renaming.id)}`, body);
     request
       .then(
         (saved) => {
-          toast.success(renaming === null ? `Added ${saved.name}.` : `Renamed to ${saved.name}.`);
+          toast.success(
+            renaming === null ? `Added ${saved.name}.` : clickUpArchiveEnabled ? `Saved ${saved.name}.` : `Renamed to ${saved.name}.`,
+          );
           onSaved();
           onClose();
         },
         (err: unknown) => {
-          setServerError(messageOf(err));
-          inputRef.current?.focus();
+          const message = messageOf(err);
+          // Lỗi 400 về Folder ClickUp (ADR 0005) có `field`; các lỗi khác (tên rỗng, trùng) thuộc ô tên.
+          const onFolder = clickUpArchiveEnabled && err instanceof ApiHttpError && err.field === 'clickUpFolderId';
+          setServerError({ folder: onFolder, message });
+          (onFolder ? folderRef : inputRef).current?.focus();
         },
       )
       .finally(() => setBusy(false));
@@ -118,7 +142,7 @@ function UnitDialog({ target, onClose, onSaved }: { target: UnitTarget | null; o
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-          <FormField label="Unit name" required error={serverError}>
+          <FormField label="Unit name" required error={serverError?.folder === false ? serverError.message : null}>
             <Input
               ref={inputRef}
               value={name}
@@ -129,6 +153,24 @@ function UnitDialog({ target, onClose, onSaved }: { target: UnitTarget | null; o
               }}
             />
           </FormField>
+          {clickUpArchiveEnabled && (
+            <FormField
+              label="ClickUp Folder id"
+              hint="Where this Unit's logwork archive goes. The last number in the Folder URL (…/v/o/f/<id>). Leave empty for none."
+              error={serverError?.folder === true ? serverError.message : null}
+            >
+              <Input
+                ref={folderRef}
+                value={folder}
+                inputMode="numeric"
+                placeholder="E.g. 901813005462"
+                onChange={(e) => {
+                  setFolder(e.target.value);
+                  setServerError(null);
+                }}
+              />
+            </FormField>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
@@ -139,6 +181,128 @@ function UnitDialog({ target, onClose, onSaved }: { target: UnitTarget | null; o
             </Button>
           </DialogFooter>
         </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Radix Select không nhận value rỗng, nên "mọi người" dùng giá trị này và không gửi `personnelId`. */
+const EVERYONE = '__everyone__';
+
+const OUTCOME: Record<ClickUpSyncOutcomeDto, { label: string; variant: 'success' | 'destructive' | 'warning' }> = {
+  synced: { label: 'Synced', variant: 'success' },
+  failed: { label: 'Failed', variant: 'destructive' },
+  noFolder: { label: 'No ClickUp Folder', variant: 'warning' },
+};
+
+/** Kết quả Admin sync: mỗi người một dòng, kèm lỗi và link các task của tuần. */
+function SyncResults({ result }: { result: AdminClickUpSyncDto }) {
+  return (
+    <ul aria-label="Sync results" className="flex flex-col divide-y rounded-md border text-sm">
+      {result.people.map((p) => (
+        <li key={p.personnelId} className="flex flex-col gap-1 px-3 py-2">
+          <span className="flex items-center justify-between gap-2">
+            <span className="font-medium">{p.fullName}</span>
+            <Badge variant={OUTCOME[p.outcome].variant}>{OUTCOME[p.outcome].label}</Badge>
+          </span>
+          {p.error !== null && <span className="text-destructive-soft-foreground">{p.error}</span>}
+          {p.tasks.length > 0 && (
+            <span className="flex flex-wrap gap-x-3">
+              {p.tasks.map((t) => (
+                <a key={t.category} href={t.url} target="_blank" rel="noreferrer" className="text-info underline-offset-4 hover:underline">
+                  {t.category}
+                </a>
+              ))}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Form Admin sync ClickUp một tuần cho Unit (ADR 0005): cả Unit hoặc một người trong Unit. Server chỉ sync người đã bật
+ * Sync ClickUp và từ chối người chưa bật, nên danh sách người ở đây là mọi người của Unit. Chỉ dựng khi dialog mở, nên
+ * danh sách nhân viên chỉ tải lúc đó.
+ */
+function SyncForm({ unit, onClose }: { unit: UnitDto; onClose: () => void }) {
+  const employees = useApi<EmployeeDto[]>('/api/employees');
+  const [week, setWeek] = useState(() => isoWeekOf(todayVn()));
+  const [person, setPerson] = useState(EVERYONE);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<AdminClickUpSyncDto | null>(null);
+  const personFieldId = useId();
+  const people = employees.state.status === 'ready' ? employees.state.data.filter((e) => e.unit?.id === unit.id) : [];
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    const body = person === EVERYONE ? { unitId: unit.id, week } : { unitId: unit.id, week, personnelId: person };
+    api
+      .post<AdminClickUpSyncDto>('/api/admin/clickup-sync', body)
+      .then(setResult, (err: unknown) => setError(messageOf(err)))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <FormField label="Week" required hint="ISO week, e.g. 2026-W50.">
+        <Input value={week} placeholder="E.g. 2026-W50" onChange={(e) => setWeek(e.target.value)} />
+      </FormField>
+      <FormField label="Person" hint="Only people who turned Sync ClickUp on are synced.">
+        <Select value={person} onValueChange={setPerson} disabled={employees.state.status !== 'ready'} {...{ id: personFieldId }}>
+          <SelectTrigger id={personFieldId} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={EVERYONE}>Everyone with Sync ClickUp on</SelectItem>
+            {people.map((p) => (
+              <SelectItem key={p.personnelId} value={p.personnelId}>
+                {p.fullName}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </FormField>
+      {error !== null && (
+        <Alert variant="destructive" role="alert">
+          <AlertCircleIcon aria-hidden="true" />
+          <AlertDescription>
+            <p>{error}</p>
+          </AlertDescription>
+        </Alert>
+      )}
+      {result !== null && <SyncResults result={result} />}
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onClose}>
+          Close
+        </Button>
+        <Button type="submit" loading={busy}>
+          <RefreshCwIcon aria-hidden="true" />
+          Sync
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+function SyncDialog({ unit, onClose }: { unit: UnitDto | null; onClose: () => void }) {
+  // Giữ Unit vừa mở để tiêu đề không đổi trong lúc dialog chạy hiệu ứng đóng.
+  const [shown, setShown] = useState(unit);
+  if (unit !== null && unit !== shown) setShown(unit);
+  return (
+    <Dialog open={unit !== null} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{`Sync ${shown?.name ?? ''} to ClickUp`}</DialogTitle>
+          <DialogDescription>Writes one week of logwork to this Unit&apos;s ClickUp Folder, for everyone or one person.</DialogDescription>
+        </DialogHeader>
+        {shown !== null && <SyncForm unit={shown} onClose={onClose} />}
       </DialogContent>
     </Dialog>
   );
@@ -189,10 +353,28 @@ function UnitStatus({ unit: u, busy, onToggle }: { unit: UnitDto; busy: boolean;
   );
 }
 
-/** Thao tác của một dòng Unit: đổi tên, xóa (chỉ Unit chưa từng dùng). */
-function UnitActions({ unit: u, busy, onRename, onDelete }: { unit: UnitDto; busy: boolean; onRename: () => void; onDelete: () => void }) {
+/** Thao tác của một dòng Unit: sync ClickUp (chỉ khi có `onSync`), đổi tên, xóa (chỉ Unit chưa từng dùng). */
+function UnitActions({
+  unit: u,
+  busy,
+  onSync,
+  onRename,
+  onDelete,
+}: {
+  unit: UnitDto;
+  busy: boolean;
+  onSync: (() => void) | null;
+  onRename: () => void;
+  onDelete: () => void;
+}) {
   return (
     <div className="flex justify-end gap-1 @max-[36rem]:w-full @max-[36rem]:gap-2">
+      {onSync !== null && (
+        <Button variant="ghost" size="icon" className={STACK_ICON_ACTION} aria-label={`Sync ${u.name} to ClickUp`} onClick={onSync}>
+          <RefreshCwIcon aria-hidden="true" />
+          <span className="hidden @max-[36rem]:inline">Sync</span>
+        </Button>
+      )}
       <Button variant="ghost" size="icon" className={STACK_ICON_ACTION} aria-label={`Rename ${u.name}`} disabled={busy} onClick={onRename}>
         <PencilIcon aria-hidden="true" />
         <span className="hidden @max-[36rem]:inline">Rename</span>
@@ -212,6 +394,11 @@ function UnitActions({ unit: u, busy, onRename, onDelete }: { unit: UnitDto; bus
 }
 
 function UnitsContent() {
+  const me = useMe();
+  const clickUpArchiveEnabled = me.clickUpArchiveEnabled === true;
+  // `/api/admin/*` chỉ cho Admin (owner không có hồ sơ thì không), nên chỉ Admin thấy nút sync ClickUp.
+  const canSync = clickUpArchiveEnabled && me.employee?.role === 'Admin';
+  const [syncing, setSyncing] = useState<UnitDto | null>(null);
   const { state, retry, refresh } = useApi<UnitDto[]>(API);
   const [dialog, setDialog] = useState<UnitTarget | null>(null);
   const [deleting, setDeleting] = useState<UnitDto | null>(null);
@@ -259,7 +446,7 @@ function UnitsContent() {
         ) : (
           <DataTable
             caption="Unit list"
-            columns={['Name', 'Head', 'Active members', 'Status', '']}
+            columns={clickUpArchiveEnabled ? ['Name', 'Head', 'Active members', 'ClickUp Folder', 'Status', ''] : ['Name', 'Head', 'Active members', 'Status', '']}
             rowHeader
             stack
             rows={state.data.map((u) => [
@@ -267,12 +454,22 @@ function UnitsContent() {
               <span className="font-sans text-sm font-medium tracking-normal whitespace-normal normal-case">{u.name}</span>,
               <HeadCell unit={u} />,
               String(u.activeMembers),
+              ...(clickUpArchiveEnabled
+                ? [u.clickUpFolderId ?? <span className="text-muted-foreground">Not set</span>]
+                : []),
               <UnitStatus unit={u} busy={busy} onToggle={() => toggle(u)} />,
-              <UnitActions unit={u} busy={busy} onRename={() => setDialog({ kind: 'rename', unit: u })} onDelete={() => setDeleting(u)} />,
+              <UnitActions
+                unit={u}
+                busy={busy}
+                onSync={canSync && u.clickUpFolderId !== null ? () => setSyncing(u) : null}
+                onRename={() => setDialog({ kind: 'rename', unit: u })}
+                onDelete={() => setDeleting(u)}
+              />,
             ])}
           />
         ))}
-      <UnitDialog target={dialog} onClose={() => setDialog(null)} onSaved={refresh} />
+      <UnitDialog target={dialog} clickUpArchiveEnabled={clickUpArchiveEnabled} onClose={() => setDialog(null)} onSaved={refresh} />
+      <SyncDialog unit={syncing} onClose={() => setSyncing(null)} />
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

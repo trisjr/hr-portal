@@ -2,6 +2,7 @@ import { KeyedQueue } from '../keyed-queue.js';
 import type { AdjustmentLog } from '../model/adjustment-log.js';
 import type { AttendanceRecord } from '../model/attendance.js';
 import type { CardLogEntry } from '../model/bot-state.js';
+import { isoWeekLabel, type ClickUpArchive, type ClickUpSyncStatus } from '../model/clickup-archive.js';
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave } from '../model/leave.js';
 import type { LogworkCategory, LogworkEntry, LogworkEntryFields, LogworkEntryKey } from '../model/logwork.js';
@@ -13,6 +14,7 @@ import type {
   AdjustmentLogRepo,
   AttendanceRepo,
   BotStateRepo,
+  ClickUpArchiveRepo,
   EmployeeRepo,
   HolidayRepo,
   LeaveRepo,
@@ -22,7 +24,7 @@ import type {
   RequestRepo,
   UnitRepo,
 } from '../ports/repos.js';
-import { localDateOf, type LocalDate } from '../time.js';
+import { localDateOf, type IsoWeek, type LocalDate } from '../time.js';
 
 // Mọi lần đọc và ghi đều sao chép, để test không xanh nhờ dùng chung object.
 const copy = <T>(value: T): T => structuredClone(value);
@@ -333,7 +335,7 @@ export class InMemoryUnitRepo implements UnitRepo {
   /** Nạp sẵn các Unit mà `employees` tham chiếu, giữ id, đang dùng (dữ liệu mẫu của test và `pnpm dev`). */
   seedFromEmployees(employees: { unit: Unit | null }[]): void {
     for (const { unit } of employees) {
-      if (unit !== null && !this.units.some((u) => u.id === unit.id)) this.units.push({ ...copy(unit), active: true });
+      if (unit !== null && !this.units.some((u) => u.id === unit.id)) this.units.push({ ...copy(unit), active: true, clickUpFolderId: null });
     }
     this.seq = Math.max(this.seq, ...this.units.map((u) => Number(u.id)).filter(Number.isInteger));
   }
@@ -346,7 +348,7 @@ export class InMemoryUnitRepo implements UnitRepo {
 
   add(name: string): Promise<CatalogUnit | null> {
     if (this.units.some((u) => u.name.toLowerCase() === name.toLowerCase())) return Promise.resolve(null);
-    const created = { id: String(++this.seq), name, active: true };
+    const created = { id: String(++this.seq), name, active: true, clickUpFolderId: null };
     this.units.push(created);
     return Promise.resolve(copy(created));
   }
@@ -364,6 +366,13 @@ export class InMemoryUnitRepo implements UnitRepo {
     if (unit === undefined) return Promise.resolve('not-found');
     if (!active && this.references().some((r) => r.unitId === id && r.activeEmployee)) return Promise.resolve('in-use');
     unit.active = active;
+    return Promise.resolve(copy(unit));
+  }
+
+  setClickUpFolder(id: string, folderId: string | null): Promise<CatalogUnit | 'not-found'> {
+    const unit = this.units.find((u) => u.id === id);
+    if (unit === undefined) return Promise.resolve('not-found');
+    unit.clickUpFolderId = folderId;
     return Promise.resolve(copy(unit));
   }
 
@@ -424,6 +433,31 @@ export class InMemoryNotificationRepo implements NotificationRepo {
   }
 }
 
+export class InMemoryClickUpArchiveRepo implements ClickUpArchiveRepo {
+  private readonly archives = new Map<string, ClickUpArchive>();
+  private readonly statuses = new Map<string, ClickUpSyncStatus>();
+
+  listWeek(personnelId: string, week: IsoWeek): Promise<ClickUpArchive[]> {
+    const prefix = `${personnelId}|${isoWeekLabel(week)}|`;
+    return Promise.resolve([...this.archives].filter(([k]) => k.startsWith(prefix)).map(([, a]) => copy(a)));
+  }
+
+  save(archive: ClickUpArchive): Promise<void> {
+    this.archives.set(`${archive.personnelId}|${isoWeekLabel(archive.week)}|${archive.category}`, copy(archive));
+    return Promise.resolve();
+  }
+
+  getStatus(personnelId: string, week: IsoWeek): Promise<ClickUpSyncStatus | null> {
+    const status = this.statuses.get(`${personnelId}|${isoWeekLabel(week)}`);
+    return Promise.resolve(status === undefined ? null : copy(status));
+  }
+
+  saveStatus(status: ClickUpSyncStatus): Promise<void> {
+    this.statuses.set(`${status.personnelId}|${isoWeekLabel(status.week)}`, copy(status));
+    return Promise.resolve();
+  }
+}
+
 export function createInMemoryRepos(clock: Clock) {
   const units = new InMemoryUnitRepo();
   const employees = new InMemoryEmployeeRepo(units);
@@ -441,6 +475,7 @@ export function createInMemoryRepos(clock: Clock) {
     logworkEntries: new InMemoryLogworkEntryRepo(),
     logworkCategories: new InMemoryLogworkCategoryRepo(),
     units,
+    clickUpArchives: new InMemoryClickUpArchiveRepo(),
   };
 }
 

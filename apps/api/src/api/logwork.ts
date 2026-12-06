@@ -1,6 +1,6 @@
 import type { LogworkDayDto, LogworkMonthDto, LogworkPersonDto } from '@hr-portal/contract';
 import { logworkDayBlock } from '../bot/handlers/logwork.js';
-import { leaveFor } from '../jobs/recipients.js';
+import { isFullDayLeave } from '../jobs/recipients.js';
 import { firstDayOf, lastDayOf, monthClosesAt } from '../jobs/schedule.js';
 import type { MonthRef } from '../jobs/types.js';
 import { logworkApplies, type Employee } from '../shared/model/employee.js';
@@ -74,9 +74,7 @@ export async function logworkMonth(deps: SiteDeps, employee: Employee, month: Mo
   for (let date = from; date <= to; date = addDays(date, 1)) {
     const dayEntries = byDate.get(date) ?? [];
     if (logworkDayBlock(employee, date, { today, holidays: holidayDates, config: deps.config, rules: deps.rules }) === null) {
-      const onLeave =
-        leaveFor(leaves, requests, pid, date, 'Sáng') !== undefined && leaveFor(leaves, requests, pid, date, 'Chiều') !== undefined;
-      days.push({ date, onLeave, entries: dayEntries.map(logworkEntryDto) });
+      days.push({ date, onLeave: isFullDayLeave(leaves, requests, pid, date), entries: dayEntries.map(logworkEntryDto) });
     }
   }
   return { ...base, required: true, categories: activeCategoryNames(categories), days: days.reverse() };

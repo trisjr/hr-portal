@@ -21,6 +21,8 @@ function setup() {
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
     refreshCache: () => Promise.resolve(),
+    clickUp: null,
+    clickUpArchives: repos.clickUpArchives,
   };
   return { t, deps: siteDeps, app: createApi(siteDeps) };
 }
@@ -49,7 +51,7 @@ test('GET /api/me với owner không có trong HR_Employees: isOwner true, emplo
   const { app, deps } = setup();
   const res = await app.request('/api/me', { headers: { Cookie: await sessionCookie(deps, OWNER_EMAIL) } });
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ upn: OWNER_EMAIL, isOwner: true, employee: null });
+  expect(await res.json()).toEqual({ upn: OWNER_EMAIL, isOwner: true, clickUpArchiveEnabled: false, employee: null });
 });
 
 test('owner nhận ra không phân biệt hoa thường', async () => {
@@ -98,7 +100,7 @@ test('GET /api/me với UPN không khớp ai và không phải owner: employee n
   const { app, deps } = setup();
   const res = await app.request('/api/me', { headers: { Cookie: await sessionCookie(deps, 'stranger@tenomad.test') } });
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ upn: 'stranger@tenomad.test', isOwner: false, employee: null });
+  expect(await res.json()).toEqual({ upn: 'stranger@tenomad.test', isOwner: false, clickUpArchiveEnabled: false, employee: null });
 });
 
 test('POST/PUT sai Origin: 403 JSON, kể cả khi có phiên', async () => {

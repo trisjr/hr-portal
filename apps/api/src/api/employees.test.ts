@@ -56,6 +56,7 @@ const NEW: Omit<NewEmployeeDto, 'unitId'> = {
   active: true,
   startDate: '2026-12-01',
   endDate: '',
+  shortName: '',
 };
 
 /** Form sửa TNM001 như đang có (fixture), trừ khi test đổi trường. */
@@ -68,6 +69,7 @@ const EDIT: Omit<EmployeeUpdateDto, 'unitId'> = {
   active: true,
   startDate: '2026-01-01',
   endDate: '',
+  shortName: '',
 };
 
 const HEADER = 'PersonnelID,FullName,Email,Unit,Role,AttendanceRequired,LogworkRequired,Active,StartDate';
@@ -110,6 +112,7 @@ test('GET trả mọi người (kể cả nghỉ việc), sắp theo mã, chỉ 
       'logworkRequired',
       'personnelId',
       'role',
+      'shortName',
       'startDate',
       'unit',
     ],
@@ -251,6 +254,144 @@ describe('PUT /api/employees/:personnelId', () => {
     });
     expect(res.status).toBe(403);
     expect((await h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!.fullName).toBe('Nguyễn Văn A');
+  });
+});
+
+describe('Sync ClickUp do người đó tự bật', () => {
+  const syncEnabledOf = async (s: Awaited<ReturnType<typeof setup>>, personnelId: string) =>
+    (await s.h.siteDeps.employees.list()).find((e) => e.personnelId === personnelId)?.clickUpSyncEnabled;
+
+  test('sửa người qua form hay import đều giữ Sync ClickUp đang bật; người mới mặc định tắt', async () => {
+    const s = await setup();
+    s.h.repos.employees.update(s.h.people.find((p) => p.personnelId === 'TNM001')!.id, { clickUpSyncEnabled: true });
+    await s.h.cache.refresh();
+
+    expect((await s.edit('TNM001', { fullName: 'Nguyễn Văn A (đổi)' })).status).toBe(200);
+    expect(await syncEnabledOf(s, 'TNM001')).toBe(true);
+
+    const res = await s.upload(
+      csv(
+        'TNM001,Nguyễn Văn A,tnm001@tenomad.test,Ocean,Member,true,true,true,2026-01-01',
+        'TNM100,Người Mới,moi@tenomad.test,Ocean,Member,true,true,true,2026-12-01',
+      ),
+    );
+    expect(res.status).toBe(200);
+    expect(await syncEnabledOf(s, 'TNM001')).toBe(true);
+    expect(await syncEnabledOf(s, 'TNM100')).toBe(false);
+    expect((await s.add({ personnelId: 'TNM101', email: 'moi2@tenomad.test' })).status).toBe(200);
+    expect(await syncEnabledOf(s, 'TNM101')).toBe(false);
+  });
+});
+
+describe('Tên ngắn (ShortName)', () => {
+  /** Gán tên ngắn cho một người có sẵn trong harness. */
+  async function withShortName(s: Awaited<ReturnType<typeof setup>>, personnelId: string, shortName: string) {
+    s.h.repos.employees.update(s.h.people.find((p) => p.personnelId === personnelId)!.id, { shortName });
+    await s.h.cache.refresh();
+  }
+  const shortNameOf = async (s: Awaited<ReturnType<typeof setup>>, personnelId: string) =>
+    (await s.h.siteDeps.employees.list()).find((e) => e.personnelId === personnelId)?.shortName;
+
+  test('thêm người có tên ngắn: lưu, trả trong DTO và danh sách', async () => {
+    const s = await setup();
+    const res = await s.add({ shortName: 'TrisJr' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ personnelId: 'TNM100', shortName: 'TrisJr' });
+    const list = (await (await s.get()).json()) as EmployeeDto[];
+    expect(list.find((e) => e.personnelId === 'TNM100')!.shortName).toBe('TrisJr');
+  });
+
+  test('để trống: không có tên ngắn', async () => {
+    const s = await setup();
+    await withShortName(s, 'TNM001', 'TrisJr');
+    const res = await s.edit('TNM001', { shortName: '' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ personnelId: 'TNM001', shortName: null });
+    expect(await shortNameOf(s, 'TNM001')).toBeNull();
+  });
+
+  test('có khoảng trắng: 400, không ghi', async () => {
+    const s = await setup();
+    const res = await s.add({ shortName: 'Tris Jr' });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual(['ShortName "Tris Jr" không được chứa khoảng trắng']);
+    expect(await s.cached()).not.toContain('TNM100');
+  });
+
+  test('trùng tên ngắn của người khác (không phân biệt hoa thường): 400, không ghi', async () => {
+    const s = await setup();
+    await withShortName(s, 'TNM001', 'TrisJr');
+    const added = await s.add({ shortName: 'TRISJR' });
+    expect(added.status).toBe(400);
+    expect(((await added.json()) as EmployeeErrorDto).errors).toEqual(['Short name "TRISJR" is already assigned to TNM001']);
+    expect(await s.cached()).not.toContain('TNM100');
+    const edited = await s.edit('TNM002', { email: 'tnm002@tenomad.test', shortName: 'trisjr' });
+    expect(edited.status).toBe(400);
+    expect(await shortNameOf(s, 'TNM002')).toBeNull();
+  });
+
+  test('sửa người giữ nguyên tên ngắn của chính mình, hoặc chỉ đổi hoa thường: 200', async () => {
+    const s = await setup();
+    await withShortName(s, 'TNM001', 'TrisJr');
+    expect((await s.edit('TNM001', { shortName: 'TrisJr' })).status).toBe(200);
+    expect((await s.edit('TNM001', { shortName: 'trisjr' })).status).toBe(200);
+    expect(await shortNameOf(s, 'TNM001')).toBe('trisjr');
+  });
+
+  test('import có cột ShortName: ghi tên ngắn, ô trống là không có', async () => {
+    const s = await setup();
+    await withShortName(s, 'TNM001', 'TrisJr');
+    const res = await s.upload(
+      new File(
+        [
+          'PersonnelID,FullName,Email,Role,StartDate,ShortName\n' +
+            'TNM100,Người Mới,moi@tenomad.test,Member,2026-12-01,NguoiMoi\n' +
+            'TNM001,Nguyễn Văn A,tnm001@tenomad.test,Member,2026-01-01,',
+        ],
+        'nv.csv',
+      ),
+    );
+    expect(res.status).toBe(200);
+    expect(await shortNameOf(s, 'TNM100')).toBe('NguoiMoi');
+    expect(await shortNameOf(s, 'TNM001')).toBeNull();
+  });
+
+  test('import không có cột ShortName: người đã có giữ tên ngắn cũ', async () => {
+    const s = await setup();
+    await withShortName(s, 'TNM001', 'TrisJr');
+    const res = await s.upload(csv('TNM001,Nguyễn Văn A (đổi),tnm001@tenomad.test,Ocean,Member,true,true,true,2026-01-01'));
+    expect(res.status).toBe(200);
+    expect(await shortNameOf(s, 'TNM001')).toBe('TrisJr');
+  });
+
+  test('import: ShortName có khoảng trắng, trùng trong file, trùng người khác trong DB là lỗi theo dòng, không ghi', async () => {
+    const s = await setup();
+    await withShortName(s, 'TNM002', 'BinhT');
+    const before = await s.cached();
+    const res = await s.upload(
+      new File(
+        [
+          'PersonnelID,FullName,Email,Role,StartDate,ShortName\n' +
+            'TNM100,A,a100@tenomad.test,Member,2026-12-01,Tris Jr\n' +
+            'TNM101,B,a101@tenomad.test,Member,2026-12-01,Moi\n' +
+            'TNM102,C,a102@tenomad.test,Member,2026-12-01,MOI\n' +
+            'TNM103,D,a103@tenomad.test,Member,2026-12-01,binht',
+        ],
+        'nv.csv',
+      ),
+    );
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual([
+      '2: ShortName "Tris Jr" không được chứa khoảng trắng',
+      '4: ShortName "MOI" trùng với dòng 3',
+    ]);
+    expect(await s.cached()).toEqual(before);
+    const dbOnly = await s.upload(
+      new File(['PersonnelID,FullName,Email,Role,StartDate,ShortName\nTNM103,D,a103@tenomad.test,Member,2026-12-01,binht'], 'nv.csv'),
+    );
+    expect(dbOnly.status).toBe(400);
+    expect(((await dbOnly.json()) as EmployeeErrorDto).errors).toEqual(['2: ShortName "binht" đã thuộc về TNM002']);
+    expect(await s.cached()).toEqual(before);
   });
 });
 

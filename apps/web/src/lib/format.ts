@@ -103,6 +103,15 @@ export function todayVn(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
 }
 
+/** Tuần ISO `YYYY-Www` chứa ngày `date` (`YYYY-MM-DD`): năm và số tuần lấy theo Thứ 5 cùng tuần. */
+export function isoWeekOf(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+  const year = d.getUTCFullYear();
+  const week = Math.ceil(((d.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7);
+  return `${year}-W${String(week).padStart(2, '0')}`;
+}
+
 /** Chữ viết tắt 1-2 ký tự cho Avatar nhân viên. */
 export function initialsOf(name: string): string {
   const cleaned = name.trim();

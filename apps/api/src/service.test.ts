@@ -34,6 +34,7 @@ const config: Config = {
   data: { dir: './data', databaseUrl: 'postgres://khong-dung/db' },
   notify: { flowUrls: [], flowSecret: null, adminChatId: '19:admins@thread.v2' },
   devClockStart: null,
+  clickUp: { archiveToken: null },
 };
 
 const PEOPLE: (Partial<Omit<Employee, 'id' | 'unit'>> & { unit?: string })[] = [
@@ -91,6 +92,8 @@ async function pgWithPeople() {
       startDate: parseLocalDate('2026-01-01'),
       endDate: null,
       unitHistory: null,
+      shortName: null,
+      clickUpSyncEnabled: false,
     });
   }
   const flow = heldFlow();

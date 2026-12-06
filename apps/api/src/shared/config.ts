@@ -20,6 +20,8 @@ export interface Config {
   notify: { flowUrls: string[]; flowSecret: string | null; adminChatId: string | null };
   /** Chỉ dùng ở dev: service coi như khởi động tại mốc này rồi chạy tiếp với tốc độ thật. */
   devClockStart: Date | null;
+  /** Token tài khoản dịch vụ ghi bản lưu ClickUp (ADR 0005). `null`: tắt hẳn tính năng. */
+  clickUp: { archiveToken: string | null };
 }
 
 export class ConfigError extends Error {
@@ -120,6 +122,7 @@ const schema = z
     NOTIFY_FLOW_URLS: commaList.optional(),
     NOTIFY_FLOW_SECRET: required.optional(),
     NOTIFY_ADMIN_CHAT_ID: required.optional(),
+    CLICKUP_ARCHIVE_TOKEN: required.optional(),
     DEV_CLOCK_START: parsed(
       parseIsoInstant,
       'phải là thời điểm ISO có múi giờ và có thật, ví dụ 2026-12-07T07:55:00+07:00',
@@ -221,5 +224,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       adminChatId: v.NOTIFY_ADMIN_CHAT_ID ?? null,
     },
     devClockStart: v.DEV_CLOCK_START ?? null,
+    clickUp: { archiveToken: v.CLICKUP_ARCHIVE_TOKEN ?? null },
   };
 }

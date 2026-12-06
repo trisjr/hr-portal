@@ -19,6 +19,8 @@ const EMP: Employee = {
   startDate: parseLocalDate('2026-01-01'),
   endDate: null,
   unitHistory: null,
+  shortName: null,
+  clickUpSyncEnabled: false,
 };
 const at = (t: string) => vn('2026-12-07', t);
 

@@ -68,6 +68,8 @@ export function makeEmployee(over: Partial<Employee> = {}): Employee {
     startDate: parseLocalDate('2026-01-01'),
     endDate: null,
     unitHistory: null,
+    shortName: null,
+    clickUpSyncEnabled: false,
     ...over,
   };
 }

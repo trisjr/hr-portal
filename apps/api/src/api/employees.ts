@@ -24,6 +24,7 @@ const COLUMNS = [
   'Active',
   'StartDate',
   'EndDate',
+  'ShortName',
 ] as const;
 
 type NewEmployee = Omit<Employee, 'id'>;
@@ -36,6 +37,7 @@ const OPTIONAL_FIELDS = {
   Active: 'active',
   EndDate: 'endDate',
   UnitHistory: 'unitHistory',
+  ShortName: 'shortName',
 } as const satisfies Record<string, keyof NewEmployee>;
 
 /** Kết quả đọc và kiểm tra: `errors` khác rỗng thì không ghi gì. */
@@ -58,6 +60,7 @@ export async function employeeList(deps: SiteDeps): Promise<EmployeeDto[]> {
     active: e.active,
     startDate: e.startDate,
     endDate: e.endDate,
+    shortName: e.shortName,
   }));
 }
 
@@ -68,6 +71,13 @@ function emailConflicts(rows: NewEmployee[], existing: Employee[]): string[] {
     const owner = owners.get(r.email.toLowerCase());
     return owner !== undefined && owner !== r.personnelId ? [`Email "${r.email}" is already assigned to ${owner}`] : [];
   });
+}
+
+/** Mã người khác trong DB đang giữ tên ngắn của `row` (không phân biệt hoa thường, không tính người cùng mã). */
+function shortNameHolder(row: NewEmployee, existing: Employee[]): string | undefined {
+  const short = row.shortName?.toLowerCase();
+  if (short === undefined) return undefined;
+  return existing.find((e) => e.shortName?.toLowerCase() === short && e.personnelId !== row.personnelId)?.personnelId;
 }
 
 /**
@@ -85,7 +95,19 @@ function parseFormBody(
     return typeof v === 'string' ? v : typeof v === 'boolean' ? String(v) : '';
   };
   // Cột Unit để trống: Unit lấy theo `unitId` bên dưới, không theo tên.
-  const keys = ['personnelId', 'fullName', 'email', null, 'role', 'attendanceRequired', 'logworkRequired', 'active', 'startDate', 'endDate'];
+  const keys = [
+    'personnelId',
+    'fullName',
+    'email',
+    null,
+    'role',
+    'attendanceRequired',
+    'logworkRequired',
+    'active',
+    'startDate',
+    'endDate',
+    'shortName',
+  ];
   const parsed = parseEmployeeRows([[...COLUMNS], keys.map((k) => (k === null ? '' : cell(k)))], null);
   // Một hàng duy nhất: bỏ tiền tố số dòng ("2: ").
   const errors = parsed.errors.map((e) => e.replace(/^\d+: /, ''));
@@ -100,9 +122,13 @@ function parseFormBody(
   return { kind: 'ok', value: { ...row, unit: unit && { id: unit.id, name: unit.name } } };
 }
 
-/** Ghi một hàng từ form nếu email không thuộc người khác, rồi trả bản mới qua cache. */
+/** Ghi một hàng từ form nếu email và tên ngắn không thuộc người khác, rồi trả bản mới qua cache. */
 async function saveFormRow(deps: SiteDeps, row: NewEmployee, existing: Employee[]): Promise<EmployeeWrite<EmployeeDto>> {
-  const conflicts = emailConflicts([row], existing);
+  const holder = shortNameHolder(row, existing);
+  const conflicts = [
+    ...emailConflicts([row], existing),
+    ...(holder === undefined ? [] : [`Short name "${row.shortName}" is already assigned to ${holder}`]),
+  ];
   if (conflicts.length > 0) return { kind: 'invalid', errors: conflicts };
   await deps.hrWriter.upsertEmployee(row);
   await deps.refreshCache();
@@ -123,7 +149,7 @@ export async function addEmployee(deps: SiteDeps, body: Record<string, unknown>)
 
 /**
  * Sửa một người từ form: mã lấy từ đường dẫn (bỏ qua `personnelId` trong body), không có thì `not-found`.
- * Form không có lịch sử Unit nên giữ `unitHistory` hiện tại.
+ * Form không có lịch sử Unit và Sync ClickUp (người đó tự bật) nên giữ `unitHistory`, `clickUpSyncEnabled` hiện tại.
  */
 export async function updateEmployee(
   deps: SiteDeps,
@@ -135,7 +161,11 @@ export async function updateEmployee(
   if (current === undefined) return { kind: 'not-found' };
   const parsed = parseFormBody({ ...body, personnelId }, await deps.units.list(), current.unit);
   if (parsed.kind === 'invalid') return parsed;
-  return saveFormRow(deps, { ...parsed.value, unitHistory: current.unitHistory }, existing);
+  return saveFormRow(
+    deps,
+    { ...parsed.value, unitHistory: current.unitHistory, clickUpSyncEnabled: current.clickUpSyncEnabled },
+    existing,
+  );
 }
 
 function cellText(cell: ExcelJS.Cell): string {
@@ -191,7 +221,9 @@ export async function importEmployees(deps: SiteDeps, file: File): Promise<Emplo
   const known = new Map(existing.map((e) => [e.personnelId, e]));
   const merged = parsed.rows.map((row): NewEmployee => {
     const current = known.get(row.personnelId);
-    return { ...row, ...(current === undefined ? {} : Object.fromEntries(absent.map((f) => [f, current[f]]))) };
+    if (current === undefined) return row;
+    // File không bao giờ có Sync ClickUp: người đó tự bật, import giữ nguyên.
+    return { ...row, ...Object.fromEntries(absent.map((f) => [f, current[f]])), clickUpSyncEnabled: current.clickUpSyncEnabled };
   });
   // File không có cột Unit thì người đã có giữ Unit cũ, có thể là Unit ngừng dùng: không cho người đó thành Active.
   // Không có lỗi đọc nên dòng i của `merged` là dòng i + 2 của file.
@@ -201,6 +233,12 @@ export async function importEmployees(deps: SiteDeps, file: File): Promise<Emplo
     return name !== undefined && r.active ? [`${i + 2}: Unit "${name}" đã ngừng dùng`] : [];
   });
   if (unitErrors.length > 0) return { kind: 'invalid', errors: unitErrors };
+  // Tên ngắn trùng người khác trong DB, tính cả tên ngắn giữ lại khi file không có cột ShortName.
+  const shortNameErrors = merged.flatMap((r, i) => {
+    const holder = shortNameHolder(r, existing);
+    return holder === undefined ? [] : [`${i + 2}: ShortName "${r.shortName}" đã thuộc về ${holder}`];
+  });
+  if (shortNameErrors.length > 0) return { kind: 'invalid', errors: shortNameErrors };
   for (const row of merged) await deps.hrWriter.upsertEmployee(row);
   await deps.refreshCache();
   const updated = parsed.rows.filter((r) => known.has(r.personnelId)).length;

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
+import { createClickUpClient } from './clickup/clickup-client.js';
 import { connectPostgres } from './data/postgres/db.js';
 import { createPgRepos, type PgRepos } from './data/postgres/index.js';
 import { createFlowClient, createLogOnlyFlowClient, type FlowClient } from './notify/flow-client.js';
@@ -56,6 +57,7 @@ const service = await buildService(config, {
   exportReader: pg.exportReader,
   hrWriter: pg.writer,
   flows,
+  clickUp: config.clickUp.archiveToken === null ? null : createClickUpClient({ token: config.clickUp.archiveToken, clock }),
   clock,
   logger,
 });

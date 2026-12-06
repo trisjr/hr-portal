@@ -8,6 +8,7 @@ import type { NotificationOutbox } from '../../shared/ports/outbox.js';
 import { PgAdjustmentLogRepo } from './adjustment-log-repo.js';
 import { PgAttendanceRepo } from './attendance-repo.js';
 import { PgBotStateRepo } from './bot-state-repo.js';
+import { PgClickUpArchiveRepo } from './clickup-archive-repo.js';
 import type { Database } from './db.js';
 import { PgExportStore } from './export-store.js';
 import { PgLoginStore } from './login-store.js';
@@ -53,6 +54,7 @@ export async function createPgRepos(o: {
       logworkEntries: new PgLogworkEntryRepo(db),
       logworkCategories: new PgLogworkCategoryRepo(db),
       units: new PgUnitRepo(db),
+      clickUpArchives: new PgClickUpArchiveRepo(db),
       botState: new PgBotStateRepo(db, o.clock),
       notifications,
       exportStore,

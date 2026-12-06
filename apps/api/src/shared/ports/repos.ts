@@ -1,13 +1,14 @@
 import type { AdjustmentLog } from '../model/adjustment-log.js';
 import type { AttendanceRecord } from '../model/attendance.js';
 import type { CardLogEntry } from '../model/bot-state.js';
+import type { ClickUpArchive, ClickUpSyncStatus } from '../model/clickup-archive.js';
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave } from '../model/leave.js';
 import type { LogworkCategory, LogworkEntry, LogworkEntryFields, LogworkEntryKey } from '../model/logwork.js';
 import type { NewNotification, NotificationEntry } from '../model/notification.js';
 import type { HrRequest, NewHrRequest } from '../model/request.js';
 import type { CatalogUnit } from '../model/unit.js';
-import type { LocalDate } from '../time.js';
+import type { IsoWeek, LocalDate } from '../time.js';
 
 // Mọi khoảng ngày (`from`, `to`) lấy cả hai đầu.
 
@@ -83,6 +84,20 @@ export interface UnitRepo {
   usedIds(): Promise<string[]>;
   /** Xóa Unit chưa từng dùng. Unit đã dùng thì `in-use`, không xóa (chỉ ngừng dùng được). */
   remove(id: string): Promise<'removed' | 'not-found' | 'in-use'>;
+  /** Đặt (`folderId`) hoặc xóa (`null`) Folder ClickUp của Unit. Không kiểm tra Folder trên ClickUp. */
+  setClickUpFolder(id: string, folderId: string | null): Promise<CatalogUnit | 'not-found'>;
+}
+
+/** Bản lưu ClickUp và trạng thái sync theo người, tuần (ADR 0005). */
+export interface ClickUpArchiveRepo {
+  /** Bản lưu của một người trong một tuần, mỗi hạng mục một bản. Không hứa thứ tự. */
+  listWeek(personnelId: string, week: IsoWeek): Promise<ClickUpArchive[]>;
+  /** Tạo, hoặc ghi đè task của bản lưu cùng người, tuần, hạng mục. */
+  save(archive: ClickUpArchive): Promise<void>;
+  /** Lần sync gần nhất của một người, một tuần; chưa sync lần nào thì `null`. */
+  getStatus(personnelId: string, week: IsoWeek): Promise<ClickUpSyncStatus | null>;
+  /** Ghi đè trạng thái sync của người, tuần đó. */
+  saveStatus(status: ClickUpSyncStatus): Promise<void>;
 }
 
 export interface RequestRepo {

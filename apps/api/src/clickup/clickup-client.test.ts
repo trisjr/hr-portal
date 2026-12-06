@@ -1,0 +1,143 @@
+import { describe, expect, test } from 'vitest';
+import { FakeClock } from '../shared/fakes/fake-clock.js';
+import { createClickUpClient } from './clickup-client.js';
+
+const TOKEN = 'pk_secret_token';
+const NOW = new Date('2026-12-07T01:00:00Z');
+
+interface Call {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  body: unknown;
+}
+
+/** `fetch` giả trả lần lượt các response trong `replies`, ghi lại mọi lần gọi. */
+function setup(...replies: (() => Response)[]) {
+  const calls: Call[] = [];
+  const sleeps: number[] = [];
+  const clock = new FakeClock(NOW);
+  const fetch = (input: string | URL, init?: RequestInit) => {
+    calls.push({
+      url: String(input),
+      method: init?.method ?? 'GET',
+      headers: init?.headers as Record<string, string>,
+      body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+    });
+    const reply = replies.shift();
+    if (!reply) throw new Error('Hết response giả');
+    return Promise.resolve(reply());
+  };
+  const client = createClickUpClient({
+    token: TOKEN,
+    fetch: fetch as typeof globalThis.fetch,
+    clock,
+    sleep: (ms) => {
+      sleeps.push(ms);
+      clock.advance(ms);
+      return Promise.resolve();
+    },
+  });
+  return { client, calls, sleeps };
+}
+
+const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => () =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
+
+const TASK = { id: '86abc', url: 'https://app.clickup.com/t/86abc', name: 'x', assignees: [] };
+const CONTENT = { name: 'MS - TrisJr - 2026-W49 - Logwork', markdownDescription: '# Logwork 2026-W49' };
+
+describe('listLists', () => {
+  test('GET các List chưa lưu trữ của Folder, token trong Authorization; trả id, tên, trạng thái', async () => {
+    const { client, calls } = setup(
+      json({
+        lists: [
+          { id: '901', name: 'Sprint 12 (1/12 - 14/12)', status: { status: 'active', color: '#fff' }, task_count: 3 },
+          { id: '902', name: 'Backlog', status: null },
+        ],
+      }),
+    );
+    expect(await client.listLists('901813005462')).toEqual({
+      ok: true,
+      value: [
+        { id: '901', name: 'Sprint 12 (1/12 - 14/12)', status: 'active' },
+        { id: '902', name: 'Backlog', status: null },
+      ],
+    });
+    expect(calls).toEqual([
+      {
+        url: 'https://api.clickup.com/api/v2/folder/901813005462/list?archived=false',
+        method: 'GET',
+        headers: expect.objectContaining({ Authorization: TOKEN }) as Record<string, string>,
+        body: undefined,
+      },
+    ]);
+  });
+
+  test('id lạ được mã hóa trong đường dẫn', async () => {
+    const { client, calls } = setup(json({ lists: [] }));
+    await client.listLists('../team/1?x=y');
+    expect(calls[0]!.url).toBe('https://api.clickup.com/api/v2/folder/..%2Fteam%2F1%3Fx%3Dy/list?archived=false');
+  });
+});
+
+describe('create và update', () => {
+  test('createTask: POST vào List, body chỉ có name và markdown_description (không gán người)', async () => {
+    const { client, calls } = setup(json(TASK));
+    expect(await client.createTask('901', CONTENT)).toEqual({ ok: true, value: { id: '86abc', url: 'https://app.clickup.com/t/86abc' } });
+    expect(calls[0]!.method).toBe('POST');
+    expect(calls[0]!.url).toBe('https://api.clickup.com/api/v2/list/901/task');
+    expect(calls[0]!.headers).toEqual(expect.objectContaining({ Authorization: TOKEN, 'Content-Type': 'application/json' }));
+    expect(calls[0]!.body).toEqual({ name: CONTENT.name, markdown_description: CONTENT.markdownDescription });
+  });
+
+  test('updateTask: PUT task theo id, body chỉ có name và markdown_description', async () => {
+    const { client, calls } = setup(json(TASK));
+    expect(await client.updateTask('86abc', CONTENT)).toEqual({ ok: true, value: { id: '86abc', url: 'https://app.clickup.com/t/86abc' } });
+    expect(calls[0]!.method).toBe('PUT');
+    expect(calls[0]!.url).toBe('https://api.clickup.com/api/v2/task/86abc');
+    expect(calls[0]!.body).toEqual({ name: CONTENT.name, markdown_description: CONTENT.markdownDescription });
+  });
+});
+
+describe('lỗi', () => {
+  test('429: chờ tới X-RateLimit-Reset rồi gọi lại', async () => {
+    const reset = String(NOW.getTime() / 1000 + 12);
+    const { client, calls, sleeps } = setup(json({ err: 'Rate limit reached' }, 429, { 'X-RateLimit-Reset': reset }), json(TASK));
+    expect(await client.updateTask('86abc', CONTENT)).toEqual({ ok: true, value: { id: '86abc', url: TASK.url } });
+    expect(sleeps).toEqual([12_000]);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.body).toEqual(calls[0]!.body);
+  });
+
+  test('429 mãi: thôi sau vài lần, trả failed', async () => {
+    const limited = json({ err: 'Rate limit reached' }, 429, { 'X-RateLimit-Reset': String(NOW.getTime() / 1000 + 1) });
+    const { client, calls } = setup(...Array.from({ length: 10 }, () => limited));
+    const result = await client.listLists('901');
+    expect(result).toMatchObject({ ok: false, kind: 'failed' });
+    expect(calls.length).toBeGreaterThan(1);
+    expect(calls.length).toBeLessThan(10);
+  });
+
+  test.each([
+    ['listLists', (c: ReturnType<typeof createClickUpClient>) => c.listLists('901')],
+    ['createTask', (c: ReturnType<typeof createClickUpClient>) => c.createTask('901', CONTENT)],
+    ['updateTask', (c: ReturnType<typeof createClickUpClient>) => c.updateTask('86abc', CONTENT)],
+  ])('%s: 401 là auth, 404 là notFound, 500 là failed; lỗi không lộ token', async (_name, call) => {
+    const { client } = setup(
+      json({ err: `Token invalid ${TOKEN}`, ECODE: 'OAUTH_025' }, 401),
+      json({ err: 'Task not found', ECODE: 'ITEM_013' }, 404),
+      json({ err: 'boom' }, 500),
+    );
+    const results = [await call(client), await call(client), await call(client)];
+    expect(results.map((r) => (r.ok ? 'ok' : r.kind))).toEqual(['auth', 'notFound', 'failed']);
+    for (const r of results) expect(JSON.stringify(r)).not.toContain(TOKEN);
+  });
+
+  test('lỗi mạng: failed', async () => {
+    const { client } = setup(() => {
+      throw new TypeError('fetch failed');
+    });
+    expect(await client.listLists('901')).toMatchObject({ ok: false, kind: 'failed' });
+  });
+});

@@ -9,6 +9,7 @@ import { closeMonth } from './month-close.js';
 import { refreshLogwork, refreshRecords } from './refresh.js';
 import { reportItems } from './reports.js';
 import { Rescanner } from './rescan.js';
+import { syncClickUpArchives } from './clickup-sync.js';
 import { candidateSlots, holidayWindow, isDue, isLastWorkingDayOfWeek, LOOKBACK_DAYS } from './schedule.js';
 import { clip, loadCardLog, sendAdminAlert, sendOnce, shortHash, type SendItem } from './send.js';
 import type { JobContext, JobDeps, Jobs, RunMode, Slot, SlotKind } from './types.js';
@@ -158,6 +159,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
         await refreshLogwork(ctx, d, now);
         // Tạo ngày thiếu logwork là ghi dữ liệu, nên không nằm trong `plannedItems` (như ca vắng).
         await send(await missingLogworkItems(ctx, d));
+        await syncClickUpArchives(ctx, run);
         break;
       case 'MONTH_CLOSE':
         return closeMonth(ctx, slot, mode, () => runRescan(false));

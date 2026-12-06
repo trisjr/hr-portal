@@ -182,6 +182,8 @@ describe('refreshLogwork (Q17)', () => {
         startDate: d('2026-01-01'),
         endDate: null,
         unitHistory: null,
+        shortName: null,
+        clickUpSyncEnabled: false,
       })),
     });
     await seed(h, 'TNM001', D, { logworkStatus: 'Không' });

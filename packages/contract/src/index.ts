@@ -26,6 +26,10 @@ export interface AbsenceDecisionDto {
 export interface MeDto {
   upn: string;
   isOwner: boolean;
+  /**
+   * Tính năng bản lưu ClickUp đang bật (server có `CLICKUP_ARCHIVE_TOKEN`, ADR 0005). API luôn gửi; thiếu thì coi như tắt.
+   */
+  clickUpArchiveEnabled?: boolean;
   /** `unit` là tên Unit. */
   employee: { personnelId: string; fullName: string; role: Role; unit: string | null } | null;
 }
@@ -110,6 +114,47 @@ export interface LogworkMonthDto {
   categories: string[];
   /** Ngày làm việc của người xem trong tháng, tới hôm nay, mới nhất trước. */
   days: LogworkDayDto[];
+}
+
+/** Kết quả một lần Sync ClickUp: `noFolder` khi người đó không có Unit hoặc Unit chưa có Folder ClickUp. */
+export type ClickUpSyncOutcomeDto = 'synced' | 'failed' | 'noFolder';
+
+/**
+ * Sync ClickUp của người xem cho một tuần ISO (`GET /api/clickup-sync` cho tuần hiện tại, `GET /api/clickup-sync/:week`).
+ * Bật, tắt qua `PUT /api/clickup-sync` với `{ enabled }`; trả bản này cho tuần hiện tại. Sync tay một tuần qua
+ * `POST /api/clickup-sync/:week`, trả bản này cho tuần đó. Chỉ có khi `MeDto.clickUpArchiveEnabled`.
+ */
+export interface ClickUpSyncWeekDto {
+  /** `YYYY-Www`, ví dụ `2026-W50`. */
+  week: string;
+  /** Người xem đã bật Sync ClickUp. */
+  enabled: boolean;
+  /** Lý do không bật được (không có Unit, Unit chưa có Folder); `null` khi bật được. */
+  blockedReason: string | null;
+  /** Bấm sync tay được tuần này (`POST /api/clickup-sync/:week`): đã bật và tuần có dòng logwork hoặc bản lưu. */
+  canSync: boolean;
+  /** Lần sync gần nhất của tuần này; chưa sync thì `null`. */
+  lastSync: { at: IsoDateTime; outcome: ClickUpSyncOutcomeDto; error: string | null } | null;
+  /** Bản lưu ClickUp của tuần, mỗi hạng mục một task, theo tên hạng mục. */
+  tasks: { category: string; url: string }[];
+}
+
+/**
+ * Kết quả Admin sync một tuần cho một Unit, hoặc một người trong Unit (`POST /api/admin/clickup-sync` với
+ * `{ unitId, week, personnelId? }`). Chỉ gồm người đã bật Sync ClickUp, mỗi người một dòng.
+ */
+export interface AdminClickUpSyncDto {
+  /** `YYYY-Www`. */
+  week: string;
+  /** Tên Unit. */
+  unit: string;
+  people: {
+    personnelId: string;
+    fullName: string;
+    outcome: ClickUpSyncOutcomeDto;
+    error: string | null;
+    tasks: { category: string; url: string }[];
+  }[];
 }
 
 /** Bốn mốc bấm của `AttendanceRecord` mà thẻ duyệt đơn hiển thị. */
@@ -305,6 +350,8 @@ export interface EmployeeDto {
   active: boolean;
   startDate: LocalDateStr;
   endDate: LocalDateStr | null;
+  /** Tên ngắn (`ShortName`), ví dụ `TrisJr`; `null` là không có. */
+  shortName: string | null;
 }
 
 /** Body của `POST /api/employees` (thêm một người). Chuỗi rỗng ở trường không bắt buộc là bỏ trống. */
@@ -320,6 +367,8 @@ export interface NewEmployeeDto {
   active: boolean;
   startDate: LocalDateStr;
   endDate: LocalDateStr;
+  /** Tên ngắn: không có khoảng trắng, không trùng người khác (không phân biệt hoa thường). */
+  shortName: string;
 }
 
 /** Body của `PUT /api/employees/:personnelId` (sửa một người): mã nhân viên là khóa trên đường dẫn, không đổi được. */
@@ -332,6 +381,11 @@ export interface EmployeeImportResultDto {
 }
 
 /** Lỗi 400 của trang Nhân viên: `errors` là từng lỗi, với file import có dạng `"<số dòng>: <cột> <lý do>"`. */
+/** Lỗi 400 của `/api/units`: `field` là ô bị lỗi khi lỗi thuộc Folder ClickUp; không có thì lỗi thuộc tên Unit. */
+export interface UnitErrorDto extends ApiError {
+  field?: 'clickUpFolderId';
+}
+
 export interface EmployeeErrorDto extends ApiError {
   errors: string[];
 }
@@ -362,6 +416,8 @@ export interface UnitDto {
   activeMembers: number;
   /** Unit có Member hoặc Head Active nên phải có đúng 1 Head; Unit chỉ có Admin, CEO thì không. */
   needsHead: boolean;
+  /** Id Folder ClickUp chứa bản lưu ClickUp của Unit (ADR 0005); `null` khi Unit chưa có. */
+  clickUpFolderId: string | null;
 }
 
 /** Một lựa chọn trong form chấm hộ của Admin (`GET /api/admin/employees`). */

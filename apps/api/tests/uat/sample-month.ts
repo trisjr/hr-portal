@@ -35,6 +35,8 @@ function person(personnelId: string, fullName: string, role: Role, unitName: str
     startDate: d('2026-01-01'),
     endDate: null,
     unitHistory: null,
+    shortName: null,
+    clickUpSyncEnabled: false,
     ...patch,
   };
 }

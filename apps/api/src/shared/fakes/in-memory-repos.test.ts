@@ -64,6 +64,8 @@ const employee: Omit<Employee, 'id'> = {
   startDate: d('2025-01-01'),
   endDate: null,
   unitHistory: null,
+  shortName: null,
+  clickUpSyncEnabled: false,
 };
 
 let clock: FakeClock;
