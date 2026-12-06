@@ -313,3 +313,100 @@ describe('Folder ClickUp', () => {
     expect(screen.getByRole('dialog', { name: 'Rename Unit' })).toBeInTheDocument();
   });
 });
+
+describe('Admin sync ClickUp một tuần (ADR 0005)', () => {
+  const withFolder = { ...unit('1', 'Ocean'), clickUpFolderId: '901813005462' };
+
+  test('chỉ Admin, khi server bật bản lưu ClickUp, thấy nút sync ở Unit có Folder', async () => {
+    setup([withFolder, unit('2', 'Pixel')], clickUpAdminMe);
+    renderRoute(PATH);
+    expect(within(await rowOf('Ocean')).getByRole('button', { name: 'Sync Ocean to ClickUp' })).toBeInTheDocument();
+    expect(within(await rowOf('Pixel')).queryByRole('button', { name: /ClickUp/ })).not.toBeInTheDocument();
+  });
+
+  test.each([
+    ['owner', clickUpOwnerMe],
+    ['Admin khi server tắt bản lưu ClickUp', adminMe],
+  ])('%s: không có nút sync', async (_who, me) => {
+    setup([withFolder], me);
+    renderRoute(PATH);
+    expect(within(await rowOf('Ocean')).queryByRole('button', { name: /ClickUp/ })).not.toBeInTheDocument();
+  });
+
+  const employee = (personnelId: string, fullName: string, unitId: string | null) => ({
+    personnelId,
+    fullName,
+    email: `${personnelId.toLowerCase()}@x.vn`,
+    unit: unitId === null ? null : { id: unitId, name: unitId === '1' ? 'Ocean' : 'Pixel' },
+    role: 'Member',
+    attendanceRequired: true,
+    logworkRequired: true,
+    active: true,
+    startDate: '2026-01-01',
+    endDate: null,
+    shortName: null,
+  });
+  const syncResult = {
+    week: '2026-W48',
+    unit: 'Ocean',
+    people: [
+      { personnelId: 'P1', fullName: 'Nguyễn Văn A', outcome: 'synced', error: null, tasks: [{ category: 'MS', url: 'https://app.clickup.com/t/task-1' }] },
+      { personnelId: 'P2', fullName: 'Trần Thị B', outcome: 'failed', error: 'MS: No sprint list in the ClickUp Folder for this week.', tasks: [] },
+    ],
+  };
+
+  /** Mở dialog sync của Ocean. */
+  const openSync = async () => {
+    fireEvent.click(within(await rowOf('Ocean')).getByRole('button', { name: 'Sync Ocean to ClickUp' }));
+    return screen.findByRole('dialog', { name: 'Sync Ocean to ClickUp' });
+  };
+
+  test('sync cả Unit một tuần: gửi Unit và tuần, hiện kết quả từng người kèm lỗi và link task', async () => {
+    const s = setup([withFolder], clickUpAdminMe, {
+      'GET /api/employees': () => json([employee('P1', 'Nguyễn Văn A', '1'), employee('P3', 'Lê Văn C', '2')]),
+      'POST /api/admin/clickup-sync': () => json(syncResult),
+    });
+    renderRoute(PATH);
+    const dialog = await openSync();
+    fireEvent.change(within(dialog).getByLabelText('Week'), { target: { value: '2026-W48' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sync' }));
+    const results = await within(dialog).findByRole('list', { name: 'Sync results' });
+    expect(bodyOf(callsTo(s.mock, 'POST /api/admin/clickup-sync')[0]!)).toEqual({ unitId: '1', week: '2026-W48' });
+    const items = within(results).getAllByRole('listitem');
+    expect(items.map((i) => i.textContent)).toEqual([
+      expect.stringMatching(/^Nguyễn Văn A.*Synced.*MS$/),
+      expect.stringMatching(/^Trần Thị B.*Failed.*MS: No sprint list in the ClickUp Folder for this week\.$/),
+    ]);
+    expect(within(items[0]!).getByRole('link', { name: 'MS' })).toHaveAttribute('href', 'https://app.clickup.com/t/task-1');
+  });
+
+  test('chọn một người: danh sách chỉ có người trong Unit, gửi kèm mã người đó', async () => {
+    const s = setup([withFolder], clickUpAdminMe, {
+      'GET /api/employees': () => json([employee('P1', 'Nguyễn Văn A', '1'), employee('P3', 'Lê Văn C', '2')]),
+      'POST /api/admin/clickup-sync': () => json({ ...syncResult, people: [syncResult.people[0]] }),
+    });
+    renderRoute(PATH);
+    const dialog = await openSync();
+    const trigger = within(dialog).getByLabelText('Person');
+    await waitFor(() => expect(trigger).toBeEnabled());
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Everyone with Sync ClickUp on', 'Nguyễn Văn A']);
+    fireEvent.click(screen.getByRole('option', { name: 'Nguyễn Văn A' }));
+    fireEvent.change(within(dialog).getByLabelText('Week'), { target: { value: '2026-W48' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sync' }));
+    await within(dialog).findByRole('list', { name: 'Sync results' });
+    expect(bodyOf(callsTo(s.mock, 'POST /api/admin/clickup-sync')[0]!)).toEqual({ unitId: '1', week: '2026-W48', personnelId: 'P1' });
+  });
+
+  test('server từ chối (không ai bật, người chưa bật): hiện lỗi, không có kết quả', async () => {
+    setup([withFolder], clickUpAdminMe, {
+      'GET /api/employees': () => json([]),
+      'POST /api/admin/clickup-sync': () => json({ error: 'Nobody in this Unit has Sync ClickUp on, so nothing was synced.' }, 400),
+    });
+    renderRoute(PATH);
+    const dialog = await openSync();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sync' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Nobody in this Unit has Sync ClickUp on, so nothing was synced.');
+    expect(within(dialog).queryByRole('list', { name: 'Sync results' })).not.toBeInTheDocument();
+  });
+});

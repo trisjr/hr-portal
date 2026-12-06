@@ -24,6 +24,7 @@ import { pendingForViewer } from '../site/pending.js';
 import { readSessionAndRenew } from '../site/session.js';
 import { resolveViewer, type Viewer } from '../site/viewer.js';
 import { ADMIN_ONLY, proxyOptions } from './admin.js';
+import { adminClickUpSync } from './admin-clickup-sync.js';
 import { approvalDetailView } from './approvals.js';
 import { canReadLogwork, logworkMonth, logworkPeople, parseMonth } from './logwork.js';
 import { clickUpWeek, currentIsoWeek, setClickUpSync, type ClickUpSiteDeps } from './clickup-sync.js';
@@ -351,6 +352,15 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     // Admin đã được middleware `/api/admin/*` bảo đảm; `exportMonth` nhận `MM/YYYY`.
     const result = await exportMonth(deps, c.get('viewer').employee!, `${match[2]}/${match[1]}`);
     return c.json(toActionDto(result));
+  });
+
+  // Admin sync ClickUp một tuần cho một Unit hoặc một người (ADR 0005). Không có `CLICKUP_ARCHIVE_TOKEN` thì như không có route.
+  app.post('/api/admin/clickup-sync', async (c) => {
+    if (deps.clickUp === null) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
+    const body = await readJsonObject(c.req);
+    if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
+    const result = await adminClickUpSync(clickUpDeps, body);
+    return result.kind === 'ok' ? c.json(result.value) : c.json({ error: result.error } satisfies ApiError, 400);
   });
 
   // Hạng mục logwork (#67): chỉ Admin, qua middleware `/api/admin/*`.

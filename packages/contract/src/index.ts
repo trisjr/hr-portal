@@ -136,6 +136,24 @@ export interface ClickUpSyncWeekDto {
   tasks: { category: string; url: string }[];
 }
 
+/**
+ * Kết quả Admin sync một tuần cho một Unit, hoặc một người trong Unit (`POST /api/admin/clickup-sync` với
+ * `{ unitId, week, personnelId? }`). Chỉ gồm người đã bật Sync ClickUp, mỗi người một dòng.
+ */
+export interface AdminClickUpSyncDto {
+  /** `YYYY-Www`. */
+  week: string;
+  /** Tên Unit. */
+  unit: string;
+  people: {
+    personnelId: string;
+    fullName: string;
+    outcome: ClickUpSyncOutcomeDto;
+    error: string | null;
+    tasks: { category: string; url: string }[];
+  }[];
+}
+
 /** Bốn mốc bấm của `AttendanceRecord` mà thẻ duyệt đơn hiển thị. */
 export interface ApprovalPunchesDto {
   inMorning: IsoDateTime | null;

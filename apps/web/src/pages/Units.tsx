@@ -1,10 +1,11 @@
-import type { UnitDto } from '@hr-portal/contract';
-import { Building2Icon, LockIcon, PencilIcon, PlusIcon, SaveIcon, Trash2Icon } from 'lucide-react';
-import { useRef, useState, type FormEvent } from 'react';
+import type { AdminClickUpSyncDto, ClickUpSyncOutcomeDto, EmployeeDto, UnitDto } from '@hr-portal/contract';
+import { AlertCircleIcon, Building2Icon, LockIcon, PencilIcon, PlusIcon, RefreshCwIcon, SaveIcon, Trash2Icon } from 'lucide-react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
 import { api } from '@/api';
 import { FormField } from '@/components/FormField';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,9 +21,11 @@ import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { todayVn } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
@@ -185,6 +188,137 @@ function UnitDialog({
   );
 }
 
+/** Tuần ISO `YYYY-Www` chứa ngày `date` (`YYYY-MM-DD`): tuần của Thứ 5 cùng tuần. */
+function isoWeekOf(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+  const year = d.getUTCFullYear();
+  const week = Math.ceil(((d.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7);
+  return `${year}-W${String(week).padStart(2, '0')}`;
+}
+
+/** Radix Select không nhận value rỗng, nên "mọi người" dùng giá trị này và không gửi `personnelId`. */
+const EVERYONE = '__everyone__';
+
+const OUTCOME: Record<ClickUpSyncOutcomeDto, { label: string; variant: 'success' | 'destructive' | 'warning' }> = {
+  synced: { label: 'Synced', variant: 'success' },
+  failed: { label: 'Failed', variant: 'destructive' },
+  noFolder: { label: 'No ClickUp Folder', variant: 'warning' },
+};
+
+/** Kết quả Admin sync: mỗi người một dòng, kèm lỗi và link các task của tuần. */
+function SyncResults({ result }: { result: AdminClickUpSyncDto }) {
+  return (
+    <ul aria-label="Sync results" className="flex flex-col divide-y rounded-md border text-sm">
+      {result.people.map((p) => (
+        <li key={p.personnelId} className="flex flex-col gap-1 px-3 py-2">
+          <span className="flex items-center justify-between gap-2">
+            <span className="font-medium">{p.fullName}</span>
+            <Badge variant={OUTCOME[p.outcome].variant}>{OUTCOME[p.outcome].label}</Badge>
+          </span>
+          {p.error !== null && <span className="text-destructive-soft-foreground">{p.error}</span>}
+          {p.tasks.length > 0 && (
+            <span className="flex flex-wrap gap-x-3">
+              {p.tasks.map((t) => (
+                <a key={t.category} href={t.url} target="_blank" rel="noreferrer" className="text-info underline-offset-4 hover:underline">
+                  {t.category}
+                </a>
+              ))}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Form Admin sync ClickUp một tuần cho Unit (ADR 0005): cả Unit hoặc một người trong Unit. Server chỉ sync người đã bật
+ * Sync ClickUp và từ chối người chưa bật, nên danh sách người ở đây là mọi người của Unit. Chỉ dựng khi dialog mở, nên
+ * danh sách nhân viên chỉ tải lúc đó.
+ */
+function SyncForm({ unit, onClose }: { unit: UnitDto; onClose: () => void }) {
+  const employees = useApi<EmployeeDto[]>('/api/employees');
+  const [week, setWeek] = useState(() => isoWeekOf(todayVn()));
+  const [person, setPerson] = useState(EVERYONE);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<AdminClickUpSyncDto | null>(null);
+  const personFieldId = useId();
+  const people = employees.state.status === 'ready' ? employees.state.data.filter((e) => e.unit?.id === unit.id) : [];
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    const body = person === EVERYONE ? { unitId: unit.id, week } : { unitId: unit.id, week, personnelId: person };
+    api
+      .post<AdminClickUpSyncDto>('/api/admin/clickup-sync', body)
+      .then(setResult, (err: unknown) => setError(messageOf(err)))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <FormField label="Week" required hint="ISO week, e.g. 2026-W50.">
+        <Input value={week} placeholder="E.g. 2026-W50" onChange={(e) => setWeek(e.target.value)} />
+      </FormField>
+      <FormField label="Person" hint="Only people who turned Sync ClickUp on are synced.">
+        <Select value={person} onValueChange={setPerson} disabled={employees.state.status !== 'ready'} {...{ id: personFieldId }}>
+          <SelectTrigger id={personFieldId} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={EVERYONE}>Everyone with Sync ClickUp on</SelectItem>
+            {people.map((p) => (
+              <SelectItem key={p.personnelId} value={p.personnelId}>
+                {p.fullName}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </FormField>
+      {error !== null && (
+        <Alert variant="destructive" role="alert">
+          <AlertCircleIcon aria-hidden="true" />
+          <AlertDescription>
+            <p>{error}</p>
+          </AlertDescription>
+        </Alert>
+      )}
+      {result !== null && <SyncResults result={result} />}
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onClose}>
+          Close
+        </Button>
+        <Button type="submit" loading={busy}>
+          <RefreshCwIcon aria-hidden="true" />
+          Sync
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+function SyncDialog({ unit, onClose }: { unit: UnitDto | null; onClose: () => void }) {
+  // Giữ Unit vừa mở để tiêu đề không đổi trong lúc dialog chạy hiệu ứng đóng.
+  const [shown, setShown] = useState(unit);
+  if (unit !== null && unit !== shown) setShown(unit);
+  return (
+    <Dialog open={unit !== null} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{`Sync ${shown?.name ?? ''} to ClickUp`}</DialogTitle>
+          <DialogDescription>Writes one week of logwork to this Unit&apos;s ClickUp Folder, for everyone or one person.</DialogDescription>
+        </DialogHeader>
+        {shown !== null && <SyncForm unit={shown} onClose={onClose} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** Container hẹp (bảng xếp chồng): nút icon thành nút viền có chữ, cao 44px, chia đều hàng (DESIGN.md "Bảng dày kiểu bảng event"). */
 const STACK_ICON_ACTION =
   '@max-[36rem]:h-11 @max-[36rem]:w-auto @max-[36rem]:flex-1 @max-[36rem]:border @max-[36rem]:border-input @max-[36rem]:px-3';
@@ -230,10 +364,28 @@ function UnitStatus({ unit: u, busy, onToggle }: { unit: UnitDto; busy: boolean;
   );
 }
 
-/** Thao tác của một dòng Unit: đổi tên, xóa (chỉ Unit chưa từng dùng). */
-function UnitActions({ unit: u, busy, onRename, onDelete }: { unit: UnitDto; busy: boolean; onRename: () => void; onDelete: () => void }) {
+/** Thao tác của một dòng Unit: sync ClickUp (chỉ khi có `onSync`), đổi tên, xóa (chỉ Unit chưa từng dùng). */
+function UnitActions({
+  unit: u,
+  busy,
+  onSync,
+  onRename,
+  onDelete,
+}: {
+  unit: UnitDto;
+  busy: boolean;
+  onSync: (() => void) | null;
+  onRename: () => void;
+  onDelete: () => void;
+}) {
   return (
     <div className="flex justify-end gap-1 @max-[36rem]:w-full @max-[36rem]:gap-2">
+      {onSync !== null && (
+        <Button variant="ghost" size="icon" className={STACK_ICON_ACTION} aria-label={`Sync ${u.name} to ClickUp`} onClick={onSync}>
+          <RefreshCwIcon aria-hidden="true" />
+          <span className="hidden @max-[36rem]:inline">Sync</span>
+        </Button>
+      )}
       <Button variant="ghost" size="icon" className={STACK_ICON_ACTION} aria-label={`Rename ${u.name}`} disabled={busy} onClick={onRename}>
         <PencilIcon aria-hidden="true" />
         <span className="hidden @max-[36rem]:inline">Rename</span>
@@ -253,7 +405,11 @@ function UnitActions({ unit: u, busy, onRename, onDelete }: { unit: UnitDto; bus
 }
 
 function UnitsContent() {
-  const clickUpArchive = useMe().clickUpArchive === true;
+  const me = useMe();
+  const clickUpArchive = me.clickUpArchive === true;
+  // `/api/admin/*` chỉ cho Admin (owner không có hồ sơ thì không), nên chỉ Admin thấy nút sync ClickUp.
+  const canSync = clickUpArchive && me.employee?.role === 'Admin';
+  const [syncing, setSyncing] = useState<UnitDto | null>(null);
   const { state, retry, refresh } = useApi<UnitDto[]>(API);
   const [dialog, setDialog] = useState<UnitTarget | null>(null);
   const [deleting, setDeleting] = useState<UnitDto | null>(null);
@@ -313,11 +469,18 @@ function UnitsContent() {
                 ? [u.clickUpFolderId ?? <span className="text-muted-foreground">Not set</span>]
                 : []),
               <UnitStatus unit={u} busy={busy} onToggle={() => toggle(u)} />,
-              <UnitActions unit={u} busy={busy} onRename={() => setDialog({ kind: 'rename', unit: u })} onDelete={() => setDeleting(u)} />,
+              <UnitActions
+                unit={u}
+                busy={busy}
+                onSync={canSync && u.clickUpFolderId !== null ? () => setSyncing(u) : null}
+                onRename={() => setDialog({ kind: 'rename', unit: u })}
+                onDelete={() => setDeleting(u)}
+              />,
             ])}
           />
         ))}
       <UnitDialog target={dialog} clickUpArchive={clickUpArchive} onClose={() => setDialog(null)} onSaved={refresh} />
+      <SyncDialog unit={syncing} onClose={() => setSyncing(null)} />
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
