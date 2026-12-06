@@ -27,21 +27,27 @@ const fill = (label: string, value: string) => fireEvent.change(screen.getByLabe
 
 async function pickEmployee(optionLabel: string) {
   const trigger = await screen.findByRole('combobox', { name: 'Employee' });
-  fireEvent.click(trigger);
-  const listbox = await screen.findByRole('listbox', { name: 'Employee list' });
-  fireEvent.click(within(listbox).getByRole('option', { name: optionLabel }));
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+  fireEvent.click(await screen.findByRole('option', { name: optionLabel }));
+}
+
+async function pickDate(dayPattern: RegExp) {
+  fireEvent.click(screen.getByLabelText('Date'));
+  fireEvent.click(await screen.findByRole('button', { name: dayPattern }));
 }
 
 async function fillOne() {
   await pickEmployee('P2 - Lê Thị B');
   const slots = screen.getByRole('radiogroup', { name: 'Punch slot' });
   fireEvent.click(within(slots).getByRole('radio', { name: /Morning Out/ }));
-  fill('Date', '2026-11-30');
+  await pickDate(/November 30th, 2026/);
   fill('Time', '08:30');
   fill('Reason (required)', 'Forgot to punch');
 }
 
 test('chấm hộ 1 người gửi đúng body', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-15T05:00:00.000Z'));
   const mock = setup({
     'POST /api/actions': () =>
       json({ kind: 'view', view: { kind: 'notice', title: 'Proxy punch', lines: ['Recorded.'] } } satisfies ActionResultDto),
@@ -62,6 +68,8 @@ test('chấm hộ 1 người gửi đúng body', async () => {
 });
 
 test('chọn phạm vi toàn công ty mở hộp xác nhận và gửi mode=all, không kèm nhân viên', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-15T05:00:00.000Z'));
   const mock = setup({
     'POST /api/actions': () =>
       json({
@@ -76,7 +84,7 @@ test('chọn phạm vi toàn công ty mở hộp xác nhận và gửi mode=all,
   expect(screen.getByRole('combobox', { name: 'Employee' })).toBeDisabled();
   const slots = screen.getByRole('radiogroup', { name: 'Punch slot' });
   fireEvent.click(within(slots).getByRole('radio', { name: /Afternoon In/ }));
-  fill('Date', '2026-11-30');
+  await pickDate(/November 30th, 2026/);
   fill('Time', '13:30');
   fill('Reason (required)', 'Company-wide outage');
   submit();
@@ -98,20 +106,19 @@ test('chọn phạm vi toàn công ty mở hộp xác nhận và gửi mode=all,
   });
 });
 
-test('form có phạm vi, tìm kiếm nhân viên, bốn mốc, ngày và giờ mặc định là bây giờ', async () => {
+test('form có phạm vi, chọn nhân viên bằng shadcn Select, bốn mốc, ngày và giờ mặc định là bây giờ', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-01T03:05:00.000Z')); // 10:05 giờ VN
   setup();
   renderRoute('/admin/cham-ho');
   const combobox = await screen.findByRole('combobox', { name: 'Employee' });
-  fireEvent.click(combobox);
-  const listbox = await screen.findByRole('listbox', { name: 'Employee list' });
-  expect(within(listbox).getAllByRole('option').map((o) => o.textContent)).toEqual([
+  fireEvent.keyDown(combobox, { key: 'ArrowDown' });
+  const options = await screen.findAllByRole('option');
+  expect(options.map((o) => o.textContent)).toEqual([
     'P1 - Nguyễn Văn A (Dev)',
     'P2 - Lê Thị B',
   ]);
-  fireEvent.change(screen.getByRole('searchbox', { name: 'Search employees' }), { target: { value: 'P2' } });
-  expect(within(listbox).getAllByRole('option').map((o) => o.textContent)).toEqual(['P2 - Lê Thị B']);
+  fireEvent.click(options[0]!);
 
   const scope = screen.getByRole('radiogroup', { name: 'Scope' });
   expect(within(scope).getByRole('radio', { name: /1 employee/ })).toBeChecked();
@@ -122,12 +129,14 @@ test('form có phạm vi, tìm kiếm nhân viên, bốn mốc, ngày và giờ 
     'inAfternoon',
     'outAfternoon',
   ]);
-  expect(screen.getByLabelText('Date')).toHaveValue('2026-12-01');
+  expect(screen.getByLabelText('Date')).toHaveTextContent('01/12/2026');
   expect(screen.getByLabelText('Time')).toHaveValue('10:05');
   expect(screen.getByLabelText('Reason (required)')).toHaveAttribute('maxlength', '500');
 });
 
 test('lý do bắt buộc: để trống hoặc toàn dấu cách thì báo lỗi cạnh ô và không gửi', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-15T05:00:00.000Z'));
   const mock = setup();
   renderRoute('/admin/cham-ho');
   await fillOne();
@@ -149,6 +158,8 @@ test('chấm hộ 1 người mà chưa chọn nhân viên thì báo lỗi và kh
 });
 
 test('hiện message trả về, form giữ nguyên để chấm tiếp', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-15T05:00:00.000Z'));
   setup({
     'POST /api/actions': () =>
       json({ kind: 'message', text: 'Cannot record a proxy punch for a future date.' } satisfies ActionResultDto),
@@ -162,6 +173,8 @@ test('hiện message trả về, form giữ nguyên để chấm tiếp', async 
 });
 
 test('lỗi gửi hiện câu báo lỗi của API', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-15T05:00:00.000Z'));
   setup({
     'POST /api/actions': () =>
       json({ error: 'Bot encountered an error processing your action. Please try again in a few minutes.' }, 500),

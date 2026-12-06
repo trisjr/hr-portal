@@ -130,7 +130,7 @@ export function UiShowcase() {
             <DialogDescription>Note will be sent to the requester (optional).</DialogDescription>
           </DialogHeader>
           <FormField label="Rejection note">
-            <Textarea />
+            <Textarea placeholder="Enter a reason for rejection..." />
           </FormField>
           <DialogFooter>
             <Button variant="destructive">Confirm rejection</Button>

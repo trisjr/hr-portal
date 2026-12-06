@@ -7,7 +7,7 @@ import { ApiHttpError } from '@/api';
 import { Meter, RankBar, Sparkline, StackedBar, TONE_CHIP, TONE_FILL, TONE_TEXT } from '@/components/charts';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState, LoadingState } from '@/components/ui/states';
 import { todayVn } from '@/lib/format';
@@ -696,15 +696,15 @@ function ReportToolbar({
             </Link>
           </Button>
 
-          <Input
-            type="date"
+          <DatePicker
             aria-label="Select report date"
             value={date}
-            onChange={(e) => {
-              const nextDate = e.target.value;
+            onChange={(nextDate) => {
               if (parseDate(nextDate) !== null) void navigate(`/bao-cao/${period}/${nextDate}`);
             }}
-            className="min-w-0 flex-1 font-mono tabular-nums @2xl:w-40 @2xl:flex-none"
+            placeholder="Select a date"
+            align="end"
+            className="min-w-0 flex-1 @2xl:w-44 @2xl:flex-none"
           />
 
           <Button asChild variant="outline" className={pager}>
