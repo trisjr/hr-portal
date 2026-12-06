@@ -593,7 +593,7 @@ export function describeRepoContract(
       expect(await units.list()).toEqual([]);
       const ocean = await units.add('Ocean');
       const mountain = await units.add('Mountain');
-      expect(ocean).toEqual({ id: expect.any(String) as string, name: 'Ocean', active: true });
+      expect(ocean).toEqual({ id: expect.any(String) as string, name: 'Ocean', active: true, clickUpFolderId: null });
       expect(mountain!.id).not.toBe(ocean!.id);
       expect(await units.list()).toEqual([mountain, ocean]);
     });
@@ -697,6 +697,32 @@ export function describeRepoContract(
       const { units } = await make();
       for (const id of ['999999', 'abc', '', '99999999999']) {
         expect(await units.remove(id)).toBe('not-found');
+      }
+    });
+
+    test('setClickUpFolder lưu rồi xóa Folder ClickUp; list đọc lại', async () => {
+      const { units } = await make();
+      const ocean = (await units.add('Ocean'))!;
+      const pixel = (await units.add('Pixel'))!;
+      expect(await units.setClickUpFolder(ocean.id, '901813005462')).toEqual({ ...ocean, clickUpFolderId: '901813005462' });
+      expect(await units.list()).toEqual([{ ...ocean, clickUpFolderId: '901813005462' }, pixel]);
+      expect(await units.setClickUpFolder(ocean.id, null)).toEqual(ocean);
+      expect(await units.list()).toEqual([ocean, pixel]);
+    });
+
+    test('rename và setActive giữ Folder ClickUp', async () => {
+      const { units } = await make();
+      const ocean = (await units.add('Ocean'))!;
+      await units.setClickUpFolder(ocean.id, '901813005462');
+      expect(await units.rename(ocean.id, 'Biển')).toEqual({ ...ocean, name: 'Biển', clickUpFolderId: '901813005462' });
+      expect(await units.setActive(ocean.id, false)).toEqual({ ...ocean, name: 'Biển', active: false, clickUpFolderId: '901813005462' });
+      expect(await units.list()).toEqual([{ ...ocean, name: 'Biển', active: false, clickUpFolderId: '901813005462' }]);
+    });
+
+    test('setClickUpFolder id không có: not-found', async () => {
+      const { units } = await make();
+      for (const id of ['999999', 'abc', '', '99999999999']) {
+        expect(await units.setClickUpFolder(id, '901813005462')).toBe('not-found');
       }
     });
   });

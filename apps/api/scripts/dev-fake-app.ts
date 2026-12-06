@@ -6,6 +6,7 @@ import { Hono } from 'hono';
 import { FIXTURE_EMPLOYEES, makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
 import { createReportBuilder, createReportDatasetLoader } from '../src/reports/index.js';
 import { createServer, webDistDir } from '../src/server.js';
+import { FakeClickUp } from '../src/shared/fakes/fake-clickup.js';
 import { InMemoryEmployeeWriter } from '../src/shared/fakes/in-memory-employee-writer.js';
 import { InMemoryExportStore } from '../src/shared/fakes/in-memory-export-store.js';
 import type { SiteDeps } from '../src/site/deps.js';
@@ -47,6 +48,12 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
   const { deps } = t;
   // Danh mục Unit gồm các Unit người giả đang thuộc, để trang Units và form Nhân viên có dữ liệu.
   t.repos.units.seedFromEmployees(FIXTURE_EMPLOYEES);
+  // ClickUp giả có sẵn một Folder với List sprint, để thử ô Folder ClickUp của Unit (nhập 901813005462).
+  const clickUp = new FakeClickUp();
+  clickUp.addFolder('901813005462', [
+    { id: '901800000001', name: 'Sprint 24 (30/11 - 13/12)', status: 'active' },
+    { id: '901800000002', name: 'Backlog' },
+  ]);
   const siteDeps: SiteDeps = {
     ...deps,
     config: { ...deps.config, site: { ...deps.config.site, baseUrl } },
@@ -57,6 +64,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     units: t.repos.units,
     // Repo trong bộ nhớ không qua cache: ghi xong là đọc thấy ngay.
     refreshCache: () => Promise.resolve(),
+    clickUp,
   };
 
   const upns: Record<DevRole, string> = {

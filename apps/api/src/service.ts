@@ -14,6 +14,7 @@ import { createReportBuilder, createReportDatasetLoader } from './reports/index.
 import { clockFromConfig } from './shared/clock.js';
 import type { Config } from './shared/config.js';
 import type { AppRepos } from './shared/ports/app-repos.js';
+import type { ClickUpPort } from './shared/ports/clickup.js';
 import type { Clock } from './shared/ports/clock.js';
 import type { ExportReader } from './shared/ports/export-store.js';
 import type { HrDataWriter } from './shared/ports/hr-writer.js';
@@ -31,6 +32,8 @@ export interface ServicePorts {
   hrWriter: Pick<HrDataWriter, 'upsertEmployee'>;
   /** Các bản flow gửi thông báo; ít nhất một. */
   flows: FlowClient[];
+  /** Ghi bản lưu ClickUp; bỏ trống hoặc `null` khi chưa có `CLICKUP_ARCHIVE_TOKEN` (tính năng tắt). */
+  clickUp?: ClickUpPort | null;
   /** Mặc định: `clockFromConfig(config)` (giờ dev khi có `DEV_CLOCK_START`). */
   clock?: Clock;
   logger?: BotLogger;
@@ -115,6 +118,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     hrWriter: ports.hrWriter,
     units: repos.units,
     refreshCache: () => cache.refresh(),
+    clickUp: ports.clickUp ?? null,
   };
   const login = createLoginService({
     store: ports.loginStore,

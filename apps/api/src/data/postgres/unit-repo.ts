@@ -10,21 +10,24 @@ interface Row {
   id: number;
   name: string;
   active: boolean;
+  click_up_folder_id: string | null;
 }
 
-const toUnit = (r: Row): CatalogUnit => ({ id: String(r.id), name: r.name, active: r.active });
+const COLUMNS = 'id, name, active, click_up_folder_id';
+
+const toUnit = (r: Row): CatalogUnit => ({ id: String(r.id), name: r.name, active: r.active, clickUpFolderId: r.click_up_folder_id });
 
 export class PgUnitRepo implements UnitRepo {
   constructor(private readonly db: Database) {}
 
   async list(): Promise<CatalogUnit[]> {
-    const { rows } = await this.db.query<Row>('SELECT id, name, active FROM units ORDER BY lower(name) COLLATE "C", id');
+    const { rows } = await this.db.query<Row>(`SELECT ${COLUMNS} FROM units ORDER BY lower(name) COLLATE "C", id`);
     return rows.map(toUnit);
   }
 
   async add(name: string): Promise<CatalogUnit | null> {
     const { rows } = await this.db.query<Row>(
-      'INSERT INTO units (name, active) VALUES ($1, true) ON CONFLICT (lower(name)) DO NOTHING RETURNING id, name, active',
+      `INSERT INTO units (name, active) VALUES ($1, true) ON CONFLICT (lower(name)) DO NOTHING RETURNING ${COLUMNS}`,
       [name],
     );
     return rows[0] ? toUnit(rows[0]) : null;
@@ -38,7 +41,7 @@ export class PgUnitRepo implements UnitRepo {
       if (current.rows.length === 0) return 'not-found';
       const taken = await tx.query('SELECT 1 FROM units WHERE lower(name) = lower($1) AND id <> $2', [name, key]);
       if (taken.rows.length > 0) return 'duplicate';
-      const { rows } = await tx.query<Row>('UPDATE units SET name = $2 WHERE id = $1 RETURNING id, name, active', [key, name]);
+      const { rows } = await tx.query<Row>(`UPDATE units SET name = $2 WHERE id = $1 RETURNING ${COLUMNS}`, [key, name]);
       return toUnit(rows[0]!);
     }).catch((e: unknown) => {
       // Lượt khác vừa lấy cùng tên sau bước kiểm tra: index unique chặn lại.
@@ -55,12 +58,22 @@ export class PgUnitRepo implements UnitRepo {
     const { rows } = await this.db.query<Row>(
       `UPDATE units SET active = $2 WHERE id = $1
          AND ($2::boolean OR NOT EXISTS (SELECT 1 FROM employees WHERE unit_id = $1 AND active))
-       RETURNING id, name, active`,
+       RETURNING ${COLUMNS}`,
       [key, active],
     );
     if (rows[0]) return toUnit(rows[0]);
     const found = await this.db.query('SELECT 1 FROM units WHERE id = $1', [key]);
     return found.rows.length === 0 ? 'not-found' : 'in-use';
+  }
+
+  async setClickUpFolder(id: string, folderId: string | null): Promise<CatalogUnit | 'not-found'> {
+    const key = integerIdOf(id);
+    if (key === null) return 'not-found';
+    const { rows } = await this.db.query<Row>(`UPDATE units SET click_up_folder_id = $2 WHERE id = $1 RETURNING ${COLUMNS}`, [
+      key,
+      folderId,
+    ]);
+    return rows[0] ? toUnit(rows[0]) : 'not-found';
   }
 
   async usedIds(): Promise<string[]> {

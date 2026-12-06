@@ -103,6 +103,13 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...valid, CLICKUP_API_TOKEN: 'token', CLICKUP_TEAM_ID: 'team' })).not.toThrow();
   });
 
+  test('CLICKUP_ARCHIVE_TOKEN không bắt buộc; CLICKUP_API_TOKEN cũ không bật bản lưu ClickUp', () => {
+    expect(loadConfig(valid).clickUp).toEqual({ archiveToken: null });
+    expect(loadConfig({ ...valid, CLICKUP_ARCHIVE_TOKEN: '' }).clickUp).toEqual({ archiveToken: null });
+    expect(loadConfig({ ...valid, CLICKUP_API_TOKEN: 'pk_old' }).clickUp).toEqual({ archiveToken: null });
+    expect(loadConfig({ ...valid, CLICKUP_ARCHIVE_TOKEN: 'pk_new' }).clickUp).toEqual({ archiveToken: 'pk_new' });
+  });
+
   test('DATA_DIR mặc định ./data, DATABASE_URL giữ nguyên', () => {
     expect(loadConfig(valid).data).toEqual({ dir: './data', databaseUrl: valid.DATABASE_URL });
     expect(loadConfig({ ...valid, DATA_DIR: '/srv/hr' }).data.dir).toBe('/srv/hr');

@@ -218,6 +218,10 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE attendance_records DROP COLUMN unit;
   ALTER TABLE attendance_records ADD COLUMN unit_id integer REFERENCES units (id);
   `,
+  // Folder ClickUp của Unit, nơi chứa bản lưu ClickUp (ADR 0005, issue #106).
+  `
+  ALTER TABLE units ADD COLUMN click_up_folder_id text;
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

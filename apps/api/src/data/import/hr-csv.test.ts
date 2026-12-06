@@ -3,8 +3,8 @@ import { parseEmployees, parseHolidayDates, parseHolidays, parseLeaves } from '.
 
 /** Danh mục Unit của các ca test: Dev đang dùng, Old đã ngừng dùng. */
 const UNITS = [
-  { id: '1', name: 'Dev', active: true },
-  { id: '2', name: 'Old', active: false },
+  { id: '1', name: 'Dev', active: true, clickUpFolderId: null },
+  { id: '2', name: 'Old', active: false, clickUpFolderId: null },
 ];
 
 const EMP_HEADER =

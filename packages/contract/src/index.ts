@@ -26,6 +26,10 @@ export interface AbsenceDecisionDto {
 export interface MeDto {
   upn: string;
   isOwner: boolean;
+  /**
+   * Tính năng bản lưu ClickUp đang bật (server có `CLICKUP_ARCHIVE_TOKEN`, ADR 0005). API luôn gửi; thiếu thì coi như tắt.
+   */
+  clickUpArchive?: boolean;
   /** `unit` là tên Unit. */
   employee: { personnelId: string; fullName: string; role: Role; unit: string | null } | null;
 }
@@ -362,6 +366,8 @@ export interface UnitDto {
   activeMembers: number;
   /** Unit có Member hoặc Head Active nên phải có đúng 1 Head; Unit chỉ có Admin, CEO thì không. */
   needsHead: boolean;
+  /** Id Folder ClickUp chứa bản lưu ClickUp của Unit (ADR 0005); `null` khi Unit chưa có. */
+  clickUpFolderId: string | null;
 }
 
 /** Một lựa chọn trong form chấm hộ của Admin (`GET /api/admin/employees`). */

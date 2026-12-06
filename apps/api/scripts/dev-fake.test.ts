@@ -179,6 +179,7 @@ describe('production không có /dev-login', () => {
       hrWriter: new InMemoryEmployeeWriter(t.repos.employees),
       units: t.repos.units,
       refreshCache: () => Promise.resolve(),
+      clickUp: null,
     };
     const app = createServer(deps, stubLogin, { distDir: path.join(API_DIR, 'không-có-dist') });
     for (const as of ['admin', 'member']) {

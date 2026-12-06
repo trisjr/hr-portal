@@ -7,6 +7,7 @@ import { createLogworkSource } from '../../data/logwork-source.js';
 import { createMonthlyExporter } from '../../export/index.js';
 import type { SiteDeps } from '../../site/deps.js';
 import { createReportBuilder, createReportDatasetLoader } from '../../reports/index.js';
+import { FakeClickUp } from '../../shared/fakes/fake-clickup.js';
 import { FakeClock } from '../../shared/fakes/fake-clock.js';
 import { InMemoryExportStore } from '../../shared/fakes/in-memory-export-store.js';
 import { InMemoryEmployeeWriter } from '../../shared/fakes/in-memory-employee-writer.js';
@@ -30,6 +31,8 @@ export interface HarnessOptions {
   employees?: Omit<Employee, 'id'>[];
   /** Mặc định `HARNESS_OWNER_EMAIL`. */
   ownerEmail?: string;
+  /** `false`: như chưa đặt `CLICKUP_ARCHIVE_TOKEN` (site không có ClickUp). Mặc định bật, dùng `clickUp` giả. */
+  clickUpArchive?: boolean;
 }
 
 export const HARNESS_OWNER_EMAIL = 'owner@tenomad.com';
@@ -53,6 +56,7 @@ export function createHarness(options: HarnessOptions) {
     clock,
   );
   const exportStore = new InMemoryExportStore();
+  const clickUp = new FakeClickUp();
   const recorder = new RecordingCardSender(clock);
   const faults = new FaultyCardSender(recorder);
   const cards = new LoggingCardSender(faults, repos.botState);
@@ -106,6 +110,8 @@ export function createHarness(options: HarnessOptions) {
     repos,
     people,
     exportStore,
+    /** ClickUp giả: thêm Folder bằng `clickUp.addFolder`, đọc task đã ghi ở `clickUp.tasks`. */
+    clickUp,
     recorder,
     cards,
     rules,
@@ -139,6 +145,7 @@ export function createHarness(options: HarnessOptions) {
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
     refreshCache: () => cache.refresh(),
+    clickUp: options.clickUpArchive === false ? null : clickUp,
   };
   return harness;
 }

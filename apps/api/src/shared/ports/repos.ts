@@ -83,6 +83,8 @@ export interface UnitRepo {
   usedIds(): Promise<string[]>;
   /** Xóa Unit chưa từng dùng. Unit đã dùng thì `in-use`, không xóa (chỉ ngừng dùng được). */
   remove(id: string): Promise<'removed' | 'not-found' | 'in-use'>;
+  /** Đặt (`folderId`) hoặc xóa (`null`) Folder ClickUp của Unit. Không kiểm tra Folder trên ClickUp. */
+  setClickUpFolder(id: string, folderId: string | null): Promise<CatalogUnit | 'not-found'>;
 }
 
 export interface RequestRepo {

@@ -58,6 +58,7 @@ async function setup(distDir = dist) {
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
     refreshCache: () => Promise.resolve(),
+    clickUp: null,
   };
   const pg = await createPgRepos({
     db: await openTestDatabase(),

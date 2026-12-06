@@ -333,7 +333,7 @@ export class InMemoryUnitRepo implements UnitRepo {
   /** Nạp sẵn các Unit mà `employees` tham chiếu, giữ id, đang dùng (dữ liệu mẫu của test và `pnpm dev`). */
   seedFromEmployees(employees: { unit: Unit | null }[]): void {
     for (const { unit } of employees) {
-      if (unit !== null && !this.units.some((u) => u.id === unit.id)) this.units.push({ ...copy(unit), active: true });
+      if (unit !== null && !this.units.some((u) => u.id === unit.id)) this.units.push({ ...copy(unit), active: true, clickUpFolderId: null });
     }
     this.seq = Math.max(this.seq, ...this.units.map((u) => Number(u.id)).filter(Number.isInteger));
   }
@@ -346,7 +346,7 @@ export class InMemoryUnitRepo implements UnitRepo {
 
   add(name: string): Promise<CatalogUnit | null> {
     if (this.units.some((u) => u.name.toLowerCase() === name.toLowerCase())) return Promise.resolve(null);
-    const created = { id: String(++this.seq), name, active: true };
+    const created = { id: String(++this.seq), name, active: true, clickUpFolderId: null };
     this.units.push(created);
     return Promise.resolve(copy(created));
   }
@@ -364,6 +364,13 @@ export class InMemoryUnitRepo implements UnitRepo {
     if (unit === undefined) return Promise.resolve('not-found');
     if (!active && this.references().some((r) => r.unitId === id && r.activeEmployee)) return Promise.resolve('in-use');
     unit.active = active;
+    return Promise.resolve(copy(unit));
+  }
+
+  setClickUpFolder(id: string, folderId: string | null): Promise<CatalogUnit | 'not-found'> {
+    const unit = this.units.find((u) => u.id === id);
+    if (unit === undefined) return Promise.resolve('not-found');
+    unit.clickUpFolderId = folderId;
     return Promise.resolve(copy(unit));
   }
 
