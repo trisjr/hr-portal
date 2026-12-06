@@ -356,6 +356,38 @@ describe('Sync ClickUp', () => {
     const toggle = await screen.findByRole('switch', { name: 'Sync to ClickUp' });
     expect(toggle).toBeDisabled();
     expect(toggle).toHaveAccessibleDescription('Your Unit has no ClickUp Folder yet. Ask an Admin to set one.');
+    // Rê chuột lên cả vùng công tắc (công tắc disabled không nhận hover) cũng thấy lý do.
+    expect(toggle.closest('label')).toHaveAttribute('title', 'Your Unit has no ClickUp Folder yet. Ask an Admin to set one.');
+    expect(toggle.closest('label')).toHaveTextContent('Off');
+  });
+
+  test('công tắc có chữ trạng thái cạnh nó: Off, bật xong thành On', async () => {
+    setupSync(week(), { 'PUT /api/clickup-sync': () => json(synced) });
+    renderRoute(`/logwork/${MONTH}`);
+    const toggle = await screen.findByRole('switch', { name: 'Sync to ClickUp' });
+    expect(toggle.closest('label')).toHaveTextContent('Off');
+    expect(toggle.closest('label')).not.toHaveAttribute('title');
+    fireEvent.click(toggle);
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Sync to ClickUp' }).closest('label')).toHaveTextContent('On'));
+  });
+
+  test('đang tải: panel hiện skeleton, chưa có công tắc', async () => {
+    setupSync(week(), { [SYNC]: () => new Promise<Response>(() => undefined) });
+    renderRoute(`/logwork/${MONTH}`);
+    const region = await screen.findByRole('region', { name: 'Sync to ClickUp' });
+    expect(within(region).getByRole('status')).toHaveTextContent('Loading');
+    expect(screen.queryByRole('switch', { name: 'Sync to ClickUp' })).not.toBeInTheDocument();
+  });
+
+  test('tải lỗi: báo lỗi trong panel, Retry tải lại', async () => {
+    let loads = 0;
+    const mock = setupSync(week(), { [SYNC]: () => (loads++ === 0 ? json({ error: 'Server error.' }, 500) : json(week())) });
+    renderRoute(`/logwork/${MONTH}`);
+    const region = await screen.findByRole('region', { name: 'Sync to ClickUp' });
+    expect(await within(region).findByRole('alert')).toHaveTextContent('Server error.');
+    fireEvent.click(within(region).getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('switch', { name: 'Sync to ClickUp' })).not.toBeChecked();
+    expect(callsTo(mock, SYNC)).toHaveLength(2);
   });
 
   test('đang bật mà Unit mất Folder: vẫn tắt được', async () => {
@@ -409,6 +441,15 @@ describe('Sync ClickUp', () => {
       expect(await within(panel()).findByText('Never synced.')).toBeInTheDocument();
       expect(within(weeks).getByRole('button', { name: 'W49' })).toHaveAttribute('aria-pressed', 'true');
       expect(callsTo(mock, W49)).toHaveLength(1);
+    });
+
+    test('đổi tuần mà tuần mới chưa về: công tắc giữ nguyên, phần của tuần hiện skeleton', async () => {
+      setupSync(synced, { [W49]: () => new Promise<Response>(() => undefined) });
+      renderRoute(`/logwork/${MONTH}`);
+      await screen.findByRole('switch', { name: 'Sync to ClickUp' });
+      fireEvent.click(within(panel()).getByRole('button', { name: 'W49' }));
+      expect(await within(panel()).findByRole('status')).toHaveTextContent('Loading');
+      expect(screen.getByRole('switch', { name: 'Sync to ClickUp' })).toBeChecked();
     });
 
     test('tuần không có dòng, không có bản lưu: không có nút Sync', async () => {

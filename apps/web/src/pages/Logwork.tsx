@@ -1,5 +1,5 @@
 import type { ActionResultDto, ClickUpSyncWeekDto, LogworkDayDto, LogworkMonthDto, LogworkPersonDto } from '@hr-portal/contract';
-import { AlertCircleIcon, ChevronLeftIcon, ChevronRightIcon, ClipboardListIcon, InfoIcon, PlusIcon } from 'lucide-react';
+import { AlertCircleIcon, ChevronLeftIcon, ChevronRightIcon, ClipboardListIcon, InfoIcon, LockIcon, PlusIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import { EntryRow, entryKey, LineForm } from '@/components/view-cards/LogworkEditor';
@@ -424,13 +425,13 @@ function lastSyncText(s: ClickUpSyncWeekDto): string {
 /**
  * Sync ClickUp của người xem (ADR 0005): công tắc bật, tắt (khóa kèm lý do khi không có Unit hay Folder), chọn tuần
  * trong tháng (mặc định tuần mới nhất đã bắt đầu), kết quả lần sync gần nhất của tuần đó, link các task và nút sync tay
- * tuần đó. Bật thì server sync luôn tuần hiện tại; sync lỗi công tắc vẫn bật. Tải lỗi thì ẩn: đây là tính năng phụ,
- * không chặn trang Logwork.
+ * tuần đó. Bật thì server sync luôn tuần hiện tại; sync lỗi công tắc vẫn bật. Đang tải thì hiện skeleton trong khung
+ * panel, tải lỗi thì báo lỗi kèm nút Retry trong panel; trang Logwork vẫn dùng được.
  */
 function ClickUpSyncPanel({ month }: { month: string }) {
   const weeks = syncWeeksOf(month);
   const [week, setWeek] = useState(weeks.at(-1)!);
-  const { state } = useApi<ClickUpSyncWeekDto>(`/api/clickup-sync/${week}`);
+  const { state, retry } = useApi<ClickUpSyncWeekDto>(`/api/clickup-sync/${week}`);
   // Kết quả lượt ghi gần nhất của tuần đang xem; đổi tuần thì bỏ.
   const [saved, setSaved] = useState<ClickUpSyncWeekDto | null>(null);
   const [busy, setBusy] = useState(false);
@@ -440,7 +441,35 @@ function ClickUpSyncPanel({ month }: { month: string }) {
   const weeksId = useId();
   // Đổi tuần mà bản mới chưa về: công tắc vẫn theo bản cũ (cờ bật là của người, không theo tuần).
   const data = saved ?? (state.status === 'ready' ? state.data : null);
-  if (data === null) return null;
+  const header = (
+    <div className="min-w-0">
+      <h2 id={headingId} className="label-caps text-label">
+        Sync to ClickUp
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Copies your logwork to your Unit&apos;s ClickUp Folder, one task per category each week.
+      </p>
+    </div>
+  );
+  if (data === null) {
+    return (
+      <section aria-labelledby={headingId} className="mb-6 rounded-md border bg-card">
+        <div className="flex items-start justify-between gap-4 px-3.5 py-3">
+          {header}
+          {state.status !== 'error' && <Skeleton aria-hidden="true" className="my-3 h-5 w-16 shrink-0 md:my-2" />}
+        </div>
+        {state.status === 'error' ? (
+          <div className="border-t p-3.5">
+            <ErrorState title="Unable to load ClickUp sync" onRetry={retry}>
+              {state.error.message}
+            </ErrorState>
+          </div>
+        ) : (
+          <LoadingState variant="clickup-sync" />
+        )}
+      </section>
+    );
+  }
   const viewed = data.week === week ? data : null;
 
   /** Bật, tắt trả bản của tuần hiện tại: đang xem tuần khác thì tải lại tuần đang xem. */
@@ -476,26 +505,30 @@ function ClickUpSyncPanel({ month }: { month: string }) {
     <section aria-labelledby={headingId} className="mb-6 rounded-md border bg-card">
       <div className="flex items-start justify-between gap-4 px-3.5 py-3">
         <div className="min-w-0">
-          <h2 id={headingId} className="label-caps text-label">
-            Sync to ClickUp
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Copies your logwork to your Unit&apos;s ClickUp Folder, one task per category each week.
-          </p>
+          {header}
           {blocked && (
-            <p id={reasonId} className="mt-1 text-sm text-warning">
+            <p id={reasonId} className="mt-1 text-xs text-muted-foreground">
               {data.blockedReason}
             </p>
           )}
         </div>
-        <Switch
-          className="mt-0.5"
-          checked={data.enabled}
-          disabled={locked}
-          aria-label="Sync to ClickUp"
-          aria-describedby={blocked ? reasonId : undefined}
-          onCheckedChange={toggle}
-        />
+        {/* Công tắc disabled không nhận hover; title đặt ở label bọc ngoài để chuột vẫn thấy lý do (như `UnitStatus`). */}
+        <label
+          className={cn('inline-flex min-h-11 shrink-0 items-center gap-2.5 md:min-h-9', !locked && 'cursor-pointer')}
+          title={locked ? (data.blockedReason ?? undefined) : undefined}
+        >
+          <Switch
+            checked={data.enabled}
+            disabled={locked}
+            aria-label="Sync to ClickUp"
+            aria-describedby={blocked ? reasonId : undefined}
+            onCheckedChange={toggle}
+          />
+          <span aria-hidden="true" className={cn('text-sm', data.enabled ? 'text-foreground' : 'text-muted-foreground')}>
+            {data.enabled ? 'On' : 'Off'}
+          </span>
+          {locked && <LockIcon aria-hidden="true" className="size-3.5 text-muted-foreground" />}
+        </label>
       </div>
       <div className="flex flex-wrap items-center gap-2 border-t px-3.5 py-2.5">
         <span id={weeksId} className="text-sm font-medium">
@@ -517,7 +550,11 @@ function ClickUpSyncPanel({ month }: { month: string }) {
           ))}
         </div>
       </div>
-      {viewed === null && <p className="border-t px-3.5 py-2.5 text-sm text-subtle-foreground">Loading…</p>}
+      {viewed === null && (
+        <div className="border-t px-3.5 py-2.5">
+          <LoadingState variant="text" lines={1} />
+        </div>
+      )}
       {viewed !== null && (viewed.enabled || viewed.lastSync !== null) && (
         <div className="flex flex-col gap-1.5 border-t px-3.5 py-2.5 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
