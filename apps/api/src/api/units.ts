@@ -1,4 +1,5 @@
 import type { UnitDto } from '@hr-portal/contract';
+import type { Employee } from '../shared/model/employee.js';
 import type { CatalogUnit } from '../shared/model/unit.js';
 import type { SiteDeps } from '../site/deps.js';
 
@@ -13,11 +14,22 @@ const usedUnit = (name: string) => `Unit "${name}" has been used and cannot be d
 
 export type UnitWrite = { kind: 'ok'; value: UnitDto } | { kind: 'invalid'; error: string } | { kind: 'not-found' };
 
-const toDto = (u: CatalogUnit, used: Set<string>): UnitDto => ({ id: u.id, name: u.name, active: u.active, used: used.has(u.id) });
+type UnitDeps = Pick<SiteDeps, 'units' | 'employees'>;
 
-/** DTO của một Unit vừa ghi, kèm `used` đọc lại từ repo. */
-async function dtoOf(deps: Pick<SiteDeps, 'units'>, u: CatalogUnit): Promise<UnitDto> {
-  return toDto(u, new Set(await deps.units.usedIds()));
+/** Head và số người suy ra từ nhân viên `Active` (qua cache), cùng luật lỗi `UNIT_HEAD_COUNT` của báo cáo Admin. */
+function toDto(u: CatalogUnit, used: Set<string>, employees: Employee[]): UnitDto {
+  const members = employees.filter((e) => e.active && e.unit?.id === u.id);
+  const heads = members
+    .filter((e) => e.role === 'Head')
+    .map((e) => e.fullName)
+    .sort((a, b) => a.localeCompare(b));
+  return { id: u.id, name: u.name, active: u.active, used: used.has(u.id), heads, activeMembers: members.length };
+}
+
+/** DTO của một Unit vừa ghi, kèm `used` và nhân viên đọc lại. */
+async function dtoOf(deps: UnitDeps, u: CatalogUnit): Promise<UnitDto> {
+  const [used, employees] = await Promise.all([deps.units.usedIds(), deps.employees.list()]);
+  return toDto(u, new Set(used), employees);
 }
 
 /** Tên đã cắt khoảng trắng, hoặc câu lỗi. */
@@ -29,14 +41,14 @@ function nameOf(value: unknown): { name: string } | { error: string } {
 }
 
 /** Danh mục Unit (ADR 0004) theo tên, kể cả Unit ngừng dùng. */
-export async function unitList(deps: Pick<SiteDeps, 'units'>): Promise<UnitDto[]> {
-  const [units, used] = await Promise.all([deps.units.list(), deps.units.usedIds()]);
+export async function unitList(deps: UnitDeps): Promise<UnitDto[]> {
+  const [units, used, employees] = await Promise.all([deps.units.list(), deps.units.usedIds(), deps.employees.list()]);
   const usedSet = new Set(used);
-  return units.map((u) => toDto(u, usedSet));
+  return units.map((u) => toDto(u, usedSet, employees));
 }
 
 /** Thêm Unit đang dùng. Tên cắt khoảng trắng, không trống, không trùng Unit đã có (không phân biệt hoa thường). */
-export async function addUnit(deps: Pick<SiteDeps, 'units'>, body: Record<string, unknown>): Promise<UnitWrite> {
+export async function addUnit(deps: UnitDeps, body: Record<string, unknown>): Promise<UnitWrite> {
   const parsed = nameOf(body.name);
   if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
   const created = await deps.units.add(parsed.name);
@@ -45,7 +57,7 @@ export async function addUnit(deps: Pick<SiteDeps, 'units'>, body: Record<string
 
 /** Đổi tên Unit, cùng luật tên như khi thêm; tên trùng Unit khác thì từ chối (không gộp). Ghi chú `UnitHistory` giữ nguyên. */
 export async function renameUnit(
-  deps: Pick<SiteDeps, 'units' | 'refreshCache'>,
+  deps: Pick<SiteDeps, 'units' | 'employees' | 'refreshCache'>,
   id: string,
   body: Record<string, unknown>,
 ): Promise<UnitWrite> {
@@ -63,7 +75,7 @@ export async function renameUnit(
  * Ngừng dùng (`active: false`) hoặc dùng lại (`active: true`). Ngừng dùng bị từ chối khi Unit còn nhân viên Active.
  * Body chỉ đổi một thứ: có cả `name` thì từ chối, không lặng lẽ bỏ tên.
  */
-export async function setUnitActive(deps: Pick<SiteDeps, 'units'>, id: string, body: Record<string, unknown>): Promise<UnitWrite> {
+export async function setUnitActive(deps: UnitDeps, id: string, body: Record<string, unknown>): Promise<UnitWrite> {
   if ('name' in body) return { kind: 'invalid', error: ONE_CHANGE };
   const { active } = body;
   if (typeof active !== 'boolean') return { kind: 'invalid', error: ACTIVE_REQUIRED };

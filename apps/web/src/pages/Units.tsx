@@ -32,6 +32,23 @@ const API = '/api/units';
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
+/**
+ * Head của Unit, suy ra từ nhân viên role Head (chỉ hiển thị; đổi ở trang Nhân viên). Còn người Active mà không đúng
+ * 1 Head thì cảnh báo, như lỗi dữ liệu `UNIT_HEAD_COUNT` của báo cáo Admin.
+ */
+function HeadCell({ unit }: { unit: UnitDto }) {
+  const { heads, activeMembers } = unit;
+  if (activeMembers > 0 && heads.length !== 1) {
+    return (
+      <span className="flex flex-wrap items-center gap-2">
+        <Badge variant="warning">{heads.length === 0 ? 'No Head' : `${heads.length} Heads`}</Badge>
+        {heads.length > 0 && <span>{heads.join(', ')}</span>}
+      </span>
+    );
+  }
+  return heads[0] ?? '—';
+}
+
 /** Form thêm một Unit theo tên; lỗi 400 của server (tên rỗng hoặc trùng) hiện ngay trên form. */
 function AddUnitForm({ onSaved }: { onSaved: () => void }) {
   const [name, setName] = useState('');
@@ -193,11 +210,13 @@ function UnitsContent() {
         ) : (
           <DataTable
             caption="Unit list"
-            columns={['Name', 'Status', '']}
+            columns={['Name', 'Head', 'Active members', 'Status', '']}
             rowHeader
             stack
             rows={state.data.map((u) => [
               u.name,
+              <HeadCell unit={u} />,
+              String(u.activeMembers),
               u.active ? <Badge variant="success">Active</Badge> : <Badge variant="outline">Inactive</Badge>,
               <div className="flex justify-end gap-1">
                 <Button variant="ghost" size="icon" aria-label={`Rename ${u.name}`} disabled={busy} onClick={() => setRenaming(u)}>
