@@ -91,6 +91,18 @@ describe('Sync ClickUp trong job cuối ngày', () => {
     expect(h.clickUp.calls).toEqual([]);
   });
 
+  test('chưa có CLICKUP_ARCHIVE_TOKEN: slot không sync, kể cả người đã bật', async () => {
+    const h = createHarness({ now: vn('2026-12-09', '23:50'), goLiveDate: parseLocalDate('2026-12-09'), clickUpArchive: false });
+    h.clickUp.addFolder('F-Ocean', SPRINT_LISTS);
+    const ocean = (await h.repos.units.list()).find((u) => u.name === 'Ocean')!;
+    await h.repos.units.setClickUpFolder(ocean.id, 'F-Ocean');
+    h.repos.employees.update(h.people.find((p) => p.personnelId === 'TNM001')!.id, { clickUpSyncEnabled: true });
+    await h.cache.refresh();
+    await addLine(h, 'TNM001', '2026-12-09', 'MS', 'Fix login');
+    await runClock(h, vn('2026-12-10', '00:05'));
+    expect(h.clickUp.calls).toEqual([]);
+  });
+
   test('slot Thứ 6 chạy bù hôm sau vẫn sync tuần của Thứ 6; không sync vào ngày nghỉ; qua tuần mới thì tuần cũ không được job sync nữa', async () => {
     const { h, lastSync } = await setup({ now: vn('2026-12-11', '23:50') });
     await addLine(h, 'TNM001', '2026-12-11', 'MS', 'Fix login');

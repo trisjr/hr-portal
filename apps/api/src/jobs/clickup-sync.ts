@@ -24,14 +24,20 @@ export async function syncClickUpArchives(ctx: JobContext, run: Pick<SendRun, 'w
     return;
   }
   for (const person of people) {
+    let result;
     try {
-      const result = await syncWeek({ ...ctx, clickUp }, person, week, 'auto');
-      if (result.failure === 'auth') {
-        await alertTokenRejected(ctx, run, person, isoWeekLabel(week), result.error ?? '');
-        return;
-      }
+      result = await syncWeek({ ...ctx, clickUp }, person, week, 'auto');
     } catch (e) {
       ctx.logger.error('Sync ClickUp lỗi', { personnelId: person.personnelId, week: isoWeekLabel(week), trigger: 'auto', error: String(e) });
+      continue;
+    }
+    if (result.failure === 'auth') {
+      try {
+        await alertTokenRejected(ctx, run, person, isoWeekLabel(week), result.error ?? '');
+      } catch (e) {
+        ctx.logger.error('Không gửi được cảnh báo token ClickUp', { error: String(e) });
+      }
+      return;
     }
   }
 }
