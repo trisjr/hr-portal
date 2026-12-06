@@ -11,7 +11,16 @@ afterEach(() => {
 const adminMe: MeDto = { upn: 'a@x.vn', isOwner: false, employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null } };
 const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, employee: null };
 
-const unit = (id: string, name: string, active = true): UnitDto => ({ id, name, active, used: true, heads: [], activeMembers: 0, needsHead: false });
+const unit = (id: string, name: string, active = true): UnitDto => ({
+  id,
+  name,
+  active,
+  used: true,
+  heads: [],
+  activeMembers: 0,
+  needsHead: false,
+  clickUpFolderId: null,
+});
 const UNITS = [unit('u1', 'Ocean'), unit('u2', 'Pixel'), unit('u3', 'Old', false)];
 
 const person = (personnelId: string, patch: Partial<EmployeeDto> = {}): EmployeeDto => ({
