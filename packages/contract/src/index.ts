@@ -121,7 +121,8 @@ export type ClickUpSyncOutcomeDto = 'synced' | 'failed' | 'noFolder';
 
 /**
  * Sync ClickUp của người xem cho một tuần ISO (`GET /api/clickup-sync` cho tuần hiện tại, `GET /api/clickup-sync/:week`).
- * Bật, tắt qua `PUT /api/clickup-sync` với `{ enabled }`; trả bản này cho tuần hiện tại. Chỉ có khi `MeDto.clickUpArchive`.
+ * Bật, tắt qua `PUT /api/clickup-sync` với `{ enabled }`; trả bản này cho tuần hiện tại. Sync tay một tuần qua
+ * `POST /api/clickup-sync/:week`, trả bản này cho tuần đó. Chỉ có khi `MeDto.clickUpArchive`.
  */
 export interface ClickUpSyncWeekDto {
   /** `YYYY-Www`, ví dụ `2026-W50`. */
@@ -130,6 +131,8 @@ export interface ClickUpSyncWeekDto {
   enabled: boolean;
   /** Lý do không bật được (không có Unit, Unit chưa có Folder); `null` khi bật được. */
   blockedReason: string | null;
+  /** Bấm sync tay được tuần này (`POST /api/clickup-sync/:week`): đã bật và tuần có dòng logwork hoặc bản lưu. */
+  canSync: boolean;
   /** Lần sync gần nhất của tuần này; chưa sync thì `null`. */
   lastSync: { at: IsoDateTime; outcome: ClickUpSyncOutcomeDto; error: string | null } | null;
   /** Bản lưu ClickUp của tuần, mỗi hạng mục một task, theo tên hạng mục. */

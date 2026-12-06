@@ -26,7 +26,7 @@ import { resolveViewer, type Viewer } from '../site/viewer.js';
 import { ADMIN_ONLY, proxyOptions } from './admin.js';
 import { approvalDetailView } from './approvals.js';
 import { canReadLogwork, logworkMonth, logworkPeople, parseMonth } from './logwork.js';
-import { clickUpWeek, currentIsoWeek, setClickUpSync, type ClickUpSiteDeps } from './clickup-sync.js';
+import { CLICKUP_OWN_ONLY, clickUpWeek, currentIsoWeek, setClickUpSync, syncOwnWeek, type ClickUpSiteDeps } from './clickup-sync.js';
 import { addCategory, categoryList, reorderCategories, updateCategory, type CategoryWrite } from './logwork-categories.js';
 import {
   addEmployee,
@@ -229,7 +229,13 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
   // `/api/clickup-sync/*` của Hono khớp cả `/api/clickup-sync`.
   app.use('/api/clickup-sync/*', async (c, next) => {
     if (deps.clickUp === null) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
-    if (c.get('viewer').employee === null) return c.json({ error: UNKNOWN_VIEWER } satisfies ApiError, 403);
+    const employee = c.get('viewer').employee;
+    if (employee === null) return c.json({ error: UNKNOWN_VIEWER } satisfies ApiError, 403);
+    // Chỉ xem, sync tuần của chính mình; Admin sync hộ người khác qua route riêng.
+    const person = c.req.query('person');
+    if (person !== undefined && person !== employee.personnelId) {
+      return c.json({ error: CLICKUP_OWN_ONLY } satisfies ApiError, 403);
+    }
     await next();
   });
   const clickUpDeps = deps as ClickUpSiteDeps;
@@ -250,6 +256,13 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     const body = await readJsonObject(c.req);
     if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
     const result = await setClickUpSync(clickUpDeps, c.get('viewer').employee!, body);
+    return result.kind === 'ok' ? c.json(result.value) : c.json({ error: result.error } satisfies ApiError, 400);
+  });
+
+  app.post('/api/clickup-sync/:week', async (c) => {
+    const week = parseIsoWeek(c.req.param('week'));
+    if (week === null) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
+    const result = await syncOwnWeek(clickUpDeps, c.get('viewer').employee!, week);
     return result.kind === 'ok' ? c.json(result.value) : c.json({ error: result.error } satisfies ApiError, 400);
   });
 

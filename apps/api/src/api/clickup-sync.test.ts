@@ -49,7 +49,12 @@ async function setup(options: { now?: Date; clickUpArchive?: boolean } = {}) {
       links,
     });
   const tasks = () => [...h.clickUp.tasks.values()];
-  return { h, app, get, put, toggle, addLine, tasks, ocean };
+  /** Bấm "Sync to ClickUp" cho tuần `week`. */
+  const sync = async (week: string, upn = MEMBER, path = `/api/clickup-sync/${week}`) =>
+    app.request(path, { method: 'POST', headers: { Cookie: await cookie(upn), Origin: origin } });
+  const logworkMonth = async (month: string) =>
+    (await app.request(`/api/logwork/${month}`, { headers: { Cookie: await cookie(MEMBER) } })).json();
+  return { h, app, get, put, toggle, addLine, tasks, ocean, sync, logworkMonth };
 }
 
 describe('bật Sync ClickUp', () => {
@@ -90,6 +95,7 @@ describe('bật Sync ClickUp', () => {
       week: '2026-W50',
       enabled: true,
       blockedReason: null,
+      canSync: true,
       lastSync: { at: vn('2026-12-09', '10:00').toISOString(), outcome: 'synced', error: null },
       tasks: [
         { category: 'Internal', url: s.tasks().find((t) => t.name.startsWith('Internal'))!.url },
@@ -109,7 +115,14 @@ describe('công tắc', () => {
 
   test('chưa bật: tắt, chưa sync lần nào, không có task', async () => {
     const s = await setup();
-    expect(await (await s.get()).json()).toEqual({ week: '2026-W50', enabled: false, blockedReason: null, lastSync: null, tasks: [] });
+    expect(await (await s.get()).json()).toEqual({
+      week: '2026-W50',
+      enabled: false,
+      blockedReason: null,
+      canSync: false,
+      lastSync: null,
+      tasks: [],
+    });
   });
 
   test.each([
@@ -236,5 +249,103 @@ describe('ghi đè bản lưu', () => {
       '### Thursday (2026-12-10)',
       '### Friday (2026-12-11)',
     ]);
+  });
+});
+
+describe('sync tay một tuần', () => {
+  test('tuần trước, tháng đã chốt: tạo task trong List sprint của tuần đó, không đổi logwork', async () => {
+    const s = await setup();
+    await s.addLine('2026-11-24', '09:00', 'MS', 'Fix export');
+    await s.toggle(true);
+    const before = (await s.logworkMonth('2026-11')) as { closed: boolean };
+    expect(before.closed).toBe(true);
+
+    const res = await s.sync('2026-W48');
+
+    expect(res.status).toBe(200);
+    expect(s.tasks().map((t) => [t.listId, t.name])).toEqual([['L23', 'MS - Nguyễn Văn A - 2026-W48 - Logwork']]);
+    expect(await res.json()).toEqual({
+      week: '2026-W48',
+      enabled: true,
+      blockedReason: null,
+      canSync: true,
+      lastSync: { at: vn('2026-12-09', '10:00').toISOString(), outcome: 'synced', error: null },
+      tasks: [{ category: 'MS', url: s.tasks()[0]!.url }],
+    });
+    expect(await s.logworkMonth('2026-11')).toEqual(before);
+  });
+});
+
+describe('sync tay: ghi đè, lỗi, quyền', () => {
+  test('task của tuần trước bị xóa trên ClickUp: tạo task mới trong List của tuần đó, nhớ task mới', async () => {
+    const s = await setup();
+    await s.addLine('2026-11-24', '09:00', 'MS', 'Fix export');
+    await s.toggle(true);
+    await s.sync('2026-W48');
+    const old = s.tasks()[0]!;
+    s.h.clickUp.removeTask(old.id);
+
+    const dto = (await (await s.sync('2026-W48')).json()) as ClickUpSyncWeekDto;
+
+    const [recreated] = s.tasks();
+    expect(recreated!.id).not.toBe(old.id);
+    expect([recreated!.listId, recreated!.name]).toEqual(['L23', old.name]);
+    expect(dto.tasks).toEqual([{ category: 'MS', url: recreated!.url }]);
+    expect(((await (await s.get(MEMBER, '2026-W48')).json()) as ClickUpSyncWeekDto).tasks).toEqual(dto.tasks);
+  });
+
+  test('sync lỗi: trả ngay lỗi trong lần sync gần nhất', async () => {
+    const s = await setup();
+    await s.addLine('2026-11-24', '09:00', 'MS', 'Fix export');
+    await s.toggle(true);
+    s.h.clickUp.tokenRejected = true;
+    const res = await s.sync('2026-W48');
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as ClickUpSyncWeekDto).lastSync).toEqual({
+      at: vn('2026-12-09', '10:00').toISOString(),
+      outcome: 'failed',
+      error: expect.stringContaining('401') as string,
+    });
+  });
+
+  test('tuần không có dòng, không có bản lưu: không có nút, API từ chối, không gọi ClickUp', async () => {
+    const s = await setup();
+    await s.toggle(true);
+    const calls = s.h.clickUp.calls.length;
+    expect(((await (await s.get(MEMBER, '2026-W48')).json()) as ClickUpSyncWeekDto).canSync).toBe(false);
+    const res = await s.sync('2026-W48');
+    expect(res.status).toBe(400);
+    expect(s.h.clickUp.calls.length).toBe(calls);
+  });
+
+  test('chưa bật Sync ClickUp: không có nút, API từ chối', async () => {
+    const s = await setup();
+    await s.addLine('2026-11-24', '09:00', 'MS', 'Fix export');
+    expect(((await (await s.get(MEMBER, '2026-W48')).json()) as ClickUpSyncWeekDto).canSync).toBe(false);
+    expect((await s.sync('2026-W48')).status).toBe(400);
+    expect(s.h.clickUp.calls).toEqual([]);
+  });
+
+  test('sync tuần của người khác: 403, không gọi ClickUp', async () => {
+    const s = await setup();
+    await s.addLine('2026-11-24', '09:00', 'MS', 'Fix export');
+    await s.toggle(true);
+    const calls = s.h.clickUp.calls.length;
+    const res = await s.sync('2026-W48', 'tnm010@tenomad.test', '/api/clickup-sync/2026-W48?person=TNM001');
+    expect(res.status).toBe(403);
+    expect(s.h.clickUp.calls.length).toBe(calls);
+  });
+
+  test('không có Origin: 403', async () => {
+    const s = await setup();
+    await s.addLine('2026-11-24', '09:00', 'MS', 'Fix export');
+    await s.toggle(true);
+    const res = await s.app.request('/api/clickup-sync/2026-W48', { method: 'POST', headers: { Cookie: await sessionCookie(s.h.siteDeps, MEMBER) } });
+    expect(res.status).toBe(403);
+  });
+
+  test('tuần sai định dạng: 404', async () => {
+    const s = await setup();
+    expect((await s.sync('2026-48')).status).toBe(404);
   });
 });
