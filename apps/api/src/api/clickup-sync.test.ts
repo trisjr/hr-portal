@@ -349,3 +349,30 @@ describe('sync tay: ghi đè, lỗi, quyền', () => {
     expect((await s.sync('2026-48')).status).toBe(404);
   });
 });
+
+describe('sync chồng nhau', () => {
+  test('hai lần sync tay và một lần bật cùng lúc của một người, một tuần: mỗi hạng mục đúng một task', async () => {
+    const s = await setup();
+    // Bật khi tuần chưa có dòng: chưa tạo task nào.
+    await s.toggle(true);
+    expect(s.tasks()).toEqual([]);
+    await s.addLine('2026-12-07', '09:15', 'MS', 'Fix login');
+    await s.addLine('2026-12-08', '14:00', 'Internal', 'Sprint meeting');
+    // ClickUp trả lời chậm: lần sync đầu còn đang đọc List thì hai lần kia đã tới.
+    const listLists = s.h.clickUp.listLists.bind(s.h.clickUp);
+    s.h.clickUp.listLists = async (folderId) => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return listLists(folderId);
+    };
+
+    const replies = await Promise.all([s.sync('2026-W50'), s.sync('2026-W50'), s.put({ enabled: true })]);
+
+    expect(replies.map((r) => r.status)).toEqual([200, 200, 200]);
+    expect(s.tasks().map((t) => t.name).sort()).toEqual([
+      'Internal - Nguyễn Văn A - 2026-W50 - Logwork',
+      'MS - Nguyễn Văn A - 2026-W50 - Logwork',
+    ]);
+    const dto = (await (await s.get(MEMBER, '2026-W50')).json()) as ClickUpSyncWeekDto;
+    expect(dto.tasks.map((t) => t.category)).toEqual(['Internal', 'MS']);
+  });
+});
