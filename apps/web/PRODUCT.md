@@ -43,7 +43,7 @@ Công cụ nội bộ viết riêng cho quy tắc tính công của Tenomad (ca,
 
 ## Evidence on Hand
 
-- Spec gốc: `docs/requirements/HR-Portal-Dev-Spec-M365.md`; design đã chốt: `docs/superpowers/specs/` (bản sau thay phần tương ứng của bản trước).
+- Spec gốc: `docs/requirements/HR-Portal-Dev-Spec-M365.md`; quyết định sau đó: `docs/adr/` và `GLOSSARY.md`.
 - 16 kịch bản UAT ở `apps/api/tests/uat/`; dữ liệu giả cho dev ở `apps/api/scripts/dev-fake.ts`.
 - Không có testimonial, số liệu sử dụng hay khách hàng bên ngoài; không bịa thêm.
 
