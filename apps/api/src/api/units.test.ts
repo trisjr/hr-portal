@@ -136,6 +136,7 @@ describe('Head và số nhân viên Active của từng Unit', () => {
         active: true,
         startDate: '2026-01-01',
         endDate: '',
+        shortName: '',
       } satisfies EmployeeUpdateDto),
     });
     expect(res.status).toBe(200);
