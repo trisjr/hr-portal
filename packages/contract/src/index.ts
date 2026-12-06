@@ -356,10 +356,12 @@ export interface UnitDto {
   active: boolean;
   /** Đã có nhân viên (mọi trạng thái) hoặc bản ghi chấm công: không xóa được, chỉ ngừng dùng. */
   used: boolean;
-  /** Họ tên các nhân viên Active role Head của Unit, theo tên. Không phải đúng 1 Head khi còn người Active là dữ liệu lỗi. */
+  /** Họ tên các nhân viên Active role Head của Unit, theo tên. Không phải đúng 1 Head khi `needsHead` là dữ liệu lỗi. */
   heads: string[];
   /** Số nhân viên Active thuộc Unit, mọi role. */
   activeMembers: number;
+  /** Unit có Member hoặc Head Active nên phải có đúng 1 Head; Unit chỉ có Admin, CEO thì không. */
+  needsHead: boolean;
 }
 
 /** Một lựa chọn trong form chấm hộ của Admin (`GET /api/admin/employees`). */

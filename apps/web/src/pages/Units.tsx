@@ -33,12 +33,12 @@ const API = '/api/units';
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /**
- * Head của Unit, suy ra từ nhân viên role Head (chỉ hiển thị; đổi ở trang Nhân viên). Còn người Active mà không đúng
- * 1 Head thì cảnh báo, như lỗi dữ liệu `UNIT_HEAD_COUNT` của báo cáo Admin.
+ * Head của Unit, suy ra từ nhân viên role Head (chỉ hiển thị; đổi ở trang Nhân viên). Unit cần Head (`needsHead`) mà
+ * không đúng 1 Head thì cảnh báo, như lỗi dữ liệu `UNIT_HEAD_COUNT` của báo cáo Admin.
  */
 function HeadCell({ unit }: { unit: UnitDto }) {
-  const { heads, activeMembers } = unit;
-  if (activeMembers > 0 && heads.length !== 1) {
+  const { heads, needsHead } = unit;
+  if (needsHead && heads.length !== 1) {
     return (
       <span className="flex flex-wrap items-center gap-2">
         <Badge variant="warning">{heads.length === 0 ? 'No Head' : `${heads.length} Heads`}</Badge>

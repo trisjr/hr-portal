@@ -191,7 +191,7 @@ function EmployeeDialog({ target, onClose, onSaved }: EmployeeDialogProps) {
             <FormField label="Email" required error={fieldErrors.email}>
               <Input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} />
             </FormField>
-            <FormField label="Unit" hint="Leave blank for Admin or CEO not assigned to any Unit.">
+            <FormField label="Unit" hint="Leave blank for anyone not in a Unit (not allowed for Head).">
               <Select value={form.unitId === '' ? NO_UNIT : form.unitId} onValueChange={(v) => set('unitId', v === NO_UNIT ? '' : v)}>
                 <SelectTrigger className="w-full" aria-label="Unit">
                   <SelectValue />

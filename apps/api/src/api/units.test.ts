@@ -95,7 +95,7 @@ test('GET trả mọi Unit theo tên; `used` cho biết Unit đã từng dùng',
     ['Ocean', true, true],
     ['Pixel', true, true],
   ]);
-  expect(Object.keys(units[0]!).sort()).toEqual(['active', 'activeMembers', 'heads', 'id', 'name', 'used']);
+  expect(Object.keys(units[0]!).sort()).toEqual(['active', 'activeMembers', 'heads', 'id', 'name', 'needsHead', 'used']);
 });
 
 describe('Head và số nhân viên Active của từng Unit', () => {
@@ -147,13 +147,29 @@ describe('Head và số nhân viên Active của từng Unit', () => {
   });
 });
 
+test('needsHead: chỉ Unit có Member hoặc Head Active mới cần Head', async () => {
+  const s = await setup();
+  const moon = (await (await s.add({ name: 'Moon' })).json()) as UnitDto;
+  await s.add({ name: 'Sun' });
+  const admin = (await s.h.repos.employees.list()).find((e) => e.personnelId === 'TNM020')!;
+  s.h.repos.employees.update(admin.id, { unit: { id: moon.id, name: moon.name } });
+  await s.h.cache.refresh();
+  const units = (await (await s.list()).json()) as UnitDto[];
+  expect(units.map((u) => [u.name, u.activeMembers, u.needsHead])).toEqual([
+    ['Moon', 1, false],
+    ['Ocean', 2, true],
+    ['Pixel', 3, true],
+    ['Sun', 0, false],
+  ]);
+});
+
 describe('POST /api/units', () => {
   test('cắt khoảng trắng của tên, trả Unit đang dùng, có ngay trong danh sách', async () => {
     const { list, add } = await setup();
     const res = await add({ name: '  Moon Nomad ' });
     expect(res.status).toBe(200);
     const created = (await res.json()) as UnitDto;
-    expect(created).toEqual({ id: expect.any(String) as string, name: 'Moon Nomad', active: true, used: false, heads: [], activeMembers: 0 });
+    expect(created).toEqual({ id: expect.any(String) as string, name: 'Moon Nomad', active: true, used: false, heads: [], activeMembers: 0, needsHead: false });
     expect(((await (await list()).json()) as UnitDto[]).map((u) => u.name)).toEqual(['Moon Nomad', 'Ocean', 'Pixel']);
   });
 
@@ -191,6 +207,7 @@ describe('PUT /api/units/:id', () => {
       used: true,
       heads: ['Phạm Head Ocean'],
       activeMembers: 2,
+      needsHead: true,
     } satisfies UnitDto);
     expect(((await (await list()).json()) as UnitDto[]).map((u) => [u.id, u.name])).toEqual([
       [id, 'Biển'],
@@ -253,6 +270,7 @@ describe('ngừng dùng và dùng lại: PUT /api/units/:id với { active }', (
       used: true,
       heads: [],
       activeMembers: 0,
+      needsHead: false,
     } satisfies UnitDto);
     const on = await setActive(pixel, true);
     expect(on.status).toBe(200);

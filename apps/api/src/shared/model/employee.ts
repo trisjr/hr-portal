@@ -10,7 +10,7 @@ export interface Employee {
   fullName: string;
   /** UPN, dùng để nhận ra người đăng nhập site (so không phân biệt hoa thường). */
   email: string;
-  /** Admin và CEO có thể không thuộc Unit nào. */
+  /** Chỉ Head bắt buộc thuộc một Unit; Member, Admin và CEO có thể không thuộc Unit nào. */
   unit: Unit | null;
   role: Role;
   attendanceRequired: boolean;

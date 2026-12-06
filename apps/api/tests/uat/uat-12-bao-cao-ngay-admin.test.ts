@@ -89,24 +89,24 @@ describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
     expect(metricsOf(doc, 'Explanations')).toEqual({ Sent: '1', Pending: '1', Approved: '0', Rejected: '0' });
   });
 
-  it('9. Ngoại lệ: 1 chấm công hộ, 3 lỗi dữ liệu', () => {
-    expect(Object.values(metricsOf(doc, 'Exceptions'))).toEqual(['1', '3']);
+  it('9. Ngoại lệ: 1 chấm công hộ, 2 lỗi dữ liệu', () => {
+    expect(Object.values(metricsOf(doc, 'Exceptions'))).toEqual(['1', '2']);
   });
 
-  it('10. Cần xử lý ngay: 1 ca thiếu Out kèm gợi ý chấm hộ, 1 đơn chờ Admin, 10 ca vắng chờ quyết, 3 lỗi dữ liệu', () => {
+  it('10. Cần xử lý ngay: 1 ca thiếu Out kèm gợi ý chấm hộ, 1 đơn chờ Admin, 10 ca vắng chờ quyết, 2 lỗi dữ liệu', () => {
     const actions = listOf(doc, 'Immediate Actions');
-    expect(actions).toHaveLength(15);
+    expect(actions).toHaveLength(14);
     expect(actions[0]).toBe('Nguyễn Văn A: missing afternoon Check-out, add by proxy punch if there is a valid reason');
     expect(actions).toContain('Nguyễn Văn A: Late grace request pending Admin approval');
     expect(actions.filter((a) => a.endsWith('Absent shift pending Admin approval'))).toHaveLength(10);
   });
 
-  it('Lỗi dữ liệu: Out không có In, Unit 2 Head, Member không có Unit', () => {
+  // Trần Thị B là Member không có Unit: không phải lỗi dữ liệu (chỉ Head bắt buộc có Unit).
+  it('Lỗi dữ liệu: Out không có In, Unit 2 Head', () => {
     expect(listOf(doc, 'Data Errors').sort()).toEqual(
       [
         'Phạm Head Ocean: afternoon shift Out recorded without In',
         'Unit Pixel has 2 active Head(s) (requires exactly 1)',
-        'Trần Thị B: Member or Head is missing a Unit',
       ].sort(),
     );
   });

@@ -13,7 +13,7 @@ export const LABELS = {
     outWithoutIn: (name: string, part: string) => `${name}: ${part} Out recorded without In`,
     unitHeadCount: (unit: string, heads: number) =>
       `Unit ${unit} has ${heads} active Head(s) (requires exactly 1)`,
-    unitMissing: (name: string) => `${name}: Member or Head is missing a Unit`,
+    unitMissing: (name: string) => `${name}: Head is missing a Unit`,
     inactiveNoEndDate: (name: string) => `${name}: Active = No but EndDate is missing`,
     leaveOverlap: (name: string, shift: string) => `${name}: overlapping leave records for ${shift}`,
     parts: { morning: 'morning shift', afternoon: 'afternoon shift', weekend: 'non-working day' },
