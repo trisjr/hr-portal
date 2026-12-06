@@ -105,7 +105,9 @@ function UnitDialog({
     request
       .then(
         (saved) => {
-          toast.success(renaming === null ? `Added ${saved.name}.` : `Saved ${saved.name}.`);
+          toast.success(
+            renaming === null ? `Added ${saved.name}.` : clickUpArchive ? `Saved ${saved.name}.` : `Renamed to ${saved.name}.`,
+          );
           onSaved();
           onClose();
         },
