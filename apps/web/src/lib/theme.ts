@@ -30,6 +30,11 @@ function applyMetaColorScheme(pref: ColorSchemePreference): void {
     document.head.append(meta);
   }
   meta.content = pref === 'system' ? 'light dark' : pref;
+  // Màu thanh trình duyệt: chọn tay Light/Dark thì ép đúng thẻ theme-color, System thì trả về media query.
+  for (const theme of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"][data-scheme]')) {
+    const scheme = theme.dataset.scheme;
+    theme.media = pref === 'system' ? `(prefers-color-scheme: ${scheme})` : pref === scheme ? 'all' : 'not all';
+  }
 }
 
 export function useColorScheme(): {
