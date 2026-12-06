@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  lint-build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,5 +30,41 @@ jobs:
           if [ -n "$bad" ]; then echo "Missing final newline:"; echo "$bad"; exit 1; fi
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
       - run: pnpm build
+
+  # Test tách khỏi check và chia nhiều runner chạy song song: chung một runner thì api và web tranh CPU.
+  test:
+    name: test (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: api 1/2
+            run: pnpm --filter @hr-portal/api test --shard=1/2
+          - name: api 2/2
+            run: pnpm --filter @hr-portal/api test --shard=2/2
+          - name: web, contract
+            run: pnpm --filter @hr-portal/web --filter @hr-portal/contract test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: ${{ matrix.run }}
+
+  # Branch protection chỉ đòi check tên "check": job này gom kết quả các job trên.
+  # always() để job không bị skip khi job trước fail (check bị skip vẫn được tính là đạt).
+  check:
+    if: always()
+    needs: [lint-build, test]
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$LINT_BUILD" = success && test "$TEST" = success
+        env:
+          LINT_BUILD: ${{ needs.lint-build.result }}
+          TEST: ${{ needs.test.result }}

@@ -25,5 +25,7 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['src/test-setup.ts'],
+    // Như apps/api: dùng lại worker giữa các file để khỏi import lại module cho từng file.
+    isolate: false,
   },
 });
