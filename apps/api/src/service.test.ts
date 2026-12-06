@@ -93,6 +93,7 @@ async function pgWithPeople() {
       endDate: null,
       unitHistory: null,
       shortName: null,
+      clickUpSyncEnabled: false,
     });
   }
   const flow = heldFlow();

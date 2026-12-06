@@ -43,6 +43,7 @@ describe('UAT #7: 25 người bấm đồng thời, store Postgres', () => {
       units: {} as SiteDeps['units'],
       refreshCache: () => Promise.resolve(),
       clickUp: null,
+      clickUpArchives: {} as SiteDeps['clickUpArchives'],
     };
     const app = createApi(deps);
     const origin = new URL(deps.config.site.baseUrl).origin;

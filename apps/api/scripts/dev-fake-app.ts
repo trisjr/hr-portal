@@ -65,6 +65,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     // Repo trong bộ nhớ không qua cache: ghi xong là đọc thấy ngay.
     refreshCache: () => Promise.resolve(),
     clickUp,
+    clickUpArchives: t.repos.clickUpArchives,
   };
 
   const upns: Record<DevRole, string> = {

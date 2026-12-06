@@ -149,7 +149,7 @@ export async function addEmployee(deps: SiteDeps, body: Record<string, unknown>)
 
 /**
  * Sửa một người từ form: mã lấy từ đường dẫn (bỏ qua `personnelId` trong body), không có thì `not-found`.
- * Form không có lịch sử Unit nên giữ `unitHistory` hiện tại.
+ * Form không có lịch sử Unit và Sync ClickUp (người đó tự bật) nên giữ `unitHistory`, `clickUpSyncEnabled` hiện tại.
  */
 export async function updateEmployee(
   deps: SiteDeps,
@@ -161,7 +161,11 @@ export async function updateEmployee(
   if (current === undefined) return { kind: 'not-found' };
   const parsed = parseFormBody({ ...body, personnelId }, await deps.units.list(), current.unit);
   if (parsed.kind === 'invalid') return parsed;
-  return saveFormRow(deps, { ...parsed.value, unitHistory: current.unitHistory }, existing);
+  return saveFormRow(
+    deps,
+    { ...parsed.value, unitHistory: current.unitHistory, clickUpSyncEnabled: current.clickUpSyncEnabled },
+    existing,
+  );
 }
 
 function cellText(cell: ExcelJS.Cell): string {
@@ -217,7 +221,9 @@ export async function importEmployees(deps: SiteDeps, file: File): Promise<Emplo
   const known = new Map(existing.map((e) => [e.personnelId, e]));
   const merged = parsed.rows.map((row): NewEmployee => {
     const current = known.get(row.personnelId);
-    return { ...row, ...(current === undefined ? {} : Object.fromEntries(absent.map((f) => [f, current[f]]))) };
+    if (current === undefined) return row;
+    // File không bao giờ có Sync ClickUp: người đó tự bật, import giữ nguyên.
+    return { ...row, ...Object.fromEntries(absent.map((f) => [f, current[f]])), clickUpSyncEnabled: current.clickUpSyncEnabled };
   });
   // File không có cột Unit thì người đã có giữ Unit cũ, có thể là Unit ngừng dùng: không cho người đó thành Active.
   // Không có lỗi đọc nên dòng i của `merged` là dòng i + 2 của file.

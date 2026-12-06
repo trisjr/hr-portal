@@ -22,6 +22,7 @@ function setup() {
     units: repos.units,
     refreshCache: () => Promise.resolve(),
     clickUp: null,
+    clickUpArchives: repos.clickUpArchives,
   };
   return { t, deps: siteDeps, app: createApi(siteDeps) };
 }

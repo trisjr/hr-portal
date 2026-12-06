@@ -3,6 +3,7 @@ import type {
   AdjustmentLogRepo,
   AttendanceRepo,
   BotStateRepo,
+  ClickUpArchiveRepo,
   EmployeeRepo,
   HolidayRepo,
   LeaveRepo,
@@ -24,6 +25,7 @@ export interface AppRepos {
   logworkEntries: LogworkEntryRepo;
   logworkCategories: LogworkCategoryRepo;
   units: UnitRepo;
+  clickUpArchives: ClickUpArchiveRepo;
   botState: BotStateRepo;
   notifications: NotificationRepo;
   exportStore: ExportStore;

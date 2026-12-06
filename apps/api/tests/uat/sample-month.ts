@@ -36,6 +36,7 @@ function person(personnelId: string, fullName: string, role: Role, unitName: str
     endDate: null,
     unitHistory: null,
     shortName: null,
+    clickUpSyncEnabled: false,
     ...patch,
   };
 }

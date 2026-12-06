@@ -257,6 +257,32 @@ describe('PUT /api/employees/:personnelId', () => {
   });
 });
 
+describe('Sync ClickUp do người đó tự bật', () => {
+  const syncEnabledOf = async (s: Awaited<ReturnType<typeof setup>>, personnelId: string) =>
+    (await s.h.siteDeps.employees.list()).find((e) => e.personnelId === personnelId)?.clickUpSyncEnabled;
+
+  test('sửa người qua form hay import đều giữ Sync ClickUp đang bật; người mới mặc định tắt', async () => {
+    const s = await setup();
+    s.h.repos.employees.update(s.h.people.find((p) => p.personnelId === 'TNM001')!.id, { clickUpSyncEnabled: true });
+    await s.h.cache.refresh();
+
+    expect((await s.edit('TNM001', { fullName: 'Nguyễn Văn A (đổi)' })).status).toBe(200);
+    expect(await syncEnabledOf(s, 'TNM001')).toBe(true);
+
+    const res = await s.upload(
+      csv(
+        'TNM001,Nguyễn Văn A,tnm001@tenomad.test,Ocean,Member,true,true,true,2026-01-01',
+        'TNM100,Người Mới,moi@tenomad.test,Ocean,Member,true,true,true,2026-12-01',
+      ),
+    );
+    expect(res.status).toBe(200);
+    expect(await syncEnabledOf(s, 'TNM001')).toBe(true);
+    expect(await syncEnabledOf(s, 'TNM100')).toBe(false);
+    expect((await s.add({ personnelId: 'TNM101', email: 'moi2@tenomad.test' })).status).toBe(200);
+    expect(await syncEnabledOf(s, 'TNM101')).toBe(false);
+  });
+});
+
 describe('Tên ngắn (ShortName)', () => {
   /** Gán tên ngắn cho một người có sẵn trong harness. */
   async function withShortName(s: Awaited<ReturnType<typeof setup>>, personnelId: string, shortName: string) {

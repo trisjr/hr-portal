@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import type { FakeClock } from '../../shared/fakes/fake-clock.js';
 import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance.js';
 import type { CardLogEntry } from '../../shared/model/bot-state.js';
+import type { ClickUpArchive } from '../../shared/model/clickup-archive.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { Holiday, Leave } from '../../shared/model/leave.js';
 import type { LogworkEntry } from '../../shared/model/logwork.js';
@@ -13,6 +14,7 @@ import type {
   AdjustmentLogRepo,
   AttendanceRepo,
   BotStateRepo,
+  ClickUpArchiveRepo,
   EmployeeRepo,
   HolidayRepo,
   LeaveRepo,
@@ -39,6 +41,7 @@ export interface ContractHarness {
   logworkEntries: LogworkEntryRepo;
   logworkCategories: LogworkCategoryRepo;
   units: UnitRepo;
+  clickUpArchives: ClickUpArchiveRepo;
   exportStore: ExportStore;
   /** Nội dung file trong `HR_Exports`, đọc thẳng từ nơi lưu. */
   readExport(fileName: string): Uint8Array | undefined;
@@ -60,6 +63,7 @@ export type ContractGroup =
   | 'logwork'
   | 'logworkCategories'
   | 'units'
+  | 'clickUpArchives'
   | 'exports';
 
 export const employee: Omit<Employee, 'id'> = {
@@ -75,6 +79,7 @@ export const employee: Omit<Employee, 'id'> = {
   endDate: null,
   unitHistory: null,
   shortName: null,
+  clickUpSyncEnabled: false,
 };
 
 export function request(patch: Partial<NewHrRequest> = {}): NewHrRequest {
@@ -135,8 +140,8 @@ export function describeRepoContract(
     test('đọc lại đúng dữ liệu HR đã nhập, kể cả người không Active', async () => {
       const h = await make();
       const ocean = await h.units.add('Ocean');
-      const employee = { ...base, unit: { id: ocean!.id, name: 'Ocean' }, shortName: 'TrisJr' };
-      const inactive = { ...employee, personnelId: 'TNM002', email: 'b@tenomad.com', active: false, endDate: d('2026-11-30'), shortName: null };
+      const employee = { ...base, unit: { id: ocean!.id, name: 'Ocean' }, shortName: 'TrisJr', clickUpSyncEnabled: true };
+      const inactive = { ...employee, personnelId: 'TNM002', email: 'b@tenomad.com', active: false, endDate: d('2026-11-30'), shortName: null, clickUpSyncEnabled: false };
       const noUnit = { ...employee, personnelId: 'TNM003', email: 'c@tenomad.com', role: 'CEO' as const, unit: null, shortName: 'ceo.c' };
       await h.seedEmployees([employee, inactive, noUnit]);
       const got = await h.employees.list();
@@ -725,6 +730,54 @@ export function describeRepoContract(
       for (const id of ['999999', 'abc', '', '99999999999']) {
         expect(await units.setClickUpFolder(id, '901813005462')).toBe('not-found');
       }
+    });
+  });
+
+  group('clickUpArchives', `${label}: ClickUp archives`, () => {
+    const w48 = { year: 2026, week: 48 };
+    const archive = (patch: Partial<ClickUpArchive> = {}): ClickUpArchive => ({
+      personnelId: 'TNM001',
+      week: w48,
+      category: 'MS',
+      taskId: 'task-1',
+      listId: 'list-1',
+      url: 'https://app.clickup.com/t/task-1',
+      ...patch,
+    });
+
+    test('listWeek chỉ trả bản lưu của đúng người, đúng tuần', async () => {
+      const { clickUpArchives } = await make();
+      expect(await clickUpArchives.listWeek('TNM001', w48)).toEqual([]);
+      const ms = archive();
+      const internal = archive({ category: 'Internal', taskId: 'task-2', url: 'https://app.clickup.com/t/task-2' });
+      await clickUpArchives.save(ms);
+      await clickUpArchives.save(internal);
+      await clickUpArchives.save(archive({ personnelId: 'TNM002', taskId: 'task-3' }));
+      await clickUpArchives.save(archive({ week: { year: 2026, week: 49 }, taskId: 'task-4' }));
+      await clickUpArchives.save(archive({ week: { year: 2027, week: 48 }, taskId: 'task-5' }));
+      const got = await clickUpArchives.listWeek('TNM001', w48);
+      expect([...got].sort((a, b) => a.taskId.localeCompare(b.taskId))).toEqual([ms, internal]);
+    });
+
+    test('save cùng người, tuần, hạng mục thì ghi đè task', async () => {
+      const { clickUpArchives } = await make();
+      await clickUpArchives.save(archive());
+      const replaced = archive({ taskId: 'task-9', listId: 'list-2', url: 'https://app.clickup.com/t/task-9' });
+      await clickUpArchives.save(replaced);
+      expect(await clickUpArchives.listWeek('TNM001', w48)).toEqual([replaced]);
+    });
+
+    test('trạng thái sync: chưa có thì null; saveStatus ghi đè theo người và tuần', async () => {
+      const { clickUpArchives } = await make();
+      expect(await clickUpArchives.getStatus('TNM001', w48)).toBeNull();
+      const failed = { personnelId: 'TNM001', week: w48, at: new Date('2026-11-27T16:59:00Z'), outcome: 'failed' as const, error: 'no sprint list' };
+      await clickUpArchives.saveStatus(failed);
+      await clickUpArchives.saveStatus({ ...failed, personnelId: 'TNM002', outcome: 'noFolder', error: null });
+      expect(await clickUpArchives.getStatus('TNM001', w48)).toEqual(failed);
+      const synced = { ...failed, at: new Date('2026-11-28T01:00:00Z'), outcome: 'synced' as const, error: null };
+      await clickUpArchives.saveStatus(synced);
+      expect(await clickUpArchives.getStatus('TNM001', w48)).toEqual(synced);
+      expect(await clickUpArchives.getStatus('TNM001', { year: 2026, week: 49 })).toBeNull();
     });
   });
 

@@ -2,6 +2,7 @@ import { KeyedQueue } from '../keyed-queue.js';
 import type { AdjustmentLog } from '../model/adjustment-log.js';
 import type { AttendanceRecord } from '../model/attendance.js';
 import type { CardLogEntry } from '../model/bot-state.js';
+import { isoWeekLabel, type ClickUpArchive, type ClickUpSyncStatus } from '../model/clickup-archive.js';
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave } from '../model/leave.js';
 import type { LogworkCategory, LogworkEntry, LogworkEntryFields, LogworkEntryKey } from '../model/logwork.js';
@@ -13,6 +14,7 @@ import type {
   AdjustmentLogRepo,
   AttendanceRepo,
   BotStateRepo,
+  ClickUpArchiveRepo,
   EmployeeRepo,
   HolidayRepo,
   LeaveRepo,
@@ -22,7 +24,7 @@ import type {
   RequestRepo,
   UnitRepo,
 } from '../ports/repos.js';
-import { localDateOf, type LocalDate } from '../time.js';
+import { localDateOf, type IsoWeek, type LocalDate } from '../time.js';
 
 // Mọi lần đọc và ghi đều sao chép, để test không xanh nhờ dùng chung object.
 const copy = <T>(value: T): T => structuredClone(value);
@@ -431,6 +433,31 @@ export class InMemoryNotificationRepo implements NotificationRepo {
   }
 }
 
+export class InMemoryClickUpArchiveRepo implements ClickUpArchiveRepo {
+  private readonly archives = new Map<string, ClickUpArchive>();
+  private readonly statuses = new Map<string, ClickUpSyncStatus>();
+
+  listWeek(personnelId: string, week: IsoWeek): Promise<ClickUpArchive[]> {
+    const prefix = `${personnelId}|${isoWeekLabel(week)}|`;
+    return Promise.resolve([...this.archives].filter(([k]) => k.startsWith(prefix)).map(([, a]) => copy(a)));
+  }
+
+  save(archive: ClickUpArchive): Promise<void> {
+    this.archives.set(`${archive.personnelId}|${isoWeekLabel(archive.week)}|${archive.category}`, copy(archive));
+    return Promise.resolve();
+  }
+
+  getStatus(personnelId: string, week: IsoWeek): Promise<ClickUpSyncStatus | null> {
+    const status = this.statuses.get(`${personnelId}|${isoWeekLabel(week)}`);
+    return Promise.resolve(status === undefined ? null : copy(status));
+  }
+
+  saveStatus(status: ClickUpSyncStatus): Promise<void> {
+    this.statuses.set(`${status.personnelId}|${isoWeekLabel(status.week)}`, copy(status));
+    return Promise.resolve();
+  }
+}
+
 export function createInMemoryRepos(clock: Clock) {
   const units = new InMemoryUnitRepo();
   const employees = new InMemoryEmployeeRepo(units);
@@ -448,6 +475,7 @@ export function createInMemoryRepos(clock: Clock) {
     logworkEntries: new InMemoryLogworkEntryRepo(),
     logworkCategories: new InMemoryLogworkCategoryRepo(),
     units,
+    clickUpArchives: new InMemoryClickUpArchiveRepo(),
   };
 }
 

@@ -21,6 +21,7 @@ interface EmployeeRow {
   end_date: string | null;
   unit_history: string | null;
   short_name: string | null;
+  click_up_sync_enabled: boolean;
 }
 
 interface LeaveRow {
@@ -52,6 +53,7 @@ function toEmployee(r: EmployeeRow): Employee {
     endDate: r.end_date as LocalDate | null,
     unitHistory: r.unit_history,
     shortName: r.short_name,
+    clickUpSyncEnabled: r.click_up_sync_enabled,
   };
 }
 
@@ -130,15 +132,17 @@ export class PgHrDataWriter implements HrDataWriter {
       }
       await tx.query(
         `INSERT INTO employees (personnel_id, full_name, email, unit_id, role,
-           attendance_required, logwork_required, active, start_date, end_date, unit_history, short_name)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+           attendance_required, logwork_required, active, start_date, end_date, unit_history, short_name,
+           click_up_sync_enabled)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
          ON CONFLICT (personnel_id) DO UPDATE SET
            full_name = EXCLUDED.full_name, email = EXCLUDED.email, unit_id = EXCLUDED.unit_id,
            role = EXCLUDED.role,
            attendance_required = EXCLUDED.attendance_required,
            logwork_required = EXCLUDED.logwork_required, active = EXCLUDED.active,
            start_date = EXCLUDED.start_date, end_date = EXCLUDED.end_date,
-           unit_history = EXCLUDED.unit_history, short_name = EXCLUDED.short_name`,
+           unit_history = EXCLUDED.unit_history, short_name = EXCLUDED.short_name,
+           click_up_sync_enabled = EXCLUDED.click_up_sync_enabled`,
         [
           e.personnelId,
           e.fullName,
@@ -152,6 +156,7 @@ export class PgHrDataWriter implements HrDataWriter {
           e.endDate,
           e.unitHistory,
           e.shortName,
+          e.clickUpSyncEnabled,
         ],
       );
       return readEmployee(tx, e.personnelId);

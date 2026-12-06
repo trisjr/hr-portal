@@ -227,6 +227,27 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE units ADD COLUMN click_up_folder_id text;
   `,
+  // Sync ClickUp: cờ bật của từng người, bản lưu ClickUp và trạng thái sync theo người, tuần (ADR 0005, issue #107).
+  `
+  ALTER TABLE employees ADD COLUMN click_up_sync_enabled boolean NOT NULL DEFAULT false;
+  CREATE TABLE click_up_archives (
+    personnel_id text NOT NULL,
+    iso_week text NOT NULL,
+    category text NOT NULL,
+    task_id text NOT NULL,
+    list_id text NOT NULL,
+    url text NOT NULL,
+    PRIMARY KEY (personnel_id, iso_week, category)
+  );
+  CREATE TABLE click_up_sync_status (
+    personnel_id text NOT NULL,
+    iso_week text NOT NULL,
+    at timestamptz NOT NULL,
+    outcome text NOT NULL,
+    error text,
+    PRIMARY KEY (personnel_id, iso_week)
+  );
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

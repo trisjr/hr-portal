@@ -143,6 +143,8 @@ export function parseEmployeeRows(table: string[][], units: CatalogUnit[] | null
       endDate: r.optionalDate('EndDate'),
       unitHistory: r.optional('UnitHistory'),
       shortName: r.optional('ShortName'),
+      // Không có cột trong file: người đó tự bật trên trang Logwork; import giữ giá trị cũ (`importEmployees`).
+      clickUpSyncEnabled: false,
     };
     const first = seen.get(personnelId);
     if (personnelId !== '' && first !== undefined) {

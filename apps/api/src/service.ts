@@ -119,6 +119,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     units: repos.units,
     refreshCache: () => cache.refresh(),
     clickUp: ports.clickUp ?? null,
+    clickUpArchives: repos.clickUpArchives,
   };
   const login = createLoginService({
     store: ports.loginStore,

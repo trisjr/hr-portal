@@ -121,6 +121,7 @@ async function startService(dir: string, flowUrl: string, clock: FakeClock, exis
         endDate: null,
         unitHistory: null,
         shortName: null,
+        clickUpSyncEnabled: false,
       });
     }
   }

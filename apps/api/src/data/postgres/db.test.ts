@@ -8,6 +8,8 @@ const TABLES = [
   'adjustment_logs',
   'attendance_records',
   'bot_state',
+  'click_up_archives',
+  'click_up_sync_status',
   'employees',
   'exports',
   'holidays',
@@ -25,7 +27,7 @@ const TABLES = [
 const maxVersion = async (db: Awaited<ReturnType<typeof openTestDatabase>>) =>
   (await db.query<{ v: number }>('SELECT MAX(version) AS v FROM schema_version')).rows[0]!.v;
 
-test('migrate tạo đủ 15 bảng', async () => {
+test('migrate tạo đủ 17 bảng', async () => {
   const db = await openMemoryDatabase();
   await migrate(db);
   const { rows } = await db.query<{ name: string }>(

@@ -20,6 +20,7 @@ const EMP: Employee = {
   endDate: null,
   unitHistory: null,
   shortName: null,
+  clickUpSyncEnabled: false,
 };
 const at = (t: string) => vn('2026-12-07', t);
 

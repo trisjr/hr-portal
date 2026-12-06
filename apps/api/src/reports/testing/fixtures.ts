@@ -69,6 +69,7 @@ export function makeEmployee(over: Partial<Employee> = {}): Employee {
     endDate: null,
     unitHistory: null,
     shortName: null,
+    clickUpSyncEnabled: false,
     ...over,
   };
 }

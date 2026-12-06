@@ -59,6 +59,7 @@ async function setup(distDir = dist) {
     units: repos.units,
     refreshCache: () => Promise.resolve(),
     clickUp: null,
+    clickUpArchives: repos.clickUpArchives,
   };
   const pg = await createPgRepos({
     db: await openTestDatabase(),

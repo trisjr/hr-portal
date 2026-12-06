@@ -146,6 +146,7 @@ export function createHarness(options: HarnessOptions) {
     units: repos.units,
     refreshCache: () => cache.refresh(),
     clickUp: options.clickUpArchive === false ? null : clickUp,
+    clickUpArchives: repos.clickUpArchives,
   };
   return harness;
 }

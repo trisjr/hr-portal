@@ -47,6 +47,7 @@ export function employee(overrides: Partial<Employee> = {}): Employee {
     endDate: null,
     unitHistory: null,
     shortName: null,
+    clickUpSyncEnabled: false,
     ...overrides,
   };
 }
