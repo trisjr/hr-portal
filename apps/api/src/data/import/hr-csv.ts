@@ -125,6 +125,7 @@ export function parseEmployees(text: string, units: CatalogUnit[] | null): Parse
 export function parseEmployeeRows(table: string[][], units: CatalogUnit[] | null): ParseResult<Omit<Employee, 'id'>> {
   const seen = new Map<string, number>();
   const seenEmail = new Map<string, number>();
+  const seenShortName = new Map<string, number>();
   return parseTable(table, ['PersonnelID', 'FullName', 'Email', 'Role', 'StartDate'], (r, line) => {
     const personnelId = r.required('PersonnelID');
     const email = r.required('Email');
@@ -141,6 +142,7 @@ export function parseEmployeeRows(table: string[][], units: CatalogUnit[] | null
       startDate: r.date('StartDate'),
       endDate: r.optionalDate('EndDate'),
       unitHistory: r.optional('UnitHistory'),
+      shortName: r.optional('ShortName'),
     };
     const first = seen.get(personnelId);
     if (personnelId !== '' && first !== undefined) {
@@ -149,6 +151,14 @@ export function parseEmployeeRows(table: string[][], units: CatalogUnit[] | null
     const firstEmail = seenEmail.get(email.toLowerCase());
     if (email !== '' && firstEmail !== undefined) r.errors.push(`Email "${email}" trùng với dòng ${firstEmail}`);
     else if (email !== '') seenEmail.set(email.toLowerCase(), line);
+    // Tên ngắn: không khoảng trắng, không trùng trong cùng file (không phân biệt hoa thường).
+    const shortName = e.shortName;
+    if (shortName !== null && /\s/.test(shortName)) r.errors.push(`ShortName "${shortName}" không được chứa khoảng trắng`);
+    else if (shortName !== null) {
+      const firstShortName = seenShortName.get(shortName.toLowerCase());
+      if (firstShortName !== undefined) r.errors.push(`ShortName "${shortName}" trùng với dòng ${firstShortName}`);
+      else seenShortName.set(shortName.toLowerCase(), line);
+    }
     return e;
   });
 }

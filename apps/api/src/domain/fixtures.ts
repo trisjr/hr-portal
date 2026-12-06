@@ -46,6 +46,7 @@ export function employee(overrides: Partial<Employee> = {}): Employee {
     startDate: d('2026-01-01'),
     endDate: null,
     unitHistory: null,
+    shortName: null,
     ...overrides,
   };
 }

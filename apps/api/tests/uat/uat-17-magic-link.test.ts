@@ -120,6 +120,7 @@ async function startService(dir: string, flowUrl: string, clock: FakeClock, exis
         startDate: parseLocalDate('2026-01-01'),
         endDate: null,
         unitHistory: null,
+        shortName: null,
       });
     }
   }

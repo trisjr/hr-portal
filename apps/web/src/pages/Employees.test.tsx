@@ -25,6 +25,7 @@ const person = (personnelId: string, patch: Partial<EmployeeDto> = {}): Employee
   active: true,
   startDate: '2026-01-01',
   endDate: null,
+  shortName: null,
   ...patch,
 });
 
@@ -109,6 +110,7 @@ test('thêm nhân viên: gửi đủ body, đóng dialog và tải lại danh s�
   });
   renderRoute('/admin/nhan-vien');
   const dialog = await fillAdd();
+  fireEvent.change(within(dialog).getByLabelText('Short name'), { target: { value: 'NguoiMoi' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save employee' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(bodyOf(callsTo(mock, 'POST /api/employees')[0]!)).toEqual({
@@ -122,6 +124,7 @@ test('thêm nhân viên: gửi đủ body, đóng dialog và tải lại danh s�
     active: true,
     startDate: '2026-12-01',
     endDate: '',
+    shortName: 'NguoiMoi',
   });
   expect(await within(await table()).findByText('Người Mới')).toBeInTheDocument();
 });
@@ -188,7 +191,7 @@ test('sửa người thuộc Unit ngừng dùng: dropdown vẫn có Unit đó, k
 });
 
 test('sửa nhân viên: gửi PUT không kèm mã, đóng dialog và tải lại danh sách', async () => {
-  let list = [person('P1'), person('P2')];
+  let list = [person('P1'), person('P2', { shortName: 'BinhT' })];
   const mock = setup([], {
     'GET /api/employees': () => json(list),
     'PUT /api/employees/P2': () => {
@@ -212,6 +215,7 @@ test('sửa nhân viên: gửi PUT không kèm mã, đóng dialog và tải lạ
     active: true,
     startDate: '2026-01-01',
     endDate: '',
+    shortName: 'BinhT',
   });
   expect(await within(await table()).findByText('Tên Mới')).toBeInTheDocument();
 });
@@ -256,6 +260,34 @@ test('thêm nhân viên: mã hoặc email đã có thì báo cạnh ô, không g
   expect(within(dialog).getByText('Employee ID "P1" already exists.')).toBeInTheDocument();
   expect(within(dialog).getByText('This email is already used by Người P2 (P2).')).toBeInTheDocument();
   expect(callsTo(mock, 'POST /api/employees')).toHaveLength(0);
+});
+
+test('thêm nhân viên: tên ngắn có khoảng trắng hoặc trùng người khác (không phân biệt hoa thường) thì báo cạnh ô, không gửi', async () => {
+  const mock = setup([person('P1', { shortName: 'TrisJr' })]);
+  renderRoute('/admin/nhan-vien');
+  await table();
+  const { dialog, fill, save } = await openAdd();
+  fill('Employee ID', 'P9');
+  fill('Full name', 'Người Mới');
+  fill('Email', 'moi@x.vn');
+  fill('Short name', 'Tris Jr');
+  save();
+  expect(within(dialog).getByText('Short name cannot contain spaces.')).toBeInTheDocument();
+  expect(within(dialog).getByLabelText('Short name')).toHaveFocus();
+  fill('Short name', 'trisjr');
+  save();
+  expect(within(dialog).getByText('This short name is already used by Người P1 (P1).')).toBeInTheDocument();
+  expect(callsTo(mock, 'POST /api/employees')).toHaveLength(0);
+});
+
+test('sửa nhân viên: giữ nguyên tên ngắn của chính mình thì vẫn lưu', async () => {
+  const mock = setup([person('P1', { shortName: 'TrisJr' })], { 'PUT /api/employees/P1': () => json(person('P1', { shortName: 'TrisJr' })) });
+  renderRoute('/admin/nhan-vien');
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Người P1' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Edit employee' });
+  expect(within(dialog).getByLabelText('Short name')).toHaveValue('TrisJr');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(callsTo(mock, 'PUT /api/employees/P1')).toHaveLength(1));
 });
 
 test('Head không có Unit thì báo ở ô Unit, focus vào đó, không gửi', async () => {
@@ -359,4 +391,5 @@ test('import: có link tải file mẫu CSV', async () => {
   const link = within(dialog).getByRole('link', { name: 'Download template' });
   expect(link).toHaveAttribute('download', 'employees-template.csv');
   expect(decodeURIComponent(link.getAttribute('href')!)).toContain('PersonnelID,FullName,Email');
+  expect(decodeURIComponent(link.getAttribute('href')!)).toContain(',ShortName');
 });

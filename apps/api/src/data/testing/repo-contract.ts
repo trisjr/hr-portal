@@ -74,6 +74,7 @@ export const employee: Omit<Employee, 'id'> = {
   startDate: d('2025-01-01'),
   endDate: null,
   unitHistory: null,
+  shortName: null,
 };
 
 export function request(patch: Partial<NewHrRequest> = {}): NewHrRequest {
@@ -134,9 +135,9 @@ export function describeRepoContract(
     test('đọc lại đúng dữ liệu HR đã nhập, kể cả người không Active', async () => {
       const h = await make();
       const ocean = await h.units.add('Ocean');
-      const employee = { ...base, unit: { id: ocean!.id, name: 'Ocean' } };
-      const inactive = { ...employee, personnelId: 'TNM002', email: 'b@tenomad.com', active: false, endDate: d('2026-11-30') };
-      const noUnit = { ...employee, personnelId: 'TNM003', email: 'c@tenomad.com', role: 'CEO' as const, unit: null };
+      const employee = { ...base, unit: { id: ocean!.id, name: 'Ocean' }, shortName: 'TrisJr' };
+      const inactive = { ...employee, personnelId: 'TNM002', email: 'b@tenomad.com', active: false, endDate: d('2026-11-30'), shortName: null };
+      const noUnit = { ...employee, personnelId: 'TNM003', email: 'c@tenomad.com', role: 'CEO' as const, unit: null, shortName: 'ceo.c' };
       await h.seedEmployees([employee, inactive, noUnit]);
       const got = await h.employees.list();
       expect(got).toEqual([employee, inactive, noUnit].map((e) => ({ ...e, id: expect.any(String) as string })));

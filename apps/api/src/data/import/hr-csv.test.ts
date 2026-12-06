@@ -8,13 +8,13 @@ const UNITS = [
 ];
 
 const EMP_HEADER =
-  'PersonnelID,FullName,Email,Unit,Role,AttendanceRequired,LogworkRequired,Active,StartDate,EndDate,UnitHistory';
+  'PersonnelID,FullName,Email,Unit,Role,AttendanceRequired,LogworkRequired,Active,StartDate,EndDate,UnitHistory,ShortName';
 
 describe('parseEmployees', () => {
   test('đủ cột và chỉ có cột bắt buộc', () => {
     const full = [
       EMP_HEADER,
-      'TNM001,Nguyễn An,an@tenomad.com,Dev,Head,không,FALSE,có,2026-01-05,2026-12-31,"Dev, QA"',
+      'TNM001,Nguyễn An,an@tenomad.com,Dev,Head,không,FALSE,có,2026-01-05,2026-12-31,"Dev, QA",An.N',
     ].join('\n');
     expect(parseEmployees(full, UNITS)).toEqual({
       rows: [
@@ -30,6 +30,7 @@ describe('parseEmployees', () => {
           startDate: '2026-01-05',
           endDate: '2026-12-31',
           unitHistory: 'Dev, QA',
+          shortName: 'An.N',
         },
       ],
       errors: [],
@@ -52,6 +53,7 @@ describe('parseEmployees', () => {
           startDate: '2026-02-01',
           endDate: null,
           unitHistory: null,
+          shortName: null,
         },
       ],
       errors: [],

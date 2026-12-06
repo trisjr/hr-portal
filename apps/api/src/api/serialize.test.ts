@@ -129,6 +129,7 @@ test('approval: requester là Employee đầy đủ (handler đưa nguyên objec
     startDate: DAY,
     endDate: null,
     unitHistory: 'x',
+    shortName: null,
   };
   const dto = toDto({
     kind: 'approval',

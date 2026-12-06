@@ -33,6 +33,17 @@ test('email đã thuộc người khác thì ném lỗi, so không phân biệt 
   expect(await employees.list()).toHaveLength(1);
 });
 
+test('upsertEmployee ghi đè tên ngắn; tên ngắn đã thuộc người khác thì ném lỗi, so không phân biệt hoa thường', async () => {
+  const { writer, employees } = await setup();
+  await writer.upsertEmployee({ ...employee, shortName: 'TrisJr' });
+  const renamed = await writer.upsertEmployee({ ...employee, shortName: 'Tris2' });
+  expect(renamed.shortName).toBe('Tris2');
+  await expect(
+    writer.upsertEmployee({ ...employee, personnelId: 'TNM002', email: 'b@tenomad.com', shortName: 'tris2' }),
+  ).rejects.toThrow('Tên ngắn đã thuộc về TNM001');
+  expect((await employees.list()).map((e) => e.shortName)).toEqual(['Tris2']);
+});
+
 test('addLeave hai lần cùng một dòng trả bản đã có', async () => {
   const { writer, leaves } = await setup();
   const l = { personnelId: 'TNM001', date: d('2026-12-07'), type: 'P' as const, half: 'Sáng' as const };

@@ -118,11 +118,11 @@ pnpm --filter @hr-portal/api import:hr [--employees <file>] [--leaves <file>] [-
 - Có lỗi ở bất kỳ file nào: in hết lỗi (`<số dòng>: <cột> <lý do>`, số dòng như số hàng trong Excel, hàng tiêu đề là 1), thoát mã 1 và **không ghi gì**. Không chọn file nào hoặc sai tham số: mã 2.
 - Có `--apply` và mọi file sạch: chạy migration, tạo bảng nếu database chưa có, rồi ghi theo thứ tự nhân viên → nghỉ phép → ngày lễ → xóa nghỉ phép → xóa ngày lễ, in số đã ghi và đã xóa.
 - Chạy lại cùng file không nhân đôi dữ liệu: nhân viên ghi đè theo `PersonnelID`, nghỉ phép trùng `(PersonnelID, Date, Type, Half)` bỏ qua, ngày lễ trùng `Date` cập nhật tên.
-- Email đã thuộc nhân viên khác trong DB thì dừng ở dòng đó với lỗi `Email đã thuộc về <PersonnelID>`, thoát mã 1; các dòng trước đã ghi. Sửa file rồi chạy lại.
+- Email hoặc tên ngắn đã thuộc nhân viên khác trong DB thì dừng ở dòng đó với lỗi `Email đã thuộc về <PersonnelID>` hoặc `Tên ngắn đã thuộc về <PersonnelID>`, thoát mã 1; các dòng trước đã ghi. Sửa file rồi chạy lại.
 
 CSV dạng UTF-8 (có BOM cũng được, Excel "CSV UTF-8" dùng được), phân cách bằng dấu phẩy, ô có dấu phẩy hoặc xuống dòng đặt trong nháy kép. Tiêu đề cột đúng chữ hoa thường như dưới. Boolean nhận `true/false/có/không/1/0` (không phân biệt hoa thường), **ô boolean trống là true**; ngày dạng `YYYY-MM-DD`.
 
-`nhan-vien.csv` (bắt buộc có cột `PersonnelID, FullName, Email, Role, StartDate`; các cột khác được bỏ; `Role` là `Member`, `Head`, `Admin` hoặc `CEO`; `Unit`, `EndDate` trống là không có):
+`nhan-vien.csv` (bắt buộc có cột `PersonnelID, FullName, Email, Role, StartDate`; các cột khác được bỏ; `Role` là `Member`, `Head`, `Admin` hoặc `CEO`; `Unit`, `EndDate`, `ShortName` trống là không có; `ShortName` là tên ngắn, không có khoảng trắng, không trùng người khác dù khác hoa thường):
 
 ```csv
 PersonnelID,FullName,Email,Unit,Role,AttendanceRequired,LogworkRequired,Active,StartDate,EndDate,UnitHistory

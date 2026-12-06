@@ -309,6 +309,8 @@ export interface EmployeeDto {
   active: boolean;
   startDate: LocalDateStr;
   endDate: LocalDateStr | null;
+  /** Tên ngắn (`ShortName`), ví dụ `TrisJr`; `null` là không có. */
+  shortName: string | null;
 }
 
 /** Body của `POST /api/employees` (thêm một người). Chuỗi rỗng ở trường không bắt buộc là bỏ trống. */
@@ -324,6 +326,8 @@ export interface NewEmployeeDto {
   active: boolean;
   startDate: LocalDateStr;
   endDate: LocalDateStr;
+  /** Tên ngắn: không có khoảng trắng, không trùng người khác (không phân biệt hoa thường). */
+  shortName: string;
 }
 
 /** Body của `PUT /api/employees/:personnelId` (sửa một người): mã nhân viên là khóa trên đường dẫn, không đổi được. */
