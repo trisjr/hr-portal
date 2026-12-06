@@ -433,3 +433,17 @@ test('list dài gập còn 8 dòng, Show all mở hết; mục ngắn xếp nhi�
   expect(within(list).getAllByRole('listitem')).toHaveLength(12);
   expect(screen.getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true');
 });
+
+test('chọn ngày qua DatePicker điều hướng tới báo cáo ngày đã chọn', async () => {
+  const mock = setup(adminMe, { 'GET /api/reports/ngay/2026-11-29': () => json({ ...report, title: 'Báo cáo ngày 29/11/2026' }) });
+  renderRoute(`/bao-cao/ngay/${DAY}`);
+  await screen.findByRole('heading', { level: 1, name: report.title });
+
+  const picker = screen.getByRole('button', { name: 'Select report date' });
+  expect(picker).toHaveTextContent('30/11/2026');
+  fireEvent.click(picker);
+  fireEvent.click(await screen.findByRole('button', { name: /November 29th, 2026/ }));
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'Báo cáo ngày 29/11/2026' })).toBeInTheDocument();
+  expect(callsTo(mock, 'GET /api/reports/ngay/2026-11-29')).toHaveLength(1);
+});

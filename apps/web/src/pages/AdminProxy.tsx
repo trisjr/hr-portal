@@ -2,14 +2,11 @@ import type { ActionResultDto, AdminEmployeeOptionDto } from '@hr-portal/contrac
 import {
   AlertTriangleIcon,
   Building2Icon,
-  CheckIcon,
-  ChevronsUpDownIcon,
-  SearchIcon,
   ShieldCheckIcon,
   UserCheckIcon,
   UsersIcon,
 } from 'lucide-react';
-import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 
@@ -30,19 +27,18 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { DatePicker } from '@/components/ui/date-picker';
 import { FieldLegend, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { ErrorState, LoadingState } from '@/components/ui/states';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDate, formatTime, todayVn } from '@/lib/format';
 import { SLOT_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
-import { cn } from '@/lib/utils';
 import { Forbidden } from './Forbidden';
 
 type Mode = 'one' | 'all';
@@ -57,121 +53,6 @@ const SLOT_HINTS: Record<SlotKey, string> = {
 };
 
 const noop = () => undefined;
-
-function EmployeeCombobox({
-  id,
-  'aria-describedby': describedBy,
-  'aria-invalid': ariaInvalid,
-  people,
-  value,
-  disabled,
-  triggerRef,
-  onSelect,
-}: {
-  id?: string;
-  'aria-describedby'?: string;
-  'aria-invalid'?: boolean;
-  people: AdminEmployeeOptionDto[];
-  value: string;
-  disabled: boolean;
-  triggerRef?: React.RefObject<HTMLButtonElement | null>;
-  onSelect: (personnelId: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const listId = useId();
-
-  const selected = people.find((p) => p.personnelId === value) ?? null;
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (q === '') return people;
-    return people.filter((p) => p.label.toLowerCase().includes(q) || p.personnelId.toLowerCase().includes(q));
-  }, [people, search]);
-
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setSearch('');
-      }}
-    >
-      <PopoverTrigger asChild>
-        <Button
-          ref={triggerRef}
-          id={id}
-          type="button"
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-invalid={ariaInvalid}
-          aria-describedby={describedBy}
-          disabled={disabled}
-          className={cn(
-            'h-10 w-full justify-between px-3 font-normal',
-            selected === null && 'text-muted-foreground',
-            ariaInvalid && 'border-destructive ring-destructive/20',
-          )}
-        >
-          <span className="truncate">
-            {disabled
-              ? 'Leave blank for company-wide mode'
-              : selected !== null
-                ? selected.label
-                : 'Select an employee...'}
-          </span>
-          <ChevronsUpDownIcon className="ml-2 size-4 shrink-0 opacity-60" aria-hidden="true" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-0">
-        <div className="flex items-center border-b px-3 py-2">
-          <SearchIcon className="mr-2 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by ID or name..."
-            aria-label="Search employees"
-            className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-          />
-        </div>
-        <ScrollArea className="max-h-60">
-          <div id={listId} role="listbox" aria-label="Employee list" className="p-1">
-            {filtered.length === 0 ? (
-              <p className="px-3 py-6 text-center text-xs text-muted-foreground">No matching employees found.</p>
-            ) : (
-              filtered.map((person) => {
-                const isSelected = person.personnelId === value;
-                return (
-                  <button
-                    key={person.personnelId}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    onClick={() => {
-                      onSelect(person.personnelId);
-                      setOpen(false);
-                      setSearch('');
-                    }}
-                    className={cn(
-                      'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground',
-                      isSelected && 'bg-primary-soft/60 font-medium text-primary-soft-foreground',
-                    )}
-                  >
-                    <span className="truncate">{person.label}</span>
-                    {isSelected && <CheckIcon className="size-4 shrink-0 text-primary-ink" aria-hidden="true" />}
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </ScrollArea>
-      </PopoverContent>
-    </Popover>
-  );
-}
 
 /** Mốc hợp lệ từ query `slot` (nút Chấm hộ của ca vắng mở trang này kèm người, ngày và mốc). */
 const isSlot = (s: string | null): s is SlotKey => s !== null && s in SLOT_LABELS;
@@ -194,6 +75,7 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
     { round: number; result: ActionResultDto } | { round: number; error: string } | null
   >(null);
   const [round, setRound] = useState(0);
+  const employeeFieldId = useId();
 
   const employeeTriggerRef = useRef<HTMLButtonElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
@@ -309,16 +191,34 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
             )}
 
             <FormField label="Employee" required={mode === 'one'} error={errors.personnelId}>
-              <EmployeeCombobox
-                people={people}
+              <Select
                 value={mode === 'one' ? personnelId : ''}
-                disabled={mode === 'all'}
-                triggerRef={employeeTriggerRef}
-                onSelect={(id) => {
+                onValueChange={(id) => {
                   setPersonnelId(id);
                   setErrors((prev) => ({ ...prev, personnelId: undefined }));
                 }}
-              />
+                disabled={mode === 'all'}
+                {...{ id: employeeFieldId }}
+              >
+                <SelectTrigger
+                  ref={employeeTriggerRef}
+                  id={employeeFieldId}
+                  aria-invalid={errors.personnelId !== undefined || undefined}
+                  aria-describedby={errors.personnelId !== undefined ? `${employeeFieldId}-error` : undefined}
+                  className="w-full"
+                >
+                  <SelectValue
+                    placeholder={mode === 'all' ? 'Leave blank for company-wide mode' : 'Select an employee...'}
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {people.map((person) => (
+                    <SelectItem key={person.personnelId} value={person.personnelId}>
+                      {person.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </FormField>
 
             <FieldSet>
@@ -347,13 +247,11 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="Date" required>
-                <Input
-                  type="date"
+                <DatePicker
                   name="workDate"
-                  required
                   value={workDate}
-                  onChange={(e) => setWorkDate(e.target.value)}
-                  className="tabular-nums"
+                  onChange={setWorkDate}
+                  placeholder="Select a date"
                 />
               </FormField>
               <FormField label="Time" required>

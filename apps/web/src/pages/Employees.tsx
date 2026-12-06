@@ -1,6 +1,6 @@
 import type { EmployeeDto, EmployeeImportResultDto, EmployeeUpdateDto, NewEmployeeDto, Role, UnitDto } from '@hr-portal/contract';
 import { DownloadIcon, FileUpIcon, PencilIcon, SaveIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
-import { useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
 import { api, ApiHttpError } from '@/api';
@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DataTable } from '@/components/ui/data-table';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
@@ -123,6 +124,8 @@ function EmployeeDialog({ target, onClose, onSaved }: EmployeeDialogProps) {
     setServerError(null);
   }
   const editing = shown?.kind === 'edit';
+  const unitFieldId = useId();
+  const roleFieldId = useId();
   // Chỉ Unit đang dùng được chọn; Unit hiện tại của người đang sửa (kể cả đã ngừng dùng) vẫn hiện, kể cả sau khi chọn
   // Unit khác, để chọn lại được.
   const units = useApi<UnitDto[]>('/api/units').state;
@@ -186,15 +189,30 @@ function EmployeeDialog({ target, onClose, onSaved }: EmployeeDialogProps) {
               />
             </FormField>
             <FormField label="Full name" required error={fieldErrors.fullName}>
-              <Input value={form.fullName} onChange={(e) => set('fullName', e.target.value)} />
+              <Input
+                value={form.fullName}
+                onChange={(e) => set('fullName', e.target.value)}
+                placeholder="Enter full name"
+                autoComplete="name"
+              />
             </FormField>
             <FormField label="Email" required error={fieldErrors.email}>
-              <Input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} />
+              <Input
+                type="email"
+                value={form.email}
+                onChange={(e) => set('email', e.target.value)}
+                placeholder="name@tenomad.vn"
+                autoComplete="email"
+              />
             </FormField>
             <FormField label="Unit" hint="Leave blank for anyone not in a Unit (not allowed for Head).">
-              <Select value={form.unitId === '' ? NO_UNIT : form.unitId} onValueChange={(v) => set('unitId', v === NO_UNIT ? '' : v)}>
-                <SelectTrigger className="w-full" aria-label="Unit">
-                  <SelectValue />
+              <Select
+                value={form.unitId === '' ? NO_UNIT : form.unitId}
+                onValueChange={(v) => set('unitId', v === NO_UNIT ? '' : v)}
+                {...{ id: unitFieldId }}
+              >
+                <SelectTrigger id={unitFieldId} className="w-full">
+                  <SelectValue placeholder="Select a unit" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NO_UNIT}>No Unit</SelectItem>
@@ -207,9 +225,9 @@ function EmployeeDialog({ target, onClose, onSaved }: EmployeeDialogProps) {
               </Select>
             </FormField>
             <FormField label="Role" required>
-              <Select value={form.role} onValueChange={(v) => set('role', v as Role)}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
+              <Select value={form.role} onValueChange={(v) => set('role', v as Role)} {...{ id: roleFieldId }}>
+                <SelectTrigger id={roleFieldId} className="w-full">
+                  <SelectValue placeholder="Select a role" />
                 </SelectTrigger>
                 <SelectContent>
                   {ROLES.map((r) => (
@@ -221,10 +239,21 @@ function EmployeeDialog({ target, onClose, onSaved }: EmployeeDialogProps) {
               </Select>
             </FormField>
             <FormField label="Start date" required error={fieldErrors.startDate}>
-              <Input type="date" value={form.startDate} onChange={(e) => set('startDate', e.target.value)} className="tabular-nums" />
+              <DatePicker
+                value={form.startDate}
+                onChange={(v) => set('startDate', v)}
+                placeholder="Select start date"
+                captionLayout="dropdown"
+              />
             </FormField>
             <FormField label="End date">
-              <Input type="date" value={form.endDate} onChange={(e) => set('endDate', e.target.value)} className="tabular-nums" />
+              <DatePicker
+                value={form.endDate}
+                onChange={(v) => set('endDate', v)}
+                placeholder="Select end date (optional)"
+                captionLayout="dropdown"
+                clearable
+              />
             </FormField>
           </div>
           <div className="grid gap-2.5 sm:grid-cols-3">

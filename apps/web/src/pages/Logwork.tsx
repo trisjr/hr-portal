@@ -419,7 +419,7 @@ function PersonSwitcher({ month, people, value }: { month: string; people: Logwo
         onValueChange={(p) => void navigate(`/logwork/${month}${personQuery(p === me.employee?.personnelId ? null : p)}`)}
       >
         <SelectTrigger id={id} className="w-full sm:w-80">
-          <SelectValue />
+          <SelectValue placeholder="Select a person" />
         </SelectTrigger>
         <SelectContent>
           {people.map((p) => (

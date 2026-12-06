@@ -87,6 +87,7 @@ function NameDialog({ target, onClose, onSaved }: { target: NameTarget | null; o
             <Input
               value={name}
               maxLength={MAX_NAME}
+              placeholder="E.g. HR Portal, Internal"
               onChange={(e) => {
                 setName(e.target.value);
                 setFieldError(null);

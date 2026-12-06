@@ -3,7 +3,10 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 const adminMe: MeDto = { upn: 'a@x.vn', isOwner: false, employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null } };
 const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, employee: null };
@@ -81,13 +84,16 @@ test('thêm nhân viên: thiếu trường bắt buộc thì báo cạnh ô, kh�
 });
 
 async function fillAdd() {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-06T05:00:00.000Z'));
   fireEvent.click(await screen.findByRole('button', { name: 'Add employee' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add employee' });
   const fill = (label: string, value: string) => fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
   fill('Employee ID', 'P9');
   fill('Full name', 'Người Mới');
   fill('Email', 'moi@x.vn');
-  fill('Start date', '2026-12-01');
+  fireEvent.click(within(dialog).getByLabelText('Start date'));
+  fireEvent.click(await screen.findByRole('button', { name: /December 1st, 2026/ }));
   fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Logwork required' }));
   return dialog;
 }
@@ -138,7 +144,10 @@ test('sửa nhân viên: dialog điền sẵn, mã nhân viên khóa', async () 
   expect(within(dialog).getByLabelText('Full name')).toHaveValue('Người P2');
   expect(within(dialog).getByLabelText('Unit')).toHaveTextContent('No Unit');
   expect(within(dialog).queryByLabelText(/ClickUp/)).not.toBeInTheDocument();
-  expect(within(dialog).getByLabelText('End date')).toHaveValue('2026-12-31');
+  expect(within(dialog).getByLabelText('Full name')).toHaveAttribute('placeholder', 'Enter full name');
+  expect(within(dialog).getByLabelText('Email')).toHaveAttribute('placeholder', 'name@tenomad.vn');
+  expect(within(dialog).getByLabelText('Role')).toHaveTextContent('Head of Unit');
+  expect(within(dialog).getByLabelText('End date')).toHaveTextContent('31/12/2026');
   expect(within(dialog).getByRole('checkbox', { name: 'Logwork required' })).not.toBeChecked();
   expect(within(dialog).getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
 });

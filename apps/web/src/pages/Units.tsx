@@ -83,6 +83,7 @@ function AddUnitForm({ onSaved }: { onSaved: () => void }) {
       <FormField label="Unit name">
         <Input
           value={name}
+          placeholder="E.g. Ocean, Pixel"
           onChange={(e) => {
             setName(e.target.value);
             setServerError(null);
@@ -146,6 +147,7 @@ function RenameDialog({ target, onClose, onSaved }: { target: UnitDto | null; on
           <FormField label="Name">
             <Input
               value={name}
+              placeholder="Enter unit name"
               onChange={(e) => {
                 setName(e.target.value);
                 setServerError(null);
