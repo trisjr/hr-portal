@@ -1,4 +1,4 @@
-import type { ActionResultDto, LogworkDayDto, LogworkMonthDto, LogworkPersonDto } from '@hr-portal/contract';
+import type { ActionResultDto, ClickUpSyncWeekDto, LogworkDayDto, LogworkMonthDto, LogworkPersonDto } from '@hr-portal/contract';
 import { AlertCircleIcon, ChevronLeftIcon, ChevronRightIcon, ClipboardListIcon, InfoIcon, PlusIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { Switch } from '@/components/ui/switch';
 import { EntryRow, entryKey, LineForm } from '@/components/view-cards/LogworkEditor';
 import type { Act } from '@/components/view-cards/shared';
 import { formatDate, formatDateTime, formatLongDate, todayVn } from '@/lib/format';
@@ -391,6 +392,107 @@ function MonthToolbar({ month, person }: { month: string; person: string | null 
 
 const ABOUT = 'Your working days and the work you logged on each.';
 
+/** Kết quả lần Sync ClickUp gần nhất của tuần, một câu. */
+function lastSyncText(s: ClickUpSyncWeekDto): string {
+  const last = s.lastSync;
+  if (last === null) return `Not synced yet this week (${s.week}).`;
+  const at = formatDateTime(last.at);
+  switch (last.outcome) {
+    case 'synced':
+      return `Synced ${s.week} on ${at}.`;
+    case 'failed':
+      return `Sync failed on ${at}.`;
+    case 'noFolder':
+      return `Not synced on ${at}: your Unit has no ClickUp Folder.`;
+  }
+}
+
+/**
+ * Sync ClickUp của người xem (ADR 0005): công tắc bật, tắt (khóa kèm lý do khi không có Unit hay Folder), kết quả lần
+ * sync gần nhất của tuần hiện tại và link các task. Bật thì server sync luôn tuần hiện tại rồi trả kết quả; sync lỗi
+ * công tắc vẫn bật. Tải lỗi thì ẩn: đây là tính năng phụ, không chặn trang Logwork.
+ */
+function ClickUpSyncPanel() {
+  const { state } = useApi<ClickUpSyncWeekDto>('/api/clickup-sync');
+  const [saved, setSaved] = useState<ClickUpSyncWeekDto | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const headingId = useId();
+  const reasonId = useId();
+  const data = saved ?? (state.status === 'ready' ? state.data : null);
+  if (data === null) return null;
+
+  const toggle = (enabled: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    api.put<ClickUpSyncWeekDto>('/api/clickup-sync', { enabled }).then(
+      (next) => {
+        setBusy(false);
+        setSaved(next);
+      },
+      (e: unknown) => {
+        setBusy(false);
+        setError(e instanceof Error ? e.message : String(e));
+      },
+    );
+  };
+  const blocked = data.blockedReason !== null;
+
+  return (
+    <section aria-labelledby={headingId} className="mb-6 rounded-md border bg-card">
+      <div className="flex items-start justify-between gap-4 px-3.5 py-3">
+        <div className="min-w-0">
+          <h2 id={headingId} className="label-caps text-label">
+            Sync to ClickUp
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Copies your logwork to your Unit&apos;s ClickUp Folder, one task per category each week.
+          </p>
+          {blocked && (
+            <p id={reasonId} className="mt-1 text-sm text-warning">
+              {data.blockedReason}
+            </p>
+          )}
+        </div>
+        <Switch
+          className="mt-0.5"
+          checked={data.enabled}
+          disabled={blocked}
+          aria-label="Sync to ClickUp"
+          aria-describedby={blocked ? reasonId : undefined}
+          onCheckedChange={toggle}
+        />
+      </div>
+      {(data.enabled || data.lastSync !== null) && (
+        <div className="flex flex-col gap-1.5 border-t px-3.5 py-2.5 text-sm">
+          <p className={data.lastSync?.outcome === 'failed' ? 'text-destructive' : 'text-subtle-foreground'}>{lastSyncText(data)}</p>
+          {data.lastSync?.error != null && <p className="text-destructive">{data.lastSync.error}</p>}
+          {data.tasks.length > 0 && (
+            <ul aria-label="ClickUp tasks this week" className="flex flex-wrap gap-x-4 gap-y-1">
+              {data.tasks.map((t) => (
+                <li key={t.category}>
+                  <a href={t.url} target="_blank" rel="noreferrer" className="text-info underline-offset-4 hover:underline">
+                    {t.category}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {error !== null && (
+        <Alert variant="destructive" role="alert" className="mx-3.5 mb-3 w-auto">
+          <AlertCircleIcon aria-hidden="true" />
+          <AlertDescription>
+            <p>{error}</p>
+          </AlertDescription>
+        </Alert>
+      )}
+    </section>
+  );
+}
+
 /** Hạn sửa của tháng; tháng không có ngày nào (kể cả người không phải logwork) thì giữ câu giới thiệu. */
 function description(data: LogworkMonthDto, own: boolean): string {
   if (!own) return `${data.person.fullName}'s logwork. You can view it but not change it.`;
@@ -454,6 +556,7 @@ function LogworkLoader({ month, person, people }: { month: string; person: strin
     <section>
       <PageHeader title="Logwork" description={state.status === 'ready' ? description(state.data, own) : ABOUT} />
       {options !== null && <PersonSwitcher month={month} people={options} value={person ?? myId} />}
+      {me.clickUpArchive === true && own && state.data.required && <ClickUpSyncPanel />}
       <MonthToolbar month={month} person={person} />
       {state.status === 'loading' && <LoadingState variant="logwork" />}
       {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
