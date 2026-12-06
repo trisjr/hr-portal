@@ -12,7 +12,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit --pretty false",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "icons": "node scripts/generate-icons.js"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
