@@ -29,7 +29,7 @@ export interface MeDto {
   /**
    * Tính năng bản lưu ClickUp đang bật (server có `CLICKUP_ARCHIVE_TOKEN`, ADR 0005). API luôn gửi; thiếu thì coi như tắt.
    */
-  clickUpArchive?: boolean;
+  clickUpArchiveEnabled?: boolean;
   /** `unit` là tên Unit. */
   employee: { personnelId: string; fullName: string; role: Role; unit: string | null } | null;
 }
@@ -122,7 +122,7 @@ export type ClickUpSyncOutcomeDto = 'synced' | 'failed' | 'noFolder';
 /**
  * Sync ClickUp của người xem cho một tuần ISO (`GET /api/clickup-sync` cho tuần hiện tại, `GET /api/clickup-sync/:week`).
  * Bật, tắt qua `PUT /api/clickup-sync` với `{ enabled }`; trả bản này cho tuần hiện tại. Sync tay một tuần qua
- * `POST /api/clickup-sync/:week`, trả bản này cho tuần đó. Chỉ có khi `MeDto.clickUpArchive`.
+ * `POST /api/clickup-sync/:week`, trả bản này cho tuần đó. Chỉ có khi `MeDto.clickUpArchiveEnabled`.
  */
 export interface ClickUpSyncWeekDto {
   /** `YYYY-Www`, ví dụ `2026-W50`. */

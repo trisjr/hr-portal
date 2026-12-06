@@ -111,7 +111,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     const me: MeDto = {
       upn,
       isOwner,
-      clickUpArchive: deps.clickUp !== null,
+      clickUpArchiveEnabled: deps.clickUp !== null,
       employee: employee && {
         personnelId: employee.personnelId,
         fullName: employee.fullName,

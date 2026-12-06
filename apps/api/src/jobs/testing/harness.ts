@@ -32,7 +32,7 @@ export interface HarnessOptions {
   /** Mặc định `HARNESS_OWNER_EMAIL`. */
   ownerEmail?: string;
   /** `false`: như chưa đặt `CLICKUP_ARCHIVE_TOKEN` (site không có ClickUp). Mặc định bật, dùng `clickUp` giả. */
-  clickUpArchive?: boolean;
+  clickUpArchiveEnabled?: boolean;
 }
 
 export const HARNESS_OWNER_EMAIL = 'owner@tenomad.com';
@@ -103,7 +103,7 @@ export function createHarness(options: HarnessOptions) {
     botState: dataRepos.botState,
     config,
     refreshCache: () => cache.refresh(),
-    clickUp: options.clickUpArchive === false ? null : clickUp,
+    clickUp: options.clickUpArchiveEnabled === false ? null : clickUp,
     units: repos.units,
     clickUpArchives: repos.clickUpArchives,
   };
@@ -148,7 +148,7 @@ export function createHarness(options: HarnessOptions) {
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
     refreshCache: () => cache.refresh(),
-    clickUp: options.clickUpArchive === false ? null : clickUp,
+    clickUp: options.clickUpArchiveEnabled === false ? null : clickUp,
     clickUpArchives: repos.clickUpArchives,
   };
   return harness;

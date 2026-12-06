@@ -60,17 +60,17 @@ const isFolderError = (message: string) => /^(The ClickUp|ClickUp|Could not chec
 
 /**
  * Dialog thêm Unit hoặc đổi tên một Unit. Lỗi 400 của server (tên rỗng hoặc trùng) hiện dưới ô tên và ô nhận focus;
- * đã gõ tên thì bấm ra ngoài hay Esc không đóng (DESIGN.md "Dialog"). Server bật bản lưu ClickUp (`clickUpArchive`)
+ * đã gõ tên thì bấm ra ngoài hay Esc không đóng (DESIGN.md "Dialog"). Server bật bản lưu ClickUp (`clickUpArchiveEnabled`)
  * thì có thêm ô Folder ClickUp, để trống là Unit không có Folder; lỗi Folder hiện dưới ô đó.
  */
 function UnitDialog({
   target,
-  clickUpArchive,
+  clickUpArchiveEnabled,
   onClose,
   onSaved,
 }: {
   target: UnitTarget | null;
-  clickUpArchive: boolean;
+  clickUpArchiveEnabled: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -100,7 +100,7 @@ function UnitDialog({
     setServerError(null);
     setBusy(true);
     // Server chưa bật bản lưu ClickUp thì không gửi Folder.
-    const body = clickUpArchive ? { name, clickUpFolderId: folder } : { name };
+    const body = clickUpArchiveEnabled ? { name, clickUpFolderId: folder } : { name };
     const request =
       renaming === null
         ? api.post<UnitDto>(API, body)
@@ -109,14 +109,14 @@ function UnitDialog({
       .then(
         (saved) => {
           toast.success(
-            renaming === null ? `Added ${saved.name}.` : clickUpArchive ? `Saved ${saved.name}.` : `Renamed to ${saved.name}.`,
+            renaming === null ? `Added ${saved.name}.` : clickUpArchiveEnabled ? `Saved ${saved.name}.` : `Renamed to ${saved.name}.`,
           );
           onSaved();
           onClose();
         },
         (err: unknown) => {
           const message = messageOf(err);
-          const onFolder = clickUpArchive && isFolderError(message);
+          const onFolder = clickUpArchiveEnabled && isFolderError(message);
           setServerError({ folder: onFolder, message });
           (onFolder ? folderRef : inputRef).current?.focus();
         },
@@ -155,7 +155,7 @@ function UnitDialog({
               }}
             />
           </FormField>
-          {clickUpArchive && (
+          {clickUpArchiveEnabled && (
             <FormField
               label="ClickUp Folder id"
               hint="Where this Unit's logwork archive goes. The last number in the Folder URL (…/v/o/f/<id>). Leave empty for none."
@@ -406,9 +406,9 @@ function UnitActions({
 
 function UnitsContent() {
   const me = useMe();
-  const clickUpArchive = me.clickUpArchive === true;
+  const clickUpArchiveEnabled = me.clickUpArchiveEnabled === true;
   // `/api/admin/*` chỉ cho Admin (owner không có hồ sơ thì không), nên chỉ Admin thấy nút sync ClickUp.
-  const canSync = clickUpArchive && me.employee?.role === 'Admin';
+  const canSync = clickUpArchiveEnabled && me.employee?.role === 'Admin';
   const [syncing, setSyncing] = useState<UnitDto | null>(null);
   const { state, retry, refresh } = useApi<UnitDto[]>(API);
   const [dialog, setDialog] = useState<UnitTarget | null>(null);
@@ -457,7 +457,7 @@ function UnitsContent() {
         ) : (
           <DataTable
             caption="Unit list"
-            columns={clickUpArchive ? ['Name', 'Head', 'Active members', 'ClickUp Folder', 'Status', ''] : ['Name', 'Head', 'Active members', 'Status', '']}
+            columns={clickUpArchiveEnabled ? ['Name', 'Head', 'Active members', 'ClickUp Folder', 'Status', ''] : ['Name', 'Head', 'Active members', 'Status', '']}
             rowHeader
             stack
             rows={state.data.map((u) => [
@@ -465,7 +465,7 @@ function UnitsContent() {
               <span className="font-sans text-sm font-medium tracking-normal whitespace-normal normal-case">{u.name}</span>,
               <HeadCell unit={u} />,
               String(u.activeMembers),
-              ...(clickUpArchive
+              ...(clickUpArchiveEnabled
                 ? [u.clickUpFolderId ?? <span className="text-muted-foreground">Not set</span>]
                 : []),
               <UnitStatus unit={u} busy={busy} onToggle={() => toggle(u)} />,
@@ -479,7 +479,7 @@ function UnitsContent() {
             ])}
           />
         ))}
-      <UnitDialog target={dialog} clickUpArchive={clickUpArchive} onClose={() => setDialog(null)} onSaved={refresh} />
+      <UnitDialog target={dialog} clickUpArchiveEnabled={clickUpArchiveEnabled} onClose={() => setDialog(null)} onSaved={refresh} />
       <SyncDialog unit={syncing} onClose={() => setSyncing(null)} />
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>

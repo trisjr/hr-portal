@@ -11,8 +11,8 @@ const MEMBER = 'tnm001@tenomad.test';
 const FOLDER = '901813005462';
 
 /** Thứ 4 của tuần 2026-W50 (07/12 – 13/12), Sprint 24 đang chạy. */
-async function setup(options: { now?: Date; clickUpArchive?: boolean } = {}) {
-  const h = createHarness({ now: options.now ?? vn('2026-12-09', '10:00'), clickUpArchive: options.clickUpArchive });
+async function setup(options: { now?: Date; clickUpArchiveEnabled?: boolean } = {}) {
+  const h = createHarness({ now: options.now ?? vn('2026-12-09', '10:00'), clickUpArchiveEnabled: options.clickUpArchiveEnabled });
   h.clickUp.addFolder(FOLDER, [
     { id: 'L23', name: 'Sprint 23 (16/11 - 29/11)', status: 'closed' },
     { id: 'L24', name: 'Sprint 24 (30/11 - 13/12)', status: 'active' },
@@ -108,7 +108,7 @@ describe('bật Sync ClickUp', () => {
 
 describe('công tắc', () => {
   test('không có CLICKUP_ARCHIVE_TOKEN: không có route', async () => {
-    const s = await setup({ clickUpArchive: false });
+    const s = await setup({ clickUpArchiveEnabled: false });
     expect((await s.get()).status).toBe(404);
     expect((await s.put({ enabled: true })).status).toBe(404);
   });

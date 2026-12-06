@@ -10,8 +10,8 @@ const API = '/api/units';
 const adminMe: MeDto = { upn: 'a@x.vn', isOwner: false, employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null } };
 const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, employee: null };
 /** Server có `CLICKUP_ARCHIVE_TOKEN`: Unit có ô Folder ClickUp. */
-const clickUpAdminMe: MeDto = { ...adminMe, clickUpArchive: true };
-const clickUpOwnerMe: MeDto = { ...ownerMe, clickUpArchive: true };
+const clickUpAdminMe: MeDto = { ...adminMe, clickUpArchiveEnabled: true };
+const clickUpOwnerMe: MeDto = { ...ownerMe, clickUpArchiveEnabled: true };
 
 const unit = (
   id: string,

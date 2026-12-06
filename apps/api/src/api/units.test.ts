@@ -12,7 +12,7 @@ import { createApi } from './app.js';
 const ADMIN = 'tnm020@tenomad.test';
 const FOLDER = '901813005462';
 
-async function setup(options: { clickUpArchive?: boolean } = {}) {
+async function setup(options: { clickUpArchiveEnabled?: boolean } = {}) {
   const h = createHarness({ now: vn('2026-12-07', '09:00'), ownerEmail: OWNER_EMAIL, ...options });
   await h.cache.refresh();
   const app = createApi(h.siteDeps);
@@ -431,7 +431,7 @@ describe('sau khi đổi tên', () => {
 
 describe('Folder ClickUp của Unit', () => {
   /** Harness có ClickUp giả với Folder `FOLDER` và `901800000000`. */
-  async function withFolders(options: { clickUpArchive?: boolean } = {}) {
+  async function withFolders(options: { clickUpArchiveEnabled?: boolean } = {}) {
     const s = await setup(options);
     s.h.clickUp.addFolder(FOLDER, [{ id: '901', name: 'Sprint 24 (30/11 - 13/12)', status: 'active' }]);
     s.h.clickUp.addFolder('901800000000', []);
@@ -535,15 +535,15 @@ describe('Folder ClickUp của Unit', () => {
 
   describe('chưa đặt CLICKUP_ARCHIVE_TOKEN', () => {
     test('/api/me báo tính năng tắt; có token thì bật', async () => {
-      for (const [clickUpArchive, expected] of [[false, false], [true, true]] as const) {
-        const s = await setup({ clickUpArchive });
+      for (const [clickUpArchiveEnabled, expected] of [[false, false], [true, true]] as const) {
+        const s = await setup({ clickUpArchiveEnabled });
         const me = await s.app.request('/api/me', { headers: { Cookie: await s.cookie(ADMIN) } });
-        expect(((await me.json()) as MeDto).clickUpArchive).toBe(expected);
+        expect(((await me.json()) as MeDto).clickUpArchiveEnabled).toBe(expected);
       }
     });
 
     test('đặt Folder: 400, không lưu; Folder rỗng thì bỏ qua, vẫn thêm và đổi tên được', async () => {
-      const s = await withFolders({ clickUpArchive: false });
+      const s = await withFolders({ clickUpArchiveEnabled: false });
       const ocean = await s.unitId('Ocean');
       const res = await s.rename(ocean, { name: 'Ocean', clickUpFolderId: FOLDER });
       expect(res.status).toBe(400);

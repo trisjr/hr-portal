@@ -280,7 +280,7 @@ describe('Sync ClickUp', () => {
   });
 
   const SYNC = 'GET /api/clickup-sync/2026-W50';
-  const clickUpMe: MeDto = { ...memberMe, clickUpArchive: true };
+  const clickUpMe: MeDto = { ...memberMe, clickUpArchiveEnabled: true };
   const week = (over: Partial<ClickUpSyncWeekDto> = {}): ClickUpSyncWeekDto => ({
     week: '2026-W50',
     enabled: false,

@@ -11,8 +11,8 @@ const ADMIN = 'tnm020@tenomad.test';
 const FOLDER = '901813005462';
 
 /** Thứ 4 của tuần 2026-W50 (07/12 – 13/12), Sprint 24 đang chạy; Sprint 23 phủ tuần 2026-W48. */
-async function setup(options: { clickUpArchive?: boolean } = {}) {
-  const h = createHarness({ now: vn('2026-12-09', '10:00'), ownerEmail: OWNER_EMAIL, clickUpArchive: options.clickUpArchive });
+async function setup(options: { clickUpArchiveEnabled?: boolean } = {}) {
+  const h = createHarness({ now: vn('2026-12-09', '10:00'), ownerEmail: OWNER_EMAIL, clickUpArchiveEnabled: options.clickUpArchiveEnabled });
   h.clickUp.addFolder(FOLDER, [
     { id: 'L23', name: 'Sprint 23 (16/11 - 29/11)', status: 'closed' },
     { id: 'L24', name: 'Sprint 24 (30/11 - 13/12)', status: 'active' },
@@ -138,7 +138,7 @@ describe('quyền và dữ liệu vào', () => {
   );
 
   test('không có CLICKUP_ARCHIVE_TOKEN: không có route', async () => {
-    const s = await setup({ clickUpArchive: false });
+    const s = await setup({ clickUpArchiveEnabled: false });
     expect((await s.sync({ unitId: s.ocean.id, week: '2026-W50' })).status).toBe(404);
   });
 

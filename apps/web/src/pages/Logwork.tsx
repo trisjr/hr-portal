@@ -627,7 +627,7 @@ function LogworkLoader({ month, person, people }: { month: string; person: strin
     <section>
       <PageHeader title="Logwork" description={state.status === 'ready' ? description(state.data, own) : ABOUT} />
       {options !== null && <PersonSwitcher month={month} people={options} value={person ?? myId} />}
-      {me.clickUpArchive === true && own && state.data.required && <ClickUpSyncPanel month={month} />}
+      {me.clickUpArchiveEnabled === true && own && state.data.required && <ClickUpSyncPanel month={month} />}
       <MonthToolbar month={month} person={person} />
       {state.status === 'loading' && <LoadingState variant="logwork" />}
       {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}

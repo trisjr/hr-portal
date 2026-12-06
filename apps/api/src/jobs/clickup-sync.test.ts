@@ -92,7 +92,7 @@ describe('Sync ClickUp trong job cuối ngày', () => {
   });
 
   test('chưa có CLICKUP_ARCHIVE_TOKEN: slot không sync, kể cả người đã bật', async () => {
-    const h = createHarness({ now: vn('2026-12-09', '23:50'), goLiveDate: parseLocalDate('2026-12-09'), clickUpArchive: false });
+    const h = createHarness({ now: vn('2026-12-09', '23:50'), goLiveDate: parseLocalDate('2026-12-09'), clickUpArchiveEnabled: false });
     h.clickUp.addFolder('F-Ocean', SPRINT_LISTS);
     const ocean = (await h.repos.units.list()).find((u) => u.name === 'Ocean')!;
     await h.repos.units.setClickUpFolder(ocean.id, 'F-Ocean');
