@@ -76,8 +76,8 @@ export function createClickUpClient(o: {
         });
       } catch (err) {
         const name = err instanceof Error ? err.name : '';
-        if (name === 'TimeoutError') return failure('failed', `ClickUp không trả lời sau ${timeoutMs} ms`);
-        return failure('failed', `Lỗi gọi ClickUp: ${err instanceof Error ? err.message : String(err)}`);
+        if (name === 'TimeoutError') return failure('failed', `ClickUp did not respond after ${timeoutMs} ms`);
+        return failure('failed', `ClickUp request failed: ${err instanceof Error ? err.message : String(err)}`);
       }
       if (res.ok) return { ok: true, value: (await res.json()) as T };
       const text = (await res.text().catch(() => '')).slice(0, ERROR_BODY_CHARS);
