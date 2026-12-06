@@ -392,10 +392,32 @@ function MonthToolbar({ month, person }: { month: string; person: string | null 
 
 const ABOUT = 'Your working days and the work you logged on each.';
 
+/** Tuần ISO `YYYY-Www` có Thứ 2 `monday`: năm và số tuần lấy theo Thứ 5 của tuần. */
+function isoWeekOf(monday: string): string {
+  const thursday = new Date(Date.parse(`${monday}T00:00:00Z`) + 3 * 86_400_000);
+  const year = thursday.getUTCFullYear();
+  const week = Math.floor((thursday.getTime() - Date.UTC(year, 0, 1)) / (7 * 86_400_000)) + 1;
+  return `${year}-W${String(week).padStart(2, '0')}`;
+}
+
+/**
+ * Các tuần ISO của bảng tháng (Thứ 2 có thể thuộc tháng trước), bỏ tuần chưa tới; tháng chưa có tuần nào đã bắt đầu thì
+ * giữ tuần đầu.
+ */
+function syncWeeksOf(month: string): string[] {
+  const today = todayVn();
+  const mondays = weeksOf(month).map((week) => {
+    const i = week.findIndex((d) => d !== null);
+    return new Date(Date.parse(`${week[i]!}T00:00:00Z`) - i * 86_400_000).toISOString().slice(0, 10);
+  });
+  const started = mondays.filter((m) => m <= today);
+  return (started.length > 0 ? started : mondays.slice(0, 1)).map(isoWeekOf);
+}
+
 /** Kết quả lần Sync ClickUp gần nhất của tuần, một câu. */
 function lastSyncText(s: ClickUpSyncWeekDto): string {
   const last = s.lastSync;
-  if (last === null) return `Not synced yet this week (${s.week}).`;
+  if (last === null) return 'Never synced.';
   const at = formatDateTime(last.at);
   switch (last.outcome) {
     case 'synced':
@@ -408,34 +430,51 @@ function lastSyncText(s: ClickUpSyncWeekDto): string {
 }
 
 /**
- * Sync ClickUp của người xem (ADR 0005): công tắc bật, tắt (khóa kèm lý do khi không có Unit hay Folder), kết quả lần
- * sync gần nhất của tuần hiện tại và link các task. Bật thì server sync luôn tuần hiện tại rồi trả kết quả; sync lỗi
- * công tắc vẫn bật. Tải lỗi thì ẩn: đây là tính năng phụ, không chặn trang Logwork.
+ * Sync ClickUp của người xem (ADR 0005): công tắc bật, tắt (khóa kèm lý do khi không có Unit hay Folder), chọn tuần
+ * trong tháng (mặc định tuần mới nhất đã bắt đầu), kết quả lần sync gần nhất của tuần đó, link các task và nút sync tay
+ * tuần đó. Bật thì server sync luôn tuần hiện tại; sync lỗi công tắc vẫn bật. Tải lỗi thì ẩn: đây là tính năng phụ,
+ * không chặn trang Logwork.
  */
-function ClickUpSyncPanel() {
-  const { state } = useApi<ClickUpSyncWeekDto>('/api/clickup-sync');
+function ClickUpSyncPanel({ month }: { month: string }) {
+  const weeks = syncWeeksOf(month);
+  const [week, setWeek] = useState(weeks.at(-1)!);
+  const { state } = useApi<ClickUpSyncWeekDto>(`/api/clickup-sync/${week}`);
+  // Kết quả lượt ghi gần nhất của tuần đang xem; đổi tuần thì bỏ.
   const [saved, setSaved] = useState<ClickUpSyncWeekDto | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const headingId = useId();
   const reasonId = useId();
+  const weeksId = useId();
+  // Đổi tuần mà bản mới chưa về: công tắc vẫn theo bản cũ (cờ bật là của người, không theo tuần).
   const data = saved ?? (state.status === 'ready' ? state.data : null);
   if (data === null) return null;
+  const viewed = data.week === week ? data : null;
 
-  const toggle = (enabled: boolean) => {
+  /** Bật, tắt trả bản của tuần hiện tại: đang xem tuần khác thì tải lại tuần đang xem. */
+  const write = (request: Promise<ClickUpSyncWeekDto>) => {
     if (busy) return;
     setBusy(true);
     setError(null);
-    api.put<ClickUpSyncWeekDto>('/api/clickup-sync', { enabled }).then(
-      (next) => {
-        setBusy(false);
-        setSaved(next);
-      },
-      (e: unknown) => {
-        setBusy(false);
-        setError(e instanceof Error ? e.message : String(e));
-      },
-    );
+    request
+      .then((next) => (next.week === week ? next : api.get<ClickUpSyncWeekDto>(`/api/clickup-sync/${week}`)))
+      .then(
+        (next) => {
+          setBusy(false);
+          setSaved(next);
+        },
+        (e: unknown) => {
+          setBusy(false);
+          setError(e instanceof Error ? e.message : String(e));
+        },
+      );
+  };
+  const toggle = (enabled: boolean) => write(api.put<ClickUpSyncWeekDto>('/api/clickup-sync', { enabled }));
+  const sync = () => write(api.post<ClickUpSyncWeekDto>(`/api/clickup-sync/${week}`, {}));
+  const selectWeek = (w: string) => {
+    setSaved(null);
+    setError(null);
+    setWeek(w);
   };
   const blocked = data.blockedReason !== null;
   // Bị chặn (không có Unit hay Folder) chỉ cấm bật; người đang bật vẫn tắt được.
@@ -466,13 +505,43 @@ function ClickUpSyncPanel() {
           onCheckedChange={toggle}
         />
       </div>
-      {(data.enabled || data.lastSync !== null) && (
+      <div className="flex flex-wrap items-center gap-2 border-t px-3.5 py-2.5">
+        <span id={weeksId} className="text-sm font-medium">
+          Week
+        </span>
+        <div role="group" aria-labelledby={weeksId} className="flex flex-wrap gap-1">
+          {weeks.map((w) => (
+            <Button
+              key={w}
+              size="sm"
+              variant={w === week ? 'secondary' : 'ghost'}
+              aria-pressed={w === week}
+              disabled={busy}
+              className="font-mono tabular-nums"
+              onClick={() => selectWeek(w)}
+            >
+              {w.slice(5)}
+            </Button>
+          ))}
+        </div>
+      </div>
+      {viewed === null && <p className="border-t px-3.5 py-2.5 text-sm text-subtle-foreground">Loading…</p>}
+      {viewed !== null && (viewed.enabled || viewed.lastSync !== null) && (
         <div className="flex flex-col gap-1.5 border-t px-3.5 py-2.5 text-sm">
-          <p className={data.lastSync?.outcome === 'failed' ? 'text-destructive' : 'text-subtle-foreground'}>{lastSyncText(data)}</p>
-          {data.lastSync?.error != null && <p className="text-destructive">{data.lastSync.error}</p>}
-          {data.tasks.length > 0 && (
-            <ul aria-label="ClickUp tasks this week" className="flex flex-wrap gap-x-4 gap-y-1">
-              {data.tasks.map((t) => (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className={viewed.lastSync?.outcome === 'failed' ? 'text-destructive' : 'text-subtle-foreground'}>
+              {lastSyncText(viewed)}
+            </p>
+            {viewed.canSync && (
+              <Button size="sm" variant="outline" disabled={busy} onClick={sync}>
+                {busy ? 'Syncing…' : 'Sync to ClickUp'}
+              </Button>
+            )}
+          </div>
+          {viewed.lastSync?.error != null && <p className="text-destructive">{viewed.lastSync.error}</p>}
+          {viewed.tasks.length > 0 && (
+            <ul aria-label={`ClickUp tasks of ${viewed.week}`} className="flex flex-wrap gap-x-4 gap-y-1">
+              {viewed.tasks.map((t) => (
                 <li key={t.category}>
                   <a href={t.url} target="_blank" rel="noreferrer" className="text-info underline-offset-4 hover:underline">
                     {t.category}
@@ -558,7 +627,7 @@ function LogworkLoader({ month, person, people }: { month: string; person: strin
     <section>
       <PageHeader title="Logwork" description={state.status === 'ready' ? description(state.data, own) : ABOUT} />
       {options !== null && <PersonSwitcher month={month} people={options} value={person ?? myId} />}
-      {me.clickUpArchive === true && own && state.data.required && <ClickUpSyncPanel />}
+      {me.clickUpArchive === true && own && state.data.required && <ClickUpSyncPanel month={month} />}
       <MonthToolbar month={month} person={person} />
       {state.status === 'loading' && <LoadingState variant="logwork" />}
       {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
