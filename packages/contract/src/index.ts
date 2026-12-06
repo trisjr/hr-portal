@@ -381,6 +381,11 @@ export interface EmployeeImportResultDto {
 }
 
 /** Lỗi 400 của trang Nhân viên: `errors` là từng lỗi, với file import có dạng `"<số dòng>: <cột> <lý do>"`. */
+/** Lỗi 400 của `/api/units`: `field` là ô bị lỗi khi lỗi thuộc Folder ClickUp; không có thì lỗi thuộc tên Unit. */
+export interface UnitErrorDto extends ApiError {
+  field?: 'clickUpFolderId';
+}
+
 export interface EmployeeErrorDto extends ApiError {
   errors: string[];
 }

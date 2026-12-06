@@ -3,7 +3,7 @@ import { AlertCircleIcon, Building2Icon, LockIcon, PencilIcon, PlusIcon, Refresh
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
-import { api } from '@/api';
+import { api, ApiHttpError } from '@/api';
 import { FormField } from '@/components/FormField';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -54,9 +54,6 @@ function HeadCell({ unit }: { unit: UnitDto }) {
 }
 
 type UnitTarget = { kind: 'add' } | { kind: 'rename'; unit: UnitDto };
-
-/** Lỗi 400 về Folder ClickUp (ADR 0005); các lỗi khác (tên rỗng, trùng) thuộc ô tên. */
-const isFolderError = (message: string) => /^(The ClickUp|ClickUp|Could not check ClickUp) /.test(message);
 
 /**
  * Dialog thêm Unit hoặc đổi tên một Unit. Lỗi 400 của server (tên rỗng hoặc trùng) hiện dưới ô tên và ô nhận focus;
@@ -116,7 +113,8 @@ function UnitDialog({
         },
         (err: unknown) => {
           const message = messageOf(err);
-          const onFolder = clickUpArchiveEnabled && isFolderError(message);
+          // Lỗi 400 về Folder ClickUp (ADR 0005) có `field`; các lỗi khác (tên rỗng, trùng) thuộc ô tên.
+          const onFolder = clickUpArchiveEnabled && err instanceof ApiHttpError && err.field === 'clickUpFolderId';
           setServerError({ folder: onFolder, message });
           (onFolder ? folderRef : inputRef).current?.focus();
         },

@@ -17,10 +17,17 @@ const duplicate = (name: string) => `Unit "${name}" already exists.`;
 const hasActiveEmployees = (name: string) => `Unit "${name}" still has active employees. Move or deactivate them first.`;
 const usedUnit = (name: string) => `Unit "${name}" has been used and cannot be deleted. Deactivate it instead.`;
 
-export type UnitWrite = { kind: 'ok'; value: UnitDto } | { kind: 'invalid'; error: string } | { kind: 'not-found' };
+/** `field`: lỗi thuộc ô Folder ClickUp; không có thì lỗi thuộc tên Unit. */
+export type UnitWrite =
+  | { kind: 'ok'; value: UnitDto }
+  | { kind: 'invalid'; error: string; field?: 'clickUpFolderId' }
+  | { kind: 'not-found' };
 
 type UnitDeps = Pick<SiteDeps, 'units' | 'employees'>;
 type FolderDeps = Pick<SiteDeps, 'clickUp' | 'logger'>;
+
+type FolderInvalid = { kind: 'invalid'; error: string; field: 'clickUpFolderId' };
+const folderInvalid = (error: string): FolderInvalid => ({ kind: 'invalid', error, field: 'clickUpFolderId' });
 
 /** Head và số người suy ra từ nhân viên `Active` (qua cache), cùng luật lỗi `UNIT_HEAD_COUNT` của báo cáo Admin. */
 function toDto(u: CatalogUnit, used: Set<string>, employees: Employee[]): UnitDto {
@@ -64,20 +71,20 @@ async function folderChange(
   deps: FolderDeps,
   body: Record<string, unknown>,
   current: string | null,
-): Promise<{ kind: 'keep' } | { kind: 'set'; folderId: string | null } | { kind: 'invalid'; error: string }> {
+): Promise<{ kind: 'keep' } | { kind: 'set'; folderId: string | null } | FolderInvalid> {
   if (!('clickUpFolderId' in body)) return { kind: 'keep' };
   const raw = body.clickUpFolderId;
-  if (raw !== null && typeof raw !== 'string') return { kind: 'invalid', error: FOLDER_NOT_TEXT };
+  if (raw !== null && typeof raw !== 'string') return folderInvalid(FOLDER_NOT_TEXT);
   const folderId = raw?.trim() || null;
-  if (deps.clickUp === null) return folderId === null ? { kind: 'keep' } : { kind: 'invalid', error: CLICKUP_OFF };
+  if (deps.clickUp === null) return folderId === null ? { kind: 'keep' } : folderInvalid(CLICKUP_OFF);
   if (folderId === current) return { kind: 'keep' };
   if (folderId === null) return { kind: 'set', folderId };
   const lists = await deps.clickUp.listLists(folderId);
   if (lists.ok) return { kind: 'set', folderId };
-  if (lists.kind === 'notFound') return { kind: 'invalid', error: folderNotFound(folderId) };
-  if (lists.kind === 'auth') return { kind: 'invalid', error: folderDenied(folderId) };
+  if (lists.kind === 'notFound') return folderInvalid(folderNotFound(folderId));
+  if (lists.kind === 'auth') return folderInvalid(folderDenied(folderId));
   deps.logger.error('Không kiểm tra được Folder ClickUp', { folderId, error: lists.error });
-  return { kind: 'invalid', error: folderUnchecked(folderId) };
+  return folderInvalid(folderUnchecked(folderId));
 }
 
 /** Lưu Folder ClickUp đã kiểm tra cho Unit vừa ghi; `keep` thì giữ nguyên. */

@@ -9,6 +9,7 @@ import type {
   MeDto,
   ReportDto,
   TodayDto,
+  UnitErrorDto,
 } from '@hr-portal/contract';
 import { Hono, type Context, type HonoRequest } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -320,7 +321,10 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       case 'ok':
         return c.json(result.value);
       case 'invalid':
-        return c.json({ error: result.error } satisfies ApiError, 400);
+        return c.json(
+          (result.field === undefined ? { error: result.error } : { error: result.error, field: result.field }) satisfies UnitErrorDto,
+          400,
+        );
       case 'not-found':
         return c.json({ error: UNIT_NOT_FOUND } satisfies ApiError, 404);
     }

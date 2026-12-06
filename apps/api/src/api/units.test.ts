@@ -1,4 +1,4 @@
-import type { ApiError, EmployeeDto, EmployeeUpdateDto, MeDto, UnitDto } from '@hr-portal/contract';
+import type { ApiError, EmployeeDto, EmployeeUpdateDto, MeDto, UnitDto, UnitErrorDto } from '@hr-portal/contract';
 import ExcelJS from 'exceljs';
 import { describe, expect, test } from 'vitest';
 import { OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
@@ -482,7 +482,7 @@ describe('Folder ClickUp của Unit', () => {
     const ocean = await s.unitId('Ocean');
     const res = await s.rename(ocean, { name: 'Biển', clickUpFolderId: '123' });
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: 'ClickUp Folder 123 was not found.' } satisfies ApiError);
+    expect(await res.json()).toEqual({ error: 'ClickUp Folder 123 was not found.', field: 'clickUpFolderId' } satisfies UnitErrorDto);
     expect((await s.h.repos.units.list()).find((u) => u.id === ocean)).toMatchObject({ name: 'Ocean', clickUpFolderId: null });
   });
 
@@ -491,7 +491,10 @@ describe('Folder ClickUp của Unit', () => {
     s.h.clickUp.deniedFolders.add(FOLDER);
     const res = await s.rename(await s.unitId('Ocean'), { name: 'Ocean', clickUpFolderId: FOLDER });
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: `The ClickUp token cannot access Folder ${FOLDER}.` } satisfies ApiError);
+    expect(await res.json()).toEqual({
+      error: `The ClickUp token cannot access Folder ${FOLDER}.`,
+      field: 'clickUpFolderId',
+    } satisfies UnitErrorDto);
     expect(await folderOf(s, 'Ocean')).toBeNull();
   });
 
@@ -520,7 +523,9 @@ describe('Folder ClickUp của Unit', () => {
 
   test.each([5, true, {}])('clickUpFolderId không phải chuỗi: 400 (%j)', async (value) => {
     const s = await withFolders();
-    expect((await s.rename(await s.unitId('Ocean'), { name: 'Ocean', clickUpFolderId: value })).status).toBe(400);
+    const res = await s.rename(await s.unitId('Ocean'), { name: 'Ocean', clickUpFolderId: value });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'ClickUp Folder id must be text.', field: 'clickUpFolderId' } satisfies UnitErrorDto);
     expect(s.h.clickUp.calls).toEqual([]);
   });
 
@@ -547,7 +552,7 @@ describe('Folder ClickUp của Unit', () => {
       const ocean = await s.unitId('Ocean');
       const res = await s.rename(ocean, { name: 'Ocean', clickUpFolderId: FOLDER });
       expect(res.status).toBe(400);
-      expect(await res.json()).toEqual({ error: 'ClickUp archive is not set up on this server.' } satisfies ApiError);
+      expect(await res.json()).toEqual({ error: 'ClickUp archive is not set up on this server.', field: 'clickUpFolderId' } satisfies UnitErrorDto);
       expect(await folderOf(s, 'Ocean')).toBeNull();
       expect((await s.rename(ocean, { name: 'Biển', clickUpFolderId: '' })).status).toBe(200);
       expect((await s.add({ name: 'Moon', clickUpFolderId: null })).status).toBe(200);

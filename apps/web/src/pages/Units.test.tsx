@@ -1,4 +1,4 @@
-import type { MeDto, UnitDto } from '@hr-portal/contract';
+import type { MeDto, UnitDto, UnitErrorDto } from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
@@ -296,9 +296,9 @@ describe('Folder ClickUp', () => {
     expect(bodyOf(callsTo(s.mock, `POST ${API}`)[0]!)).toEqual({ name: 'Pixel', clickUpFolderId: FOLDER });
   });
 
-  test('Folder bị ClickUp từ chối: lỗi hiện dưới ô Folder, ô Folder nhận focus, dialog không đóng', async () => {
+  test('lỗi có field clickUpFolderId: hiện dưới ô Folder, ô Folder nhận focus, dialog không đóng', async () => {
     setup([unit('1', 'Ocean')], clickUpAdminMe, {
-      [`PUT ${API}/1`]: () => json({ error: 'ClickUp Folder 123 was not found.' }, 400),
+      [`PUT ${API}/1`]: () => json({ error: 'Folder 123 is missing.', field: 'clickUpFolderId' } satisfies UnitErrorDto, 400),
     });
     renderRoute(PATH);
     fireEvent.click(within(await rowOf('Ocean')).getByRole('button', { name: 'Rename Ocean' }));
@@ -306,11 +306,24 @@ describe('Folder ClickUp', () => {
     const folder = within(dialog).getByLabelText('ClickUp Folder id');
     fireEvent.change(folder, { target: { value: '123' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
-    expect(await within(dialog).findByText('ClickUp Folder 123 was not found.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Folder 123 is missing.')).toBeInTheDocument();
     expect(folder).toHaveAttribute('aria-invalid', 'true');
     expect(within(dialog).getByLabelText('Unit name')).not.toHaveAttribute('aria-invalid', 'true');
     expect(folder).toHaveFocus();
     expect(screen.getByRole('dialog', { name: 'Rename Unit' })).toBeInTheDocument();
+  });
+
+  test('lỗi không có field: hiện dưới ô tên, kể cả khi câu lỗi nhắc ClickUp', async () => {
+    setup([unit('1', 'Ocean')], clickUpAdminMe, {
+      [`PUT ${API}/1`]: () => json({ error: 'ClickUp is not a valid Unit name.' } satisfies UnitErrorDto, 400),
+    });
+    renderRoute(PATH);
+    fireEvent.click(within(await rowOf('Ocean')).getByRole('button', { name: 'Rename Ocean' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rename Unit' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(await within(dialog).findByText('ClickUp is not a valid Unit name.')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Unit name')).toHaveAttribute('aria-invalid', 'true');
+    expect(within(dialog).getByLabelText('ClickUp Folder id')).not.toHaveAttribute('aria-invalid', 'true');
   });
 });
 
