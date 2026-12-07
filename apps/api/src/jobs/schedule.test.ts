@@ -92,7 +92,7 @@ describe('candidateSlots, isDue', () => {
     const due = candidateSlots({ now, holidays: [], shifts: SHIFTS, goLiveDate: GO_LIVE, rules })
       .filter((s) => isDue(s, now))
       .map((s) => s.id);
-    expect(due).toEqual(['END_OF_DAY:2026-12-11']);
+    expect(due).toEqual(['END_OF_DAY:2026-12-11', 'ERASE_DEVICES:2026-12-11']);
   });
 
   test('`at ≤ now < until`: đúng `at` là đến hạn, đúng `until` là hết', () => {

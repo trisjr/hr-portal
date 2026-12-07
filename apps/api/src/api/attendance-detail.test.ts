@@ -305,6 +305,21 @@ describe('Thiết bị bấm: xóa sau 3 tháng (ADR 0007)', () => {
     expect(h.logger.lines.filter((l) => l.startsWith('ERROR'))).toEqual([]);
   });
 
+  test('ngày không làm việc (Chủ nhật, việc cuối ngày Thứ 6 đã hết hạn) vẫn xóa: sau kỳ nghỉ dài không còn thiết bị quá hạn', async () => {
+    const { h, detail } = setup('08:05');
+    const friday = emptyRecord(h.people.find((p) => p.personnelId === 'TNM001')!, parseLocalDate('2026-12-04'));
+    await h.repos.attendance.mutate(friday.recordId, () => ({
+      ...friday,
+      inMorning: vn('2026-12-04', '08:01'),
+      sourceAudit: ['Tự bấm Teams'],
+      punchOrigins: { inMorning: { trigger: 'self', device: { ip: '198.51.100.4', userAgent: IPHONE } } },
+    }));
+
+    await runEndOfDay(h, '2027-03-07');
+
+    expect((await detail('TNM001', '2026-12-04')).slots[0]!.device).toBe('expired');
+  });
+
   test('không có gì để xóa: không lỗi', async () => {
     const { h } = setup('08:05');
     await runEndOfDay(h, '2027-03-08');

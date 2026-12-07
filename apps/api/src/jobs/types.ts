@@ -37,6 +37,7 @@ export type SlotKind =
   | 'CHECK_OUT_PM'
   | 'CHAIN_1800'
   | 'END_OF_DAY'
+  | 'ERASE_DEVICES'
   | 'MONTH_CLOSE';
 
 export interface MonthRef {

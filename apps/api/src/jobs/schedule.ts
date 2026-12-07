@@ -79,6 +79,15 @@ export function daySlots(i: DayScheduleInput): Slot[] {
   ].sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
+/**
+ * Xóa Thiết bị bấm quá 3 tháng (ADR 0007) lúc 23:59 mỗi ngày lịch, kể cả cuối tuần và ngày lễ, mở tới hết ngày hôm sau
+ * như việc cuối ngày. `null` với ngày trước `GoLiveDate`.
+ */
+export function eraseDevicesSlot(date: LocalDate, goLiveDate: LocalDate): Slot | null {
+  if (date < goLiveDate) return null;
+  return slotOf('ERASE_DEVICES', date, instantAt(date, END_OF_DAY_AT), endOfDay(addDays(date, 1)));
+}
+
 /** Giờ chốt công tháng `month` (ADR 0001): 10:30 ngày 1 tháng sau. Từ giờ này logwork của tháng đó chỉ còn xem. */
 export const monthClosesAt = (month: MonthRef): Date => instantAt(addDays(lastDayOf(month), 1), MONTH_CLOSE_AT);
 
@@ -110,12 +119,18 @@ export interface ScheduleInput {
   rules: CalendarRules;
 }
 
-/** Mọi slot có thể còn mở lúc `now`: slot của `LOOKBACK_DAYS` ngày qua và hôm nay, cộng chốt công tháng trước. */
+/**
+ * Mọi slot có thể còn mở lúc `now`: slot của `LOOKBACK_DAYS` ngày qua và hôm nay, cộng chốt công tháng trước và việc xóa
+ * thiết bị bấm của từng ngày lịch.
+ */
 export function candidateSlots(i: ScheduleInput): Slot[] {
   const today = localDateOf(i.now);
   const out: Slot[] = [];
   for (let back = LOOKBACK_DAYS; back >= 0; back--) {
-    out.push(...daySlots({ ...i, date: addDays(today, -back) }));
+    const date = addDays(today, -back);
+    out.push(...daySlots({ ...i, date }));
+    const erase = eraseDevicesSlot(date, i.goLiveDate);
+    if (erase !== null) out.push(erase);
   }
   const close = monthCloseSlot(previousMonthOf(today), i.goLiveDate);
   if (close !== null) out.push(close);

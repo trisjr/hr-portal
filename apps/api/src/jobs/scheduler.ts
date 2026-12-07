@@ -45,6 +45,7 @@ const SLOT_NAMES: Record<SlotKind, string> = {
   CHECK_OUT_PM: 'afternoon check-out cards',
   CHAIN_1800: '18:00 report',
   END_OF_DAY: '23:59 end-of-day job',
+  ERASE_DEVICES: 'punch device erasure',
   MONTH_CLOSE: 'month-end export',
 };
 
@@ -155,14 +156,15 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
         await send(await plannedItems(slot));
         break;
       case 'END_OF_DAY':
-        // Chạy trước để lỗi của việc sau không chặn việc xóa; slot chạy lại cũng không sao vì việc xóa idempotent.
-        await eraseExpiredDevices(ctx, now);
         await refreshCacheSafe();
         await refreshDay();
         await refreshLogwork(ctx, d, now);
         // Tạo ngày thiếu logwork là ghi dữ liệu, nên không nằm trong `plannedItems` (như ca vắng).
         await send(await missingLogworkItems(ctx, d));
         await syncClickUpArchives(ctx, run);
+        break;
+      case 'ERASE_DEVICES':
+        await eraseExpiredDevices(ctx, now);
         break;
       case 'MONTH_CLOSE':
         return closeMonth(ctx, slot, mode, () => runRescan(false));
