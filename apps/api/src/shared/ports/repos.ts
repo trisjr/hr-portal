@@ -25,6 +25,15 @@ export interface HolidayRepo {
   listInRange(from: LocalDate, to: LocalDate): Promise<Holiday[]>;
 }
 
+/** Ghi Ngày lễ từ trang Ngày lễ (#116). Mỗi ngày một dòng, `date` không trùng. */
+export interface HolidayWriter {
+  /**
+   * Mỗi ngày trong `dates` thành một Ngày lễ tên `name`, tất cả hoặc không: có ngày đã là Ngày lễ thì trả các ngày
+   * đó (theo ngày) trong `clash` và không ghi gì. `added` theo ngày.
+   */
+  addDates(dates: LocalDate[], name: string): Promise<{ added: Holiday[] } | { clash: LocalDate[] }>;
+}
+
 export interface AttendanceRepo {
   get(recordId: string): Promise<AttendanceRecord | null>;
   listInRange(from: LocalDate, to: LocalDate): Promise<AttendanceRecord[]>;

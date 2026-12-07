@@ -1,7 +1,7 @@
-import type { HolidayDto, MeDto } from '@hr-portal/contract';
-import { fireEvent, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
+import type { HolidayAddDto, HolidayDto, HolidayErrorDto, MeDto } from '@hr-portal/contract';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { bodyOf, callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
 
 const PATH = '/admin/ngay-le';
 const adminMe: MeDto = { upn: 'a@x.vn', isOwner: false, employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null } };
@@ -20,9 +20,31 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function setup(years: Record<string, HolidayDto[]>, me: MeDto = adminMe) {
-  const handlers = Object.fromEntries(Object.entries(years).map(([y, list]) => [`GET /api/holidays?year=${y}`, () => json(list)]));
-  return mockApi({ 'GET /api/me': () => json(me), ...handlers });
+/** Danh sách mỗi năm sống trong mock: `POST` thành công thì GET sau trả thêm các ngày vừa thêm. */
+function setup(years: Record<string, HolidayDto[]>, me: MeDto = adminMe, post?: (body: HolidayAddDto) => Response) {
+  const lists = new Map(Object.entries(years));
+  const handlers = Object.fromEntries([...lists.keys()].map((y) => [`GET /api/holidays?year=${y}`, () => json(lists.get(y))]));
+  return mockApi({
+    'GET /api/me': () => json(me),
+    ...handlers,
+    'POST /api/holidays': (init) => {
+      const body = JSON.parse(init?.body as string) as HolidayAddDto;
+      if (post !== undefined) return post(body);
+      const added: HolidayDto[] = [];
+      for (let d = body.from; d <= body.to; d = nextDay(d)) added.push(day(d, body.name.trim()));
+      for (const a of added) {
+        const y = a.date.slice(0, 4);
+        lists.set(y, [...(lists.get(y) ?? []), a].sort((x, z) => (x.date < z.date ? -1 : 1)));
+      }
+      return json(added);
+    },
+  });
+}
+
+function nextDay(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
 }
 
 const table = () => screen.findByRole('region', { name: 'Holiday list' });
@@ -112,4 +134,126 @@ test.each([
   renderRoute(PATH);
   expect(await screen.findByText('Only owner and Admin can access this page.')).toBeInTheDocument();
   expect(mock.mock.calls.filter(([url]) => typeof url === 'string' && url.startsWith('/api/holidays'))).toHaveLength(0);
+});
+
+describe('thêm Ngày lễ', () => {
+  const openAdd = async () => {
+    await screen.findByRole('heading', { name: 'Holidays' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add holiday' }));
+    return screen.findByRole('dialog', { name: 'Add holiday' });
+  };
+  /** Chọn ngày trên DatePicker `label`; `back` tháng lùi lại từ tháng đang mở (tháng hiện tại). */
+  const pick = (dialog: HTMLElement, label: string, dayName: RegExp, back = 0) => {
+    fireEvent.click(within(dialog).getByLabelText(label));
+    for (let i = 0; i < back; i++) fireEvent.click(screen.getByRole('button', { name: /previous month/i }));
+    fireEvent.click(screen.getByRole('button', { name: dayName }));
+  };
+  /** Chọn hai ngày, chờ lịch đóng và trả focus về nút ngày, rồi gõ tên (focus ở ô tên) và bấm lưu. */
+  const fill = async (dialog: HTMLElement, from: [RegExp, number?], to: [RegExp, number?], name: string) => {
+    pick(dialog, 'Start date', from[0], from[1]);
+    pick(dialog, 'End date', to[0], to[1]);
+    await waitFor(() => expect(within(dialog).getByLabelText('End date')).toHaveFocus());
+    const input = within(dialog).getByLabelText('Name');
+    input.focus();
+    fireEvent.change(input, { target: { value: name } });
+    // Trình duyệt chuyển focus sang nút được bấm.
+    const submit = within(dialog).getByRole('button', { name: 'Add holiday' });
+    submit.focus();
+    fireEvent.click(submit);
+  };
+
+  test('khoảng toàn ngày tương lai: lưu không hỏi lại, gửi { from, to, name }, dialog đóng, danh sách có dòng mới', async () => {
+    const mock = setup({ '2026': [day('2026-12-31', 'Tất niên')] });
+    renderRoute(PATH);
+    const dialog = await openAdd();
+    await fill(dialog, [/December 24th, 2026/], [/December 25th, 2026/], 'Giáng sinh');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(bodyOf(callsTo(mock, 'POST /api/holidays')[0]!)).toEqual({ from: '2026-12-24', to: '2026-12-25', name: 'Giáng sinh' });
+    const row = await within(await table()).findByText('Giáng sinh');
+    expect(within(row.closest('tr')!).getByText('24/12/2026 – 25/12/2026')).toBeInTheDocument();
+  });
+
+  test('lỗi của API hiện trong form, dialog vẫn mở', async () => {
+    const error: HolidayErrorDto = { error: 'Already a holiday: 31/12/2026.', field: 'dates' };
+    setup({ '2026': [day('2026-12-31', 'Tất niên')] }, adminMe, () => json(error, 400));
+    renderRoute(PATH);
+    const dialog = await openAdd();
+    await fill(dialog, [/December 30th, 2026/], [/December 31st, 2026/], 'Nghỉ cuối năm');
+    expect(await within(dialog).findByText('Already a holiday: 31/12/2026.')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('End date')).toHaveFocus();
+    expect(screen.getByRole('dialog', { name: 'Add holiday' })).toBeInTheDocument();
+  });
+
+  test('lỗi tên hiện dưới ô tên', async () => {
+    const error: HolidayErrorDto = { error: 'Enter a holiday name.', field: 'name' };
+    setup({ '2026': [] }, adminMe, () => json(error, 400));
+    renderRoute(PATH);
+    const dialog = await openAdd();
+    await fill(dialog, [/December 24th, 2026/], [/December 24th, 2026/], ' ');
+    expect(await within(dialog).findByText('Enter a holiday name.')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Name')).toHaveAttribute('aria-invalid', 'true');
+    expect(within(dialog).getByLabelText('Name')).toHaveFocus();
+  });
+
+  test('khoảng có hôm nay hoặc ngày đã qua: hỏi lại trước khi lưu, nói rõ hệ quả; hủy thì không gửi', async () => {
+    const mock = setup({ '2026': [] });
+    renderRoute(PATH);
+    const dialog = await openAdd();
+    await fill(dialog, [/December 8th, 2026/], [/December 10th, 2026/], 'Nghỉ công ty');
+    const confirm = await screen.findByRole('alertdialog');
+    expect(within(confirm).getByText(/become L for every employee, even with punches/)).toBeInTheDocument();
+    expect(within(confirm).getByText(/Notifications already sent and Admin decisions already recorded are not withdrawn/)).toBeInTheDocument();
+    expect(within(confirm).queryByText(/timesheet is already closed/)).not.toBeInTheDocument();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    expect(callsTo(mock, 'POST /api/holidays')).toHaveLength(0);
+    expect(screen.getByRole('dialog', { name: 'Add holiday' })).toBeInTheDocument();
+  });
+
+  test('xác nhận thì lưu', async () => {
+    const mock = setup({ '2026': [] });
+    renderRoute(PATH);
+    const dialog = await openAdd();
+    await fill(dialog, [/December 9th, 2026/], [/December 9th, 2026/], 'Nghỉ công ty');
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Add holiday' }));
+    await waitFor(() => expect(callsTo(mock, 'POST /api/holidays')).toHaveLength(1));
+    expect(await within(await table()).findByText('Nghỉ công ty')).toBeInTheDocument();
+  });
+
+  test('xác nhận rồi API báo lỗi: lỗi hiện trong form và ô ngày kết thúc nhận focus', async () => {
+    const error: HolidayErrorDto = { error: 'Already a holiday: 09/12/2026.', field: 'dates' };
+    setup({ '2026': [] }, adminMe, () => json(error, 400));
+    renderRoute(PATH);
+    const dialog = await openAdd();
+    await fill(dialog, [/December 9th, 2026/], [/December 9th, 2026/], 'Nghỉ công ty');
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Add holiday' }));
+    expect(await within(dialog).findByText('Already a holiday: 09/12/2026.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(dialog).getByLabelText('End date')).toHaveFocus();
+  });
+
+  test('có ngày thuộc tháng trước tháng hiện tại: hộp xác nhận nhắc xuất lại bảng công tháng đó', async () => {
+    setup({ '2026': [] });
+    renderRoute(PATH);
+    const dialog = await openAdd();
+    await fill(dialog, [/November 30th, 2026/, 1], [/December 1st, 2026/], 'Nghỉ công ty');
+    const confirm = await screen.findByRole('alertdialog');
+    expect(within(confirm).getByText('The 11/2026 timesheet is already closed. After saving, export it again on the Export page.')).toBeInTheDocument();
+  });
+
+  test('thêm vào năm khác năm đang xem: trang chuyển sang năm của ngày bắt đầu và có dòng mới', async () => {
+    setup({ '2026': [], '2027': [] });
+    renderRoute(PATH);
+    const dialog = await openAdd();
+    for (const label of ['Start date', 'End date']) {
+      fireEvent.click(within(dialog).getByLabelText(label));
+      fireEvent.click(screen.getByRole('button', { name: /next month/i }));
+      fireEvent.click(screen.getByRole('button', { name: /January 1st, 2027/ }));
+    }
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Tết Dương lịch' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add holiday' }));
+    expect(await within(await table()).findByText('Tết Dương lịch')).toBeInTheDocument();
+    expect(screen.getByText('2027')).toBeInTheDocument();
+  });
 });

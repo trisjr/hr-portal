@@ -17,6 +17,7 @@ import type {
   ClickUpArchiveRepo,
   EmployeeRepo,
   HolidayRepo,
+  HolidayWriter,
   LeaveRepo,
   LogworkCategoryRepo,
   LogworkEntryRepo,
@@ -35,7 +36,7 @@ export interface ContractHarness {
   requests: RequestRepo;
   employees: EmployeeRepo;
   leaves: LeaveRepo;
-  holidays: HolidayRepo;
+  holidays: HolidayRepo & HolidayWriter;
   botState: BotStateRepo;
   notifications: NotificationRepo;
   logworkEntries: LogworkEntryRepo;
@@ -169,6 +170,30 @@ export function describeRepoContract(
       ]);
       const holidays = await h.holidays.listInRange(d('2027-01-01'), d('2027-01-01'));
       expect(holidays).toEqual([{ id: expect.any(String) as string, date: '2027-01-01', name: 'Tết Dương lịch' }]);
+    });
+
+    test('addDates thêm mỗi ngày một Ngày lễ cùng tên, đọc lại được', async () => {
+      const h = await make();
+      const added = await h.holidays.addDates([d('2027-02-16'), d('2027-02-17'), d('2027-02-18')], 'Tết');
+      const days = ['2027-02-16', '2027-02-17', '2027-02-18'].map((date) => ({ id: expect.any(String) as string, date, name: 'Tết' }));
+      expect(added).toEqual({ added: days });
+      const got = await h.holidays.listInRange(d('2027-02-01'), d('2027-02-28'));
+      expect([...got].sort((a, b) => (a.date < b.date ? -1 : 1))).toEqual(days);
+    });
+
+    test('addDates có ngày đã là Ngày lễ: báo đúng các ngày trùng, không ghi ngày nào', async () => {
+      const h = await make();
+      await h.seedHolidays([
+        { date: d('2027-02-17'), name: 'Nghỉ bù' },
+        { date: d('2027-02-20'), name: 'Nghỉ công ty' },
+      ]);
+      const result = await h.holidays.addDates([d('2027-02-20'), d('2027-02-16'), d('2027-02-17'), d('2027-02-18')], 'Tết');
+      expect(result).toEqual({ clash: ['2027-02-17', '2027-02-20'] });
+      const got = await h.holidays.listInRange(d('2027-02-01'), d('2027-02-28'));
+      expect(got.map((x) => [x.date, x.name]).sort()).toEqual([
+        ['2027-02-17', 'Nghỉ bù'],
+        ['2027-02-20', 'Nghỉ công ty'],
+      ]);
     });
   });
 

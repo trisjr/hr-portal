@@ -1,10 +1,26 @@
-import type { HolidayDto } from '@hr-portal/contract';
-import { CalendarDaysIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, LockIcon } from 'lucide-react';
-import { useState } from 'react';
+import type { HolidayAddDto, HolidayDto } from '@hr-portal/contract';
+import { CalendarDaysIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, LockIcon, PlusIcon } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
 
+import { api, ApiHttpError } from '@/api';
+import { FormField } from '@/components/FormField';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { formatDate, formatLongDate, todayVn } from '@/lib/format';
@@ -94,9 +110,16 @@ function RunStatus({ run }: { run: HolidayRun }) {
   );
 }
 
-/** Ngày lễ của một năm. Đổi năm thì dựng lại (`key`) để không hiện dòng của năm cũ trong lúc tải. */
-function HolidayYear({ year }: { year: number }) {
-  const { state, retry } = useApi<HolidayDto[]>(`/api/holidays?year=${year}`);
+/**
+ * Ngày lễ của một năm. Đổi năm thì dựng lại (`key`) để không hiện dòng của năm cũ trong lúc tải. `reload` đổi thì tải
+ * lại ngầm (vừa thêm Ngày lễ).
+ */
+function HolidayYear({ year, reload }: { year: number; reload: number }) {
+  const { state, retry, refresh } = useApi<HolidayDto[]>(`/api/holidays?year=${year}`);
+  const mountedReload = useRef(reload);
+  useEffect(() => {
+    if (reload !== mountedReload.current) refresh();
+  }, [reload, refresh]);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const toggle = (key: string) =>
     setOpen((prev) => {
@@ -133,8 +156,173 @@ function HolidayYear({ year }: { year: number }) {
   );
 }
 
+const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/** Tháng `YYYY-MM` kế tiếp. */
+function nextMonth(month: string): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+}
+
+/** Các tháng trước tháng hiện tại mà khoảng [`from`, `to`] chạm tới, dạng `MM/YYYY`: bảng công các tháng này đã chốt. */
+function closedMonths(from: string, to: string, today: string): string[] {
+  const current = today.slice(0, 7);
+  const out: string[] = [];
+  for (let m = from.slice(0, 7); m < current && m <= to.slice(0, 7); m = nextMonth(m)) out.push(`${m.slice(5)}/${m.slice(0, 4)}`);
+  return out;
+}
+
+/**
+ * Dialog thêm Ngày lễ theo khoảng ngày (#116). Lỗi 400 của server hiện dưới ô tên hoặc ô ngày kết thúc (`field`).
+ * Khoảng có hôm nay hoặc ngày đã qua thì hỏi lại trước khi gửi; toàn ngày tương lai thì gửi luôn.
+ */
+function AddHolidayDialog({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (from: string) => void }) {
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [name, setName] = useState('');
+  const [error, setError] = useState<{ field: 'name' | 'dates'; message: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  const nameRef = useRef<HTMLInputElement>(null);
+  // Hộp xác nhận đóng vì bấm lưu: không trả focus về nút lưu, để lỗi của server (nếu có) giữ focus ở ô bị lỗi.
+  const confirmedRef = useRef(false);
+  const endId = useId();
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setFrom('');
+      setTo('');
+      setName('');
+      setError(null);
+      setConfirming(false);
+    }
+  }
+  const dirty = from !== '' || to !== '' || name !== '';
+  const closed = from !== '' && to !== '' ? closedMonths(from, to, todayVn()) : [];
+
+  const save = () => {
+    if (busy) return;
+    setError(null);
+    setBusy(true);
+    api
+      .post<HolidayDto[]>('/api/holidays', { from, to, name } satisfies HolidayAddDto)
+      .then(
+        () => {
+          toast.success(`Added ${name.trim()}.`);
+          onSaved(from);
+          onClose();
+        },
+        (err: unknown) => {
+          const field = err instanceof ApiHttpError && err.field === 'name' ? 'name' : 'dates';
+          setError({ field, message: messageOf(err) });
+          // Lỗi ô ngày (trùng, khóa, quá dài) hiện dưới ô ngày kết thúc; focus vào ô bị lỗi (DESIGN.md "Form field").
+          if (field === 'name') nameRef.current?.focus();
+          else document.getElementById(endId)?.focus();
+        },
+      )
+      .finally(() => setBusy(false));
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (from !== '' && from <= todayVn()) setConfirming(true);
+    else save();
+  };
+
+  const changed = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v);
+    setError(null);
+  };
+
+  return (
+    <>
+      <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+        <DialogContent
+          className="sm:max-w-md"
+          onInteractOutside={(e) => {
+            if (dirty) e.preventDefault();
+          }}
+          onEscapeKeyDown={(e) => {
+            if (dirty) e.preventDefault();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Add holiday</DialogTitle>
+            <DialogDescription>Every day in the range becomes a holiday, Saturdays and Sundays included.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Start date" required>
+                <DatePicker value={from} onChange={changed(setFrom)} placeholder="Select date" captionLayout="dropdown" />
+              </FormField>
+              <FormField label="End date" required error={error?.field === 'dates' ? error.message : null}>
+                <DatePicker id={endId} value={to} onChange={changed(setTo)} placeholder="Select date" captionLayout="dropdown" />
+              </FormField>
+            </div>
+            <FormField label="Name" required error={error?.field === 'name' ? error.message : null}>
+              <Input ref={nameRef} value={name} placeholder="E.g. Lunar New Year" onChange={(e) => changed(setName)(e.target.value)} />
+            </FormField>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={busy}>
+                <PlusIcon aria-hidden="true" />
+                Add holiday
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent
+          onCloseAutoFocus={(e) => {
+            if (confirmedRef.current) e.preventDefault();
+            confirmedRef.current = false;
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>Add a holiday on today or past days?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="flex flex-col gap-2">
+                <p>
+                  Days up to today become L for every employee, even with punches. Notifications already sent and Admin decisions
+                  already recorded are not withdrawn.
+                </p>
+                {closed.map((m) => (
+                  <p key={m}>{`The ${m} timesheet is already closed. After saving, export it again on the Export page.`}</p>
+                ))}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                confirmedRef.current = true;
+                save();
+              }}
+            >
+              Add holiday
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
 function HolidaysContent() {
   const [year, setYear] = useState(() => Number(todayVn().slice(0, 4)));
+  const [adding, setAdding] = useState(false);
+  const [reload, setReload] = useState(0);
+  // Thêm vào năm khác năm đang xem thì chuyển sang năm của ngày bắt đầu để thấy dòng mới.
+  const saved = (from: string) => {
+    const y = Number(from.slice(0, 4));
+    if (y === year) setReload((n) => n + 1);
+    else setYear(y);
+  };
   return (
     <section>
       <PageHeader
@@ -142,6 +330,10 @@ function HolidaysContent() {
         description="Company-wide days off. Every shift on a holiday is marked L, including weekends inside the range."
         actions={
           <div className="flex items-center gap-1">
+            <Button className="mr-2 max-md:h-11" onClick={() => setAdding(true)}>
+              <PlusIcon aria-hidden="true" />
+              Add holiday
+            </Button>
             <Button variant="outline" size="icon" aria-label="Previous year" onClick={() => setYear((y) => y - 1)}>
               <ChevronLeftIcon aria-hidden="true" />
             </Button>
@@ -152,7 +344,8 @@ function HolidaysContent() {
           </div>
         }
       />
-      <HolidayYear key={year} year={year} />
+      <HolidayYear key={year} year={year} reload={reload} />
+      <AddHolidayDialog open={adding} onClose={() => setAdding(false)} onSaved={saved} />
     </section>
   );
 }

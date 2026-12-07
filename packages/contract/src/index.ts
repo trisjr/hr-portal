@@ -430,6 +430,19 @@ export interface HolidayDto {
   editable: boolean;
 }
 
+/** Body của `POST /api/holidays`: mỗi ngày trong [`from`, `to`] (`YYYY-MM-DD`, kể cả thứ Bảy, Chủ nhật) thành Ngày lễ `name`. */
+export interface HolidayAddDto {
+  from: string;
+  to: string;
+  name: string;
+}
+
+/** Lỗi 400 của `POST /api/holidays`. `field`: ô của form bị lỗi, tên hoặc khoảng ngày. */
+export interface HolidayErrorDto {
+  error: string;
+  field: 'name' | 'dates';
+}
+
 /** Một lựa chọn trong form chấm hộ của Admin (`GET /api/admin/employees`). */
 export interface AdminEmployeeOptionDto {
   personnelId: string;

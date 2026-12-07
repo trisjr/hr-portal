@@ -49,7 +49,7 @@ import {
 } from './messages.js';
 import { toActionDto, toDto } from './serialize.js';
 import { punchOpensAt, todayPage } from './today.js';
-import { BAD_YEAR, holidayList, parseYear } from './holidays.js';
+import { addHolidays, BAD_YEAR, holidayList, parseYear } from './holidays.js';
 import { addUnit, removeUnit, renameUnit, setUnitActive, unitList, type UnitWrite } from './units.js';
 
 const UNAUTHENTICATED = 'Not signed in.';
@@ -363,6 +363,13 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     const year = parseYear(c.req.query('year'));
     if (year === null) return c.json({ error: BAD_YEAR } satisfies ApiError, 400);
     return c.json(await holidayList(deps, year));
+  });
+
+  app.post('/api/holidays', async (c) => {
+    const body = await readJsonObject(c.req);
+    if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
+    const result = await addHolidays(deps, body);
+    return result.kind === 'ok' ? c.json(result.value) : c.json(result.error, 400);
   });
 
   app.use('/api/admin/*', async (c, next) => {

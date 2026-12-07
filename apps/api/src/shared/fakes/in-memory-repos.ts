@@ -17,6 +17,7 @@ import type {
   ClickUpArchiveRepo,
   EmployeeRepo,
   HolidayRepo,
+  HolidayWriter,
   LeaveRepo,
   LogworkCategoryRepo,
   LogworkEntryRepo,
@@ -93,13 +94,21 @@ export class InMemoryLeaveRepo extends HrEditableList<Leave> implements LeaveRep
   }
 }
 
-export class InMemoryHolidayRepo extends HrEditableList<Holiday> implements HolidayRepo {
+export class InMemoryHolidayRepo extends HrEditableList<Holiday> implements HolidayRepo, HolidayWriter {
   constructor() {
     super('HOLIDAY');
   }
 
   listInRange(from: LocalDate, to: LocalDate): Promise<Holiday[]> {
     return Promise.resolve(this.all().filter((h) => inRange(h.date, from, to)));
+  }
+
+  addDates(dates: LocalDate[], name: string): Promise<{ added: Holiday[] } | { clash: LocalDate[] }> {
+    const sorted = [...dates].sort();
+    const taken = new Set(this.all().map((h) => h.date));
+    const clash = sorted.filter((date) => taken.has(date));
+    if (clash.length > 0) return Promise.resolve({ clash });
+    return Promise.resolve({ added: this.seed(sorted.map((date) => ({ date, name }))) });
   }
 }
 

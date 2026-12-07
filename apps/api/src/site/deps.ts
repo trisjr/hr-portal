@@ -2,7 +2,7 @@ import type { BotDeps } from '../bot/deps.js';
 import type { ClickUpPort } from '../shared/ports/clickup.js';
 import type { ExportReader } from '../shared/ports/export-store.js';
 import type { HrDataWriter } from '../shared/ports/hr-writer.js';
-import type { ClickUpArchiveRepo, UnitRepo } from '../shared/ports/repos.js';
+import type { ClickUpArchiveRepo, HolidayWriter, UnitRepo } from '../shared/ports/repos.js';
 import type { ReportBuilder, ReportDatasetLoader } from '../shared/ports/reports.js';
 
 /**
@@ -16,6 +16,8 @@ export type SiteDeps = BotDeps & {
   exportReader: ExportReader;
   hrWriter: Pick<HrDataWriter, 'upsertEmployee'>;
   units: UnitRepo;
+  /** Trang Ngày lễ ghi thẳng repo gốc; đọc vẫn qua cache (`holidays`). */
+  holidayWriter: HolidayWriter;
   refreshCache: () => Promise<void>;
   clickUp: ClickUpPort | null;
   clickUpArchives: ClickUpArchiveRepo;
