@@ -30,7 +30,7 @@ const DETAIL: AttendanceDetailDto = {
   person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn A' },
   date: DAY,
   slots: [
-    { slot: 'inMorning', time: '2026-12-07T01:05:00.000Z', source: 'self', device: { ip: '198.51.100.4', userAgent: IPHONE } },
+    { slot: 'inMorning', time: '2026-12-07T01:05:00.000Z', source: 'self', device: { ip: '198.51.100.4', userAgent: IPHONE, label: 'iPhone · Safari' } },
     { slot: 'outMorning', time: '2026-12-07T05:00:00.000Z', source: 'proxy', device: null },
     { slot: 'inAfternoon', time: '2026-12-07T06:31:00.000Z', source: 'unknown', device: null },
     { slot: 'outAfternoon', time: null, source: null, device: null },
@@ -88,7 +88,11 @@ test('mốc tự bấm hiện IP và User-Agent; mốc chấm hộ không có th
   expect(within(self).getByText('08:05')).toBeInTheDocument();
   expect(within(self).getByText('Self-punched')).toBeInTheDocument();
   expect(within(self).getByText('198.51.100.4')).toBeInTheDocument();
-  expect(within(self).getByText(IPHONE)).toBeInTheDocument();
+  expect(within(self).getByText('iPhone · Safari')).toBeInTheDocument();
+  // User-Agent thô nằm trong <details> đóng, mở ra bằng "Show raw User-Agent".
+  expect(within(self).getByText(IPHONE)).not.toBeVisible();
+  fireEvent.click(within(self).getByText('Show raw User-Agent'));
+  expect(within(self).getByText(IPHONE)).toBeVisible();
 
   const proxy = slot('Morning Out');
   expect(within(proxy).getByText('12:00')).toBeInTheDocument();
@@ -129,6 +133,19 @@ test('ngày không có ai có bản ghi: trạng thái trống, không có bộ 
   renderAt(`${PATH}?date=${DAY}`);
   expect(await screen.findByText('No attendance records on this day')).toBeInTheDocument();
   expect(screen.queryByRole('combobox', { name: 'Person' })).not.toBeInTheDocument();
+});
+
+test('Head thấy trang và trạng thái trống khi ngày không có ai thuộc Unit của họ', async () => {
+  const headMe: MeDto = {
+    upn: 'head@x.vn',
+    isOwner: false,
+    employee: { personnelId: 'TNM010', fullName: 'Phạm Head Ocean', role: 'Head', unit: 'Ocean' },
+  };
+  mockApi({ 'GET /api/me': () => json(headMe), [`GET /api/attendance-detail/${DAY}`]: () => json([]) });
+  renderAt(`${PATH}?date=${DAY}`);
+  expect(await screen.findByText('No attendance records on this day')).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Access denied' })).not.toBeInTheDocument();
+  expect(within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('link', { name: 'Attendance detail' })).toBeInTheDocument();
 });
 
 test('Member mở thẳng URL: trang Forbidden', async () => {

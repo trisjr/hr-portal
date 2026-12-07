@@ -30,11 +30,11 @@ test('Member thấy Today và Logwork', async () => {
 });
 
 test('Head có Unit thấy Reports, không thấy Approvals hay trang Admin', async () => {
-  expect(await renderShell(employee('Head'))).toEqual(['Today', 'Logwork', 'Overview', 'Reports']);
+  expect(await renderShell(employee('Head'))).toEqual(['Today', 'Logwork', 'Overview', 'Attendance detail', 'Reports']);
 });
 
 test('Head không có Unit không có Reports (khớp quyền của API)', async () => {
-  expect(await renderShell(employee('Head', null))).toEqual(['Today', 'Logwork']);
+  expect(await renderShell(employee('Head', null))).toEqual(['Today', 'Logwork', 'Attendance detail']);
 });
 
 test('Admin thấy đủ mười hai mục', async () => {

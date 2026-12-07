@@ -489,6 +489,8 @@ export type PunchSourceDto = 'self' | 'proxy' | 'unknown';
 export interface PunchDeviceDto {
   ip: string;
   userAgent: string | null;
+  /** Nhãn ngắn tính ở server, ví dụ "iPhone · Safari"; không nhận ra thì "Unknown device". */
+  label: string;
 }
 
 /** Thiết bị bấm đã bị xóa vì ngày làm việc đã qua 3 tháng (ADR 0007); giờ và nguồn mốc vẫn giữ. */
