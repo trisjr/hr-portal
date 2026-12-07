@@ -56,7 +56,7 @@ export async function viewOfIntent(deps: ViewDeps, personnelId: string | null, i
         };
       }
       const late = await assessLate(deps, { personnelId: pid, workDate: intent.workDate, shift: intent.shift, inAt });
-      return checkInDoneView({ ...base, record, late });
+      return checkInDoneView(deps, { ...base, record, late });
     }
     case 'CHECK_OUT': {
       const pid = requirePerson(personnelId, intent.kind);

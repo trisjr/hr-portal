@@ -43,6 +43,18 @@ describe('viewOfIntent', () => {
     expect(expectView(v, 'checkIn').view.state).toEqual({ kind: 'expired', inAt: null, outAt: null });
   });
 
+  test('viewOfIntent CHECK_IN đã bấm: chỉ giữ Out sớm (chấm hộ), Out lúc tan ca thuộc thẻ Check-out', async () => {
+    const t = makeTestDeps(at('12:05'));
+    const intent: ViewIntent = { kind: 'CHECK_IN', workDate: D, shift: 'Sáng' };
+    await seedRecord(t, 'TNM001', { inMorning: at('08:00'), outMorning: at('12:00') });
+    const normal = await viewOfIntent(t.deps, 'TNM001', intent, at('12:05'));
+    expect(expectView(normal, 'checkIn').view.state).toMatchObject({ kind: 'done', inAt: at('08:00'), outAt: null });
+
+    await seedRecord(t, 'TNM001', { inMorning: at('08:00'), outMorning: at('10:30') });
+    const early = await viewOfIntent(t.deps, 'TNM001', intent, at('12:05'));
+    expect(expectView(early, 'checkIn').view.state).toMatchObject({ kind: 'done', inAt: at('08:00'), outAt: at('10:30') });
+  });
+
   test('viewOfIntent CHECK_OUT chiều chưa bấm: 23:58:59 còn mở, 23:59:00 hết hạn', async () => {
     const t = makeTestDeps(at('23:59'));
     const intent: ViewIntent = { kind: 'CHECK_OUT', workDate: D, shift: 'Chiều' };

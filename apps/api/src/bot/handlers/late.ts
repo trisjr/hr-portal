@@ -48,41 +48,49 @@ export async function assessLate(
 }
 
 /**
- * Thẻ Check-in bấm ngoài khung: chỉ đọc, không còn nút, giữ mốc In và Out sớm đã ghi.
- * Out từ lúc khung đóng trở đi là Check-out thường, thuộc thẻ Check-out nên không hiện ở đây.
+ * Out sớm thẻ Check-in giữ lại: chỉ Out trước khi khung Check-in đóng (Admin chấm hộ về sớm).
+ * Out từ lúc khung đóng trở đi là Check-out thường, thuộc thẻ Check-out nên không hiện ở thẻ Check-in.
  */
+function earlyOutOf(
+  deps: Pick<BotDeps, 'config'>,
+  v: { workDate: LocalDate; shift: ShiftName; record: AttendanceRecord | null },
+): Date | null {
+  const closesAt = punchWindow(v.workDate, 'CHECK_IN', v.shift, deps.config.shifts).end;
+  const out = v.record?.[slotOf('CHECK_OUT', v.shift)] ?? null;
+  return out !== null && out < closesAt ? out : null;
+}
+
+/** Thẻ Check-in bấm ngoài khung: chỉ đọc, không còn nút, giữ mốc In và Out sớm đã ghi. */
 export function expiredCheckInView(
   deps: Pick<BotDeps, 'config'>,
   v: { personnelId: string; workDate: LocalDate; shift: ShiftName; record: AttendanceRecord | null },
 ): View {
-  const closesAt = punchWindow(v.workDate, 'CHECK_IN', v.shift, deps.config.shifts).end;
   const inAt = v.record?.[slotOf('CHECK_IN', v.shift)] ?? null;
-  const out = v.record?.[slotOf('CHECK_OUT', v.shift)] ?? null;
   return {
     kind: 'checkIn',
     view: {
       personnelId: v.personnelId,
       workDate: v.workDate,
       shift: v.shift,
-      state: { kind: 'expired', inAt, outAt: out !== null && out < closesAt ? out : null },
+      state: { kind: 'expired', inAt, outAt: earlyOutOf(deps, v) },
     },
   };
 }
 
 /** Thẻ Check-in sau khi đã có In. */
 export function checkInDoneView(
+  deps: Pick<BotDeps, 'config'>,
   v: { personnelId: string; workDate: LocalDate; shift: ShiftName; record: AttendanceRecord; late: LatePrompt },
 ): View {
   const inAt = v.record[slotOf('CHECK_IN', v.shift)];
   if (inAt === null) throw new Error('checkInDoneView cần mốc In');
-  const outAt = v.record[slotOf('CHECK_OUT', v.shift)];
   return {
     kind: 'checkIn',
     view: {
       personnelId: v.personnelId,
       workDate: v.workDate,
       shift: v.shift,
-      state: { kind: 'done', inAt, late: v.late, outAt },
+      state: { kind: 'done', inAt, late: v.late, outAt: earlyOutOf(deps, v) },
     },
   };
 }
@@ -124,5 +132,5 @@ export async function handleLateReason(
       late = { kind: 'graceRequested', lateMinutes: late.lateMinutes };
     }
   }
-  return viewResult(checkInDoneView({ ...base, record, late }));
+  return viewResult(checkInDoneView(deps, { ...base, record, late }));
 }
