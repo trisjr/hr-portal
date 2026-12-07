@@ -9,7 +9,7 @@ Role duyệt mọi đơn và xử lý mọi ca vắng, ngày thiếu logwork tro
 _Avoid_: HR (khi nói về role), quản trị viên
 
 **HR**:
-Chức năng nhập và sửa dữ liệu nhân sự, nghỉ phép, ngày lễ trực tiếp trên SharePoint. Không phải một role.
+Chức năng nhập và sửa dữ liệu nhân sự, nghỉ phép, ngày lễ, do Admin và owner thực hiện. Không phải một role.
 _Avoid_: dùng "HR" để chỉ người duyệt đơn
 
 **Head** (`Head`):
@@ -53,6 +53,10 @@ _Avoid_: audit, PunchSource
 **Chấm hộ** (`ProxyPunch`):
 Mốc do Admin ghi thay cho nhân viên, bắt buộc có lý do. Là cách duy nhất để bổ sung mốc bị thiếu hoặc cho về trước giờ.
 _Avoid_: ADMIN_PROXY (đó là giá trị lưu, không phải tên khái niệm)
+
+**Ngày lễ** (`Holiday`):
+Một ngày cả công ty nghỉ: mọi ca của mọi nhân viên mang mã L. Gồm ngày lễ theo luật, ngày nghỉ bù và ngày công ty tự cho nghỉ; thắng cả cuối tuần lẫn nghỉ phép.
+_Avoid_: ngày nghỉ công ty, ngày lễ theo Unit
 
 ## Vi phạm và trừ công
 
