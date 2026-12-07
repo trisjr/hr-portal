@@ -54,6 +54,10 @@ _Avoid_: audit, PunchSource
 Mốc do Admin ghi thay cho nhân viên, bắt buộc có lý do. Là cách duy nhất để bổ sung mốc bị thiếu hoặc cho về trước giờ.
 _Avoid_: ADMIN_PROXY (đó là giá trị lưu, không phải tên khái niệm)
 
+**Thiết bị bấm** (`PunchDevice`):
+IP và thiết bị (hệ điều hành, trình duyệt) mà nhân viên dùng để tự bấm một mốc. Chỉ để cấp trên tra cứu khi có tranh chấp, không ảnh hưởng cách tính công. Mốc chấm hộ không có thiết bị bấm; chấm hộ đè lên mốc tự bấm thì thiết bị bấm của mốc đó mất theo. Chỉ giữ 3 tháng.
+_Avoid_: device tracking, vân tay thiết bị
+
 **Ngày lễ** (`Holiday`):
 Một ngày cả công ty nghỉ: mọi ca của mọi nhân viên mang mã L. Gồm ngày lễ theo luật, ngày nghỉ bù và ngày công ty tự cho nghỉ; thắng cả cuối tuần lẫn nghỉ phép.
 _Avoid_: ngày nghỉ công ty, ngày lễ theo Unit
