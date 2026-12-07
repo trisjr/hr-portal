@@ -3,7 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import type { ActionResultDto, MeDto, UnitDto } from '@hr-portal/contract';
+import type { ActionResultDto, HolidayDto, MeDto, UnitDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
 import { createReportBuilder, createReportDatasetLoader } from '../src/reports/index.js';
@@ -158,6 +158,17 @@ describe('/dev-login', () => {
     const cookie = sessionOf(await app.request('/dev-login?as=admin'));
     const res = await app.request('/api/units', { headers: { Cookie: cookie } });
     expect(((await res.json()) as UnitDto[]).map((u) => u.name)).toEqual(['Ocean', 'Pixel']);
+  });
+
+  test('trang Ngày lễ có sẵn một chuỗi nhiều ngày và một ngày lẻ trong năm hiện tại', async () => {
+    const { app } = createDevFakeApp(DEV_ENV);
+    const cookie = sessionOf(await app.request('/dev-login?as=admin'));
+    const res = await app.request('/api/holidays?year=2026', { headers: { Cookie: cookie } });
+    expect((await res.json()) as HolidayDto[]).toEqual([
+      { date: '2026-09-01', name: 'Quốc khánh', editable: false },
+      { date: '2026-09-02', name: 'Quốc khánh', editable: false },
+      { date: '2026-12-31', name: 'Tất niên', editable: true },
+    ]);
   });
 
   test('SITE_BASE_URL đặt sẵn thì dùng; DEV_CLOCK_START đặt giờ', () => {

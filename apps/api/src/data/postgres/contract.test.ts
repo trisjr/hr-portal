@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { afterEach } from 'vitest';
 import { FakeClock } from '../../shared/fakes/fake-clock.js';
 import { describeRepoContract, type ContractHarness } from '../testing/repo-contract.js';
 import { openTestDatabase } from '../testing/pglite.js';
@@ -35,7 +36,17 @@ async function harness(db: Database): Promise<ContractHarness> {
   };
 }
 
-describeRepoContract('Postgres (PGlite)', async () => harness(await openTestDatabase()));
+// Mỗi ca test một DB; đóng sau ca để không giữ hàng chục instance PGlite trong worker (CI hết RAM, runner bị dừng).
+const opened: Database[] = [];
+afterEach(async () => {
+  await Promise.all(opened.splice(0).map((db) => db.close()));
+});
+const track = (db: Database) => {
+  opened.push(db);
+  return db;
+};
+
+describeRepoContract('Postgres (PGlite)', async () => harness(track(await openTestDatabase())));
 
 // Chạy thêm trên Postgres thật qua driver `pg` khi có TEST_DATABASE_URL, ví dụ
 // TEST_DATABASE_URL=postgres://postgres:pw@localhost:5432/postgres pnpm test. Mỗi ca test một schema riêng.
@@ -48,6 +59,6 @@ if (testUrl) {
     await admin.close();
     const url = new URL(testUrl);
     url.searchParams.set('options', `-c search_path=${schema}`);
-    return harness(connectPostgres(url.toString()));
+    return harness(track(connectPostgres(url.toString())));
   });
 }

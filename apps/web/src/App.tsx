@@ -6,6 +6,7 @@ import { AdminProxyPage } from './pages/AdminProxy';
 import { ApprovalPage } from './pages/ApprovalDetail';
 import { ApprovalsPage } from './pages/Approvals';
 import { EmployeesPage } from './pages/Employees';
+import { HolidaysPage } from './pages/Holidays';
 import { LogworkPage, LogworkRedirect } from './pages/Logwork';
 import { NotFoundPage } from './pages/NotFound';
 import { DayReportPage, ReportRedirect, WeekReportPage } from './pages/Report';
@@ -26,6 +27,7 @@ export const routes: RouteObject[] = [
       { path: '/admin/xuat-cong', element: <ExportPage /> },
       { path: '/admin/nhan-vien', element: <EmployeesPage /> },
       { path: '/admin/don-vi', element: <UnitsPage /> },
+      { path: '/admin/ngay-le', element: <HolidaysPage /> },
       { path: '/admin/hang-muc-logwork', element: <LogworkCategoriesPage /> },
       { path: '/bao-cao/ngay/:date', element: <DayReportPage /> },
       { path: '/bao-cao/tuan/:date', element: <WeekReportPage /> },
