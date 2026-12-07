@@ -185,6 +185,8 @@ function AddHolidayDialog({ open, onClose, onSaved }: { open: boolean; onClose: 
   const [confirming, setConfirming] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);
   const nameRef = useRef<HTMLInputElement>(null);
+  // Hộp xác nhận đóng vì bấm lưu: không trả focus về nút lưu, để lỗi của server (nếu có) giữ focus ở ô bị lỗi.
+  const confirmedRef = useRef(false);
   const endId = useId();
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -274,7 +276,12 @@ function AddHolidayDialog({ open, onClose, onSaved }: { open: boolean; onClose: 
         </DialogContent>
       </Dialog>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(e) => {
+            if (confirmedRef.current) e.preventDefault();
+            confirmedRef.current = false;
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>Add a holiday on today or past days?</AlertDialogTitle>
             <AlertDialogDescription asChild>
@@ -291,7 +298,14 @@ function AddHolidayDialog({ open, onClose, onSaved }: { open: boolean; onClose: 
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={save}>Add holiday</AlertDialogAction>
+            <AlertDialogAction
+              onClick={() => {
+                confirmedRef.current = true;
+                save();
+              }}
+            >
+              Add holiday
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
