@@ -85,6 +85,9 @@ async function shutdown(signal: string): Promise<void> {
   if (stopping) return;
   stopping = true;
   service.logger.info('Đang dừng', { signal });
+  // Stream `/api/events` không tự kết thúc: đóng trước, không thì `server.close()` luôn chờ hết 10 giây.
+  // Trình duyệt tự nối lại khi service lên và tải lại trang để bắt tín hiệu lỡ mất.
+  service.siteDeps.events.closeAll();
   // Ngừng nhận request trước (chờ tối đa 10 giây cho request đang chạy), rồi mới dừng job.
   await new Promise<void>((resolve) => {
     const timer = setTimeout(resolve, SERVER_CLOSE_TIMEOUT_MS);

@@ -12,6 +12,8 @@ import { UNKNOWN_VIEWER } from './messages.js';
 /** Mỗi lần heartbeat kiểm lại phiên và nhân viên còn Active, rồi gửi một dòng chú thích giữ kết nối qua proxy. */
 export const HEARTBEAT_MS = 25_000;
 
+/** Trình duyệt chờ chừng này rồi tự nối lại sau khi mất kết nối; đặt lại ở đầu mỗi kết nối. */
+const RETRY_MS = 3000;
 /** Kết nối bị đóng vì người đó mở quá nhiều: bảo trình duyệt chờ lâu rồi mới nối lại, tránh các tab cũ đá nhau liên tục. */
 const EVICTED_RETRY_MS = 5 * 60_000;
 
@@ -33,8 +35,8 @@ export function openEvents(c: Context<ApiEnv>, deps: SiteDeps): Response | Promi
     stream.onAbort(finish);
     const disconnect = deps.events.connect(employee.personnelId, topicsFor(employee), {
       send: (signal) => void stream.writeSSE({ event: signal, data: '' }),
-      close: () => {
-        void stream.write(`retry: ${EVICTED_RETRY_MS}\n\n`);
+      close: (reason) => {
+        if (reason === 'evicted') void stream.write(`retry: ${EVICTED_RETRY_MS}\n\n`);
         finish();
       },
     });
@@ -45,8 +47,8 @@ export function openEvents(c: Context<ApiEnv>, deps: SiteDeps): Response | Promi
         else await stream.write(': ping\n\n');
       })();
     }, HEARTBEAT_MS);
-    // Chunk đầu tiên: kết nối đã vào hub.
-    await stream.write(': connected\n\n');
+    // Chunk đầu tiên: kết nối đã vào hub. `retry` gỡ thời gian chờ dài còn lại nếu lần trước bị đóng vì quá số kết nối.
+    await stream.write(`retry: ${RETRY_MS}\n: connected\n\n`);
     await done;
     clearInterval(heartbeat);
     disconnect();

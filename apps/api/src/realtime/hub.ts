@@ -16,10 +16,13 @@ const signalOf = (topic: Topic): Signal => topic.split(':')[0] as Signal;
 /** Mỗi người tối đa chừng này kết nối; mở thêm thì đóng kết nối cũ nhất. */
 export const MAX_CONNECTIONS_PER_PERSON = 10;
 
-/** Một kết nối SSE: `send` đẩy một tín hiệu, `close` đóng kết nối (hub gọi khi người đó mở quá số kết nối). */
+/**
+ * Một kết nối SSE: `send` đẩy một tín hiệu, `close` đóng kết nối. Hub đóng khi người đó mở quá số kết nối (`evicted`)
+ * hoặc khi service dừng (`shutdown`).
+ */
 export interface Connection {
   send(signal: Signal): void;
-  close(): void;
+  close(reason: 'evicted' | 'shutdown'): void;
 }
 
 export interface EventHub {
@@ -27,6 +30,8 @@ export interface EventHub {
   connect(personnelId: string, topics: Topic[], connection: Connection): () => void;
   /** Đẩy tín hiệu của `topic` tới mọi kết nối đang nghe; không ai nghe thì không làm gì. */
   publish(topic: Topic): void;
+  /** Đóng mọi kết nối, gọi lúc tắt service để `server.close()` không phải chờ các stream không bao giờ tự kết thúc. */
+  closeAll(): void;
 }
 
 interface Entry {
@@ -66,12 +71,18 @@ export function createEventHub(): EventHub {
       while (own.length > MAX_CONNECTIONS_PER_PERSON) {
         const oldest = own[0]!;
         detach(oldest);
-        oldest.connection.close();
+        oldest.connection.close('evicted');
       }
       return () => detach(entry);
     },
     publish(topic) {
       for (const entry of byTopic.get(topic) ?? []) entry.connection.send(signalOf(topic));
+    },
+    closeAll() {
+      for (const entry of [...byPerson.values()].flat()) {
+        detach(entry);
+        entry.connection.close('shutdown');
+      }
     },
   };
 }
