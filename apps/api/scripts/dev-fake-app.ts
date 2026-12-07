@@ -67,7 +67,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
   const events = createEventHub();
   const siteDeps: SiteDeps = {
     ...deps,
-    ...withSignals({ attendance: deps.attendance, requests: deps.requests }, events),
+    ...withSignals({ attendance: deps.attendance, requests: deps.requests, logworkEntries: deps.logworkEntries }, events),
     config: { ...deps.config, site: { ...deps.config.site, baseUrl } },
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(t.repos),

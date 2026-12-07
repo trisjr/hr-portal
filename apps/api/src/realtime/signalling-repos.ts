@@ -1,9 +1,9 @@
 import type { AppRepos } from '../shared/ports/app-repos.js';
-import type { AttendanceRepo, RequestRepo } from '../shared/ports/repos.js';
+import type { AttendanceRepo, LogworkEntryRepo, RequestRepo } from '../shared/ports/repos.js';
 import { todayTopic, type EventHub } from './hub.js';
 
 /** Các cổng ghi được bọc. Thêm cổng ở đây thì mọi nơi nối dây (`service.ts`, server giả dữ liệu của `pnpm dev`) phải đưa cổng đó vào. */
-export type SignalledPorts = Pick<AppRepos, 'attendance' | 'requests'>;
+export type SignalledPorts = Pick<AppRepos, 'attendance' | 'requests' | 'logworkEntries'>;
 
 type Publisher = Pick<EventHub, 'publish'>;
 
@@ -47,5 +47,30 @@ export function withSignals<R extends SignalledPorts>(repos: R, hub: Publisher):
     ...repos,
     attendance: signallingAttendance(repos.attendance, hub),
     requests: signallingRequests(repos.requests, hub),
+    logworkEntries: signallingLogworkEntries(repos.logworkEntries, hub),
+  };
+}
+
+/** Thêm, sửa, xóa dòng Logwork thành công thì báo `today` cho chủ dòng, để màn Check-out chiều ở mọi thiết bị cùng dòng. */
+function signallingLogworkEntries(repo: LogworkEntryRepo, hub: Publisher): LogworkEntryRepo {
+  return {
+    listDay: (personnelId, workDate) => repo.listDay(personnelId, workDate),
+    listRange: (personnelId, from, to) => repo.listRange(personnelId, from, to),
+    listInRange: (from, to) => repo.listInRange(from, to),
+    add: async (entry) => {
+      const added = await repo.add(entry);
+      hub.publish(todayTopic(added.personnelId));
+      return added;
+    },
+    update: async (key, fields) => {
+      const updated = await repo.update(key, fields);
+      if (updated !== null) hub.publish(todayTopic(key.personnelId));
+      return updated;
+    },
+    remove: async (key) => {
+      const removed = await repo.remove(key);
+      if (removed) hub.publish(todayTopic(key.personnelId));
+      return removed;
+    },
   };
 }
