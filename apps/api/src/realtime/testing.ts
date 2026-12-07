@@ -3,6 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Hono } from 'hono';
+import { onTestFinished } from 'vitest';
 import { SHIFTS, vn } from '../bot/testing/fixtures.js';
 import { createPgRepos } from '../data/postgres/index.js';
 import { openTestDatabase } from '../data/testing/pglite.js';
@@ -38,17 +39,6 @@ const PEOPLE: Person[] = [
   { personnelId: 'TNM020', fullName: 'Hoàng Admin', role: 'Admin' },
   { personnelId: 'TNM021', fullName: 'Phạm Admin', role: 'Admin' },
 ];
-
-/** Các setup đã dựng trong file test hiện tại, để `closeRealtimeSetups` dọn. */
-const openSetups: (() => Promise<void>)[] = [];
-
-/**
- * Đóng mọi stream (kéo theo heartbeat) và DB của các `realtimeSetup` đã dựng. Gọi trong `afterEach`: vitest chạy
- * `isolate: false` nên worker dùng lại giữa các file, stream còn mở giữ cả service và PGlite tới hết shard.
- */
-export async function closeRealtimeSetups(): Promise<void> {
-  await Promise.all(openSetups.splice(0).map((close) => close()));
-}
 
 export const upnOf = (personnelId: string) => `${personnelId.toLowerCase()}@tenomad.test`;
 
@@ -158,7 +148,9 @@ export async function realtimeSetup(at = '08:05') {
     clock,
     logger: { info: () => undefined, error: () => undefined },
   });
-  openSetups.push(async () => {
+  // Hết test thì đóng mọi stream (kéo theo heartbeat) và DB: vitest chạy `isolate: false` nên worker dùng lại giữa
+  // các file, stream còn mở giữ cả service và PGlite tới hết shard, runner CI hết RAM.
+  onTestFinished(async () => {
     service.siteDeps.events.closeAll();
     await db.close();
   });

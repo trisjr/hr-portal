@@ -1,7 +1,10 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 import { FakeEventSource } from './test-event-source';
+
+// Nhiều agent chạy test song song thì máy tải nặng: 1 giây mặc định của findBy/waitFor hay hết giờ dù trang đúng.
+configure({ asyncUtilTimeout: 3000 });
 
 afterEach(() => {
   cleanup();

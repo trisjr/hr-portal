@@ -27,13 +27,14 @@ Data flow: Postgres repos → `jobs` cache (employees, leaves, holidays) → `do
 - `src/api/` + `src/site/`: JSON `/api/*`, magic-link login (`/dang-nhap`, `/auth/*`), session cookie, and serving `apps/web/dist`. `server.ts` assembles them.
 - `src/jobs/`: in-process scheduler for time-slot jobs (absent shifts, Ro shifts, missing logwork, 18:00 reports, month close, catch-up after restart).
 - `src/notify/`: outbox + dispatcher that POSTs notifications to Power Automate HTTP-trigger flows, which post to Teams. Empty `NOTIFY_FLOW_URLS` in dev = log only.
+- `import:hr` (README ops scripts) writes employees and Nghỉ phép from its own process, outside the service: the service sees them only at its next cache refresh.
 - `src/data/postgres/`: repos, migrations (schema auto-created on an empty DB), outbox, login store. `src/data/testing/` holds the PGlite fixture and a shared repo contract test.
 
 Time: store UTC, compute business logic in `Asia/Ho_Chi_Minh`, and take `now` from an injected `Clock` (never `new Date()` in logic) so tests can fake time.
 
 ## Domain sources and precedence
 
-The current spec is `docs/adr/` and `GLOSSARY.md` (decisions and terms) plus the tests (behavior). Domain tests carry rule IDs such as `R8` or `R14` in their names; the test name itself states the rule. `docs/requirements/` is the original spec, written for SharePoint + Microsoft Graph + a Teams bot: read it for background, and where it differs, ADR, glossary and tests win. Issues hold the reason for each change. The build-out design specs and plans were removed; read them with `git show 475a687:docs/superpowers/<path>` only for history. Old names (`HR_Employees`, `HR_Adjustment_Logs`, "bot", "card") survive in code and docs. Some `.claude/agents/*` descriptions still describe the SharePoint/Teams-SDK era.
+The current spec is `docs/adr/` and `GLOSSARY.md` (decisions and terms) plus the tests (behavior). Domain tests carry rule IDs such as `R8` or `R14` in their names; the test name itself states the rule. `docs/requirements/` is the original spec, written for SharePoint + Microsoft Graph + a Teams bot: read it for background, and where it differs, ADR, glossary and tests win. Issues hold the reason for each change. The build-out design specs and plans were removed; read them with `git show 475a687:docs/superpowers/<path>` only for history. Old names (`HR_Employees`, `HR_Adjustment_Logs`, "bot", "card") survive in code and docs.
 
 Code identifiers use the English term from `GLOSSARY.md`; docs, comments and log messages are in Vietnamese.
 
