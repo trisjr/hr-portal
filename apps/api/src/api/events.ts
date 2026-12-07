@@ -25,7 +25,8 @@ function topicsFor(employee: Employee): Topic[] {
 
 /**
  * `GET /api/events`: stream SSE của người xem, chỉ gửi tên tín hiệu. Đóng khi client ngắt, khi phiên hết hạn hoặc
- * nhân viên không còn Active (kiểm ở mỗi heartbeat), hoặc khi người đó mở quá số kết nối cho phép.
+ * nhân viên không còn Active hoặc đổi chủ đề vì đổi vai trò (kiểm ở mỗi heartbeat), hoặc khi người đó mở quá số kết nối
+ * cho phép.
  */
 export function openEvents(c: Context<ApiEnv>, deps: SiteDeps): Response | Promise<Response> {
   const { employee } = c.get('viewer');
@@ -34,7 +35,8 @@ export function openEvents(c: Context<ApiEnv>, deps: SiteDeps): Response | Promi
     let finish!: () => void;
     const done = new Promise<void>((resolve) => (finish = resolve));
     stream.onAbort(finish);
-    const disconnect = deps.events.connect(employee.personnelId, topicsFor(employee), {
+    const topics = topicsFor(employee);
+    const disconnect = deps.events.connect(employee.personnelId, topics, {
       send: (signal) => void stream.writeSSE({ event: signal, data: '' }),
       close: (reason) => {
         if (reason === 'evicted') void stream.write(`retry: ${EVICTED_RETRY_MS}\n\n`);
@@ -43,9 +45,16 @@ export function openEvents(c: Context<ApiEnv>, deps: SiteDeps): Response | Promi
     });
     const heartbeat = setInterval(() => {
       void (async () => {
-        const upn = await readSession(c, deps.config.site, deps.clock);
-        if (upn === null || (await employeeByUpn(deps, upn)) === null) finish();
-        else await stream.write(': ping\n\n');
+        try {
+          const upn = await readSession(c, deps.config.site, deps.clock);
+          const current = upn === null ? null : await employeeByUpn(deps, upn);
+          // Vai trò đổi thì chủ đề đổi: đóng để client nối lại và nhận đúng chủ đề mới.
+          if (current === null || topicsFor(current).join() !== topics.join()) finish();
+          else await stream.write(': ping\n\n');
+        } catch (e) {
+          deps.logger.error('Heartbeat của stream /api/events lỗi, đóng stream', { error: String(e) });
+          finish();
+        }
       })();
     }, HEARTBEAT_MS);
     // Chunk đầu tiên: kết nối đã vào hub. `retry` gỡ thời gian chờ dài còn lại nếu lần trước bị đóng vì quá số kết nối.

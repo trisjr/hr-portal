@@ -113,6 +113,21 @@ describe('GET /api/events: vòng đời kết nối', () => {
     await y.close();
   });
 
+  test('Admin bị hạ xuống Member: stream đóng ở heartbeat kế tiếp để nối lại với chủ đề mới; Admin khác vẫn mở', async () => {
+    const { open, pg, service } = await realtimeSetup();
+    vi.useFakeTimers({ toFake: ['setInterval'] });
+    const demoted = await open('TNM020');
+    const other = await open('TNM021');
+    const admin = (await service.deps.employees.list()).find((e) => e.personnelId === 'TNM020')!;
+    await pg.writer.upsertEmployee({ ...admin, role: 'Member' });
+    await service.cache.refresh();
+    await vi.advanceTimersByTimeAsync(25_000);
+    await demoted.ended;
+    expect(demoted.isEnded()).toBe(true);
+    expect(other.isEnded()).toBe(false);
+    await other.close();
+  });
+
   test('mở kết nối thứ 11: kết nối cũ nhất bị đóng, các kết nối còn lại vẫn nhận tín hiệu', async () => {
     const { open, act } = await realtimeSetup();
     const streams = [];
