@@ -32,6 +32,8 @@ export interface EventHub {
   publish(topic: Topic): void;
   /** Đóng mọi kết nối, gọi lúc tắt service để `server.close()` không phải chờ các stream không bao giờ tự kết thúc. */
   closeAll(): void;
+  /** Đẩy `signal` tới mọi kết nối đang mở, mỗi kết nối một lần (như Ngày lễ đổi: ai cũng bị ảnh hưởng). */
+  broadcast(signal: Signal): void;
 }
 
 interface Entry {
@@ -83,6 +85,9 @@ export function createEventHub(): EventHub {
         detach(entry);
         entry.connection.close('shutdown');
       }
+    },
+    broadcast(signal) {
+      for (const entry of [...byPerson.values()].flat()) entry.connection.send(signal);
     },
   };
 }

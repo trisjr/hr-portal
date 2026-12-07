@@ -11,6 +11,7 @@ import { createDispatcher, type Dispatcher } from './notify/dispatcher.js';
 import type { FlowClient } from './notify/flow-client.js';
 import { NotificationSender } from './notify/notification-sender.js';
 import { createEventHub } from './realtime/hub.js';
+import { withCacheSignals } from './realtime/signalling-cache.js';
 import { withSignals } from './realtime/signalling-repos.js';
 import { createReportBuilder, createReportDatasetLoader } from './reports/index.js';
 import { clockFromConfig } from './shared/clock.js';
@@ -72,7 +73,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
   // Repo ghi được bọc để phát tín hiệu realtime sau mỗi lần ghi (ADR 0006); mọi handler và job dùng bản bọc.
   const events = createEventHub();
   const repos = withSignals(ports.repos, events);
-  const cache = createRepoCache(repos, clock);
+  const cache = withCacheSignals(createRepoCache(repos, clock), events, clock);
   const rules = attendanceRules;
   const { shifts, goLiveDate } = config;
   const logwork = createLogworkSource(repos.logworkEntries);

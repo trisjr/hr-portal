@@ -1,6 +1,8 @@
 import type { ViewDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { realtimeSetup, REALTIME_DAY, upnOf } from '../realtime/testing.js';
+import type { Leave } from '../shared/model/leave.js';
+import { addDays } from '../shared/time.js';
 import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
 
 const ADMIN = 'TNM020';
@@ -42,7 +44,14 @@ async function setup(at = '08:20') {
       headers: { Origin: TEST_ORIGIN, 'Content-Type': 'application/json', Cookie: await cookie(personnelId) },
       body: JSON.stringify(body),
     });
-  return { ...s, cookie, lateGrace, decide, actJson };
+  /** Ghi `/api/holidays` bằng phiên của Admin. */
+  const holidays = async (method: 'POST' | 'PUT' | 'DELETE', body: Record<string, unknown>) =>
+    s.app.request('/api/holidays', {
+      method,
+      headers: { Origin: TEST_ORIGIN, 'Content-Type': 'application/json', Cookie: await cookie(ADMIN) },
+      body: JSON.stringify(body),
+    });
+  return { ...s, cookie, lateGrace, decide, actJson, holidays };
 }
 
 describe('GET /api/events: today khi Admin quyết đơn của người đó', () => {
@@ -78,6 +87,75 @@ describe('GET /api/events: today khi dòng Logwork đổi', () => {
     await step({ verb: 'editLogwork', ...line, lineId: added!.lineId, content: 'Sửa trang Today' });
     await step({ verb: 'deleteLogwork', personnelId: 'TNM001', workDate: REALTIME_DAY, lineId: added!.lineId });
     expect(new Set(x.signals)).toEqual(new Set(['today']));
+    await act('TNM002', PUNCH('TNM002'));
+    await y.waitFor();
+    expect(y.signals).toEqual(['today']);
+    await Promise.all([x.close(), y.close()]);
+  });
+});
+
+describe('GET /api/events: today khi Ngày lễ đổi, tới mọi kết nối', () => {
+  // Ngày lễ trong tương lai: không bản ghi nào đổi, nên tín hiệu chỉ có thể đến từ việc Ngày lễ đổi.
+  const AHEAD = addDays(REALTIME_DAY, 3);
+
+  /** Đã quét lần đầu (lần quét đầu tính lại cả khoảng ngày còn mở) rồi mới mở stream của X, Y và Admin. */
+  async function opened() {
+    const s = await setup('08:05');
+    await s.service.siteDeps.rescanLeaves();
+    const streams = [await s.open('TNM001'), await s.open('TNM002'), await s.open(ADMIN)];
+    const allGetToday = async () => {
+      await Promise.all(streams.map((st) => st.waitFor()));
+      for (const st of streams) expect(new Set(st.signals)).toEqual(new Set(['today']));
+    };
+    const closeAll = () => Promise.all(streams.map((st) => st.close()));
+    return { ...s, allGetToday, closeAll };
+  }
+
+  test('Admin thêm Ngày lễ: mọi stream nhận today', async () => {
+    const { holidays, allGetToday, closeAll } = await opened();
+    expect((await holidays('POST', { from: AHEAD, to: AHEAD, name: 'Lễ thử' })).status).toBe(200);
+    await allGetToday();
+    await closeAll();
+  });
+
+  test('Admin đổi tên Ngày lễ: mọi stream nhận today', async () => {
+    const { holidays, allGetToday, closeAll, pg, service } = await opened();
+    await pg.repos.holidays.addDates([AHEAD], 'Lễ thử');
+    await service.cache.refresh();
+    expect((await holidays('PUT', { dates: [AHEAD], name: 'Lễ đổi tên' })).status).toBe(200);
+    await allGetToday();
+    await closeAll();
+  });
+
+  test('Admin xóa Ngày lễ: mọi stream nhận today', async () => {
+    const { holidays, allGetToday, closeAll, pg, service } = await opened();
+    await pg.repos.holidays.addDates([AHEAD], 'Lễ thử');
+    await service.cache.refresh();
+    expect((await holidays('DELETE', { dates: [AHEAD] })).status).toBe(200);
+    await allGetToday();
+    await closeAll();
+  });
+});
+
+describe('GET /api/events: today khi Nghỉ phép hôm nay đổi', () => {
+  const LEAVE: Omit<Leave, 'id'> = { personnelId: 'TNM001', date: REALTIME_DAY, type: 'P', half: 'Cả ngày' };
+
+  // HR ghi Nghỉ phép bằng `import:hr` (tiến trình khác): service thấy ở lần làm mới cache kế tiếp (vòng 5 phút).
+  test.each([
+    ['thêm', async (w: { addLeave: (l: Omit<Leave, 'id'>) => Promise<unknown> }) => w.addLeave(LEAVE)],
+    ['xóa', async (w: { removeLeave: (l: Omit<Leave, 'id'>) => Promise<unknown> }) => w.removeLeave(LEAVE)],
+  ] as const)('HR %s Nghỉ phép hôm nay của X: làm mới cache thì stream của X nhận today, Y không', async (what, change) => {
+    const { open, act, pg, service } = await setup('08:05');
+    if (what === 'xóa') {
+      await pg.writer.addLeave(LEAVE);
+      await service.cache.refresh();
+    }
+    const x = await open('TNM001');
+    const y = await open('TNM002');
+    await change(pg.writer);
+    await service.cache.refresh();
+    await x.waitFor();
+    expect(x.signals).toEqual(['today']);
     await act('TNM002', PUNCH('TNM002'));
     await y.waitFor();
     expect(y.signals).toEqual(['today']);
