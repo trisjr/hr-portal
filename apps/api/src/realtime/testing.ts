@@ -39,6 +39,17 @@ const PEOPLE: Person[] = [
   { personnelId: 'TNM021', fullName: 'Phạm Admin', role: 'Admin' },
 ];
 
+/** Các setup đã dựng trong file test hiện tại, để `closeRealtimeSetups` dọn. */
+const openSetups: (() => Promise<void>)[] = [];
+
+/**
+ * Đóng mọi stream (kéo theo heartbeat) và DB của các `realtimeSetup` đã dựng. Gọi trong `afterEach`: vitest chạy
+ * `isolate: false` nên worker dùng lại giữa các file, stream còn mở giữ cả service và PGlite tới hết shard.
+ */
+export async function closeRealtimeSetups(): Promise<void> {
+  await Promise.all(openSetups.splice(0).map((close) => close()));
+}
+
 export const upnOf = (personnelId: string) => `${personnelId.toLowerCase()}@tenomad.test`;
 
 /** Một stream `/api/events` đang mở: `signals` là tên các sự kiện đã nhận, theo thứ tự. */
@@ -116,8 +127,9 @@ async function readStream(res: Response): Promise<OpenStream> {
  */
 export async function realtimeSetup(at = '08:05') {
   const clock = new FakeClock(vn(REALTIME_DAY, at));
+  const db = await openTestDatabase();
   const pg = await createPgRepos({
-    db: await openTestDatabase(),
+    db,
     exportsDir: join(mkdtempSync(join(tmpdir(), 'hr-portal-realtime-')), 'exports'),
     baseUrl: TEST_ORIGIN,
     clock,
@@ -145,6 +157,10 @@ export async function realtimeSetup(at = '08:05') {
     flows: [{ post: () => Promise.resolve({ ok: true, messageId: null }), update: () => Promise.resolve({ ok: true }) }],
     clock,
     logger: { info: () => undefined, error: () => undefined },
+  });
+  openSetups.push(async () => {
+    service.siteDeps.events.closeAll();
+    await db.close();
   });
   await service.cache.refresh();
   const app: Pick<Hono, 'request'> = createServer(service.siteDeps, stubLogin, { distDir: join(tmpdir(), 'khong-co-dist') });

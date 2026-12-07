@@ -1,11 +1,13 @@
 import type { ViewDto } from '@hr-portal/contract';
-import { describe, expect, test } from 'vitest';
-import { realtimeSetup, REALTIME_DAY, upnOf } from '../realtime/testing.js';
+import { afterEach, describe, expect, test } from 'vitest';
+import { closeRealtimeSetups, realtimeSetup, REALTIME_DAY, upnOf } from '../realtime/testing.js';
 import type { Leave } from '../shared/model/leave.js';
 import { addDays } from '../shared/time.js';
 import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
 
 const ADMIN = 'TNM020';
+
+afterEach(closeRealtimeSetups);
 
 const PUNCH = (personnelId: string) => ({
   verb: 'punch',
