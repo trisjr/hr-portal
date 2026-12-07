@@ -296,7 +296,7 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
   );
 }
 
-/** Chờ thêm sau `nextChangeAt` để việc của mốc đó (như job ca vắng) chạy xong trước khi tải lại. */
+/** Chờ thêm sau `nextChangeAt` cho chắc đã qua mốc ở server, bù sai lệch hẹn giờ và độ trễ mạng. */
 const RELOAD_MARGIN_MS = 3000;
 
 /**
