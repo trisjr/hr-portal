@@ -100,7 +100,7 @@ test('thêm dòng cho một ngày: gửi addLogwork với ngày đó rồi tải
   const mock = setup(month(), { 'POST /api/actions': () => json(saved) });
   renderRoute(`/logwork/${MONTH}`);
   fireEvent.click(within(await screen.findByRole('region', { name: DEC_7 })).getByRole('button', { name: 'Add line' }));
-  const form = within(day(DEC_7)).getByRole('form', { name: 'Add logwork' });
+  const form = within(screen.getByRole('dialog', { name: 'Add logwork' })).getByRole('form', { name: 'Add logwork' });
   fireEvent.keyDown(within(form).getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
   fireEvent.click(await screen.findByRole('option', { name: 'Review' }));
   fireEvent.change(within(form).getByRole('textbox', { name: 'Content' }), { target: { value: '  Review the leave flow  ' } });
@@ -121,6 +121,31 @@ test('thêm dòng cho một ngày: gửi addLogwork với ngày đó rồi tải
   });
 });
 
+test('thêm xong một dòng: dialog vẫn mở, form trống, giữ hạng mục vừa chọn để ghi dòng tiếp', async () => {
+  const added = month({
+    days: [
+      {
+        date: '2026-12-09',
+        onLeave: false,
+        entries: [{ lineId: 'L9', addedAt: '2026-12-09T02:00:00.000Z', category: 'Review', content: 'First', links: [] }],
+      },
+    ],
+  });
+  let loads = 0;
+  setup(month(), { [PAGE]: () => json(loads++ === 0 ? month() : added), 'POST /api/actions': () => json(saved) });
+  renderRoute(`/logwork/${MONTH}`);
+  fireEvent.click(within(await screen.findByRole('region', { name: DEC_9 })).getByRole('button', { name: 'Add line' }));
+  const dialog = screen.getByRole('dialog', { name: 'Add logwork' });
+  fireEvent.keyDown(within(dialog).getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
+  fireEvent.click(await screen.findByRole('option', { name: 'Review' }));
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Content' }), { target: { value: 'First' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Add line' }));
+  await waitFor(() => expect(within(dialog).getByRole('textbox', { name: 'Content' })).toHaveValue(''));
+  expect(screen.getByRole('dialog', { name: 'Add logwork' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('combobox', { name: 'Category' })).toHaveTextContent('Review');
+  expect(within(dialog).getByText(/1 line/)).toBeInTheDocument();
+});
+
 test('mỗi dòng hiện giờ thêm (dòng ghi bù kèm ngày) và link rút gọn: PR GitHub thành PR #n (#70)', async () => {
   setup();
   renderRoute(`/logwork/${MONTH}`);
@@ -139,17 +164,18 @@ test('form thêm dòng không có trạng thái, không có gợi ý (#70)', asy
   setup();
   renderRoute(`/logwork/${MONTH}`);
   fireEvent.click(within(await screen.findByRole('region', { name: DEC_9 })).getByRole('button', { name: 'Add line' }));
-  const form = within(within(day(DEC_9)).getByRole('form', { name: 'Add logwork' }));
+  const form = within(within(screen.getByRole('dialog', { name: 'Add logwork' })).getByRole('form', { name: 'Add logwork' }));
   expect(form.queryByRole('radio')).not.toBeInTheDocument();
   expect(form.queryByRole('list')).not.toBeInTheDocument();
-  expect(within(day(DEC_8)).queryByText(/In progress|Done/)).not.toBeInTheDocument();
+  // Dialog modal ẩn phần còn lại của trang khỏi cây truy cập, nên tìm panel với `hidden`.
+  expect(within(screen.getByRole('region', { name: DEC_8, hidden: true })).queryByText(/In progress|Done/)).not.toBeInTheDocument();
 });
 
 test('link không phải http(s): form báo lỗi, không gửi được (#70)', async () => {
   setup();
   renderRoute(`/logwork/${MONTH}`);
   fireEvent.click(within(await screen.findByRole('region', { name: DEC_9 })).getByRole('button', { name: 'Add line' }));
-  const form = within(within(day(DEC_9)).getByRole('form', { name: 'Add logwork' }));
+  const form = within(within(screen.getByRole('dialog', { name: 'Add logwork' })).getByRole('form', { name: 'Add logwork' }));
   fireEvent.keyDown(form.getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
   fireEvent.click(await screen.findByRole('option', { name: 'Dev' }));
   fireEvent.change(form.getByRole('textbox', { name: 'Content' }), { target: { value: 'Ship it' } });
@@ -158,18 +184,20 @@ test('link không phải http(s): form báo lỗi, không gửi được (#70)',
   expect(form.getByRole('button', { name: 'Add line' })).toBeDisabled();
 });
 
-test('server từ chối (tháng vừa chốt): thông báo hiện ở ngày vừa ghi, bản nháp còn nguyên', async () => {
+test('server từ chối (tháng vừa chốt): thông báo hiện trong dialog và ở ngày vừa ghi, bản nháp còn nguyên', async () => {
   const text = 'This month is closed. Logwork can no longer be changed.';
   setup(month(), { 'POST /api/actions': () => json({ kind: 'message', text } satisfies ActionResultDto) });
   renderRoute(`/logwork/${MONTH}`);
   fireEvent.click(within(await screen.findByRole('region', { name: DEC_9 })).getByRole('button', { name: 'Add line' }));
-  const form = within(day(DEC_9)).getByRole('form', { name: 'Add logwork' });
+  const dialog = screen.getByRole('dialog', { name: 'Add logwork' });
+  const form = within(dialog).getByRole('form', { name: 'Add logwork' });
   fireEvent.keyDown(within(form).getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
   fireEvent.click(await screen.findByRole('option', { name: 'Dev' }));
   fireEvent.change(within(form).getByRole('textbox', { name: 'Content' }), { target: { value: 'Build the logwork page' } });
   fireEvent.click(within(form).getByRole('button', { name: 'Add line' }));
-  expect(await within(day(DEC_9)).findByText(text)).toBeInTheDocument();
-  expect(within(day(DEC_9)).getByRole('textbox', { name: 'Content' })).toHaveValue('Build the logwork page');
+  expect(await within(dialog).findByText(text)).toBeInTheDocument();
+  expect(within(screen.getByRole('region', { name: DEC_9, hidden: true })).getByText(text)).toBeInTheDocument();
+  expect(within(dialog).getByRole('textbox', { name: 'Content' })).toHaveValue('Build the logwork page');
 });
 
 test('người không phải logwork: báo không cần logwork, không có ngày nào', async () => {

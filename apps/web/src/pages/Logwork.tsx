@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
-import { EntryRow, entryKey, LineForm } from '@/components/view-cards/LogworkEditor';
+import { EntryRow, entryKey, LineDialog, LineForm } from '@/components/view-cards/LogworkEditor';
 import type { Act } from '@/components/view-cards/shared';
 import { formatDate, formatDateTime, formatLongDate, isoWeekOf, todayVn } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
@@ -204,43 +204,83 @@ function useLogworkWrites(onChanged: () => void) {
   return { actFor, notice };
 }
 
-/** Nút mở form thêm dòng của một ngày. Dòng mới về thì `key` ở cha đổi, form đóng; server từ chối thì bản nháp còn nguyên. */
-function AddLine({ day, categories, base, act }: { day: LogworkDayDto; categories: string[]; base: DayTarget; act: Act }) {
-  const [open, setOpen] = useState(false);
-  const busyKey = `logwork-add-${day.date}`;
-
-  if (!open) {
-    return (
-      <div className="border-t p-1.5">
-        <Button
-          variant="ghost"
-          className="h-11 w-full justify-start px-2 md:h-9"
-          disabled={act.busy !== null}
-          onClick={() => setOpen(true)}
-        >
-          <PlusIcon aria-hidden="true" />
-          Add line
-        </Button>
-      </div>
-    );
-  }
+/** Thông báo hay lỗi của lượt ghi vừa xong ở một ngày. */
+function NoticeAlert({ notice, className }: { notice: Notice; className?: string }) {
   return (
-    <div className="border-t p-3">
-      <LineForm
-        name="Add logwork"
-        categories={categories}
-        initial={{ category: '', content: '', links: '' }}
-        submitLabel="Add line"
-        busyKey={busyKey}
-        act={act}
-        onSubmit={(fields) => act.run(busyKey, { verb: 'addLogwork', ...base, ...fields })}
-        onCancel={() => setOpen(false)}
-      />
-    </div>
+    <Alert
+      variant={notice.tone === 'error' ? 'destructive' : 'info'}
+      role={notice.tone === 'error' ? 'alert' : 'status'}
+      className={className}
+    >
+      {notice.tone === 'error' ? <AlertCircleIcon aria-hidden="true" /> : <InfoIcon aria-hidden="true" />}
+      <AlertDescription>
+        <p>{notice.text}</p>
+      </AlertDescription>
+    </Alert>
   );
 }
 
-/** Một ngày nhập logwork: ngày và trạng thái, các dòng, và nút thêm dòng khi sửa được (tháng chưa chốt, logwork của mình). */
+/**
+ * Nút thêm dòng ở đầu panel ngày, mở dialog form. Dòng mới về thì form dựng lại rỗng nhưng dialog vẫn mở, giữ hạng mục vừa
+ * chọn, để ghi tiếp dòng sau; server từ chối thì bản nháp còn nguyên và lỗi hiện ngay trong dialog.
+ */
+function AddLine({
+  day,
+  categories,
+  base,
+  act,
+  notice,
+}: {
+  day: LogworkDayDto;
+  categories: string[];
+  base: DayTarget;
+  act: Act;
+  notice: Notice | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const [category, setCategory] = useState('');
+  const busyKey = `logwork-add-${day.date}`;
+
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="-my-1.5 h-11 md:h-8"
+        disabled={act.busy !== null}
+        onClick={() => setOpen(true)}
+      >
+        <PlusIcon aria-hidden="true" />
+        Add line
+      </Button>
+      <LineDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Add logwork"
+        description={`${formatLongDate(day.date)} · ${statusText(day)}`}
+      >
+        <LineForm
+          key={day.entries.map((e) => e.lineId).join(' ')}
+          variant="dialog"
+          name="Add logwork"
+          categories={categories}
+          initial={{ category, content: '', links: '' }}
+          submitLabel="Add line"
+          busyKey={busyKey}
+          act={act}
+          onSubmit={(fields) => {
+            setCategory(fields.category);
+            act.run(busyKey, { verb: 'addLogwork', ...base, ...fields });
+          }}
+          onCancel={() => setOpen(false)}
+        />
+        {notice !== null && <NoticeAlert notice={notice} />}
+      </LineDialog>
+    </>
+  );
+}
+
+/** Một ngày nhập logwork: ngày, trạng thái và nút thêm dòng khi sửa được (tháng chưa chốt, logwork của mình), rồi các dòng. */
 function DayPanel({
   day,
   categories,
@@ -269,7 +309,10 @@ function DayPanel({
         <h2 id={headingId} className="label-caps text-label">
           <time dateTime={day.date}>{formatLongDate(day.date)}</time>
         </h2>
-        <p className={cn('label-caps shrink-0', TONE[tone].status)}>{statusText(day)}</p>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <p className={cn('label-caps', TONE[tone].status)}>{statusText(day)}</p>
+          {!readOnly && <AddLine day={day} categories={categories} base={base} act={act} notice={notice} />}
+        </div>
       </div>
       {day.entries.length > 0 && (
         <ul aria-label={`Logwork on ${formatDate(day.date)}`} className="divide-y border-t">
@@ -286,21 +329,7 @@ function DayPanel({
           ))}
         </ul>
       )}
-      {!readOnly && (
-        <AddLine key={day.entries.map((e) => e.lineId).join(' ')} day={day} categories={categories} base={base} act={act} />
-      )}
-      {notice !== null && (
-        <Alert
-          variant={notice.tone === 'error' ? 'destructive' : 'info'}
-          role={notice.tone === 'error' ? 'alert' : 'status'}
-          className="mx-3.5 mb-3 w-auto"
-        >
-          {notice.tone === 'error' ? <AlertCircleIcon aria-hidden="true" /> : <InfoIcon aria-hidden="true" />}
-          <AlertDescription>
-            <p>{notice.text}</p>
-          </AlertDescription>
-        </Alert>
-      )}
+      {notice !== null && <NoticeAlert notice={notice} className="mx-3.5 my-3 w-auto" />}
     </section>
   );
 }
