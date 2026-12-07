@@ -32,6 +32,8 @@ pnpm dev
 
 Mở `http://localhost:5173/dev-login?as=member` để đăng nhập giả rồi vào trang Hôm nay. `as` nhận `member`, `head`, `admin`, `ceo`, `owner`, `unknown` (người không có trong danh sách nhân viên). Phiên hết hạn hoặc bấm Đăng xuất thì FE chuyển tới `/dang-nhap`. Dev-fake không gửi link đăng nhập, nên mở lại `/dev-login` để vào tiếp.
 
+Đồng hồ giả đứng yên ở Thứ Hai 07/12/2026 08:05 (đổi giờ bắt đầu bằng `DEV_CLOCK_START`). Để thử trang Hôm nay tự mở, đóng khung theo giờ, mở `http://localhost:5173/dev-clock?at=07:59`: đồng hồ tua tới 07:59 giờ VN của ngày đang giả rồi chạy tiếp theo giờ thật, và trình duyệt về trang Hôm nay. `at` nhận `HH:MM` hoặc ISO đủ ngày giờ (vd `2026-12-07T13:29:50+07:00`). Route này chỉ có ở dev-fake như `/dev-login`.
+
 Dữ liệu nằm trong bộ nhớ, tắt server là mất. Đồng hồ đứng yên ở Thứ Hai 07/12/2026 08:05 (giờ VN, trong khung check-in sáng); đặt `DEV_CLOCK_START=2026-12-07T13:40:00+07:00` để chạy ở giờ khác.
 
 > **Cảnh báo:** dev-fake chỉ dùng cho dev. Nó có route `/dev-login` cho phép chọn bất kỳ vai nào mà không cần mật khẩu. Script tôn trọng `APP_ENV` có sẵn trong môi trường (chỉ mặc định `development` khi chưa đặt; đặt rỗng `APP_ENV=` thì bị từ chối) và từ chối chạy khi `APP_ENV` khác `development` hoặc khi `NODE_ENV=production`, kể cả khi chạy qua `pnpm dev` (có test chạy qua `pnpm run dev:fake`). Nó chỉ nghe `127.0.0.1` và không được import từ `src/` hay `main.ts`: server production (`createServer`) không có route này (có test kiểm). Cổng 3978 trùng cổng production nên không bao giờ chạy `pnpm dev` trên máy chủ thật.

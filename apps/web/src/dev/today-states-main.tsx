@@ -202,6 +202,8 @@ const today = (): TodayDto => ({
   sources: scene.sources ?? { hasProxyPunch: false },
   shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
   now: at(scene.now),
+  // Cảnh chụp màn hình đứng yên: không hẹn giờ tải lại.
+  nextChangeAt: null,
 });
 
 /** Bấm mốc: ghi mốc đó ở giờ giả của trạng thái rồi trả view mới, như server. */

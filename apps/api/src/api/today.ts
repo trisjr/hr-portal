@@ -2,11 +2,12 @@ import { punchWindow } from '../bot/windows.js';
 import type { View } from '../bot/view.js';
 import { viewOfIntent } from '../bot/views.js';
 import { isScheduled, leaveFor } from '../jobs/recipients.js';
+import { ABSENT_AM_AT, ABSENT_PM_AT } from '../jobs/schedule.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { LeaveType } from '../shared/model/leave.js';
 import type { HrRequest } from '../shared/model/request.js';
-import { localDateOf } from '../shared/time.js';
+import { instantAt, localDateOf } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { pendingForViewer } from '../site/pending.js';
 
@@ -87,6 +88,24 @@ export async function todayPage(
   );
   const sources: TodaySources = { hasProxyPunch: own?.sourceAudit.includes('ADMIN_PROXY') ?? false };
   return { punches, dayOff, shiftsOnLeave, pending, sources };
+}
+
+/**
+ * Lần tới trang Today đổi theo giờ: khung của khối còn `open` mở hoặc đóng, ca chưa Check-in thành ca vắng
+ * (giờ của job ca vắng). `null` khi không còn gì đổi hôm nay,
+ * kể cả ngày không có khối nào. Luôn sau `now` để web không tải lại liên tục.
+ */
+export function nextChangeAt(deps: SiteDeps, punches: View[], now: Date): Date | null {
+  const times: Date[] = [];
+  for (const v of punches) {
+    if ((v.kind !== 'checkIn' && v.kind !== 'checkOut') || v.view.state.kind !== 'open') continue;
+    const card = v.kind === 'checkIn' ? 'CHECK_IN' : 'CHECK_OUT';
+    const { start, end } = punchWindow(v.view.workDate, card, v.view.shift, deps.config.shifts);
+    times.push(start, end);
+    if (card === 'CHECK_IN') times.push(instantAt(v.view.workDate, v.view.shift === 'Sáng' ? ABSENT_AM_AT : ABSENT_PM_AT));
+  }
+  const future = times.filter((t) => t > now).sort((a, b) => a.getTime() - b.getTime());
+  return future[0] ?? null;
 }
 
 /**

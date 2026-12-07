@@ -296,8 +296,35 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
   );
 }
 
+/** Chờ thêm sau `nextChangeAt` để việc của mốc đó (như job ca vắng) chạy xong trước khi tải lại. */
+const RELOAD_MARGIN_MS = 3000;
+
+/**
+ * Tải lại ngầm khi trang đổi theo giờ (`nextChangeAt` của server) và khi tab hiện lại.
+ * Hẹn theo khoảng cách giữa hai giờ của server, nên đồng hồ máy lệch bao nhiêu cũng không ảnh hưởng.
+ */
+function useTodayAutoRefresh(data: TodayDto | null, refresh: () => void) {
+  const nextChangeAt = data?.nextChangeAt ?? null;
+  const serverNow = data?.now ?? null;
+  useEffect(() => {
+    if (nextChangeAt === null || serverNow === null) return;
+    const delay = Math.max(0, Date.parse(nextChangeAt) - Date.parse(serverNow) + RELOAD_MARGIN_MS);
+    const id = window.setTimeout(refresh, delay);
+    return () => window.clearTimeout(id);
+  }, [nextChangeAt, serverNow, refresh]);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [refresh]);
+}
+
 function PersonalToday() {
   const { state, retry, refresh } = useApi<TodayDto>('/api/today');
+  useTodayAutoRefresh(state.status === 'ready' ? state.data : null, refresh);
   switch (state.status) {
     case 'loading':
       return <LoadingState variant="today" />;

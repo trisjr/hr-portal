@@ -9,7 +9,7 @@ import type {
   TodayPunchDto,
 } from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, mainButtons, memberMe, mockApi, renderRoute } from '@/test-utils';
 
 afterEach(() => {
@@ -44,6 +44,7 @@ const today = (over: Partial<TodayDto> = {}): TodayDto => ({
   sources: { hasProxyPunch: false },
   shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
   now: NOON,
+  nextChangeAt: null,
   ...over,
 });
 
@@ -552,4 +553,60 @@ test('đã check-out: khối logwork vẫn hiện để thêm dòng; dòng có g
   expect(within(list).getByRole('link', { name: 'PR #1118' })).toHaveAttribute('href', LINE.links[0]);
   expect(screen.getByRole('form', { name: 'Add logwork' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Confirm check-out' })).not.toBeInTheDocument();
+});
+
+describe('tự tải lại theo giờ của server', () => {
+  // 00:59Z = 07:59 giờ VN; khung Check-in sáng mở lúc 08:00.
+  const SERVER_NOW = '2026-12-01T00:59:00.000Z';
+  const OPENS = '2026-12-01T01:00:00.000Z';
+
+  /** Lần đầu khung chưa mở; các lần sau khung đã mở. */
+  function setupOpening() {
+    let calls = 0;
+    return setup(() => {
+      calls++;
+      return calls === 1
+        ? json(today({ now: SERVER_NOW, punches: [checkIn('Sáng', { kind: 'open' }, OPENS)], nextChangeAt: OPENS }))
+        : json(today({ now: OPENS, punches: [checkIn('Sáng', { kind: 'open' })], nextChangeAt: '2026-12-01T01:30:00.000Z' }));
+    });
+  }
+
+  test('qua nextChangeAt thì tải lại /api/today và hiện nút Check-in', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(SERVER_NOW));
+    const mock = setupOpening();
+    renderRoute('/');
+    expect(await screen.findByText('Opens at')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check-in' })).toBeNull();
+    expect(callsTo(mock, 'GET /api/today')).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(65_000);
+    expect(await screen.findByRole('button', { name: 'Check-in' })).toBeEnabled();
+    expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
+  });
+
+  test('đồng hồ máy chạy nhanh hơn server: hẹn giờ theo giờ server, không tải lại sớm', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // Máy nhanh hơn server 10 phút: không trừ độ lệch thì giờ hẹn đã qua và tải lại ngay.
+    vi.setSystemTime(new Date(Date.parse(SERVER_NOW) + 10 * 60_000));
+    const mock = setupOpening();
+    renderRoute('/');
+    expect(await screen.findByText('Opens at')).toBeInTheDocument();
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(callsTo(mock, 'GET /api/today')).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(35_000);
+    expect(await screen.findByRole('button', { name: 'Check-in' })).toBeEnabled();
+  });
+
+  test('tab hiện lại thì tải lại ngầm', async () => {
+    const mock = setupOpening();
+    renderRoute('/');
+    expect(await screen.findByText('Opens at')).toBeInTheDocument();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(await screen.findByRole('button', { name: 'Check-in' })).toBeEnabled();
+    expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
+    visibility.mockRestore();
+  });
 });
