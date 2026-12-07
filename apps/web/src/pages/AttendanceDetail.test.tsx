@@ -116,6 +116,19 @@ test('ngày không có ai có bản ghi: trạng thái trống, không có bộ 
   expect(screen.queryByRole('combobox', { name: 'Person' })).not.toBeInTheDocument();
 });
 
+test('Head thấy trang và trạng thái trống khi ngày không có ai thuộc Unit của họ', async () => {
+  const headMe: MeDto = {
+    upn: 'head@x.vn',
+    isOwner: false,
+    employee: { personnelId: 'TNM010', fullName: 'Phạm Head Ocean', role: 'Head', unit: 'Ocean' },
+  };
+  mockApi({ 'GET /api/me': () => json(headMe), [`GET /api/attendance-detail/${DAY}`]: () => json([]) });
+  renderAt(`${PATH}?date=${DAY}`);
+  expect(await screen.findByText('No attendance records on this day')).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Access denied' })).not.toBeInTheDocument();
+  expect(within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('link', { name: 'Attendance detail' })).toBeInTheDocument();
+});
+
 test('Member mở thẳng URL: trang Forbidden', async () => {
   const text = 'You do not have permission to view attendance details.';
   mockApi({ 'GET /api/me': () => json(memberMe), [`GET /api/attendance-detail/${DAY}`]: () => json({ error: text }, 403) });

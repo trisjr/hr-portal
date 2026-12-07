@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { emptyRecord } from '../bot/punches.js';
 import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { createHarness } from '../jobs/testing/harness.js';
+import { unitOf } from '../reports/testing/fixtures.js';
 import { parseLocalDate } from '../shared/time.js';
 import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
 import type { AttendanceRecord } from '../shared/model/attendance.js';
@@ -21,8 +22,8 @@ const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (K
 /** `env` của request giả như @hono/node-server: địa chỉ socket của kết nối tới. */
 const from = (remoteAddress: string) => ({ incoming: { socket: { remoteAddress } } });
 
-function setup(at = '08:05', opts: { trustPrivateProxy?: boolean } = {}) {
-  const h = createHarness({ now: vn(DAY, at), employees: FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL });
+function setup(at = '08:05', opts: { trustPrivateProxy?: boolean; employees?: typeof FIXTURE_EMPLOYEES } = {}) {
+  const h = createHarness({ now: vn(DAY, at), employees: opts.employees ?? FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL });
   const deps = h.siteDeps;
   if (opts.trustPrivateProxy) deps.config = { ...deps.config, site: { ...deps.config.site, trustPrivateProxy: true } };
   const app = createApi(deps);
@@ -232,13 +233,11 @@ describe('Attendance detail: người trong ngày và quyền xem', () => {
     expect((await get(`/api/attendance-detail/${DAY}/TNM001`, CEO)).status).toBe(200);
   });
 
-  test('Member và Head (tạm thời) nhận 403 ở cả hai endpoint', async () => {
+  test('Member nhận 403 ở cả hai endpoint', async () => {
     const { get, seedLegacy } = setup('15:00');
     await seedLegacy('TNM001', { inMorning: vn(DAY, '08:00') });
-    for (const upn of [MEMBER, HEAD]) {
-      expect((await get(`/api/attendance-detail/${DAY}`, upn)).status).toBe(403);
-      expect((await get(`/api/attendance-detail/${DAY}/TNM001`, upn)).status).toBe(403);
-    }
+    expect((await get(`/api/attendance-detail/${DAY}`, MEMBER)).status).toBe(403);
+    expect((await get(`/api/attendance-detail/${DAY}/TNM001`, MEMBER)).status).toBe(403);
   });
 
   test('người không tồn tại, người không có bản ghi ngày đó, ngày sai: 404', async () => {
@@ -249,5 +248,69 @@ describe('Attendance detail: người trong ngày và quyền xem', () => {
     expect((await get('/api/attendance-detail/2026-12-08/TNM001')).status).toBe(404);
     expect((await get('/api/attendance-detail/2026-13-01/TNM001')).status).toBe(404);
     expect((await get('/api/attendance-detail/khong-phai-ngay')).status).toBe(404);
+  });
+});
+
+describe('Attendance detail: Head xem theo Unit của bản ghi ngày đó', () => {
+  const HEAD_PIXEL = 'tnm011@tenomad.test';
+  const DAY_A = '2026-12-07';
+  const DAY_B = '2026-12-08';
+
+  /** Bản ghi của `personnelId` ngày `date` mang Unit `unit` (Unit lưu trên bản ghi, không phải Unit hiện tại của người). */
+  function seedIn(h: ReturnType<typeof setup>['h'], personnelId: string, date: string, unit: string | null) {
+    const base = emptyRecord(h.people.find((p) => p.personnelId === personnelId)!, parseLocalDate(date));
+    return h.repos.attendance.mutate(base.recordId, () => ({
+      ...base,
+      unit: unit === null ? null : unitOf(unit),
+      inMorning: vn(date, '08:00'),
+      sourceAudit: ['Tự bấm Teams'],
+    }));
+  }
+
+  test('Head thấy người của Unit mình trong ngày và nhận 403 với người của Unit khác', async () => {
+    const { h, get } = setup('15:00');
+    await seedIn(h, 'TNM001', DAY_A, 'Ocean');
+    await seedIn(h, 'TNM003', DAY_A, 'Pixel');
+
+    const list = await get(`/api/attendance-detail/${DAY_A}`, HEAD);
+    expect(list.status).toBe(200);
+    expect(((await list.json()) as AttendanceDetailPersonDto[]).map((p) => p.personnelId)).toEqual(['TNM001']);
+    expect((await get(`/api/attendance-detail/${DAY_A}/TNM001`, HEAD)).status).toBe(200);
+    expect((await get(`/api/attendance-detail/${DAY_A}/TNM003`, HEAD)).status).toBe(403);
+  });
+
+  test('người chuyển Unit A sang B: Head A thấy ngày ở A và 403 ngày ở B; Head B ngược lại', async () => {
+    const { h, get } = setup('15:00');
+    // TNM001 ở Ocean ngày 07/12, chuyển sang Pixel từ 08/12 (Unit hiện tại trong hồ sơ vẫn là Ocean: không được dùng).
+    await seedIn(h, 'TNM001', DAY_A, 'Ocean');
+    await seedIn(h, 'TNM001', DAY_B, 'Pixel');
+
+    const ids = async (date: string, upn: string) =>
+      ((await (await get(`/api/attendance-detail/${date}`, upn)).json()) as AttendanceDetailPersonDto[]).map((p) => p.personnelId);
+
+    expect((await get(`/api/attendance-detail/${DAY_A}/TNM001`, HEAD)).status).toBe(200);
+    expect((await get(`/api/attendance-detail/${DAY_B}/TNM001`, HEAD)).status).toBe(403);
+    expect(await ids(DAY_A, HEAD)).toEqual(['TNM001']);
+    expect(await ids(DAY_B, HEAD)).toEqual([]);
+
+    expect((await get(`/api/attendance-detail/${DAY_A}/TNM001`, HEAD_PIXEL)).status).toBe(403);
+    expect((await get(`/api/attendance-detail/${DAY_B}/TNM001`, HEAD_PIXEL)).status).toBe(200);
+    expect(await ids(DAY_A, HEAD_PIXEL)).toEqual([]);
+    expect(await ids(DAY_B, HEAD_PIXEL)).toEqual(['TNM001']);
+  });
+
+  test('Head không có Unit thấy danh sách rỗng và 403 với bản ghi không Unit; ngày không có ai trong phạm vi cũng rỗng', async () => {
+    const { get: getHead } = setup('15:00');
+    expect(await (await getHead(`/api/attendance-detail/2026-12-20`, HEAD)).json()).toEqual([]);
+
+    const noUnitHead = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM010' ? { ...e, unit: null } : e));
+    const { h, get } = setup('15:00', { employees: noUnitHead });
+    await seedIn(h, 'TNM003', DAY_A, 'Pixel');
+    await seedIn(h, 'TNM002', DAY_A, null);
+
+    const res = await get(`/api/attendance-detail/${DAY_A}`, HEAD);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([]);
+    expect((await get(`/api/attendance-detail/${DAY_A}/TNM002`, HEAD)).status).toBe(403);
   });
 });
