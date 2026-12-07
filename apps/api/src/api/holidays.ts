@@ -121,7 +121,7 @@ function editableDates(
  * được thì 400, có ngày không phải Ngày lễ thì 404. Chỉ làm mới cache, không tính lại công.
  */
 export async function renameHolidays(
-  deps: Pick<SiteDeps, 'holidayWriter' | 'clock' | 'refreshCache'>,
+  deps: Pick<SiteDeps, 'holidayWriter' | 'clock' | 'refreshCache' | 'logger'>,
   body: Record<string, unknown>,
 ): Promise<HolidayWrite<HolidayDto[]>> {
   const name = nameOf(body.name);
@@ -130,7 +130,12 @@ export async function renameHolidays(
   if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
   const result = await deps.holidayWriter.renameDates(parsed.dates, name.name);
   if ('missing' in result) return { kind: 'not-found', error: { error: notHolidays(result.missing), field: 'dates' } };
-  await deps.refreshCache();
+  try {
+    await deps.refreshCache();
+  } catch (e) {
+    // Tên đã lưu: vòng làm mới cache 5 phút sẽ đọc lại sau.
+    deps.logger.error('Làm mới cache sau khi đổi tên Ngày lễ lỗi', { dates: parsed.dates, error: String(e) });
+  }
   return { kind: 'ok', value: result.renamed.map(toDto(parsed.windowFrom)) };
 }
 

@@ -107,7 +107,13 @@ function RunDates({
             <li key={d.date} className="flex items-center gap-1.5">
               {formatLongDate(d.date)}
               {d.editable ? (
-                <Button variant="ghost" size="icon-sm" aria-label={`Delete ${formatLongDate(d.date)}`} onClick={() => onDeleteDay(d)}>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="@max-[36rem]:size-11"
+                  aria-label={`Delete ${formatLongDate(d.date)}`}
+                  onClick={() => onDeleteDay(d)}
+                >
                   <Trash2Icon aria-hidden="true" />
                 </Button>
               ) : (
@@ -389,6 +395,7 @@ function RenameHolidayDialog({ run, onClose, onSaved }: { run: HolidayRun | null
     setName(run.name);
     setError(null);
   }
+  const dirty = shown !== null && name !== shown.name;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -419,7 +426,15 @@ function RenameHolidayDialog({ run, onClose, onSaved }: { run: HolidayRun | null
 
   return (
     <Dialog open={run !== null} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent
+        className="sm:max-w-md"
+        onInteractOutside={(e) => {
+          if (dirty) e.preventDefault();
+        }}
+        onEscapeKeyDown={(e) => {
+          if (dirty) e.preventDefault();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Rename holiday</DialogTitle>
           <DialogDescription>
@@ -495,6 +510,7 @@ function DeleteHolidayDialog({ run, onClose, onDone }: { run: HolidayRun | null;
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
+            variant="destructive"
             onClick={() => {
               remove();
               onClose();

@@ -160,7 +160,7 @@ sudo systemctl enable --now hr-portal
 
 Owner không cần có trong file nhân viên: `OWNER_EMAIL` luôn đăng nhập được.
 
-### 4.2 Sửa dữ liệu trước khi có trang quản trị
+### 4.2 Sửa dữ liệu
 
 **Ngày lễ quản lý trên trang Ngày lễ** (`/admin/ngay-le`, menu Admin, cho Admin và owner): thêm theo khoảng ngày, đổi tên, xóa cả đợt hoặc từng ngày. Thêm hoặc xóa tính lại công ngay, không chờ vòng 5 phút. Ngày trước ngày 1 tháng trước chỉ xem. `--holidays` và `--delete-holidays` dưới đây giữ cho nạp hàng loạt, ví dụ cả năm từ CSV.
 
