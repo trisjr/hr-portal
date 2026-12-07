@@ -1,3 +1,4 @@
+import type { PunchDevice } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import { parseActionData, REMOVED_VERB_MESSAGE, REMOVED_VERBS } from './action-data.js';
 import { submitProxy } from './commands/proxy.js';
@@ -14,11 +15,11 @@ const OWNED_VERBS = new Set(['punch', 'lateReason', 'addLogwork', 'editLogwork',
 
 /**
  * Xử lý một lượt bấm. `actor` phải lấy qua `employeeByUpn` (chỉ nhân viên `Active`); router tin `actor`
- * và không tự kiểm tra lại trạng thái hoạt động.
+ * và không tự kiểm tra lại trạng thái hoạt động. `device` là thiết bị bấm của request (IP, User-Agent); chỉ verb `punch` dùng.
  */
 export async function routeAction(
   deps: BotDeps,
-  i: { actor: Employee; verb: string; data: unknown },
+  i: { actor: Employee; verb: string; data: unknown; device?: PunchDevice },
 ): Promise<ActionResult> {
   const { actor } = i;
   if (REMOVED_VERBS.has(i.verb)) return notice(REMOVED_VERB_MESSAGE);
@@ -31,7 +32,7 @@ export async function routeAction(
 
   switch (a.verb) {
     case 'punch':
-      return handlePunch(deps, actor, a);
+      return handlePunch(deps, actor, a, i.device);
     case 'lateReason':
       return handleLateReason(deps, actor, a);
     case 'addLogwork':

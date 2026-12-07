@@ -107,6 +107,7 @@ export function makeRecord(
     clickUpTasks: null,
     sourceAudit: [],
     flags: [],
+    punchOrigins: {},
     ...over,
   };
 }

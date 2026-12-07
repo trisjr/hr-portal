@@ -3,7 +3,7 @@ import type { SiteDeps } from '../site/deps.js';
 
 export const ADMIN_ONLY = 'Only Admin can access this page.';
 
-export const proxyLabel = (e: Employee) => `${e.personnelId} - ${e.fullName}${e.unit ? ` (${e.unit.name})` : ''}`;
+export const proxyLabel = (e: Pick<Employee, 'personnelId' | 'fullName' | 'unit'>) => `${e.personnelId} - ${e.fullName}${e.unit ? ` (${e.unit.name})` : ''}`;
 
 /** Người chọn được trong form chấm hộ: đang `Active`, có chấm công, sắp theo mã nhân viên. */
 export async function proxyOptions(deps: SiteDeps): Promise<{ personnelId: string; label: string }[]> {

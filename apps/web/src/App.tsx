@@ -5,6 +5,7 @@ import { LogworkCategoriesPage } from './pages/AdminLogworkCategories';
 import { AdminProxyPage } from './pages/AdminProxy';
 import { ApprovalPage } from './pages/ApprovalDetail';
 import { ApprovalsPage } from './pages/Approvals';
+import { AttendanceDetailPage } from './pages/AttendanceDetail';
 import { EmployeesPage } from './pages/Employees';
 import { HolidaysPage } from './pages/Holidays';
 import { LogworkPage, LogworkRedirect } from './pages/Logwork';
@@ -23,6 +24,7 @@ export const routes: RouteObject[] = [
       { path: '/logwork/:month', element: <LogworkPage /> },
       { path: '/duyet', element: <ApprovalsPage /> },
       { path: '/duyet/:id', element: <ApprovalPage /> },
+      { path: '/chi-tiet-cham-cong', element: <AttendanceDetailPage /> },
       { path: '/admin/cham-ho', element: <AdminProxyPage /> },
       { path: '/admin/xuat-cong', element: <ExportPage /> },
       { path: '/admin/nhan-vien', element: <EmployeesPage /> },

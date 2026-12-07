@@ -31,6 +31,7 @@ function record(date: LocalDate, personnelId: string, patch: Partial<AttendanceR
     clickUpTasks: null,
     sourceAudit: [],
     flags: [],
+    punchOrigins: {},
     ...patch,
   };
 }

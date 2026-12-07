@@ -472,3 +472,42 @@ export interface AdminEmployeeOptionDto {
   personnelId: string;
   label: string;
 }
+
+/** Một người có bản ghi chấm công trong ngày, trong bộ chọn người của trang Attendance detail (`GET /api/attendance-detail/:date`). */
+export interface AttendanceDetailPersonDto {
+  personnelId: string;
+  /** `Mã - Tên (Unit)`, Unit ghi trên bản ghi chấm công ngày đó. */
+  label: string;
+}
+
+export type PunchSlotDto = 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon';
+
+/** Nguồn của một mốc: tự bấm, chấm hộ, hay `unknown` khi mốc ghi trước khi có Thiết bị bấm. */
+export type PunchTriggerDto = 'self' | 'proxy' | 'unknown';
+
+/** Thiết bị bấm (ADR 0007): IP (`unknown` khi không xác định được) và User-Agent thô của request đã ghi mốc. */
+export interface PunchDeviceDto {
+  ip: string;
+  userAgent: string | null;
+  /** Nhãn ngắn tính ở server, ví dụ "iPhone · Safari"; không nhận ra thì "Unknown device". */
+  label: string;
+}
+
+/** Thiết bị bấm đã bị xóa vì ngày làm việc đã qua 3 tháng (ADR 0007); giờ và nguồn mốc vẫn giữ. */
+export type ExpiredPunchDeviceDto = 'expired';
+
+/** Một mốc trên trang Attendance detail. Mốc chưa có giờ thì `source` và `device` là `null`. */
+export interface AttendanceSlotDto {
+  slot: PunchSlotDto;
+  time: IsoDateTime | null;
+  source: PunchTriggerDto | null;
+  /** Chỉ mốc tự bấm có thiết bị bấm; `'expired'` khi đã bị xóa theo hạn lưu. */
+  device: PunchDeviceDto | ExpiredPunchDeviceDto | null;
+}
+
+/** Một người, một ngày trên trang Attendance detail (`GET /api/attendance-detail/:date/:personnelId`): 4 mốc theo thứ tự trong ngày. */
+export interface AttendanceDetailDto {
+  person: { personnelId: string; fullName: string };
+  date: LocalDateStr;
+  slots: AttendanceSlotDto[];
+}

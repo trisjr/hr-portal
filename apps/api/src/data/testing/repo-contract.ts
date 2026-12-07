@@ -122,6 +122,7 @@ export function record(date: LocalDate, personnelId: string, patch: Partial<Atte
     clickUpTasks: null,
     sourceAudit: [],
     flags: [],
+    punchOrigins: {},
     ...patch,
   };
 }
@@ -261,6 +262,11 @@ export function describeRepoContract(
         clickUpTasks: '09:00 Dev\n10:00 Test',
         sourceAudit: ['Tự bấm Teams', 'ADMIN_PROXY'],
         flags: ['AUTO_OUT_MORNING'],
+        punchOrigins: {
+          inMorning: { trigger: 'self', device: { ip: '2001:db8::1', userAgent: 'Mozilla/5.0 (iPhone)' } },
+          outMorning: { trigger: 'self', device: { ip: 'unknown', userAgent: null } },
+          inAfternoon: { trigger: 'proxy', device: null },
+        },
       });
       expect(await attendance.mutate(id, () => r)).toEqual(r);
       expect(await attendance.get(id)).toEqual(r);

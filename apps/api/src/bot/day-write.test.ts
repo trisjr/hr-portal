@@ -25,6 +25,7 @@ function proxyWrite(t: TestDeps, time: string, patch: Partial<DayWrite> = {}): D
         slot: 'inMorning',
         at: at(time),
         trigger: 'proxy',
+        device: null,
         overwrite: true,
       }),
     ...patch,

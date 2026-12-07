@@ -1,6 +1,8 @@
 import type {
   AdminEmployeeOptionDto,
   ApiError,
+  AttendanceDetailDto,
+  AttendanceDetailPersonDto,
   ApprovalListDto,
   ApprovalListItemDto,
   ClickUpSyncWeekDto,
@@ -27,6 +29,7 @@ import { resolveViewer, type Viewer } from '../site/viewer.js';
 import { ADMIN_ONLY, proxyOptions } from './admin.js';
 import { adminClickUpSync } from './admin-clickup-sync.js';
 import { approvalDetailView } from './approvals.js';
+import { ATTENDANCE_DETAIL_FORBIDDEN, attendanceDetailDto, attendancePeople, attendanceScope } from './attendance-detail.js';
 import { openEvents } from './events.js';
 import { canReadLogwork, logworkMonth, logworkPeople, parseMonth } from './logwork.js';
 import { CLICKUP_OWN_ONLY, clickUpWeek, currentIsoWeek, setClickUpSync, syncOwnWeek, type ClickUpSiteDeps } from './clickup-sync.js';
@@ -49,6 +52,8 @@ import {
   UNKNOWN_VIEWER,
 } from './messages.js';
 import { toActionDto, toDto } from './serialize.js';
+import { clientIp } from '../site/client-ip.js';
+import { recordIdOf } from '../shared/model/attendance.js';
 import { nextChangeAt, punchOpensAt, todayPage } from './today.js';
 import { addHolidays, BAD_YEAR, deleteHolidays, holidayList, parseYear, renameHolidays, type HolidayWrite } from './holidays.js';
 import { addUnit, removeUnit, renameUnit, setUnitActive, unitList, type UnitWrite } from './units.js';
@@ -215,6 +220,35 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     return c.json(page);
   });
 
+  // Trang Attendance detail (#133): mốc của một người một ngày kèm Thiết bị bấm, chỉ xem (ADR 0007).
+  const attendanceDay = (c: Context<ApiEnv>): LocalDate | null => {
+    try {
+      return parseLocalDate(c.req.param('date') ?? '');
+    } catch {
+      return null;
+    }
+  };
+
+  app.get('/api/attendance-detail/:date', async (c) => {
+    const inScope = attendanceScope(c.get('viewer').employee);
+    if (inScope === null) return c.json({ error: ATTENDANCE_DETAIL_FORBIDDEN } satisfies ApiError, 403);
+    const date = attendanceDay(c);
+    if (date === null) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
+    const people: AttendanceDetailPersonDto[] = await attendancePeople(deps, date, inScope);
+    return c.json(people);
+  });
+
+  app.get('/api/attendance-detail/:date/:personnelId', async (c) => {
+    const inScope = attendanceScope(c.get('viewer').employee);
+    if (inScope === null) return c.json({ error: ATTENDANCE_DETAIL_FORBIDDEN } satisfies ApiError, 403);
+    const date = attendanceDay(c);
+    const record = date === null ? null : await deps.attendance.get(recordIdOf(date, c.req.param('personnelId')));
+    if (record === null) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
+    if (!inScope(record)) return c.json({ error: ATTENDANCE_DETAIL_FORBIDDEN } satisfies ApiError, 403);
+    const detail: AttendanceDetailDto = attendanceDetailDto(record);
+    return c.json(detail);
+  });
+
   app.post('/api/actions', async (c) => {
     const { employee } = c.get('viewer');
     if (employee === null) return c.json({ error: UNKNOWN_VIEWER } satisfies ApiError, 403);
@@ -230,7 +264,9 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     const data: Record<string, string> = {};
     for (const [key, value] of Object.entries(body)) if (typeof value === 'string') data[key] = value;
     try {
-      return c.json(toActionDto(await routeAction(deps, { actor: employee, verb: body.verb, data })));
+      // Thiết bị bấm (ADR 0007): IP lấy như giới hạn đăng nhập, chỉ tin X-Forwarded-For từ proxy tin cậy.
+      const device = { ip: clientIp(c, site.trustPrivateProxy), userAgent: c.req.header('User-Agent') ?? null };
+      return c.json(toActionDto(await routeAction(deps, { actor: employee, verb: body.verb, data, device })));
     } catch (e) {
       deps.logger.error('Lỗi xử lý lượt bấm', {
         actor: employee.personnelId,

@@ -1,4 +1,4 @@
-import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance.js';
+import { recordIdOf, type AttendanceRecord, type PunchDevice } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
 import { formatTime } from '../../shared/format.js';
 import type { DailyLogwork } from '../../shared/ports/logwork.js';
@@ -6,7 +6,7 @@ import type { LocalDate } from '../../shared/time.js';
 import type { ActionData, PunchSlot } from '../action-data.js';
 import { writeDay } from '../day-write.js';
 import { notice, type BotDeps } from '../deps.js';
-import { applyPunch, slotOf } from '../punches.js';
+import { applyPunch, slotOf, UNKNOWN_DEVICE } from '../punches.js';
 import { viewResult, type ActionResult, type CheckOutView } from '../view.js';
 import { logworkEditorOf } from '../views.js';
 import { isOpen, punchWindow } from '../windows.js';
@@ -22,7 +22,7 @@ type PunchAction = Extract<ActionData, { verb: 'punch' }>;
  */
 async function writeSelfPunch(
   deps: BotDeps,
-  i: { employee: Employee; workDate: LocalDate; slot: PunchSlot; at: Date; now: Date; daily: DailyLogwork | null },
+  i: { employee: Employee; workDate: LocalDate; slot: PunchSlot; at: Date; now: Date; daily: DailyLogwork | null; device: PunchDevice },
 ): Promise<AttendanceRecord> {
   const { record } = await writeDay(deps, {
     employee: i.employee,
@@ -38,6 +38,7 @@ async function writeSelfPunch(
         slot: i.slot,
         at: i.at,
         trigger: 'self',
+        device: i.device,
         overwrite: false,
       });
       if (i.daily === null || r.changes.length === 0) return r;
@@ -54,14 +55,14 @@ async function writeSelfPunch(
   return record;
 }
 
-async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now: Date): Promise<ActionResult> {
+async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now: Date, device: PunchDevice): Promise<ActionResult> {
   const base = { personnelId: actor.personnelId, workDate: a.workDate, shift: a.shift };
   if (!isOpen(punchWindow(a.workDate, 'CHECK_IN', a.shift, deps.config.shifts), now)) {
     const record = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
     return viewResult(expiredCheckInView(deps, { ...base, record }));
   }
   const inSlot = slotOf('CHECK_IN', a.shift);
-  const record = await writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot: inSlot, at: now, now, daily: null });
+  const record = await writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot: inSlot, at: now, now, daily: null, device });
   const inAt = record[inSlot]!;
   await voidAbsentShift(deps, { person: actor, workDate: a.workDate, shift: a.shift, inAt, actor: actor.personnelId, now });
   const late = await assessLate(deps, { ...base, inAt });
@@ -69,7 +70,7 @@ async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now
 }
 
 /** Check-out chỉ mở từ giờ kết thúc ca; về trước giờ thì Admin chấm hộ (ADR 0001). */
-async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, now: Date): Promise<ActionResult> {
+async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, now: Date, device: PunchDevice): Promise<ActionResult> {
   const base = { personnelId: actor.personnelId, workDate: a.workDate, shift: a.shift };
   const slot = slotOf('CHECK_OUT', a.shift);
   const window = punchWindow(a.workDate, 'CHECK_OUT', a.shift, deps.config.shifts);
@@ -88,12 +89,18 @@ async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, no
   // Out chiều đọc dòng logwork để đặt `LogworkStatus`. Đọc và ghi trong lượt logwork của bản ghi: dòng thêm, sửa, xóa lúc đó được tính lại sau lần ghi này.
   const record = await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
     const daily = slot === 'outAfternoon' ? await deps.logwork.getDailyLogwork(actor, a.workDate) : null;
-    return writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot, at: now, now, daily });
+    return writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot, at: now, now, daily, device });
   });
   return checkOut({ kind: 'done', outAt: record[slot]! });
 }
 
-export async function handlePunch(deps: BotDeps, actor: Employee, a: PunchAction): Promise<ActionResult> {
+/** `device`: thiết bị bấm của request, lưu cùng mốc được ghi (ADR 0007). */
+export async function handlePunch(
+  deps: BotDeps,
+  actor: Employee,
+  a: PunchAction,
+  device: PunchDevice = UNKNOWN_DEVICE,
+): Promise<ActionResult> {
   const now = deps.clock.now();
-  return a.card === 'CHECK_IN' ? handleCheckIn(deps, actor, a, now) : handleCheckOut(deps, actor, a, now);
+  return a.card === 'CHECK_IN' ? handleCheckIn(deps, actor, a, now, device) : handleCheckOut(deps, actor, a, now, device);
 }

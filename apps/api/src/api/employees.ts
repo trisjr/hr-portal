@@ -45,7 +45,7 @@ export type EmployeeWrite<T> = { kind: 'invalid'; errors: string[] } | { kind: '
 
 export const canManageEmployees = (v: Viewer) => v.isOwner || v.employee?.role === 'Admin';
 
-const byPersonnelId = (a: Employee, b: Employee) => (a.personnelId < b.personnelId ? -1 : a.personnelId > b.personnelId ? 1 : 0);
+export const byPersonnelId = (a: Pick<Employee, 'personnelId'>, b: Pick<Employee, 'personnelId'>) => (a.personnelId < b.personnelId ? -1 : a.personnelId > b.personnelId ? 1 : 0);
 
 export async function employeeList(deps: SiteDeps): Promise<EmployeeDto[]> {
   // Đọc qua cache như các trang khác; ghi xong luôn `refreshCache` nên danh sách thấy ngay người mới.

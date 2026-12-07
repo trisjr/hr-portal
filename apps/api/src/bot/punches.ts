@@ -1,5 +1,12 @@
 import type { AdjustmentSource } from '../shared/model/adjustment-log.js';
-import { recordIdOf, type AttendanceRecord, type ShiftName, type SourceAudit } from '../shared/model/attendance.js';
+import {
+  recordIdOf,
+  type AttendanceRecord,
+  type PunchDevice,
+  type PunchTrigger,
+  type ShiftName,
+  type SourceAudit,
+} from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { LocalDate } from '../shared/time.js';
 import type { PunchSlot } from './action-data.js';
@@ -11,7 +18,10 @@ export const PUNCH_COLUMN: Record<PunchSlot, string> = {
   outAfternoon: 'OutAfternoon',
 };
 
-export type PunchTrigger = 'self' | 'proxy';
+export type { PunchTrigger };
+
+/** Thiết bị bấm của lượt tự bấm không qua HTTP (test, script): không biết IP lẫn User-Agent. */
+export const UNKNOWN_DEVICE: PunchDevice = { ip: 'unknown', userAgent: null };
 
 /** `source = null`: nhân viên tự bấm, không ghi log điều chỉnh. */
 export interface PunchChange {
@@ -58,6 +68,7 @@ export function emptyRecord(employee: Employee, workDate: LocalDate): Attendance
     clickUpTasks: null,
     sourceAudit: [],
     flags: [],
+    punchOrigins: {},
   };
 }
 
@@ -78,10 +89,15 @@ export interface ApplyPunchInput {
   slot: PunchSlot;
   at: Date;
   trigger: PunchTrigger;
+  /** Thiết bị bấm của lượt tự bấm; chấm hộ bỏ qua (mốc chấm hộ không có thiết bị bấm). */
+  device: PunchDevice | null;
   overwrite: boolean;
 }
 
-/** Hàm thuần: không sửa `current`. */
+/**
+ * Hàm thuần: không sửa `current`. Mốc được ghi thì nguồn của mốc đổi theo: tự bấm kèm thiết bị bấm, chấm hộ không có
+ * (chấm hộ đè mốc tự bấm thì thiết bị bấm cũ mất hẳn). Mốc không đổi thì giữ nguồn cũ.
+ */
 export function applyPunch(i: ApplyPunchInput): { record: AttendanceRecord; changes: PunchChange[] } {
   const base = i.current ?? emptyRecord(i.employee, i.workDate);
   const old = base[i.slot];
@@ -93,6 +109,10 @@ export function applyPunch(i: ApplyPunchInput): { record: AttendanceRecord; chan
     ...base,
     [i.slot]: i.at,
     sourceAudit: withItem(base.sourceAudit, AUDIT[i.trigger]),
+    punchOrigins: {
+      ...base.punchOrigins,
+      [i.slot]: { trigger: i.trigger, device: i.trigger === 'self' ? i.device : null },
+    },
   };
   const changes: PunchChange[] = [
     { slot: i.slot, oldValue: old, newValue: i.at, source: LOG_SOURCE[i.trigger] },

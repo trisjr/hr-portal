@@ -44,6 +44,7 @@ function punch(patch: Partial<ApplyPunchInput>) {
     slot: 'inMorning',
     at: at('08:05'),
     trigger: 'self',
+    device: { ip: '198.51.100.4', userAgent: null },
     overwrite: false,
     ...patch,
   });

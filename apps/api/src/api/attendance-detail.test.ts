@@ -1,0 +1,392 @@
+import type { AttendanceDetailDto, AttendanceDetailPersonDto } from '@hr-portal/contract';
+import { describe, expect, test } from 'vitest';
+import { emptyRecord } from '../bot/punches.js';
+import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
+import { vnAt } from '../jobs/testing/day.js';
+import { createHarness } from '../jobs/testing/harness.js';
+import { unitOf } from '../reports/testing/fixtures.js';
+import { parseLocalDate } from '../shared/time.js';
+import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
+import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
+import { createApi } from './app.js';
+
+const DAY = '2026-12-07';
+const D = parseLocalDate(DAY);
+const MEMBER = 'tnm001@tenomad.test';
+const ADMIN = 'tnm020@tenomad.test';
+const CEO = 'tnm030@tenomad.test';
+const HEAD = 'tnm010@tenomad.test';
+
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+/** `env` của request giả như @hono/node-server: địa chỉ socket của kết nối tới. */
+const from = (remoteAddress: string) => ({ incoming: { socket: { remoteAddress } } });
+
+function setup(at = '08:05', opts: { trustPrivateProxy?: boolean; employees?: typeof FIXTURE_EMPLOYEES } = {}) {
+  const h = createHarness({ now: vn(DAY, at), employees: opts.employees ?? FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL });
+  const deps = h.siteDeps;
+  if (opts.trustPrivateProxy) deps.config = { ...deps.config, site: { ...deps.config.site, trustPrivateProxy: true } };
+  const app = createApi(deps);
+  /** Tự bấm như trình duyệt: từ `remote` (`null`: không có thông tin kết nối), kèm `User-Agent` (`null`: không có header). */
+  const punch = async (
+    card: 'CHECK_IN' | 'CHECK_OUT',
+    shift: 'Sáng' | 'Chiều',
+    {
+      upn = MEMBER,
+      personnelId = 'TNM001',
+      remote = '198.51.100.4',
+      userAgent = IPHONE,
+      headers = {},
+    }: { upn?: string; personnelId?: string; remote?: string | null; userAgent?: string | null; headers?: Record<string, string> } = {},
+  ) => {
+    const res = await app.request(
+      '/api/actions',
+      {
+        method: 'POST',
+        headers: {
+          Origin: TEST_ORIGIN,
+          'Content-Type': 'application/json',
+          Cookie: await sessionCookie(deps, upn),
+          ...(userAgent === null ? {} : { 'User-Agent': userAgent }),
+          ...headers,
+        },
+        body: JSON.stringify({ verb: 'punch', personnelId, workDate: DAY, card, shift, choice: 'confirm' }),
+      },
+      remote === null ? undefined : from(remote),
+    );
+    expect(res.status).toBe(200);
+    return res;
+  };
+  const get = async (path: string, upn = ADMIN) => app.request(path, { headers: { Cookie: await sessionCookie(deps, upn) } });
+  const detail = async (personnelId = 'TNM001', date = DAY, upn = ADMIN) => {
+    const res = await get(`/api/attendance-detail/${date}/${personnelId}`, upn);
+    expect(res.status).toBe(200);
+    return (await res.json()) as AttendanceDetailDto;
+  };
+  const slot = async (name: string, personnelId = 'TNM001') => (await detail(personnelId)).slots.find((s) => s.slot === name)!;
+  const proxy = async (slot: string, time: string) => {
+    const res = await app.request('/api/actions', {
+      method: 'POST',
+      headers: { Origin: TEST_ORIGIN, 'Content-Type': 'application/json', Cookie: await sessionCookie(deps, ADMIN), 'User-Agent': WINDOWS },
+      body: JSON.stringify({ verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot, workDate: DAY, time, reason: 'quên bấm' }),
+    }, from('192.0.2.50'));
+    expect(JSON.stringify(await res.json())).toContain('Recorded');
+  };
+  /** Bản ghi như trước khi có Thiết bị bấm: có giờ mốc, không có nguồn từng mốc. */
+  const seedLegacy = (personnelId: string, patch: Partial<AttendanceRecord>) => {
+    const base = emptyRecord(h.people.find((p) => p.personnelId === personnelId)!, D);
+    return h.repos.attendance.mutate(base.recordId, () => ({ ...base, sourceAudit: ['Tự bấm Teams'], ...patch }));
+  };
+  return { h, deps, app, punch, get, detail, slot, proxy, seedLegacy };
+}
+
+describe('Thiết bị bấm: ghi IP và User-Agent khi tự bấm', () => {
+  test('tự bấm In và Out sáng: mỗi mốc giữ IP và User-Agent của lượt bấm ghi nó', async () => {
+    const { h, punch, detail } = setup('08:05');
+    await punch('CHECK_IN', 'Sáng', { remote: '198.51.100.4', userAgent: IPHONE });
+    h.clock.set(vn(DAY, '12:02'));
+    await punch('CHECK_OUT', 'Sáng', { remote: '203.0.113.7', userAgent: WINDOWS });
+
+    expect(await detail()).toEqual({
+      person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn A' },
+      date: DAY,
+      slots: [
+        { slot: 'inMorning', time: vn(DAY, '08:05').toISOString(), source: 'self', device: { ip: '198.51.100.4', userAgent: IPHONE, label: 'iPhone · Safari' } },
+        { slot: 'outMorning', time: vn(DAY, '12:02').toISOString(), source: 'self', device: { ip: '203.0.113.7', userAgent: WINDOWS, label: 'Windows · Chrome' } },
+        { slot: 'inAfternoon', time: null, source: null, device: null },
+        { slot: 'outAfternoon', time: null, source: null, device: null },
+      ],
+    } satisfies AttendanceDetailDto);
+  });
+
+  test('bấm lại Check-out khi đã có Out: giữ thiết bị bấm của lượt đầu', async () => {
+    const { h, punch, slot } = setup('08:05');
+    await punch('CHECK_IN', 'Sáng');
+    h.clock.set(vn(DAY, '12:02'));
+    await punch('CHECK_OUT', 'Sáng', { remote: '203.0.113.7', userAgent: WINDOWS });
+    h.clock.set(vn(DAY, '12:20'));
+    await punch('CHECK_OUT', 'Sáng', { remote: '192.0.2.99', userAgent: IPHONE });
+    expect(await slot('outMorning')).toEqual({
+      slot: 'outMorning',
+      time: vn(DAY, '12:02').toISOString(),
+      source: 'self',
+      device: { ip: '203.0.113.7', userAgent: WINDOWS, label: 'Windows · Chrome' },
+    });
+  });
+
+  test('X-Forwarded-For chỉ được tin khi kết nối tới từ proxy tin cậy', async () => {
+    const xff = { 'X-Forwarded-For': '1.2.3.4, 203.0.113.9' };
+    const trusting = setup('08:05', { trustPrivateProxy: true });
+    await trusting.punch('CHECK_IN', 'Sáng', { remote: '10.0.1.5', headers: xff });
+    expect((await trusting.slot('inMorning')).device).toMatchObject({ ip: '203.0.113.9' });
+
+    const strict = setup('08:05');
+    await strict.punch('CHECK_IN', 'Sáng', { remote: '10.0.1.5', headers: xff });
+    expect((await strict.slot('inMorning')).device).toMatchObject({ ip: '10.0.1.5' });
+
+    const outside = setup('08:05', { trustPrivateProxy: true });
+    await outside.punch('CHECK_IN', 'Sáng', { remote: '198.51.100.4', headers: xff });
+    expect((await outside.slot('inMorning')).device).toMatchObject({ ip: '198.51.100.4' });
+  });
+
+  test('không có User-Agent và không biết IP: vẫn bấm được, lưu đúng như vậy', async () => {
+    const { punch, slot } = setup('08:05');
+    await punch('CHECK_IN', 'Sáng', { remote: null, userAgent: null });
+    expect(await slot('inMorning')).toEqual({
+      slot: 'inMorning',
+      time: vn(DAY, '08:05').toISOString(),
+      source: 'self',
+      device: { ip: 'unknown', userAgent: null, label: 'Unknown device' },
+    });
+  });
+});
+
+describe('Thiết bị bấm: nhãn dễ đọc', () => {
+  const UA = {
+    ipad: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+    androidChrome: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+    androidTeams: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 TeamsMobile-Android/1.0 Teams/1.0',
+    winEdge: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
+    winFirefox: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0',
+    winTeams: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Teams/1.7.0 Chrome/126.0.0.0 Electron/31.0.0 Safari/537.36',
+    macSafari: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+    macChrome: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    linuxFirefox: 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0',
+    linuxChrome: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  };
+  const CASES: [string, string][] = [
+    [IPHONE, 'iPhone · Safari'],
+    [UA.ipad, 'iPad · Safari'],
+    [UA.androidChrome, 'Android · Chrome'],
+    [UA.androidTeams, 'Android · Teams'],
+    [WINDOWS, 'Windows · Chrome'],
+    [UA.winEdge, 'Windows · Edge'],
+    [UA.winFirefox, 'Windows · Firefox'],
+    [UA.winTeams, 'Windows · Teams'],
+    [UA.macSafari, 'macOS · Safari'],
+    [UA.macChrome, 'macOS · Chrome'],
+    [UA.linuxFirefox, 'Linux · Firefox'],
+    [UA.linuxChrome, 'Linux · Chrome'],
+    ['curl/8.4.0', 'Unknown device'],
+    ['', 'Unknown device'],
+  ];
+
+  test.each(CASES)('User-Agent thật %s: nhãn %s', async (userAgent, label) => {
+    const { punch, slot } = setup('08:05');
+    await punch('CHECK_IN', 'Sáng', { userAgent: userAgent || null });
+    const s = await slot('inMorning');
+    expect(s.device).toMatchObject({ label, userAgent: userAgent || null });
+  });
+});
+
+describe('Thiết bị bấm: chấm hộ và mốc cũ', () => {
+  test('chấm hộ mốc trống: nguồn proxy, không có thiết bị bấm (kể cả của Admin)', async () => {
+    const { h, proxy, slot } = setup('15:00');
+    await proxy('inMorning', '08:00');
+    expect(await slot('inMorning')).toEqual({ slot: 'inMorning', time: vn(DAY, '08:00').toISOString(), source: 'proxy', device: null });
+    expect(JSON.stringify(await h.repos.logs.listInRange(D, D))).not.toContain('192.0.2.50');
+  });
+
+  test('chấm hộ đè mốc tự bấm: thiết bị bấm cũ mất, log điều chỉnh không giữ thiết bị', async () => {
+    const { h, punch, proxy, slot } = setup('08:40');
+    await punch('CHECK_IN', 'Sáng', { remote: '198.51.100.4', userAgent: IPHONE });
+    h.clock.set(vn(DAY, '15:00'));
+    await proxy('inMorning', '08:00');
+    expect(await slot('inMorning')).toEqual({ slot: 'inMorning', time: vn(DAY, '08:00').toISOString(), source: 'proxy', device: null });
+    const logs = JSON.stringify(await h.repos.logs.listInRange(D, D));
+    expect(logs).toContain('InMorning');
+    expect(logs).not.toContain('198.51.100.4');
+    expect(logs).not.toContain('iPhone');
+  });
+
+  test('bản ghi trước khi có Thiết bị bấm: mốc có giờ ghi nguồn unknown', async () => {
+    const { seedLegacy, detail } = setup('15:00');
+    await seedLegacy('TNM001', { inMorning: vn(DAY, '08:01'), outMorning: vn(DAY, '12:00') });
+    expect((await detail()).slots).toEqual([
+      { slot: 'inMorning', time: vn(DAY, '08:01').toISOString(), source: 'unknown', device: null },
+      { slot: 'outMorning', time: vn(DAY, '12:00').toISOString(), source: 'unknown', device: null },
+      { slot: 'inAfternoon', time: null, source: null, device: null },
+      { slot: 'outAfternoon', time: null, source: null, device: null },
+    ]);
+  });
+});
+
+describe('Attendance detail: người trong ngày và quyền xem', () => {
+  test('danh sách người có bản ghi trong ngày, sắp theo mã, nhãn như bộ chọn người', async () => {
+    const { h, get, seedLegacy } = setup('15:00');
+    await seedLegacy('TNM003', { inMorning: vn(DAY, '08:00') });
+    await seedLegacy('TNM001', { inMorning: vn(DAY, '08:00') });
+    const other = emptyRecord(h.people.find((e) => e.personnelId === 'TNM002')!, parseLocalDate('2026-12-08'));
+    await h.repos.attendance.mutate(other.recordId, () => other);
+    const res = await get(`/api/attendance-detail/${DAY}`);
+    expect(res.status).toBe(200);
+    const people = (await res.json()) as AttendanceDetailPersonDto[];
+    expect(people.map((p) => p.personnelId)).toEqual(['TNM001', 'TNM003']);
+    expect(people[0]!.label).toMatch(/^TNM001 - Nguyễn Văn A/);
+  });
+
+  test('CEO xem được như Admin', async () => {
+    const { get, seedLegacy } = setup('15:00');
+    await seedLegacy('TNM001', { inMorning: vn(DAY, '08:00') });
+    expect((await get(`/api/attendance-detail/${DAY}`, CEO)).status).toBe(200);
+    expect((await get(`/api/attendance-detail/${DAY}/TNM001`, CEO)).status).toBe(200);
+  });
+
+  test('Member nhận 403 ở cả hai endpoint', async () => {
+    const { get, seedLegacy } = setup('15:00');
+    await seedLegacy('TNM001', { inMorning: vn(DAY, '08:00') });
+    expect((await get(`/api/attendance-detail/${DAY}`, MEMBER)).status).toBe(403);
+    expect((await get(`/api/attendance-detail/${DAY}/TNM001`, MEMBER)).status).toBe(403);
+  });
+
+  test('người không tồn tại, người không có bản ghi ngày đó, ngày sai: 404', async () => {
+    const { get, seedLegacy } = setup('15:00');
+    await seedLegacy('TNM001', { inMorning: vn(DAY, '08:00') });
+    expect((await get(`/api/attendance-detail/${DAY}/TNM999`)).status).toBe(404);
+    expect((await get(`/api/attendance-detail/${DAY}/TNM002`)).status).toBe(404);
+    expect((await get('/api/attendance-detail/2026-12-08/TNM001')).status).toBe(404);
+    expect((await get('/api/attendance-detail/2026-13-01/TNM001')).status).toBe(404);
+    expect((await get('/api/attendance-detail/khong-phai-ngay')).status).toBe(404);
+  });
+});
+
+describe('Thiết bị bấm: xóa sau 3 tháng (ADR 0007)', () => {
+  /** Chạy job cuối ngày của `date` (23:59): job xóa thiết bị bấm chạy trong đó. */
+  const runEndOfDay = async (h: ReturnType<typeof setup>['h'], date: string) => {
+    h.clock.set(vnAt(date, '23:59:30'));
+    await h.jobs.tick();
+  };
+  const withoutOrigins = (r: AttendanceRecord) => ({ ...r, punchOrigins: {} });
+
+  test('quá 3 tháng: mốc tự bấm thành expired, giờ, nguồn và trạng thái ngày giữ nguyên; mốc chấm hộ vẫn không có thiết bị', async () => {
+    const { h, punch, proxy, slot } = setup('08:05');
+    await punch('CHECK_IN', 'Sáng');
+    h.clock.set(vn(DAY, '15:00'));
+    await proxy('outMorning', '12:00');
+    await runEndOfDay(h, DAY);
+    const id = recordIdOf(D, 'TNM001');
+    const before = (await h.repos.attendance.get(id))!;
+    expect(before.shift1Status).not.toBeNull();
+
+    await runEndOfDay(h, '2027-03-08');
+
+    expect(await slot('inMorning')).toEqual({ slot: 'inMorning', time: vn(DAY, '08:05').toISOString(), source: 'self', device: 'expired' });
+    expect(await slot('outMorning')).toEqual({ slot: 'outMorning', time: vn(DAY, '12:00').toISOString(), source: 'proxy', device: null });
+    expect(withoutOrigins((await h.repos.attendance.get(id))!)).toEqual(withoutOrigins(before));
+  });
+
+  test('vừa đúng 3 tháng: còn giữ thiết bị bấm', async () => {
+    const { h, punch, detail } = setup('08:05');
+    await punch('CHECK_IN', 'Sáng');
+    const inside = emptyRecord(h.people.find((p) => p.personnelId === 'TNM001')!, parseLocalDate('2026-12-08'));
+    await h.repos.attendance.mutate(inside.recordId, () => ({
+      ...inside,
+      inMorning: vn('2026-12-08', '08:01'),
+      sourceAudit: ['Tự bấm Teams'],
+      punchOrigins: { inMorning: { trigger: 'self', device: { ip: '198.51.100.4', userAgent: IPHONE } } },
+    }));
+
+    await runEndOfDay(h, '2027-03-08');
+
+    expect((await detail('TNM001', DAY)).slots[0]!.device).toBe('expired');
+    expect((await detail('TNM001', '2026-12-08')).slots[0]!.device).toMatchObject({ ip: '198.51.100.4', userAgent: IPHONE });
+  });
+
+  test('chạy lần hai (sau khi khởi động lại) không đổi gì', async () => {
+    const { h, punch } = setup('08:05');
+    await punch('CHECK_IN', 'Sáng');
+    await runEndOfDay(h, '2027-03-08');
+    const id = recordIdOf(D, 'TNM001');
+    const once = await h.repos.attendance.get(id);
+    h.restart();
+    await h.jobs.tick();
+    expect(await h.repos.attendance.get(id)).toEqual(once);
+    expect(h.logger.lines.filter((l) => l.startsWith('ERROR'))).toEqual([]);
+  });
+
+  test('ngày không làm việc (Chủ nhật, việc cuối ngày Thứ 6 đã hết hạn) vẫn xóa: sau kỳ nghỉ dài không còn thiết bị quá hạn', async () => {
+    const { h, detail } = setup('08:05');
+    const friday = emptyRecord(h.people.find((p) => p.personnelId === 'TNM001')!, parseLocalDate('2026-12-04'));
+    await h.repos.attendance.mutate(friday.recordId, () => ({
+      ...friday,
+      inMorning: vn('2026-12-04', '08:01'),
+      sourceAudit: ['Tự bấm Teams'],
+      punchOrigins: { inMorning: { trigger: 'self', device: { ip: '198.51.100.4', userAgent: IPHONE } } },
+    }));
+
+    await runEndOfDay(h, '2027-03-07');
+
+    expect((await detail('TNM001', '2026-12-04')).slots[0]!.device).toBe('expired');
+  });
+
+  test('không có gì để xóa: không lỗi', async () => {
+    const { h } = setup('08:05');
+    await runEndOfDay(h, '2027-03-08');
+    expect(h.logger.lines.filter((l) => l.startsWith('ERROR'))).toEqual([]);
+  });
+});
+
+describe('Attendance detail: Head xem theo Unit của bản ghi ngày đó', () => {
+  const HEAD_PIXEL = 'tnm011@tenomad.test';
+  const DAY_A = '2026-12-07';
+  const DAY_B = '2026-12-08';
+
+  /** Bản ghi của `personnelId` ngày `date` mang Unit `unit` (Unit lưu trên bản ghi, không phải Unit hiện tại của người). */
+  function seedIn(h: ReturnType<typeof setup>['h'], personnelId: string, date: string, unit: string | null) {
+    const base = emptyRecord(h.people.find((p) => p.personnelId === personnelId)!, parseLocalDate(date));
+    return h.repos.attendance.mutate(base.recordId, () => ({
+      ...base,
+      unit: unit === null ? null : unitOf(unit),
+      inMorning: vn(date, '08:00'),
+      sourceAudit: ['Tự bấm Teams'],
+    }));
+  }
+
+  test('Head thấy người của Unit mình trong ngày và nhận 403 với người của Unit khác', async () => {
+    const { h, get } = setup('15:00');
+    await seedIn(h, 'TNM001', DAY_A, 'Ocean');
+    await seedIn(h, 'TNM003', DAY_A, 'Pixel');
+
+    const list = await get(`/api/attendance-detail/${DAY_A}`, HEAD);
+    expect(list.status).toBe(200);
+    expect(((await list.json()) as AttendanceDetailPersonDto[]).map((p) => p.personnelId)).toEqual(['TNM001']);
+    expect((await get(`/api/attendance-detail/${DAY_A}/TNM001`, HEAD)).status).toBe(200);
+    expect((await get(`/api/attendance-detail/${DAY_A}/TNM003`, HEAD)).status).toBe(403);
+  });
+
+  test('người chuyển Unit A sang B: Head A thấy ngày ở A và 403 ngày ở B; Head B ngược lại', async () => {
+    const { h, get } = setup('15:00');
+    // TNM001 ở Ocean ngày 07/12, chuyển sang Pixel từ 08/12 (Unit hiện tại trong hồ sơ vẫn là Ocean: không được dùng).
+    await seedIn(h, 'TNM001', DAY_A, 'Ocean');
+    await seedIn(h, 'TNM001', DAY_B, 'Pixel');
+
+    const ids = async (date: string, upn: string) =>
+      ((await (await get(`/api/attendance-detail/${date}`, upn)).json()) as AttendanceDetailPersonDto[]).map((p) => p.personnelId);
+
+    expect((await get(`/api/attendance-detail/${DAY_A}/TNM001`, HEAD)).status).toBe(200);
+    expect((await get(`/api/attendance-detail/${DAY_B}/TNM001`, HEAD)).status).toBe(403);
+    expect(await ids(DAY_A, HEAD)).toEqual(['TNM001']);
+    expect(await ids(DAY_B, HEAD)).toEqual([]);
+
+    expect((await get(`/api/attendance-detail/${DAY_A}/TNM001`, HEAD_PIXEL)).status).toBe(403);
+    expect((await get(`/api/attendance-detail/${DAY_B}/TNM001`, HEAD_PIXEL)).status).toBe(200);
+    expect(await ids(DAY_A, HEAD_PIXEL)).toEqual([]);
+    expect(await ids(DAY_B, HEAD_PIXEL)).toEqual(['TNM001']);
+  });
+
+  test('Head không có Unit thấy danh sách rỗng và 403 với bản ghi không Unit; ngày không có ai trong phạm vi cũng rỗng', async () => {
+    const { get: getHead } = setup('15:00');
+    expect(await (await getHead(`/api/attendance-detail/2026-12-20`, HEAD)).json()).toEqual([]);
+
+    const noUnitHead = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM010' ? { ...e, unit: null } : e));
+    const { h, get } = setup('15:00', { employees: noUnitHead });
+    await seedIn(h, 'TNM003', DAY_A, 'Pixel');
+    await seedIn(h, 'TNM002', DAY_A, null);
+
+    const res = await get(`/api/attendance-detail/${DAY_A}`, HEAD);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([]);
+    expect((await get(`/api/attendance-detail/${DAY_A}/TNM002`, HEAD)).status).toBe(403);
+  });
+});
