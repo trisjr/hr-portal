@@ -302,10 +302,11 @@ const RELOAD_MARGIN_MS = 3000;
 
 /**
  * Tải lại ngầm khi trang đổi theo giờ (`nextChangeAt` của server) và khi dữ liệu đổi ở nơi khác (tín hiệu `today`,
- * tab hiện lại, có mạng lại, SSE nối lại: `useLiveReload`).
+ * thêm `approvals` cho Admin vì Needs action, tab hiện lại, có mạng lại, SSE nối lại: `useLiveReload`).
  * Hẹn theo khoảng cách giữa hai giờ của server, nên đồng hồ máy lệch bao nhiêu cũng không ảnh hưởng.
  */
 function useTodayAutoRefresh(data: TodayDto | null, refresh: () => void) {
+  const me = useMe();
   const nextChangeAt = data?.nextChangeAt ?? null;
   const serverNow = data?.now ?? null;
   useEffect(() => {
@@ -315,7 +316,7 @@ function useTodayAutoRefresh(data: TodayDto | null, refresh: () => void) {
     return () => window.clearTimeout(id);
   }, [nextChangeAt, serverNow, refresh]);
 
-  useLiveReload(['today'], refresh);
+  useLiveReload(me.employee?.role === 'Admin' ? ['today', 'approvals'] : ['today'], refresh);
 }
 
 function PersonalToday() {

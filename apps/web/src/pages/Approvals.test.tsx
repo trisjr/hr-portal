@@ -1,7 +1,8 @@
 import type { ApprovalListDto, MeDto } from '@hr-portal/contract';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
+import { act } from 'react';
+import { callsTo, json, liveEvents, memberMe, mockApi, renderRoute } from '@/test-utils';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -115,4 +116,22 @@ test('tìm kiếm theo tên và lọc theo loại đơn ngay trên danh sách', 
   expect(screen.getByText('No requests match your filter.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
   expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3);
+});
+
+test('tín hiệu approvals tải lại ngầm danh sách: đơn mới hiện, đơn Admin khác đã quyết biến mất', async () => {
+  let n = 0;
+  const later: ApprovalListDto = {
+    items: [{ requestId: 'R3', requesterName: 'Phan Văn C', type: 'ABSENT_SHIFT', date: '2026-12-01', shift: 'Sáng' }, list.items[1]!],
+  };
+  const mock = mockApi({ 'GET /api/me': () => json(adminMe), 'GET /api/approvals': () => json(++n === 1 ? list : later) });
+  renderRoute('/duyet');
+  const table = await screen.findByRole('table', { name: /pending requests/i });
+  expect(within(table).getByText('Nguyễn Văn A')).toBeInTheDocument();
+  act(() => {
+    liveEvents().open();
+    liveEvents().emit('approvals');
+  });
+  expect(await within(table).findByText('Phan Văn C')).toBeInTheDocument();
+  expect(within(table).queryByText('Nguyễn Văn A')).not.toBeInTheDocument();
+  expect(callsTo(mock, 'GET /api/approvals')).toHaveLength(2);
 });

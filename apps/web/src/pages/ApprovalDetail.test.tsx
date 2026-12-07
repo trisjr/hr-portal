@@ -1,7 +1,8 @@
 import type { ActionResultDto, ApprovalViewDto, HrRequestDto, MeDto, ViewDto } from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { bodyOf, callsTo, json, mainButtons, mockApi, renderRoute } from '@/test-utils';
+import { act } from 'react';
+import { bodyOf, callsTo, json, liveEvents, mainButtons, mockApi, renderRoute } from '@/test-utils';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -377,4 +378,35 @@ test('ca vắng ca sáng: chọn KL, Full day, vi phạm nội quy rồi Confirm
     ruleBreach: 'true',
     version: '3',
   });
+});
+
+test('Admin khác quyết đơn đang mở: tín hiệu approvals tải lại ngầm, hiện đã quyết và hết nút', async () => {
+  let n = 0;
+  const mock = mockApi({
+    'GET /api/me': () => json(adminMe),
+    [GET]: () => json(++n === 1 ? approval() : decided('Từ chối', { decidedByName: 'Phạm Văn Khác' })),
+  });
+  renderRoute(PATH);
+  expect(await screen.findByRole('button', { name: 'Accept' })).toBeEnabled();
+  act(() => {
+    liveEvents().open();
+    liveEvents().emit('approvals');
+  });
+  expect(await screen.findByText('Rejected by Phạm Văn Khác at 10:30')).toBeInTheDocument();
+  expect(mainButtons()).toHaveLength(0);
+  expect(callsTo(mock, 'GET /api/approvals/R1')).toHaveLength(2);
+});
+
+test('vừa quyết mà cập nhật chấm công lỗi: tín hiệu approvals dội lại không làm mất nút thử lại', async () => {
+  setup(approval(), { 'POST /api/actions': () => json(result(decided('Đã duyệt', { retry: true }))) });
+  renderRoute(PATH);
+  fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+  expect(await screen.findByText('Failed to update attendance record; click again to retry.')).toBeInTheDocument();
+  act(() => {
+    liveEvents().open();
+    liveEvents().emit('approvals');
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  expect(screen.getByText('Failed to update attendance record; click again to retry.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Retry update' })).toBeEnabled();
 });

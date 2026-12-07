@@ -648,6 +648,22 @@ describe('tải lại theo tín hiệu realtime', () => {
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(1);
   });
 
+  test('Admin: tín hiệu approvals tải lại Needs action', async () => {
+    let calls = 0;
+    const mock = setup(() => {
+      calls++;
+      return json(today({ punches: [checkIn('Sáng', { kind: 'open' })], pending: calls === 1 ? [] : PENDING }));
+    }, adminMe);
+    renderRoute('/');
+    expect(within(await needsAction()).getByText('Nothing to handle')).toBeInTheDocument();
+    act(() => {
+      liveEvents().open();
+      liveEvents().emit('approvals');
+    });
+    expect(await within(await needsAction()).findByText('Lê Thị B')).toBeInTheDocument();
+    expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
+  });
+
   test('SSE nối lại thì tải lại để bắt tín hiệu lỡ mất lúc đứt', async () => {
     const mock = setupCheckedInElsewhere();
     renderRoute('/');
