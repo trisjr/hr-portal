@@ -1,4 +1,4 @@
-import type { AttendanceDetailDto, AttendanceDetailPersonDto, AttendanceSlotDto, PunchSourceDto } from '@hr-portal/contract';
+import type { AttendanceDetailDto, AttendanceDetailPersonDto, AttendanceSlotDto, PunchTriggerDto } from '@hr-portal/contract';
 import { FingerprintIcon, UserSearchIcon } from 'lucide-react';
 import { useId } from 'react';
 import { useSearchParams } from 'react-router';
@@ -17,7 +17,7 @@ import { NotFoundPage } from './NotFound';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-const SOURCE: Record<PunchSourceDto, { label: string; variant: 'info' | 'warning' | 'secondary' }> = {
+const SOURCE: Record<PunchTriggerDto, { label: string; variant: 'info' | 'warning' | 'secondary' }> = {
   self: { label: 'Self-punched', variant: 'info' },
   proxy: { label: 'Proxy punch', variant: 'warning' },
   unknown: { label: 'Recorded before device tracking', variant: 'secondary' },

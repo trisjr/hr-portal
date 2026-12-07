@@ -483,7 +483,7 @@ export interface AttendanceDetailPersonDto {
 export type PunchSlotDto = 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon';
 
 /** Nguồn của một mốc: tự bấm, chấm hộ, hay `unknown` khi mốc ghi trước khi có Thiết bị bấm. */
-export type PunchSourceDto = 'self' | 'proxy' | 'unknown';
+export type PunchTriggerDto = 'self' | 'proxy' | 'unknown';
 
 /** Thiết bị bấm (ADR 0007): IP (`unknown` khi không xác định được) và User-Agent thô của request đã ghi mốc. */
 export interface PunchDeviceDto {
@@ -500,7 +500,7 @@ export type ExpiredPunchDeviceDto = 'expired';
 export interface AttendanceSlotDto {
   slot: PunchSlotDto;
   time: IsoDateTime | null;
-  source: PunchSourceDto | null;
+  source: PunchTriggerDto | null;
   /** Chỉ mốc tự bấm có thiết bị bấm; `'expired'` khi đã bị xóa theo hạn lưu. */
   device: PunchDeviceDto | ExpiredPunchDeviceDto | null;
 }
