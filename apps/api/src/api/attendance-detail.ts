@@ -4,6 +4,7 @@ import type { Employee } from '../shared/model/employee.js';
 import type { LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { proxyLabel } from './admin.js';
+import { deviceLabel } from './device-label.js';
 
 export const ATTENDANCE_DETAIL_FORBIDDEN = 'You do not have permission to view attendance details.';
 
@@ -44,7 +45,7 @@ export function attendanceDetailDto(r: AttendanceRecord): AttendanceDetailDto {
         slot,
         time: time.toISOString(),
         source: origin?.trigger ?? 'unknown',
-        device: device && { ip: device.ip, userAgent: device.userAgent },
+        device: device && { ip: device.ip, userAgent: device.userAgent, label: deviceLabel(device.userAgent) },
       };
     }),
   };

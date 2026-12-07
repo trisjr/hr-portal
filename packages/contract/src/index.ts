@@ -489,6 +489,8 @@ export type PunchSourceDto = 'self' | 'proxy' | 'unknown';
 export interface PunchDeviceDto {
   ip: string;
   userAgent: string | null;
+  /** Nhãn ngắn tính ở server, ví dụ "iPhone · Safari"; không nhận ra thì "Unknown device". */
+  label: string;
 }
 
 /** Một mốc trên trang Attendance detail. Mốc chưa có giờ thì `source` và `device` là `null`. */

@@ -23,16 +23,18 @@ const SOURCE: Record<PunchSourceDto, { label: string; variant: 'info' | 'warning
   unknown: { label: 'Recorded before device tracking', variant: 'secondary' },
 };
 
-/** Thiết bị bấm của một mốc: IP và User-Agent thô; mốc chấm hộ và mốc cũ không có. */
+/** Thiết bị bấm của một mốc: nhãn, IP và User-Agent thô (ẩn trong details); mốc chấm hộ và mốc cũ không có. */
 function DeviceInfo({ slot }: { slot: AttendanceSlotDto }) {
   if (slot.device !== null) {
     return (
-      <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[6rem_minmax(0,1fr)]">
-        <dt className="text-muted-foreground">IP</dt>
-        <dd className="font-mono">{slot.device.ip}</dd>
-        <dt className="text-muted-foreground">User-Agent</dt>
-        <dd className="font-mono text-xs break-all">{slot.device.userAgent ?? 'Not sent'}</dd>
-      </dl>
+      <div className="flex flex-col gap-1 text-sm">
+        <p className="font-medium">{slot.device.label}</p>
+        <p className="font-mono text-muted-foreground">{slot.device.ip}</p>
+        <details>
+          <summary className="cursor-pointer text-muted-foreground">Show raw User-Agent</summary>
+          <p className="mt-1 font-mono text-xs break-all">{slot.device.userAgent ?? 'Not sent'}</p>
+        </details>
+      </div>
     );
   }
   if (slot.source === 'proxy') return <p className="text-sm text-muted-foreground">No device: entered by Admin</p>;

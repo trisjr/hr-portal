@@ -30,7 +30,7 @@ const DETAIL: AttendanceDetailDto = {
   person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn A' },
   date: DAY,
   slots: [
-    { slot: 'inMorning', time: '2026-12-07T01:05:00.000Z', source: 'self', device: { ip: '198.51.100.4', userAgent: IPHONE } },
+    { slot: 'inMorning', time: '2026-12-07T01:05:00.000Z', source: 'self', device: { ip: '198.51.100.4', userAgent: IPHONE, label: 'iPhone · Safari' } },
     { slot: 'outMorning', time: '2026-12-07T05:00:00.000Z', source: 'proxy', device: null },
     { slot: 'inAfternoon', time: '2026-12-07T06:31:00.000Z', source: 'unknown', device: null },
     { slot: 'outAfternoon', time: null, source: null, device: null },
@@ -88,7 +88,11 @@ test('mốc tự bấm hiện IP và User-Agent; mốc chấm hộ không có th
   expect(within(self).getByText('08:05')).toBeInTheDocument();
   expect(within(self).getByText('Self-punched')).toBeInTheDocument();
   expect(within(self).getByText('198.51.100.4')).toBeInTheDocument();
-  expect(within(self).getByText(IPHONE)).toBeInTheDocument();
+  expect(within(self).getByText('iPhone · Safari')).toBeInTheDocument();
+  // User-Agent thô nằm trong <details> đóng, mở ra bằng "Show raw User-Agent".
+  expect(within(self).getByText(IPHONE)).not.toBeVisible();
+  fireEvent.click(within(self).getByText('Show raw User-Agent'));
+  expect(within(self).getByText(IPHONE)).toBeVisible();
 
   const proxy = slot('Morning Out');
   expect(within(proxy).getByText('12:00')).toBeInTheDocument();

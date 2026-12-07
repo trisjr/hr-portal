@@ -90,8 +90,8 @@ describe('Thiết bị bấm: ghi IP và User-Agent khi tự bấm', () => {
       person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn A' },
       date: DAY,
       slots: [
-        { slot: 'inMorning', time: vn(DAY, '08:05').toISOString(), source: 'self', device: { ip: '198.51.100.4', userAgent: IPHONE } },
-        { slot: 'outMorning', time: vn(DAY, '12:02').toISOString(), source: 'self', device: { ip: '203.0.113.7', userAgent: WINDOWS } },
+        { slot: 'inMorning', time: vn(DAY, '08:05').toISOString(), source: 'self', device: { ip: '198.51.100.4', userAgent: IPHONE, label: 'iPhone · Safari' } },
+        { slot: 'outMorning', time: vn(DAY, '12:02').toISOString(), source: 'self', device: { ip: '203.0.113.7', userAgent: WINDOWS, label: 'Windows · Chrome' } },
         { slot: 'inAfternoon', time: null, source: null, device: null },
         { slot: 'outAfternoon', time: null, source: null, device: null },
       ],
@@ -109,7 +109,7 @@ describe('Thiết bị bấm: ghi IP và User-Agent khi tự bấm', () => {
       slot: 'outMorning',
       time: vn(DAY, '12:02').toISOString(),
       source: 'self',
-      device: { ip: '203.0.113.7', userAgent: WINDOWS },
+      device: { ip: '203.0.113.7', userAgent: WINDOWS, label: 'Windows · Chrome' },
     });
   });
 
@@ -135,8 +135,47 @@ describe('Thiết bị bấm: ghi IP và User-Agent khi tự bấm', () => {
       slot: 'inMorning',
       time: vn(DAY, '08:05').toISOString(),
       source: 'self',
-      device: { ip: 'unknown', userAgent: null },
+      device: { ip: 'unknown', userAgent: null, label: 'Unknown device' },
     });
+  });
+});
+
+describe('Thiết bị bấm: nhãn dễ đọc', () => {
+  const UA = {
+    ipad: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+    androidChrome: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+    androidTeams: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 TeamsMobile-Android/1.0 Teams/1.0',
+    winEdge: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
+    winFirefox: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0',
+    winTeams: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Teams/1.7.0 Chrome/126.0.0.0 Electron/31.0.0 Safari/537.36',
+    macSafari: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+    macChrome: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    linuxFirefox: 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0',
+    linuxChrome: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  };
+  const CASES: [string, string][] = [
+    [IPHONE, 'iPhone · Safari'],
+    [UA.ipad, 'iPad · Safari'],
+    [UA.androidChrome, 'Android · Chrome'],
+    [UA.androidTeams, 'Android · Teams'],
+    [WINDOWS, 'Windows · Chrome'],
+    [UA.winEdge, 'Windows · Edge'],
+    [UA.winFirefox, 'Windows · Firefox'],
+    [UA.winTeams, 'Windows · Teams'],
+    [UA.macSafari, 'macOS · Safari'],
+    [UA.macChrome, 'macOS · Chrome'],
+    [UA.linuxFirefox, 'Linux · Firefox'],
+    [UA.linuxChrome, 'Linux · Chrome'],
+    ['curl/8.4.0', 'Unknown device'],
+    ['', 'Unknown device'],
+  ];
+
+  test.each(CASES)('User-Agent thật %s: nhãn %s', async (userAgent, label) => {
+    const { punch, slot } = setup('08:05');
+    await punch('CHECK_IN', 'Sáng', { userAgent: userAgent || null });
+    const s = await slot('inMorning');
+    expect(s.device?.label).toBe(label);
+    expect(s.device?.userAgent).toBe(userAgent || null);
   });
 });
 
