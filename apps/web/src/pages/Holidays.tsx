@@ -1,5 +1,14 @@
-import type { HolidayAddDto, HolidayDto } from '@hr-portal/contract';
-import { CalendarDaysIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, LockIcon, PlusIcon } from 'lucide-react';
+import type { HolidayAddDto, HolidayDeleteDto, HolidayDto, HolidayRenameDto } from '@hr-portal/contract';
+import {
+  CalendarDaysIcon,
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  LockIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
@@ -29,6 +38,7 @@ import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
 import { EMPLOYEES_FORBIDDEN } from './Employees';
 import { Forbidden } from './Forbidden';
+import { STACK_ICON_ACTION } from './Units';
 
 /** Lý do một ngày chỉ xem: trước ngày 1 tháng trước, hệ thống không tính lại công nữa. */
 const LOCKED_REASON = 'Before the previous month. Attendance for these days is no longer recomputed.';
@@ -61,7 +71,17 @@ function runsOf(list: HolidayDto[]): HolidayRun[] {
 const daysLabel = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
 /** Khoảng ngày của dòng; dòng nhiều ngày có nút mở ra liệt kê từng ngày. */
-function RunDates({ run, open, onToggle }: { run: HolidayRun; open: boolean; onToggle: () => void }) {
+function RunDates({
+  run,
+  open,
+  onToggle,
+  onDeleteDay,
+}: {
+  run: HolidayRun;
+  open: boolean;
+  onToggle: () => void;
+  onDeleteDay: (day: HolidayDto) => void;
+}) {
   const first = run.days[0]!;
   const last = run.days.at(-1)!;
   if (run.days.length === 1) return formatDate(first.date);
@@ -86,7 +106,19 @@ function RunDates({ run, open, onToggle }: { run: HolidayRun; open: boolean; onT
           {run.days.map((d) => (
             <li key={d.date} className="flex items-center gap-1.5">
               {formatLongDate(d.date)}
-              {!d.editable && <LockIcon aria-label="Read-only" className="size-3.5" />}
+              {d.editable ? (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="@max-[36rem]:size-11"
+                  aria-label={`Delete ${formatLongDate(d.date)}`}
+                  onClick={() => onDeleteDay(d)}
+                >
+                  <Trash2Icon aria-hidden="true" />
+                </Button>
+              ) : (
+                <LockIcon aria-label="Read-only" className="size-3.5" />
+              )}
             </li>
           ))}
         </ul>
@@ -121,6 +153,8 @@ function HolidayYear({ year, reload }: { year: number; reload: number }) {
     if (reload !== mountedReload.current) refresh();
   }, [reload, refresh]);
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const [renaming, setRenaming] = useState<HolidayRun | null>(null);
+  const [deleting, setDeleting] = useState<HolidayRun | null>(null);
   const toggle = (key: string) =>
     setOpen((prev) => {
       const next = new Set(prev);
@@ -138,21 +172,34 @@ function HolidayYear({ year, reload }: { year: number; reload: number }) {
     );
   }
   return (
-    <DataTable
-      caption="Holiday list"
-      columns={['Name', 'Dates', 'Days', 'Status']}
-      rowHeader
-      stack
-      rows={runsOf(state.data).map((run) => {
-        const key = run.days[0]!.date;
-        return [
-          <span className="font-sans text-sm font-medium tracking-normal whitespace-normal normal-case">{run.name}</span>,
-          <RunDates run={run} open={open.has(key)} onToggle={() => toggle(key)} />,
-          daysLabel(run.days.length),
-          <RunStatus run={run} />,
-        ];
-      })}
-    />
+    <>
+      <DataTable
+        caption="Holiday list"
+        columns={['Name', 'Dates', 'Days', 'Status', '']}
+        rowHeader
+        stack
+        rows={runsOf(state.data).map((run) => {
+          const key = run.days[0]!.date;
+          return [
+            <span className="font-sans text-sm font-medium tracking-normal whitespace-normal normal-case">{run.name}</span>,
+            <RunDates
+              run={run}
+              open={open.has(key)}
+              onToggle={() => toggle(key)}
+              onDeleteDay={(d) => setDeleting({ name: run.name, days: [d] })}
+            />,
+            daysLabel(run.days.length),
+            <RunStatus run={run} />,
+            // Dòng có ngày chỉ xem thì không đổi tên, xóa cả dòng được (API từ chối); ngày còn sửa được xóa lẻ khi mở dòng.
+            run.days.every((d) => d.editable) ? (
+              <RunActions run={run} onRename={() => setRenaming(run)} onDelete={() => setDeleting(run)} />
+            ) : null,
+          ];
+        })}
+      />
+      <RenameHolidayDialog run={renaming} onClose={() => setRenaming(null)} onSaved={refresh} />
+      <DeleteHolidayDialog run={deleting} onClose={() => setDeleting(null)} onDone={refresh} />
+    </>
   );
 }
 
@@ -284,17 +331,7 @@ function AddHolidayDialog({ open, onClose, onSaved }: { open: boolean; onClose: 
         >
           <AlertDialogHeader>
             <AlertDialogTitle>Add a holiday on today or past days?</AlertDialogTitle>
-            <AlertDialogDescription asChild>
-              <div className="flex flex-col gap-2">
-                <p>
-                  Days up to today become L for every employee, even with punches. Notifications already sent and Admin decisions
-                  already recorded are not withdrawn.
-                </p>
-                {closed.map((m) => (
-                  <p key={m}>{`The ${m} timesheet is already closed. After saving, export it again on the Export page.`}</p>
-                ))}
-              </div>
-            </AlertDialogDescription>
+            <PastDaysNotice lead="Days up to today become L for every employee, even with punches." closed={closed} />
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -310,6 +347,180 @@ function AddHolidayDialog({ open, onClose, onSaved }: { open: boolean; onClose: 
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+/** Thân hộp xác nhận khi thêm hoặc xóa Ngày lễ có hôm nay hay ngày đã qua: hệ quả, rồi nhắc xuất lại các tháng đã chốt. */
+function PastDaysNotice({ lead, closed }: { lead: string; closed: string[] }) {
+  return (
+    <AlertDialogDescription asChild>
+      <div className="flex flex-col gap-2">
+        <p>{`${lead} Notifications already sent and Admin decisions already recorded are not withdrawn.`}</p>
+        {closed.map((m) => (
+          <p key={m}>{`The ${m} timesheet is already closed. After saving, export it again on the Export page.`}</p>
+        ))}
+      </div>
+    </AlertDialogDescription>
+  );
+}
+
+/** Đổi tên, xóa cả dòng: chỉ hiện khi mọi ngày của dòng còn sửa được. */
+function RunActions({ run, onRename, onDelete }: { run: HolidayRun; onRename: () => void; onDelete: () => void }) {
+  return (
+    <div className="flex justify-end gap-1 @max-[36rem]:w-full @max-[36rem]:gap-2">
+      <Button variant="ghost" size="icon" className={STACK_ICON_ACTION} aria-label={`Rename ${run.name}`} onClick={onRename}>
+        <PencilIcon aria-hidden="true" />
+        <span className="hidden @max-[36rem]:inline">Rename</span>
+      </Button>
+      <Button variant="ghost" size="icon" className={STACK_ICON_ACTION} aria-label={`Delete ${run.name}`} onClick={onDelete}>
+        <Trash2Icon aria-hidden="true" />
+        <span className="hidden @max-[36rem]:inline">Delete</span>
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Đổi tên mọi ngày của dòng (#117). Không tính lại công nên không hỏi lại dù ngày đã qua. Lỗi tên hiện dưới ô tên; lỗi
+ * khác (ngày vừa bị xóa ở lượt khác, ngày vừa bị khóa) báo toast và tải lại danh sách.
+ */
+function RenameHolidayDialog({ run, onClose, onSaved }: { run: HolidayRun | null; onClose: () => void; onSaved: () => void }) {
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState<HolidayRun | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  if (run !== null && run !== shown) {
+    setShown(run);
+    setName(run.name);
+    setError(null);
+  }
+  const dirty = shown !== null && name !== shown.name;
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (busy || run === null) return;
+    setError(null);
+    setBusy(true);
+    api
+      .put<HolidayDto[]>('/api/holidays', { dates: run.days.map((d) => d.date), name } satisfies HolidayRenameDto)
+      .then(
+        () => {
+          toast.success(`Renamed to ${name.trim()}.`);
+          onSaved();
+          onClose();
+        },
+        (err: unknown) => {
+          if (err instanceof ApiHttpError && err.field === 'name') {
+            setError(messageOf(err));
+            nameRef.current?.focus();
+            return;
+          }
+          toast.error(messageOf(err));
+          onSaved();
+          onClose();
+        },
+      )
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <Dialog open={run !== null} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent
+        className="sm:max-w-md"
+        onInteractOutside={(e) => {
+          if (dirty) e.preventDefault();
+        }}
+        onEscapeKeyDown={(e) => {
+          if (dirty) e.preventDefault();
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>Rename holiday</DialogTitle>
+          <DialogDescription>
+            {`${shown !== null && shown.days.length > 1 ? 'Every day in this range gets' : 'This day gets'} the new name. Attendance does not change.`}
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+          <FormField label="Name" required error={error}>
+            <Input
+              ref={nameRef}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setError(null);
+              }}
+            />
+          </FormField>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              Save
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Xóa các ngày của `run` (cả dòng, hoặc một ngày khi mở dòng) (#117). Có hôm nay hoặc ngày đã qua thì hộp xác nhận nói
+ * rõ hệ quả như khi thêm; toàn ngày tương lai thì chỉ hỏi xóa thường. Xong thì tải lại danh sách, lỗi báo toast.
+ */
+function DeleteHolidayDialog({ run, onClose, onDone }: { run: HolidayRun | null; onClose: () => void; onDone: () => void }) {
+  const [shown, setShown] = useState<HolidayRun | null>(null);
+  if (run !== null && run !== shown) setShown(run);
+  // Giữ nội dung trong lúc hộp đóng lại.
+  const target = run ?? shown;
+  const first = target?.days[0]?.date ?? '';
+  const last = target?.days.at(-1)?.date ?? '';
+  const label = target === null ? '' : target.days.length === 1 ? `${target.name} on ${formatDate(first)}` : target.name;
+  const past = first !== '' && first <= todayVn();
+
+  const remove = () => {
+    if (target === null) return;
+    api
+      .delete<HolidayDeleteDto>('/api/holidays', { dates: target.days.map((d) => d.date) } satisfies HolidayDeleteDto)
+      .then(
+        () => toast.success(`Deleted ${label}.`),
+        (err: unknown) => toast.error(messageOf(err)),
+      )
+      .finally(onDone);
+  };
+
+  return (
+    <AlertDialog open={run !== null} onOpenChange={(next) => !next && onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{past ? 'Delete a holiday on today or past days?' : `Delete ${label}?`}</AlertDialogTitle>
+          {past ? (
+            <PastDaysNotice
+              lead={`Deleting ${label}: days up to today go back to normal attendance, computed from punches and leaves.`}
+              closed={closedMonths(first, last, todayVn())}
+            />
+          ) : (
+            <AlertDialogDescription>
+              {target !== null && target.days.length > 1 ? 'Every day in this range becomes a normal day again.' : 'This day becomes a normal day again.'}
+            </AlertDialogDescription>
+          )}
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            onClick={() => {
+              remove();
+              onClose();
+            }}
+          >
+            Delete
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

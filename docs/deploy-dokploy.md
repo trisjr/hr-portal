@@ -75,7 +75,7 @@ curl -sI 'https://hr-portal.nomad.id.vn/auth/verify?token=x' | grep -i referrer 
 
 ## 5. Vận hành
 
-- **Sửa dữ liệu** (`import:hr`, [deploy.md mục 4.2](deploy.md#42-sửa-dữ-liệu-trước-khi-có-trang-quản-trị)): chạy được khi service đang chạy, dùng `hrportal import:hr ...` như trên, hoặc mở **Docker Terminal** của app trong Dokploy rồi gõ `pnpm import:hr ...` (thư mục làm việc đã là `apps/api`; file CSV phải nằm trong container, ví dụ chép vào `/data/import/`).
+- **Sửa dữ liệu** (`import:hr`, [deploy.md mục 4.2](deploy.md#42-sửa-dữ-liệu)): chạy được khi service đang chạy, dùng `hrportal import:hr ...` như trên, hoặc mở **Docker Terminal** của app trong Dokploy rồi gõ `pnpm import:hr ...` (thư mục làm việc đã là `apps/api`; file CSV phải nằm trong container, ví dụ chép vào `/data/import/`).
 - **Link đăng nhập khi flow lỗi:** Docker Terminal của app, `pnpm login-link owner@congty.com`.
 - **Cập nhật phiên bản:** merge vào `main` là tự deploy (Autodeploy, bước 3.2). Autodeploy không chạy test: kiểm `pnpm test` trước khi merge. Theo dõi ở tab **Deployments**; cần deploy lại tay thì bấm **Deploy**. Migration DB chạy khi khởi động; giữ nguyên `SESSION_SECRET` thì người dùng không bị đăng xuất.
 - **Đổi biến môi trường:** sửa ở tab Environment rồi **Redeploy**.

@@ -58,7 +58,7 @@ Lệnh riêng một workspace: `pnpm --filter @hr-portal/api <script>` hoặc `p
 
 | Lệnh | Việc |
 | :--- | :--- |
-| `pnpm --filter @hr-portal/api import:hr [--employees <file>] [--leaves <file>] [--holidays <file>] [--delete-leaves <file>] [--delete-holidays <file>] [--apply]` | Nạp, xóa nhân viên, nghỉ phép, ngày lễ từ CSV. Cột `Unit` là tên Unit đã có trên trang Units, chỉ kiểm khi `--apply`. Không `--apply` thì chỉ kiểm |
+| `pnpm --filter @hr-portal/api import:hr [--employees <file>] [--leaves <file>] [--holidays <file>] [--delete-leaves <file>] [--delete-holidays <file>] [--apply]` | Nạp, xóa nhân viên, nghỉ phép, ngày lễ từ CSV. Ngày lễ quản lý chính trên trang Ngày lễ (`/admin/ngay-le`); CLI dùng để nạp hàng loạt. Cột `Unit` là tên Unit đã có trên trang Units, chỉ kiểm khi `--apply`. Không `--apply` thì chỉ kiểm |
 | `pnpm --filter @hr-portal/api login-link <email>` | In link đăng nhập dùng một lần (10 phút) khi flow hoặc Teams lỗi |
 | `pnpm --filter @hr-portal/api stress` | Stress test 25 người trên Postgres tạm trong bộ nhớ (PGlite), không đụng `DATABASE_URL` |
 

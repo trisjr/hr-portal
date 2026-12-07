@@ -437,7 +437,21 @@ export interface HolidayAddDto {
   name: string;
 }
 
-/** Lỗi 400 của `POST /api/holidays`. `field`: ô của form bị lỗi, tên hoặc khoảng ngày. */
+/** Body của `PUT /api/holidays`: đặt tên `name` cho mọi Ngày lễ trong `dates` (`YYYY-MM-DD`). Không tính lại công. */
+export interface HolidayRenameDto {
+  dates: string[];
+  name: string;
+}
+
+/** Body của `DELETE /api/holidays`: xóa mọi Ngày lễ trong `dates` (`YYYY-MM-DD`), rồi tính lại công ngay. */
+export interface HolidayDeleteDto {
+  dates: string[];
+}
+
+/**
+ * Lỗi 400 (và 404 khi có ngày không phải Ngày lễ) của `POST`, `PUT`, `DELETE /api/holidays`. `field`: ô của form bị
+ * lỗi, tên hoặc ngày.
+ */
 export interface HolidayErrorDto {
   error: string;
   field: 'name' | 'dates';

@@ -32,6 +32,13 @@ export interface HolidayWriter {
    * đó (theo ngày) trong `clash` và không ghi gì. `added` theo ngày.
    */
   addDates(dates: LocalDate[], name: string): Promise<{ added: Holiday[] } | { clash: LocalDate[] }>;
+  /**
+   * Đặt tên `name` cho mọi ngày trong `dates` (#117), tất cả hoặc không: có ngày không phải Ngày lễ thì trả các ngày đó
+   * (theo ngày) trong `missing` và không đổi gì. `renamed` theo ngày, mỗi ngày một lần dù `dates` lặp.
+   */
+  renameDates(dates: LocalDate[], name: string): Promise<{ renamed: Holiday[] } | { missing: LocalDate[] }>;
+  /** Xóa Ngày lễ của mọi ngày trong `dates` (#117), tất cả hoặc không như `renameDates`. `deleted` theo ngày. */
+  deleteDates(dates: LocalDate[]): Promise<{ deleted: LocalDate[] } | { missing: LocalDate[] }>;
 }
 
 export interface AttendanceRepo {

@@ -1,4 +1,4 @@
-import type { HolidayAddDto, HolidayDto, HolidayErrorDto, MeDto } from '@hr-portal/contract';
+import type { HolidayAddDto, HolidayDeleteDto, HolidayDto, HolidayErrorDto, HolidayRenameDto, MeDto } from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
@@ -20,8 +20,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** Danh sách mỗi năm sống trong mock: `POST` thành công thì GET sau trả thêm các ngày vừa thêm. */
-function setup(years: Record<string, HolidayDto[]>, me: MeDto = adminMe, post?: (body: HolidayAddDto) => Response) {
+/**
+ * Danh sách mỗi năm sống trong mock: `POST`, `PUT`, `DELETE` thành công thì GET sau thấy thay đổi. `put` thay câu trả
+ * lời của `PUT` (ví dụ lỗi).
+ */
+function setup(
+  years: Record<string, HolidayDto[]>,
+  me: MeDto = adminMe,
+  post?: (body: HolidayAddDto) => Response,
+  put?: (body: HolidayRenameDto) => Response,
+) {
   const lists = new Map(Object.entries(years));
   const handlers = Object.fromEntries([...lists.keys()].map((y) => [`GET /api/holidays?year=${y}`, () => json(lists.get(y))]));
   return mockApi({
@@ -37,6 +45,23 @@ function setup(years: Record<string, HolidayDto[]>, me: MeDto = adminMe, post?: 
         lists.set(y, [...(lists.get(y) ?? []), a].sort((x, z) => (x.date < z.date ? -1 : 1)));
       }
       return json(added);
+    },
+    'PUT /api/holidays': (init) => {
+      const body = JSON.parse(init?.body as string) as HolidayRenameDto;
+      if (put !== undefined) return put(body);
+      const renamed: HolidayDto[] = [];
+      for (const [y, list] of lists) {
+        lists.set(
+          y,
+          list.map((h) => (body.dates.includes(h.date) ? (renamed.push({ ...h, name: body.name.trim() }), renamed.at(-1)!) : h)),
+        );
+      }
+      return json(renamed);
+    },
+    'DELETE /api/holidays': (init) => {
+      const body = JSON.parse(init?.body as string) as HolidayDeleteDto;
+      for (const [y, list] of lists) lists.set(y, list.filter((h) => !body.dates.includes(h.date)));
+      return json(body);
     },
   });
 }
@@ -87,7 +112,7 @@ test('dòng nhiều ngày mở ra liệt kê từng ngày; dòng một ngày kh�
   fireEvent.click(toggle);
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
   for (const d of ['Monday, 28/12/2026', 'Tuesday, 29/12/2026', 'Wednesday, 30/12/2026']) expect(screen.getByText(d)).toBeInTheDocument();
-  expect(within(await rowOf('Tất niên')).queryByRole('button')).not.toBeInTheDocument();
+  expect(within(await rowOf('Tất niên')).queryByRole('button', { name: /days of/ })).not.toBeInTheDocument();
 });
 
 test('đổi năm tải Ngày lễ của năm đó', async () => {
@@ -255,5 +280,91 @@ describe('thêm Ngày lễ', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add holiday' }));
     expect(await within(await table()).findByText('Tết Dương lịch')).toBeInTheDocument();
     expect(screen.getByText('2027')).toBeInTheDocument();
+  });
+});
+
+describe('đổi tên Ngày lễ', () => {
+  test('dòng gộp: dialog điền sẵn tên, gửi mọi ngày của dòng; không hỏi lại dù ngày đã qua; danh sách có tên mới', async () => {
+    const mock = setup({ '2026': [day('2026-12-01', 'Nghi bu'), day('2026-12-02', 'Nghi bu'), day('2026-12-31', 'Tất niên')] });
+    renderRoute(PATH);
+    fireEvent.click(within(await rowOf('Nghi bu')).getByRole('button', { name: 'Rename Nghi bu' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rename holiday' });
+    const input = within(dialog).getByLabelText('Name');
+    expect(input).toHaveValue('Nghi bu');
+    fireEvent.change(input, { target: { value: 'Nghỉ bù' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(bodyOf(callsTo(mock, 'PUT /api/holidays')[0]!)).toEqual({ dates: ['2026-12-01', '2026-12-02'], name: 'Nghỉ bù' });
+    expect(await within(await table()).findByText('Nghỉ bù')).toBeInTheDocument();
+  });
+
+  test('lỗi tên hiện dưới ô tên, dialog vẫn mở', async () => {
+    const error: HolidayErrorDto = { error: 'Enter a holiday name.', field: 'name' };
+    setup({ '2026': [day('2026-12-31', 'Tất niên')] }, adminMe, undefined, () => json(error, 400));
+    renderRoute(PATH);
+    fireEvent.click(within(await rowOf('Tất niên')).getByRole('button', { name: 'Rename Tất niên' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rename holiday' });
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: ' ' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText('Enter a holiday name.')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Name')).toHaveFocus();
+  });
+});
+
+describe('xóa Ngày lễ', () => {
+  test('dòng chỉ xem (toàn bộ hoặc một phần) không có nút đổi tên, xóa', async () => {
+    setup({
+      '2026': [
+        day('2026-09-02', 'Quốc khánh', false),
+        day('2026-10-31', 'Nghỉ dài', false),
+        day('2026-11-01', 'Nghỉ dài'),
+      ],
+    });
+    renderRoute(PATH);
+    for (const name of ['Quốc khánh', 'Nghỉ dài']) {
+      const row = await rowOf(name);
+      expect(within(row).queryByRole('button', { name: `Rename ${name}` })).not.toBeInTheDocument();
+      expect(within(row).queryByRole('button', { name: `Delete ${name}` })).not.toBeInTheDocument();
+    }
+  });
+
+  test('dòng gộp toàn ngày tương lai: chỉ hỏi xóa thường, gửi mọi ngày của dòng, dòng biến mất', async () => {
+    const mock = setup({ '2026': [day('2026-12-30', 'Tất niên'), day('2026-12-31', 'Tất niên'), day('2026-12-25', 'Giáng sinh')] });
+    renderRoute(PATH);
+    fireEvent.click(within(await rowOf('Tất niên')).getByRole('button', { name: 'Delete Tất niên' }));
+    const confirm = await screen.findByRole('alertdialog', { name: 'Delete Tất niên?' });
+    expect(within(confirm).queryByText(/not withdrawn/)).not.toBeInTheDocument();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(callsTo(mock, 'DELETE /api/holidays')).toHaveLength(1));
+    expect(bodyOf(callsTo(mock, 'DELETE /api/holidays')[0]!)).toEqual({ dates: ['2026-12-30', '2026-12-31'] });
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Holiday list' })).queryByText('Tất niên')).not.toBeInTheDocument());
+    expect(within(await table()).getByText('Giáng sinh')).toBeInTheDocument();
+  });
+
+  test('xóa một ngày trong dòng đã mở: chỉ gửi ngày đó, dòng tách làm hai', async () => {
+    const mock = setup({ '2026': [day('2026-12-28', 'Tết'), day('2026-12-29', 'Tết'), day('2026-12-30', 'Tết')] });
+    renderRoute(PATH);
+    fireEvent.click(within(await rowOf('Tết')).getByRole('button', { name: 'Show days of Tết' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Tuesday, 29/12/2026' }));
+    const confirm = await screen.findByRole('alertdialog', { name: 'Delete Tết on 29/12/2026?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(callsTo(mock, 'DELETE /api/holidays')).toHaveLength(1));
+    expect(bodyOf(callsTo(mock, 'DELETE /api/holidays')[0]!)).toEqual({ dates: ['2026-12-29'] });
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Holiday list' })).getAllByRole('row')).toHaveLength(3));
+    expect(screen.getByText('28/12/2026')).toBeInTheDocument();
+    expect(screen.getByText('30/12/2026')).toBeInTheDocument();
+  });
+
+  test('có hôm nay hoặc ngày đã qua: hộp xác nhận nói rõ hệ quả và nhắc xuất lại tháng đã chốt; hủy thì không gửi', async () => {
+    const mock = setup({ '2026': [day('2026-11-30', 'Nghỉ công ty'), day('2026-12-01', 'Nghỉ công ty')] });
+    renderRoute(PATH);
+    fireEvent.click(within(await rowOf('Nghỉ công ty')).getByRole('button', { name: 'Delete Nghỉ công ty' }));
+    const confirm = await screen.findByRole('alertdialog', { name: 'Delete a holiday on today or past days?' });
+    expect(within(confirm).getByText(/go back to normal attendance, computed from punches and leaves/)).toBeInTheDocument();
+    expect(within(confirm).getByText(/Notifications already sent and Admin decisions already recorded are not withdrawn/)).toBeInTheDocument();
+    expect(within(confirm).getByText('The 11/2026 timesheet is already closed. After saving, export it again on the Export page.')).toBeInTheDocument();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    expect(callsTo(mock, 'DELETE /api/holidays')).toHaveLength(0);
   });
 });
