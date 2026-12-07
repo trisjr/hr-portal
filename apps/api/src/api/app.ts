@@ -49,6 +49,7 @@ import {
 } from './messages.js';
 import { toActionDto, toDto } from './serialize.js';
 import { punchOpensAt, todayPage } from './today.js';
+import { BAD_YEAR, holidayList, parseYear } from './holidays.js';
 import { addUnit, removeUnit, renameUnit, setUnitActive, unitList, type UnitWrite } from './units.js';
 
 const UNAUTHENTICATED = 'Not signed in.';
@@ -350,6 +351,18 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     const id = c.req.param('id');
     const result = await removeUnit(deps, id);
     return result.kind === 'removed' ? c.json({ id }) : unitReply(c, result);
+  });
+
+  // Ngày lễ (#112): cùng quyền trang Nhân viên và Unit. `/api/holidays/*` của Hono khớp cả `/api/holidays`.
+  app.use('/api/holidays/*', async (c, next) => {
+    if (!canManageEmployees(c.get('viewer'))) return c.json({ error: EMPLOYEES_FORBIDDEN } satisfies ApiError, 403);
+    await next();
+  });
+
+  app.get('/api/holidays', async (c) => {
+    const year = parseYear(c.req.query('year'));
+    if (year === null) return c.json({ error: BAD_YEAR } satisfies ApiError, 400);
+    return c.json(await holidayList(deps, year));
   });
 
   app.use('/api/admin/*', async (c, next) => {

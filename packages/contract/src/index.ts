@@ -420,6 +420,16 @@ export interface UnitDto {
   clickUpFolderId: string | null;
 }
 
+/**
+ * Một Ngày lễ của `GET /api/holidays?year=YYYY` (owner và Admin), theo ngày. `editable = false`: ngày trước ngày 1 tháng
+ * trước (giờ VN), không còn được tính lại nên chỉ xem.
+ */
+export interface HolidayDto {
+  date: string;
+  name: string;
+  editable: boolean;
+}
+
 /** Một lựa chọn trong form chấm hộ của Admin (`GET /api/admin/employees`). */
 export interface AdminEmployeeOptionDto {
   personnelId: string;
