@@ -32,6 +32,8 @@ export interface ViewCardProps {
   inPanel?: boolean;
 }
 
+const isRetry = (view: ViewDto) => view.kind === 'approval' && view.view.state.kind === 'decided' && view.view.state.retry === true;
+
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
@@ -46,7 +48,10 @@ export function ViewCard({ view, onResult, onError, inPanel = false }: ViewCardP
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const shown = kept !== null && kept.from === view ? kept.view : view;
+  // Cờ `retry` chỉ có trong kết quả POST: đơn vẫn đã quyết thì giữ bản có nút thử lại dù `view` đổi từ ngoài (tải lại
+  // ngầm do tín hiệu dội về từ chính lượt quyết, về trước hoặc sau kết quả POST).
+  const keepRetry = kept !== null && isRetry(kept.view) && view.kind === 'approval' && view.view.state.kind === 'decided';
+  const shown = kept !== null && (kept.from === view || keepRetry) ? kept.view : view;
 
   const act: Act = {
     busy,

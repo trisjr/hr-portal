@@ -126,3 +126,52 @@ describe('GET /api/events: vòng đời kết nối', () => {
     await Promise.all(rest.map((s) => s.close()));
   });
 });
+
+describe('GET /api/events: tín hiệu approvals (chỉ Admin)', () => {
+  const LATE_REASON = { verb: 'lateReason', personnelId: 'TNM001', workDate: REALTIME_DAY, shift: 'Sáng', reason: 'Kẹt xe' };
+
+  test('Member gửi lý do đi muộn (tạo đơn ân hạn): Admin nhận approvals, Member không', async () => {
+    const { open, act } = await realtimeSetup('08:20');
+    const admin = await open('TNM020');
+    const member = await open('TNM001');
+    await act('TNM001', PUNCH('TNM001'));
+    await member.waitFor(1);
+    expect((await act('TNM001', LATE_REASON)).status).toBe(200);
+    await admin.waitFor();
+    expect(admin.signals).toEqual(['approvals']);
+    await member.waitFor(2);
+    expect(member.signals).toEqual(['today', 'today']);
+    await Promise.all([admin.close(), member.close()]);
+  });
+
+  test('Admin khác quyết đơn: Admin đang mở nhận approvals', async () => {
+    const { open, act, service } = await realtimeSetup('08:20');
+    await act('TNM001', PUNCH('TNM001'));
+    await act('TNM001', LATE_REASON);
+    const [request] = await service.deps.requests.listInRange(REALTIME_DAY, REALTIME_DAY);
+    const admin = await open('TNM020');
+    const decide = { verb: 'decide', requestId: request!.requestId, decision: 'approve', note: '', from: 'approval', version: String(request!.version) };
+    expect((await act('TNM021', decide)).status).toBe(200);
+    await admin.waitFor();
+    expect(admin.signals).toEqual(['approvals']);
+    expect((await service.deps.requests.get(request!.requestId))?.status).toBe('Đã duyệt');
+    await admin.close();
+  });
+
+  test('job ca vắng 08:30 tạo đơn: Admin nhận approvals, Member chỉ nhận today', async () => {
+    const { open, act, clock, service } = await realtimeSetup('08:25');
+    const admin = await open('TNM020');
+    const member = await open('TNM002');
+    clock.set(new Date(clock.now().getTime() + 6 * 60_000));
+    await service.jobs.tick();
+    await admin.waitFor();
+    expect(admin.signals).toContain('approvals');
+    // Ca vắng của TNM002 báo today cho TNM002; thêm một lần ghi của chính TNM002 để chắc mọi tín hiệu đã về.
+    const before = member.signals.length;
+    await act('TNM002', PUNCH('TNM002'));
+    await member.waitFor(before + 1);
+    expect(member.signals.length).toBeGreaterThan(0);
+    expect(member.signals.every((s) => s === 'today')).toBe(true);
+    await Promise.all([admin.close(), member.close()]);
+  });
+});

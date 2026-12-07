@@ -13,6 +13,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { formatDate, todayVn } from '@/lib/format';
 import { REQUEST_TITLE, SHIFT_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
+import { useLiveReload } from '@/lib/use-live-reload';
 import { useMe } from '@/session';
 import { ADMIN_ONLY, Forbidden } from './Forbidden';
 
@@ -42,7 +43,8 @@ function FilterChip({ pressed, onClick, children }: { pressed: boolean; onClick:
 const count = (n: number) => <span className="font-mono text-xs tabular-nums">({n})</span>;
 
 function ApprovalList() {
-  const { state, retry } = useApi<ApprovalListDto>('/api/approvals');
+  const { state, retry, refresh } = useApi<ApprovalListDto>('/api/approvals');
+  useLiveReload(['approvals'], refresh);
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<'ALL' | RequestType>('ALL');
 

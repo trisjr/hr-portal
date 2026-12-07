@@ -1,6 +1,7 @@
+import type { HrRequest } from '../shared/model/request.js';
 import type { AppRepos } from '../shared/ports/app-repos.js';
 import type { AttendanceRepo, LogworkEntryRepo, RequestRepo } from '../shared/ports/repos.js';
-import { todayTopic, type EventHub } from './hub.js';
+import { APPROVALS_TOPIC, todayTopic, type EventHub } from './hub.js';
 
 /** Các cổng ghi được bọc. Thêm cổng ở đây thì mọi nơi nối dây (`service.ts`, server giả dữ liệu của `pnpm dev`) phải đưa cổng đó vào. */
 export type SignalledPorts = Pick<AppRepos, 'attendance' | 'requests' | 'logworkEntries'>;
@@ -20,19 +21,29 @@ function signallingAttendance(repo: AttendanceRepo, hub: Publisher): AttendanceR
   };
 }
 
-/** Tạo đơn thành công (như gửi lý do đi muộn) thì báo `today` cho người nộp. */
+/**
+ * Tạo đơn thành công (như gửi lý do đi muộn) thì báo `today` cho người nộp và `approvals` cho Admin. Đơn đổi trạng
+ * thái thì báo `approvals`. Ghi đơn thành công (như Admin quyết) thì báo `today` cho người nộp.
+ */
 function signallingRequests(repo: RequestRepo, hub: Publisher): RequestRepo {
   return {
     create: async (req) => {
       const created = await repo.create(req);
       hub.publish(todayTopic(created.personnelId));
+      hub.publish(APPROVALS_TOPIC);
       return created;
     },
     get: (requestId) => repo.get(requestId),
     listInRange: (from, to) => repo.listInRange(from, to),
     mutate: async (requestId, fn) => {
-      const updated = await repo.mutate(requestId, fn);
+      // `fn` có thể chạy lại khi ghi đụng nhau: trạng thái trước lấy từ lần chạy cuối.
+      let before: HrRequest['status'] | undefined;
+      const updated = await repo.mutate(requestId, (current) => {
+        before = current.status;
+        return fn(current);
+      });
       hub.publish(todayTopic(updated.personnelId));
+      if (updated.status !== before) hub.publish(APPROVALS_TOPIC);
       return updated;
     },
   };
