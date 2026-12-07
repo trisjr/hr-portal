@@ -160,14 +160,16 @@ sudo systemctl enable --now hr-portal
 
 Owner không cần có trong file nhân viên: `OWNER_EMAIL` luôn đăng nhập được.
 
-### 4.2 Sửa dữ liệu trước khi có trang quản trị
+### 4.2 Sửa dữ liệu
 
-Chưa có trang quản trị cho HR, nên sửa nhân viên, nghỉ phép, ngày lễ cũng bằng `import:hr` (chạy được khi service đang chạy):
+**Ngày lễ quản lý trên trang Ngày lễ** (`/admin/ngay-le`, menu Admin, cho Admin và owner): thêm theo khoảng ngày, đổi tên, xóa cả đợt hoặc từng ngày. Thêm hoặc xóa tính lại công ngay, không chờ vòng 5 phút. Ngày trước ngày 1 tháng trước chỉ xem. `--holidays` và `--delete-holidays` dưới đây giữ cho nạp hàng loạt, ví dụ cả năm từ CSV.
+
+Nhân viên, nghỉ phép và nạp ngày lễ hàng loạt sửa bằng `import:hr` (chạy được khi service đang chạy):
 
 - **Thêm hoặc sửa:** file chỉ cần các dòng thay đổi (`--employees`, `--leaves`, `--holidays`). Nhân viên ghi đè **mọi cột** theo `PersonnelID`, nên dòng sửa phải đủ cột như lúc nạp, kẻo cột bỏ trống trở về mặc định.
 - **Nghỉ việc:** đặt `Active` = `không` và `EndDate`, không xóa dòng.
 - **Xóa nghỉ phép:** `--delete-leaves <file>`, cùng cột với file nghỉ phép; xóa dòng khớp đủ `PersonnelID, Date, Type, Half`.
-- **Xóa ngày lễ:** `--delete-holidays <file>`, chỉ cần cột `Date`.
+- **Xóa ngày lễ hàng loạt:** `--delete-holidays <file>`, chỉ cần cột `Date`.
 - Dòng xóa không tìm thấy chỉ in cảnh báo `Cảnh báo: không có ...`, không làm thoát mã lỗi.
 - Service đọc lại nhân viên, nghỉ phép, ngày lễ và tính lại công trong vòng 5 phút; không cần restart.
 

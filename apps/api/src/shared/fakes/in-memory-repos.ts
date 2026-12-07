@@ -110,6 +110,28 @@ export class InMemoryHolidayRepo extends HrEditableList<Holiday> implements Holi
     if (clash.length > 0) return Promise.resolve({ clash });
     return Promise.resolve({ added: this.seed(sorted.map((date) => ({ date, name }))) });
   }
+
+  renameDates(dates: LocalDate[], name: string): Promise<{ renamed: Holiday[] } | { missing: LocalDate[] }> {
+    const found = this.findDates(dates);
+    if ('missing' in found) return Promise.resolve(found);
+    for (const h of found.holidays) this.update(h.id, { name });
+    return Promise.resolve({ renamed: found.holidays.map((h) => ({ ...h, name })) });
+  }
+
+  deleteDates(dates: LocalDate[]): Promise<{ deleted: LocalDate[] } | { missing: LocalDate[] }> {
+    const found = this.findDates(dates);
+    if ('missing' in found) return Promise.resolve(found);
+    for (const h of found.holidays) this.remove(h.id);
+    return Promise.resolve({ deleted: found.holidays.map((h) => h.date) });
+  }
+
+  /** Ngày lễ của từng ngày (bỏ lặp, theo ngày), hoặc các ngày không phải Ngày lễ. */
+  private findDates(dates: LocalDate[]): { holidays: Holiday[] } | { missing: LocalDate[] } {
+    const byDate = new Map(this.all().map((h) => [h.date, h]));
+    const sorted = [...new Set(dates)].sort();
+    const missing = sorted.filter((date) => !byDate.has(date));
+    return missing.length > 0 ? { missing } : { holidays: sorted.map((date) => byDate.get(date)!) };
+  }
 }
 
 export class InMemoryAttendanceRepo implements AttendanceRepo {

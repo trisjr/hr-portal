@@ -135,6 +135,39 @@ export class PgHolidayRepo implements HolidayRepo, HolidayWriter {
       throw e;
     });
   }
+
+  renameDates(dates: LocalDate[], name: string): Promise<{ renamed: Holiday[] } | { missing: LocalDate[] }> {
+    return this.db.transaction(async (tx) => {
+      const found = await lockDates(tx, dates);
+      if ('missing' in found) return found;
+      const { rows } = await tx.query<HolidayRow>(`UPDATE holidays SET name = $1 WHERE date = ANY($2::date[]) RETURNING *`, [
+        name,
+        found.dates,
+      ]);
+      return { renamed: rows.map(toHoliday).sort((a, b) => (a.date < b.date ? -1 : 1)) };
+    });
+  }
+
+  deleteDates(dates: LocalDate[]): Promise<{ deleted: LocalDate[] } | { missing: LocalDate[] }> {
+    return this.db.transaction(async (tx) => {
+      const found = await lockDates(tx, dates);
+      if ('missing' in found) return found;
+      await tx.query(`DELETE FROM holidays WHERE date = ANY($1::date[])`, [found.dates]);
+      return { deleted: found.dates };
+    });
+  }
+}
+
+/**
+ * Khóa dòng Ngày lễ của từng ngày (bỏ lặp, theo ngày) trong giao dịch `tx`, để lượt khác không xóa mất giữa bước kiểm
+ * tra và bước ghi; có ngày không phải Ngày lễ thì trả các ngày đó.
+ */
+async function lockDates(tx: Queryable, dates: LocalDate[]): Promise<{ dates: LocalDate[] } | { missing: LocalDate[] }> {
+  const sorted = [...new Set(dates)].sort();
+  const { rows } = await tx.query<{ date: string }>(`SELECT date FROM holidays WHERE date = ANY($1::date[]) FOR UPDATE`, [sorted]);
+  const found = new Set(rows.map((r) => r.date));
+  const missing = sorted.filter((date) => !found.has(date));
+  return missing.length > 0 ? { missing } : { dates: sorted };
 }
 
 export class PgHrDataWriter implements HrDataWriter {
