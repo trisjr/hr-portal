@@ -1,15 +1,13 @@
 import type { HrRequest } from '../shared/model/request.js';
 import type { AppRepos } from '../shared/ports/app-repos.js';
 import type { AttendanceRepo, LogworkEntryRepo, RequestRepo } from '../shared/ports/repos.js';
-import { APPROVALS_TOPIC, todayTopic, type EventHub } from './hub.js';
+import { APPROVALS_TOPIC, todayTopic, type EventPublisher } from '../shared/ports/events.js';
 
 /** Các cổng ghi được bọc. Thêm cổng ở đây thì mọi nơi nối dây (`service.ts`, server giả dữ liệu của `pnpm dev`) phải đưa cổng đó vào. */
 export type SignalledPorts = Pick<AppRepos, 'attendance' | 'requests' | 'logworkEntries'>;
 
-type Publisher = Pick<EventHub, 'publish'>;
-
 /** Ghi bản ghi chấm công thành công thì báo `today` cho chủ bản ghi. */
-function signallingAttendance(repo: AttendanceRepo, hub: Publisher): AttendanceRepo {
+function signallingAttendance(repo: AttendanceRepo, hub: EventPublisher): AttendanceRepo {
   return {
     get: (recordId) => repo.get(recordId),
     listInRange: (from, to) => repo.listInRange(from, to),
@@ -25,7 +23,7 @@ function signallingAttendance(repo: AttendanceRepo, hub: Publisher): AttendanceR
  * Tạo đơn thành công (như gửi lý do đi muộn) thì báo `today` cho người nộp và `approvals` cho Admin. Đơn đổi trạng
  * thái thì báo `approvals`. Ghi đơn thành công (như Admin quyết) thì báo `today` cho người nộp.
  */
-function signallingRequests(repo: RequestRepo, hub: Publisher): RequestRepo {
+function signallingRequests(repo: RequestRepo, hub: EventPublisher): RequestRepo {
   return {
     create: async (req) => {
       const created = await repo.create(req);
@@ -53,7 +51,7 @@ function signallingRequests(repo: RequestRepo, hub: Publisher): RequestRepo {
  * Decorator quanh các repo ghi, đặt ở chỗ nối dây service (ADR 0006): sau mỗi lần ghi thành công, tính ai bị ảnh
  * hưởng và phát tín hiệu lên `hub`. Handler, job và domain không biết tới hub. Ghi lỗi thì không phát.
  */
-export function withSignals<R extends SignalledPorts>(repos: R, hub: Publisher): R {
+export function withSignals<R extends SignalledPorts>(repos: R, hub: EventPublisher): R {
   return {
     ...repos,
     attendance: signallingAttendance(repos.attendance, hub),
@@ -63,7 +61,7 @@ export function withSignals<R extends SignalledPorts>(repos: R, hub: Publisher):
 }
 
 /** Thêm, sửa, xóa dòng Logwork thành công thì báo `today` cho chủ dòng, để màn Check-out chiều ở mọi thiết bị cùng dòng. */
-function signallingLogworkEntries(repo: LogworkEntryRepo, hub: Publisher): LogworkEntryRepo {
+function signallingLogworkEntries(repo: LogworkEntryRepo, hub: EventPublisher): LogworkEntryRepo {
   return {
     listDay: (personnelId, workDate) => repo.listDay(personnelId, workDate),
     listRange: (personnelId, from, to) => repo.listRange(personnelId, from, to),

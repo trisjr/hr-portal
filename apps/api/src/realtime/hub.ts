@@ -1,43 +1,14 @@
+import type { Connection, EventHub, Signal, Topic } from '../shared/ports/events.js';
+
 /**
  * Hub realtime trong bộ nhớ tiến trình (ADR 0006): giữ các kết nối `/api/events` đang mở theo chủ đề và đẩy tín hiệu
  * không kèm dữ liệu. Chỉ đúng khi chạy một instance.
  */
 
-/** Tên sự kiện gửi xuống client. Client nhận thì gọi lại API như khi tải trang. */
-export type Signal = 'today' | 'approvals';
-
-/** Chủ đề do server gán theo người xem; client không tự chọn. Tín hiệu là phần trước dấu `:`. */
-export type Topic = `today:${string}` | 'approvals';
-
-export const todayTopic = (personnelId: string): Topic => `today:${personnelId}`;
-
-/** Đơn được tạo hoặc đổi trạng thái; chỉ Admin nghe. */
-export const APPROVALS_TOPIC: Topic = 'approvals';
-
 const signalOf = (topic: Topic): Signal => topic.split(':')[0] as Signal;
 
 /** Mỗi người tối đa chừng này kết nối; mở thêm thì đóng kết nối cũ nhất. */
 export const MAX_CONNECTIONS_PER_PERSON = 10;
-
-/**
- * Một kết nối SSE: `send` đẩy một tín hiệu, `close` đóng kết nối. Hub đóng khi người đó mở quá số kết nối (`evicted`)
- * hoặc khi service dừng (`shutdown`).
- */
-export interface Connection {
-  send(signal: Signal): void;
-  close(reason: 'evicted' | 'shutdown'): void;
-}
-
-export interface EventHub {
-  /** Đăng ký kết nối của `personnelId` nghe `topics`. Trả hàm gỡ đăng ký, gọi khi kết nối đóng. */
-  connect(personnelId: string, topics: Topic[], connection: Connection): () => void;
-  /** Đẩy tín hiệu của `topic` tới mọi kết nối đang nghe; không ai nghe thì không làm gì. */
-  publish(topic: Topic): void;
-  /** Đóng mọi kết nối, gọi lúc tắt service để `server.close()` không phải chờ các stream không bao giờ tự kết thúc. */
-  closeAll(): void;
-  /** Đẩy `signal` tới mọi kết nối đang mở, mỗi kết nối một lần (như Ngày lễ đổi: ai cũng bị ảnh hưởng). */
-  broadcast(signal: Signal): void;
-}
 
 interface Entry {
   personnelId: string;

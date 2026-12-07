@@ -2,9 +2,7 @@ import type { RepoCache } from '../jobs/index.js';
 import { holidayWindow } from '../jobs/schedule.js';
 import type { Clock } from '../shared/ports/clock.js';
 import { localDateOf } from '../shared/time.js';
-import { todayTopic, type EventHub } from './hub.js';
-
-type Publisher = Pick<EventHub, 'publish' | 'broadcast'>;
+import { todayTopic, type EventPublisher } from '../shared/ports/events.js';
 
 /** Ngày lễ trong khung ảnh hưởng tới hôm nay và Nghỉ phép hôm nay, đọc qua cache. */
 async function readToday(cache: RepoCache, now: Date) {
@@ -27,7 +25,7 @@ async function readToday(cache: RepoCache, now: Date) {
  * đó. Nghỉ phép ghi bằng `import:hr` (tiến trình khác) nên chỉ tới ở lần làm mới kế tiếp, chậm nhất vòng 5 phút.
  * Làm mới lỗi thì không báo.
  */
-export function withCacheSignals(cache: RepoCache, hub: Publisher, clock: Clock): RepoCache {
+export function withCacheSignals(cache: RepoCache, hub: EventPublisher, clock: Clock): RepoCache {
   return {
     ...cache,
     async refresh() {

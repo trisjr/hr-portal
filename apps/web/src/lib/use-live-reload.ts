@@ -1,10 +1,7 @@
+import { LIVE_SIGNALS, type LiveSignal } from '@hr-portal/contract';
 import { useEffect } from 'react';
 
 import { api } from '@/api';
-
-/** Tín hiệu server đẩy qua `/api/events`, không kèm dữ liệu (ADR 0006). Thêm tín hiệu thì thêm tên vào đây. */
-export const LIVE_SIGNALS = ['today', 'approvals'] as const;
-export type LiveSignal = (typeof LIVE_SIGNALS)[number];
 
 /** Server từ chối kết nối mà phiên vẫn còn (lỗi server, đang deploy): chờ chừng này rồi nối lại. */
 const RETRY_MS = 5000;

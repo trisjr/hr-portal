@@ -1,6 +1,6 @@
 import type { BotDeps } from '../bot/deps.js';
-import type { EventHub } from '../realtime/hub.js';
 import type { ClickUpPort } from '../shared/ports/clickup.js';
+import type { EventHub } from '../shared/ports/events.js';
 import type { ExportReader } from '../shared/ports/export-store.js';
 import type { HrDataWriter } from '../shared/ports/hr-writer.js';
 import type { ClickUpArchiveRepo, HolidayWriter, UnitRepo } from '../shared/ports/repos.js';

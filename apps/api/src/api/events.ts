@@ -3,7 +3,7 @@ import type { Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { employeeByUpn } from '../bot/identity.js';
 import type { Employee } from '../shared/model/employee.js';
-import { APPROVALS_TOPIC, todayTopic, type Topic } from '../realtime/hub.js';
+import { APPROVALS_TOPIC, todayTopic, type Topic } from '../shared/ports/events.js';
 import type { SiteDeps } from '../site/deps.js';
 import { readSession } from '../site/session.js';
 import type { ApiEnv } from './app.js';
