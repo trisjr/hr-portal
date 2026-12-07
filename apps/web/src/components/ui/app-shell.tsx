@@ -9,6 +9,7 @@ import {
   ClipboardListIcon,
   Clock3Icon,
   FileSpreadsheetIcon,
+  FingerprintIcon,
   LogOutIcon,
   MenuIcon,
   MonitorIcon,
@@ -100,6 +101,10 @@ export function navItemsFor(me: MeDto): NavItem[] {
   if (role === 'Admin') {
     items.push({ to: '/duyet', label: 'Approvals', shortLabel: 'Approvals', group: 'Management', Icon: ClipboardCheckIcon });
   }
+  // Khớp `attendanceScope` của API: Admin và CEO tra Thiết bị bấm (ADR 0007).
+  if (role === 'Admin' || role === 'CEO') {
+    items.push({ to: '/chi-tiet-cham-cong', label: 'Attendance detail', shortLabel: 'Attendance', group: 'Management', Icon: FingerprintIcon });
+  }
   if (role === 'Admin') {
     items.push(
       { to: '/admin/cham-ho', label: 'Proxy punch', shortLabel: 'Proxy', group: 'HR Admin', Icon: UserCheckIcon },
@@ -131,6 +136,7 @@ function breadcrumbsFor(pathname: string): Crumb[] {
   if (pathname === '/logwork' || pathname.startsWith('/logwork/')) return [{ label: 'Logwork' }];
   if (pathname === '/duyet') return [{ label: 'Approvals' }];
   if (pathname.startsWith('/duyet/')) return [{ label: 'Approvals', to: '/duyet' }, { label: 'Request details' }];
+  if (pathname === '/chi-tiet-cham-cong') return [{ label: 'Attendance detail' }];
   if (pathname === '/admin/cham-ho') return [{ label: 'HR Admin' }, { label: 'Proxy punch' }];
   if (pathname === '/admin/xuat-cong') return [{ label: 'HR Admin' }, { label: 'Export timesheet' }];
   if (pathname === '/admin/nhan-vien') return [{ label: 'HR Admin' }, { label: 'Employees' }];
