@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { makeTestDeps, OWNER_EMAIL, vn } from './bot/testing/fixtures.js';
 import { createPgRepos } from './data/postgres/index.js';
 import { openTestDatabase } from './data/testing/pglite.js';
+import { createEventHub } from './realtime/hub.js';
 import { createReportBuilder, createReportDatasetLoader } from './reports/index.js';
 import { createServer, webDistDir } from './server.js';
 import { InMemoryEmployeeWriter } from './shared/fakes/in-memory-employee-writer.js';
@@ -61,6 +62,7 @@ async function setup(distDir = dist) {
     refreshCache: () => Promise.resolve(),
     clickUp: null,
     clickUpArchives: repos.clickUpArchives,
+    events: createEventHub(),
   };
   const pg = await createPgRepos({
     db: await openTestDatabase(),

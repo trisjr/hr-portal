@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import type { ActionResultDto, HolidayDto, MeDto, UnitDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
+import { createEventHub } from '../src/realtime/hub.js';
 import { createReportBuilder, createReportDatasetLoader } from '../src/reports/index.js';
 import { recordIdOf } from '../src/shared/model/attendance.js';
 import { parseLocalDate } from '../src/shared/time.js';
@@ -193,6 +194,7 @@ describe('production không có /dev-login', () => {
       refreshCache: () => Promise.resolve(),
       clickUp: null,
       clickUpArchives: t.repos.clickUpArchives,
+      events: createEventHub(),
     };
     const app = createServer(deps, stubLogin, { distDir: path.join(API_DIR, 'không-có-dist') });
     for (const as of ['admin', 'member']) {

@@ -7,7 +7,8 @@ import {
   SunriseIcon,
   SunsetIcon,
 } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { toast } from 'sonner';
 
 import { FormField } from '@/components/FormField';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -117,10 +118,15 @@ function LateBlock({ late }: { late: LatePromptDto }) {
   }
 }
 
-function LateReasonForm({ v, act }: { v: CheckInViewDto; act: Act }) {
+/** Toast khi form người xem đang gõ biến mất vì việc đã xong ở nơi khác (tải lại ngầm theo realtime). */
+export const UPDATED_ELSEWHERE = 'Updated from another device.';
+
+/** `onDraft` nhận chữ đang gõ; gửi đi thì nhận chuỗi rỗng (form biến mất vì chính lượt gửi này, không báo). */
+function LateReasonForm({ v, act, onDraft }: { v: CheckInViewDto; act: Act; onDraft: (text: string) => void }) {
   const [reason, setReason] = useState('');
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    onDraft('');
     act.run('reason', { verb: 'lateReason', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, reason });
   };
   return (
@@ -132,7 +138,10 @@ function LateReasonForm({ v, act }: { v: CheckInViewDto; act: Act }) {
           rows={3}
           placeholder="Briefly explain why you are late for Admin grace review..."
           value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          onChange={(e) => {
+            setReason(e.target.value);
+            onDraft(e.target.value);
+          }}
         />
       </FormField>
       <Button type="submit" size="lg" className="self-start" {...busyProps(act, 'reason')}>
@@ -150,6 +159,14 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
   const title = punchTitle('checkIn', v.shift);
   const base = { verb: 'punch', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, card: 'CHECK_IN' };
   const s = v.state;
+
+  // Form lý do đang có chữ chưa gửi mà biến mất (lý do đã gửi ở thiết bị khác): báo bằng toast.
+  const asking = s.kind === 'done' && s.late.kind === 'askReason';
+  const draft = useRef('');
+  useEffect(() => {
+    if (!asking && draft.current.trim() !== '') toast.info(UPDATED_ELSEWHERE);
+    if (!asking) draft.current = '';
+  }, [asking]);
 
   const badge =
     s.kind === 'open' ? (
@@ -182,7 +199,7 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
   const doneDetails = s.kind === 'done' && (
     <>
       <LateBlock late={s.late} />
-      {s.late.kind === 'askReason' && <LateReasonForm v={v} act={act} />}
+      {s.late.kind === 'askReason' && <LateReasonForm v={v} act={act} onDraft={(text) => (draft.current = text)} />}
       {s.outAt !== null && <Mark size="small" label="Left early at" iso={s.outAt} />}
     </>
   );

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Realtime bằng SSE chỉ gửi tín hiệu, hub trong bộ nhớ
@@ -18,6 +18,7 @@ Trang Today phải tự cập nhật khi tới giờ mở hoặc đóng khung ch
 
 - Thêm một lý do phải chạy đúng 1 instance (cùng với scheduler và outbox). Muốn chạy nhiều instance thì hub phải đi qua Postgres LISTEN/NOTIFY.
 - Chủ đề do server gán theo người xem (`today:<personnelId>`, `approvals` cho Admin); client không tự đăng ký chủ đề. Ngày lễ phát cho mọi người.
+- Nghỉ phép và Ngày lễ không phát từ decorator bọc repo mà phát sau khi cache làm mới xong, vì trang Today đọc hai thứ này qua cache. Nghỉ phép do `import:hr` (tiến trình riêng) ghi nên chỉ tới các tab ở lần làm mới kế tiếp, chậm nhất khoảng 5 phút.
 - Session kiểm lúc mở kết nối và ở mỗi heartbeat (~25 giây); hết hạn hoặc nhân viên bị tắt thì đóng stream. Mỗi người tối đa ~10 kết nối, quá thì đóng kết nối cũ nhất.
 - Thiết bị vừa bấm cũng nhận lại tín hiệu của chính nó và tải thêm một lần; chấp nhận để không phải đánh id kết nối.
 - Đang gõ dở mà dữ liệu đổi: tải lại ngầm, form còn trên màn giữ nguyên chữ; form biến mất vì việc đã xong ở chỗ khác thì báo một toast.

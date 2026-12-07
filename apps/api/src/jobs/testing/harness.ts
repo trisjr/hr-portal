@@ -5,6 +5,7 @@ import { LoggingCardSender } from '../../bot/logging-card-sender.js';
 import { attendanceRules } from '../../domain/index.js';
 import { createLogworkSource } from '../../data/logwork-source.js';
 import { createMonthlyExporter } from '../../export/index.js';
+import { createEventHub } from '../../realtime/hub.js';
 import type { SiteDeps } from '../../site/deps.js';
 import { createReportBuilder, createReportDatasetLoader } from '../../reports/index.js';
 import { FakeClickUp } from '../../shared/fakes/fake-clickup.js';
@@ -151,6 +152,7 @@ export function createHarness(options: HarnessOptions) {
     refreshCache: () => cache.refresh(),
     clickUp: options.clickUpArchiveEnabled === false ? null : clickUp,
     clickUpArchives: repos.clickUpArchives,
+    events: createEventHub(),
   };
   return harness;
 }

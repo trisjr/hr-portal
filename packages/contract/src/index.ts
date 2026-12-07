@@ -1,5 +1,6 @@
 /**
- * DTO dùng chung giữa `apps/api` và `apps/web`: chỉ kiểu JSON thuần, không import từ `apps/api`.
+ * DTO dùng chung giữa `apps/api` và `apps/web`: chỉ kiểu JSON thuần (cùng danh sách tên tín hiệu realtime), không
+ * import từ `apps/api`.
  * Mỗi kiểu phản chiếu một kiểu trong `apps/api/src`, với `Date` → chuỗi ISO 8601 và
  * `LocalDate` (`YYYY-MM-DD`) / `LocalTime` (`HH:MM`) → `string`.
  */
@@ -15,6 +16,10 @@ export type ShiftName = 'Sáng' | 'Chiều';
 export type LeaveType = 'P' | 'Ô' | 'KL';
 export type RequestType = 'LATE_GRACE' | 'MISSING_PUNCH' | 'NO_LOGWORK' | 'ABSENT_SHIFT';
 export type RequestStatus = 'Chờ duyệt' | 'Tạm hoãn' | 'Đã duyệt' | 'Từ chối' | 'Quá hạn' | 'Đã hủy' | 'Đã có logwork';
+
+/** Tín hiệu server đẩy qua `/api/events`, không kèm dữ liệu (ADR 0006). Thêm tín hiệu thì thêm tên vào đây. */
+export const LIVE_SIGNALS = ['today', 'approvals'] as const;
+export type LiveSignal = (typeof LIVE_SIGNALS)[number];
 
 /** Bản JSON của `AbsenceDecision`: quyết định của Admin cho một ca vắng. */
 export interface AbsenceDecisionDto {

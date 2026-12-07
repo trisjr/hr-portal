@@ -27,6 +27,7 @@ import { resolveViewer, type Viewer } from '../site/viewer.js';
 import { ADMIN_ONLY, proxyOptions } from './admin.js';
 import { adminClickUpSync } from './admin-clickup-sync.js';
 import { approvalDetailView } from './approvals.js';
+import { openEvents } from './events.js';
 import { canReadLogwork, logworkMonth, logworkPeople, parseMonth } from './logwork.js';
 import { CLICKUP_OWN_ONLY, clickUpWeek, currentIsoWeek, setClickUpSync, syncOwnWeek, type ClickUpSiteDeps } from './clickup-sync.js';
 import { addCategory, categoryList, reorderCategories, updateCategory, type CategoryWrite } from './logwork-categories.js';
@@ -123,6 +124,9 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     };
     return c.json(me);
   });
+
+  // Realtime (ADR 0006): stream SSE chỉ gửi tín hiệu.
+  app.get('/api/events', (c) => openEvents(c, deps));
 
   // Người không nhận ra (kể cả owner) không có việc cá nhân: trang trống thay vì lỗi.
   app.get('/api/today', async (c) => {

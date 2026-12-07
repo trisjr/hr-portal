@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState, LoadingState } from '@/components/ui/states';
 import { useApi } from '@/lib/use-api';
+import { useLiveReload } from '@/lib/use-live-reload';
 import { useMe } from '@/session';
 import { NotFoundPage } from './NotFound';
 
@@ -37,6 +38,7 @@ function Layout({ children }: { children: ReactNode }) {
 /** `path` đổi thì `key` ở cha đổi theo, nên mỗi đơn bắt đầu lại từ trạng thái đang tải. */
 function ApprovalLoader({ path, returnTo }: { path: string; returnTo: string }) {
   const { state, retry, refresh } = useApi<ViewDto>(path);
+  useLiveReload(['approvals'], refresh);
   switch (state.status) {
     case 'loading':
       return (

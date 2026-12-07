@@ -4,6 +4,9 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { routes } from './App';
 import { SessionProvider } from './session';
+import { FakeEventSource } from './test-event-source';
+
+export { FakeEventSource };
 
 export const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -53,4 +56,12 @@ export function renderRoute(path: string) {
       <RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />
     </SessionProvider>,
   );
+}
+
+/** Kết nối `/api/events` đang mở của tab (bản mới nhất chưa đóng); ném lỗi khi trang không mở kết nối nào. */
+export function liveEvents(): FakeEventSource {
+  const open = FakeEventSource.instances.filter((s) => s.readyState !== FakeEventSource.CLOSED);
+  const last = open.at(-1);
+  if (last === undefined) throw new Error('Trang chưa mở kết nối /api/events');
+  return last;
 }
