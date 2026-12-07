@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { closeRealtimeSetups, realtimeSetup, REALTIME_DAY, upnOf } from '../realtime/testing.js';
+import { realtimeSetup, REALTIME_DAY, upnOf } from '../realtime/testing.js';
 import { sessionCookie } from '../site/testing.js';
 
 const PUNCH = (personnelId: string) => ({
@@ -11,9 +11,8 @@ const PUNCH = (personnelId: string) => ({
   choice: 'confirm',
 });
 
-afterEach(async () => {
+afterEach(() => {
   vi.useRealTimers();
-  await closeRealtimeSetups();
 });
 
 describe('GET /api/events: ai mở được', () => {

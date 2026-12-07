@@ -31,6 +31,11 @@ const noDomainImports = {
   patterns: [{ regex: '/domain/', message: 'Lấy kết quả tính công qua shared/ports/attendance-rules, không import domain.' }],
 };
 
+// API và site gọi hub qua port shared/ports/events, không import thẳng phần cài đặt trong realtime/.
+const noRealtimeImports = {
+  patterns: [{ regex: '/realtime/', message: 'Dùng port trong shared/ports/events, không import realtime/.' }],
+};
+
 export default tseslint.config(
   { ignores: ['node_modules', 'dist', '.spike'] },
   js.configs.recommended,
@@ -62,5 +67,10 @@ export default tseslint.config(
     files: ['src/reports/**/*.ts', 'src/export/**/*.ts'],
     ignores: ['**/*.test.ts'],
     rules: { 'no-restricted-imports': ['error', noDomainImports] },
+  },
+  {
+    files: ['src/api/**/*.ts', 'src/site/**/*.ts'],
+    ignores: ['**/*.test.ts', '**/testing.ts'],
+    rules: { 'no-restricted-imports': ['error', noRealtimeImports] },
   },
 );
