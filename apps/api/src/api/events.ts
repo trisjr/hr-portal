@@ -9,7 +9,7 @@ import { readSession } from '../site/session.js';
 import type { ApiEnv } from './app.js';
 import { UNKNOWN_VIEWER } from './messages.js';
 
-/** Mỗi lần heartbeat kiểm lại phiên và nhân viên còn Active, rồi gửi một dòng chú thích giữ kết nối qua proxy. */
+/** Mỗi lần heartbeat kiểm lại phiên, nhân viên còn Active và chủ đề theo vai trò, rồi gửi một dòng chú thích giữ kết nối qua proxy. */
 export const HEARTBEAT_MS = 25_000;
 
 /** Trình duyệt chờ chừng này rồi tự nối lại sau khi mất kết nối; đặt lại ở đầu mỗi kết nối. */
