@@ -3,6 +3,7 @@ import { KeyedQueue } from '../shared/keyed-queue.js';
 import { cardKey, targetLabel } from '../shared/ports/card-sender.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
 import { absentShiftItems } from './absent.js';
+import { eraseExpiredDevices } from './device-retention.js';
 import { punchCardItems } from './cards.js';
 import { missingLogworkItems } from './missing-logwork.js';
 import { closeMonth } from './month-close.js';
@@ -154,6 +155,8 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
         await send(await plannedItems(slot));
         break;
       case 'END_OF_DAY':
+        // Chạy trước để lỗi của việc sau không chặn việc xóa; slot chạy lại cũng không sao vì việc xóa idempotent.
+        await eraseExpiredDevices(ctx, now);
         await refreshCacheSafe();
         await refreshDay();
         await refreshLogwork(ctx, d, now);

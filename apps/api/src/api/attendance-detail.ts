@@ -44,7 +44,8 @@ export function attendanceDetailDto(r: AttendanceRecord): AttendanceDetailDto {
         slot,
         time: time.toISOString(),
         source: origin?.trigger ?? 'unknown',
-        device: device && { ip: device.ip, userAgent: device.userAgent },
+        // Mốc tự bấm mà không còn thiết bị bấm: đã bị xóa theo hạn lưu 3 tháng.
+        device: origin?.trigger === 'self' && device === null ? 'expired' : device && { ip: device.ip, userAgent: device.userAgent },
       };
     }),
   };

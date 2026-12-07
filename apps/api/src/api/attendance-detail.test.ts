@@ -2,10 +2,11 @@ import type { AttendanceDetailDto, AttendanceDetailPersonDto } from '@hr-portal/
 import { describe, expect, test } from 'vitest';
 import { emptyRecord } from '../bot/punches.js';
 import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
+import { vnAt } from '../jobs/testing/day.js';
 import { createHarness } from '../jobs/testing/harness.js';
 import { parseLocalDate } from '../shared/time.js';
 import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
-import type { AttendanceRecord } from '../shared/model/attendance.js';
+import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import { createApi } from './app.js';
 
 const DAY = '2026-12-07';
@@ -117,15 +118,15 @@ describe('Thiết bị bấm: ghi IP và User-Agent khi tự bấm', () => {
     const xff = { 'X-Forwarded-For': '1.2.3.4, 203.0.113.9' };
     const trusting = setup('08:05', { trustPrivateProxy: true });
     await trusting.punch('CHECK_IN', 'Sáng', { remote: '10.0.1.5', headers: xff });
-    expect((await trusting.slot('inMorning')).device?.ip).toBe('203.0.113.9');
+    expect((await trusting.slot('inMorning')).device).toMatchObject({ ip: '203.0.113.9' });
 
     const strict = setup('08:05');
     await strict.punch('CHECK_IN', 'Sáng', { remote: '10.0.1.5', headers: xff });
-    expect((await strict.slot('inMorning')).device?.ip).toBe('10.0.1.5');
+    expect((await strict.slot('inMorning')).device).toMatchObject({ ip: '10.0.1.5' });
 
     const outside = setup('08:05', { trustPrivateProxy: true });
     await outside.punch('CHECK_IN', 'Sáng', { remote: '198.51.100.4', headers: xff });
-    expect((await outside.slot('inMorning')).device?.ip).toBe('198.51.100.4');
+    expect((await outside.slot('inMorning')).device).toMatchObject({ ip: '198.51.100.4' });
   });
 
   test('không có User-Agent và không biết IP: vẫn bấm được, lưu đúng như vậy', async () => {
@@ -210,5 +211,66 @@ describe('Attendance detail: người trong ngày và quyền xem', () => {
     expect((await get('/api/attendance-detail/2026-12-08/TNM001')).status).toBe(404);
     expect((await get('/api/attendance-detail/2026-13-01/TNM001')).status).toBe(404);
     expect((await get('/api/attendance-detail/khong-phai-ngay')).status).toBe(404);
+  });
+});
+
+describe('Thiết bị bấm: xóa sau 3 tháng (ADR 0007)', () => {
+  /** Chạy job cuối ngày của `date` (23:59): job xóa thiết bị bấm chạy trong đó. */
+  const runEndOfDay = async (h: ReturnType<typeof setup>['h'], date: string) => {
+    h.clock.set(vnAt(date, '23:59:30'));
+    await h.jobs.tick();
+  };
+  const withoutOrigins = (r: AttendanceRecord) => ({ ...r, punchOrigins: {} });
+
+  test('quá 3 tháng: mốc tự bấm thành expired, giờ, nguồn và trạng thái ngày giữ nguyên; mốc chấm hộ vẫn không có thiết bị', async () => {
+    const { h, punch, proxy, slot } = setup('08:05');
+    await punch('CHECK_IN', 'Sáng');
+    h.clock.set(vn(DAY, '15:00'));
+    await proxy('outMorning', '12:00');
+    await runEndOfDay(h, DAY);
+    const id = recordIdOf(D, 'TNM001');
+    const before = (await h.repos.attendance.get(id))!;
+    expect(before.shift1Status).not.toBeNull();
+
+    await runEndOfDay(h, '2027-03-08');
+
+    expect(await slot('inMorning')).toEqual({ slot: 'inMorning', time: vn(DAY, '08:05').toISOString(), source: 'self', device: 'expired' });
+    expect(await slot('outMorning')).toEqual({ slot: 'outMorning', time: vn(DAY, '12:00').toISOString(), source: 'proxy', device: null });
+    expect(withoutOrigins((await h.repos.attendance.get(id))!)).toEqual(withoutOrigins(before));
+  });
+
+  test('vừa đúng 3 tháng: còn giữ thiết bị bấm', async () => {
+    const { h, punch, detail } = setup('08:05');
+    await punch('CHECK_IN', 'Sáng');
+    const inside = emptyRecord(h.people.find((p) => p.personnelId === 'TNM001')!, parseLocalDate('2026-12-08'));
+    await h.repos.attendance.mutate(inside.recordId, () => ({
+      ...inside,
+      inMorning: vn('2026-12-08', '08:01'),
+      sourceAudit: ['Tự bấm Teams'],
+      punchOrigins: { inMorning: { trigger: 'self', device: { ip: '198.51.100.4', userAgent: IPHONE } } },
+    }));
+
+    await runEndOfDay(h, '2027-03-08');
+
+    expect((await detail('TNM001', DAY)).slots[0]!.device).toBe('expired');
+    expect((await detail('TNM001', '2026-12-08')).slots[0]!.device).toEqual({ ip: '198.51.100.4', userAgent: IPHONE });
+  });
+
+  test('chạy lần hai (sau khi khởi động lại) không đổi gì', async () => {
+    const { h, punch } = setup('08:05');
+    await punch('CHECK_IN', 'Sáng');
+    await runEndOfDay(h, '2027-03-08');
+    const id = recordIdOf(D, 'TNM001');
+    const once = await h.repos.attendance.get(id);
+    h.restart();
+    await h.jobs.tick();
+    expect(await h.repos.attendance.get(id)).toEqual(once);
+    expect(h.logger.lines.filter((l) => l.startsWith('ERROR'))).toEqual([]);
+  });
+
+  test('không có gì để xóa: không lỗi', async () => {
+    const { h } = setup('08:05');
+    await runEndOfDay(h, '2027-03-08');
+    expect(h.logger.lines.filter((l) => l.startsWith('ERROR'))).toEqual([]);
   });
 });

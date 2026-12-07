@@ -491,13 +491,16 @@ export interface PunchDeviceDto {
   userAgent: string | null;
 }
 
+/** Thiết bị bấm đã bị xóa vì ngày làm việc đã qua 3 tháng (ADR 0007); giờ và nguồn mốc vẫn giữ. */
+export type ExpiredPunchDeviceDto = 'expired';
+
 /** Một mốc trên trang Attendance detail. Mốc chưa có giờ thì `source` và `device` là `null`. */
 export interface AttendanceSlotDto {
   slot: PunchSlotDto;
   time: IsoDateTime | null;
   source: PunchSourceDto | null;
-  /** Chỉ mốc tự bấm có thiết bị bấm. */
-  device: PunchDeviceDto | null;
+  /** Chỉ mốc tự bấm có thiết bị bấm; `'expired'` khi đã bị xóa theo hạn lưu. */
+  device: PunchDeviceDto | ExpiredPunchDeviceDto | null;
 }
 
 /** Một người, một ngày trên trang Attendance detail (`GET /api/attendance-detail/:date/:personnelId`): 4 mốc theo thứ tự trong ngày. */

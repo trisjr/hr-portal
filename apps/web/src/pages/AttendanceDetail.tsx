@@ -23,8 +23,9 @@ const SOURCE: Record<PunchSourceDto, { label: string; variant: 'info' | 'warning
   unknown: { label: 'Recorded before device tracking', variant: 'secondary' },
 };
 
-/** Thiết bị bấm của một mốc: IP và User-Agent thô; mốc chấm hộ và mốc cũ không có. */
+/** Thiết bị bấm của một mốc: IP và User-Agent thô; mốc chấm hộ và mốc cũ không có, mốc quá 3 tháng đã bị xóa. */
 function DeviceInfo({ slot }: { slot: AttendanceSlotDto }) {
+  if (slot.device === 'expired') return <p className="text-sm text-muted-foreground">Device record no longer kept (over 3 months)</p>;
   if (slot.device !== null) {
     return (
       <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[6rem_minmax(0,1fr)]">

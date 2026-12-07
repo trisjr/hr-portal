@@ -105,6 +105,25 @@ test('mốc tự bấm hiện IP và User-Agent; mốc chấm hộ không có th
   expect(within(screen.getByRole('main')).queryByRole('button', { name: /edit|save|delete/i })).not.toBeInTheDocument();
 });
 
+test('mốc tự bấm đã quá 3 tháng: ghi thiết bị bấm không còn lưu, vẫn giữ giờ và nguồn', async () => {
+  const expired: AttendanceDetailDto = {
+    ...DETAIL,
+    slots: DETAIL.slots.map((s) => (s.slot === 'inMorning' ? { ...s, device: 'expired' } : s)),
+  };
+  mockApi({
+    'GET /api/me': () => json(adminMe),
+    [`GET /api/attendance-detail/${DAY}`]: () => json(PEOPLE),
+    [`GET /api/attendance-detail/${DAY}/TNM001`]: () => json(expired),
+  });
+  renderAt(`${PATH}?date=${DAY}&person=TNM001`);
+
+  const self = await screen.findByRole('region', { name: 'Morning In' });
+  expect(within(self).getByText('08:05')).toBeInTheDocument();
+  expect(within(self).getByText('Self-punched')).toBeInTheDocument();
+  expect(within(self).getByText('Device record no longer kept (over 3 months)')).toBeInTheDocument();
+  expect(within(self).queryByText('IP')).not.toBeInTheDocument();
+});
+
 test('ngày không có ai có bản ghi: trạng thái trống, không có bộ chọn người', async () => {
   mockApi({ 'GET /api/me': () => json(adminMe), [`GET /api/attendance-detail/${DAY}`]: () => json([]) });
   renderAt(`${PATH}?date=${DAY}`);
