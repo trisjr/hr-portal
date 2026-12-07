@@ -6,6 +6,7 @@ import type { LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { proxyLabel } from './admin.js';
 import { deviceLabel } from './device-label.js';
+import { byPersonnelId } from './employees.js';
 
 export const ATTENDANCE_DETAIL_FORBIDDEN = 'You do not have permission to view attendance details.';
 
@@ -34,7 +35,7 @@ export async function attendancePeople(
 ): Promise<AttendanceDetailPersonDto[]> {
   return (await deps.attendance.listInRange(date, date))
     .filter(inScope)
-    .sort((a, b) => (a.personnelId < b.personnelId ? -1 : a.personnelId > b.personnelId ? 1 : 0))
+    .sort(byPersonnelId)
     .map((r) => ({ personnelId: r.personnelId, label: proxyLabel(r) }));
 }
 
