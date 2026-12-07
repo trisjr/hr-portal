@@ -398,7 +398,12 @@ test('Admin khác quyết đơn đang mở: tín hiệu approvals tải lại ng
 });
 
 test('vừa quyết mà cập nhật chấm công lỗi: tín hiệu approvals dội lại không làm mất nút thử lại', async () => {
-  setup(approval(), { 'POST /api/actions': () => json(result(decided('Đã duyệt', { retry: true }))) });
+  let n = 0;
+  mockApi({
+    'GET /api/me': () => json(adminMe),
+    [GET]: () => json(++n === 1 ? approval() : decided('Đã duyệt')),
+    'POST /api/actions': () => json(result(decided('Đã duyệt', { retry: true }))),
+  });
   renderRoute(PATH);
   fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
   expect(await screen.findByText('Failed to update attendance record; click again to retry.')).toBeInTheDocument();
@@ -408,5 +413,25 @@ test('vừa quyết mà cập nhật chấm công lỗi: tín hiệu approvals d
   });
   await new Promise((r) => setTimeout(r, 20));
   expect(screen.getByText('Failed to update attendance record; click again to retry.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Retry update' })).toBeEnabled();
+});
+
+test('tín hiệu approvals của chính lượt quyết về trước kết quả POST: vẫn giữ nút thử lại', async () => {
+  let n = 0;
+  let answer!: (r: Response) => void;
+  mockApi({
+    'GET /api/me': () => json(adminMe),
+    [GET]: () => json(++n === 1 ? approval() : decided('Đã duyệt')),
+    'POST /api/actions': () => new Promise<Response>((resolve) => (answer = resolve)),
+  });
+  renderRoute(PATH);
+  fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+  act(() => {
+    liveEvents().open();
+    liveEvents().emit('approvals');
+  });
+  expect(await screen.findByText('Accepted by Trần Thị Admin at 10:30')).toBeInTheDocument();
+  act(() => answer(json(result(decided('Đã duyệt', { retry: true })))));
+  expect(await screen.findByText('Failed to update attendance record; click again to retry.')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Retry update' })).toBeEnabled();
 });
