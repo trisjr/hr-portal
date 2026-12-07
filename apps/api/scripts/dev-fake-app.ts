@@ -4,6 +4,8 @@
 // của `makeTestDeps`, đăng nhập giả bằng `/dev-login`. Từ chối chạy khi `APP_ENV` khác `development`.
 import { Hono } from 'hono';
 import { FIXTURE_EMPLOYEES, makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
+import { createEventHub } from '../src/realtime/hub.js';
+import { withSignals } from '../src/realtime/signalling-repos.js';
 import { createReportBuilder, createReportDatasetLoader } from '../src/reports/index.js';
 import { createServer, webDistDir } from '../src/server.js';
 import { FakeClickUp } from '../src/shared/fakes/fake-clickup.js';
@@ -61,8 +63,11 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     { id: '901800000001', name: 'Sprint 24 (30/11 - 13/12)', status: 'active' },
     { id: '901800000002', name: 'Backlog' },
   ]);
+  // Như `service.ts`: repo ghi phát tín hiệu realtime để thử trang Today tự cập nhật giữa hai tab.
+  const events = createEventHub();
   const siteDeps: SiteDeps = {
     ...deps,
+    ...withSignals({ attendance: deps.attendance, requests: deps.requests }, events),
     config: { ...deps.config, site: { ...deps.config.site, baseUrl } },
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(t.repos),
@@ -74,6 +79,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     refreshCache: () => Promise.resolve(),
     clickUp,
     clickUpArchives: t.repos.clickUpArchives,
+    events,
   };
 
   const upns: Record<DevRole, string> = {

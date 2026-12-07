@@ -1,0 +1,128 @@
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { realtimeSetup, REALTIME_DAY, upnOf } from '../realtime/testing.js';
+import { sessionCookie } from '../site/testing.js';
+
+const PUNCH = (personnelId: string) => ({
+  verb: 'punch',
+  personnelId,
+  workDate: REALTIME_DAY,
+  card: 'CHECK_IN',
+  shift: 'Sáng',
+  choice: 'confirm',
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('GET /api/events: ai mở được', () => {
+  test('không phiên: 401', async () => {
+    const { open } = await realtimeSetup();
+    expect((await open(null)).status).toBe(401);
+  });
+
+  test('người xem không phải nhân viên (owner không có hồ sơ): 403', async () => {
+    const { app, service } = await realtimeSetup();
+    const res = await app.request('/api/events', { headers: { Cookie: await sessionCookie(service.siteDeps, 'owner@tenomad.com') } });
+    expect(res.status).toBe(403);
+  });
+});
+
+describe('GET /api/events: tín hiệu today', () => {
+  test('X chấm công: stream của X nhận today, stream của Y không nhận gì', async () => {
+    const { open, act } = await realtimeSetup();
+    const x = await open('TNM001');
+    const y = await open('TNM002');
+    expect(x.status).toBe(200);
+    expect((await act('TNM001', PUNCH('TNM001'))).status).toBe(200);
+    await x.waitFor();
+    expect(x.signals).toEqual(['today']);
+    // Y tự chấm công: tín hiệu đầu tiên Y nhận là của chính Y.
+    await act('TNM002', PUNCH('TNM002'));
+    await y.waitFor();
+    expect(y.signals).toEqual(['today']);
+    await Promise.all([x.close(), y.close()]);
+  });
+
+  test('X gửi lý do đi muộn: stream của X nhận today, Y không', async () => {
+    const { open, act } = await realtimeSetup('08:20');
+    const x = await open('TNM001');
+    const y = await open('TNM002');
+    await act('TNM001', PUNCH('TNM001'));
+    await x.waitFor(1);
+    const sent = await act('TNM001', { verb: 'lateReason', personnelId: 'TNM001', workDate: REALTIME_DAY, shift: 'Sáng', reason: 'Kẹt xe' });
+    expect(sent.status).toBe(200);
+    await x.waitFor(2);
+    expect(x.signals).toEqual(['today', 'today']);
+    await act('TNM002', PUNCH('TNM002'));
+    await y.waitFor();
+    expect(y.signals).toEqual(['today']);
+    await Promise.all([x.close(), y.close()]);
+  });
+
+  test('Admin chấm hộ X: stream của X nhận today, Y không', async () => {
+    const { open, act, service } = await realtimeSetup('09:00');
+    const x = await open('TNM001');
+    const y = await open('TNM002');
+    const proxy = { verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: REALTIME_DAY, time: '08:00', reason: 'lỗi mạng sáng nay' };
+    expect((await act('TNM020', proxy)).status).toBe(200);
+    await x.waitFor();
+    expect(x.signals).toEqual(['today']);
+    expect((await service.deps.attendance.listInRange(REALTIME_DAY, REALTIME_DAY)).map((r) => r.personnelId)).toEqual(['TNM001']);
+    await act('TNM002', PUNCH('TNM002'));
+    await y.waitFor();
+    expect(y.signals).toEqual(['today']);
+    await Promise.all([x.close(), y.close()]);
+  });
+
+  test('ghi cho người không mở stream nào: vẫn thành công, không lỗi', async () => {
+    const { act, service } = await realtimeSetup();
+    const res = await act('TNM001', PUNCH('TNM001'));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ kind: 'view', view: { kind: 'checkIn', view: { state: { kind: 'done' } } } });
+    expect(await service.deps.attendance.listInRange(REALTIME_DAY, REALTIME_DAY)).toHaveLength(1);
+  });
+});
+
+describe('GET /api/events: vòng đời kết nối', () => {
+  test('phiên hết hạn: stream đóng ở heartbeat kế tiếp; phiên còn hạn thì vẫn mở', async () => {
+    const { open, openWithCookie, clock, service } = await realtimeSetup();
+    vi.useFakeTimers({ toFake: ['setInterval'] });
+    const x = await open('TNM001');
+    // Phiên của Y lập sau một ngày, nên còn hạn khi phiên 7 ngày của X đã hết.
+    const day = 24 * 3600 * 1000;
+    const y = await openWithCookie(await sessionCookie(service.siteDeps, upnOf('TNM002'), new Date(clock.now().getTime() + day)));
+    clock.set(new Date(clock.now().getTime() + 7 * day + 1000));
+    await vi.advanceTimersByTimeAsync(25_000);
+    await x.ended;
+    expect(x.isEnded()).toBe(true);
+    expect(y.isEnded()).toBe(false);
+    await y.close();
+  });
+
+  test('nhân viên bị tắt: stream đóng ở heartbeat kế tiếp; người khác vẫn mở', async () => {
+    const { open, setActive } = await realtimeSetup();
+    vi.useFakeTimers({ toFake: ['setInterval'] });
+    const x = await open('TNM001');
+    const y = await open('TNM002');
+    await setActive('TNM001', false);
+    await vi.advanceTimersByTimeAsync(25_000);
+    await x.ended;
+    expect(x.isEnded()).toBe(true);
+    expect(y.isEnded()).toBe(false);
+    await y.close();
+  });
+
+  test('mở kết nối thứ 11: kết nối cũ nhất bị đóng, các kết nối còn lại vẫn nhận tín hiệu', async () => {
+    const { open, act } = await realtimeSetup();
+    const streams = [];
+    for (let i = 0; i < 11; i++) streams.push(await open('TNM001'));
+    const [oldest, ...rest] = streams;
+    await oldest!.ended;
+    expect(rest.some((s) => s.isEnded())).toBe(false);
+    await act('TNM001', PUNCH('TNM001'));
+    await Promise.all(rest.map((s) => s.waitFor()));
+    expect(oldest!.signals).toEqual([]);
+    await Promise.all(rest.map((s) => s.close()));
+  });
+});

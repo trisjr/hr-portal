@@ -1,0 +1,54 @@
+import type { ApiError } from '@hr-portal/contract';
+import type { Context } from 'hono';
+import { streamSSE } from 'hono/streaming';
+import { employeeByUpn } from '../bot/identity.js';
+import type { Employee } from '../shared/model/employee.js';
+import { todayTopic, type Topic } from '../realtime/hub.js';
+import type { SiteDeps } from '../site/deps.js';
+import { readSession } from '../site/session.js';
+import type { ApiEnv } from './app.js';
+import { UNKNOWN_VIEWER } from './messages.js';
+
+/** Mỗi lần heartbeat kiểm lại phiên và nhân viên còn Active, rồi gửi một dòng chú thích giữ kết nối qua proxy. */
+export const HEARTBEAT_MS = 25_000;
+
+/** Kết nối bị đóng vì người đó mở quá nhiều: bảo trình duyệt chờ lâu rồi mới nối lại, tránh các tab cũ đá nhau liên tục. */
+const EVICTED_RETRY_MS = 5 * 60_000;
+
+/** Chủ đề của người xem: server gán, client không chọn (ADR 0006). */
+function topicsFor(employee: Employee): Topic[] {
+  return [todayTopic(employee.personnelId)];
+}
+
+/**
+ * `GET /api/events`: stream SSE của người xem, chỉ gửi tên tín hiệu. Đóng khi client ngắt, khi phiên hết hạn hoặc
+ * nhân viên không còn Active (kiểm ở mỗi heartbeat), hoặc khi người đó mở quá số kết nối cho phép.
+ */
+export function openEvents(c: Context<ApiEnv>, deps: SiteDeps): Response | Promise<Response> {
+  const { employee } = c.get('viewer');
+  if (employee === null) return c.json({ error: UNKNOWN_VIEWER } satisfies ApiError, 403);
+  return streamSSE(c, async (stream) => {
+    let finish!: () => void;
+    const done = new Promise<void>((resolve) => (finish = resolve));
+    stream.onAbort(finish);
+    const disconnect = deps.events.connect(employee.personnelId, topicsFor(employee), {
+      send: (signal) => void stream.writeSSE({ event: signal, data: '' }),
+      close: () => {
+        void stream.write(`retry: ${EVICTED_RETRY_MS}\n\n`);
+        finish();
+      },
+    });
+    const heartbeat = setInterval(() => {
+      void (async () => {
+        const upn = await readSession(c, deps.config.site, deps.clock);
+        if (upn === null || (await employeeByUpn(deps, upn)) === null) finish();
+        else await stream.write(': ping\n\n');
+      })();
+    }, HEARTBEAT_MS);
+    // Chunk đầu tiên: kết nối đã vào hub.
+    await stream.write(': connected\n\n');
+    await done;
+    clearInterval(heartbeat);
+    disconnect();
+  });
+}

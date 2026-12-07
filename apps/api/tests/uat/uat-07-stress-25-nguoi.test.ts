@@ -15,6 +15,7 @@ import { vn } from '../../src/bot/testing/fixtures.js';
 import type { ExportReader } from '../../src/shared/ports/export-store.js';
 import type { ReportBuilder, ReportDatasetLoader } from '../../src/shared/ports/reports.js';
 import { createApi } from '../../src/api/app.js';
+import { createEventHub } from '../../src/realtime/hub.js';
 import type { SiteDeps } from '../../src/site/deps.js';
 import { sessionCookie } from '../../src/site/testing.js';
 
@@ -45,6 +46,7 @@ describe('UAT #7: 25 người bấm đồng thời, store Postgres', () => {
       refreshCache: () => Promise.resolve(),
       clickUp: null,
       clickUpArchives: {} as SiteDeps['clickUpArchives'],
+      events: createEventHub(),
     };
     const app = createApi(deps);
     const origin = new URL(deps.config.site.baseUrl).origin;

@@ -10,6 +10,8 @@ import { createJobs, createRepoCache, type Jobs, type RepoCache } from './jobs/i
 import { createDispatcher, type Dispatcher } from './notify/dispatcher.js';
 import type { FlowClient } from './notify/flow-client.js';
 import { NotificationSender } from './notify/notification-sender.js';
+import { createEventHub } from './realtime/hub.js';
+import { withSignals } from './realtime/signalling-repos.js';
 import { createReportBuilder, createReportDatasetLoader } from './reports/index.js';
 import { clockFromConfig } from './shared/clock.js';
 import type { Config } from './shared/config.js';
@@ -67,7 +69,9 @@ export const consoleLogger: BotLogger = {
 export function buildService(config: Config, ports: ServicePorts): Promise<Service> {
   const clock = ports.clock ?? clockFromConfig(config);
   const logger = ports.logger ?? consoleLogger;
-  const { repos } = ports;
+  // Repo ghi được bọc để phát tín hiệu realtime sau mỗi lần ghi (ADR 0006); mọi handler và job dùng bản bọc.
+  const events = createEventHub();
+  const repos = withSignals(ports.repos, events);
   const cache = createRepoCache(repos, clock);
   const rules = attendanceRules;
   const { shifts, goLiveDate } = config;
@@ -129,6 +133,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     refreshCache: () => cache.refresh(),
     clickUp: ports.clickUp ?? null,
     clickUpArchives: repos.clickUpArchives,
+    events,
   };
   const login = createLoginService({
     store: ports.loginStore,

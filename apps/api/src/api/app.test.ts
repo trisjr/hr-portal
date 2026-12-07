@@ -1,6 +1,7 @@
 import type { MeDto } from '@hr-portal/contract';
 import { expect, test } from 'vitest';
 import { makeTestDeps, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
+import { createEventHub } from '../realtime/hub.js';
 import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
 import { InMemoryEmployeeWriter } from '../shared/fakes/in-memory-employee-writer.js';
 import { InMemoryExportStore } from '../shared/fakes/in-memory-export-store.js';
@@ -24,6 +25,7 @@ function setup() {
     refreshCache: () => Promise.resolve(),
     clickUp: null,
     clickUpArchives: repos.clickUpArchives,
+    events: createEventHub(),
   };
   return { t, deps: siteDeps, app: createApi(siteDeps) };
 }
