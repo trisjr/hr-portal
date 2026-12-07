@@ -11,7 +11,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: `gh issue close <number> --comment "..."`
-- **Open a PR**: run `git fetch origin`, merge `origin/main` into the branch, and get `pnpm lint && pnpm typecheck && pnpm test` green before `gh pr create`. `main` moves fast; a stale branch conflicts right after opening.
+- **Open a PR**: run `git fetch origin`, merge `origin/main` into the branch, and get `pnpm lint && pnpm typecheck && pnpm test` green before `gh pr create`. Write the body with the `mattpocock-skills:pr` skill template. `main` moves fast; a stale branch conflicts right after opening.
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 

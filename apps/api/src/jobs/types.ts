@@ -28,6 +28,10 @@ export interface Jobs {
   stop(): Promise<void>;
 }
 
+/**
+ * Slot theo ca và `END_OF_DAY` chỉ có vào ngày làm việc (`daySlots`). Việc phải chạy mỗi ngày lịch, kể cả cuối tuần và
+ * ngày lễ, dùng slot riêng như `MONTH_CLOSE` và `ERASE_DEVICES`.
+ */
 export type SlotKind =
   | 'CHECK_IN_AM'
   | 'ABSENT_AM'

@@ -12,7 +12,7 @@
     "start": "pnpm --filter @hr-portal/api start",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "lint": "pnpm -r lint",
+    "lint": "pnpm -r lint && node scripts/check-glossary.mjs",
     "dev:api": "pnpm --filter @hr-portal/api dev"
   }
 }
