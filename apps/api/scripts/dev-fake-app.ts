@@ -9,7 +9,7 @@ import { createServer, webDistDir } from '../src/server.js';
 import { FakeClickUp } from '../src/shared/fakes/fake-clickup.js';
 import { InMemoryEmployeeWriter } from '../src/shared/fakes/in-memory-employee-writer.js';
 import { InMemoryExportStore } from '../src/shared/fakes/in-memory-export-store.js';
-import { parseLocalDate } from '../src/shared/time.js';
+import { instantAt, localDateOf, parseLocalDate, parseLocalTime } from '../src/shared/time.js';
 import type { SiteDeps } from '../src/site/deps.js';
 import { startSession } from '../src/site/session.js';
 import { stubLogin } from '../src/site/testing.js';
@@ -17,7 +17,7 @@ import { stubLogin } from '../src/site/testing.js';
 /** Origin của Vite dev server: API đòi `Origin` của mọi POST khớp `SITE_BASE_URL`, mà proxy của Vite giữ nguyên `Origin`. */
 export const DEFAULT_SITE_BASE_URL = 'http://localhost:5173';
 export const DEFAULT_PORT = 3978;
-/** Thứ Hai 08:05 giờ VN, trong khung check-in sáng; đồng hồ đứng yên ở đó. */
+/** Thứ Hai 08:05 giờ VN, trong khung check-in sáng; đồng hồ đứng yên ở đó cho tới khi gọi `/dev-clock`. */
 const DEFAULT_NOW = vn('2026-12-07', '08:05');
 
 export const DEV_ONLY = 'dev-fake chỉ chạy khi APP_ENV=development.';
@@ -94,6 +94,22 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     // `theme` chuyển tiếp cho SPA ép theme khi chụp màn hình (chỉ dev).
     const theme = c.req.query('theme');
     return c.redirect(theme === 'light' || theme === 'dark' ? `/?theme=${theme}` : '/', 302);
+  });
+  // Tua đồng hồ giả tới `at` (`HH:MM` giờ VN của ngày đang giả, hoặc ISO đủ ngày giờ) rồi cho chạy tiếp theo giờ thật,
+  // để thử trang Today tự mở, đóng khung. Xong chuyển về trang Today.
+  app.get('/dev-clock', (c) => {
+    const at = c.req.query('at') ?? '';
+    const invalid = () => c.text('at không hợp lệ. Dùng HH:MM (giờ VN) hoặc ISO, vd 07:59 hoặc 2026-12-07T13:29:50+07:00.', 400);
+    let target: Date;
+    try {
+      target = /^\d{2}:\d{2}$/.test(at) ? instantAt(localDateOf(t.clock.now()), parseLocalTime(at)) : new Date(at);
+    } catch {
+      return invalid();
+    }
+    if (Number.isNaN(target.getTime())) return invalid();
+    t.clock.set(target);
+    t.clock.run();
+    return c.redirect('/', 302);
   });
   app.route('/', createServer(siteDeps, stubLogin, { distDir: webDistDir(env) }));
   return { app, deps: siteDeps, baseUrl };

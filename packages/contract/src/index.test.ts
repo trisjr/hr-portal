@@ -148,12 +148,14 @@ describe('contract DTO types', () => {
       sources: { hasProxyPunch: false },
       shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
       now: ISO,
+      nextChangeAt: null,
     };
     expectTypeOf(today.punches).toEqualTypeOf<{ view: ViewDto; opensAt: string | null }[]>();
     expectTypeOf(today.pending).toEqualTypeOf<ApprovalListItemDto[]>();
     expectTypeOf(today.sources).toEqualTypeOf<{ hasProxyPunch: boolean }>();
     expectTypeOf(today.shifts.morning).toEqualTypeOf<{ start: string; end: string }>();
     expectTypeOf(today.now).toEqualTypeOf<string>();
+    expectTypeOf(today.nextChangeAt).toEqualTypeOf<string | null>();
     expectTypeOf<LeaveType>().toEqualTypeOf<'P' | 'Ô' | 'KL'>();
     expectTypeOf(today.dayOff).toEqualTypeOf<
       { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null

@@ -758,3 +758,74 @@ describe('GET /api/today: sources', () => {
     expect(today.sources).toEqual({ hasProxyPunch: false });
   });
 });
+
+describe('GET /api/today: nextChangeAt', () => {
+  const nextOf = async (get: ReturnType<typeof setup>['get'], upn = MEMBER) =>
+    ((await (await get('/api/today', upn)).json()) as TodayDto).nextChangeAt;
+
+  test('trước giờ mở khung Check-in sáng: lúc khung mở', async () => {
+    const { get } = setup('07:00');
+    expect(await nextOf(get)).toBe(vn(DAY, '08:00').toISOString());
+  });
+
+  test('khung sáng đang mở, chưa Check-in: lúc ca sáng thành ca vắng (08:30)', async () => {
+    const { get } = setup('08:10');
+    expect(await nextOf(get)).toBe(vn(DAY, '08:30').toISOString());
+  });
+
+  test('khung chiều đang mở, chưa Check-in: lúc ca chiều thành ca vắng (14:00)', async () => {
+    const { get, seed } = setup('13:40');
+    await seed('TNM001', { inMorning: vn(DAY, '08:00'), outMorning: vn(DAY, '12:00') });
+    expect(await nextOf(get)).toBe(vn(DAY, '14:00').toISOString());
+  });
+
+  test('đã Check-in sáng: bỏ qua giờ ca vắng, lúc khung Check-out sáng mở', async () => {
+    const { get, seed } = setup('08:10');
+    await seed('TNM001', { inMorning: vn(DAY, '08:05') });
+    expect(await nextOf(get)).toBe(vn(DAY, '12:00').toISOString());
+  });
+
+  test('khung Check-in sáng đã đóng (Expired): lúc khung kế tiếp đóng hoặc mở', async () => {
+    const { get } = setup('12:30');
+    expect(await nextOf(get)).toBe(vn(DAY, '13:30').toISOString());
+  });
+
+  test('chiều thiếu Out sau 17:30: lúc khung Check-out chiều đóng (23:59)', async () => {
+    const { get, seed } = setup('18:00');
+    await seed('TNM001', { inMorning: vn(DAY, '08:00'), outMorning: vn(DAY, '12:00'), inAfternoon: vn(DAY, '13:30') });
+    expect(await nextOf(get)).toBe(vn(DAY, '23:59').toISOString());
+  });
+
+  test('cuối ngày (23:59) hoặc đã đủ mốc: null', async () => {
+    const late = setup('23:59');
+    expect(await nextOf(late.get)).toBeNull();
+    const { get, seed } = setup('18:00');
+    await seed('TNM001', {
+      inMorning: vn(DAY, '08:00'),
+      outMorning: vn(DAY, '12:00'),
+      inAfternoon: vn(DAY, '13:30'),
+      outAfternoon: vn(DAY, '17:30'),
+    });
+    expect(await nextOf(get)).toBeNull();
+  });
+
+  test('ngày không có ca (ngày lễ, nghỉ cả ngày, cuối tuần) và người xem không quen: null', async () => {
+    const holiday = setup('07:00');
+    holiday.h.repos.holidays.seed([{ date: D, name: 'Giỗ Tổ' }]);
+    await holiday.h.cache.refresh();
+    expect(await nextOf(holiday.get)).toBeNull();
+
+    const leave = setup('07:00');
+    leave.h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type: 'P', half: 'Cả ngày' }]);
+    await leave.h.cache.refresh();
+    expect(await nextOf(leave.get)).toBeNull();
+
+    const weekend = createHarness({ now: vn('2026-12-06', '07:00'), employees: FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL });
+    const res = await createApi(weekend.siteDeps).request('/api/today', {
+      headers: { Cookie: await sessionCookie(weekend.siteDeps, MEMBER) },
+    });
+    expect(((await res.json()) as TodayDto).nextChangeAt).toBeNull();
+
+    expect(await nextOf(setup('07:00').get, STRANGER)).toBeNull();
+  });
+});

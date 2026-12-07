@@ -11,7 +11,7 @@ Attendance (2 shifts/day), logwork, reports and monthly timesheets for Tenomad. 
 
 Run from the repo root:
 
-- `pnpm dev`: fake-data API (`apps/api/scripts/dev-fake.ts`, in-memory, clock frozen at Mon 07/12/2026 08:05 VN) + Vite on `http://localhost:5173`. Log in via `http://localhost:5173/dev-login?as=member` (`member|head|admin|ceo|owner|unknown`). Vite must stay on port 5173: POSTs are Origin-checked against `SITE_BASE_URL`.
+- `pnpm dev`: fake-data API (`apps/api/scripts/dev-fake.ts`, in-memory, clock frozen at Mon 07/12/2026 08:05 VN until `/dev-clock?at=HH:MM` moves it and lets it run) + Vite on `http://localhost:5173`. Log in via `http://localhost:5173/dev-login?as=member` (`member|head|admin|ceo|owner|unknown`). Vite must stay on port 5173: POSTs are Origin-checked against `SITE_BASE_URL`.
 - `pnpm dev:api`: real API with `apps/api/.env` and Postgres at `DATABASE_URL`.
 - `pnpm lint && pnpm typecheck && pnpm test`: what CI runs (plus `pnpm build`). Run all three before opening a PR, after merging `origin/main`.
 - Single test file: `pnpm --filter @hr-portal/api test src/domain/grace.test.ts` (or `-t "<name>"`). Same pattern for `@hr-portal/web`.

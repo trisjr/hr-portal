@@ -1,12 +1,13 @@
-import { punchWindow } from '../bot/windows.js';
+import { punchWindow, type Window } from '../bot/windows.js';
 import type { View } from '../bot/view.js';
 import { viewOfIntent } from '../bot/views.js';
 import { isScheduled, leaveFor } from '../jobs/recipients.js';
+import { ABSENT_AM_AT, ABSENT_PM_AT } from '../jobs/schedule.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { LeaveType } from '../shared/model/leave.js';
 import type { HrRequest } from '../shared/model/request.js';
-import { localDateOf } from '../shared/time.js';
+import { instantAt, localDateOf } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { pendingForViewer } from '../site/pending.js';
 
@@ -90,12 +91,34 @@ export async function todayPage(
 }
 
 /**
+ * Lần tới trang Today đổi theo giờ: khung của khối còn `open` mở hoặc đóng, ca chưa Check-in thành ca vắng
+ * (giờ của job ca vắng). `null` khi không còn gì đổi hôm nay,
+ * kể cả ngày không có khối nào. Luôn sau `now` để web không tải lại liên tục.
+ */
+export function nextChangeAt(deps: SiteDeps, punches: View[], now: Date): Date | null {
+  const times: Date[] = [];
+  for (const v of punches) {
+    const w = openWindowOf(deps, v);
+    if (w === null) continue;
+    times.push(w.start, w.end);
+    if (v.kind === 'checkIn') times.push(instantAt(v.view.workDate, v.view.shift === 'Sáng' ? ABSENT_AM_AT : ABSENT_PM_AT));
+  }
+  const future = times.filter((t) => t > now).sort((a, b) => a.getTime() - b.getTime());
+  return future[0] ?? null;
+}
+
+/**
  * Giờ mở của khối chấm công chưa mở, `null` nếu khối không phải check-in/check-out `open` hoặc đã tới giờ.
  * `viewOfIntent` coi mọi lúc trước `end` là `open`, nên khung chưa mở phải tách ra ở đây (spec mục 6.2).
  */
 export function punchOpensAt(deps: SiteDeps, v: View, now: Date): Date | null {
+  const w = openWindowOf(deps, v);
+  return w !== null && now < w.start ? w.start : null;
+}
+
+/** Khung của khối check-in/check-out còn `open` (chưa mở hoặc đang mở); khối khác hoặc đã xong, hết hạn thì `null`. */
+function openWindowOf(deps: SiteDeps, v: View): Window | null {
   if ((v.kind !== 'checkIn' && v.kind !== 'checkOut') || v.view.state.kind !== 'open') return null;
   const card = v.kind === 'checkIn' ? 'CHECK_IN' : 'CHECK_OUT';
-  const { start } = punchWindow(v.view.workDate, card, v.view.shift, deps.config.shifts);
-  return now < start ? start : null;
+  return punchWindow(v.view.workDate, card, v.view.shift, deps.config.shifts);
 }

@@ -8,8 +8,8 @@ export type CalendarRules = Pick<AttendanceRules, 'isWorkingDay'>;
 /** Hằng số giờ của design mục 8, 11, 12. Giờ ca lấy từ `config.shifts`. */
 export const CHAIN_1800_AT = parseLocalTime('18:00');
 /** Giờ kiểm ca vắng (issue #36). */
-const ABSENT_AM_AT = parseLocalTime('08:30');
-const ABSENT_PM_AT = parseLocalTime('14:00');
+export const ABSENT_AM_AT = parseLocalTime('08:30');
+export const ABSENT_PM_AT = parseLocalTime('14:00');
 /** Domain đóng Out chiều lúc này (`src/domain/shift.ts`). */
 export const END_OF_DAY_AT = parseLocalTime('23:59');
 const MONTH_CLOSE_AT = parseLocalTime('10:30');

@@ -48,7 +48,7 @@ import {
   UNKNOWN_VIEWER,
 } from './messages.js';
 import { toActionDto, toDto } from './serialize.js';
-import { punchOpensAt, todayPage } from './today.js';
+import { nextChangeAt, punchOpensAt, todayPage } from './today.js';
 import { addHolidays, BAD_YEAR, deleteHolidays, holidayList, parseYear, renameHolidays, type HolidayWrite } from './holidays.js';
 import { addUnit, removeUnit, renameUnit, setUnitActive, unitList, type UnitWrite } from './units.js';
 
@@ -135,7 +135,15 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     };
     if (employee === null) {
       const sources = { hasProxyPunch: false };
-      return c.json({ punches: [], pending: [], dayOff: null, shiftsOnLeave: [], sources, ...day } satisfies TodayDto);
+      return c.json({
+        punches: [],
+        pending: [],
+        dayOff: null,
+        shiftsOnLeave: [],
+        sources,
+        ...day,
+        nextChangeAt: null,
+      } satisfies TodayDto);
     }
     const page = await todayPage(deps, employee, now);
     const today: TodayDto = {
@@ -145,6 +153,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       shiftsOnLeave: page.shiftsOnLeave,
       sources: page.sources,
       ...day,
+      nextChangeAt: nextChangeAt(deps, page.punches, now)?.toISOString() ?? null,
     };
     return c.json(today);
   });

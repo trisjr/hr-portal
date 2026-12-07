@@ -249,6 +249,11 @@ export interface TodayDto {
   shifts: { morning: { start: string; end: string }; afternoon: { start: string; end: string } };
   /** Giờ server lúc trả trang. */
   now: IsoDateTime;
+  /**
+   * Lần tới trang Today của người xem đổi theo giờ (khung mở hoặc đóng, ca thành ca vắng lúc 08:30 hoặc 14:00);
+   * `null` khi hôm nay không còn gì đổi. Web hẹn giờ tải lại lúc này.
+   */
+  nextChangeAt: IsoDateTime | null;
 }
 
 /** Nghĩa trạng thái do server quyết; web đổi sang màu, luôn kèm chữ. */
