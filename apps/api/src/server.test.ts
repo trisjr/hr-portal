@@ -57,6 +57,7 @@ async function setup(distDir = dist) {
     exportReader: new InMemoryExportStore(),
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
+    holidayWriter: repos.holidays,
     refreshCache: () => Promise.resolve(),
     clickUp: null,
     clickUpArchives: repos.clickUpArchives,

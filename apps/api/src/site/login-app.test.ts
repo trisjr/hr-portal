@@ -32,6 +32,7 @@ async function setup() {
     exportReader,
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
+    holidayWriter: repos.holidays,
     refreshCache: () => Promise.resolve(),
     clickUp: null,
     clickUpArchives: repos.clickUpArchives,

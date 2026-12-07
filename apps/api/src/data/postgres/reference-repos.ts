@@ -1,7 +1,7 @@
 import type { Employee, Role } from '../../shared/model/employee.js';
 import type { Holiday, Leave, LeaveHalf, LeaveType } from '../../shared/model/leave.js';
 import type { HrDataWriter } from '../../shared/ports/hr-writer.js';
-import type { EmployeeRepo, HolidayRepo, LeaveRepo } from '../../shared/ports/repos.js';
+import type { EmployeeRepo, HolidayRepo, HolidayWriter, LeaveRepo } from '../../shared/ports/repos.js';
 import type { LocalDate } from '../../shared/time.js';
 import { unitIdColumn } from './codec.js';
 import type { Database, Queryable } from './db.js';
@@ -101,7 +101,7 @@ export class PgLeaveRepo implements LeaveRepo {
   }
 }
 
-export class PgHolidayRepo implements HolidayRepo {
+export class PgHolidayRepo implements HolidayRepo, HolidayWriter {
   constructor(private readonly db: Database) {}
 
   async listInRange(from: LocalDate, to: LocalDate): Promise<Holiday[]> {
@@ -110,6 +110,22 @@ export class PgHolidayRepo implements HolidayRepo {
       to,
     ]);
     return rows.map(toHoliday);
+  }
+
+  /** Một câu `INSERT` nhiều dòng nên tất cả hoặc không; chỉ mục `holidays_date` chặn hai lượt thêm cùng ngày chạy chồng. */
+  addDates(dates: LocalDate[], name: string): Promise<{ added: Holiday[] } | { clash: LocalDate[] }> {
+    const sorted = [...dates].sort();
+    const slots = sorted.map((_, i) => `$${i + 1}`).join(', ');
+    return this.db.transaction(async (tx) => {
+      const taken = await tx.query<{ date: string }>(`SELECT date FROM holidays WHERE date IN (${slots}) ORDER BY date`, sorted);
+      if (taken.rows.length > 0) return { clash: taken.rows.map((r) => r.date as LocalDate) };
+      const values = sorted.map((_, i) => `($${i + 1}, $${sorted.length + 1})`).join(', ');
+      const { rows } = await tx.query<HolidayRow>(
+        `INSERT INTO holidays (date, name) VALUES ${values} RETURNING *`,
+        [...sorted, name],
+      );
+      return { added: rows.map(toHoliday).sort((a, b) => (a.date < b.date ? -1 : 1)) };
+    });
   }
 }
 

@@ -147,6 +147,7 @@ export function createHarness(options: HarnessOptions) {
     exportReader: exportStore,
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
+    holidayWriter: repos.holidays,
     refreshCache: () => cache.refresh(),
     clickUp: options.clickUpArchiveEnabled === false ? null : clickUp,
     clickUpArchives: repos.clickUpArchives,

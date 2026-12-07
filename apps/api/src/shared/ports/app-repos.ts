@@ -6,6 +6,7 @@ import type {
   ClickUpArchiveRepo,
   EmployeeRepo,
   HolidayRepo,
+  HolidayWriter,
   LeaveRepo,
   LogworkCategoryRepo,
   LogworkEntryRepo,
@@ -18,7 +19,7 @@ import type {
 export interface AppRepos {
   employees: EmployeeRepo;
   leaves: LeaveRepo;
-  holidays: HolidayRepo;
+  holidays: HolidayRepo & HolidayWriter;
   attendance: AttendanceRepo;
   requests: RequestRepo;
   logs: AdjustmentLogRepo;
