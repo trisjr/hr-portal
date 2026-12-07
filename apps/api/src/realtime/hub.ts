@@ -4,12 +4,15 @@
  */
 
 /** Tên sự kiện gửi xuống client. Client nhận thì gọi lại API như khi tải trang. */
-export type Signal = 'today';
+export type Signal = 'today' | 'approvals';
 
 /** Chủ đề do server gán theo người xem; client không tự chọn. Tín hiệu là phần trước dấu `:`. */
-export type Topic = `today:${string}`;
+export type Topic = `today:${string}` | 'approvals';
 
 export const todayTopic = (personnelId: string): Topic => `today:${personnelId}`;
+
+/** Đơn được tạo hoặc đổi trạng thái; chỉ Admin nghe. */
+export const APPROVALS_TOPIC: Topic = 'approvals';
 
 const signalOf = (topic: Topic): Signal => topic.split(':')[0] as Signal;
 

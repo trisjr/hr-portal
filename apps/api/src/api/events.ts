@@ -3,7 +3,7 @@ import type { Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { employeeByUpn } from '../bot/identity.js';
 import type { Employee } from '../shared/model/employee.js';
-import { todayTopic, type Topic } from '../realtime/hub.js';
+import { APPROVALS_TOPIC, todayTopic, type Topic } from '../realtime/hub.js';
 import type { SiteDeps } from '../site/deps.js';
 import { readSession } from '../site/session.js';
 import type { ApiEnv } from './app.js';
@@ -17,9 +17,10 @@ const RETRY_MS = 3000;
 /** Kết nối bị đóng vì người đó mở quá nhiều: bảo trình duyệt chờ lâu rồi mới nối lại, tránh các tab cũ đá nhau liên tục. */
 const EVICTED_RETRY_MS = 5 * 60_000;
 
-/** Chủ đề của người xem: server gán, client không chọn (ADR 0006). */
+/** Chủ đề của người xem: server gán, client không chọn (ADR 0006). Chỉ Admin nghe `approvals`. */
 function topicsFor(employee: Employee): Topic[] {
-  return [todayTopic(employee.personnelId)];
+  const own = todayTopic(employee.personnelId);
+  return employee.role === 'Admin' ? [own, APPROVALS_TOPIC] : [own];
 }
 
 /**

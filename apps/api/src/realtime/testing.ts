@@ -31,11 +31,12 @@ const config: Config = {
 
 type Person = Pick<Employee, 'personnelId' | 'fullName' | 'role'>;
 
-/** TNM001, TNM002 là Member; TNM020 là Admin. Email là `<mã viết thường>@tenomad.test`. */
+/** TNM001, TNM002 là Member; TNM020, TNM021 là Admin. Email là `<mã viết thường>@tenomad.test`. */
 const PEOPLE: Person[] = [
   { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', role: 'Member' },
   { personnelId: 'TNM002', fullName: 'Trần Thị B', role: 'Member' },
   { personnelId: 'TNM020', fullName: 'Hoàng Admin', role: 'Admin' },
+  { personnelId: 'TNM021', fullName: 'Phạm Admin', role: 'Admin' },
 ];
 
 export const upnOf = (personnelId: string) => `${personnelId.toLowerCase()}@tenomad.test`;
