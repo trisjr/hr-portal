@@ -1,6 +1,6 @@
 # HR Portal
 
-Chấm công 2 ca mỗi ngày qua Teams, kiểm tra logwork, báo cáo và bảng công tháng cho Tenomad. Mỗi thuật ngữ ghi tên tiếng Việt dùng trong tài liệu, kèm tên tiếng Anh dùng trong code.
+Chấm công 2 ca mỗi ngày qua Teams, kiểm tra logwork, báo cáo và bảng công tháng cho Tenomad. Mỗi thuật ngữ ghi tên tiếng Việt dùng trong tài liệu, kèm tên tiếng Anh dùng trong code. Tên trong backtick ở dòng _Avoid_ là tên code bị `pnpm lint` chặn.
 
 ## Con người
 
@@ -48,7 +48,7 @@ _Avoid_: ca đang mở (đó là đếm theo ca), thiếu mốc Out (đó là ca
 
 **Nguồn mốc** (`SourceAudit`):
 Cách một mốc được ghi: tự bấm hoặc chấm hộ. Một bản ghi chấm công mang tập các nguồn đã ghi mốc vào nó.
-_Avoid_: audit, PunchSource
+_Avoid_: audit, `PunchSource`
 
 **Chấm hộ** (`ProxyPunch`):
 Mốc do Admin ghi thay cho nhân viên, bắt buộc có lý do. Là cách duy nhất để bổ sung mốc bị thiếu hoặc cho về trước giờ.
