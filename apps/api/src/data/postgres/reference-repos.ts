@@ -6,6 +6,8 @@ import type { LocalDate } from '../../shared/time.js';
 import { unitIdColumn } from './codec.js';
 import type { Database, Queryable } from './db.js';
 
+const UNIQUE_VIOLATION = '23505';
+
 interface EmployeeRow {
   id: number;
   personnel_id: string;
@@ -112,7 +114,10 @@ export class PgHolidayRepo implements HolidayRepo, HolidayWriter {
     return rows.map(toHoliday);
   }
 
-  /** Một câu `INSERT` nhiều dòng nên tất cả hoặc không; chỉ mục `holidays_date` chặn hai lượt thêm cùng ngày chạy chồng. */
+  /**
+   * Một câu `INSERT` nhiều dòng nên tất cả hoặc không. Lượt khác vừa thêm cùng ngày sau bước kiểm tra thì chỉ mục
+   * `holidays_date` chặn lại; chạy lại để bước kiểm tra thấy dòng đó và báo ngày trùng.
+   */
   addDates(dates: LocalDate[], name: string): Promise<{ added: Holiday[] } | { clash: LocalDate[] }> {
     const sorted = [...dates].sort();
     const slots = sorted.map((_, i) => `$${i + 1}`).join(', ');
@@ -125,6 +130,9 @@ export class PgHolidayRepo implements HolidayRepo, HolidayWriter {
         [...sorted, name],
       );
       return { added: rows.map(toHoliday).sort((a, b) => (a.date < b.date ? -1 : 1)) };
+    }).catch((e: unknown) => {
+      if ((e as { code?: unknown }).code === UNIQUE_VIOLATION) return this.addDates(dates, name);
+      throw e;
     });
   }
 }

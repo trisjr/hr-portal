@@ -1,6 +1,6 @@
 import type { HolidayAddDto, HolidayDto } from '@hr-portal/contract';
 import { CalendarDaysIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, LockIcon, PlusIcon } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
 import { api, ApiHttpError } from '@/api';
@@ -184,6 +184,8 @@ function AddHolidayDialog({ open, onClose, onSaved }: { open: boolean; onClose: 
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const endId = useId();
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
@@ -209,7 +211,13 @@ function AddHolidayDialog({ open, onClose, onSaved }: { open: boolean; onClose: 
           onSaved(from);
           onClose();
         },
-        (err: unknown) => setError({ field: err instanceof ApiHttpError && err.field === 'name' ? 'name' : 'dates', message: messageOf(err) }),
+        (err: unknown) => {
+          const field = err instanceof ApiHttpError && err.field === 'name' ? 'name' : 'dates';
+          setError({ field, message: messageOf(err) });
+          // Lỗi ô ngày (trùng, khóa, quá dài) hiện dưới ô ngày kết thúc; focus vào ô bị lỗi (DESIGN.md "Form field").
+          if (field === 'name') nameRef.current?.focus();
+          else document.getElementById(endId)?.focus();
+        },
       )
       .finally(() => setBusy(false));
   };
@@ -247,11 +255,11 @@ function AddHolidayDialog({ open, onClose, onSaved }: { open: boolean; onClose: 
                 <DatePicker value={from} onChange={changed(setFrom)} placeholder="Select date" captionLayout="dropdown" />
               </FormField>
               <FormField label="End date" required error={error?.field === 'dates' ? error.message : null}>
-                <DatePicker value={to} onChange={changed(setTo)} placeholder="Select date" captionLayout="dropdown" />
+                <DatePicker id={endId} value={to} onChange={changed(setTo)} placeholder="Select date" captionLayout="dropdown" />
               </FormField>
             </div>
             <FormField label="Name" required error={error?.field === 'name' ? error.message : null}>
-              <Input value={name} placeholder="E.g. Lunar New Year" onChange={(e) => changed(setName)(e.target.value)} />
+              <Input ref={nameRef} value={name} placeholder="E.g. Lunar New Year" onChange={(e) => changed(setName)(e.target.value)} />
             </FormField>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>

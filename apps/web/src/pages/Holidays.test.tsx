@@ -148,10 +148,14 @@ describe('thêm Ngày lễ', () => {
     for (let i = 0; i < back; i++) fireEvent.click(screen.getByRole('button', { name: /previous month/i }));
     fireEvent.click(screen.getByRole('button', { name: dayName }));
   };
-  const fill = (dialog: HTMLElement, from: [RegExp, number?], to: [RegExp, number?], name: string) => {
+  /** Chọn hai ngày, chờ lịch đóng và trả focus về nút ngày, rồi gõ tên (focus ở ô tên) và bấm lưu. */
+  const fill = async (dialog: HTMLElement, from: [RegExp, number?], to: [RegExp, number?], name: string) => {
     pick(dialog, 'Start date', from[0], from[1]);
     pick(dialog, 'End date', to[0], to[1]);
-    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: name } });
+    await waitFor(() => expect(within(dialog).getByLabelText('End date')).toHaveFocus());
+    const input = within(dialog).getByLabelText('Name');
+    input.focus();
+    fireEvent.change(input, { target: { value: name } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add holiday' }));
   };
 
@@ -159,7 +163,7 @@ describe('thêm Ngày lễ', () => {
     const mock = setup({ '2026': [day('2026-12-31', 'Tất niên')] });
     renderRoute(PATH);
     const dialog = await openAdd();
-    fill(dialog, [/December 24th, 2026/], [/December 25th, 2026/], 'Giáng sinh');
+    await fill(dialog, [/December 24th, 2026/], [/December 25th, 2026/], 'Giáng sinh');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(bodyOf(callsTo(mock, 'POST /api/holidays')[0]!)).toEqual({ from: '2026-12-24', to: '2026-12-25', name: 'Giáng sinh' });
@@ -172,8 +176,9 @@ describe('thêm Ngày lễ', () => {
     setup({ '2026': [day('2026-12-31', 'Tất niên')] }, adminMe, () => json(error, 400));
     renderRoute(PATH);
     const dialog = await openAdd();
-    fill(dialog, [/December 30th, 2026/], [/December 31st, 2026/], 'Nghỉ cuối năm');
+    await fill(dialog, [/December 30th, 2026/], [/December 31st, 2026/], 'Nghỉ cuối năm');
     expect(await within(dialog).findByText('Already a holiday: 31/12/2026.')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('End date')).toHaveFocus();
     expect(screen.getByRole('dialog', { name: 'Add holiday' })).toBeInTheDocument();
   });
 
@@ -182,16 +187,17 @@ describe('thêm Ngày lễ', () => {
     setup({ '2026': [] }, adminMe, () => json(error, 400));
     renderRoute(PATH);
     const dialog = await openAdd();
-    fill(dialog, [/December 24th, 2026/], [/December 24th, 2026/], ' ');
+    await fill(dialog, [/December 24th, 2026/], [/December 24th, 2026/], ' ');
     expect(await within(dialog).findByText('Enter a holiday name.')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Name')).toHaveAttribute('aria-invalid', 'true');
+    expect(within(dialog).getByLabelText('Name')).toHaveFocus();
   });
 
   test('khoảng có hôm nay hoặc ngày đã qua: hỏi lại trước khi lưu, nói rõ hệ quả; hủy thì không gửi', async () => {
     const mock = setup({ '2026': [] });
     renderRoute(PATH);
     const dialog = await openAdd();
-    fill(dialog, [/December 8th, 2026/], [/December 10th, 2026/], 'Nghỉ công ty');
+    await fill(dialog, [/December 8th, 2026/], [/December 10th, 2026/], 'Nghỉ công ty');
     const confirm = await screen.findByRole('alertdialog');
     expect(within(confirm).getByText(/become L for every employee, even with punches/)).toBeInTheDocument();
     expect(within(confirm).getByText(/Notifications already sent and Admin decisions already recorded are not withdrawn/)).toBeInTheDocument();
@@ -205,7 +211,7 @@ describe('thêm Ngày lễ', () => {
     const mock = setup({ '2026': [] });
     renderRoute(PATH);
     const dialog = await openAdd();
-    fill(dialog, [/December 9th, 2026/], [/December 9th, 2026/], 'Nghỉ công ty');
+    await fill(dialog, [/December 9th, 2026/], [/December 9th, 2026/], 'Nghỉ công ty');
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Add holiday' }));
     await waitFor(() => expect(callsTo(mock, 'POST /api/holidays')).toHaveLength(1));
     expect(await within(await table()).findByText('Nghỉ công ty')).toBeInTheDocument();
@@ -215,7 +221,7 @@ describe('thêm Ngày lễ', () => {
     setup({ '2026': [] });
     renderRoute(PATH);
     const dialog = await openAdd();
-    fill(dialog, [/November 30th, 2026/, 1], [/December 1st, 2026/], 'Nghỉ công ty');
+    await fill(dialog, [/November 30th, 2026/, 1], [/December 1st, 2026/], 'Nghỉ công ty');
     const confirm = await screen.findByRole('alertdialog');
     expect(within(confirm).getByText('The 11/2026 timesheet is already closed. After saving, export it again on the Export page.')).toBeInTheDocument();
   });
