@@ -1,5 +1,5 @@
 import type { CheckOutViewDto, LogworkEditorDto, LogworkEntryDto } from '@hr-portal/contract';
-import { AlertTriangleIcon, ClipboardListIcon, LinkIcon, PencilIcon, Trash2Icon } from 'lucide-react';
+import { AlertTriangleIcon, ChevronDownIcon, ClipboardListIcon, LinkIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 
 import { FormField } from '@/components/FormField';
@@ -295,24 +295,51 @@ export function EntryRow({
 
 /**
  * Logwork hôm nay nhập ngay trên màn Check-out chiều: các dòng đã nhập, cảnh báo khi chưa có dòng nào, và form thêm dòng.
- * Không chặn Check-out.
+ * Danh sách dòng mặc định thu gọn (cuối ngày có thể rất dài), bấm tiêu đề để mở. Không chặn Check-out.
  */
 export function LogworkEditorBlock({ v, editor, act }: { v: CheckOutViewDto; editor: LogworkEditorDto; act: Act }) {
   const { categories, entries } = editor;
   const base = { personnelId: v.personnelId, workDate: v.workDate };
   const count = entries.length;
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const title = (
+    <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+      <ClipboardListIcon className="size-3.5 text-info" aria-hidden="true" />
+      Today's logwork
+    </span>
+  );
+  const badge = (
+    <Badge variant="outline" className="text-[11px] tabular-nums">
+      {count} {count === 1 ? 'item' : 'items'}
+    </Badge>
+  );
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-          <ClipboardListIcon className="size-3.5 text-info" aria-hidden="true" />
-          Today's logwork
-        </p>
-        <Badge variant="outline" className="text-[11px] tabular-nums">
-          {count} {count === 1 ? 'item' : 'items'}
-        </Badge>
-      </div>
+      {count === 0 ? (
+        <div className="flex items-center justify-between gap-2">
+          {title}
+          {badge}
+        </div>
+      ) : (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => setOpen((o) => !o)}
+          className="-mx-1.5 flex min-h-11 items-center justify-between gap-2 rounded-md px-1.5 transition-colors duration-150 ease-out hover:bg-accent md:min-h-8"
+        >
+          {title}
+          <span className="flex items-center gap-1.5">
+            {badge}
+            <ChevronDownIcon
+              aria-hidden="true"
+              className={cn('size-4 text-muted-foreground transition-transform duration-150 ease-out motion-reduce:transition-none', open && 'rotate-180')}
+            />
+          </span>
+        </button>
+      )}
       {count === 0 ? (
         <Alert variant="warning" role="status">
           <AlertTriangleIcon aria-hidden="true" />
@@ -321,7 +348,8 @@ export function LogworkEditorBlock({ v, editor, act }: { v: CheckOutViewDto; edi
           </AlertDescription>
         </Alert>
       ) : (
-        <ul aria-label="Today's logwork" className="flex flex-col divide-y rounded-md border">
+        open && (
+        <ul id={listId} aria-label="Today's logwork" className="flex flex-col divide-y rounded-md border">
           {/* Khóa theo cả nội dung: sửa thành công thì dòng dựng lại và đóng form sửa. */}
           {entries.map((e) => (
             <EntryRow
@@ -333,6 +361,7 @@ export function LogworkEditorBlock({ v, editor, act }: { v: CheckOutViewDto; edi
             />
           ))}
         </ul>
+        )
       )}
       {/* Dòng mới về thì danh sách lineId đổi, form dựng lại rỗng; server từ chối thì bản nháp còn nguyên. */}
       <LineForm

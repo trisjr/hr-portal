@@ -455,10 +455,25 @@ test('thêm dòng logwork gửi addLogwork với hạng mục, nội dung và li
     content: 'Fix login bug',
     links: '',
   });
+  fireEvent.click(await screen.findByRole('button', { name: /Today's logwork/ }));
   const list = await screen.findByRole('list', { name: "Today's logwork" });
   expect(within(list).getByText('Fix login bug')).toBeInTheDocument();
   expect(within(list).getByText('Review')).toBeInTheDocument();
   expect(screen.queryByText(NO_LOGWORK_YET)).not.toBeInTheDocument();
+});
+
+test('danh sách logwork mặc định thu gọn, bấm tiêu đề để mở và đóng', async () => {
+  setup(afternoonCheckOut({ kind: 'open' }, editor([LINE])));
+  renderRoute('/');
+  const toggle = await screen.findByRole('button', { name: /Today's logwork/ });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(toggle).toHaveTextContent('1 item');
+  expect(screen.queryByRole('list', { name: "Today's logwork" })).not.toBeInTheDocument();
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(within(screen.getByRole('list', { name: "Today's logwork" })).getByText('Build the logwork form')).toBeInTheDocument();
+  fireEvent.click(toggle);
+  expect(screen.queryByRole('list', { name: "Today's logwork" })).not.toBeInTheDocument();
 });
 
 test('logworkEditor null: không có form logwork, không cảnh báo, chỉ có nút Check-out', async () => {
@@ -477,6 +492,7 @@ test('sửa dòng logwork gửi editLogwork với lineId và các trường mớ
     'POST /api/actions': () => json(checkOutResult(edited)),
   });
   renderRoute('/');
+  fireEvent.click(await screen.findByRole('button', { name: /Today's logwork/ }));
   const list = await screen.findByRole('list', { name: "Today's logwork" });
   fireEvent.click(within(list).getByRole('button', { name: 'Edit line' }));
   const form = screen.getByRole('form', { name: 'Edit logwork line' });
@@ -510,6 +526,7 @@ test('xóa dòng logwork gửi deleteLogwork với lineId sau khi xác nhận', 
     'POST /api/actions': () => json(checkOutResult(editor())),
   });
   renderRoute('/');
+  fireEvent.click(await screen.findByRole('button', { name: /Today's logwork/ }));
   const list = await screen.findByRole('list', { name: "Today's logwork" });
   fireEvent.click(within(list).getByRole('button', { name: 'Delete line' }));
   fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
@@ -536,6 +553,7 @@ test('sửa dòng có hạng mục ngừng dùng: form giữ hạng mục đó v
     'POST /api/actions': () => json(checkOutResult(editor([{ ...old, content: 'Changed' }]))),
   });
   renderRoute('/');
+  fireEvent.click(await screen.findByRole('button', { name: /Today's logwork/ }));
   const list = await screen.findByRole('list', { name: "Today's logwork" });
   fireEvent.click(within(list).getByRole('button', { name: 'Edit line' }));
   const form = screen.getByRole('form', { name: 'Edit logwork line' });
@@ -549,6 +567,7 @@ test('sửa dòng có hạng mục ngừng dùng: form giữ hạng mục đó v
 test('đã check-out: khối logwork vẫn hiện để thêm dòng; dòng có giờ và link PR rút gọn', async () => {
   setup(afternoonCheckOut({ kind: 'done', outAt: '2026-12-01T10:30:00.000Z' }, editor([LINE])));
   renderRoute('/');
+  fireEvent.click(await screen.findByRole('button', { name: /Today's logwork/ }));
   const list = await screen.findByRole('list', { name: "Today's logwork" });
   expect(within(list).getByText('Build the logwork form')).toBeInTheDocument();
   expect(within(list).getByText('09:10')).toBeInTheDocument();
