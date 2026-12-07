@@ -10,8 +10,12 @@ import { createApi } from './app.js';
 
 const ADMIN = 'tnm020@tenomad.test';
 
-async function setup(holidays: { date: string; name: string }[] = []) {
-  const h = createHarness({ now: vn('2026-12-07', '09:00'), ownerEmail: OWNER_EMAIL });
+async function setup(holidays: { date: string; name: string }[] = [], goLiveDate?: string) {
+  const h = createHarness({
+    now: vn('2026-12-07', '09:00'),
+    ownerEmail: OWNER_EMAIL,
+    ...(goLiveDate === undefined ? {} : { goLiveDate: parseLocalDate(goLiveDate) }),
+  });
   h.repos.holidays.seed(holidays.map((x) => ({ date: parseLocalDate(x.date), name: x.name })));
   await h.cache.refresh();
   const app = createApi(h.siteDeps);
@@ -391,5 +395,38 @@ describe('DELETE /api/holidays: xóa Ngày lễ', () => {
 
     expect(await code('TNM001')).toBe('X');
     expect(h.recorder.sent.length).toBe(sentBefore);
+  });
+});
+
+describe('ngày của tháng trước đã chốt (còn trong khung sửa được): công vẫn tính lại ngay', () => {
+  // 07/12 09:00, go-live 01/11: tháng 11 đã chốt lúc 10:30 ngày 01/12, nhưng 20/11 (thứ Sáu) vẫn sửa được.
+  const D = parseLocalDate('2026-11-20');
+  const punched = async (h: Awaited<ReturnType<typeof setup>>['h'], dailyCode?: string) => {
+    const tnm001 = h.people.find((p) => p.personnelId === 'TNM001')!;
+    const base = emptyRecord(tnm001, D);
+    await h.repos.attendance.mutate(base.recordId, () => ({
+      ...base,
+      inMorning: vn(D, '08:00'),
+      outMorning: vn(D, '12:00'),
+      inAfternoon: vn(D, '13:30'),
+      outAfternoon: vn(D, '17:30'),
+      ...(dailyCode === undefined ? {} : { dailyCode }),
+    }));
+  };
+
+  test('thêm: ngày thành L', async () => {
+    const { h, add } = await setup([], '2026-11-01');
+    await punched(h);
+    await h.jobs.rescanLeaves();
+    expect((await add({ from: '2026-11-20', to: '2026-11-20', name: 'Nghỉ công ty' })).status).toBe(200);
+    expect((await h.repos.attendance.get(recordIdOf(D, 'TNM001')))?.dailyCode).toBe('L');
+  });
+
+  test('xóa: ngày trở về cách tính thường', async () => {
+    const { h, remove } = await setup([{ date: '2026-11-20', name: 'Nghỉ công ty' }], '2026-11-01');
+    await punched(h, 'L');
+    await h.jobs.rescanLeaves();
+    expect((await remove({ dates: ['2026-11-20'] })).status).toBe(200);
+    expect((await h.repos.attendance.get(recordIdOf(D, 'TNM001')))?.dailyCode).toBe('X');
   });
 });
