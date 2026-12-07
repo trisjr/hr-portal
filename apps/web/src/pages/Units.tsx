@@ -309,7 +309,7 @@ function SyncDialog({ unit, onClose }: { unit: UnitDto | null; onClose: () => vo
 }
 
 /** Container hẹp (bảng xếp chồng): nút icon thành nút viền có chữ, cao 44px, chia đều hàng (DESIGN.md "Bảng dày kiểu bảng event"). */
-const STACK_ICON_ACTION =
+export const STACK_ICON_ACTION =
   '@max-[36rem]:h-11 @max-[36rem]:w-auto @max-[36rem]:flex-1 @max-[36rem]:border @max-[36rem]:border-input @max-[36rem]:px-3';
 
 /**

@@ -195,6 +195,52 @@ export function describeRepoContract(
         ['2027-02-20', 'Nghỉ công ty'],
       ]);
     });
+
+    test('renameDates đặt tên mới cho đúng các ngày đưa vào, giữ id; ngày khác không đổi', async () => {
+      const h = await make();
+      const seeded = await h.holidays.addDates([d('2027-02-16'), d('2027-02-17'), d('2027-02-18')], 'Tet');
+      if (!('added' in seeded)) throw new Error('seed lỗi');
+      const result = await h.holidays.renameDates([d('2027-02-17'), d('2027-02-16'), d('2027-02-17')], 'Tết');
+      expect(result).toEqual({
+        renamed: [
+          { id: seeded.added[0]!.id, date: '2027-02-16', name: 'Tết' },
+          { id: seeded.added[1]!.id, date: '2027-02-17', name: 'Tết' },
+        ],
+      });
+      const got = await h.holidays.listInRange(d('2027-02-01'), d('2027-02-28'));
+      expect(got.map((x) => [x.date, x.name]).sort()).toEqual([
+        ['2027-02-16', 'Tết'],
+        ['2027-02-17', 'Tết'],
+        ['2027-02-18', 'Tet'],
+      ]);
+    });
+
+    test('renameDates có ngày không phải Ngày lễ: báo đúng các ngày đó, không đổi tên ngày nào', async () => {
+      const h = await make();
+      await h.seedHolidays([{ date: d('2027-02-16'), name: 'Tet' }]);
+      const result = await h.holidays.renameDates([d('2027-02-18'), d('2027-02-16'), d('2027-02-17')], 'Tết');
+      expect(result).toEqual({ missing: ['2027-02-17', '2027-02-18'] });
+      const got = await h.holidays.listInRange(d('2027-02-01'), d('2027-02-28'));
+      expect(got.map((x) => [x.date, x.name])).toEqual([['2027-02-16', 'Tet']]);
+    });
+
+    test('deleteDates xóa đúng các ngày đưa vào; ngày khác còn nguyên', async () => {
+      const h = await make();
+      await h.holidays.addDates([d('2027-02-16'), d('2027-02-17'), d('2027-02-18')], 'Tết');
+      const result = await h.holidays.deleteDates([d('2027-02-17'), d('2027-02-16'), d('2027-02-17')]);
+      expect(result).toEqual({ deleted: ['2027-02-16', '2027-02-17'] });
+      const got = await h.holidays.listInRange(d('2027-02-01'), d('2027-02-28'));
+      expect(got.map((x) => [x.date, x.name])).toEqual([['2027-02-18', 'Tết']]);
+    });
+
+    test('deleteDates có ngày không phải Ngày lễ: báo đúng các ngày đó, không xóa ngày nào', async () => {
+      const h = await make();
+      await h.seedHolidays([{ date: d('2027-02-16'), name: 'Tết' }]);
+      const result = await h.holidays.deleteDates([d('2027-02-18'), d('2027-02-16'), d('2027-02-17')]);
+      expect(result).toEqual({ missing: ['2027-02-17', '2027-02-18'] });
+      const got = await h.holidays.listInRange(d('2027-02-01'), d('2027-02-28'));
+      expect(got.map((x) => [x.date, x.name])).toEqual([['2027-02-16', 'Tết']]);
+    });
   });
 
   group('attendance', `${label}: attendance`, () => {

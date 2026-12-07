@@ -49,7 +49,7 @@ import {
 } from './messages.js';
 import { toActionDto, toDto } from './serialize.js';
 import { punchOpensAt, todayPage } from './today.js';
-import { addHolidays, BAD_YEAR, holidayList, parseYear } from './holidays.js';
+import { addHolidays, BAD_YEAR, deleteHolidays, holidayList, parseYear, renameHolidays, type HolidayWrite } from './holidays.js';
 import { addUnit, removeUnit, renameUnit, setUnitActive, unitList, type UnitWrite } from './units.js';
 
 const UNAUTHENTICATED = 'Not signed in.';
@@ -370,6 +370,21 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
     const result = await addHolidays(deps, body);
     return result.kind === 'ok' ? c.json(result.value) : c.json(result.error, 400);
+  });
+
+  const holidayReply = <T,>(c: Context<ApiEnv>, result: HolidayWrite<T>) =>
+    result.kind === 'ok' ? c.json(result.value) : c.json(result.error, result.kind === 'not-found' ? 404 : 400);
+
+  app.put('/api/holidays', async (c) => {
+    const body = await readJsonObject(c.req);
+    if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
+    return holidayReply(c, await renameHolidays(deps, body));
+  });
+
+  app.delete('/api/holidays', async (c) => {
+    const body = await readJsonObject(c.req);
+    if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
+    return holidayReply(c, await deleteHolidays(deps, body));
   });
 
   app.use('/api/admin/*', async (c, next) => {

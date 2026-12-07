@@ -1,4 +1,4 @@
-import type { HolidayDto, HolidayErrorDto } from '@hr-portal/contract';
+import type { HolidayDeleteDto, HolidayDto, HolidayErrorDto } from '@hr-portal/contract';
 import { holidayWindow } from '../jobs/schedule.js';
 import { formatDate } from '../shared/format.js';
 import { addDays, parseLocalDate, type LocalDate } from '../shared/time.js';
@@ -13,8 +13,10 @@ const NAME_TOO_LONG = `Holiday name must be at most ${MAX_NAME} characters.`;
 const DATES_REQUIRED = 'Pick a start date and an end date.';
 const END_BEFORE_START = 'The end date must be on or after the start date.';
 const TOO_MANY_DAYS = `A holiday can span at most ${MAX_DAYS} days.`;
+const PICK_HOLIDAYS = 'Pick at least one holiday.';
 const locked = (from: LocalDate) => `Days before ${formatDate(from)} can no longer be changed.`;
 const clashing = (dates: LocalDate[]) => `Already a holiday: ${dates.map(formatDate).join(', ')}.`;
+const notHolidays = (dates: LocalDate[]) => `Not a holiday: ${dates.map(formatDate).join(', ')}.`;
 
 /** Năm của `?year=`; sai dạng thì `null`. Năm dưới 1000 bị loại vì `Date.UTC` đọc năm 0–99 thành 19xx. */
 export function parseYear(raw: string | undefined): number | null {
@@ -37,6 +39,14 @@ export async function holidayList(deps: Pick<SiteDeps, 'holidays' | 'clock'>, ye
   const from = holidayWindow(deps.clock.now()).from;
   const holidays = await deps.holidays.listInRange(parseLocalDate(`${year}-01-01`), parseLocalDate(`${year}-12-31`));
   return holidays.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).map(toDto(from));
+}
+
+/** Tên Ngày lễ đã cắt khoảng trắng: không trống, tối đa 100 ký tự; sai thì câu lỗi. */
+function nameOf(value: unknown): { name: string } | { error: string } {
+  const name = typeof value === 'string' ? value.trim() : '';
+  if (name === '') return { error: NAME_REQUIRED };
+  if (name.length > MAX_NAME) return { error: NAME_TOO_LONG };
+  return { name };
 }
 
 /** Ngày `YYYY-MM-DD` có thật; sai dạng hoặc không phải chuỗi thì `null`. */
@@ -62,9 +72,8 @@ export async function addHolidays(
   body: Record<string, unknown>,
 ): Promise<HolidayAdd> {
   const invalid = (field: HolidayErrorDto['field'], error: string): HolidayAdd => ({ kind: 'invalid', error: { error, field } });
-  const name = typeof body.name === 'string' ? body.name.trim() : '';
-  if (name === '') return invalid('name', NAME_REQUIRED);
-  if (name.length > MAX_NAME) return invalid('name', NAME_TOO_LONG);
+  const name = nameOf(body.name);
+  if ('error' in name) return invalid('name', name.error);
   const from = dateOf(body.from);
   const to = dateOf(body.to);
   if (from === null || to === null) return invalid('dates', DATES_REQUIRED);
@@ -75,7 +84,7 @@ export async function addHolidays(
   const windowFrom = holidayWindow(deps.clock.now()).from;
   if (from < windowFrom) return invalid('dates', locked(windowFrom));
 
-  const result = await deps.holidayWriter.addDates(dates, name);
+  const result = await deps.holidayWriter.addDates(dates, name.name);
   if ('clash' in result) return invalid('dates', clashing(result.clash));
   try {
     // Làm mới cache rồi tính lại các ngày bị ảnh hưởng (lượt quét tự làm mới cache trước).
@@ -85,4 +94,64 @@ export async function addHolidays(
     deps.logger.error('Tính lại công sau khi thêm Ngày lễ lỗi', { from, to, error: String(e) });
   }
   return { kind: 'ok', value: result.added.map(toDto(windowFrom)) };
+}
+
+export type HolidayWrite<T> =
+  | { kind: 'ok'; value: T }
+  | { kind: 'invalid'; error: HolidayErrorDto }
+  | { kind: 'not-found'; error: HolidayErrorDto };
+
+/**
+ * `dates` của body đổi tên hoặc xóa: mảng không rỗng các ngày có thật, không ngày nào trước ngày 1 tháng trước (giờ VN).
+ * Trả các ngày cùng mốc khung sửa được, hoặc lỗi.
+ */
+function editableDates(
+  deps: Pick<SiteDeps, 'clock'>,
+  raw: unknown,
+): { dates: LocalDate[]; windowFrom: LocalDate } | { error: HolidayErrorDto } {
+  const dates = Array.isArray(raw) ? raw.map(dateOf) : [];
+  if (dates.length === 0 || dates.includes(null)) return { error: { error: PICK_HOLIDAYS, field: 'dates' } };
+  const windowFrom = holidayWindow(deps.clock.now()).from;
+  if ((dates as LocalDate[]).some((d) => d < windowFrom)) return { error: { error: locked(windowFrom), field: 'dates' } };
+  return { dates: dates as LocalDate[], windowFrom };
+}
+
+/**
+ * Đổi tên mọi Ngày lễ trong `dates` thành `name` (cùng luật tên như khi thêm), tất cả hoặc không: có ngày ngoài khung sửa
+ * được thì 400, có ngày không phải Ngày lễ thì 404. Chỉ làm mới cache, không tính lại công.
+ */
+export async function renameHolidays(
+  deps: Pick<SiteDeps, 'holidayWriter' | 'clock' | 'refreshCache'>,
+  body: Record<string, unknown>,
+): Promise<HolidayWrite<HolidayDto[]>> {
+  const name = nameOf(body.name);
+  if ('error' in name) return { kind: 'invalid', error: { error: name.error, field: 'name' } };
+  const parsed = editableDates(deps, body.dates);
+  if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
+  const result = await deps.holidayWriter.renameDates(parsed.dates, name.name);
+  if ('missing' in result) return { kind: 'not-found', error: { error: notHolidays(result.missing), field: 'dates' } };
+  await deps.refreshCache();
+  return { kind: 'ok', value: result.renamed.map(toDto(parsed.windowFrom)) };
+}
+
+/**
+ * Xóa mọi Ngày lễ trong `dates`, tất cả hoặc không như khi đổi tên. Xóa xong quét lại ngay để các ngày đã qua trở về
+ * cách tính thường, không chờ vòng 5 phút; không gửi thông báo.
+ */
+export async function deleteHolidays(
+  deps: Pick<SiteDeps, 'holidayWriter' | 'clock' | 'rescanLeaves' | 'logger'>,
+  body: Record<string, unknown>,
+): Promise<HolidayWrite<HolidayDeleteDto>> {
+  const parsed = editableDates(deps, body.dates);
+  if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
+  const result = await deps.holidayWriter.deleteDates(parsed.dates);
+  if ('missing' in result) return { kind: 'not-found', error: { error: notHolidays(result.missing), field: 'dates' } };
+  try {
+    // Làm mới cache rồi tính lại các ngày bị ảnh hưởng (lượt quét tự làm mới cache trước).
+    await deps.rescanLeaves();
+  } catch (e) {
+    // Ngày lễ đã xóa: báo lỗi thì Admin xóa lại sẽ nhận 404. Vòng quét 5 phút sẽ tính lại sau.
+    deps.logger.error('Tính lại công sau khi xóa Ngày lễ lỗi', { dates: result.deleted, error: String(e) });
+  }
+  return { kind: 'ok', value: { dates: result.deleted } };
 }

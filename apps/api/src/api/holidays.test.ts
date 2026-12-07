@@ -1,4 +1,4 @@
-import type { ApiError, HolidayAddDto, HolidayDto, HolidayErrorDto, TodayDto } from '@hr-portal/contract';
+import type { ApiError, HolidayAddDto, HolidayDeleteDto, HolidayDto, HolidayErrorDto, HolidayRenameDto, TodayDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { emptyRecord } from '../bot/punches.js';
 import { OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
@@ -24,13 +24,21 @@ async function setup(holidays: { date: string; name: string }[] = []) {
       headers: { Cookie: await sessionCookie(h.siteDeps, upn), Origin: origin, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
+  const write = (method: 'PUT' | 'DELETE') => async (body: unknown, upn = ADMIN) =>
+    app.request('/api/holidays', {
+      method,
+      headers: { Cookie: await sessionCookie(h.siteDeps, upn), Origin: origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const rename = write('PUT');
+  const remove = write('DELETE');
   const today = async (upn: string) => app.request('/api/today', { headers: { Cookie: await sessionCookie(h.siteDeps, upn) } });
   /** Mọi Ngày lễ trong repo gốc, theo ngày. */
   const stored = async () =>
     (await h.repos.holidays.listInRange(parseLocalDate('2000-01-01'), parseLocalDate('2099-12-31')))
       .map((x) => [x.date, x.name])
       .sort();
-  return { h, app, list, add, today, stored };
+  return { h, app, list, add, rename, remove, today, stored };
 }
 
 describe('quyền', () => {
@@ -237,5 +245,151 @@ describe('POST /api/holidays: thêm Ngày lễ theo khoảng ngày', () => {
     expect((await add({ from: '2026-12-07', to: '2026-12-08', name: 'Nghỉ công ty' })).status).toBe(200);
     const page = (await (await today('tnm001@tenomad.test')).json()) as TodayDto;
     expect(page.dayOff).toEqual({ kind: 'holiday', name: 'Nghỉ công ty' });
+  });
+});
+
+describe('PUT /api/holidays: đổi tên Ngày lễ', () => {
+  test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test', 'tnm030@tenomad.test'])('%s (Member, Head, CEO): 403, không đổi', async (upn) => {
+    const { rename, stored } = await setup([{ date: '2026-12-31', name: 'Tất niên' }]);
+    const res = await rename({ dates: ['2026-12-31'], name: 'Cuối năm' } satisfies HolidayRenameDto, upn);
+    expect(res.status).toBe(403);
+    expect(await stored()).toEqual([['2026-12-31', 'Tất niên']]);
+  });
+
+  test('đặt tên mới (cắt khoảng trắng) cho mọi ngày đưa vào; trả các ngày đã đổi; ngày khác giữ tên', async () => {
+    const { rename, stored } = await setup([
+      { date: '2027-02-16', name: 'Tet' },
+      { date: '2027-02-17', name: 'Tet' },
+      { date: '2027-02-18', name: 'Tet' },
+    ]);
+    const res = await rename({ dates: ['2027-02-17', '2027-02-16'], name: '  Tết  ' } satisfies HolidayRenameDto);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([
+      { date: '2027-02-16', name: 'Tết', editable: true },
+      { date: '2027-02-17', name: 'Tết', editable: true },
+    ] satisfies HolidayDto[]);
+    expect(await stored()).toEqual([
+      ['2027-02-16', 'Tết'],
+      ['2027-02-17', 'Tết'],
+      ['2027-02-18', 'Tet'],
+    ]);
+  });
+
+  test('đổi tên ngày đã qua không tính lại công', async () => {
+    const { h, add, rename } = await setup();
+    await h.jobs.rescanLeaves();
+    expect((await add({ from: '2026-12-03', to: '2026-12-03', name: 'Nghỉ công ty' })).status).toBe(200);
+    const D = parseLocalDate('2026-12-03');
+    const before = await h.repos.attendance.listInRange(D, D);
+    expect(before.length).toBeGreaterThan(0);
+    // Ghi đè mã ngày: lượt tính lại nào chạy sẽ đưa về L.
+    for (const r of before) await h.repos.attendance.mutate(r.recordId, (x) => ({ ...x!, dailyCode: 'X' }));
+    expect((await rename({ dates: ['2026-12-03'], name: 'Nghỉ bù' })).status).toBe(200);
+    expect((await h.repos.attendance.listInRange(D, D)).map((r) => r.dailyCode)).toEqual(before.map(() => 'X'));
+  });
+
+  test.each([
+    [{ dates: ['2027-01-01'], name: '  ' }, { error: 'Enter a holiday name.', field: 'name' }],
+    [{ dates: ['2027-01-01'], name: 'x'.repeat(101) }, { error: 'Holiday name must be at most 100 characters.', field: 'name' }],
+    [{ dates: [], name: 'Lễ' }, { error: 'Pick at least one holiday.', field: 'dates' }],
+    [{ dates: '2027-01-01', name: 'Lễ' }, { error: 'Pick at least one holiday.', field: 'dates' }],
+    [{ dates: ['2027-01-01', '2027-02-30'], name: 'Lễ' }, { error: 'Pick at least one holiday.', field: 'dates' }],
+    [{ dates: ['2026-10-31', '2027-01-01'], name: 'Lễ' }, { error: 'Days before 01/11/2026 can no longer be changed.', field: 'dates' }],
+  ] satisfies [unknown, HolidayErrorDto][])('body %j: 400 %j, không đổi', async (body, error) => {
+    const { rename, stored } = await setup([
+      { date: '2026-10-31', name: 'Lễ cũ' },
+      { date: '2027-01-01', name: 'Tết Dương lịch' },
+    ]);
+    const res = await rename(body);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual(error);
+    expect(await stored()).toEqual([
+      ['2026-10-31', 'Lễ cũ'],
+      ['2027-01-01', 'Tết Dương lịch'],
+    ]);
+  });
+
+  test('có ngày không phải Ngày lễ: 404 liệt kê các ngày đó, không đổi ngày nào', async () => {
+    const { rename, stored } = await setup([{ date: '2027-01-01', name: 'Tết Dương lịch' }]);
+    const res = await rename({ dates: ['2027-01-01', '2027-01-03', '2027-01-02'], name: 'Năm mới' });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'Not a holiday: 02/01/2027, 03/01/2027.', field: 'dates' } satisfies HolidayErrorDto);
+    expect(await stored()).toEqual([['2027-01-01', 'Tết Dương lịch']]);
+  });
+});
+
+describe('DELETE /api/holidays: xóa Ngày lễ', () => {
+  test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test', 'tnm030@tenomad.test'])('%s (Member, Head, CEO): 403, không xóa', async (upn) => {
+    const { remove, stored } = await setup([{ date: '2026-12-31', name: 'Tất niên' }]);
+    const res = await remove({ dates: ['2026-12-31'] } satisfies HolidayDeleteDto, upn);
+    expect(res.status).toBe(403);
+    expect(await stored()).toEqual([['2026-12-31', 'Tất niên']]);
+  });
+
+  test('xóa đúng các ngày đưa vào, trả các ngày đã xóa; ngày khác còn nguyên', async () => {
+    const { remove, stored } = await setup([
+      { date: '2027-02-16', name: 'Tết' },
+      { date: '2027-02-17', name: 'Tết' },
+      { date: '2027-02-18', name: 'Tết' },
+    ]);
+    const res = await remove({ dates: ['2027-02-17'] } satisfies HolidayDeleteDto);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ dates: ['2027-02-17'] } satisfies HolidayDeleteDto);
+    expect(await stored()).toEqual([
+      ['2027-02-16', 'Tết'],
+      ['2027-02-18', 'Tết'],
+    ]);
+  });
+
+  test.each([
+    [{ dates: [] }, { error: 'Pick at least one holiday.', field: 'dates' }],
+    [{}, { error: 'Pick at least one holiday.', field: 'dates' }],
+    [{ dates: ['2027-01-01', 20270102] }, { error: 'Pick at least one holiday.', field: 'dates' }],
+    [{ dates: ['2026-10-31', '2027-01-01'] }, { error: 'Days before 01/11/2026 can no longer be changed.', field: 'dates' }],
+  ] satisfies [unknown, HolidayErrorDto][])('body %j: 400 %j, không xóa', async (body, error) => {
+    const { remove, stored } = await setup([
+      { date: '2026-10-31', name: 'Lễ cũ' },
+      { date: '2027-01-01', name: 'Tết Dương lịch' },
+    ]);
+    const res = await remove(body);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual(error);
+    expect(await stored()).toEqual([
+      ['2026-10-31', 'Lễ cũ'],
+      ['2027-01-01', 'Tết Dương lịch'],
+    ]);
+  });
+
+  test('có ngày không phải Ngày lễ: 404 liệt kê các ngày đó, không xóa ngày nào', async () => {
+    const { remove, stored } = await setup([{ date: '2027-01-01', name: 'Tết Dương lịch' }]);
+    const res = await remove({ dates: ['2027-01-02', '2027-01-01'] });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'Not a holiday: 02/01/2027.', field: 'dates' } satisfies HolidayErrorDto);
+    expect(await stored()).toEqual([['2027-01-01', 'Tết Dương lịch']]);
+  });
+
+  test('ngày đã qua trong khung: tính lại công ngay, ngày trở về cách tính thường; không gửi thông báo nào', async () => {
+    const { h, add, remove } = await setup();
+    const D = parseLocalDate('2026-12-03');
+    // TNM001 bấm đủ hai ca đúng giờ hôm 03/12.
+    const tnm001 = h.people.find((p) => p.personnelId === 'TNM001')!;
+    const base = emptyRecord(tnm001, D);
+    await h.repos.attendance.mutate(base.recordId, () => ({
+      ...base,
+      inMorning: vn(D, '08:00'),
+      outMorning: vn(D, '12:00'),
+      inAfternoon: vn(D, '13:30'),
+      outAfternoon: vn(D, '17:30'),
+    }));
+    await h.jobs.rescanLeaves();
+    const code = async (pid: string) => (await h.repos.attendance.get(recordIdOf(D, pid)))?.dailyCode ?? null;
+    expect((await add({ from: '2026-12-03', to: '2026-12-03', name: 'Nghỉ công ty' })).status).toBe(200);
+    expect(await code('TNM001')).toBe('L');
+    const sentBefore = h.recorder.sent.length;
+
+    expect((await remove({ dates: ['2026-12-03'] })).status).toBe(200);
+
+    expect(await code('TNM001')).toBe('X');
+    expect(h.recorder.sent.length).toBe(sentBefore);
   });
 });
