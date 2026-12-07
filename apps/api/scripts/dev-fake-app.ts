@@ -99,13 +99,14 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
   // để thử trang Today tự mở, đóng khung. Xong chuyển về trang Today.
   app.get('/dev-clock', (c) => {
     const at = c.req.query('at') ?? '';
+    const invalid = () => c.text('at không hợp lệ. Dùng HH:MM (giờ VN) hoặc ISO, vd 07:59 hoặc 2026-12-07T13:29:50+07:00.', 400);
     let target: Date;
     try {
       target = /^\d{2}:\d{2}$/.test(at) ? instantAt(localDateOf(t.clock.now()), parseLocalTime(at)) : new Date(at);
     } catch {
-      target = new Date(Number.NaN);
+      return invalid();
     }
-    if (Number.isNaN(target.getTime())) return c.text('at không hợp lệ. Dùng HH:MM (giờ VN) hoặc ISO, vd 07:59 hoặc 2026-12-07T13:29:50+07:00.', 400);
+    if (Number.isNaN(target.getTime())) return invalid();
     t.clock.set(target);
     t.clock.run();
     return c.redirect('/', 302);
