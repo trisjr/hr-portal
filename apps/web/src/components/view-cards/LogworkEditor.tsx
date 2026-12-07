@@ -1,6 +1,6 @@
 import type { CheckOutViewDto, LogworkEditorDto, LogworkEntryDto } from '@hr-portal/contract';
 import { AlertTriangleIcon, ClipboardListIcon, LinkIcon, PencilIcon, Trash2Icon } from 'lucide-react';
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 
 import { FormField } from '@/components/FormField';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -17,9 +17,10 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { formatLogworkStamp, linkLabel } from '@/lib/format';
+import { formatLogworkStamp, formatLongDate, linkLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { busyProps, type Act } from './shared';
 
@@ -45,6 +46,7 @@ function isHttpLink(s: string): boolean {
 /**
  * Form một dòng logwork. Nút gửi khóa khi thiếu hạng mục, nội dung rỗng sau khi cắt khoảng trắng, có link không phải
  * `http(s)`, hoặc chưa đổi gì so với `initial`. Gửi nội dung đã cắt khoảng trắng và các link không trống, mỗi link một dòng.
+ * `variant`: `panel` là khung viền nằm trong panel (màn Check-out), `dialog` là thân của `LineDialog`, nút gửi amber ở chân.
  */
 export function LineForm({
   name,
@@ -55,6 +57,7 @@ export function LineForm({
   act,
   onSubmit,
   onCancel,
+  variant = 'panel',
 }: {
   name: string;
   categories: string[];
@@ -64,6 +67,7 @@ export function LineForm({
   act: Act;
   onSubmit: (fields: LineFields) => void;
   onCancel?: () => void;
+  variant?: 'panel' | 'dialog';
 }) {
   const [category, setCategory] = useState(initial.category);
   const [content, setContent] = useState(initial.content);
@@ -85,7 +89,11 @@ export function LineForm({
   };
 
   return (
-    <form aria-label={name} onSubmit={submit} className="flex flex-col gap-3 rounded-md border bg-muted/30 p-3">
+    <form
+      aria-label={name}
+      onSubmit={submit}
+      className={cn('flex flex-col gap-3', variant === 'panel' && 'rounded-md border bg-muted/30 p-3')}
+    >
       <FormField
         label="Category"
         hint={options.length === 0 ? 'No logwork categories yet. Ask Admin to add one.' : undefined}
@@ -109,6 +117,8 @@ export function LineForm({
           maxLength={500}
           rows={2}
           placeholder="What did you finish?"
+          // Dialog đã có hạng mục (sửa dòng, hay thêm dòng tiếp theo): vào thẳng ô nội dung.
+          autoFocus={variant === 'dialog' && initial.category !== ''}
           value={content}
           onChange={(e) => setContent(e.target.value)}
         />
@@ -126,18 +136,58 @@ export function LineForm({
           onChange={(e) => setLinks(e.target.value)}
         />
       </FormField>
-      <div className="flex gap-2">
-        {/* Nút viền: amber trong panel này chỉ dành cho nút Check-out. */}
-        <Button type="submit" variant="outline" size="lg" loading={busy.loading} disabled={busy.disabled || !ready}>
-          {submitLabel}
-        </Button>
-        {onCancel !== undefined && (
-          <Button variant="ghost" size="lg" onClick={onCancel} disabled={busy.disabled}>
-            Cancel
+      {variant === 'dialog' ? (
+        <DialogFooter>
+          {onCancel !== undefined && (
+            <Button variant="ghost" size="lg" onClick={onCancel} disabled={busy.disabled}>
+              Cancel
+            </Button>
+          )}
+          <Button type="submit" size="lg" loading={busy.loading} disabled={busy.disabled || !ready}>
+            {submitLabel}
           </Button>
-        )}
-      </div>
+        </DialogFooter>
+      ) : (
+        <div className="flex gap-2">
+          {/* Nút viền: amber trong panel này chỉ dành cho nút Check-out. */}
+          <Button type="submit" variant="outline" size="lg" loading={busy.loading} disabled={busy.disabled || !ready}>
+            {submitLabel}
+          </Button>
+          {onCancel !== undefined && (
+            <Button variant="ghost" size="lg" onClick={onCancel} disabled={busy.disabled}>
+              Cancel
+            </Button>
+          )}
+        </div>
+      )}
     </form>
+  );
+}
+
+/** Dialog chứa một `LineForm` (`variant="dialog"`): thêm hay sửa một dòng logwork mà không phải cuộn tới form. */
+export function LineDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -145,7 +195,7 @@ export function LineForm({
 export const entryKey = (e: LogworkEntryDto) => [e.lineId, e.category, e.content, ...e.links].join('|');
 
 /**
- * Một dòng logwork: giờ thêm (kèm ngày khi ghi bù), hạng mục, nội dung và link rút gọn; sửa ngay tại dòng, xóa sau khi
+ * Một dòng logwork: giờ thêm (kèm ngày khi ghi bù), hạng mục, nội dung và link rút gọn; sửa trong dialog, xóa sau khi
  * xác nhận. `readOnly`: không có nút.
  */
 export function EntryRow({
@@ -165,23 +215,6 @@ export function EntryRow({
   const target = { ...base, lineId: entry.lineId };
   const editKey = `logwork-edit-${entry.lineId}`;
   const deleteKey = `logwork-delete-${entry.lineId}`;
-
-  if (editing) {
-    return (
-      <li className="p-2">
-        <LineForm
-          name="Edit logwork line"
-          categories={categories}
-          initial={{ category: entry.category, content: entry.content, links: entry.links.join('\n') }}
-          submitLabel="Save"
-          busyKey={editKey}
-          act={act}
-          onSubmit={(fields) => act.run(editKey, { verb: 'editLogwork', ...target, ...fields })}
-          onCancel={() => setEditing(false)}
-        />
-      </li>
-    );
-  }
 
   return (
     <li className={cn('flex items-start gap-2 py-2 pl-3', readOnly ? 'pr-3' : 'pr-1.5')}>
@@ -216,6 +249,20 @@ export function EntryRow({
           <Button variant="ghost" size="icon" aria-label="Edit line" onClick={() => setEditing(true)} disabled={act.busy !== null}>
             <PencilIcon aria-hidden="true" />
           </Button>
+          {/* Sửa thành công thì khóa của dòng đổi, dòng dựng lại và dialog đóng; server từ chối thì bản nháp còn nguyên. */}
+          <LineDialog open={editing} onOpenChange={setEditing} title="Edit logwork line" description={formatLongDate(base.workDate)}>
+            <LineForm
+              variant="dialog"
+              name="Edit logwork line"
+              categories={categories}
+              initial={{ category: entry.category, content: entry.content, links: entry.links.join('\n') }}
+              submitLabel="Save"
+              busyKey={editKey}
+              act={act}
+              onSubmit={(fields) => act.run(editKey, { verb: 'editLogwork', ...target, ...fields })}
+              onCancel={() => setEditing(false)}
+            />
+          </LineDialog>
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="Delete line" {...busyProps(act, deleteKey)}>
