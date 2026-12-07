@@ -65,7 +65,7 @@ async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now
   const inAt = record[inSlot]!;
   await voidAbsentShift(deps, { person: actor, workDate: a.workDate, shift: a.shift, inAt, actor: actor.personnelId, now });
   const late = await assessLate(deps, { ...base, inAt });
-  return viewResult(checkInDoneView({ ...base, record, late }));
+  return viewResult(checkInDoneView(deps, { ...base, record, late }));
 }
 
 /** Check-out chỉ mở từ giờ kết thúc ca; về trước giờ thì Admin chấm hộ (ADR 0001). */
