@@ -111,7 +111,7 @@ async function readStream(res: Response): Promise<OpenStream> {
 }
 
 /**
- * Service thật trên PGlite với ba người của `PEOPLE`, đồng hồ giả lúc `at` (giờ VN) ngày `REALTIME_DAY`, sau
+ * Service thật trên PGlite với bốn người của `PEOPLE`, đồng hồ giả lúc `at` (giờ VN) ngày `REALTIME_DAY`, sau
  * `createServer`: tín hiệu đi đúng đường nối dây của `main.ts`.
  */
 export async function realtimeSetup(at = '08:05') {
