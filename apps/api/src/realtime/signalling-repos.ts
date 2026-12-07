@@ -30,7 +30,11 @@ function signallingRequests(repo: RequestRepo, hub: Publisher): RequestRepo {
     },
     get: (requestId) => repo.get(requestId),
     listInRange: (from, to) => repo.listInRange(from, to),
-    mutate: (requestId, fn) => repo.mutate(requestId, fn),
+    mutate: async (requestId, fn) => {
+      const updated = await repo.mutate(requestId, fn);
+      hub.publish(todayTopic(updated.personnelId));
+      return updated;
+    },
   };
 }
 
