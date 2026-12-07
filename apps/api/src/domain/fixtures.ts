@@ -86,6 +86,7 @@ export function record(p: Punches = {}, overrides: Partial<AttendanceRecord> = {
     clickUpTasks: null,
     sourceAudit: ['Tự bấm Teams'],
     flags: [],
+    punchOrigins: {},
     ...overrides,
   };
 }

@@ -34,6 +34,7 @@ async function proxyWrite(deps: BotDeps, actor: Employee, a: Proxy, employee: Em
         slot: a.slot,
         at,
         trigger: 'proxy',
+        device: null,
         overwrite,
       }),
   });

@@ -18,6 +18,24 @@ export type LogworkStatus = 'Có' | 'Không' | 'Đã giải trình' | 'Lỗi đ�
 
 export type AttendanceFlag = 'AUTO_OUT_MORNING';
 
+export type PunchSlot = 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon';
+
+/** Ai ghi một mốc: nhân viên tự bấm hay Admin chấm hộ. */
+export type PunchTrigger = 'self' | 'proxy';
+
+/** Thiết bị bấm (ADR 0007): IP và User-Agent của request đã ghi mốc. Chỉ để tra cứu, không ảnh hưởng cách tính công. */
+export interface PunchDevice {
+  /** `'unknown'` khi không xác định được IP. */
+  ip: string;
+  userAgent: string | null;
+}
+
+/** Nguồn của một mốc. Mốc chấm hộ không có thiết bị bấm; mốc tự bấm có `device: null` là thiết bị bấm đã bị xóa theo hạn lưu. */
+export interface PunchOrigin {
+  trigger: PunchTrigger;
+  device: PunchDevice | null;
+}
+
 /** Một item của `HR_Attendance_Records`: mỗi người mỗi ngày 1 item, khóa là `recordId`. */
 export interface AttendanceRecord {
   /** Cột `Title`, dạng `ATT-YYYYMMDD-<PersonnelID>`. */
@@ -45,6 +63,8 @@ export interface AttendanceRecord {
   clickUpTasks: string | null;
   sourceAudit: SourceAudit[];
   flags: AttendanceFlag[];
+  /** Nguồn của từng mốc. Mốc có giờ mà không có mục ở đây là mốc ghi trước khi có Thiết bị bấm. */
+  punchOrigins: Partial<Record<PunchSlot, PunchOrigin>>;
 }
 
 export function recordIdOf(date: LocalDate, personnelId: string): string {

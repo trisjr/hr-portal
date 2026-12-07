@@ -1,0 +1,214 @@
+import type { AttendanceDetailDto, AttendanceDetailPersonDto } from '@hr-portal/contract';
+import { describe, expect, test } from 'vitest';
+import { emptyRecord } from '../bot/punches.js';
+import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
+import { createHarness } from '../jobs/testing/harness.js';
+import { parseLocalDate } from '../shared/time.js';
+import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
+import type { AttendanceRecord } from '../shared/model/attendance.js';
+import { createApi } from './app.js';
+
+const DAY = '2026-12-07';
+const D = parseLocalDate(DAY);
+const MEMBER = 'tnm001@tenomad.test';
+const ADMIN = 'tnm020@tenomad.test';
+const CEO = 'tnm030@tenomad.test';
+const HEAD = 'tnm010@tenomad.test';
+
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+/** `env` của request giả như @hono/node-server: địa chỉ socket của kết nối tới. */
+const from = (remoteAddress: string) => ({ incoming: { socket: { remoteAddress } } });
+
+function setup(at = '08:05', opts: { trustPrivateProxy?: boolean } = {}) {
+  const h = createHarness({ now: vn(DAY, at), employees: FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL });
+  const deps = h.siteDeps;
+  if (opts.trustPrivateProxy) deps.config = { ...deps.config, site: { ...deps.config.site, trustPrivateProxy: true } };
+  const app = createApi(deps);
+  /** Tự bấm như trình duyệt: từ `remote` (`null`: không có thông tin kết nối), kèm `User-Agent` (`null`: không có header). */
+  const punch = async (
+    card: 'CHECK_IN' | 'CHECK_OUT',
+    shift: 'Sáng' | 'Chiều',
+    {
+      upn = MEMBER,
+      personnelId = 'TNM001',
+      remote = '198.51.100.4',
+      userAgent = IPHONE,
+      headers = {},
+    }: { upn?: string; personnelId?: string; remote?: string | null; userAgent?: string | null; headers?: Record<string, string> } = {},
+  ) => {
+    const res = await app.request(
+      '/api/actions',
+      {
+        method: 'POST',
+        headers: {
+          Origin: TEST_ORIGIN,
+          'Content-Type': 'application/json',
+          Cookie: await sessionCookie(deps, upn),
+          ...(userAgent === null ? {} : { 'User-Agent': userAgent }),
+          ...headers,
+        },
+        body: JSON.stringify({ verb: 'punch', personnelId, workDate: DAY, card, shift, choice: 'confirm' }),
+      },
+      remote === null ? undefined : from(remote),
+    );
+    expect(res.status).toBe(200);
+    return res;
+  };
+  const get = async (path: string, upn = ADMIN) => app.request(path, { headers: { Cookie: await sessionCookie(deps, upn) } });
+  const detail = async (personnelId = 'TNM001', date = DAY, upn = ADMIN) => {
+    const res = await get(`/api/attendance-detail/${date}/${personnelId}`, upn);
+    expect(res.status).toBe(200);
+    return (await res.json()) as AttendanceDetailDto;
+  };
+  const slot = async (name: string, personnelId = 'TNM001') => (await detail(personnelId)).slots.find((s) => s.slot === name)!;
+  const proxy = async (slot: string, time: string) => {
+    const res = await app.request('/api/actions', {
+      method: 'POST',
+      headers: { Origin: TEST_ORIGIN, 'Content-Type': 'application/json', Cookie: await sessionCookie(deps, ADMIN), 'User-Agent': WINDOWS },
+      body: JSON.stringify({ verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot, workDate: DAY, time, reason: 'quên bấm' }),
+    }, from('192.0.2.50'));
+    expect(JSON.stringify(await res.json())).toContain('Recorded');
+  };
+  /** Bản ghi như trước khi có Thiết bị bấm: có giờ mốc, không có nguồn từng mốc. */
+  const seedLegacy = (personnelId: string, patch: Partial<AttendanceRecord>) => {
+    const base = emptyRecord(h.people.find((p) => p.personnelId === personnelId)!, D);
+    return h.repos.attendance.mutate(base.recordId, () => ({ ...base, sourceAudit: ['Tự bấm Teams'], ...patch }));
+  };
+  return { h, deps, app, punch, get, detail, slot, proxy, seedLegacy };
+}
+
+describe('Thiết bị bấm: ghi IP và User-Agent khi tự bấm', () => {
+  test('tự bấm In và Out sáng: mỗi mốc giữ IP và User-Agent của lượt bấm ghi nó', async () => {
+    const { h, punch, detail } = setup('08:05');
+    await punch('CHECK_IN', 'Sáng', { remote: '198.51.100.4', userAgent: IPHONE });
+    h.clock.set(vn(DAY, '12:02'));
+    await punch('CHECK_OUT', 'Sáng', { remote: '203.0.113.7', userAgent: WINDOWS });
+
+    expect(await detail()).toEqual({
+      person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn A' },
+      date: DAY,
+      slots: [
+        { slot: 'inMorning', time: vn(DAY, '08:05').toISOString(), source: 'self', device: { ip: '198.51.100.4', userAgent: IPHONE } },
+        { slot: 'outMorning', time: vn(DAY, '12:02').toISOString(), source: 'self', device: { ip: '203.0.113.7', userAgent: WINDOWS } },
+        { slot: 'inAfternoon', time: null, source: null, device: null },
+        { slot: 'outAfternoon', time: null, source: null, device: null },
+      ],
+    } satisfies AttendanceDetailDto);
+  });
+
+  test('bấm lại Check-out khi đã có Out: giữ thiết bị bấm của lượt đầu', async () => {
+    const { h, punch, slot } = setup('08:05');
+    await punch('CHECK_IN', 'Sáng');
+    h.clock.set(vn(DAY, '12:02'));
+    await punch('CHECK_OUT', 'Sáng', { remote: '203.0.113.7', userAgent: WINDOWS });
+    h.clock.set(vn(DAY, '12:20'));
+    await punch('CHECK_OUT', 'Sáng', { remote: '192.0.2.99', userAgent: IPHONE });
+    expect(await slot('outMorning')).toEqual({
+      slot: 'outMorning',
+      time: vn(DAY, '12:02').toISOString(),
+      source: 'self',
+      device: { ip: '203.0.113.7', userAgent: WINDOWS },
+    });
+  });
+
+  test('X-Forwarded-For chỉ được tin khi kết nối tới từ proxy tin cậy', async () => {
+    const xff = { 'X-Forwarded-For': '1.2.3.4, 203.0.113.9' };
+    const trusting = setup('08:05', { trustPrivateProxy: true });
+    await trusting.punch('CHECK_IN', 'Sáng', { remote: '10.0.1.5', headers: xff });
+    expect((await trusting.slot('inMorning')).device?.ip).toBe('203.0.113.9');
+
+    const strict = setup('08:05');
+    await strict.punch('CHECK_IN', 'Sáng', { remote: '10.0.1.5', headers: xff });
+    expect((await strict.slot('inMorning')).device?.ip).toBe('10.0.1.5');
+
+    const outside = setup('08:05', { trustPrivateProxy: true });
+    await outside.punch('CHECK_IN', 'Sáng', { remote: '198.51.100.4', headers: xff });
+    expect((await outside.slot('inMorning')).device?.ip).toBe('198.51.100.4');
+  });
+
+  test('không có User-Agent và không biết IP: vẫn bấm được, lưu đúng như vậy', async () => {
+    const { punch, slot } = setup('08:05');
+    await punch('CHECK_IN', 'Sáng', { remote: null, userAgent: null });
+    expect(await slot('inMorning')).toEqual({
+      slot: 'inMorning',
+      time: vn(DAY, '08:05').toISOString(),
+      source: 'self',
+      device: { ip: 'unknown', userAgent: null },
+    });
+  });
+});
+
+describe('Thiết bị bấm: chấm hộ và mốc cũ', () => {
+  test('chấm hộ mốc trống: nguồn proxy, không có thiết bị bấm (kể cả của Admin)', async () => {
+    const { h, proxy, slot } = setup('15:00');
+    await proxy('inMorning', '08:00');
+    expect(await slot('inMorning')).toEqual({ slot: 'inMorning', time: vn(DAY, '08:00').toISOString(), source: 'proxy', device: null });
+    expect(JSON.stringify(await h.repos.logs.listInRange(D, D))).not.toContain('192.0.2.50');
+  });
+
+  test('chấm hộ đè mốc tự bấm: thiết bị bấm cũ mất, log điều chỉnh không giữ thiết bị', async () => {
+    const { h, punch, proxy, slot } = setup('08:40');
+    await punch('CHECK_IN', 'Sáng', { remote: '198.51.100.4', userAgent: IPHONE });
+    h.clock.set(vn(DAY, '15:00'));
+    await proxy('inMorning', '08:00');
+    expect(await slot('inMorning')).toEqual({ slot: 'inMorning', time: vn(DAY, '08:00').toISOString(), source: 'proxy', device: null });
+    const logs = JSON.stringify(await h.repos.logs.listInRange(D, D));
+    expect(logs).toContain('InMorning');
+    expect(logs).not.toContain('198.51.100.4');
+    expect(logs).not.toContain('iPhone');
+  });
+
+  test('bản ghi trước khi có Thiết bị bấm: mốc có giờ ghi nguồn unknown', async () => {
+    const { seedLegacy, detail } = setup('15:00');
+    await seedLegacy('TNM001', { inMorning: vn(DAY, '08:01'), outMorning: vn(DAY, '12:00') });
+    expect((await detail()).slots).toEqual([
+      { slot: 'inMorning', time: vn(DAY, '08:01').toISOString(), source: 'unknown', device: null },
+      { slot: 'outMorning', time: vn(DAY, '12:00').toISOString(), source: 'unknown', device: null },
+      { slot: 'inAfternoon', time: null, source: null, device: null },
+      { slot: 'outAfternoon', time: null, source: null, device: null },
+    ]);
+  });
+});
+
+describe('Attendance detail: người trong ngày và quyền xem', () => {
+  test('danh sách người có bản ghi trong ngày, sắp theo mã, nhãn như bộ chọn người', async () => {
+    const { h, get, seedLegacy } = setup('15:00');
+    await seedLegacy('TNM003', { inMorning: vn(DAY, '08:00') });
+    await seedLegacy('TNM001', { inMorning: vn(DAY, '08:00') });
+    const other = emptyRecord(h.people.find((e) => e.personnelId === 'TNM002')!, parseLocalDate('2026-12-08'));
+    await h.repos.attendance.mutate(other.recordId, () => other);
+    const res = await get(`/api/attendance-detail/${DAY}`);
+    expect(res.status).toBe(200);
+    const people = (await res.json()) as AttendanceDetailPersonDto[];
+    expect(people.map((p) => p.personnelId)).toEqual(['TNM001', 'TNM003']);
+    expect(people[0]!.label).toMatch(/^TNM001 - Nguyễn Văn A/);
+  });
+
+  test('CEO xem được như Admin', async () => {
+    const { get, seedLegacy } = setup('15:00');
+    await seedLegacy('TNM001', { inMorning: vn(DAY, '08:00') });
+    expect((await get(`/api/attendance-detail/${DAY}`, CEO)).status).toBe(200);
+    expect((await get(`/api/attendance-detail/${DAY}/TNM001`, CEO)).status).toBe(200);
+  });
+
+  test('Member và Head (tạm thời) nhận 403 ở cả hai endpoint', async () => {
+    const { get, seedLegacy } = setup('15:00');
+    await seedLegacy('TNM001', { inMorning: vn(DAY, '08:00') });
+    for (const upn of [MEMBER, HEAD]) {
+      expect((await get(`/api/attendance-detail/${DAY}`, upn)).status).toBe(403);
+      expect((await get(`/api/attendance-detail/${DAY}/TNM001`, upn)).status).toBe(403);
+    }
+  });
+
+  test('người không tồn tại, người không có bản ghi ngày đó, ngày sai: 404', async () => {
+    const { get, seedLegacy } = setup('15:00');
+    await seedLegacy('TNM001', { inMorning: vn(DAY, '08:00') });
+    expect((await get(`/api/attendance-detail/${DAY}/TNM999`)).status).toBe(404);
+    expect((await get(`/api/attendance-detail/${DAY}/TNM002`)).status).toBe(404);
+    expect((await get('/api/attendance-detail/2026-12-08/TNM001')).status).toBe(404);
+    expect((await get('/api/attendance-detail/2026-13-01/TNM001')).status).toBe(404);
+    expect((await get('/api/attendance-detail/khong-phai-ngay')).status).toBe(404);
+  });
+});

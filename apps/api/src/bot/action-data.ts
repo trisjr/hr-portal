@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import type { ShiftName } from '../shared/model/attendance.js';
+import type { PunchSlot, ShiftName } from '../shared/model/attendance.js';
 import { parseLocalDate, parseLocalTime, type LocalDate, type LocalTime } from '../shared/time.js';
 
-export type PunchSlot = 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon';
+export type { PunchSlot };
 
 export type ActionData =
   | {

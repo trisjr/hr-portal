@@ -472,3 +472,37 @@ export interface AdminEmployeeOptionDto {
   personnelId: string;
   label: string;
 }
+
+/** Một người có bản ghi chấm công trong ngày, trong bộ chọn người của trang Attendance detail (`GET /api/attendance-detail/:date`). */
+export interface AttendanceDetailPersonDto {
+  personnelId: string;
+  /** `Mã - Tên (Unit)`, Unit ghi trên bản ghi chấm công ngày đó. */
+  label: string;
+}
+
+export type PunchSlotDto = 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon';
+
+/** Nguồn của một mốc: tự bấm, chấm hộ, hay `unknown` khi mốc ghi trước khi có Thiết bị bấm. */
+export type PunchSourceDto = 'self' | 'proxy' | 'unknown';
+
+/** Thiết bị bấm (ADR 0007): IP (`unknown` khi không xác định được) và User-Agent thô của request đã ghi mốc. */
+export interface PunchDeviceDto {
+  ip: string;
+  userAgent: string | null;
+}
+
+/** Một mốc trên trang Attendance detail. Mốc chưa có giờ thì `source` và `device` là `null`. */
+export interface AttendanceSlotDto {
+  slot: PunchSlotDto;
+  time: IsoDateTime | null;
+  source: PunchSourceDto | null;
+  /** Chỉ mốc tự bấm có thiết bị bấm. */
+  device: PunchDeviceDto | null;
+}
+
+/** Một người, một ngày trên trang Attendance detail (`GET /api/attendance-detail/:date/:personnelId`): 4 mốc theo thứ tự trong ngày. */
+export interface AttendanceDetailDto {
+  person: { personnelId: string; fullName: string };
+  date: LocalDateStr;
+  slots: AttendanceSlotDto[];
+}

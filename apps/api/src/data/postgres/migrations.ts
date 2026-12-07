@@ -248,6 +248,10 @@ export const MIGRATIONS: readonly string[] = [
     PRIMARY KEY (personnel_id, iso_week)
   );
   `,
+  // Nguồn của từng mốc kèm Thiết bị bấm (ADR 0007, issue #133). Bản ghi cũ để trống: mốc ghi trước khi có tính năng.
+  `
+  ALTER TABLE attendance_records ADD COLUMN punch_origins jsonb NOT NULL DEFAULT '{}';
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */
