@@ -2,7 +2,7 @@ import type { AppRepos } from '../shared/ports/app-repos.js';
 import type { AttendanceRepo, RequestRepo } from '../shared/ports/repos.js';
 import { todayTopic, type EventHub } from './hub.js';
 
-/** Các cổng ghi được bọc. Thêm cổng ở đây thì mọi nơi nối dây (`service.ts`, dev-fake) phải đưa cổng đó vào. */
+/** Các cổng ghi được bọc. Thêm cổng ở đây thì mọi nơi nối dây (`service.ts`, server giả dữ liệu của `pnpm dev`) phải đưa cổng đó vào. */
 export type SignalledPorts = Pick<AppRepos, 'attendance' | 'requests'>;
 
 type Publisher = Pick<EventHub, 'publish'>;
