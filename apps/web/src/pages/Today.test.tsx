@@ -10,7 +10,9 @@ import type {
 } from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { bodyOf, callsTo, json, mainButtons, memberMe, mockApi, renderRoute } from '@/test-utils';
+import { act } from 'react';
+import { toast } from 'sonner';
+import { bodyOf, callsTo, json, liveEvents, mainButtons, memberMe, mockApi, renderRoute } from '@/test-utils';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -608,5 +610,159 @@ describe('tự tải lại theo giờ của server', () => {
     expect(await screen.findByRole('button', { name: 'Check-in' })).toBeEnabled();
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
     visibility.mockRestore();
+  });
+});
+
+describe('tải lại theo tín hiệu realtime', () => {
+  /** Lần đầu Check-in sáng còn mở; các lần sau đã ghi (làm ở thiết bị khác). */
+  function setupCheckedInElsewhere() {
+    let calls = 0;
+    return setup(() => {
+      calls++;
+      return json(today({ punches: [checkIn('Sáng', calls === 1 ? { kind: 'open' } : doneIn('Sáng'))] }));
+    });
+  }
+
+  test('tín hiệu today thì tải lại ngầm /api/today', async () => {
+    const mock = setupCheckedInElsewhere();
+    renderRoute('/');
+    expect(await screen.findByRole('button', { name: 'Check-in' })).toBeEnabled();
+    act(() => {
+      liveEvents().open();
+      liveEvents().emit('today');
+    });
+    expect(await screen.findByText('Checked in at')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check-in' })).toBeNull();
+    expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
+  });
+
+  test('tín hiệu khác today không tải lại', async () => {
+    const mock = setupCheckedInElsewhere();
+    renderRoute('/');
+    await screen.findByRole('button', { name: 'Check-in' });
+    act(() => {
+      liveEvents().open();
+      liveEvents().emit('approvals');
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(callsTo(mock, 'GET /api/today')).toHaveLength(1);
+  });
+
+  test('SSE nối lại thì tải lại để bắt tín hiệu lỡ mất lúc đứt', async () => {
+    const mock = setupCheckedInElsewhere();
+    renderRoute('/');
+    await screen.findByRole('button', { name: 'Check-in' });
+    act(() => liveEvents().open());
+    expect(callsTo(mock, 'GET /api/today')).toHaveLength(1);
+    act(() => {
+      liveEvents().drop();
+      liveEvents().open();
+    });
+    expect(await screen.findByText('Checked in at')).toBeInTheDocument();
+    expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
+  });
+
+  test('server từ chối kết nối mà phiên còn: hỏi /api/me rồi nối lại sau ít giây và tải lại', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const mock = setupCheckedInElsewhere();
+    renderRoute('/');
+    await screen.findByRole('button', { name: 'Check-in' });
+    const first = liveEvents();
+    act(() => first.open());
+    act(() => first.fail());
+    await waitFor(() => expect(callsTo(mock, 'GET /api/me')).toHaveLength(2));
+    await vi.advanceTimersByTimeAsync(6000);
+    const second = liveEvents();
+    expect(second).not.toBe(first);
+    act(() => second.open());
+    expect(await screen.findByText('Checked in at')).toBeInTheDocument();
+    expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
+  });
+
+  test('trình duyệt có mạng lại thì tải lại ngầm', async () => {
+    const mock = setupCheckedInElsewhere();
+    renderRoute('/');
+    await screen.findByRole('button', { name: 'Check-in' });
+    window.dispatchEvent(new Event('online'));
+    expect(await screen.findByText('Checked in at')).toBeInTheDocument();
+    expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
+  });
+});
+
+describe('đang gõ lý do đi muộn khi trang tải lại ngầm', () => {
+  const lateIn = (late: Extract<CheckInViewDto['state'], { kind: 'done' }>['late']): CheckInViewDto['state'] => ({
+    kind: 'done',
+    inAt: '2026-12-01T01:20:00.000Z',
+    late,
+    outAt: null,
+  });
+  const ASK = lateIn({ kind: 'askReason', lateMinutes: 20 });
+  const SENT = lateIn({ kind: 'graceRequested', lateMinutes: 20 });
+  const ELSEWHERE = 'Updated from another device.';
+
+  // Toast của sonner nằm trong store dùng chung: dọn để không lọt sang test sau.
+  afterEach(() => {
+    toast.dismiss();
+  });
+
+  /** Lần đầu còn hỏi lý do; các lần sau là `later`. */
+  function setupLate(later: CheckInViewDto['state'], extra: Parameters<typeof mockApi>[0] = {}) {
+    let calls = 0;
+    return setup(
+      () => {
+        calls++;
+        return json(today({ punches: [checkIn('Sáng', calls === 1 ? ASK : later)] }));
+      },
+      memberMe,
+      extra,
+    );
+  }
+
+  const typeReason = async (text: string) => {
+    const box = await screen.findByRole('textbox', { name: /Reason for being late/ });
+    fireEvent.change(box, { target: { value: text } });
+    return box;
+  };
+
+  test('form vẫn còn sau khi tải lại: giữ nguyên chữ đang gõ', async () => {
+    const mock = setupLate(ASK);
+    renderRoute('/');
+    await typeReason('Kẹt xe ở cầu');
+    act(() => liveEvents().emit('today'));
+    await waitFor(() => expect(callsTo(mock, 'GET /api/today')).toHaveLength(2));
+    expect(screen.getByRole('textbox', { name: /Reason for being late/ })).toHaveValue('Kẹt xe ở cầu');
+    expect(screen.queryByText(ELSEWHERE)).toBeNull();
+  });
+
+  test('lý do đã gửi từ thiết bị khác: form biến mất và có toast báo', async () => {
+    setupLate(SENT);
+    renderRoute('/');
+    await typeReason('Kẹt xe ở cầu');
+    act(() => liveEvents().emit('today'));
+    expect(await screen.findByText(ELSEWHERE)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /Reason for being late/ })).toBeNull();
+  });
+
+  test('chưa gõ gì thì form biến mất mà không có toast', async () => {
+    const mock = setupLate(SENT);
+    renderRoute('/');
+    await screen.findByRole('textbox', { name: /Reason for being late/ });
+    act(() => liveEvents().emit('today'));
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: /Reason for being late/ })).toBeNull());
+    expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
+    expect(screen.queryByText(ELSEWHERE)).toBeNull();
+  });
+
+  test('tự gửi lý do trên thiết bị này: không báo cập nhật từ thiết bị khác', async () => {
+    const sent: ActionResultDto = { kind: 'view', view: { kind: 'checkIn', view: { personnelId: 'P1', workDate: DAY, shift: 'Sáng', state: SENT } } };
+    const mock = setupLate(SENT, { 'POST /api/actions': () => json(sent) });
+    renderRoute('/');
+    await typeReason('Kẹt xe ở cầu');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit reason' }));
+    expect(await screen.findByText('Status updated.')).toBeInTheDocument();
+    // Tín hiệu vọng lại của chính lượt gửi này.
+    act(() => liveEvents().emit('today'));
+    await waitFor(() => expect(callsTo(mock, 'GET /api/today').length).toBeGreaterThanOrEqual(2));
+    expect(screen.queryByText(ELSEWHERE)).toBeNull();
   });
 });
