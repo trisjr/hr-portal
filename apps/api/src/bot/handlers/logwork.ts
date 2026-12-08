@@ -277,12 +277,14 @@ export async function addFromAgent(
 /**
  * Lõi ghi logwork (#161): thêm, sửa, xóa dòng logwork của chính `actor` vào một ngày nhập logwork (`logworkDayBlock`)
  * trong tháng chưa chốt (ADR 0003, #59), rồi cập nhật ngày thiếu logwork và tính lại `LogworkStatus`, `ClickUpTasks` của
- * ngày đó qua `writeDay`, trong hàng đợi theo RecordID. Trang site và công cụ MCP cùng gọi để cùng chịu mọi luật ghi; chỉ
- * sửa, xóa được dòng của chính `actor`. Trả dòng vừa ghi và các dòng của ngày sau lượt ghi.
+ * ngày đó qua `writeDay`, trong hàng đợi theo RecordID. Trang site thêm, sửa, xóa dòng qua đây; qua MCP chỉ có thêm dòng
+ * (ADR 0011): agent thêm lúc chủ đang trong ca (`addFromAgent`), hay chủ xác nhận bản nháp. Agent không sửa, xóa dòng
+ * logwork. Mọi lượt cùng chịu mọi luật ghi; chỉ sửa, xóa được dòng của chính `actor`. Trả dòng vừa ghi và các dòng của
+ * ngày sau lượt ghi.
  *
- * `origin`: lượt ghi do agent AI của chính người đó gửi qua MCP (ADR 0010) mang id token cá nhân đã dùng và, khi thêm
- * dòng, `requestId` (`addFromAgent` đã xếp lượt và xét gọi lại). `now`: giờ của lượt ghi, mặc định giờ của `Clock`;
- * xác nhận cả ngày bản nháp truyền một giờ chung cho mọi dòng.
+ * `origin`: dòng thêm qua MCP (ADR 0010, ADR 0011) mang id token cá nhân và `requestId` của lượt agent đã gửi
+ * (`addFromAgent` hay bản nháp được xác nhận, đã xếp lượt và xét gọi lại). `now`: giờ của lượt ghi, mặc định giờ của
+ * `Clock`; xác nhận cả ngày bản nháp truyền một giờ chung cho mọi dòng.
  */
 export async function writeLogwork(
   deps: BotDeps,
