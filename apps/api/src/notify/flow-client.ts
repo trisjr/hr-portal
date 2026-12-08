@@ -22,7 +22,7 @@ export interface FlowClient {
 const ERROR_BODY_CHARS = 200;
 
 /** Thay mọi lần xuất hiện của URL và secret bằng `***` để chúng không lọt vào cột `error` hay log. */
-function masker(secrets: string[]): (text: string) => string {
+export function masker(secrets: string[]): (text: string) => string {
   const words = secrets.filter((s) => s !== '');
   return (text) => words.reduce((t, w) => t.split(w).join('***'), text);
 }
