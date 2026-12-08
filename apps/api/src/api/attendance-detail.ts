@@ -39,14 +39,14 @@ export async function attendancePeople(
     .map((r) => ({ personnelId: r.personnelId, label: proxyLabel(r) }));
 }
 
-/** 4 mốc của bản ghi, mỗi mốc kèm nguồn và thiết bị bấm. */
+/** 4 mốc của bản ghi, mỗi mốc kèm nguồn, thiết bị bấm và ghi chú mốc. */
 export function attendanceDetailDto(r: AttendanceRecord): AttendanceDetailDto {
   return {
     person: { personnelId: r.personnelId, fullName: r.fullName },
     date: r.workDate,
     slots: SLOTS.map((slot) => {
       const time = r[slot];
-      if (time === null) return { slot, time: null, source: null, device: null };
+      if (time === null) return { slot, time: null, source: null, device: null, note: null };
       const origin = r.punchOrigins[slot];
       const device = origin?.device ?? null;
       return {
@@ -58,6 +58,7 @@ export function attendanceDetailDto(r: AttendanceRecord): AttendanceDetailDto {
           origin?.trigger === 'self' && device === null
             ? 'expired'
             : device && { ip: device.ip, userAgent: device.userAgent, label: deviceLabel(device.userAgent) },
+        note: r.punchNotes[slot] ?? null,
       };
     }),
   };
