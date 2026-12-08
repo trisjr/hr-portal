@@ -196,7 +196,7 @@ export const entryKey = (e: LogworkEntryDto) => [e.lineId, e.category, e.content
 
 /**
  * Một dòng logwork: giờ thêm (kèm ngày khi ghi bù), hạng mục, nội dung và link rút gọn; sửa trong dialog, xóa sau khi
- * xác nhận. `readOnly`: không có nút.
+ * xác nhận. `readOnly`: không có nút sửa, xóa. `actions`: nút riêng ở cuối dòng (như xác nhận bản nháp logwork).
  */
 export function EntryRow({
   entry,
@@ -204,12 +204,14 @@ export function EntryRow({
   base,
   act,
   readOnly = false,
+  actions,
 }: {
   entry: LogworkEntryDto;
   categories: string[];
   base: { personnelId: string; workDate: string };
   act: Act;
   readOnly?: boolean;
+  actions?: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   const target = { ...base, lineId: entry.lineId };
@@ -289,6 +291,7 @@ export function EntryRow({
           </AlertDialog>
         </div>
       )}
+      {actions !== undefined && <div className="flex shrink-0">{actions}</div>}
     </li>
   );
 }
