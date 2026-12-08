@@ -283,6 +283,20 @@ describe('add_logwork_entry', () => {
     expect(signals).toContain('today');
   });
 
+  test('dòng thêm trên site có source site, không token; dòng thêm qua MCP có source mcp và id của token', async () => {
+    const { t, api, add, token } = await writer();
+    const site = await api('POST', '/api/actions', MEMBER, {
+      verb: 'addLogwork', personnelId: 'TNM001', workDate: '2026-12-07', category: 'Dev', content: 'Gõ tay trên site',
+    });
+    expect(site.status).toBe(200);
+    const mcp = (await add({ requestId: 'req-mcp' })).structuredContent as { line: { lineId: string } };
+
+    const [typed, viaMcp] = await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'));
+    expect(viaMcp!.lineId).toBe(mcp.line.lineId);
+    expect(await t.repos.logworkEntries.originOf(typed!)).toEqual({ source: 'site', tokenId: null, requestId: null });
+    expect(await t.repos.logworkEntries.originOf(viaMcp!)).toEqual({ source: 'mcp', tokenId: token.id, requestId: 'req-mcp' });
+  });
+
   test('mỗi luật ghi trả isError với lời báo của site và không ghi gì', async () => {
     const { t, api, add } = await writer();
     const cases: [Record<string, unknown>, string][] = [

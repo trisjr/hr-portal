@@ -3,7 +3,7 @@ import { monthClosesAt, monthOf } from '../../jobs/schedule.js';
 import { KeyedQueue } from '../../shared/keyed-queue.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import { logworkApplies, type Employee } from '../../shared/model/employee.js';
-import { activeCategoryNames, isLogworkLink } from '../../shared/model/logwork.js';
+import { activeCategoryNames, isLogworkLink, SITE_ORIGIN } from '../../shared/model/logwork.js';
 import { isOpenRequest, requestIdOf, type RequestStatus } from '../../shared/model/request.js';
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
 import type { LogworkEntry } from '../../shared/model/logwork.js';
@@ -99,11 +99,20 @@ export const logworkTurns = new KeyedQueue();
  * Ghi một dòng của `actor`, nội dung đã cắt khoảng trắng. Trả dòng vừa thêm, sửa; `deleted` khi đã xóa; `null` khi sửa,
  * xóa dòng mà người đó không có vào ngày đó.
  */
-async function writeEntry(deps: BotDeps, actor: Employee, a: LogworkWrite, now: Date): Promise<LogworkEntry | 'deleted' | null> {
+async function writeEntry(
+  deps: BotDeps,
+  actor: Employee,
+  a: LogworkWrite,
+  now: Date,
+  mcp: McpWriteOrigin | undefined,
+): Promise<LogworkEntry | 'deleted' | null> {
   const key = { personnelId: actor.personnelId, workDate: a.workDate };
   switch (a.verb) {
     case 'addLogwork':
-      return deps.logworkEntries.add({ ...key, addedAt: now, category: a.category, content: a.content.trim(), links: a.links });
+      return deps.logworkEntries.add(
+        { ...key, addedAt: now, category: a.category, content: a.content.trim(), links: a.links },
+        mcp === undefined ? SITE_ORIGIN : { source: 'mcp', tokenId: mcp.tokenId, requestId: mcp.requestId ?? null },
+      );
     case 'editLogwork':
       return deps.logworkEntries.update(
         { ...key, lineId: a.lineId },
@@ -203,7 +212,7 @@ export async function writeLogwork(
     return reject('Links must start with http:// or https://.');
   }
   if (!(await categoryAllowed(deps, actor, a))) return reject('Choose a category from the list.');
-  const written = await writeEntry(deps, actor, a, now);
+  const written = await writeEntry(deps, actor, a, now, mcp);
   if (written === null) return reject('This logwork line no longer exists.');
 
   const lines = await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
