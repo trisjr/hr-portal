@@ -1,19 +1,47 @@
-import type { ActionResultDto, ClickUpSyncWeekDto, LogworkDayDto, LogworkMonthDto, LogworkPersonDto } from '@hr-portal/contract';
-import { AlertCircleIcon, ChevronLeftIcon, ChevronRightIcon, ClipboardListIcon, InfoIcon, LockIcon, PlusIcon } from 'lucide-react';
+import type {
+  ActionResultDto,
+  ClickUpSyncWeekDto,
+  LogworkDayDto,
+  LogworkDraftDto,
+  LogworkMonthDto,
+  LogworkPersonDto,
+} from '@hr-portal/contract';
+import {
+  AlertCircleIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ClipboardListIcon,
+  InfoIcon,
+  LockIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { useId, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 
 import { api, ApiHttpError } from '@/api';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
-import { EntryRow, entryKey, LineDialog, LineForm } from '@/components/view-cards/LogworkEditor';
-import type { Act } from '@/components/view-cards/shared';
+import { EntryBody, EntryRow, entryKey, LineDialog, LineForm } from '@/components/view-cards/LogworkEditor';
+import { busyProps, type Act } from '@/components/view-cards/shared';
 import { formatDate, formatDateTime, formatLongDate, isoWeekOf, todayVn } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
 import { useLiveReload } from '@/lib/use-live-reload';
@@ -282,6 +310,81 @@ function AddLine({
   );
 }
 
+/**
+ * Một bản nháp logwork của chủ (ADR 0011): giờ là lúc agent tạo. Sửa trong dialog khi `canEdit` (tháng chưa chốt); bỏ
+ * sau khi xác nhận, kể cả tháng đã chốt. Server từ chối lượt sửa thì lời báo hiện trong dialog, nội dung đang sửa còn nguyên.
+ */
+function DraftRow({
+  draft,
+  categories,
+  base,
+  act,
+  canEdit,
+  notice,
+}: {
+  draft: LogworkDraftDto;
+  categories: string[];
+  base: DayTarget;
+  act: Act;
+  canEdit: boolean;
+  notice: Notice | null;
+}) {
+  const [editing, setEditing] = useState(false);
+  const target = { ...base, draftId: draft.draftId };
+  const editKey = `draft-edit-${draft.draftId}`;
+  const discardKey = `draft-discard-${draft.draftId}`;
+
+  return (
+    <li className="flex items-start gap-2 py-2 pr-1.5 pl-3">
+      <EntryBody entry={{ lineId: draft.draftId, addedAt: draft.createdAt, ...draft }} workDate={base.workDate} />
+      <div className="flex shrink-0">
+        {canEdit && (
+          <>
+            <Button variant="ghost" size="icon" aria-label="Edit draft" onClick={() => setEditing(true)} disabled={act.busy !== null}>
+              <PencilIcon aria-hidden="true" />
+            </Button>
+            <LineDialog open={editing} onOpenChange={setEditing} title="Edit draft" description={formatLongDate(base.workDate)}>
+              <LineForm
+                variant="dialog"
+                name="Edit draft"
+                categories={categories}
+                initial={{ category: draft.category, content: draft.content, links: draft.links.join('\n') }}
+                submitLabel="Save"
+                busyKey={editKey}
+                act={act}
+                onSubmit={(fields) => act.run(editKey, { verb: 'editDraft', ...target, ...fields })}
+                onCancel={() => setEditing(false)}
+              />
+              {notice !== null && <NoticeAlert notice={notice} />}
+            </LineDialog>
+          </>
+        )}
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Discard draft" {...busyProps(act, discardKey)}>
+              <Trash2Icon aria-hidden="true" />
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent className="bg-popover shadow-none">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="font-display">Discard this draft?</AlertDialogTitle>
+              <AlertDialogDescription className="break-words">
+                {draft.category}: {draft.content}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" onClick={() => act.run(discardKey, { verb: 'discardDraft', ...target })}>
+                Discard
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    </li>
+  );
+}
+
 /** Một ngày nhập logwork: ngày, trạng thái và nút thêm dòng khi sửa được (tháng chưa chốt, logwork của mình), rồi các dòng. */
 function DayPanel({
   day,
@@ -337,15 +440,16 @@ function DayPanel({
             Drafts from your AI agent, written outside your shift. Not logwork yet.
           </p>
           <ul aria-label={`Drafts on ${formatDate(day.date)}`} className="divide-y">
-            {/* Bản nháp hiện như dòng chỉ xem: giờ là lúc agent tạo bản nháp. */}
+            {/* Khóa theo cả nội dung: sửa thành công thì bản nháp dựng lại và đóng dialog sửa. */}
             {day.drafts.map((d) => (
-              <EntryRow
-                key={d.draftId}
-                entry={{ lineId: d.draftId, addedAt: d.createdAt, category: d.category, content: d.content, links: d.links }}
+              <DraftRow
+                key={[d.draftId, d.category, d.content, ...d.links].join('|')}
+                draft={d}
                 categories={categories}
                 base={base}
                 act={act}
-                readOnly
+                canEdit={!readOnly}
+                notice={notice}
               />
             ))}
           </ul>
