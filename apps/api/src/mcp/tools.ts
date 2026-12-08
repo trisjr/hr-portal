@@ -281,7 +281,8 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
         draftId: z.string().describe('The draftId of the draft.'),
       }),
       outputSchema: z.object({ deleted: z.boolean() }),
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      // Bỏ lần hai trả isError: không idempotent.
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
       // Client như Claude hỏi người dùng xác nhận trước mỗi lượt xóa.
       _meta: { 'anthropic/requiresUserInteraction': true },
     },

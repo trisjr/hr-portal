@@ -126,7 +126,7 @@ describe('client MCP SDK', () => {
         list_logwork_days: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
         add_logwork_entry: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         update_logwork_entry: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-        delete_logwork_entry: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+        delete_logwork_entry: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
       });
       expect(Object.fromEntries(tools.filter((x) => x._meta !== undefined).map((x) => [x.name, x._meta])), version).toEqual({
         delete_logwork_entry: { 'anthropic/requiresUserInteraction': true },
