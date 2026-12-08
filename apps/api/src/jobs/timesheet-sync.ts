@@ -1,6 +1,6 @@
 // Sync Bảng giờ sang SharePoint List lúc 23:00 (ADR 0008, issue #149, #150).
 import { createHash } from 'node:crypto';
-import { recordIdOf, type AttendanceRecord, type PunchSlot, type ShiftName } from '../shared/model/attendance.js';
+import { punchNoteOf, recordIdOf, type AttendanceRecord, type PunchSlot, type ShiftName } from '../shared/model/attendance.js';
 import { isEligible, type Employee } from '../shared/model/employee.js';
 import { requestIdOf, type HrRequest } from '../shared/model/request.js';
 import { TIMESHEET_BATCH_TIMEOUT_MS, type TimesheetRow } from '../shared/ports/timesheet.js';
@@ -14,15 +14,18 @@ export const TIMESHEET_BATCH_SIZE = 100;
 
 const timeOf = (t: Date | null) => (t === null ? null : localTimeOf(t));
 
-/** Thứ tự mốc trong cột Notes; ca có đơn ân hạn thì lý do đơn nằm ở mốc In của ca. */
-const NOTE_SLOTS: { slot: PunchSlot; label: string; graceShift: ShiftName | null }[] = [
-  { slot: 'inMorning', label: 'In sáng', graceShift: 'Sáng' },
-  { slot: 'outMorning', label: 'Out sáng', graceShift: null },
-  { slot: 'inAfternoon', label: 'In chiều', graceShift: 'Chiều' },
-  { slot: 'outAfternoon', label: 'Out chiều', graceShift: null },
+/** Thứ tự mốc trong cột Notes. `graceReasonShift`: ca có lý do đơn ân hạn đặt ở mốc này (mốc In của ca), `null` nếu không có. */
+const NOTE_SLOTS: { slot: PunchSlot; label: string; graceReasonShift: ShiftName | null }[] = [
+  { slot: 'inMorning', label: 'In sáng', graceReasonShift: 'Sáng' },
+  { slot: 'outMorning', label: 'Out sáng', graceReasonShift: null },
+  { slot: 'inAfternoon', label: 'In chiều', graceReasonShift: 'Chiều' },
+  { slot: 'outAfternoon', label: 'Out chiều', graceReasonShift: null },
 ];
 
-/** Cột Notes: Ghi chú mốc và lý do đơn ân hạn theo thứ tự mốc; mốc đã bị xóa thì bỏ phần giờ. */
+/** Gộp mỗi đoạn khoảng trắng có xuống dòng thành một dấu cách, để mỗi mục của cột Notes vẫn nằm trên một dòng. */
+const oneLine = (text: string) => text.replace(/\s*[\r\n]\s*/g, ' ');
+
+/** Cột Notes: Ghi chú mốc và lý do đơn ân hạn theo thứ tự mốc, mỗi mục một dòng; mốc không có giờ thì bỏ phần giờ. */
 function notesOf(
   r: AttendanceRecord | undefined,
   date: LocalDate,
@@ -30,13 +33,14 @@ function notesOf(
   graces: Map<string, HrRequest>,
 ): string | null {
   const lines: string[] = [];
-  for (const { slot, label, graceShift } of NOTE_SLOTS) {
+  for (const { slot, label, graceReasonShift } of NOTE_SLOTS) {
     const time = timeOf(r?.[slot] ?? null);
     const prefix = time === null ? label : `${label} ${time}`;
-    const note = r?.punchNotes[slot];
-    if (note !== undefined) lines.push(`${prefix}: ${note}`);
-    const grace = graceShift === null ? undefined : graces.get(requestIdOf('LATE_GRACE', date, personnelId, graceShift));
-    if (grace !== undefined) lines.push(`${prefix}: ${grace.reason}`);
+    const note = punchNoteOf(r, slot);
+    if (note !== null) lines.push(`${prefix}: ${oneLine(note)}`);
+    const grace =
+      graceReasonShift === null ? undefined : graces.get(requestIdOf('LATE_GRACE', date, personnelId, graceReasonShift));
+    if (grace !== undefined) lines.push(`${prefix}: ${oneLine(grace.reason)}`);
   }
   return lines.length === 0 ? null : lines.join('\n');
 }

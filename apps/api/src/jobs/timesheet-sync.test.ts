@@ -405,6 +405,20 @@ describe('Bảng giờ: cột Notes (Ghi chú mốc và lý do đơn ân hạn, 
     expect(rowOf(h, 'TNM001', '2026-12-07')?.notes).toBe('In sáng 08:40: Mưa to');
   });
 
+  test('ghi chú và lý do đơn có xuống dòng: gộp thành một dấu cách, mỗi mục vẫn một dòng', async () => {
+    const h = await setup('2026-12-08');
+    await seedRecord(h, 'TNM001', '2026-12-07', {
+      inMorning: vn('2026-12-07', '08:20'),
+      outMorning: vn('2026-12-07', '10:00'),
+      punchNotes: { outMorning: 'đi khám bệnh \r\n\n  ở bệnh viện\nBạch Mai' },
+    });
+    await graceRequest(h, 'Chờ duyệt', 'Kẹt xe\n  ở cầu');
+
+    await syncAt(h, '2026-12-08');
+
+    expect(rowOf(h, 'TNM001', '2026-12-07')?.notes).toBe('In sáng 08:20: Kẹt xe ở cầu\nOut sáng 10:00: đi khám bệnh ở bệnh viện Bạch Mai');
+  });
+
   test('thêm ghi chú mốc sau lần sync: lượt sau gửi lại đúng dòng đó', async () => {
     const h = await setup('2026-12-08');
     await seedRecord(h, 'TNM001', '2026-12-08', { inMorning: vn('2026-12-08', '08:00') });
