@@ -242,7 +242,7 @@ describe('POST /api/actions: logwork (#58)', () => {
     await h.repos.logworkCategories.add('HR Portal');
     const add = { verb: 'addLogwork', personnelId: 'TNM001', workDate: DAY, category: 'HR Portal' };
     for (const body of [{ ...add, content: '   ' }, add, { ...add, content: 'x'.repeat(501) }]) {
-      expect(await (await post(body)).json()).toEqual({ kind: 'message', text: 'This card is invalid or no longer usable.' });
+      expect(await (await post(body)).json()).toEqual({ kind: 'message', text: 'Content must be 1 to 500 characters.' });
     }
     expect(await h.repos.logworkEntries.listDay('TNM001', D)).toEqual([]);
     expect(viewOf((await (await post({ ...add, content: `  ${'x'.repeat(500)}  ` })).json()) as ActionResultDto).kind).toBe('checkOut');
