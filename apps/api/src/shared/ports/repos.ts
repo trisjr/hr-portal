@@ -4,7 +4,13 @@ import type { CardLogEntry } from '../model/bot-state.js';
 import type { ClickUpArchive, ClickUpSyncStatus } from '../model/clickup-archive.js';
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave } from '../model/leave.js';
-import type { LogworkCategory, LogworkEntry, LogworkEntryFields, LogworkEntryKey } from '../model/logwork.js';
+import type {
+  LogworkCategory,
+  LogworkEntry,
+  LogworkEntryFields,
+  LogworkEntryKey,
+  LogworkEntryOrigin,
+} from '../model/logwork.js';
 import type { NewNotification, NotificationEntry } from '../model/notification.js';
 import type { HrRequest, NewHrRequest } from '../model/request.js';
 import type { CatalogUnit } from '../model/unit.js';
@@ -66,8 +72,15 @@ export interface LogworkEntryRepo {
   listRange(personnelId: string, from: LocalDate, to: LocalDate): Promise<LogworkEntry[]>;
   /** Dòng của mọi người trong [`from`, `to`], cho báo cáo. Không hứa thứ tự. */
   listInRange(from: LocalDate, to: LocalDate): Promise<LogworkEntry[]>;
-  /** Thêm một dòng; `lineId` do nơi lưu cấp. */
-  add(entry: Omit<LogworkEntry, 'lineId'>): Promise<LogworkEntry>;
+  /**
+   * Thêm một dòng; `lineId` do nơi lưu cấp. Không kèm `origin` là dòng site. `requestId` không trùng trong dòng của một
+   * người: trùng thì ném lỗi.
+   */
+  add(entry: Omit<LogworkEntry, 'lineId'>, origin?: LogworkEntryOrigin): Promise<LogworkEntry>;
+  /** Dòng của người đó đã thêm với `requestId`; `null` khi chưa có. */
+  findByRequestId(personnelId: string, requestId: string): Promise<LogworkEntry | null>;
+  /** Nơi dòng `key` được thêm; `null` khi người đó không có dòng này vào ngày đó. */
+  originOf(key: LogworkEntryKey): Promise<LogworkEntryOrigin | null>;
   /** Sửa dòng `key`, giữ giờ. `null` khi người đó không có dòng này vào ngày đó. */
   update(key: LogworkEntryKey, fields: LogworkEntryFields): Promise<LogworkEntry | null>;
   /** `false` khi người đó không có dòng này vào ngày đó. */

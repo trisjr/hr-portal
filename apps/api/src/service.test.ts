@@ -36,6 +36,7 @@ const config: Config = {
   devClockStart: null,
   clickUp: { archiveToken: null },
   timesheet: null,
+  mcp: { enabled: false },
 };
 
 const PEOPLE: (Partial<Omit<Employee, 'id' | 'unit'>> & { unit?: string })[] = [

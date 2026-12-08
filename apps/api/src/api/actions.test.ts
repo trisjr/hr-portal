@@ -236,6 +236,18 @@ describe('POST /api/actions: logwork (#58)', () => {
     });
     expect((await h.repos.logworkEntries.listDay('TNM001', D)).map((e) => e.content)).toEqual(['Viết API logwork']);
   });
+
+  test('nội dung rỗng sau khi cắt khoảng trắng, thiếu, hoặc dài 501 ký tự: thẻ không hợp lệ, không ghi; 500 ký tự kèm khoảng trắng hai đầu thì nhận', async () => {
+    const { h, post } = setup('17:40');
+    await h.repos.logworkCategories.add('HR Portal');
+    const add = { verb: 'addLogwork', personnelId: 'TNM001', workDate: DAY, category: 'HR Portal' };
+    for (const body of [{ ...add, content: '   ' }, add, { ...add, content: 'x'.repeat(501) }]) {
+      expect(await (await post(body)).json()).toEqual({ kind: 'message', text: 'This card is invalid or no longer usable.' });
+    }
+    expect(await h.repos.logworkEntries.listDay('TNM001', D)).toEqual([]);
+    expect(viewOf((await (await post({ ...add, content: `  ${'x'.repeat(500)}  ` })).json()) as ActionResultDto).kind).toBe('checkOut');
+    expect((await h.repos.logworkEntries.listDay('TNM001', D)).map((e) => e.content)).toEqual(['x'.repeat(500)]);
+  });
 });
 
 describe('POST /api/actions: logwork của người khác (#60)', () => {

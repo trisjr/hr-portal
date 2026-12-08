@@ -35,6 +35,8 @@ export interface MeDto {
    * Tính năng bản lưu ClickUp đang bật (server có `CLICKUP_ARCHIVE_TOKEN`, ADR 0005). API luôn gửi; thiếu thì coi như tắt.
    */
   clickUpArchiveEnabled?: boolean;
+  /** Agent AI ghi logwork qua MCP đang bật (server có `MCP_ENABLED=true`, ADR 0010). API luôn gửi; thiếu thì coi như tắt. */
+  logworkMcpEnabled?: boolean;
   /** `unit` là tên Unit. */
   employee: { personnelId: string; fullName: string; role: Role; unit: string | null } | null;
 }
@@ -119,6 +121,33 @@ export interface LogworkMonthDto {
   categories: string[];
   /** Ngày làm việc của người xem trong tháng, tới hôm nay, mới nhất trước. */
   days: LogworkDayDto[];
+}
+
+/**
+ * Một token cá nhân của người xem (`GET /api/personal-tokens`, ADR 0010). Không bao giờ có token hay hash của nó.
+ * Token đã thu hồi không còn trong danh sách; token hết hạn vẫn còn tới khi chủ thu hồi.
+ */
+export interface PersonalAccessTokenDto {
+  id: string;
+  name: string;
+  createdAt: IsoDateTime;
+  expiresAt: IsoDateTime;
+  /** Đã tới `expiresAt` theo đồng hồ của service: `/mcp` không nhận token này nữa. */
+  expired: boolean;
+  /** `null` khi chưa dùng lần nào. */
+  lastUsedAt: IsoDateTime | null;
+}
+
+/** Hạn chọn được khi tạo token cá nhân, theo ngày. */
+export const PERSONAL_ACCESS_TOKEN_LIFETIMES = [30, 60, 90] as const;
+
+/**
+ * Kết quả tạo token (`POST /api/personal-tokens` với `{ name, days }`, `days` thuộc `PERSONAL_ACCESS_TOKEN_LIFETIMES`). Chỉ ở đây có
+ * `secret`: trang hiện một lần rồi không lấy lại được.
+ */
+export interface PersonalAccessTokenCreatedDto {
+  token: PersonalAccessTokenDto;
+  secret: string;
 }
 
 /** Kết quả một lần Sync ClickUp: `noFolder` khi người đó không có Unit hoặc Unit chưa có Folder ClickUp. */

@@ -625,6 +625,33 @@ export function describeRepoContract(
       expect(await logworkEntries.listDay('TNM001', day)).toEqual([early, late, twin]);
       expect(await logworkEntries.listRange('TNM001', day, day)).toEqual([early, late, twin]);
     });
+
+    test('dòng không kèm nguồn là dòng site: không token, không requestId', async () => {
+      const { logworkEntries } = await make();
+      const added = await logworkEntries.add(line());
+      expect(await logworkEntries.originOf(added)).toEqual({ source: 'site', tokenId: null, requestId: null });
+      expect(await logworkEntries.originOf({ ...added, personnelId: 'TNM002' })).toBeNull();
+    });
+
+    test('dòng MCP lưu token và requestId; tìm theo requestId chỉ trong dòng của người đó', async () => {
+      const { logworkEntries } = await make();
+      const origin = { source: 'mcp' as const, tokenId: '7', requestId: 'req-1' };
+      const added = await logworkEntries.add(line(), origin);
+      expect(await logworkEntries.originOf(added)).toEqual(origin);
+      expect(await logworkEntries.findByRequestId('TNM001', 'req-1')).toEqual(added);
+      expect(await logworkEntries.findByRequestId('TNM001', 'req-2')).toBeNull();
+      expect(await logworkEntries.findByRequestId('TNM002', 'req-1')).toBeNull();
+    });
+
+    test('requestId không trùng trong dòng của một người; người khác dùng lại được', async () => {
+      const { logworkEntries } = await make();
+      const origin = { source: 'mcp' as const, tokenId: '7', requestId: 'req-1' };
+      await logworkEntries.add(line(), origin);
+      const theirs = await logworkEntries.add(line({ personnelId: 'TNM002' }), origin);
+      expect(await logworkEntries.findByRequestId('TNM002', 'req-1')).toEqual(theirs);
+      await expect(logworkEntries.add(line({ content: 'Lần hai' }), origin)).rejects.toThrow();
+      expect(await logworkEntries.listDay('TNM001', day)).toHaveLength(1);
+    });
   });
 
   group('logworkCategories', `${label}: logwork categories`, () => {

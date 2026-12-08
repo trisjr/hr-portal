@@ -3,7 +3,8 @@ import type { ClickUpPort } from '../shared/ports/clickup.js';
 import type { EventHub } from '../shared/ports/events.js';
 import type { ExportReader } from '../shared/ports/export-store.js';
 import type { HrDataWriter } from '../shared/ports/hr-writer.js';
-import type { ClickUpArchiveRepo, HolidayWriter, UnitRepo } from '../shared/ports/repos.js';
+import type { PersonalAccessTokenStore } from '../shared/ports/personal-access-tokens.js';
+import type { ClickUpArchiveRepo, EmployeeRepo, HolidayWriter, UnitRepo } from '../shared/ports/repos.js';
 import type { ReportBuilder, ReportDatasetLoader } from '../shared/ports/reports.js';
 
 /**
@@ -19,8 +20,12 @@ export type SiteDeps = BotDeps & {
   units: UnitRepo;
   /** Trang Ngày lễ ghi thẳng repo gốc; đọc vẫn qua cache (`holidays`). */
   holidayWriter: HolidayWriter;
+  /** Repo nhân viên gốc, không qua cache: `/mcp` đọc chủ token ở đây mỗi request, để người vừa bị `import:hr` cho nghỉ bị chặn ngay. */
+  employeeRepo: EmployeeRepo;
   refreshCache: () => Promise<void>;
   clickUp: ClickUpPort | null;
   clickUpArchives: ClickUpArchiveRepo;
   events: EventHub;
+  /** Kho token cá nhân; `null` hoặc thiếu khi `MCP_ENABLED` tắt: `/mcp` và API token trả 404 (ADR 0010). */
+  personalAccessTokens?: PersonalAccessTokenStore | null;
 };

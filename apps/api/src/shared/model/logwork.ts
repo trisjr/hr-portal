@@ -20,6 +20,18 @@ export interface LogworkEntry {
   links: string[];
 }
 
+/**
+ * Nơi một dòng được thêm (ADR 0010): trên site, hoặc qua MCP bằng token cá nhân `tokenId` với `requestId` của agent.
+ * Chỉ lưu để lần vết; không hiện trên trang, báo cáo hay Nhóm Admin.
+ */
+export interface LogworkEntryOrigin {
+  source: 'site' | 'mcp';
+  tokenId: string | null;
+  requestId: string | null;
+}
+
+export const SITE_ORIGIN: LogworkEntryOrigin = { source: 'site', tokenId: null, requestId: null };
+
 /** Các trường người nhập sửa được. */
 export type LogworkEntryFields = Pick<LogworkEntry, 'category' | 'content' | 'links'>;
 

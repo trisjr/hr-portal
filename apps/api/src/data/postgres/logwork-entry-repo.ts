@@ -1,4 +1,10 @@
-import type { LogworkEntry, LogworkEntryFields, LogworkEntryKey } from '../../shared/model/logwork.js';
+import {
+  SITE_ORIGIN,
+  type LogworkEntry,
+  type LogworkEntryFields,
+  type LogworkEntryKey,
+  type LogworkEntryOrigin,
+} from '../../shared/model/logwork.js';
 import type { LogworkEntryRepo } from '../../shared/ports/repos.js';
 import type { LocalDate } from '../../shared/time.js';
 import { integerIdOf as idOf } from './codec.js';
@@ -12,6 +18,9 @@ interface Row {
   category: string;
   content: string;
   links: string[];
+  source: LogworkEntryOrigin['source'];
+  token_id: string | null;
+  request_id: string | null;
 }
 
 function toEntry(r: Row): LogworkEntry {
@@ -50,13 +59,42 @@ export class PgLogworkEntryRepo implements LogworkEntryRepo {
     return rows.map(toEntry);
   }
 
-  async add(e: Omit<LogworkEntry, 'lineId'>): Promise<LogworkEntry> {
+  async add(e: Omit<LogworkEntry, 'lineId'>, origin: LogworkEntryOrigin = SITE_ORIGIN): Promise<LogworkEntry> {
     const { rows } = await this.db.query<Row>(
-      `INSERT INTO logwork_entries (personnel_id, work_date, added_at, category, content, links)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [e.personnelId, e.workDate, e.addedAt, e.category, e.content, JSON.stringify(e.links)],
+      `INSERT INTO logwork_entries (personnel_id, work_date, added_at, category, content, links, source, token_id, request_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+      [
+        e.personnelId,
+        e.workDate,
+        e.addedAt,
+        e.category,
+        e.content,
+        JSON.stringify(e.links),
+        origin.source,
+        origin.tokenId,
+        origin.requestId,
+      ],
     );
     return toEntry(rows[0]!);
+  }
+
+  async findByRequestId(personnelId: string, requestId: string): Promise<LogworkEntry | null> {
+    const { rows } = await this.db.query<Row>('SELECT * FROM logwork_entries WHERE personnel_id = $1 AND request_id = $2', [
+      personnelId,
+      requestId,
+    ]);
+    return rows[0] ? toEntry(rows[0]) : null;
+  }
+
+  async originOf(key: LogworkEntryKey): Promise<LogworkEntryOrigin | null> {
+    const id = idOf(key.lineId);
+    if (id === null) return null;
+    const { rows } = await this.db.query<Row>(
+      'SELECT * FROM logwork_entries WHERE id = $1 AND personnel_id = $2 AND work_date = $3',
+      [id, key.personnelId, key.workDate],
+    );
+    const r = rows[0];
+    return r ? { source: r.source, tokenId: r.token_id, requestId: r.request_id } : null;
   }
 
   async update(key: LogworkEntryKey, f: LogworkEntryFields): Promise<LogworkEntry | null> {

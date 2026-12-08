@@ -1,0 +1,109 @@
+import type { MeDto, PersonalAccessTokenDto } from '@hr-portal/contract';
+import { describe, expect, test } from 'vitest';
+import { OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
+import { setupMcpServer } from '../mcp/testing.js';
+
+const NOW = vn('2026-12-07', '09:00');
+const MEMBER = 'tnm001@tenomad.test';
+const OTHER_MEMBER = 'tnm002@tenomad.test';
+const ADMIN = 'tnm020@tenomad.test';
+
+describe('MCP_ENABLED tắt', () => {
+  test('API token cá nhân trả 404 và /api/me báo tính năng tắt', async () => {
+    const { api } = await setupMcpServer({ now: NOW, enabled: false });
+    expect((await api('GET', '/api/personal-tokens', MEMBER)).status).toBe(404);
+    expect((await api('POST', '/api/personal-tokens', MEMBER, { name: 'x', days: 30 })).status).toBe(404);
+    expect((await api('DELETE', '/api/personal-tokens/1', MEMBER)).status).toBe(404);
+    expect(((await (await api('GET', '/api/me', MEMBER)).json()) as MeDto).logworkMcpEnabled).toBe(false);
+  });
+
+  test('bật thì /api/me báo tính năng bật', async () => {
+    const { api } = await setupMcpServer({ now: NOW });
+    expect(((await (await api('GET', '/api/me', MEMBER)).json()) as MeDto).logworkMcpEnabled).toBe(true);
+  });
+});
+
+describe('tạo và liệt kê token', () => {
+  test('người chưa có token nhận danh sách rỗng', async () => {
+    const { api } = await setupMcpServer({ now: NOW });
+    const res = await api('GET', '/api/personal-tokens', MEMBER);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([]);
+  });
+
+  test('tạo trả token đúng một lần; danh sách không bao giờ có token hay hash', async () => {
+    const { api, createToken } = await setupMcpServer({ now: NOW });
+    const created = await createToken(MEMBER, { name: '  Claude Code laptop  ', days: 30 });
+    expect(created.secret).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(created.token).toEqual({
+      id: expect.any(String) as string,
+      name: 'Claude Code laptop',
+      createdAt: '2026-12-07T02:00:00.000Z',
+      expiresAt: '2027-01-06T02:00:00.000Z',
+      expired: false,
+      lastUsedAt: null,
+    });
+
+    const res = await api('GET', '/api/personal-tokens', MEMBER);
+    const text = await res.text();
+    expect(text).not.toContain(created.secret);
+    const list = JSON.parse(text) as PersonalAccessTokenDto[];
+    expect(list).toEqual([created.token]);
+    expect(Object.keys(list[0]!).sort()).toEqual(['createdAt', 'expired', 'expiresAt', 'id', 'lastUsedAt', 'name']);
+  });
+
+  test('token tới giờ hết hạn theo đồng hồ của service vẫn trong danh sách, có expired', async () => {
+    const { t, api, createToken } = await setupMcpServer({ now: NOW });
+    const created = await createToken(MEMBER, { days: 30 });
+    t.clock.set(new Date('2027-01-06T01:59:00.000Z'));
+    expect(await (await api('GET', '/api/personal-tokens', MEMBER)).json()).toEqual([{ ...created.token, expired: false }]);
+    t.clock.set(new Date('2027-01-06T02:00:00.000Z'));
+    expect(await (await api('GET', '/api/personal-tokens', MEMBER)).json()).toEqual([{ ...created.token, expired: true }]);
+  });
+
+  test('hạn 60 và 90 ngày được; hạn khác hoặc thiếu tên bị từ chối', async () => {
+    const { api, createToken } = await setupMcpServer({ now: NOW });
+    expect((await createToken(MEMBER, { days: 60 })).token.expiresAt).toBe('2027-02-05T02:00:00.000Z');
+    expect((await createToken(MEMBER, { days: 90 })).token.expiresAt).toBe('2027-03-07T02:00:00.000Z');
+    for (const body of [{ name: 'x', days: 7 }, { name: 'x', days: 365 }, { name: 'x', days: '30' }, { name: 'x' }, { name: '  ', days: 30 }, { days: 30 }]) {
+      const res = await api('POST', '/api/personal-tokens', MEMBER, body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+    }
+    expect(await (await api('GET', '/api/personal-tokens', MEMBER)).json()).toHaveLength(2);
+  });
+
+  test('người không phải logwork và owner không có hồ sơ nhận 403', async () => {
+    const { api } = await setupMcpServer({ now: NOW });
+    for (const upn of [ADMIN, OWNER_EMAIL]) {
+      expect((await api('GET', '/api/personal-tokens', upn)).status, upn).toBe(403);
+      expect((await api('POST', '/api/personal-tokens', upn, { name: 'x', days: 30 })).status, upn).toBe(403);
+      expect((await api('DELETE', '/api/personal-tokens/1', upn)).status, upn).toBe(403);
+    }
+  });
+
+  test('người không còn Active nhận 403', async () => {
+    const { t, api } = await setupMcpServer({ now: NOW });
+    t.repos.employees.update(t.employee('TNM001').id, { active: false });
+    expect((await api('POST', '/api/personal-tokens', MEMBER, { name: 'x', days: 30 })).status).toBe(403);
+  });
+});
+
+describe('thu hồi token', () => {
+  test('thu hồi token của mình: biến khỏi danh sách', async () => {
+    const { api, createToken } = await setupMcpServer({ now: NOW });
+    const keep = await createToken(MEMBER, { name: 'Giữ' });
+    const gone = await createToken(MEMBER, { name: 'Bỏ' });
+    const res = await api('DELETE', `/api/personal-tokens/${gone.token.id}`, MEMBER);
+    expect(res.status).toBe(200);
+    expect(await (await api('GET', '/api/personal-tokens', MEMBER)).json()).toEqual([keep.token]);
+  });
+
+  test('id token của người khác hoặc không có thật bị từ chối và không đổi gì', async () => {
+    const { api, createToken } = await setupMcpServer({ now: NOW });
+    const theirs = await createToken(OTHER_MEMBER);
+    for (const id of [theirs.token.id, '999999', '9999999999', 'abc']) {
+      expect((await api('DELETE', `/api/personal-tokens/${id}`, MEMBER)).status, id).toBe(404);
+    }
+    expect(await (await api('GET', '/api/personal-tokens', OTHER_MEMBER)).json()).toEqual([theirs.token]);
+  });
+});

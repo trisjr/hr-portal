@@ -66,8 +66,10 @@ function signallingLogworkEntries(repo: LogworkEntryRepo, hub: EventPublisher): 
     listDay: (personnelId, workDate) => repo.listDay(personnelId, workDate),
     listRange: (personnelId, from, to) => repo.listRange(personnelId, from, to),
     listInRange: (from, to) => repo.listInRange(from, to),
-    add: async (entry) => {
-      const added = await repo.add(entry);
+    findByRequestId: (personnelId, requestId) => repo.findByRequestId(personnelId, requestId),
+    originOf: (key) => repo.originOf(key),
+    add: async (entry, origin) => {
+      const added = await repo.add(entry, origin);
       hub.publish(todayTopic(added.personnelId));
       return added;
     },

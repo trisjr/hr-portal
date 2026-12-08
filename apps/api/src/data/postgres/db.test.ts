@@ -19,6 +19,7 @@ const TABLES = [
   'logwork_categories',
   'logwork_entries',
   'notifications',
+  'personal_access_tokens',
   'requests',
   'schema_version',
   'timesheet_hashes',

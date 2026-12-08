@@ -24,6 +24,8 @@ export interface Config {
   clickUp: { archiveToken: string | null };
   /** Flow Power Automate ghi Bảng giờ vào SharePoint List (ADR 0008). `null`: chưa đặt URL, sync chỉ ghi log. */
   timesheet: { flowUrl: string; flowSecret: string } | null;
+  /** Endpoint `/mcp` và API token cá nhân (ADR 0010). Mặc định tắt. */
+  mcp: { enabled: boolean };
 }
 
 export class ConfigError extends Error {
@@ -129,6 +131,7 @@ const schema = z
     CLICKUP_ARCHIVE_TOKEN: required.optional(),
     TIMESHEET_FLOW_URL: required.optional(),
     TIMESHEET_FLOW_SECRET: required.optional(),
+    MCP_ENABLED: z.enum(['true', 'false'], 'phải là true hoặc false').optional(),
     DEV_CLOCK_START: parsed(
       parseIsoInstant,
       'phải là thời điểm ISO có múi giờ và có thật, ví dụ 2026-12-07T07:55:00+07:00',
@@ -245,5 +248,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       v.TIMESHEET_FLOW_URL === undefined || v.TIMESHEET_FLOW_SECRET === undefined
         ? null
         : { flowUrl: v.TIMESHEET_FLOW_URL, flowSecret: v.TIMESHEET_FLOW_SECRET },
+    mcp: { enabled: v.MCP_ENABLED === 'true' },
   };
 }

@@ -9,6 +9,7 @@ import type {
   EmployeeErrorDto,
   LogworkMonthDto,
   MeDto,
+  PersonalAccessTokenDto,
   ReportDto,
   TodayDto,
   UnitErrorDto,
@@ -32,6 +33,7 @@ import { approvalDetailView } from './approvals.js';
 import { ATTENDANCE_DETAIL_FORBIDDEN, attendanceDetailDto, attendancePeople, attendanceScope } from './attendance-detail.js';
 import { openEvents } from './events.js';
 import { canReadLogwork, logworkMonth, logworkPeople, parseMonth } from './logwork.js';
+import { createPersonalAccessToken, listPersonalAccessTokens, PERSONAL_ACCESS_TOKENS_FORBIDDEN } from './personal-access-tokens.js';
 import { CLICKUP_OWN_ONLY, clickUpWeek, currentIsoWeek, setClickUpSync, syncOwnWeek, type ClickUpSiteDeps } from './clickup-sync.js';
 import { addCategory, categoryList, reorderCategories, updateCategory, type CategoryWrite } from './logwork-categories.js';
 import {
@@ -54,6 +56,7 @@ import {
 import { toActionDto, toDto } from './serialize.js';
 import { clientIp } from '../site/client-ip.js';
 import { recordIdOf } from '../shared/model/attendance.js';
+import { canUsePersonalAccessTokens } from '../shared/model/personal-access-token.js';
 import { nextChangeAt, punchOpensAt, todayPage } from './today.js';
 import { addHolidays, BAD_YEAR, deleteHolidays, holidayList, parseYear, renameHolidays, type HolidayWrite } from './holidays.js';
 import { addUnit, removeUnit, renameUnit, setUnitActive, unitList, type UnitWrite } from './units.js';
@@ -120,6 +123,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       upn,
       isOwner,
       clickUpArchiveEnabled: deps.clickUp !== null,
+      logworkMcpEnabled: (deps.personalAccessTokens ?? null) !== null,
       employee: employee && {
         personnelId: employee.personnelId,
         fullName: employee.fullName,
@@ -316,6 +320,37 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     if (week === null) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
     const result = await syncOwnWeek(clickUpDeps, c.get('viewer').employee!, week);
     return result.kind === 'ok' ? c.json(result.value) : c.json({ error: result.error } satisfies ApiError, 400);
+  });
+
+  // Token cá nhân của chính người xem (ADR 0010). `MCP_ENABLED` tắt thì như không có route.
+  // `/api/personal-tokens/*` của Hono khớp cả `/api/personal-tokens`.
+  app.use('/api/personal-tokens/*', async (c, next) => {
+    if (!deps.personalAccessTokens) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
+    if (!canUsePersonalAccessTokens(c.get('viewer').employee)) {
+      return c.json({ error: PERSONAL_ACCESS_TOKENS_FORBIDDEN } satisfies ApiError, 403);
+    }
+    await next();
+  });
+
+  app.get('/api/personal-tokens', async (c) => {
+    const store = deps.personalAccessTokens!;
+    const list: PersonalAccessTokenDto[] = await listPersonalAccessTokens({ store, clock: deps.clock }, c.get('viewer').employee!);
+    return c.json(list);
+  });
+
+  app.post('/api/personal-tokens', async (c) => {
+    const body = await readJsonObject(c.req);
+    if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
+    const store = deps.personalAccessTokens!;
+    const result = await createPersonalAccessToken({ store, clock: deps.clock }, c.get('viewer').employee!, body);
+    return result.kind === 'ok' ? c.json(result.value) : c.json({ error: result.error } satisfies ApiError, 400);
+  });
+
+  // Chỉ thu hồi token của chính mình: id của người khác trả 404 như id không có thật.
+  app.delete('/api/personal-tokens/:id', async (c) => {
+    const id = c.req.param('id');
+    const revoked = await deps.personalAccessTokens!.revoke(c.get('viewer').employee!.personnelId, id, deps.clock.now());
+    return revoked ? c.json({ id }) : c.json({ error: NOT_FOUND } satisfies ApiError, 404);
   });
 
   // Trang Nhân viên: owner (kể cả khi không có hồ sơ) và Admin.

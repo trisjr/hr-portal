@@ -3,9 +3,10 @@ import { monthClosesAt, monthOf } from '../../jobs/schedule.js';
 import { KeyedQueue } from '../../shared/keyed-queue.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import { logworkApplies, type Employee } from '../../shared/model/employee.js';
-import { activeCategoryNames, isLogworkLink } from '../../shared/model/logwork.js';
+import { activeCategoryNames, isLogworkLink, SITE_ORIGIN } from '../../shared/model/logwork.js';
 import { isOpenRequest, requestIdOf, type RequestStatus } from '../../shared/model/request.js';
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
+import type { LogworkEntry, LogworkEntryOrigin } from '../../shared/model/logwork.js';
 import type { LogworkLine } from '../../shared/ports/logwork.js';
 import { formatTime } from '../../shared/format.js';
 import { localDateOf, type LocalDate } from '../../shared/time.js';
@@ -30,7 +31,25 @@ export function formatLogworkLines(workDate: LocalDate, lines: LogworkLine[]): s
     .join('\n');
 }
 
-type LogworkWrite = Extract<ActionData, { verb: 'addLogwork' | 'editLogwork' | 'deleteLogwork' }>;
+type LogworkWriteAction = Extract<ActionData, { verb: 'addLogwork' | 'editLogwork' | 'deleteLogwork' }>;
+type WithoutPersonnel<T> = T extends unknown ? Omit<T, 'personnelId'> : never;
+
+/**
+ * Một lượt thêm, sửa, xóa dòng logwork của chính người ghi: không mang PersonnelID, người ghi luôn là `actor` của
+ * `writeLogwork`. `content` chưa cắt khoảng trắng; `links` đã tách sẵn, mỗi phần tử một link.
+ */
+export type LogworkWrite = WithoutPersonnel<LogworkWriteAction>;
+
+/** Kết quả `writeLogwork`: lời báo khi bị từ chối, hoặc dòng vừa thêm, sửa (không có khi xóa) và các dòng của ngày đó. */
+export type LogworkWriteResult =
+  | { ok: false; message: string }
+  | { ok: true; line?: LogworkEntry; lines: LogworkEntry[] };
+
+/** Nội dung dòng logwork sau khi cắt khoảng trắng phải dài 1–500 ký tự. Lời báo giống thẻ không hợp lệ, như site vẫn báo. */
+const LINE_CONTENT_MAX = 500;
+const INVALID_CONTENT = 'This card is invalid or no longer usable.';
+
+const REQUEST_ID_REUSED = 'This requestId was already used for a different line. Send a new requestId to add a new line.';
 
 /** Vì sao một ngày không phải ngày nhập logwork của người đó (`logworkDayBlock`). */
 export type LogworkDayBlock = 'future' | 'notWorkingDay';
@@ -69,22 +88,41 @@ export function logworkDayBlock(
  */
 export const logworkTurns = new KeyedQueue();
 
-/** Ghi một dòng; `false` khi sửa, xóa dòng mà người đó không có vào ngày đó. */
-async function writeEntry(deps: BotDeps, actor: Employee, a: LogworkWrite, now: Date): Promise<boolean> {
+/**
+ * Lượt thêm dòng qua MCP có `requestId`, lần lượt theo người và `requestId`: hai lượt gọi lại chạy đồng thời thì lượt sau
+ * thấy dòng lượt trước vừa thêm, không đụng unique index `(personnel_id, request_id)`.
+ */
+const requestTurns = new KeyedQueue();
+
+/**
+ * Ghi một dòng của `actor`, nội dung đã cắt khoảng trắng, dòng thêm mới mang nơi thêm `origin`. Trả id dòng đã ghi kèm
+ * dòng vừa thêm, sửa (`null` khi đã xóa); `null` khi sửa, xóa dòng mà người đó không có vào ngày đó.
+ */
+async function writeEntry(
+  deps: BotDeps,
+  actor: Employee,
+  a: LogworkWrite,
+  now: Date,
+  origin: LogworkEntryOrigin,
+): Promise<{ lineId: string; line: LogworkEntry | null } | null> {
   const key = { personnelId: actor.personnelId, workDate: a.workDate };
   switch (a.verb) {
-    case 'addLogwork':
-      await deps.logworkEntries.add({ ...key, addedAt: now, category: a.category, content: a.content, links: a.links });
-      return true;
-    case 'editLogwork':
-      return (
-        (await deps.logworkEntries.update(
-          { ...key, lineId: a.lineId },
-          { category: a.category, content: a.content, links: a.links },
-        )) !== null
+    case 'addLogwork': {
+      const line = await deps.logworkEntries.add(
+        { ...key, addedAt: now, category: a.category, content: a.content.trim(), links: a.links },
+        origin,
       );
+      return { lineId: line.lineId, line };
+    }
+    case 'editLogwork': {
+      const line = await deps.logworkEntries.update(
+        { ...key, lineId: a.lineId },
+        { category: a.category, content: a.content.trim(), links: a.links },
+      );
+      return line === null ? null : { lineId: line.lineId, line };
+    }
     case 'deleteLogwork':
-      return deps.logworkEntries.remove({ ...key, lineId: a.lineId });
+      return (await deps.logworkEntries.remove({ ...key, lineId: a.lineId })) ? { lineId: a.lineId, line: null } : null;
   }
 }
 
@@ -151,24 +189,84 @@ async function syncMissingLogwork(deps: BotDeps, person: Employee, workDate: Loc
 }
 
 /**
- * Thêm, sửa, xóa dòng logwork của một ngày nhập logwork (`logworkDayBlock`) trong tháng chưa chốt, từ màn Check-out chiều
- * hay trang Logwork (ADR 0003, #59), rồi tính lại `LogworkStatus` và `ClickUpTasks` của ngày đó qua `writeDay`. Trả màn
- * Check-out chiều của ngày đó.
+ * Lượt thêm dòng qua MCP gọi lại với `requestId` đã có dòng (#164): cùng ngày, hạng mục, nội dung (đã cắt khoảng trắng)
+ * và link thì trả dòng cũ cùng các dòng của ngày đó, không ghi gì; khác thì từ chối. `null` khi `requestId` chưa có dòng.
  */
-export async function handleLogworkWrite(deps: BotDeps, actor: Employee, a: LogworkWrite): Promise<ActionResult> {
+async function replayAdd(
+  deps: BotDeps,
+  actor: Employee,
+  a: Extract<LogworkWrite, { verb: 'addLogwork' }>,
+  requestId: string,
+): Promise<LogworkWriteResult | null> {
+  const existing = await deps.logworkEntries.findByRequestId(actor.personnelId, requestId);
+  if (existing === null) return null;
+  const same =
+    existing.workDate === a.workDate &&
+    existing.category === a.category &&
+    existing.content === a.content.trim() &&
+    existing.links.length === a.links.length &&
+    existing.links.every((l, i) => l === a.links[i]);
+  if (!same) return { ok: false, message: REQUEST_ID_REUSED };
+  return { ok: true, line: existing, lines: await deps.logworkEntries.listDay(actor.personnelId, existing.workDate) };
+}
+
+/**
+ * Lõi ghi logwork (#161): thêm, sửa, xóa dòng logwork của chính `actor` vào một ngày nhập logwork (`logworkDayBlock`)
+ * trong tháng chưa chốt (ADR 0003, #59), rồi cập nhật ngày thiếu logwork và tính lại `LogworkStatus`, `ClickUpTasks` của
+ * ngày đó qua `writeDay`, trong hàng đợi theo RecordID. Trang site và công cụ MCP cùng gọi để cùng chịu mọi luật ghi; chỉ
+ * sửa, xóa được dòng của chính `actor`. Trả dòng vừa ghi và các dòng của ngày sau lượt ghi.
+ *
+ * `origin`: lượt ghi do agent AI của chính người đó gửi qua MCP (ADR 0010) mang id token cá nhân đã dùng và, khi thêm
+ * dòng, `requestId` để gọi lại sau khi rớt kết nối không thêm dòng thứ hai.
+ */
+export async function writeLogwork(
+  deps: BotDeps,
+  actor: Employee,
+  a: LogworkWrite,
+  origin: LogworkEntryOrigin = SITE_ORIGIN,
+): Promise<LogworkWriteResult> {
+  const { requestId } = origin;
+  if (a.verb === 'addLogwork' && requestId !== null) {
+    return requestTurns.run(`${actor.personnelId}:${requestId}`, () => writeOnce(deps, actor, a, origin));
+  }
+  return writeOnce(deps, actor, a, origin);
+}
+
+/** Thân của `writeLogwork`, chạy sau khi đã xếp lượt theo `requestId` khi cần. */
+async function writeOnce(deps: BotDeps, actor: Employee, a: LogworkWrite, origin: LogworkEntryOrigin): Promise<LogworkWriteResult> {
+  const reject = (message: string): LogworkWriteResult => ({ ok: false, message });
   const now = deps.clock.now();
-  if (!logworkApplies(actor)) return notice('You do not need to log work.');
+  // Gọi lại sau khi rớt kết nối trả đúng kết quả cũ, kể cả khi tháng đã chốt từ đó.
+  if (a.verb === 'addLogwork' && origin.requestId !== null) {
+    const replay = await replayAdd(deps, actor, a, origin.requestId);
+    if (replay !== null) return replay;
+  }
+  if (a.verb !== 'deleteLogwork') {
+    const length = a.content.trim().length;
+    if (length < 1 || length > LINE_CONTENT_MAX) return reject(INVALID_CONTENT);
+  }
+  if (!logworkApplies(actor)) return reject('You do not need to log work.');
   const holidays = (await deps.holidays.listInRange(a.workDate, a.workDate)).map((h) => h.date);
   const blocked = logworkDayBlock(actor, a.workDate, { today: localDateOf(now), holidays, config: deps.config, rules: deps.rules });
-  if (blocked !== null) return notice(DAY_BLOCKED[blocked]);
-  if (now >= monthClosesAt(monthOf(a.workDate))) return notice('This month is closed. Logwork can no longer be changed.');
+  if (blocked !== null) return reject(DAY_BLOCKED[blocked]);
+  if (now >= monthClosesAt(monthOf(a.workDate))) return reject('This month is closed. Logwork can no longer be changed.');
   if (a.verb !== 'deleteLogwork' && !a.links.every(isLogworkLink)) {
-    return notice('Links must start with http:// or https://.');
+    return reject('Links must start with http:// or https://.');
   }
-  if (!(await categoryAllowed(deps, actor, a))) return notice('Choose a category from the list.');
-  if (!(await writeEntry(deps, actor, a, now))) return notice('This logwork line no longer exists.');
+  if (!(await categoryAllowed(deps, actor, a))) return reject('Choose a category from the list.');
+  const written = await writeEntry(deps, actor, a, now, origin);
+  if (written === null) return reject('This logwork line no longer exists.');
+  if (origin.source === 'mcp') {
+    // Lần vết lượt ghi của agent (ADR 0010): không bao giờ ghi token hay hash của token.
+    deps.logger.info('Ghi logwork qua MCP', {
+      personnelId: actor.personnelId,
+      lineId: written.lineId,
+      verb: a.verb,
+      tokenId: origin.tokenId,
+    });
+  }
 
-  await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
+  const lines = await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
     const daily = await deps.logwork.getDailyLogwork(actor, a.workDate);
     await syncMissingLogwork(deps, actor, a.workDate, daily.lines.length > 0, now);
     await writeDay(deps, {
@@ -186,7 +284,16 @@ export async function handleLogworkWrite(deps: BotDeps, actor: Employee, a: Logw
         changes: [],
       }),
     });
+    return deps.logworkEntries.listDay(actor.personnelId, a.workDate);
   });
+  return written.line === null ? { ok: true, lines } : { ok: true, line: written.line, lines };
+}
+
+/** Lượt thêm, sửa, xóa dòng logwork từ màn Check-out chiều hay trang Logwork: ghi qua `writeLogwork`, trả màn Check-out chiều của ngày đó. */
+export async function handleLogworkWrite(deps: BotDeps, actor: Employee, a: LogworkWriteAction): Promise<ActionResult> {
+  const now = deps.clock.now();
+  const result = await writeLogwork(deps, actor, a);
+  if (!result.ok) return notice(result.message);
   const intent = { kind: 'CHECK_OUT', workDate: a.workDate, shift: 'Chiều' } as const;
   return viewResult(await viewOfIntent(deps, actor.personnelId, intent, now));
 }

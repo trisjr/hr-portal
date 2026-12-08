@@ -29,6 +29,7 @@ const config: Config = {
   devClockStart: null,
   clickUp: { archiveToken: null },
   timesheet: null,
+  mcp: { enabled: false },
 };
 
 type Person = Pick<Employee, 'personnelId' | 'fullName' | 'role'>;
