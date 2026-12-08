@@ -39,7 +39,7 @@ Một thời điểm In hoặc Out của một ca. Mỗi ngày có 4 mốc: In s
 _Avoid_: lượt bấm, timestamp, check
 
 **Khung bấm** (`PunchWindow`):
-Khoảng giờ nhân viên tự bấm được một mốc. Khung In mở trước giờ bắt đầu ca 15 phút và đóng lúc hết ca; bấm In trong 15 phút đó vẫn chỉ là đúng giờ, không được cộng phút nào. Khung Out mở từ giờ hết ca. Ngoài khung bấm, mốc chỉ ghi được bằng chấm hộ.
+Khoảng giờ nhân viên tự bấm được một mốc. Khung In mở trước giờ bắt đầu ca 15 phút và đóng lúc hết ca; bấm In trong 15 phút đó vẫn chỉ là đúng giờ, không được cộng phút nào. Khung Out mở từ giờ hết ca; trước giờ đó, ca đã có In thì nhân viên vẫn tự bấm Out được (về sớm) nhưng bắt buộc kèm ghi chú mốc. Ngoài khung bấm, mốc chỉ ghi được bằng chấm hộ.
 _Avoid_: check-in sớm, vào sớm (dễ lẫn với về sớm)
 
 **Ca đang mở** (`OpenShift`):
@@ -55,8 +55,12 @@ Cách một mốc được ghi: tự bấm hoặc chấm hộ. Một bản ghi c
 _Avoid_: audit, `PunchSource`
 
 **Chấm hộ** (`ProxyPunch`):
-Mốc do Admin ghi thay cho nhân viên, bắt buộc có lý do. Là cách duy nhất để bổ sung mốc bị thiếu hoặc cho về trước giờ.
+Mốc do Admin ghi thay cho nhân viên, bắt buộc có lý do. Là cách duy nhất để bổ sung mốc bị thiếu sau khi khung bấm đã đóng.
 _Avoid_: ADMIN_PROXY (đó là giá trị lưu, không phải tên khái niệm)
+
+**Ghi chú mốc** (`PunchNote`):
+Lời nhân viên tự ghi kèm một mốc mình tự bấm (In muộn hoặc Out sớm), chỉ để Admin đọc. Không ai duyệt, không đổi cách tính công. Mỗi mốc có tối đa một ghi chú; bấm Out trước giờ hết ca thì bắt buộc có. Chấm hộ đè giờ mốc thì ghi chú giữ nguyên; mốc bị xóa thì ghi chú mất theo.
+_Avoid_: giải trình, đơn, lý do (khi không rõ là lý do của chấm hộ hay của đơn ân hạn)
 
 **Thiết bị bấm** (`PunchDevice`):
 IP và thiết bị (hệ điều hành, trình duyệt) mà nhân viên dùng để tự bấm một mốc. Chỉ để cấp trên tra cứu khi có tranh chấp, không ảnh hưởng cách tính công. Mốc chấm hộ không có thiết bị bấm; chấm hộ đè lên mốc tự bấm thì thiết bị bấm của mốc đó mất theo. Chỉ giữ 3 tháng.
