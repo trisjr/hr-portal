@@ -682,7 +682,7 @@ describe('Connect an AI agent', () => {
       );
       expect(dialog.getByText(/Run this command in a terminal/)).toBeInTheDocument();
       expect(
-        JSON.parse(dialog.getByRole<HTMLTextAreaElement>('textbox', { name: '~/.copilot/mcp-config.json entry' }).value),
+        JSON.parse(dialog.getByRole<HTMLTextAreaElement>('textbox', { name: 'VS Code / Copilot entry (~/.copilot/mcp-config.json)' }).value),
       ).toEqual({
         mcpServers: {
           'hr-portal-logwork': { type: 'http', url: siteMcp, headers: { Authorization: `Bearer ${SECRET}` }, tools: ['*'] },

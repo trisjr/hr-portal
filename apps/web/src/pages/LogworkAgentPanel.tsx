@@ -180,7 +180,7 @@ function CreateTokenDialog({ onClose, onCreated }: { onClose: () => void; onCrea
                 multiline
               />
               <CopyField
-                label="~/.copilot/mcp-config.json entry"
+                label="VS Code / Copilot entry (~/.copilot/mcp-config.json)"
                 value={copilotConfig(created.secret)}
                 hint="Add this to your user-level file ~/.copilot/mcp-config.json (create it if missing). VS Code and Copilot CLI both read it. Never put it in a workspace or shared file."
                 multiline
@@ -227,8 +227,9 @@ export function AgentPanel() {
   const { state, retry, refresh } = useApi<PersonalAccessTokenDto[]>('/api/personal-tokens');
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<string | null>(null);
-  // Token đang chờ xác nhận thu hồi.
+  // Token đang chờ xác nhận thu hồi; giữ lại sau khi đóng để tiêu đề không nháy trống trong lúc hộp thoại mờ dần.
   const [confirming, setConfirming] = useState<PersonalAccessTokenDto | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const headingId = useId();
 
@@ -290,7 +291,10 @@ export function AgentPanel() {
       {state.status === 'ready' && state.data.length > 0 && (
         <ul aria-label="Your tokens" className="divide-y border-t">
           {state.data.map((t) => (
-            <TokenRow key={t.id} token={t} busy={revoking !== null} onRevoke={() => setConfirming(t)} />
+            <TokenRow key={t.id} token={t} busy={revoking !== null} onRevoke={() => {
+                setConfirming(t);
+                setConfirmOpen(true);
+              }} />
           ))}
         </ul>
       )}
@@ -301,7 +305,7 @@ export function AgentPanel() {
           </ErrorState>
         </div>
       )}
-      <AlertDialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{`Revoke ${confirming?.name ?? ''}?`}</AlertDialogTitle>
@@ -312,7 +316,7 @@ export function AgentPanel() {
             <AlertDialogAction
               onClick={() => {
                 if (confirming !== null) revoke(confirming);
-                setConfirming(null);
+                setConfirmOpen(false);
               }}
             >
               Revoke

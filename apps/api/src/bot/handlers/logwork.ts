@@ -47,7 +47,7 @@ export type LogworkWriteResult =
 
 /** Nội dung dòng logwork sau khi cắt khoảng trắng phải dài 1–500 ký tự. Lời báo nêu rõ khoảng cho phép. */
 const LINE_CONTENT_MAX = 500;
-const INVALID_CONTENT = 'Content must be 1 to 500 characters.';
+const INVALID_CONTENT = `Content must be 1 to ${LINE_CONTENT_MAX} characters.`;
 
 const REQUEST_ID_REUSED = 'This requestId was already used for a different line. Send a new requestId to add a new line.';
 
