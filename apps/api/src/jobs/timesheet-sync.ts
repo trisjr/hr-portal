@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import { isEligible, type Employee } from '../shared/model/employee.js';
 import { TIMESHEET_BATCH_TIMEOUT_MS, type TimesheetRow } from '../shared/ports/timesheet.js';
-import { addDays, dayOfWeek, localTimeOf, type LocalDate } from '../shared/time.js';
+import { addDays, localTimeOf, type LocalDate } from '../shared/time.js';
 import { firstDayOf, previousMonthOf } from './schedule.js';
 import { clip, sendAdminAlert, type SendRun } from './send.js';
 import type { JobContext } from './types.js';
@@ -11,22 +11,9 @@ import type { JobContext } from './types.js';
 /** Số dòng tối đa mỗi lần gọi flow. */
 export const TIMESHEET_BATCH_SIZE = 100;
 
-const HOUR_MS = 3_600_000;
-
 const timeOf = (t: Date | null) => (t === null ? null : localTimeOf(t));
 
-/** Giờ của một ca theo mốc thật, không cắt theo khung ca; thiếu In hoặc Out thì 0. */
-const shiftMs = (inAt: Date | null, outAt: Date | null) =>
-  inAt === null || outAt === null ? 0 : outAt.getTime() - inAt.getTime();
-
-/** Giờ làm: tổng hai ca, giờ thập phân làm tròn 2 chữ số. */
-function workedHoursOf(r: AttendanceRecord | undefined): number {
-  if (r === undefined) return 0;
-  const ms = shiftMs(r.inMorning, r.outMorning) + shiftMs(r.inAfternoon, r.outAfternoon);
-  return Math.round(ms / (HOUR_MS / 100)) / 100;
-}
-
-function rowOf(e: Employee, date: LocalDate, r: AttendanceRecord | undefined): TimesheetRow {
+function rowOf(ctx: JobContext, e: Employee, date: LocalDate, r: AttendanceRecord | undefined): TimesheetRow {
   return {
     key: recordIdOf(date, e.personnelId),
     date,
@@ -36,7 +23,7 @@ function rowOf(e: Employee, date: LocalDate, r: AttendanceRecord | undefined): T
     morningOut: timeOf(r?.outMorning ?? null),
     afternoonIn: timeOf(r?.inAfternoon ?? null),
     afternoonOut: timeOf(r?.outAfternoon ?? null),
-    workedHours: workedHoursOf(r),
+    workedHours: ctx.rules.workedHours(r ?? null),
   };
 }
 
@@ -52,9 +39,9 @@ async function timesheetRows(ctx: JobContext, workDate: LocalDate): Promise<Time
   const sorted = [...people].sort((a, b) => a.personnelId.localeCompare(b.personnelId));
   const rows: TimesheetRow[] = [];
   for (let date = from; date <= workDate; date = addDays(date, 1)) {
-    if (dayOfWeek(date) >= 6) continue;
+    if (ctx.rules.isWeekend(date)) continue;
     for (const e of sorted) {
-      if (isEligible(e, date)) rows.push(rowOf(e, date, byId.get(recordIdOf(date, e.personnelId))));
+      if (isEligible(e, date)) rows.push(rowOf(ctx, e, date, byId.get(recordIdOf(date, e.personnelId))));
     }
   }
   return rows;

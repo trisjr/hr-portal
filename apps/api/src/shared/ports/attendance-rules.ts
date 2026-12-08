@@ -78,6 +78,9 @@ export interface DayDetail {
   dayViolations: Violation[];
 }
 
+/** Bốn mốc của một ngày, đủ để tính Giờ làm. */
+export type WorkedPunches = Pick<AttendanceRecord, 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon'>;
+
 export interface LogworkStatusInput {
   employee: Employee;
   daily: DailyLogwork;
@@ -99,4 +102,8 @@ export interface AttendanceRules {
   monthlyDeduction(totalShortfallMinutes: number): number;
   isGraceEligible(input: GraceCheckInput): boolean;
   isWorkingDay(date: LocalDate, holidays: LocalDate[]): boolean;
+  /** Thứ 7 hoặc CN. */
+  isWeekend(date: LocalDate): boolean;
+  /** Giờ làm: tổng giờ hai ca theo mốc thật, ca thiếu In hoặc Out tính 0; giờ thập phân làm tròn 2 chữ số. */
+  workedHours(record: WorkedPunches | null): number;
 }

@@ -69,4 +69,12 @@ export class StubRules implements AttendanceRules {
     this.record('isWorkingDay', { date, holidays });
     return this.workingDay(date, holidays);
   }
+
+  isWeekend(): boolean {
+    throw new Error('not used by bot');
+  }
+
+  workedHours(): number {
+    throw new Error('not used by bot');
+  }
 }

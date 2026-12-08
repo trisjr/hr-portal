@@ -115,5 +115,7 @@ export function scriptedRules(
     isGraceEligible: () => true,
     isWorkingDay: (date: LocalDate, holidays: LocalDate[]) =>
       dayOfWeek(date) <= 5 && !holidays.includes(date),
+    isWeekend: (date: LocalDate) => dayOfWeek(date) >= 6,
+    workedHours: () => 0,
   };
 }
