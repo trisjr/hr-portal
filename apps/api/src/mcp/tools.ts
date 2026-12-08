@@ -222,7 +222,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       return json({
         result: 'draft',
         draft: { ...logworkDraftDto(draft), workDate: draft.workDate },
-        message: `Saved as a draft, not as Logwork: ${actor.fullName} is not on shift now. Tell them to review and confirm it on the Logwork page: ${page}`,
+        message: `Saved as a draft, not as Logwork, because ${actor.fullName} was not on shift when it was added. Tell them to review and confirm it on the Logwork page: ${page}`,
       });
     },
   );
