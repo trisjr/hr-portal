@@ -62,29 +62,29 @@ describe('isShiftClosed', () => {
   });
 });
 
-describe('isOnShift', () => {
-  it('ADR 0011 có mốc In, chưa Out, khung Out còn mở là đang trong ca; mốc In chấm hộ tính như tự bấm', () => {
+describe('isOnShift (ADR 0011)', () => {
+  it('R42 có mốc In, chưa Out, khung Out còn mở là đang trong ca; mốc In chấm hộ tính như tự bấm', () => {
     expect(isOnShift(record({ in1: '08:00' }), at(D, '09:00'), SHIFTS)).toBe(true);
     const proxied = record({ in1: '08:00' }, { sourceAudit: ['ADMIN_PROXY'], punchOrigins: { inMorning: { trigger: 'proxy', device: null } } });
     expect(isOnShift(proxied, at(D, '09:00'), SHIFTS)).toBe(true);
     expect(isOnShift(record({ in1: '08:00', out1: '12:00', in2: '13:30' }), at(D, '15:00'), SHIFTS)).toBe(true);
   });
 
-  it('ADR 0011 chưa có bản ghi, chưa có mốc In hay đã Out thì không trong ca', () => {
+  it('R42 chưa có bản ghi, chưa có mốc In hay đã Out thì không trong ca', () => {
     expect(isOnShift(null, at(D, '09:00'), SHIFTS)).toBe(false);
     expect(isOnShift(record(), at(D, '09:00'), SHIFTS)).toBe(false);
     expect(isOnShift(record({ in1: '08:00', out1: '12:00' }), at(D, '12:30'), SHIFTS)).toBe(false);
     expect(isOnShift(fullDay(), at(D, '18:00'), SHIFTS)).toBe(false);
   });
 
-  it('ADR 0011 quên Out: hết trong ca khi khung Out của ca đóng (Out sáng lúc đầu ca chiều, Out chiều lúc 23:59)', () => {
+  it('R42 quên Out: hết trong ca khi khung Out của ca đóng (Out sáng lúc đầu ca chiều, Out chiều lúc 23:59)', () => {
     expect(isOnShift(record({ in1: '08:00' }), at(D, '13:29:59'), SHIFTS)).toBe(true);
     expect(isOnShift(record({ in1: '08:00' }), at(D, '13:30'), SHIFTS)).toBe(false);
     expect(isOnShift(record({ in2: '13:30' }), at(D, '23:58:59'), SHIFTS)).toBe(true);
     expect(isOnShift(record({ in2: '13:30' }), at(D, '23:59'), SHIFTS)).toBe(false);
   });
 
-  it('ADR 0011 khung Out sáng đóng theo giờ đầu ca chiều của ShiftConfig', () => {
+  it('R42 khung Out sáng đóng theo giờ đầu ca chiều của ShiftConfig', () => {
     const shifts = { ...SHIFTS, afternoon: { start: t('14:00'), end: t('18:00') } };
     expect(isOnShift(record({ in1: '08:00' }), at(D, '13:45'), shifts)).toBe(true);
     expect(isOnShift(record({ in1: '08:00' }), at(D, '13:45'), SHIFTS)).toBe(false);
