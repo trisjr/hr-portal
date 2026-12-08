@@ -3,7 +3,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import type { PersonalAccessTokenCreatedDto } from '@hr-portal/contract';
 import { onTestFinished } from 'vitest';
 import { makeTestDeps } from '../bot/testing/fixtures.js';
-import { PgPersonalAccessTokenStore } from '../data/postgres/personal-token-store.js';
+import { PgPersonalAccessTokenStore } from '../data/postgres/personal-access-token-store.js';
 import { openTestDatabase } from '../data/testing/pglite.js';
 import { createRepoCache } from '../jobs/cache.js';
 import { createEventHub } from '../realtime/hub.js';
@@ -50,7 +50,7 @@ export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?:
     clickUp: null,
     clickUpArchives: repos.clickUpArchives,
     events,
-    personalTokens: o.enabled === false ? null : tokens,
+    personalAccessTokens: o.enabled === false ? null : tokens,
   };
   const mcp = createMcpApp(siteDeps);
   onTestFinished(() => mcp.close());

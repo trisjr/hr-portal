@@ -1,5 +1,5 @@
 import type { PersonalAccessToken } from '../../shared/model/personal-access-token.js';
-import type { PersonalAccessTokenStore } from '../../shared/ports/personal-tokens.js';
+import type { PersonalAccessTokenStore } from '../../shared/ports/personal-access-tokens.js';
 import { integerIdOf as idOf } from './codec.js';
 import type { Database } from './db.js';
 

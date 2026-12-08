@@ -55,7 +55,7 @@ const service = await buildService(config, {
   repos: pg.repos,
   outbox: pg.outbox,
   loginStore: pg.loginStore,
-  personalTokens: pg.personalTokens,
+  personalAccessTokens: pg.personalAccessTokens,
   exportReader: pg.exportReader,
   hrWriter: pg.writer,
   flows,

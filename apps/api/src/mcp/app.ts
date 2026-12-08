@@ -1,7 +1,7 @@
 import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server';
 import { Hono } from 'hono';
-import { canUsePersonalTokens, hashPersonalToken } from '../api/personal-tokens.js';
-import type { PersonalAccessTokenStore } from '../shared/ports/personal-tokens.js';
+import { canUsePersonalAccessTokens, hashPersonalAccessToken } from '../api/personal-access-tokens.js';
+import type { PersonalAccessTokenStore } from '../shared/ports/personal-access-tokens.js';
 import type { SiteDeps } from '../site/deps.js';
 import { createToolRateLimiter } from './rate-limit.js';
 import { registerLogworkTools, type McpCaller } from './tools.js';
@@ -23,11 +23,11 @@ async function authenticate(deps: SiteDeps, store: PersonalAccessTokenStore, hea
   const secret = /^Bearer\s+(\S+)$/i.exec(header ?? '')?.[1];
   if (secret === undefined) return null;
   const now = deps.clock.now();
-  const token = await store.findUsable(hashPersonalToken(secret), now);
+  const token = await store.findUsable(hashPersonalAccessToken(secret), now);
   if (token === null) return null;
   // Repo gốc, không qua cache: `import:hr` cho nghỉ hay thôi phải logwork thì request kế tiếp bị chặn ngay.
   const actor = (await deps.employeeRepo.list()).find((e) => e.personnelId === token.personnelId) ?? null;
-  if (!canUsePersonalTokens(actor)) return null;
+  if (!canUsePersonalAccessTokens(actor)) return null;
   await store.touch(token.id, now);
   return { tokenId: token.id, actor };
 }
@@ -49,7 +49,7 @@ export function createMcpApp(deps: SiteDeps): McpApp {
   const app = new Hono();
 
   app.all('/mcp', async (c) => {
-    const store = deps.personalTokens;
+    const store = deps.personalAccessTokens;
     if (!store) return c.json({ error: NOT_FOUND }, 404);
     const requestOrigin = c.req.header('Origin');
     if (requestOrigin !== undefined && requestOrigin !== origin) return c.json({ error: BAD_ORIGIN }, 403);
