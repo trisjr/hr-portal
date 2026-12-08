@@ -252,6 +252,13 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE attendance_records ADD COLUMN punch_origins jsonb NOT NULL DEFAULT '{}';
   `,
+  // Dấu băm dòng Bảng giờ flow đã nhận, để mỗi đêm chỉ gửi dòng đổi (ADR 0008, issue #150).
+  `
+  CREATE TABLE timesheet_hashes (
+    key text PRIMARY KEY,
+    hash text NOT NULL
+  );
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */
