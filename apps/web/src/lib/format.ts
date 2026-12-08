@@ -80,7 +80,8 @@ export function formatLogworkStamp(workDate: string, addedAt: string): string {
 const LINK_PATH_MAX = 20;
 
 /**
- * Nhãn ngắn của một link logwork (#70): pull request GitHub thành `PR #n`; link khác là host (bỏ `www.`) kèm đường dẫn,
+ * Nhãn ngắn của một link logwork (#70): link GitHub tới PR, issue, discussion, commit, workflow run hay job thành
+ * `PR #n`, `Issue #n`, `Discussion #n`, `Commit abc1234`, `Run #n`, `Job #n`; link khác là host (bỏ `www.`) kèm đường dẫn,
  * đường dẫn dài thì rút còn `host/…/đoạn-cuối`. Không đọc được thì giữ nguyên.
  */
 export function linkLabel(url: string): string {
@@ -92,11 +93,25 @@ export function linkLabel(url: string): string {
   }
   const host = u.hostname.replace(/^www\./, '');
   const path = u.pathname.replace(/\/+$/, '');
-  const pr = host === 'github.com' ? /^\/[^/]+\/[^/]+\/pull\/(\d+)(\/|$)/.exec(path) : null;
-  if (pr !== null) return `PR #${pr[1]}`;
+  if (host === 'github.com') {
+    for (const [re, label] of GITHUB_LABELS) {
+      const m = re.exec(path);
+      if (m !== null) return label(m);
+    }
+  }
   if (path.length <= LINK_PATH_MAX) return host + path;
   return `${host}/…/${path.split('/').pop()}`;
 }
+
+/** Đường dẫn GitHub trong một repo (`/owner/repo/...`) và nhãn ngắn tương ứng, khớp mẫu đầu tiên. */
+const GITHUB_LABELS: [RegExp, (m: RegExpExecArray) => string][] = [
+  [/^\/[^/]+\/[^/]+\/pull\/(\d+)(\/|$)/, (m) => `PR #${m[1]}`],
+  [/^\/[^/]+\/[^/]+\/issues\/(\d+)(\/|$)/, (m) => `Issue #${m[1]}`],
+  [/^\/[^/]+\/[^/]+\/discussions\/(\d+)(\/|$)/, (m) => `Discussion #${m[1]}`],
+  [/^\/[^/]+\/[^/]+\/commit\/([0-9a-f]{7,40})(\/|$)/i, (m) => `Commit ${m[1]!.slice(0, 7)}`],
+  [/^\/[^/]+\/[^/]+\/actions\/runs\/\d+\/job\/(\d+)(\/|$)/, (m) => `Job #${m[1]}`],
+  [/^\/[^/]+\/[^/]+\/actions\/runs\/(\d+)(\/|$)/, (m) => `Run #${m[1]}`],
+];
 
 /** Ngày hiện tại theo giờ VN, `YYYY-MM-DD`. */
 export function todayVn(): string {
