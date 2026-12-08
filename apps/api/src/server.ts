@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Hono } from 'hono';
 import { createApi } from './api/app.js';
-import { createMcpApp } from './mcp/app.js';
+import { createMcpApp, type McpApp } from './mcp/app.js';
 import type { LoginService } from './shared/ports/login.js';
 import type { SiteDeps } from './site/deps.js';
 import { createExportsApp, createLoginApp } from './site/login-app.js';
@@ -38,11 +38,12 @@ const SECURITY_HEADERS: Record<string, string> = {
 /**
  * Một origin cho mọi phần: `/api/*` (JSON), `/dang-nhap` và `/auth/*` (đăng nhập), `/exports/*` (tải file xuất công)
  * và phần còn lại là SPA đã build. Thứ tự quan trọng: các router riêng được khớp trước nên fallback SPA không nuốt chúng.
+ * `mcp`: app `/mcp` dựng sẵn, để nơi gọi đóng được khi dừng; không truyền thì tự dựng.
  */
 export function createServer(
   deps: SiteDeps,
   login: LoginService,
-  opts: { distDir: string },
+  opts: { distDir: string; mcp?: McpApp },
 ): Hono {
   const app = new Hono();
   // Đặt trước handler (không sửa `c.res` sau `next()`): @hono/node-server làm mất header thêm sau với request HEAD.
@@ -57,7 +58,7 @@ export function createServer(
   app.route('/', createApi(deps));
   app.route('/', createLoginApp(deps, login));
   app.route('/', createExportsApp(deps));
-  app.route('/', createMcpApp(deps));
+  app.route('/', (opts.mcp ?? createMcpApp(deps)).app);
   app.route('/', createWeb(deps, opts));
   return app;
 }

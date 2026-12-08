@@ -10,6 +10,7 @@ import { createEventHub } from '../realtime/hub.js';
 import { withSignals } from '../realtime/signalling-repos.js';
 import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
 import { createServer } from '../server.js';
+import { createMcpApp } from './app.js';
 import { InMemoryEmployeeWriter } from '../shared/fakes/in-memory-employee-writer.js';
 import { InMemoryExportStore } from '../shared/fakes/in-memory-export-store.js';
 import type { SiteDeps } from '../site/deps.js';
@@ -51,7 +52,9 @@ export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?:
     events,
     personalTokens: o.enabled === false ? null : tokens,
   };
-  const app = createServer(siteDeps, stubLogin, { distDir: o.distDir ?? '/khong-co-ban-build' });
+  const mcp = createMcpApp(siteDeps);
+  onTestFinished(() => mcp.close());
+  const app = createServer(siteDeps, stubLogin, { distDir: o.distDir ?? '/khong-co-ban-build', mcp });
 
   /** Gọi `/api` như trang web: cookie phiên của `upn`, `Origin` đúng, body JSON. */
   const api = async (method: string, target: string, upn: string, body?: unknown) =>

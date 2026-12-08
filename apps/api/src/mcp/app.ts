@@ -6,6 +6,11 @@ import type { SiteDeps } from '../site/deps.js';
 import { createToolRateLimiter } from './rate-limit.js';
 import { registerLogworkTools, type McpCaller } from './tools.js';
 
+export interface McpApp {
+  app: Hono;
+  close(): Promise<void>;
+}
+
 const NOT_FOUND = 'Not found.';
 const BAD_ORIGIN = 'Invalid request.';
 const UNAUTHORIZED = 'A valid personal token is required.';
@@ -31,8 +36,9 @@ async function authenticate(deps: SiteDeps, store: PersonalAccessTokenStore, hea
  * Endpoint MCP `/mcp` (ADR 0010): Streamable HTTP stateless, mỗi request một `McpServer` mới, nhận cả client 2025-11-25
  * lẫn 2026-07-28. Nằm ngoài `/api/*` nên không qua kiểm Origin và phiên của `/api`: `Origin` có mặt mà sai thì 403,
  * không có thì cho qua (đặc tả transport MCP). `MCP_ENABLED` tắt thì 404, vẫn mount để không rơi sang fallback SPA.
+ * `close` đóng các lượt 2026 đang mở (như stream listen) để service dừng không phải chờ.
  */
-export function createMcpApp(deps: SiteDeps): Hono {
+export function createMcpApp(deps: SiteDeps): McpApp {
   const origin = new URL(deps.config.site.baseUrl).origin;
   const limiter = createToolRateLimiter(deps.clock);
   const handler = createMcpHandler(({ authInfo }) => {
@@ -57,5 +63,5 @@ export function createMcpApp(deps: SiteDeps): Hono {
     return res;
   });
 
-  return app;
+  return { app, close: () => handler.close() };
 }

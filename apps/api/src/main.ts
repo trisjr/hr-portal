@@ -5,6 +5,7 @@ import { createClickUpClient } from './clickup/clickup-client.js';
 import { connectPostgres } from './data/postgres/db.js';
 import { createPgRepos, type PgRepos } from './data/postgres/index.js';
 import { createFlowClient, createLogOnlyFlowClient, type FlowClient } from './notify/flow-client.js';
+import { createMcpApp } from './mcp/app.js';
 import { createServer, webDistDir } from './server.js';
 import { buildService, consoleLogger } from './service.js';
 import { clockFromConfig } from './shared/clock.js';
@@ -70,8 +71,9 @@ const distDir = webDistDir(process.env);
 if (!existsSync(path.join(distDir, 'index.html'))) {
   service.logger.error('Chưa có bản build của web, các trang sẽ trả 503', { distDir });
 }
+const mcp = createMcpApp(service.siteDeps);
 const server = serve({
-  fetch: createServer(service.siteDeps, service.login, { distDir }).fetch,
+  fetch: createServer(service.siteDeps, service.login, { distDir, mcp }).fetch,
   port: config.port,
 });
 service.logger.info('Service đã khởi động', { appEnv: config.appEnv, now: clock.now().toISOString() });
@@ -89,6 +91,8 @@ async function shutdown(signal: string): Promise<void> {
   // Stream `/api/events` không tự kết thúc: đóng trước, không thì `server.close()` luôn chờ hết 10 giây.
   // Trình duyệt tự nối lại khi service lên và tải lại trang để bắt tín hiệu lỡ mất.
   service.siteDeps.events.closeAll();
+  // Stream listen của client MCP 2026 cũng giữ `server.close()` như vậy: đóng các lượt MCP đang mở trước.
+  await mcp.close();
   // Ngừng nhận request trước (chờ tối đa 10 giây cho request đang chạy), rồi mới dừng job.
   await new Promise<void>((resolve) => {
     const timer = setTimeout(resolve, SERVER_CLOSE_TIMEOUT_MS);
