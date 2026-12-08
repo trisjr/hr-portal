@@ -119,6 +119,14 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...valid, CLICKUP_ARCHIVE_TOKEN: 'pk_new' }).clickUp).toEqual({ archiveToken: 'pk_new' });
   });
 
+  test('MCP_ENABLED mặc định tắt; chỉ nhận true hoặc false', () => {
+    expect(loadConfig(valid).mcp).toEqual({ enabled: false });
+    expect(loadConfig({ ...valid, MCP_ENABLED: '' }).mcp).toEqual({ enabled: false });
+    expect(loadConfig({ ...valid, MCP_ENABLED: 'false' }).mcp).toEqual({ enabled: false });
+    expect(loadConfig({ ...valid, MCP_ENABLED: 'true' }).mcp).toEqual({ enabled: true });
+    expect(() => loadConfig({ ...valid, MCP_ENABLED: 'yes' })).toThrow(/MCP_ENABLED/);
+  });
+
   test('TIMESHEET_FLOW_URL không bắt buộc ở mọi môi trường, kể cả production: để trống thì tắt sync Bảng giờ', () => {
     expect(loadConfig(valid).timesheet).toBeNull();
     expect(loadConfig({ ...valid, ...prodFlow }).timesheet).toBeNull();

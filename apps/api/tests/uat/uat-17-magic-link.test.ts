@@ -46,6 +46,7 @@ const config: Config = {
   devClockStart: null,
   clickUp: { archiveToken: null },
   timesheet: null,
+  mcp: { enabled: false },
 };
 
 interface FlowCall {

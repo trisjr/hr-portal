@@ -1,0 +1,83 @@
+// Chỉ test dùng: server đã ghép (`createServer`) với kho token cá nhân trên PGlite và client MCP SDK trong tiến trình.
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import type { PersonalAccessTokenCreatedDto } from '@hr-portal/contract';
+import { onTestFinished } from 'vitest';
+import { makeTestDeps } from '../bot/testing/fixtures.js';
+import { PgPersonalAccessTokenStore } from '../data/postgres/personal-token-store.js';
+import { openTestDatabase } from '../data/testing/pglite.js';
+import { createEventHub } from '../realtime/hub.js';
+import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
+import { createServer } from '../server.js';
+import { InMemoryEmployeeWriter } from '../shared/fakes/in-memory-employee-writer.js';
+import { InMemoryExportStore } from '../shared/fakes/in-memory-export-store.js';
+import type { SiteDeps } from '../site/deps.js';
+import { sessionCookie, stubLogin, TEST_ORIGIN } from '../site/testing.js';
+
+/** Bản giao thức client dùng: `legacy` là 2025-11-25 (mặc định của client SDK), còn lại là bản 2026. */
+export type McpVersion = 'legacy' | '2026-07-28';
+
+export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?: boolean }) {
+  const t = makeTestDeps(o.now);
+  const { deps, repos } = t;
+  const tokens = new PgPersonalAccessTokenStore(await openTestDatabase());
+  const siteDeps: SiteDeps = {
+    ...deps,
+    reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
+    loader: createReportDatasetLoader(repos),
+    exportReader: new InMemoryExportStore(),
+    hrWriter: new InMemoryEmployeeWriter(repos.employees),
+    units: repos.units,
+    holidayWriter: repos.holidays,
+    refreshCache: () => Promise.resolve(),
+    clickUp: null,
+    clickUpArchives: repos.clickUpArchives,
+    events: createEventHub(),
+    personalTokens: o.enabled === false ? null : tokens,
+  };
+  const app = createServer(siteDeps, stubLogin, { distDir: o.distDir ?? '/khong-co-ban-build' });
+
+  /** Gọi `/api` như trang web: cookie phiên của `upn`, `Origin` đúng, body JSON. */
+  const api = async (method: string, target: string, upn: string, body?: unknown) =>
+    app.request(target, {
+      method,
+      headers: { Cookie: await sessionCookie(siteDeps, upn), Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+
+  /** Tạo token qua API cho `upn` và trả token (chỉ lần tạo mới thấy). */
+  const createToken = async (upn: string, body: { name?: string; days?: number } = {}) => {
+    const res = await api('POST', '/api/personal-tokens', upn, { name: 'Claude Code laptop', days: 30, ...body });
+    if (res.status !== 200) throw new Error(`Tạo token lỗi ${res.status}: ${await res.text()}`);
+    return (await res.json()) as PersonalAccessTokenCreatedDto;
+  };
+
+  /** Client MCP SDK nói chuyện với `/mcp` ngay trong tiến trình (không mở cổng); tự đóng khi hết test. */
+  const connect = async (secret: string, version: McpVersion = 'legacy') => {
+    const client = new Client(
+      { name: 'test', version: '0.0.0' },
+      version === 'legacy' ? {} : { versionNegotiation: { mode: { pin: version } } },
+    );
+    const transport = new StreamableHTTPClientTransport(new URL('/mcp', TEST_ORIGIN), {
+      fetch: (url, init) => Promise.resolve(app.fetch(new Request(url, init))),
+      requestInit: { headers: { Authorization: `Bearer ${secret}` } },
+    });
+    onTestFinished(() => client.close());
+    await client.connect(transport);
+    return { client, protocolVersion: () => transport.protocolVersion };
+  };
+
+  /** Một request JSON-RPC thô tới `/mcp` (bản 2025), để xem mã HTTP. */
+  const rawMcp = (headers: Record<string, string>, method = 'tools/list') =>
+    app.request('/mcp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        'MCP-Protocol-Version': '2025-11-25',
+        ...headers,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: {} }),
+    });
+
+  return { t, deps: siteDeps, app, tokens, api, createToken, connect, rawMcp };
+}
