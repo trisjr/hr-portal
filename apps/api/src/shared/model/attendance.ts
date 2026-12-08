@@ -75,6 +75,11 @@ export interface AttendanceRecord {
   punchNotes: Partial<Record<PunchSlot, PunchNote>>;
 }
 
+/** Ghi chú mốc của `slot`, `null` khi không có bản ghi hoặc mốc không có ghi chú. */
+export function punchNoteOf(record: AttendanceRecord | null | undefined, slot: PunchSlot): PunchNote | null {
+  return record?.punchNotes[slot] ?? null;
+}
+
 export function recordIdOf(date: LocalDate, personnelId: string): string {
   return `ATT-${date.replaceAll('-', '')}-${personnelId}`;
 }

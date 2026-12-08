@@ -15,7 +15,14 @@ export type ActionData =
       /** Ghi chú mốc của Out trước giờ hết ca (ADR 0009), đã bỏ khoảng trắng hai đầu; `null` khi bỏ trống. */
       note?: string | null;
     }
-  | { verb: 'lateReason'; personnelId: string; workDate: LocalDate; shift: ShiftName; reason: string }
+  | {
+      verb: 'lateReason';
+      personnelId: string;
+      workDate: LocalDate;
+      shift: ShiftName;
+      /** Lý do xin ân hạn; khi In muộn không được ân hạn thì trường này là Ghi chú mốc của In (ADR 0009). */
+      reason: string;
+    }
   | {
       verb: 'addLogwork';
       personnelId: string;

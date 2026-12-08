@@ -1,4 +1,4 @@
-import { recordIdOf, type AttendanceRecord, type PunchNote, type ShiftName } from '../../shared/model/attendance.js';
+import { punchNoteOf, recordIdOf, type AttendanceRecord, type PunchNote, type ShiftName } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { HrRequest } from '../../shared/model/request.js';
 import { addDays, type LocalDate } from '../../shared/time.js';
@@ -92,7 +92,7 @@ export function checkInDoneView(
       personnelId: v.personnelId,
       workDate: v.workDate,
       shift: v.shift,
-      state: { kind: 'done', inAt, late: v.late, outAt: earlyOutOf(deps, v), note: v.record.punchNotes[inSlot] ?? null },
+      state: { kind: 'done', inAt, late: v.late, outAt: earlyOutOf(deps, v), note: punchNoteOf(v.record, inSlot) },
     },
   };
 }
@@ -137,12 +137,13 @@ export async function handleLateReason(
   }
 
   let late = await assessLate(deps, { ...base, inAt });
-  const reason = a.reason.trim();
   if (late.kind === 'ineligible') {
-    // Không được ân hạn: lý do là ghi chú mốc của In, chỉ để Admin đọc, không tạo đơn (ADR 0009).
-    const updated = reason === '' ? record : await writeInNote(deps, actor, a, reason);
+    // Không được ân hạn: chữ gửi lên là ghi chú mốc của In, chỉ để Admin đọc, không tạo đơn (ADR 0009).
+    const note = a.reason.trim();
+    const updated = note === '' ? record : await writeInNote(deps, actor, a, note);
     return viewResult(checkInDoneView(deps, { ...base, record: updated, late }));
   }
+  const reason = a.reason.trim();
   if (late.kind === 'askReason') {
     if (reason === '') {
       late = { kind: 'reasonSkipped', lateMinutes: late.lateMinutes };

@@ -1,5 +1,5 @@
 import type { AttendanceDetailDto, AttendanceDetailPersonDto, PunchSlotDto } from '@hr-portal/contract';
-import type { AttendanceRecord } from '../shared/model/attendance.js';
+import { punchNoteOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import { sameUnit } from '../shared/model/unit.js';
 import type { LocalDate } from '../shared/time.js';
@@ -58,7 +58,7 @@ export function attendanceDetailDto(r: AttendanceRecord): AttendanceDetailDto {
           origin?.trigger === 'self' && device === null
             ? 'expired'
             : device && { ip: device.ip, userAgent: device.userAgent, label: deviceLabel(device.userAgent) },
-        note: r.punchNotes[slot] ?? null,
+        note: punchNoteOf(r, slot),
       };
     }),
   };
