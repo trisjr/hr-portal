@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
+import { formatTime } from '@/lib/format';
 import { EXPIRED_TEXT } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import { LogworkEditorBlock } from './LogworkEditor';
@@ -284,6 +285,49 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
   );
 }
 
+/**
+ * Form Out trước giờ hết ca (ADR 0009): ghi chú mốc bắt buộc, nút khóa tới khi ô có chữ (khoảng trắng không tính).
+ * Ghi chú gửi kèm lượt bấm Check-out, đã bỏ khoảng trắng hai đầu.
+ */
+function EarlyOutForm({ base, endsAt, act }: { base: Record<string, string>; endsAt: string; act: Act }) {
+  const [note, setNote] = useState('');
+  const busy = busyProps(act, 'early');
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    act.run('early', { ...base, choice: 'confirm', note: note.trim() });
+  };
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3 rounded-md border bg-muted/30 p-3.5">
+      <p className="text-sm text-muted-foreground">
+        The shift ends at {formatTime(endsAt)}. Checking out now counts as leaving early, and Admin will read your note.
+      </p>
+      <FormField label="Reason for leaving early" required counter={`${note.length}/500`}>
+        <Textarea
+          name="note"
+          maxLength={500}
+          rows={3}
+          placeholder="Briefly explain why you are leaving before the end of the shift..."
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </FormField>
+      <Button type="submit" size="lg" className="self-start" {...busy} disabled={busy.disabled || note.trim() === ''}>
+        <LogOutIcon aria-hidden="true" />
+        Check out early
+      </Button>
+    </form>
+  );
+}
+
+/** Ghi chú mốc của Out đã ghi. */
+function OutNote({ note }: { note: string }) {
+  return (
+    <p className="text-sm text-muted-foreground">
+      <span className="font-medium">Note:</span> <span className="text-foreground">{note}</span>
+    </p>
+  );
+}
+
 /** Thẻ Check-out. `inPanel` như ở `CheckInCard`. */
 export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOutViewDto; act: Act; inPanel?: boolean }) {
   const title = punchTitle('checkOut', v.shift);
@@ -291,7 +335,7 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
   const s = v.state;
 
   const badge =
-    s.kind === 'open' ? (
+    s.kind === 'open' || s.kind === 'early' ? (
       <Badge variant="primary">
         <span className="size-1.5 rounded-full bg-primary-ink" aria-hidden="true" />
         Open
@@ -324,16 +368,37 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
     </>
   );
 
+  const early = s.kind === 'early' && (
+    <>
+      {logwork}
+      <EarlyOutForm base={base} endsAt={s.endsAt} act={act} />
+    </>
+  );
+
   if (inPanel) {
     return (
-      <div className={cn('flex flex-col gap-3 px-3.5', s.kind === 'open' ? 'py-3.5' : 'py-2.5')}>
+      <div className={cn('flex flex-col gap-3 px-3.5', s.kind === 'open' || s.kind === 'early' ? 'py-3.5' : 'py-2.5')}>
         {s.kind === 'open' && <PunchHead title={title} tone="open" />}
         {s.kind === 'open' && checkOut}
+        {s.kind === 'early' && (
+          <>
+            <PunchHead title={title} tone="upcoming">
+              <p className="text-[13px] text-muted-foreground">
+                <span className="font-medium">Shift ends at</span>{' '}
+                <time dateTime={s.endsAt} className="text-base font-bold text-foreground">
+                  {formatTime(s.endsAt)}
+                </time>
+              </p>
+            </PunchHead>
+            {early}
+          </>
+        )}
         {s.kind === 'done' && (
           <>
             <PunchHead title={title} tone="recorded">
               {outRow(s.outAt, 'text-[13px] [&_time]:text-info')}
             </PunchHead>
+            {s.note !== null && <OutNote note={s.note} />}
             {logwork}
           </>
         )}
@@ -348,13 +413,17 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
   }
 
   const cardTone =
-    s.kind === 'open' ? 'border-primary-edge' : s.kind === 'done' ? 'border-info-border' : 'border-destructive-border';
+    s.kind === 'open' || s.kind === 'early'
+      ? 'border-primary-edge'
+      : s.kind === 'done'
+        ? 'border-info-border'
+        : 'border-destructive-border';
 
   return (
     <Card className={cn('gap-4 py-5', cardTone)}>
       <CardHeader className="flex flex-row items-start justify-between gap-2 px-5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <ShiftIcon shift={v.shift} active={s.kind === 'open'} />
+          <ShiftIcon shift={v.shift} active={s.kind === 'open' || s.kind === 'early'} />
           <div className="min-w-0">
             <CardTitle className="text-[15px]">
               <h2 className="whitespace-nowrap">{title}</h2>
@@ -380,11 +449,14 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
 
         {s.kind === 'open' && checkOut}
 
+        {early}
+
         {s.kind === 'done' && (
           <div className="flex flex-col gap-3">
             <div className="rounded-md border border-info-border bg-info-soft px-3.5 py-2.5">
               <Mark label="Checked out at" iso={s.outAt} className="[&_time]:text-info-soft-foreground" />
             </div>
+            {s.note !== null && <OutNote note={s.note} />}
             {logwork}
           </div>
         )}

@@ -13,7 +13,7 @@ export interface DaySlot {
   tone: PunchTone;
   /** Phút trong ngày (giờ VN) của điểm track: giờ đã ghi, chưa ghi thì giờ danh nghĩa của mốc. */
   minute: number;
-  /** Giá trị callout: giờ đã ghi, "Open now", "Opens 17:30", "Expired". */
+  /** Giá trị callout: giờ đã ghi, "Open now", "Opens 17:30", "Ends 12:00" (Out sớm), "Expired". */
   value: string;
   late: boolean;
   /** Giờ đã ghi (ISO). */
@@ -38,8 +38,10 @@ export function daySlots(punches: TodayPunchDto[], shifts: TodayDto['shifts']): 
       at = view.view.state.outAt;
     }
     const kind = view.view.state.kind;
+    // Out sớm (`early`): khung Out chưa mở nên vẫn là mốc sắp tới, dù đã bấm được kèm ghi chú.
+    const endsAt = view.kind === 'checkOut' && view.view.state.kind === 'early' ? view.view.state.endsAt : null;
     const tone: PunchTone =
-      opensAt !== null ? 'upcoming' : kind === 'done' ? 'recorded' : kind === 'expired' ? 'expired' : 'open';
+      opensAt !== null || endsAt !== null ? 'upcoming' : kind === 'done' ? 'recorded' : kind === 'expired' ? 'expired' : 'open';
     const hours = shift === 'Sáng' ? shifts.morning : shifts.afternoon;
     slots.push({
       key: `${view.kind}-${shift}`,
@@ -49,7 +51,9 @@ export function daySlots(punches: TodayPunchDto[], shifts: TodayDto['shifts']): 
       minute: vnMinutes(at) ?? hm(isIn ? hours.start : hours.end),
       value:
         tone === 'upcoming'
-          ? `Opens ${formatTime(opensAt)}`
+          ? endsAt !== null
+            ? `Ends ${formatTime(endsAt)}`
+            : `Opens ${formatTime(opensAt)}`
           : tone === 'recorded'
             ? formatTime(at)
             : tone === 'expired'

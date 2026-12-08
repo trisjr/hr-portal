@@ -166,7 +166,7 @@ test('xác nhận check-out gửi choice=confirm', async () => {
 });
 
 test('check-out xong: giờ ra, không nút', () => {
-  renderCard(checkOut({ kind: 'done', outAt: OUT_AT }));
+  renderCard(checkOut({ kind: 'done', outAt: OUT_AT, note: null }));
   expect(line('Checked out at 17:30')).toBeInTheDocument();
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });

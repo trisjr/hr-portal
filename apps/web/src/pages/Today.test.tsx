@@ -297,7 +297,7 @@ test('sau lượt bấm tải lại /api/today và thẻ Check-out sáng hiện 
     today({
       punches: [
         checkIn('Sáng', doneIn('Sáng')),
-        checkOut('Sáng', { kind: 'done', outAt: NOON }),
+        checkOut('Sáng', { kind: 'done', outAt: NOON, note: null }),
         checkIn('Chiều', doneIn('Chiều')),
         checkOut('Chiều', { kind: 'open' }),
       ],
@@ -382,9 +382,9 @@ test('lỗi khi gửi vẫn tải lại /api/today (server có thể đã ghi m�
 
 const fullDay = [
   checkIn('Sáng', doneIn('Sáng')),
-  checkOut('Sáng', { kind: 'done', outAt: NOON }),
+  checkOut('Sáng', { kind: 'done', outAt: NOON, note: null }),
   checkIn('Chiều', doneIn('Chiều')),
-  checkOut('Chiều', { kind: 'done', outAt: '2026-12-01T10:30:00.000Z' }),
+  checkOut('Chiều', { kind: 'done', outAt: '2026-12-01T10:30:00.000Z', note: null }),
 ];
 
 test('ngày có mốc Admin chấm hộ: hiện ghi chú, không cờ thì không', async () => {
@@ -405,7 +405,7 @@ const afternoonCheckOut = (state: CheckOutViewDto['state'], lw: LogworkEditorDto
   today({
     punches: [
       checkIn('Sáng', doneIn('Sáng')),
-      checkOut('Sáng', { kind: 'done', outAt: NOON }),
+      checkOut('Sáng', { kind: 'done', outAt: NOON, note: null }),
       checkIn('Chiều', doneIn('Chiều')),
       checkOut('Chiều', state, null, lw),
     ],
@@ -565,7 +565,7 @@ test('sửa dòng có hạng mục ngừng dùng: form giữ hạng mục đó v
 });
 
 test('đã check-out: khối logwork vẫn hiện để thêm dòng; dòng có giờ và link PR rút gọn', async () => {
-  setup(afternoonCheckOut({ kind: 'done', outAt: '2026-12-01T10:30:00.000Z' }, editor([LINE])));
+  setup(afternoonCheckOut({ kind: 'done', outAt: '2026-12-01T10:30:00.000Z', note: null }, editor([LINE])));
   renderRoute('/');
   fireEvent.click(await screen.findByRole('button', { name: /Today's logwork/ }));
   const list = await screen.findByRole('list', { name: "Today's logwork" });
@@ -574,6 +574,74 @@ test('đã check-out: khối logwork vẫn hiện để thêm dòng; dòng có g
   expect(within(list).getByRole('link', { name: 'PR #1118' })).toHaveAttribute('href', LINE.links[0]);
   expect(screen.getByRole('form', { name: 'Add logwork' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Confirm check-out' })).not.toBeInTheDocument();
+});
+
+describe('Out trước giờ hết ca kèm ghi chú mốc', () => {
+  // 03:00Z = 10:00 giờ VN; ca sáng hết lúc 12:00.
+  const TEN = '2026-12-01T03:00:00.000Z';
+  const EARLY = { kind: 'early', endsAt: NOON } as const;
+  const NOTE_BOX = { name: /Reason for leaving early/ };
+  const morning = (out: TodayPunchDto) => today({ now: TEN, punches: [checkIn('Sáng', doneIn('Sáng')), out] });
+
+  test('ca đã có In, trước giờ hết ca: có form Out sớm; ca chưa có In thì chỉ có giờ mở, không form', async () => {
+    setup(morning(checkOut('Sáng', EARLY)));
+    const { unmount } = renderRoute('/');
+    const region = await screen.findByRole('region', { name: 'Morning shift' });
+    expect(within(region).getByRole('textbox', NOTE_BOX)).toBeInTheDocument();
+    expect(within(region).getByRole('button', { name: 'Check out early' })).toBeInTheDocument();
+    unmount();
+
+    setup(today({ now: TEN, punches: [checkIn('Sáng', { kind: 'expired', inAt: null, outAt: null }), checkOut('Sáng', { kind: 'open' }, NOON)] }));
+    renderRoute('/');
+    await screen.findByRole('region', { name: 'Morning shift' });
+    expect(screen.queryByRole('textbox', NOTE_BOX)).not.toBeInTheDocument();
+    expect(mainButtons()).toHaveLength(0);
+  });
+
+  test('nút Out sớm khóa tới khi gõ ghi chú (khoảng trắng không tính); gửi punch Check-out kèm ghi chú', async () => {
+    const done: ActionResultDto = {
+      kind: 'view',
+      view: {
+        kind: 'checkOut',
+        view: { personnelId: 'P1', workDate: DAY, shift: 'Sáng', logworkEditor: null, state: { kind: 'done', outAt: TEN, note: 'Đi khám bệnh' } },
+      },
+    };
+    const mock = setup(morning(checkOut('Sáng', EARLY)), memberMe, { 'POST /api/actions': () => json(done) });
+    renderRoute('/');
+    const button = await screen.findByRole('button', { name: 'Check out early' });
+    expect(button).toBeDisabled();
+    const box = screen.getByRole('textbox', NOTE_BOX);
+    fireEvent.change(box, { target: { value: '   ' } });
+    expect(button).toBeDisabled();
+    fireEvent.change(box, { target: { value: 'Đi khám bệnh' } });
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
+    expect(bodyOf(callsTo(mock, 'POST /api/actions')[0] as never)).toEqual({
+      verb: 'punch',
+      personnelId: 'P1',
+      workDate: DAY,
+      shift: 'Sáng',
+      card: 'CHECK_OUT',
+      choice: 'confirm',
+      note: 'Đi khám bệnh',
+    });
+  });
+
+  test('Out sớm ca chiều: form logwork vẫn hiện cùng form Out sớm', async () => {
+    setup(afternoonCheckOut({ kind: 'early', endsAt: '2026-12-01T10:30:00.000Z' }, editor()));
+    renderRoute('/');
+    expect(await screen.findByText(NO_LOGWORK_YET)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check out early' })).toBeInTheDocument();
+  });
+
+  test('đã Out sớm: hiện giờ Out và ghi chú, không còn form', async () => {
+    setup(morning(checkOut('Sáng', { kind: 'done', outAt: TEN, note: 'Đi khám bệnh' })));
+    renderRoute('/');
+    const region = await screen.findByRole('region', { name: 'Morning shift' });
+    expect(within(region).getByText('Đi khám bệnh')).toBeInTheDocument();
+    expect(within(region).queryByRole('textbox', NOTE_BOX)).not.toBeInTheDocument();
+  });
 });
 
 describe('tự tải lại theo giờ của server', () => {
