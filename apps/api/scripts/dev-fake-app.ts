@@ -125,7 +125,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
   app.get('/dev-timesheet', async (c) => {
     const now = t.clock.now();
     const workDate = localDateOf(now);
-    await syncTimesheet({ ...siteDeps, timesheet }, { workDate, mode: 'tick', now });
+    await syncTimesheet({ ...siteDeps, timesheet, timesheetHashes: t.repos.timesheetHashes }, { workDate, mode: 'tick', now });
     const rows = [...timesheet.rows.values()].sort((a, b) => a.date.localeCompare(b.date) || a.employeeId.localeCompare(b.employeeId));
     return c.json({ workDate, rows });
   });
