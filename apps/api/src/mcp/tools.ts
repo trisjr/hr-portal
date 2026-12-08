@@ -3,7 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { logworkMonth, parseMonth } from '../api/logwork.js';
 import { logworkDraftDto, logworkEntryDto } from '../api/serialize.js';
-import { addFromAgent } from '../bot/handlers/logwork.js';
+import { addFromAgent, logDraftWrite } from '../bot/handlers/logwork.js';
 import { discardDraft, editDraft } from '../bot/handlers/logwork-draft.js';
 import { firstDayOf, lastDayOf, monthClosesAt, monthOf, previousMonthOf } from '../jobs/schedule.js';
 import type { Employee } from '../shared/model/employee.js';
@@ -65,9 +65,11 @@ const draftEntry = z.object({
   content: z.string(),
   links: z.array(z.string()),
 });
-const draftOf = (d: LogworkDraft) => ({ draft: true as const, ...logworkDraftDto(d) });
 /** Bản nháp trong kết quả tool ghi: kèm `workDate`, không có cờ `draft`. */
 const draftOut = draftEntry.omit({ draft: true }).extend({ workDate: z.string() });
+const datedDraft = (d: LogworkDraft) => ({ ...logworkDraftDto(d), workDate: d.workDate });
+/** Bản nháp trong kết quả tool đọc: thêm cờ `draft`. */
+const flagged = <T extends object>(d: T) => ({ draft: true as const, ...d });
 
 /** Ngày `YYYY-MM-DD` có thật; sai thì `null`. */
 function localDate(s: string): LocalDate | null {
@@ -95,13 +97,14 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
   };
   /** `id` không phải id bản nháp thì là id dòng logwork: agent không sửa, xóa được (ADR 0011). */
   const isLineId = (id: string) => !id.startsWith(DRAFT_ID_PREFIX);
+  /** Trang Logwork của tháng chứa `workDate`. */
+  const logworkPage = (workDate: LocalDate) => `${deps.config.site.baseUrl}/logwork/${workDate.slice(0, 7)}`;
   const changeOnSite = (workDate: LocalDate) =>
     failure(
-      `This is a Logwork line, not a draft, and it was not changed. You can edit or discard only drafts. Tell ${actor.fullName} to change the line on the Logwork page: ${deps.config.site.baseUrl}/logwork/${workDate.slice(0, 7)}`,
+      `This is a Logwork line, not a draft, and it was not changed. You can edit or discard only drafts. Tell ${actor.fullName} to change the line on the Logwork page: ${logworkPage(workDate)}`,
     );
-  /** Lần vết lượt sửa, bỏ bản nháp thành công: không bao giờ ghi token hay hash của token. */
-  const logDraftWrite = (draftId: string, verb: 'editDraft' | 'discardDraft') =>
-    deps.logger.info('Ghi bản nháp logwork qua MCP', { personnelId: actor.personnelId, draftId, verb, tokenId: caller.tokenId });
+  const logDraft = (draftId: string, verb: 'editDraft' | 'discardDraft') =>
+    logDraftWrite(deps, { personnelId: actor.personnelId, draftId, verb, tokenId: caller.tokenId });
 
   server.registerTool(
     'get_logwork_context',
@@ -136,7 +139,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
         today,
         categories: activeCategoryNames(await deps.logworkCategories.list()),
         months,
-        drafts: drafts.map((d) => ({ ...draftOf(d), workDate: d.workDate })),
+        drafts: drafts.map((d) => flagged(datedDraft(d))),
         rules: RULES,
       });
     },
@@ -169,13 +172,13 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       const now = deps.clock.now();
       const ref = month === undefined ? monthOf(localDateOf(now)) : parseMonth(month);
       if (ref === null) return failure(BAD_MONTH);
-      const page: LogworkMonthDto = await logworkMonth(deps, actor, ref, now, true);
+      const page: LogworkMonthDto = await logworkMonth(deps, actor, ref, now, { owner: true });
       return json({
         ...page,
         days: page.days.map((d) => ({
           ...d,
           empty: d.entries.length === 0 && !d.onLeave,
-          drafts: d.drafts.map((x) => ({ draft: true as const, ...x })),
+          drafts: d.drafts.map(flagged),
         })),
       });
     },
@@ -225,11 +228,10 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
         return json({ result: 'recorded', line: { ...logworkEntryDto(line), workDate: line.workDate }, lines: lines.map(logworkEntryDto) });
       }
       const { draft } = result;
-      const page = `${deps.config.site.baseUrl}/logwork/${draft.workDate.slice(0, 7)}`;
       return json({
         result: 'draft',
-        draft: { ...logworkDraftDto(draft), workDate: draft.workDate },
-        message: `Saved as a draft, not as Logwork, because ${actor.fullName} was not on shift when it was added. Tell them to review and confirm it on the Logwork page: ${page}`,
+        draft: datedDraft(draft),
+        message: `Saved as a draft, not as Logwork, because ${actor.fullName} was not on shift when it was added. Tell them to review and confirm it on the Logwork page: ${logworkPage(draft.workDate)}`,
       });
     },
   );
@@ -261,8 +263,8 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       if (isLineId(draftId)) return changeOnSite(date);
       const result = await editDraft(deps, actor, { workDate: date, draftId, category, content, links: links ?? [] });
       if (!result.ok) return failure(result.message);
-      logDraftWrite(draftId, 'editDraft');
-      return json({ draft: { ...logworkDraftDto(result.draft), workDate: result.draft.workDate } });
+      logDraft(draftId, 'editDraft');
+      return json({ draft: datedDraft(result.draft) });
     },
   );
 
@@ -292,7 +294,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       if (isLineId(draftId)) return changeOnSite(date);
       const result = await discardDraft(deps, actor, { workDate: date, draftId });
       if (!result.ok) return failure(result.message);
-      logDraftWrite(draftId, 'discardDraft');
+      logDraft(draftId, 'discardDraft');
       return json({ deleted: true });
     },
   );

@@ -12,6 +12,7 @@ import type {
   HolidayRepo,
   LeaveRepo,
   LogworkCategoryRepo,
+  LogworkDraftRepo,
   LogworkEntryRepo,
   RequestRepo,
 } from '../shared/ports/repos.js';
@@ -42,6 +43,12 @@ export interface BotDeps {
   logworkCategories: LogworkCategoryRepo;
   config: Pick<Config, 'shifts' | 'goLiveDate' | 'site' | 'ownerEmail'>;
 }
+
+/**
+ * `BotDeps` kèm bản nháp logwork (ADR 0011): chỉ lượt bấm từ site và `/mcp` dùng. Bản nháp không nằm trong `BotDeps`
+ * để job, báo cáo, xuất công không bao giờ thấy.
+ */
+export type DraftDeps = BotDeps & { logworkDrafts: LogworkDraftRepo };
 
 /** Lỗi, từ chối, yêu cầu không hợp lệ: chỉ báo người bấm, không đổi màn hình đang xem. */
 export const notice = (text: string): ActionResult => ({ kind: 'message', text });

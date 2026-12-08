@@ -1,14 +1,10 @@
 import type { Employee } from '../../shared/model/employee.js';
 import type { LogworkDraft } from '../../shared/model/logwork.js';
-import type { LogworkDraftRepo } from '../../shared/ports/repos.js';
 import type { LocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
-import { notice, type BotDeps } from '../deps.js';
-import { viewResult, type ActionResult } from '../view.js';
-import { viewOfIntent } from '../views.js';
-import { writeRejection } from './logwork.js';
-
-type DraftDeps = BotDeps & { logworkDrafts: LogworkDraftRepo };
+import { notice, type DraftDeps } from '../deps.js';
+import type { ActionResult } from '../view.js';
+import { checkOutView, writeRejection } from './logwork.js';
 
 /** Lượt sửa một bản nháp logwork của chính người sửa: `content` chưa cắt khoảng trắng, `links` mỗi phần tử một link. */
 export interface DraftEdit {
@@ -22,7 +18,7 @@ export interface DraftEdit {
 /** Kết quả sửa bản nháp: lời báo khi bị từ chối, hoặc bản nháp sau khi sửa. */
 export type DraftWriteResult = { ok: false; message: string } | { ok: true; draft: LogworkDraft };
 
-const DRAFT_GONE = 'This draft no longer exists.';
+export const DRAFT_GONE = 'This draft no longer exists.';
 
 /**
  * Sửa hạng mục, nội dung, link của bản nháp `a.draftId` ngày `a.workDate` của chính `actor` (ADR 0011). Chịu lại mọi
@@ -54,8 +50,7 @@ export async function handleDraftWrite(
 ): Promise<ActionResult> {
   const result = a.verb === 'editDraft' ? await editDraft(deps, actor, a) : await discardDraft(deps, actor, a);
   if (!result.ok) return notice(result.message);
-  const intent = { kind: 'CHECK_OUT', workDate: a.workDate, shift: 'Chiều' } as const;
-  return viewResult(await viewOfIntent(deps, actor.personnelId, intent, deps.clock.now()));
+  return checkOutView(deps, actor.personnelId, a.workDate, deps.clock.now());
 }
 
 /**

@@ -1,19 +1,15 @@
 import { KeyedQueue } from '../../shared/keyed-queue.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { LogworkDraft } from '../../shared/model/logwork.js';
-import type { LogworkDraftRepo } from '../../shared/ports/repos.js';
 import type { LocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
-import { notice, type BotDeps } from '../deps.js';
-import { viewResult, type ActionResult } from '../view.js';
-import { viewOfIntent } from '../views.js';
-import { requestTurns, writeLogwork, writeRejection, type LogworkWrite } from './logwork.js';
+import { notice, type DraftDeps } from '../deps.js';
+import type { ActionResult } from '../view.js';
+import { checkOutView, requestTurns, writeLogwork, writeRejection, type LogworkWrite } from './logwork.js';
+import { DRAFT_GONE } from './logwork-draft.js';
 
 type ConfirmAction = Extract<ActionData, { verb: 'confirmDraft' | 'confirmDrafts' }>;
-type DraftDeps = BotDeps & { logworkDrafts: LogworkDraftRepo };
 type ConfirmResult = { ok: false; message: string } | { ok: true };
-
-const DRAFT_GONE = 'This draft no longer exists.';
 
 /**
  * Lượt xác nhận bản nháp, lần lượt theo người và ngày: lượt xác nhận cả ngày kiểm mọi bản nháp rồi ghi trong cùng một
@@ -106,6 +102,5 @@ export async function handleConfirmDrafts(deps: DraftDeps, actor: Employee, a: C
   const now = deps.clock.now();
   const result = a.verb === 'confirmDraft' ? await confirmDraft(deps, actor, a) : await confirmDrafts(deps, actor, a);
   if (!result.ok) return notice(result.message);
-  const intent = { kind: 'CHECK_OUT', workDate: a.workDate, shift: 'Chiều' } as const;
-  return viewResult(await viewOfIntent(deps, actor.personnelId, intent, now));
+  return checkOutView(deps, actor.personnelId, a.workDate, now);
 }

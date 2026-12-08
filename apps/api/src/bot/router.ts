@@ -1,9 +1,8 @@
 import type { PunchDevice } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
-import type { LogworkDraftRepo } from '../shared/ports/repos.js';
 import { parseActionData, REMOVED_VERB_MESSAGE, REMOVED_VERBS } from './action-data.js';
 import { submitProxy } from './commands/proxy.js';
-import { notice, type BotDeps } from './deps.js';
+import { notice, type DraftDeps } from './deps.js';
 import { handleAbsenceDecision } from './handlers/absence.js';
 import { handleDecision, handleReopen } from './handlers/approval.js';
 import { handleLateReason } from './handlers/late.js';
@@ -31,7 +30,7 @@ const OWNED_VERBS = new Set([
  * và không tự kiểm tra lại trạng thái hoạt động. `device` là thiết bị bấm của request (IP, User-Agent); chỉ verb `punch` dùng.
  */
 export async function routeAction(
-  deps: BotDeps & { logworkDrafts: LogworkDraftRepo },
+  deps: DraftDeps,
   i: { actor: Employee; verb: string; data: unknown; device?: PunchDevice },
 ): Promise<ActionResult> {
   const { actor } = i;
