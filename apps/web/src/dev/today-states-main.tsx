@@ -60,7 +60,7 @@ const checkOut = (
   opensAt,
 });
 const doneIn = (hhmm: string, late: Extract<CheckInViewDto['state'], { kind: 'done' }>['late'] = NONE) =>
-  ({ kind: 'done', inAt: at(hhmm), late, outAt: null }) as const;
+  ({ kind: 'done', inAt: at(hhmm), late, outAt: null, note: null }) as const;
 const doneOut = (hhmm: string) => ({ kind: 'done', outAt: at(hhmm), note: null }) as const;
 const OPEN = { kind: 'open' } as const;
 

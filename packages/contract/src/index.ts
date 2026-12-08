@@ -184,8 +184,8 @@ export interface CheckInViewDto {
   state:
     | { kind: 'open' }
     | { kind: 'expired'; inAt: IsoDateTime | null; outAt: IsoDateTime | null }
-    /** `note`: ghi chú mốc của In, `null` hoặc thiếu khi không có. */
-    | { kind: 'done'; inAt: IsoDateTime; late: LatePromptDto; outAt: IsoDateTime | null; note?: string | null };
+    /** `note`: ghi chú mốc của In, `null` khi không có. */
+    | { kind: 'done'; inAt: IsoDateTime; late: LatePromptDto; outAt: IsoDateTime | null; note: string | null };
 }
 
 export interface CheckOutViewDto {

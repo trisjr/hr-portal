@@ -55,6 +55,7 @@ const doneIn = (shift: 'Sáng' | 'Chiều'): CheckInViewDto['state'] => ({
   inAt: shift === 'Sáng' ? '2026-12-01T01:05:00.000Z' : '2026-12-01T06:05:00.000Z',
   late: { kind: 'none' },
   outAt: null,
+  note: null,
 });
 
 function setup(todayBody: TodayDto | (() => Response), me: MeDto = memberMe, extra: Parameters<typeof mockApi>[0] = {}) {
@@ -798,6 +799,7 @@ describe('đang gõ lý do đi muộn khi trang tải lại ngầm', () => {
     inAt: '2026-12-01T01:20:00.000Z',
     late,
     outAt: null,
+    note: null,
   });
   const ASK = lateIn({ kind: 'askReason', lateMinutes: 20 });
   const SENT = lateIn({ kind: 'graceRequested', lateMinutes: 20 });
