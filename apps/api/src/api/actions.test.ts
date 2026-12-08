@@ -2,7 +2,9 @@ import type { ActionResultDto, ViewDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { emptyRecord } from '../bot/punches.js';
 import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
-import { createHarness } from '../jobs/testing/harness.js';
+import { runClock } from '../jobs/testing/day.js';
+import { createHarness, type Harness } from '../jobs/testing/harness.js';
+import { buildFacts } from '../reports/facts.js';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import { parseLocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
@@ -344,13 +346,18 @@ describe('POST /api/actions: chấm công', () => {
     ['Sáng', '11:59', '12:00'],
     ['Chiều', '17:29', '17:30'],
   ] as const) {
-    test(`Check-out ${shift} lúc ${time}: bị từ chối, khung mở lúc ${opens}, không ghi Out`, async () => {
+    test(`Check-out ${shift} lúc ${time} không ghi chú: bị từ chối, cần ghi chú để Out trước ${opens}, không ghi Out`, async () => {
       const { post, seed, recordOf } = setupVerbs(time);
-      await seed('TNM001', { inMorning: vn(DAY, '08:00'), outMorning: vn(DAY, '12:00'), inAfternoon: vn(DAY, '13:30') });
+      await seed(
+        'TNM001',
+        shift === 'Sáng'
+          ? { inMorning: vn(DAY, '08:00') }
+          : { inMorning: vn(DAY, '08:00'), outMorning: vn(DAY, '12:00'), inAfternoon: vn(DAY, '13:30') },
+      );
       const before = await recordOf('TNM001');
       const res = await post({ ...PUNCH, card: 'CHECK_OUT', shift });
       expect(res.status).toBe(200);
-      expect(JSON.stringify(await res.json())).toContain(`Check-out opens at ${opens}.`);
+      expect(JSON.stringify(await res.json())).toContain(`Enter a note to check out before ${opens}.`);
       expect(await recordOf('TNM001')).toEqual(before);
     });
   }
@@ -487,5 +494,106 @@ describe('POST /api/admin/export: đồng thời', () => {
     expect(urls[0]).toMatchObject({ kind: 'exportReady' });
     expect(urls[0]).not.toEqual(urls[1]);
     expect(h.exportStore.files.size).toBe(2);
+  });
+});
+
+describe('POST /api/actions: Out trước giờ hết ca kèm Ghi chú mốc', () => {
+  const OUT = { ...PUNCH, card: 'CHECK_OUT' };
+  /** Ngày của TNM001 như báo cáo và bảng công tính từ bản ghi lúc này: trạng thái và vi phạm từng ca. */
+  const dayFact = async (h: Harness) =>
+    buildFacts({
+      dataset: await h.loader.load(D, D),
+      dates: [D],
+      ctx: { now: h.clock.now(), goLiveDate: h.config.goLiveDate },
+      rules: h.rules,
+      shifts: h.config.shifts,
+    }).find((f) => f.personnelId === 'TNM001')!;
+
+  test('In sáng 08:00, Out 10:00 kèm ghi chú: lưu Out 10:00 và ghi chú, về sớm 120 phút, ngày có EARLY_LEAVE', async () => {
+    const { h, post, recordOf, json } = setupVerbs('08:00');
+    await post(PUNCH);
+    h.clock.set(vn(DAY, '10:00'));
+    const view = viewOf(await json(await post({ ...OUT, note: '  đi khám bệnh  ' })));
+    expect(view).toMatchObject({
+      kind: 'checkOut',
+      view: { state: { kind: 'done', outAt: vn(DAY, '10:00').toISOString(), note: 'đi khám bệnh' } },
+    });
+    const r = await recordOf('TNM001');
+    expect(r).toMatchObject({ outMorning: vn(DAY, '10:00'), earlyMinutes: 120, punchNotes: { outMorning: 'đi khám bệnh' } });
+    expect(r?.punchOrigins.outMorning?.trigger).toBe('self');
+    expect((await dayFact(h)).shifts[0].violations).toEqual(['EARLY_LEAVE']);
+  });
+
+  test('Out 10:00 không ghi chú hoặc ghi chú toàn khoảng trắng: báo cần ghi chú, không ghi gì', async () => {
+    const { h, post, recordOf, json } = setupVerbs('08:00');
+    await post(PUNCH);
+    const before = await recordOf('TNM001');
+    h.clock.set(vn(DAY, '10:00'));
+    for (const body of [OUT, { ...OUT, note: '' }, { ...OUT, note: ' \n\t ' }]) {
+      expect(await json(await post(body))).toEqual({ kind: 'message', text: 'Enter a note to check out before 12:00.' });
+    }
+    expect(await recordOf('TNM001')).toEqual(before);
+  });
+
+  test('Out 10:00 khi ca chưa có In: báo Check-out opens at 12:00, không ghi gì, kể cả có ghi chú', async () => {
+    const { post, recordOf, json } = setupVerbs('10:00');
+    for (const body of [OUT, { ...OUT, note: 'đi khám bệnh' }]) {
+      expect(await json(await post(body))).toEqual({ kind: 'message', text: 'Check-out opens at 12:00.' });
+    }
+    expect(await recordOf('TNM001')).toBeNull();
+  });
+
+  test('bấm Out lần nữa sau Out sớm (trước và sau giờ hết ca): giữ Out và ghi chú đầu', async () => {
+    const { h, post, recordOf, json } = setupVerbs('08:00');
+    await post(PUNCH);
+    h.clock.set(vn(DAY, '10:00'));
+    await post({ ...OUT, note: 'đi khám bệnh' });
+    const first = await recordOf('TNM001');
+    const done = { kind: 'done', outAt: vn(DAY, '10:00').toISOString(), note: 'đi khám bệnh' };
+    for (const [at, body] of [['10:30', { ...OUT, note: 'lý do khác' }], ['12:05', OUT]] as const) {
+      h.clock.set(vn(DAY, at));
+      expect(viewOf(await json(await post(body)))).toMatchObject({ kind: 'checkOut', view: { state: done } });
+    }
+    expect(await recordOf('TNM001')).toEqual(first);
+  });
+
+  test('In chiều 13:30, Out 16:00 kèm ghi chú: đặt LogworkStatus như Out chiều thường; dòng logwork thêm sau vẫn tính lại', async () => {
+    const { h, post, recordOf, json } = setupVerbs('13:30');
+    await h.repos.logworkCategories.add('HR Portal');
+    await post({ ...PUNCH, shift: 'Chiều' });
+    h.clock.set(vn(DAY, '16:00'));
+    const view = viewOf(await json(await post({ ...OUT, shift: 'Chiều', note: 'đón con' })));
+    expect(view).toMatchObject({ kind: 'checkOut', view: { state: { kind: 'done', note: 'đón con' }, logworkEditor: { entries: [] } } });
+    expect(await recordOf('TNM001')).toMatchObject({
+      outAfternoon: vn(DAY, '16:00'),
+      earlyMinutes: 90,
+      logworkStatus: 'Không',
+      punchNotes: { outAfternoon: 'đón con' },
+    });
+    h.clock.set(vn(DAY, '16:05'));
+    await post({ verb: 'addLogwork', personnelId: 'TNM001', workDate: DAY, category: 'HR Portal', content: 'Viết API' });
+    expect(await recordOf('TNM001')).toMatchObject({ logworkStatus: 'Có', clickUpTasks: '[16:05] HR Portal — Viết API' });
+  });
+
+  test('Out từ 12:00 không cần ghi chú, như trước; ghi chú gửi kèm không được lưu', async () => {
+    const { h, post, recordOf, json } = setupVerbs('08:00');
+    await post(PUNCH);
+    h.clock.set(vn(DAY, '12:00'));
+    expect(viewOf(await json(await post({ ...OUT, note: 'không cần' })))).toMatchObject({
+      kind: 'checkOut',
+      view: { state: { kind: 'done', outAt: vn(DAY, '12:00').toISOString(), note: null } },
+    });
+    expect(await recordOf('TNM001')).toMatchObject({ outMorning: vn(DAY, '12:00'), earlyMinutes: 0, punchNotes: {} });
+  });
+
+  test('ca có Out sớm không thành Ro sau khi khung Out đóng', async () => {
+    const { h, post, recordOf } = setupVerbs('08:00');
+    await post(PUNCH);
+    h.clock.set(vn(DAY, '10:00'));
+    await post({ ...OUT, note: 'đi khám bệnh' });
+    await h.jobs.bootstrap();
+    await runClock(h, vn(DAY, '23:59'));
+    expect((await recordOf('TNM001'))?.shift1Status).toBe('Đúng giờ');
+    expect((await dayFact(h)).shifts[0]).toMatchObject({ status: 'Đúng giờ', violations: ['EARLY_LEAVE'] });
   });
 });

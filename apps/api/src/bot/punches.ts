@@ -3,6 +3,7 @@ import {
   recordIdOf,
   type AttendanceRecord,
   type PunchDevice,
+  type PunchNote,
   type PunchTrigger,
   type ShiftName,
   type SourceAudit,
@@ -69,6 +70,7 @@ export function emptyRecord(employee: Employee, workDate: LocalDate): Attendance
     sourceAudit: [],
     flags: [],
     punchOrigins: {},
+    punchNotes: {},
   };
 }
 
@@ -92,11 +94,13 @@ export interface ApplyPunchInput {
   /** Thiết bị bấm của lượt tự bấm; chấm hộ bỏ qua (mốc chấm hộ không có thiết bị bấm). */
   device: PunchDevice | null;
   overwrite: boolean;
+  /** Ghi chú mốc ghi cùng mốc (ADR 0009); chỉ lưu khi mốc được ghi. Bỏ trống thì giữ ghi chú đang có của mốc. */
+  note?: PunchNote | null;
 }
 
 /**
  * Hàm thuần: không sửa `current`. Mốc được ghi thì nguồn của mốc đổi theo: tự bấm kèm thiết bị bấm, chấm hộ không có
- * (chấm hộ đè mốc tự bấm thì thiết bị bấm cũ mất hẳn). Mốc không đổi thì giữ nguồn cũ.
+ * (chấm hộ đè mốc tự bấm thì thiết bị bấm cũ mất hẳn). Mốc không đổi thì giữ nguồn cũ. Ghi chú mốc đang có luôn được giữ.
  */
 export function applyPunch(i: ApplyPunchInput): { record: AttendanceRecord; changes: PunchChange[] } {
   const base = i.current ?? emptyRecord(i.employee, i.workDate);
@@ -113,6 +117,7 @@ export function applyPunch(i: ApplyPunchInput): { record: AttendanceRecord; chan
       ...base.punchOrigins,
       [i.slot]: { trigger: i.trigger, device: i.trigger === 'self' ? i.device : null },
     },
+    punchNotes: i.note ? { ...base.punchNotes, [i.slot]: i.note } : base.punchNotes,
   };
   const changes: PunchChange[] = [
     { slot: i.slot, oldValue: old, newValue: i.at, source: LOG_SOURCE[i.trigger] },

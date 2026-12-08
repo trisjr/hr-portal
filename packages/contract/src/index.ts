@@ -195,8 +195,11 @@ export interface CheckOutViewDto {
   logworkEditor: LogworkEditorDto | null;
   state:
     | { kind: 'open' }
+    /** Trước giờ hết ca, ca đã có In, chưa có Out: form Out sớm, bắt buộc ghi chú mốc. `endsAt`: giờ hết ca. */
+    | { kind: 'early'; endsAt: IsoDateTime }
     | { kind: 'expired'; outAt: IsoDateTime | null }
-    | { kind: 'done'; outAt: IsoDateTime };
+    /** `note`: ghi chú mốc của Out, `null` khi không có. */
+    | { kind: 'done'; outAt: IsoDateTime; note: string | null };
 }
 
 export interface ApprovalViewDto {

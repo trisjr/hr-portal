@@ -93,7 +93,7 @@ describe('UAT #21: Khung bấm In mở trước giờ bắt đầu ca 15 phút',
     expect(checkInOf(await pressIn(sim, 'TNM001', 'Chiều', '13:15')).state).toMatchObject({ kind: 'done', inAt: vn(DAY, '13:15') });
     expect(await sim.record('TNM001', DAY)).toMatchObject({ inAfternoon: vn(DAY, '13:15'), outMorning: null });
 
-    expect(checkOutOf(await pressAt(sim, 'TNM001', 'CHECK_OUT', 'Sáng', '13:29')).state).toEqual({ kind: 'done', outAt: vn(DAY, '13:29') });
+    expect(checkOutOf(await pressAt(sim, 'TNM001', 'CHECK_OUT', 'Sáng', '13:29')).state).toEqual({ kind: 'done', outAt: vn(DAY, '13:29'), note: null });
     expect(await sim.record('TNM001', DAY)).toMatchObject({ outMorning: vn(DAY, '13:29'), inAfternoon: vn(DAY, '13:15') });
 
     expect(checkOutOf(await pressAt(sim, 'TNM002', 'CHECK_OUT', 'Sáng', '13:30')).state).toEqual({ kind: 'expired', outAt: null });

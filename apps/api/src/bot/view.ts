@@ -1,4 +1,4 @@
-import type { AttendanceRecord, ShiftName } from '../shared/model/attendance.js';
+import type { AttendanceRecord, PunchNote, ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { LogworkEntry } from '../shared/model/logwork.js';
 import type { HrRequest, RequestStatus } from '../shared/model/request.js';
@@ -42,7 +42,13 @@ export interface CheckOutView {
    * và mọi giờ trong ngày. Còn lại `null`: không có form, không có cảnh báo.
    */
   logworkEditor: LogworkEditor | null;
-  state: { kind: 'open' } | { kind: 'expired'; outAt: Date | null } | { kind: 'done'; outAt: Date };
+  state:
+    | { kind: 'open' }
+    /** Trước giờ hết ca, ca đã có In, chưa có Out: bấm Out sớm, bắt buộc ghi chú mốc (ADR 0009). `endsAt`: giờ hết ca. */
+    | { kind: 'early'; endsAt: Date }
+    | { kind: 'expired'; outAt: Date | null }
+    /** `note`: ghi chú mốc của Out, `null` khi không có. */
+    | { kind: 'done'; outAt: Date; note: PunchNote | null };
 }
 
 export type ApprovalPunches = Pick<AttendanceRecord, 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon'>;

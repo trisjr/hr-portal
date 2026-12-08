@@ -46,7 +46,7 @@ describe('UAT #3: 12:00 trang Check-out sáng, bấm ghi Out sáng', () => {
       dailyCode: '0.5X',
     });
     const view = await sim.sentView('TNM001', (i) => i.kind === 'CHECK_OUT' && i.shift === 'Sáng');
-    expect(checkOutOf(view).state).toEqual({ kind: 'done', outAt: vn(DAY, '12:03') });
+    expect(checkOutOf(view).state).toEqual({ kind: 'done', outAt: vn(DAY, '12:03'), note: null });
   });
 
   it('bấm lúc 13:30 (khung 12:00–13:30 đã đóng): màn Đã hết hạn, không ghi Out sáng', async () => {

@@ -12,6 +12,8 @@ export type ActionData =
       card: 'CHECK_IN' | 'CHECK_OUT';
       shift: ShiftName;
       choice: 'confirm';
+      /** Ghi chú mốc của Out trước giờ hết ca (ADR 0009), đã bỏ khoảng trắng hai đầu; `null` khi bỏ trống. */
+      note?: string | null;
     }
   | { verb: 'lateReason'; personnelId: string; workDate: LocalDate; shift: ShiftName; reason: string }
   | {
@@ -111,6 +113,7 @@ const schema = z.discriminatedUnion('verb', [
     card: z.enum(['CHECK_IN', 'CHECK_OUT']),
     shift,
     choice: z.enum(['confirm']),
+    note: input.transform((s) => s.trim() || null),
   }),
   z.object({ verb: z.literal('lateReason'), personnelId: id, workDate: localDate, shift, reason: input }),
   z.object({

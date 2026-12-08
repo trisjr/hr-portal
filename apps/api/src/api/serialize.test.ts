@@ -78,9 +78,12 @@ test('checkOut: mọi state', () => {
   expect(toDto({ kind: 'checkOut', view: { ...base, state: { kind: 'expired', outAt: AT } } })).toMatchObject({
     view: { state: { kind: 'expired', outAt: AT_ISO } },
   });
-  expect(toDto({ kind: 'checkOut', view: { ...base, state: { kind: 'done', outAt: AT } } })).toEqual({
+  expect(toDto({ kind: 'checkOut', view: { ...base, state: { kind: 'early', endsAt: AT } } })).toMatchObject({
+    view: { state: { kind: 'early', endsAt: AT_ISO } },
+  });
+  expect(toDto({ kind: 'checkOut', view: { ...base, state: { kind: 'done', outAt: AT, note: 'đi khám' } } })).toEqual({
     kind: 'checkOut',
-    view: { ...base, workDate: '2026-12-07', state: { kind: 'done', outAt: AT_ISO } },
+    view: { ...base, workDate: '2026-12-07', state: { kind: 'done', outAt: AT_ISO, note: 'đi khám' } },
   });
 });
 
@@ -168,7 +171,7 @@ test('toActionDto: view và message', () => {
   expect(
     toActionDto({
       kind: 'view',
-      view: { kind: 'checkOut', view: { personnelId: 'T', workDate: DAY, shift: 'Chiều', logworkEditor: null, state: { kind: 'done', outAt: AT } } },
+      view: { kind: 'checkOut', view: { personnelId: 'T', workDate: DAY, shift: 'Chiều', logworkEditor: null, state: { kind: 'done', outAt: AT, note: null } } },
     }),
   ).toMatchObject({ view: { view: { state: { outAt: AT_ISO } } } });
 });
