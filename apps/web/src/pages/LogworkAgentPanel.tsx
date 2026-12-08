@@ -136,7 +136,8 @@ function CreateTokenDialog({ onClose, onCreated }: { onClose: () => void; onCrea
                     <Button
                       key={n}
                       type="button"
-                      variant={n === days ? 'secondary' : 'outline'}
+                      variant="outline"
+                      className="aria-pressed:border-primary-edge aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground"
                       aria-pressed={n === days}
                       onClick={() => setDays(n)}
                     >
@@ -211,7 +212,7 @@ function TokenRow({ token, busy, onRevoke }: { token: PersonalAccessTokenDto; bu
           <span>Last used: {token.lastUsedAt === null ? 'Never' : formatDateTime(token.lastUsedAt)}</span>
         </p>
       </div>
-      <Button size="sm" variant="outline" disabled={busy} aria-label={`Revoke ${token.name}`} onClick={onRevoke}>
+      <Button size="sm" variant="outline" className="h-11 md:h-8" disabled={busy} aria-label={`Revoke ${token.name}`} onClick={onRevoke}>
         Revoke
       </Button>
     </li>
@@ -249,16 +250,17 @@ export function AgentPanel() {
     );
   };
 
-  const createButton = (
-    <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
+  const createButton = (className: string) => (
+    <Button size="sm" variant="outline" className={className} onClick={() => setCreating(true)}>
       <PlusIcon aria-hidden="true" />
       Create token
     </Button>
   );
 
   return (
-    <section aria-labelledby={headingId} className="mb-6 rounded-md border bg-card">
-      <div className="flex items-start justify-between gap-4 px-3.5 py-3">
+    <section aria-labelledby={headingId} className="@container mt-6 rounded-md border bg-card">
+      {/* Panel hẹp dưới 36rem: nút xuống dưới chữ, tràn ngang (như `ListSection`). */}
+      <div className="flex flex-col gap-2.5 px-3.5 py-3 @xl:flex-row @xl:items-start @xl:justify-between @xl:gap-4">
         <div className="min-w-0">
           <h2 id={headingId} className="label-caps text-label">
             Connect an AI agent
@@ -267,7 +269,7 @@ export function AgentPanel() {
             Let your own AI agent, such as Claude Code or VS Code, read and add your logwork with a personal token.
           </p>
         </div>
-        {state.status === 'ready' && state.data.length > 0 && <div className="shrink-0">{createButton}</div>}
+        {state.status === 'ready' && state.data.length > 0 && <div className="shrink-0">{createButton('h-11 w-full md:h-8 @xl:w-auto')}</div>}
       </div>
       {state.status === 'loading' && (
         <div className="border-t px-3.5 py-3">
@@ -283,7 +285,7 @@ export function AgentPanel() {
       )}
       {state.status === 'ready' && state.data.length === 0 && (
         <div className="border-t p-3.5">
-          <EmptyState title="No tokens yet" icon={<KeyRoundIcon className="size-5" aria-hidden="true" />} action={createButton}>
+          <EmptyState title="No tokens yet" icon={<KeyRoundIcon className="size-5" aria-hidden="true" />} action={createButton('h-11 md:h-8')}>
             Create a token to connect your AI agent to your logwork.
           </EmptyState>
         </div>
@@ -306,14 +308,15 @@ export function AgentPanel() {
         </div>
       )}
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent className="bg-popover shadow-none">
           <AlertDialogHeader>
-            <AlertDialogTitle>{`Revoke ${confirming?.name ?? ''}?`}</AlertDialogTitle>
+            <AlertDialogTitle className="font-display">{`Revoke ${confirming?.name ?? ''}?`}</AlertDialogTitle>
             <AlertDialogDescription>The AI agent using this token will stop working immediately.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
+              variant="destructive"
               onClick={() => {
                 if (confirming !== null) revoke(confirming);
                 setConfirmOpen(false);

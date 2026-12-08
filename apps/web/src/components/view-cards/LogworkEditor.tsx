@@ -194,6 +194,18 @@ export function LineDialog({
 /** Khóa React của một dòng theo cả nội dung: sửa thành công thì dòng dựng lại và đóng form sửa. */
 export const entryKey = (e: LogworkEntryDto) => [e.lineId, e.category, e.content, ...e.links].join('|');
 
+/** Nhãn link được xuống dòng ngay sau dấu "/" cuối, không cắt giữa chữ như `break-all`. */
+function LinkText({ label }: { label: string }) {
+  const i = label.lastIndexOf('/') + 1;
+  return (
+    <span className="min-w-0">
+      {label.slice(0, i)}
+      {i > 0 && <wbr />}
+      {label.slice(i)}
+    </span>
+  );
+}
+
 /** Phần chữ của một dòng logwork: giờ thêm (kèm ngày khi ghi bù), hạng mục, nội dung và link rút gọn. */
 export function EntryBody({ entry, workDate }: { entry: LogworkEntryDto; workDate: string }) {
   return (
@@ -214,10 +226,10 @@ export function EntryBody({ entry, workDate }: { entry: LogworkEntryDto; workDat
               target="_blank"
               rel="noopener noreferrer"
               title={url}
-              className="inline-flex min-w-0 items-center gap-1 text-xs break-all text-info underline-offset-2 hover:underline"
+              className="inline-flex min-w-0 items-center gap-1 text-xs break-words text-info underline-offset-2 hover:underline"
             >
               <LinkIcon className="size-3 shrink-0" aria-hidden="true" />
-              {linkLabel(url)}
+              <LinkText label={linkLabel(url)} />
             </a>
           ))}
         </div>
@@ -250,7 +262,14 @@ export function EntryRow({
       <EntryBody entry={entry} workDate={base.workDate} />
       {!readOnly && (
         <div className="flex shrink-0">
-          <Button variant="ghost" size="icon" aria-label="Edit line" onClick={() => setEditing(true)} disabled={act.busy !== null}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-11 md:size-9"
+            aria-label="Edit line"
+            onClick={() => setEditing(true)}
+            disabled={act.busy !== null}
+          >
             <PencilIcon aria-hidden="true" />
           </Button>
           {/* Sửa thành công thì khóa của dòng đổi, dòng dựng lại và dialog đóng; server từ chối thì bản nháp còn nguyên. */}
@@ -269,7 +288,7 @@ export function EntryRow({
           </LineDialog>
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Delete line" {...busyProps(act, deleteKey)}>
+              <Button variant="ghost" size="icon" className="size-11 md:size-9" aria-label="Delete line" {...busyProps(act, deleteKey)}>
                 <Trash2Icon aria-hidden="true" />
               </Button>
             </AlertDialogTrigger>
