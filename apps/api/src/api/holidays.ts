@@ -60,7 +60,7 @@ async function recomputeClosedDays(deps: SiteDeps, dates: LocalDate[]): Promise<
   const closed = dates.filter((d) => d < openFrom).sort();
   if (closed.length === 0) return;
   const set = new Set(closed);
-  await refreshRecords(deps, { from: closed[0]!, to: closed.at(-1)!, only: (_, d) => set.has(d) }, now);
+  await refreshRecords({ ...deps, timesheet: null }, { from: closed[0]!, to: closed.at(-1)!, only: (_, d) => set.has(d) }, now);
 }
 
 /** Ngày `YYYY-MM-DD` có thật; sai dạng hoặc không phải chuỗi thì `null`. */

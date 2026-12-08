@@ -10,6 +10,7 @@ import type { SiteDeps } from '../../site/deps.js';
 import { createReportBuilder, createReportDatasetLoader } from '../../reports/index.js';
 import { FakeClickUp } from '../../shared/fakes/fake-clickup.js';
 import { FakeClock } from '../../shared/fakes/fake-clock.js';
+import { FakeTimesheetList } from '../../shared/fakes/fake-timesheet-list.js';
 import { InMemoryExportStore } from '../../shared/fakes/in-memory-export-store.js';
 import { InMemoryEmployeeWriter } from '../../shared/fakes/in-memory-employee-writer.js';
 import { createInMemoryRepos } from '../../shared/fakes/in-memory-repos.js';
@@ -34,6 +35,8 @@ export interface HarnessOptions {
   ownerEmail?: string;
   /** `false`: như chưa đặt `CLICKUP_ARCHIVE_TOKEN` (site không có ClickUp). Mặc định bật, dùng `clickUp` giả. */
   clickUpArchiveEnabled?: boolean;
+  /** `false`: như chưa đặt `TIMESHEET_FLOW_URL` (jobs không có cổng Bảng giờ). Mặc định bật, dùng List giả. */
+  timesheetSyncEnabled?: boolean;
 }
 
 export const HARNESS_OWNER_EMAIL = 'owner@tenomad.com';
@@ -58,6 +61,7 @@ export function createHarness(options: HarnessOptions) {
   );
   const exportStore = new InMemoryExportStore();
   const clickUp = new FakeClickUp();
+  const timesheet = new FakeTimesheetList();
   const recorder = new RecordingCardSender(clock);
   const faults = new FaultyCardSender(recorder);
   const cards = new LoggingCardSender(faults, repos.botState);
@@ -107,6 +111,7 @@ export function createHarness(options: HarnessOptions) {
     clickUp: options.clickUpArchiveEnabled === false ? null : clickUp,
     units: repos.units,
     clickUpArchives: repos.clickUpArchives,
+    timesheet: options.timesheetSyncEnabled === false ? null : timesheet,
   };
 
   const harness = {
@@ -116,6 +121,8 @@ export function createHarness(options: HarnessOptions) {
     exportStore,
     /** ClickUp giả: thêm Folder bằng `clickUp.addFolder`, đọc task đã ghi ở `clickUp.tasks`. */
     clickUp,
+    /** List Bảng giờ giả: dòng ở `timesheet.rows`, các lô đã gửi ở `timesheet.calls`. */
+    timesheet,
     recorder,
     cards,
     rules,

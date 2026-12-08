@@ -47,6 +47,12 @@ export function localDateOf(instant: Date): LocalDate {
   return `${pad(z.getFullYear(), 4)}-${pad(z.getMonth() + 1)}-${pad(z.getDate())}` as LocalDate;
 }
 
+/** Giờ VN `HH:MM` của một thời điểm. */
+export function localTimeOf(instant: Date): LocalTime {
+  const z = new TZDate(instant.getTime(), BUSINESS_TZ);
+  return `${pad(z.getHours())}:${pad(z.getMinutes())}` as LocalTime;
+}
+
 export function instantAt(date: LocalDate, time: LocalTime): Date {
   const [y, m, d] = splitDate(date);
   const [hh, mm] = time.split(':').map(Number);

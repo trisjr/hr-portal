@@ -100,6 +100,7 @@ export async function xuatcongOnPostgres() {
     clickUp: null,
     units: db.units,
     clickUpArchives: db.clickUpArchives,
+    timesheet: null,
   });
   const deps: BotDeps = {
     clock,

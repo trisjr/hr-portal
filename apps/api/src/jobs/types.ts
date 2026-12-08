@@ -2,6 +2,7 @@ import type { BotDeps } from '../bot/deps.js';
 import type { ClickUpPort } from '../shared/ports/clickup.js';
 import type { ClickUpArchiveRepo, UnitRepo } from '../shared/ports/repos.js';
 import type { RescanLeaves } from '../shared/ports/rescan.js';
+import type { TimesheetPort } from '../shared/ports/timesheet.js';
 import type { LocalDate } from '../shared/time.js';
 
 /**
@@ -16,6 +17,8 @@ export type JobDeps = Omit<BotDeps, 'rescanLeaves'> & {
   /** Folder ClickUp của Unit. */
   units: UnitRepo;
   clickUpArchives: ClickUpArchiveRepo;
+  /** Ghi Bảng giờ lúc 23:00 (ADR 0008); `null` khi chưa đặt URL flow (chỉ ghi log). */
+  timesheet: TimesheetPort | null;
 };
 
 export interface Jobs {
@@ -30,7 +33,7 @@ export interface Jobs {
 
 /**
  * Slot theo ca và `END_OF_DAY` chỉ có vào ngày làm việc (`daySlots`). Việc phải chạy mỗi ngày lịch, kể cả cuối tuần và
- * ngày lễ, dùng slot riêng như `MONTH_CLOSE` và `ERASE_DEVICES`.
+ * ngày lễ, dùng slot riêng như `MONTH_CLOSE`, `ERASE_DEVICES` và `TIMESHEET_SYNC`.
  */
 export type SlotKind =
   | 'CHECK_IN_AM'
@@ -42,6 +45,7 @@ export type SlotKind =
   | 'CHAIN_1800'
   | 'END_OF_DAY'
   | 'ERASE_DEVICES'
+  | 'TIMESHEET_SYNC'
   | 'MONTH_CLOSE';
 
 export interface MonthRef {

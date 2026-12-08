@@ -13,6 +13,8 @@ export const ABSENT_PM_AT = parseLocalTime('14:00');
 /** Domain đóng Out chiều lúc này (`src/domain/shift.ts`). */
 export const END_OF_DAY_AT = parseLocalTime('23:59');
 const MONTH_CLOSE_AT = parseLocalTime('10:30');
+/** Giờ sync Bảng giờ (ADR 0008). */
+export const TIMESHEET_SYNC_AT = parseLocalTime('23:00');
 const MIDNIGHT = parseLocalTime('00:00');
 const DAY_MS = 86_400_000;
 const MONTH_CLOSE_WINDOW_MS = 7 * DAY_MS;
@@ -88,6 +90,15 @@ export function eraseDevicesSlot(date: LocalDate, goLiveDate: LocalDate): Slot |
   return slotOf('ERASE_DEVICES', date, instantAt(date, END_OF_DAY_AT), endOfDay(addDays(date, 1)));
 }
 
+/**
+ * Sync Bảng giờ (ADR 0008) lúc 23:00 mỗi ngày lịch, kể cả cuối tuần và ngày lễ, mở tới hết ngày hôm sau như việc cuối
+ * ngày. `null` với ngày trước `GoLiveDate`.
+ */
+export function timesheetSyncSlot(date: LocalDate, goLiveDate: LocalDate): Slot | null {
+  if (date < goLiveDate) return null;
+  return slotOf('TIMESHEET_SYNC', date, instantAt(date, TIMESHEET_SYNC_AT), endOfDay(addDays(date, 1)));
+}
+
 /** Giờ chốt công tháng `month` (ADR 0001): 10:30 ngày 1 tháng sau. Từ giờ này logwork của tháng đó chỉ còn xem. */
 export const monthClosesAt = (month: MonthRef): Date => instantAt(addDays(lastDayOf(month), 1), MONTH_CLOSE_AT);
 
@@ -121,7 +132,7 @@ export interface ScheduleInput {
 
 /**
  * Mọi slot có thể còn mở lúc `now`: slot của `LOOKBACK_DAYS` ngày qua và hôm nay, cộng chốt công tháng trước và việc xóa
- * thiết bị bấm của từng ngày lịch.
+ * thiết bị bấm, sync Bảng giờ của từng ngày lịch.
  */
 export function candidateSlots(i: ScheduleInput): Slot[] {
   const today = localDateOf(i.now);
@@ -131,6 +142,8 @@ export function candidateSlots(i: ScheduleInput): Slot[] {
     out.push(...daySlots({ ...i, date }));
     const erase = eraseDevicesSlot(date, i.goLiveDate);
     if (erase !== null) out.push(erase);
+    const timesheet = timesheetSyncSlot(date, i.goLiveDate);
+    if (timesheet !== null) out.push(timesheet);
   }
   const close = monthCloseSlot(previousMonthOf(today), i.goLiveDate);
   if (close !== null) out.push(close);

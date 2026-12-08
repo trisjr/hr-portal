@@ -120,6 +120,8 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     clickUp: ports.clickUp ?? null,
     units: repos.units,
     clickUpArchives: repos.clickUpArchives,
+    // Client HTTP của flow Bảng giờ nối ở ticket sau; tới lúc đó slot 23:00 chỉ ghi log.
+    timesheet: null,
   });
   const deps: BotDeps = { ...viewDeps, cards, exporter, rescanLeaves: jobs.rescanLeaves };
   const reports = createReportBuilder({ rules, shifts });

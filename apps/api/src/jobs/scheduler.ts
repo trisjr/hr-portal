@@ -11,6 +11,7 @@ import { refreshLogwork, refreshRecords } from './refresh.js';
 import { reportItems } from './reports.js';
 import { Rescanner } from './rescan.js';
 import { syncClickUpArchives } from './clickup-sync.js';
+import { syncTimesheet } from './timesheet-sync.js';
 import { candidateSlots, holidayWindow, isDue, isLastWorkingDayOfWeek, LOOKBACK_DAYS } from './schedule.js';
 import { clip, loadCardLog, sendAdminAlert, sendOnce, shortHash, type SendItem } from './send.js';
 import type { JobContext, JobDeps, Jobs, RunMode, Slot, SlotKind } from './types.js';
@@ -46,6 +47,7 @@ const SLOT_NAMES: Record<SlotKind, string> = {
   CHAIN_1800: '18:00 report',
   END_OF_DAY: '23:59 end-of-day job',
   ERASE_DEVICES: 'punch device erasure',
+  TIMESHEET_SYNC: '23:00 timesheet sync',
   MONTH_CLOSE: 'month-end export',
 };
 
@@ -165,6 +167,10 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
         break;
       case 'ERASE_DEVICES':
         await eraseExpiredDevices(ctx, now);
+        break;
+      case 'TIMESHEET_SYNC':
+        await refreshCacheSafe();
+        await syncTimesheet(ctx, run);
         break;
       case 'MONTH_CLOSE':
         return closeMonth(ctx, slot, mode, () => runRescan(false));

@@ -88,12 +88,12 @@ describe('monthCloseSlot', () => {
 });
 
 describe('candidateSlots, isDue', () => {
-  test('Thứ 7 lúc 07:00: việc 23:59 của Thứ 6 còn mở (gửi bù được), thẻ của Thứ 6 thì không', () => {
+  test('Thứ 7 lúc 07:00: việc 23:00, 23:59 của Thứ 6 còn mở (gửi bù được), thẻ của Thứ 6 thì không', () => {
     const now = vn('2026-12-12', '07:00');
     const due = candidateSlots({ now, holidays: [], shifts: SHIFTS, goLiveDate: GO_LIVE, rules })
       .filter((s) => isDue(s, now))
       .map((s) => s.id);
-    expect(due).toEqual(['END_OF_DAY:2026-12-11', 'ERASE_DEVICES:2026-12-11']);
+    expect(due).toEqual(['TIMESHEET_SYNC:2026-12-11', 'END_OF_DAY:2026-12-11', 'ERASE_DEVICES:2026-12-11']);
   });
 
   test('`at ≤ now < until`: đúng `at` là đến hạn, đúng `until` là hết', () => {
