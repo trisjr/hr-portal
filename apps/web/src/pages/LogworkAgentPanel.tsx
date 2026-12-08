@@ -23,13 +23,20 @@ const SERVER_NAME = 'hr-portal-logwork';
 
 const mcpUrl = () => `${window.location.origin}/mcp`;
 
-/** Lệnh thêm server vào Claude Code, kèm token trong header `Authorization`. */
+/**
+ * Lệnh thêm server vào Claude Code cho cả người dùng (`--scope user`, không ghi token vào file của dự án), kèm token trong
+ * header `Authorization`. `--header` đứng sau URL như ví dụ trong docs: nó nhận nhiều giá trị nên đặt trước tên sẽ nuốt luôn tên và URL.
+ */
 const claudeCodeCommand = (secret: string) =>
-  `claude mcp add --transport http ${SERVER_NAME} ${mcpUrl()} --header "Authorization: Bearer ${secret}"`;
+  `claude mcp add --transport http --scope user ${SERVER_NAME} ${mcpUrl()} --header "Authorization: Bearer ${secret}"`;
 
-/** Một mục của `.vscode/mcp.json` (hoặc `mcp.json` của người dùng) cho VS Code. */
-const vsCodeConfig = (secret: string) =>
-  JSON.stringify({ servers: { [SERVER_NAME]: { type: 'http', url: mcpUrl(), headers: { Authorization: `Bearer ${secret}` } } } }, null, 2);
+/** Một mục của `~/.copilot/mcp-config.json`, file cấu hình MCP gốc của Copilot (VS Code và Copilot CLI cùng đọc). */
+const copilotConfig = (secret: string) =>
+  JSON.stringify(
+    { mcpServers: { [SERVER_NAME]: { type: 'http', url: mcpUrl(), headers: { Authorization: `Bearer ${secret}` }, tools: ['*'] } } },
+    null,
+    2,
+  );
 
 async function copyText(text: string, what: string) {
   try {
@@ -41,7 +48,7 @@ async function copyText(text: string, what: string) {
 }
 
 /** Ô chỉ đọc kèm nút Copy. */
-function CopyField({ label, value, multiline = false }: { label: string; value: string; multiline?: boolean }) {
+function CopyField({ label, value, hint, multiline = false }: { label: string; value: string; hint?: string; multiline?: boolean }) {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
@@ -56,6 +63,7 @@ function CopyField({ label, value, multiline = false }: { label: string; value: 
       ) : (
         <Input readOnly aria-label={label} value={value} className="font-mono text-xs" />
       )}
+      {hint !== undefined && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -155,8 +163,18 @@ function CreateTokenDialog({ onClose, onCreated }: { onClose: () => void; onCrea
                 </AlertDescription>
               </Alert>
               <CopyField label="Token" value={created.secret} />
-              <CopyField label="Claude Code command" value={claudeCodeCommand(created.secret)} multiline />
-              <CopyField label="VS Code mcp.json entry" value={vsCodeConfig(created.secret)} multiline />
+              <CopyField
+                label="Claude Code command"
+                value={claudeCodeCommand(created.secret)}
+                hint="Run this command in a terminal. It adds the server for you across all your projects."
+                multiline
+              />
+              <CopyField
+                label="~/.copilot/mcp-config.json entry"
+                value={copilotConfig(created.secret)}
+                hint="Add this to your user-level file ~/.copilot/mcp-config.json (create it if missing). VS Code and Copilot CLI both read it. Never put it in a workspace or shared file."
+                multiline
+              />
             </div>
             <DialogFooter>
               <Button type="button" onClick={onClose}>
