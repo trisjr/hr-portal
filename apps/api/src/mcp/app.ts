@@ -1,32 +1,60 @@
-import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
+import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server';
 import { Hono } from 'hono';
-import { z } from 'zod';
-import { localDateOf } from '../shared/time.js';
+import { canUsePersonalTokens, hashPersonalToken } from '../api/personal-tokens.js';
+import type { PersonalAccessTokenStore } from '../shared/ports/personal-tokens.js';
 import type { SiteDeps } from '../site/deps.js';
+import { createToolRateLimiter } from './rate-limit.js';
+import { registerLogworkTools, type McpCaller } from './tools.js';
 
-/** Một `McpServer` mới cho mỗi request (stateless): handler SDK gọi factory này mỗi lượt. */
-function buildMcpServer(deps: SiteDeps): McpServer {
-  const server = new McpServer({ name: 'hr-portal-logwork', version: '1.0.0' });
-  server.registerTool(
-    'get_logwork_context',
-    {
-      description: 'Today in Asia/Ho_Chi_Minh.',
-      outputSchema: z.object({ today: z.string() }),
-      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-    },
-    () => {
-      const output = { today: localDateOf(deps.clock.now()) };
-      return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
-    },
-  );
-  return server;
+const NOT_FOUND = 'Not found.';
+const BAD_ORIGIN = 'Invalid request.';
+const UNAUTHORIZED = 'A valid personal token is required.';
+
+/**
+ * Người gọi theo header `Authorization: Bearer <token cá nhân>`: token còn hạn, chưa thu hồi, chủ token `Active` và phải
+ * logwork. Thành công thì ghi lần dùng gần nhất. Không ghi log token hay hash của nó.
+ */
+async function authenticate(deps: SiteDeps, store: PersonalAccessTokenStore, header: string | undefined): Promise<McpCaller | null> {
+  const secret = /^Bearer\s+(\S+)$/i.exec(header ?? '')?.[1];
+  if (secret === undefined) return null;
+  const now = deps.clock.now();
+  const token = await store.findUsable(hashPersonalToken(secret), now);
+  if (token === null) return null;
+  const actor = (await deps.employees.list()).find((e) => e.personnelId === token.personnelId) ?? null;
+  if (!canUsePersonalTokens(actor)) return null;
+  await store.touch(token.id, now);
+  return { tokenId: token.id, actor };
 }
 
-/** Endpoint MCP `/mcp` (ADR 0010): Streamable HTTP stateless, nằm ngoài `/api/*`. */
+/**
+ * Endpoint MCP `/mcp` (ADR 0010): Streamable HTTP stateless, mỗi request một `McpServer` mới, nhận cả client 2025-11-25
+ * lẫn 2026-07-28. Nằm ngoài `/api/*` nên không qua kiểm Origin và phiên của `/api`: `Origin` có mặt mà sai thì 403,
+ * không có thì cho qua (đặc tả transport MCP). `MCP_ENABLED` tắt thì 404, vẫn mount để không rơi sang fallback SPA.
+ */
 export function createMcpApp(deps: SiteDeps): Hono {
+  const origin = new URL(deps.config.site.baseUrl).origin;
+  const limiter = createToolRateLimiter(deps.clock);
+  const handler = createMcpHandler(({ authInfo }) => {
+    const server = new McpServer({ name: 'hr-portal-logwork', version: '1.0.0' });
+    registerLogworkTools(server, deps, authInfo!.extra!.caller as McpCaller, limiter);
+    return server;
+  });
   const app = new Hono();
-  const handler = createMcpHandler(() => buildMcpServer(deps));
-  // Không middleware nào đọc body trước: handler SDK tự đọc `c.req.raw`, nên không cần `parsedBody`.
-  app.all('/mcp', (c) => handler.fetch(c.req.raw));
+
+  app.all('/mcp', async (c) => {
+    const store = deps.personalTokens;
+    if (!store) return c.json({ error: NOT_FOUND }, 404);
+    const requestOrigin = c.req.header('Origin');
+    if (requestOrigin !== undefined && requestOrigin !== origin) return c.json({ error: BAD_ORIGIN }, 403);
+    const caller = await authenticate(deps, store, c.req.header('Authorization'));
+    if (caller === null) return c.json({ error: UNAUTHORIZED }, 401, { 'WWW-Authenticate': 'Bearer' });
+    // `token` của AuthInfo là id token, không phải token: tool không bao giờ thấy token thật.
+    const authInfo: AuthInfo = { token: caller.tokenId, clientId: caller.tokenId, scopes: [], extra: { caller } };
+    // Không middleware nào đọc body trước: handler SDK tự đọc `c.req.raw`, nên không cần `parsedBody`.
+    const res = await handler.fetch(c.req.raw, { authInfo });
+    res.headers.set('Cache-Control', 'no-store');
+    return res;
+  });
+
   return app;
 }
