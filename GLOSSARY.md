@@ -133,12 +133,16 @@ _Avoid_: duyệt ca vắng
 ## Logwork
 
 **Logwork** (`Logwork`):
-Các dòng công việc nhân viên tự khai cho một ngày làm việc, mỗi dòng nhập khi xong một việc. Mỗi dòng có giờ nhập, hạng mục, nội dung và có thể kèm một hoặc nhiều link (PR, tài liệu, ticket). Dòng không có trạng thái.
+Các dòng công việc nhân viên tự khai cho một ngày làm việc, mỗi dòng nhập khi xong một việc. Mỗi dòng có giờ nhập, hạng mục, nội dung và có thể kèm một hoặc nhiều link (PR, tài liệu, ticket). Dòng không có trạng thái. Dòng do agent AI của chính người đó ghi bằng token cá nhân vẫn là tự khai; không ai ghi logwork cho người khác.
 _Avoid_: hoạt động ClickUp, task report, báo cáo ngày
 
 **Ngày thiếu logwork** (`MissingLogwork`):
 Ngày làm việc mà người phải logwork vẫn chưa có dòng logwork nào lúc cuối ngày. Admin Accept hoặc Reject trong Nhóm Admin; chỉ Reject mới là vi phạm. Người đó thêm dòng trước khi Admin quyết thì việc xong là "đã có logwork" (`Has logwork`), không cần quyết; xóa hết dòng thì việc mở lại.
 _Avoid_: giải trình (không còn đơn giải trình), thiếu task
+
+**Token cá nhân** (`PersonalAccessToken`):
+Mã do một người phải logwork tự tạo trên HR Portal để agent AI của mình đọc và ghi logwork của chính mình. Có tên, có hạn, chủ token tự thu hồi; hết tác dụng khi người đó không còn Active.
+_Avoid_: API key, PAT, token MCP
 
 **Bản lưu ClickUp** (`ClickUpArchive`):
 Task ClickUp chứa logwork một tuần của một người cho một hạng mục, nằm trong nơi lưu ClickUp của Unit. Chỉ để lưu trữ: nội dung luôn chép lại từ logwork trên HR Portal, sửa trên ClickUp sẽ bị ghi đè; xóa hết dòng thì bản lưu còn lại với nội dung rỗng. Mỗi người tự bật cho mình, mặc định tắt.
