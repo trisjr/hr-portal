@@ -180,6 +180,32 @@ describe('/dev-login', () => {
   });
 });
 
+describe('/dev-timesheet', () => {
+  test('chạy sync Bảng giờ của ngày đang giả vào List giả và trả các dòng List đang giữ', async () => {
+    const { app } = createDevFakeApp(DEV_ENV);
+    const rowsOf = async () => {
+      const res = await app.request('/dev-timesheet');
+      expect(res.status).toBe(200);
+      return (await res.json()) as { workDate: string; rows: { key: string; morningIn: string | null }[] };
+    };
+
+    const first = await rowsOf();
+    expect(first.workDate).toBe('2026-12-07');
+    expect(first.rows.find((r) => r.key === 'ATT-20261207-TNM001')).toMatchObject({ morningIn: null });
+    expect(first.rows.some((r) => r.key === 'ATT-20261201-TNM001')).toBe(true);
+
+    const cookie = sessionOf(await app.request('/dev-login?as=member'));
+    const punch = await app.request('/api/actions', {
+      method: 'POST',
+      headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ verb: 'punch', personnelId: 'TNM001', workDate: '2026-12-07', card: 'CHECK_IN', shift: 'Sáng', choice: 'confirm' }),
+    });
+    expect(punch.status).toBe(200);
+
+    expect((await rowsOf()).rows.find((r) => r.key === 'ATT-20261207-TNM001')).toMatchObject({ morningIn: '08:05' });
+  });
+});
+
 describe('production không có /dev-login', () => {
   test('createServer thật: /dev-login là route SPA (chưa phiên thì 302 sang đăng nhập), không đặt cookie', async () => {
     const t = makeTestDeps(vn('2026-12-07', '09:00'));

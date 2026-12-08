@@ -45,6 +45,7 @@ const config: Config = {
   notify: { flowUrls: [], flowSecret: SECRET, adminChatId: null },
   devClockStart: null,
   clickUp: { archiveToken: null },
+  timesheet: null,
 };
 
 interface FlowCall {

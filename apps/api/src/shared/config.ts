@@ -22,6 +22,8 @@ export interface Config {
   devClockStart: Date | null;
   /** Token tài khoản dịch vụ ghi bản lưu ClickUp (ADR 0005). `null`: tắt hẳn tính năng. */
   clickUp: { archiveToken: string | null };
+  /** Flow Power Automate ghi Bảng giờ vào SharePoint List (ADR 0008). `null`: chưa đặt URL, sync chỉ ghi log. */
+  timesheet: { flowUrl: string; flowSecret: string } | null;
 }
 
 export class ConfigError extends Error {
@@ -125,6 +127,8 @@ const schema = z
     NOTIFY_FLOW_SECRET: required.optional(),
     NOTIFY_ADMIN_CHAT_ID: required.optional(),
     CLICKUP_ARCHIVE_TOKEN: required.optional(),
+    TIMESHEET_FLOW_URL: required.optional(),
+    TIMESHEET_FLOW_SECRET: required.optional(),
     DEV_CLOCK_START: parsed(
       parseIsoInstant,
       'phải là thời điểm ISO có múi giờ và có thật, ví dụ 2026-12-07T07:55:00+07:00',
@@ -171,6 +175,15 @@ const schema = z
       }
       if (v.NOTIFY_ADMIN_CHAT_ID === undefined) {
         ctx.addIssue({ code: 'custom', path: ['NOTIFY_ADMIN_CHAT_ID'], message: 'bắt buộc khi APP_ENV=production' });
+      }
+    }
+    // Bảng giờ (ADR 0008): không bắt buộc ở môi trường nào; đặt URL thì phải https và có secret riêng.
+    if (v.TIMESHEET_FLOW_URL !== undefined) {
+      if (!isHttps(v.TIMESHEET_FLOW_URL)) {
+        ctx.addIssue({ code: 'custom', path: ['TIMESHEET_FLOW_URL'], message: 'phải là URL https' });
+      }
+      if (v.TIMESHEET_FLOW_SECRET === undefined) {
+        ctx.addIssue({ code: 'custom', path: ['TIMESHEET_FLOW_SECRET'], message: 'bắt buộc khi đặt TIMESHEET_FLOW_URL' });
       }
     }
     if (v.APP_ENV === 'production' && v.DEV_CLOCK_START !== undefined) {
@@ -228,5 +241,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     },
     devClockStart: v.DEV_CLOCK_START ?? null,
     clickUp: { archiveToken: v.CLICKUP_ARCHIVE_TOKEN ?? null },
+    timesheet:
+      v.TIMESHEET_FLOW_URL === undefined || v.TIMESHEET_FLOW_SECRET === undefined
+        ? null
+        : { flowUrl: v.TIMESHEET_FLOW_URL, flowSecret: v.TIMESHEET_FLOW_SECRET },
   };
 }

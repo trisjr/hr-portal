@@ -15,6 +15,7 @@ import { withCacheSignals } from './realtime/signalling-cache.js';
 import { withSignals } from './realtime/signalling-repos.js';
 import { createReportBuilder, createReportDatasetLoader } from './reports/index.js';
 import { clockFromConfig } from './shared/clock.js';
+import { createTimesheetFlowClient } from './timesheet/flow-client.js';
 import type { Config } from './shared/config.js';
 import type { AppRepos } from './shared/ports/app-repos.js';
 import type { ClickUpPort } from './shared/ports/clickup.js';
@@ -37,6 +38,8 @@ export interface ServicePorts {
   flows: FlowClient[];
   /** Ghi bản lưu ClickUp; bỏ trống hoặc `null` khi chưa có `CLICKUP_ARCHIVE_TOKEN` (tính năng tắt). */
   clickUp?: ClickUpPort | null;
+  /** `fetch` của client flow Bảng giờ; mặc định `fetch` toàn cục. Test truyền bản giả. */
+  fetch?: typeof fetch;
   /** Mặc định: `clockFromConfig(config)` (giờ dev khi có `DEV_CLOCK_START`). */
   clock?: Clock;
   logger?: BotLogger;
@@ -121,8 +124,11 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     units: repos.units,
     timesheetHashes: repos.timesheetHashes,
     clickUpArchives: repos.clickUpArchives,
-    // Client HTTP của flow Bảng giờ nối ở ticket sau; tới lúc đó slot 23:00 chỉ ghi log.
-    timesheet: null,
+    // Không đặt `TIMESHEET_FLOW_URL` thì không có cổng: slot 23:00 chỉ ghi log (ADR 0008).
+    timesheet:
+      config.timesheet === null
+        ? null
+        : createTimesheetFlowClient({ url: config.timesheet.flowUrl, secret: config.timesheet.flowSecret, fetch: ports.fetch }),
   });
   const deps: BotDeps = { ...viewDeps, cards, exporter, rescanLeaves: jobs.rescanLeaves };
   const reports = createReportBuilder({ rules, shifts });
