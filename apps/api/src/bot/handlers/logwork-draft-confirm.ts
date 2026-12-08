@@ -1,4 +1,3 @@
-import { KeyedQueue } from '../../shared/keyed-queue.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { LogworkDraft } from '../../shared/model/logwork.js';
 import type { LocalDate } from '../../shared/time.js';
@@ -6,16 +5,10 @@ import type { ActionData } from '../action-data.js';
 import { notice, type DraftDeps } from '../deps.js';
 import type { ActionResult } from '../view.js';
 import { checkOutView, requestTurns, writeLogwork, writeRejection, type LogworkWrite } from './logwork.js';
-import { DRAFT_GONE } from './logwork-draft.js';
+import { DRAFT_GONE, draftTurns } from './logwork-draft.js';
 
 type ConfirmAction = Extract<ActionData, { verb: 'confirmDraft' | 'confirmDrafts' }>;
 type ConfirmResult = { ok: false; message: string } | { ok: true };
-
-/**
- * Lượt xác nhận bản nháp, lần lượt theo người và ngày: lượt xác nhận cả ngày kiểm mọi bản nháp rồi ghi trong cùng một
- * lượt, lượt xác nhận khác của ngày đó chờ tới khi xong.
- */
-const confirmTurns = new KeyedQueue();
 
 /** Lượt thêm dòng mà bản nháp `d` sẽ thành khi xác nhận. */
 const addOf = (d: LogworkDraft): LogworkWrite => ({
@@ -64,7 +57,7 @@ async function confirmOne(deps: DraftDeps, actor: Employee, d: LogworkDraft, now
  */
 export async function confirmDraft(deps: DraftDeps, actor: Employee, a: { workDate: LocalDate; draftId: string }): Promise<ConfirmResult> {
   const pid = actor.personnelId;
-  return confirmTurns.run(`${pid}:${a.workDate}`, async () => {
+  return draftTurns.run(`${pid}:${a.workDate}`, async () => {
     const draft = (await deps.logworkDrafts.listRange(pid, a.workDate, a.workDate)).find((d) => d.draftId === a.draftId);
     if (draft === undefined) return { ok: false, message: DRAFT_GONE };
     return (await confirmOne(deps, actor, draft, deps.clock.now())) ?? { ok: false, message: DRAFT_GONE };
@@ -78,7 +71,7 @@ export async function confirmDraft(deps: DraftDeps, actor: Employee, a: { workDa
  */
 export async function confirmDrafts(deps: DraftDeps, actor: Employee, a: { workDate: LocalDate }): Promise<ConfirmResult> {
   const pid = actor.personnelId;
-  return confirmTurns.run(`${pid}:${a.workDate}`, async () => {
+  return draftTurns.run(`${pid}:${a.workDate}`, async () => {
     const drafts = await deps.logworkDrafts.listRange(pid, a.workDate, a.workDate);
     const now = deps.clock.now();
     const rejected: string[] = [];

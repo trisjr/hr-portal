@@ -1,3 +1,4 @@
+import { KeyedQueue } from '../../shared/keyed-queue.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { LogworkDraft } from '../../shared/model/logwork.js';
 import type { LocalDate } from '../../shared/time.js';
@@ -21,12 +22,19 @@ export type DraftWriteResult = { ok: false; message: string } | { ok: true; draf
 export const DRAFT_GONE = 'This draft no longer exists.';
 
 /**
+ * Lượt sửa, bỏ, xác nhận bản nháp, lần lượt theo người và ngày của bản nháp: bản nháp vừa bỏ không thành dòng, bản nháp
+ * vừa sửa thành dòng với nội dung mới. Lượt xác nhận cả ngày kiểm mọi bản nháp rồi ghi trong cùng một lượt.
+ */
+export const draftTurns = new KeyedQueue();
+
+/**
  * Sửa hạng mục, nội dung, link của bản nháp `a.draftId` ngày `a.workDate` của chính `actor` (ADR 0011). Chịu lại mọi
  * luật ghi của dòng logwork trên ngày của bản nháp, và chỉ nhận hạng mục đang dùng: bản nháp mang hạng mục đã ngừng dùng
  * phải đổi hạng mục mới xác nhận được.
  */
 export async function editDraft(deps: DraftDeps, actor: Employee, a: DraftEdit): Promise<DraftWriteResult> {
   const pid = actor.personnelId;
+  return draftTurns.run(`${pid}:${a.workDate}`, async () => {
   const draft = (await deps.logworkDrafts.listRange(pid, a.workDate, a.workDate)).find((d) => d.draftId === a.draftId);
   if (draft === undefined) return { ok: false, message: DRAFT_GONE };
   const write = { verb: 'addLogwork', workDate: draft.workDate, category: a.category, content: a.content, links: a.links } as const;
@@ -37,6 +45,7 @@ export async function editDraft(deps: DraftDeps, actor: Employee, a: DraftEdit):
     { category: a.category, content: a.content.trim(), links: a.links },
   );
   return updated === null ? { ok: false, message: DRAFT_GONE } : { ok: true, draft: updated };
+  });
 }
 
 /**
@@ -63,8 +72,10 @@ export async function discardDraft(
   a: { workDate: LocalDate; draftId: string },
 ): Promise<{ ok: false; message: string } | { ok: true }> {
   const pid = actor.personnelId;
+  return draftTurns.run(`${pid}:${a.workDate}`, async () => {
   const draft = (await deps.logworkDrafts.listRange(pid, a.workDate, a.workDate)).find((d) => d.draftId === a.draftId);
   if (draft === undefined) return { ok: false, message: DRAFT_GONE };
   const removed = await deps.logworkDrafts.remove({ draftId: a.draftId, personnelId: pid });
   return removed === null ? { ok: false, message: DRAFT_GONE } : { ok: true };
+  });
 }

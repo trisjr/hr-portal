@@ -6,6 +6,8 @@ import { recordIdOf } from '../../shared/model/attendance.js';
 import { parseLocalDate } from '../../shared/time.js';
 import { emptyRecord } from '../punches.js';
 import { addFromAgent, writeLogwork } from './logwork.js';
+import { discardDraft, editDraft } from './logwork-draft.js';
+import { confirmDraft } from './logwork-draft-confirm.js';
 
 /** Thứ 2. */
 const DAY = '2026-12-07';
@@ -128,5 +130,48 @@ describe('writeLogwork', () => {
     expect(g).toMatchObject({ ok: true, kind: 'recorded' });
     expect(i).toEqual(reused);
     expect(await h.repos.logworkEntries.listRange('TNM001', from, D)).toHaveLength(2);
+  });
+});
+
+describe('sửa, bỏ bản nháp chạy lần lượt với lượt xác nhận cùng ngày (ADR 0011)', () => {
+  async function withDraft() {
+    const { h } = await setup();
+    const owner = h.people.find((p) => p.personnelId === 'TNM001')!;
+    // Chưa có mốc nào: thêm qua agent thành bản nháp.
+    const added = await addFromAgent(h.siteDeps, owner, { verb: 'addLogwork', workDate: D, ...LINE }, { tokenId: '1', requestId: 'req-1' });
+    expect(added).toMatchObject({ ok: true, kind: 'draft' });
+    const [draft] = await h.siteDeps.logworkDrafts.listRange('TNM001', D, D);
+    return { h, owner, key: { workDate: D, draftId: draft!.draftId } };
+  }
+
+  test('bỏ bản nháp đúng lúc đang xác nhận nó: lượt nào vào trước thì xong, lượt sau báo bản nháp không còn; không có dòng của bản nháp đã bỏ', async () => {
+    const first = await withDraft();
+    const [confirmed, discarded] = await Promise.all([
+      confirmDraft(first.h.siteDeps, first.owner, first.key),
+      discardDraft(first.h.siteDeps, first.owner, first.key),
+    ]);
+    expect(confirmed).toEqual({ ok: true });
+    expect(discarded).toEqual({ ok: false, message: 'This draft no longer exists.' });
+    expect(await first.h.repos.logworkEntries.listDay('TNM001', D)).toHaveLength(1);
+
+    const second = await withDraft();
+    const [dropped, late] = await Promise.all([
+      discardDraft(second.h.siteDeps, second.owner, second.key),
+      confirmDraft(second.h.siteDeps, second.owner, second.key),
+    ]);
+    expect(dropped).toEqual({ ok: true });
+    expect(late).toEqual({ ok: false, message: 'This draft no longer exists.' });
+    expect(await second.h.repos.logworkEntries.listDay('TNM001', D)).toEqual([]);
+  });
+
+  test('sửa bản nháp ngay trước khi xác nhận: dòng mang nội dung đã sửa', async () => {
+    const { h, owner, key } = await withDraft();
+    const [edited, confirmed] = await Promise.all([
+      editDraft(h.siteDeps, owner, { ...key, ...LINE, content: 'Đã sửa' }),
+      confirmDraft(h.siteDeps, owner, key),
+    ]);
+    expect(edited).toMatchObject({ ok: true });
+    expect(confirmed).toEqual({ ok: true });
+    expect((await h.repos.logworkEntries.listDay('TNM001', D)).map((e) => e.content)).toEqual(['Đã sửa']);
   });
 });
