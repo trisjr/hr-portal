@@ -111,6 +111,7 @@ describe('Bảng giờ: sync 23:00', () => {
       afternoonIn: null,
       afternoonOut: null,
       workedHours: 0,
+      notes: null,
     });
   });
 
@@ -349,5 +350,75 @@ describe('Bảng giờ: hạn của một lượt chạy', () => {
     expect(new Set([...firstNight, ...rest]).size).toBe(320);
     expect(h.timesheet.rows.size).toBe(320);
     expect(adminAlerts(h)).toHaveLength(1);
+  });
+});
+
+describe('Bảng giờ: cột Notes (Ghi chú mốc và lý do đơn ân hạn, issue #157)', () => {
+  const graceRequest = (h: Harness, status: 'Chờ duyệt' | 'Từ chối', reason: string) =>
+    h.repos.requests.create({
+      type: 'LATE_GRACE',
+      personnelId: 'TNM001',
+      workDate: d('2026-12-07'),
+      shift: 'Sáng',
+      reason,
+      note: null,
+      status,
+      approver: 'TNM020',
+      decidedBy: null,
+      decidedAt: null,
+      submitDeadline: null,
+    });
+
+  test('ghi chú Out chiều và đơn ân hạn ca sáng: mỗi mục một dòng theo thứ tự mốc, dạng "<Mốc> HH:mm: <nội dung>"', async () => {
+    const h = await setup('2026-12-08');
+    await seedRecord(h, 'TNM001', '2026-12-07', {
+      inMorning: vn('2026-12-07', '08:20'),
+      outMorning: vn('2026-12-07', '12:00'),
+      inAfternoon: vn('2026-12-07', '13:30'),
+      outAfternoon: vn('2026-12-07', '15:00'),
+      punchNotes: { outAfternoon: 'đi khám bệnh' },
+    });
+    await graceRequest(h, 'Chờ duyệt', 'Kẹt xe');
+
+    await syncAt(h, '2026-12-08');
+
+    expect(rowOf(h, 'TNM001', '2026-12-07')?.notes).toBe('In sáng 08:20: Kẹt xe\nOut chiều 15:00: đi khám bệnh');
+  });
+
+  test('ngày không có ghi chú mốc và không có đơn ân hạn: notes là null', async () => {
+    const h = await setup('2026-12-08');
+    await seedRecord(h, 'TNM001', '2026-12-07', { inMorning: vn('2026-12-07', '08:00'), outMorning: vn('2026-12-07', '12:00') });
+
+    await syncAt(h, '2026-12-08');
+
+    expect(rowOf(h, 'TNM001', '2026-12-07')?.notes).toBeNull();
+    expect(rowOf(h, 'TNM001', '2026-12-08')?.notes).toBeNull();
+  });
+
+  test('đơn ân hạn bị từ chối vẫn đưa lý do vào Notes', async () => {
+    const h = await setup('2026-12-08');
+    await seedRecord(h, 'TNM001', '2026-12-07', { inMorning: vn('2026-12-07', '08:40') });
+    await graceRequest(h, 'Từ chối', 'Mưa to');
+
+    await syncAt(h, '2026-12-08');
+
+    expect(rowOf(h, 'TNM001', '2026-12-07')?.notes).toBe('In sáng 08:40: Mưa to');
+  });
+
+  test('thêm ghi chú mốc sau lần sync: lượt sau gửi lại đúng dòng đó', async () => {
+    const h = await setup('2026-12-08');
+    await seedRecord(h, 'TNM001', '2026-12-08', { inMorning: vn('2026-12-08', '08:00') });
+    await syncAt(h, '2026-12-08');
+    const sent = h.timesheet.calls.length;
+
+    await seedRecord(h, 'TNM001', '2026-12-08', {
+      inMorning: vn('2026-12-08', '08:00'),
+      outMorning: vn('2026-12-08', '10:00'),
+      punchNotes: { outMorning: 'đón con' },
+    });
+    await syncNight(h, '2026-12-09');
+
+    expect(sentKeys(h, sent)).toContain('ATT-20261208-TNM001');
+    expect(rowOf(h, 'TNM001', '2026-12-08')?.notes).toBe('Out sáng 10:00: đón con');
   });
 });
