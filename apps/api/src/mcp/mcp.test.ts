@@ -419,6 +419,51 @@ describe('update_logwork_entry', () => {
       [viaMcp, '2026-12-07T02:00:00.000Z', 'Sửa dòng MCP'],
     ]);
   });
+
+  test('giữ được hạng mục Admin đã ngừng dùng khi đó là hạng mục hiện tại của dòng; đổi sang hạng mục ngừng dùng khác thì isError', async () => {
+    const { t, update, added } = await writer();
+    const retired = (await t.repos.logworkCategories.add('Retired'))!;
+    await t.repos.logworkCategories.update(retired.id, { active: false });
+    const old = await t.repos.logworkEntries.add({
+      personnelId: 'TNM001', workDate: parseLocalDate('2026-12-07'), addedAt: NOW, category: 'Old', content: 'Dòng hạng mục cũ', links: [],
+    });
+    const dev = await added();
+
+    const kept = await update({ lineId: old.lineId, category: 'Old', content: 'Vẫn hạng mục cũ' });
+    expect(kept.isError).toBeFalsy();
+    expect((kept.structuredContent as { line: { category: string } }).line.category).toBe('Old');
+
+    for (const [lineId, category] of [[old.lineId, 'Retired'], [dev, 'Old']]) {
+      const result = await update({ lineId, category, content: 'Đổi hạng mục' });
+      expect(result.isError, category).toBe(true);
+      expect(result.content).toEqual([{ type: 'text', text: 'Choose a category from the list.' }]);
+    }
+    const lines = await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'));
+    expect(lines.map((l) => [l.category, l.content])).toEqual([['Old', 'Vẫn hạng mục cũ'], ['Dev', 'Sửa lỗi đăng nhập']]);
+  });
+
+  test('mỗi luật ghi trả isError với lời báo của site và không đổi dòng', async () => {
+    const { t, update, added } = await writer();
+    const lineId = await added();
+    const cases: [Record<string, unknown>, string][] = [
+      [{ content: '   ' }, 'This card is invalid or no longer usable.'],
+      [{ content: 'x'.repeat(501) }, 'This card is invalid or no longer usable.'],
+      [{ links: ['https://ok.example.com', 'javascript:alert(1)'] }, 'Links must start with http:// or https://.'],
+      [{ workDate: '2026-12-08' }, 'You cannot log work for a future day.'],
+      [{ workDate: '07/12/2026' }, 'workDate must be a date in YYYY-MM-DD format, e.g. 2026-12-07.'],
+    ];
+    for (const [args, message] of cases) {
+      const result = await update({ lineId, ...args });
+      expect(result.isError, message).toBe(true);
+      expect(result.content).toEqual([{ type: 'text', text: message }]);
+    }
+    t.clock.set(new Date('2027-01-02T02:00:00Z'));
+    const closed = await update({ lineId });
+    expect(closed.content).toEqual([{ type: 'text', text: 'This month is closed. Logwork can no longer be changed.' }]);
+
+    const lines = await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'));
+    expect(lines.map((l) => [l.lineId, l.content, l.links])).toEqual([[lineId, 'Sửa lỗi đăng nhập', []]]);
+  });
 });
 
 test('log không bao giờ chứa token hay hash của token', async () => {
