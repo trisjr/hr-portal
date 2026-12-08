@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { vn } from '../bot/testing/fixtures.js';
+import { parseLocalDate } from '../shared/time.js';
 import { TEST_ORIGIN } from '../site/testing.js';
 import { setupMcpServer } from './testing.js';
 
@@ -111,4 +113,136 @@ describe('client MCP SDK', () => {
       }
     }
   });
+});
+
+describe('get_logwork_context', () => {
+  test('trả chủ token, hôm nay theo giờ VN, hạng mục đang dùng theo thứ tự Admin và giờ chốt tháng này, tháng trước', async () => {
+    const { t, connect, createToken } = await setup();
+    const categories = t.repos.logworkCategories;
+    const dev = (await categories.add('Dev'))!;
+    const old = (await categories.add('Old'))!;
+    const meeting = (await categories.add('Meeting'))!;
+    await categories.update(old.id, { active: false });
+    await categories.reorder([meeting.id, old.id, dev.id]);
+    // 23:30 giờ VN ngày 7/12 vẫn là "hôm nay" 7/12, dù giờ UTC đã sang 16:30.
+    t.clock.set(vn('2026-12-07', '23:30'));
+    const { secret } = await createToken(MEMBER);
+    const { client } = await connect(secret);
+
+    const result = await client.callTool({ name: 'get_logwork_context', arguments: {} });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual({
+      person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn A' },
+      required: true,
+      today: '2026-12-07',
+      categories: ['Meeting', 'Dev'],
+      months: [
+        { month: '2026-12', closesAt: '2027-01-01T03:30:00.000Z', closed: false },
+        { month: '2026-11', closesAt: '2026-12-01T03:30:00.000Z', closed: true },
+      ],
+      rules: expect.any(String) as string,
+    });
+  });
+});
+
+describe('list_logwork_days', () => {
+  test('các ngày phải logwork tới hôm nay kèm dòng; ngày không dòng và không nghỉ cả ngày có cờ empty', async () => {
+    const { t, connect, createToken } = await setup();
+    t.repos.leaves.seed([{ personnelId: 'TNM001', date: parseLocalDate('2026-12-04'), type: 'P', half: 'Cả ngày' }]);
+    const line = await t.repos.logworkEntries.add({
+      personnelId: 'TNM001',
+      workDate: parseLocalDate('2026-12-03'),
+      addedAt: vn('2026-12-03', '17:00'),
+      category: 'Dev',
+      content: 'Sửa lỗi đăng nhập',
+      links: ['https://github.com/x/y/pull/1'],
+    });
+    await t.repos.logworkEntries.add({
+      personnelId: 'TNM002',
+      workDate: parseLocalDate('2026-12-02'),
+      addedAt: vn('2026-12-02', '17:00'),
+      category: 'Dev',
+      content: 'Dòng của người khác',
+      links: [],
+    });
+    const { secret } = await createToken(MEMBER);
+    const { client } = await connect(secret, '2026-07-28');
+
+    const result = await client.callTool({ name: 'list_logwork_days', arguments: { month: '2026-12' } });
+    expect(result.isError).toBeFalsy();
+    const page = result.structuredContent as { month: string; closed: boolean; days: { date: string; onLeave: boolean; empty: boolean; entries: unknown[] }[] };
+    expect(page.month).toBe('2026-12');
+    expect(page.closed).toBe(false);
+    expect(page.days.map(({ date, onLeave, empty }) => ({ date, onLeave, empty }))).toEqual([
+      { date: '2026-12-07', onLeave: false, empty: true },
+      { date: '2026-12-04', onLeave: true, empty: false },
+      { date: '2026-12-03', onLeave: false, empty: false },
+      { date: '2026-12-02', onLeave: false, empty: true },
+      { date: '2026-12-01', onLeave: false, empty: true },
+    ]);
+    expect(page.days[2]!.entries).toEqual([
+      {
+        lineId: line.lineId,
+        addedAt: '2026-12-03T10:00:00.000Z',
+        category: 'Dev',
+        content: 'Sửa lỗi đăng nhập',
+        links: ['https://github.com/x/y/pull/1'],
+      },
+    ]);
+  });
+
+  test('không truyền month thì lấy tháng hiện tại theo giờ VN', async () => {
+    const { connect, createToken } = await setup();
+    const { secret } = await createToken(MEMBER);
+    const { client } = await connect(secret);
+    const result = await client.callTool({ name: 'list_logwork_days', arguments: {} });
+    expect((result.structuredContent as { month: string }).month).toBe('2026-12');
+  });
+
+  test('tháng không có ngày nào phải logwork trả danh sách rỗng; month sai định dạng trả isError', async () => {
+    const { connect, createToken } = await setup();
+    const { secret } = await createToken(MEMBER);
+    const { client } = await connect(secret);
+    const future = await client.callTool({ name: 'list_logwork_days', arguments: { month: '2027-01' } });
+    expect((future.structuredContent as { days: unknown[] }).days).toEqual([]);
+    const bad = await client.callTool({ name: 'list_logwork_days', arguments: { month: '12/2026' } });
+    expect(bad.isError).toBe(true);
+    expect(bad.content).toEqual([{ type: 'text', text: 'month must be in YYYY-MM format, e.g. 2026-12.' }]);
+  });
+});
+
+describe('giới hạn lượt đọc theo token', () => {
+  test('lượt đọc thứ 121 trong một phút trả isError; token khác không bị ảnh hưởng; qua phút thì đọc lại được', async () => {
+    const { t, connect, createToken } = await setup();
+    const busy = await createToken(MEMBER, { name: 'Bận' });
+    const idle = await createToken(MEMBER, { name: 'Rảnh' });
+    const { client } = await connect(busy.secret);
+    for (let i = 1; i <= 120; i++) {
+      const ok = await client.callTool({ name: i % 2 === 0 ? 'get_logwork_context' : 'list_logwork_days', arguments: {} });
+      expect(ok.isError, `lượt ${i}`).toBeFalsy();
+    }
+    const limited = await client.callTool({ name: 'get_logwork_context', arguments: {} });
+    expect(limited.isError).toBe(true);
+    expect(JSON.stringify(limited.content)).toMatch(/Too many read calls.*Stop/);
+
+    const other = (await connect(idle.secret)).client;
+    expect((await other.callTool({ name: 'get_logwork_context', arguments: {} })).isError).toBeFalsy();
+
+    t.clock.set(new Date(NOW.getTime() + 60_000));
+    expect((await client.callTool({ name: 'get_logwork_context', arguments: {} })).isError).toBeFalsy();
+  });
+});
+
+test('log không bao giờ chứa token hay hash của token', async () => {
+  const { t, api, rawMcp, connect, createToken } = await setup();
+  const { secret, token } = await createToken(MEMBER);
+  const { client } = await connect(secret);
+  await client.callTool({ name: 'list_logwork_days', arguments: {} });
+  await rawMcp({ Authorization: `Bearer ${secret}x` });
+  await api('DELETE', `/api/personal-tokens/${token.id}`, MEMBER);
+  await rawMcp({ Authorization: `Bearer ${secret}` });
+  const hash = createHash('sha256').update(secret).digest('hex');
+  const logs = t.logger.lines.join('\n');
+  expect(logs).not.toContain(secret);
+  expect(logs).not.toContain(hash);
 });
