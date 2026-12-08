@@ -91,7 +91,7 @@ describe('thu hồi token', () => {
   test('id token của người khác hoặc không có thật bị từ chối và không đổi gì', async () => {
     const { api, createToken } = await setupMcpServer({ now: NOW });
     const theirs = await createToken(OTHER_MEMBER);
-    for (const id of [theirs.token.id, '999999', 'abc']) {
+    for (const id of [theirs.token.id, '999999', '9999999999', 'abc']) {
       expect((await api('DELETE', `/api/personal-tokens/${id}`, MEMBER)).status, id).toBe(404);
     }
     expect(await (await api('GET', '/api/personal-tokens', OTHER_MEMBER)).json()).toEqual([theirs.token]);

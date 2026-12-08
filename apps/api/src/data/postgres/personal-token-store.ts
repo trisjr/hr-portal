@@ -1,5 +1,6 @@
 import type { PersonalAccessToken } from '../../shared/model/personal-access-token.js';
 import type { PersonalAccessTokenStore } from '../../shared/ports/personal-tokens.js';
+import { integerIdOf as idOf } from './codec.js';
 import type { Database } from './db.js';
 
 interface Row {
@@ -23,9 +24,6 @@ const fromRow = (r: Row): PersonalAccessToken => ({
   revokedAt: r.revoked_at,
   lastUsedAt: r.last_used_at,
 });
-
-/** Id do người dùng gửi lên: không phải số nguyên dương thì không khớp token nào. */
-const idOf = (id: string): number | null => (/^[1-9]\d{0,9}$/.test(id) ? Number(id) : null);
 
 /** Bảng `personal_access_tokens` (chỉ lưu SHA-256 của token). */
 export class PgPersonalAccessTokenStore implements PersonalAccessTokenStore {
