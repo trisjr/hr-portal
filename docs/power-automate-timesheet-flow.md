@@ -22,8 +22,10 @@ Tenant đã cho phép trigger HTTP "Anyone" và owner đã có license Premium c
 
 ### 1.1 Tạo List
 
-1. Mở site SharePoint mà HR đang dùng (site có sổ nghỉ phép/WFH là hợp lý nhất).
-2. **New** → **List** → **Blank list**. Tên: `HR_Timesheet`. Bỏ tích "Show in site navigation" nếu không muốn hiện ở menu.
+1. Mở site SharePoint mà HR đang dùng (site có sổ nghỉ phép/WFH là hợp lý nhất), ở trang **Home** của site hoặc ⚙ → **Site contents**. Đừng mở một thư viện tài liệu (như "Documents"): nút **Add New** trong thư viện chỉ tạo file và folder, không có **List**.
+2. Ở thanh lệnh trên cùng của trang Home hoặc Site contents: **+ New** → **List** → **Blank list**. Tên: `HR_Timesheet`. Bỏ tích "Show in site navigation" nếu không muốn hiện ở menu.
+
+   Không thấy **List** trong menu **+ New**: tài khoản cần quyền Edit trở lên trên site. Cách khác: mở app **Microsoft Lists** → **+ New list** → **Blank list**, ô **Save to** chọn site HR.
 
 ### 1.2 Tạo cột
 
