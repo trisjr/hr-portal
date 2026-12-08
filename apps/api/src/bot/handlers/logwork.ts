@@ -45,6 +45,15 @@ export type LogworkWriteResult =
   | { ok: false; message: string }
   | { ok: true; line?: LogworkEntry; lines: LogworkEntry[] };
 
+/**
+ * Lượt ghi do agent AI của chính người đó gửi qua MCP (ADR 0010): id token cá nhân đã dùng và, khi thêm dòng,
+ * `requestId` để gọi lại sau khi rớt kết nối không thêm dòng thứ hai.
+ */
+export interface McpWriteOrigin {
+  tokenId: string;
+  requestId?: string;
+}
+
 /** Nội dung dòng logwork sau khi cắt khoảng trắng phải dài 1–500 ký tự. Lời báo giống thẻ không hợp lệ, như site vẫn báo. */
 const LINE_CONTENT_MAX = 500;
 const INVALID_CONTENT = 'This card is invalid or no longer usable.';
@@ -173,7 +182,12 @@ async function syncMissingLogwork(deps: BotDeps, person: Employee, workDate: Loc
  * ngày đó qua `writeDay`, trong hàng đợi theo RecordID. Trang site và công cụ MCP cùng gọi để cùng chịu mọi luật ghi; chỉ
  * sửa, xóa được dòng của chính `actor`. Trả dòng vừa ghi và các dòng của ngày sau lượt ghi.
  */
-export async function writeLogwork(deps: BotDeps, actor: Employee, a: LogworkWrite): Promise<LogworkWriteResult> {
+export async function writeLogwork(
+  deps: BotDeps,
+  actor: Employee,
+  a: LogworkWrite,
+  mcp?: McpWriteOrigin,
+): Promise<LogworkWriteResult> {
   const reject = (message: string): LogworkWriteResult => ({ ok: false, message });
   const now = deps.clock.now();
   if (a.verb !== 'deleteLogwork') {
