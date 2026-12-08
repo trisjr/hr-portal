@@ -1,7 +1,7 @@
 import type { PersonalAccessTokenCreatedDto, PersonalAccessTokenDto } from '@hr-portal/contract';
-import { createHash, randomBytes } from 'node:crypto';
-import { logworkApplies, type Employee } from '../shared/model/employee.js';
-import { PERSONAL_TOKEN_LIFETIMES, type PersonalAccessToken } from '../shared/model/personal-access-token.js';
+import { randomBytes } from 'node:crypto';
+import type { Employee } from '../shared/model/employee.js';
+import { hashPersonalAccessToken, PERSONAL_TOKEN_LIFETIMES, type PersonalAccessToken } from '../shared/model/personal-access-token.js';
 import type { Clock } from '../shared/ports/clock.js';
 import type { PersonalAccessTokenStore } from '../shared/ports/personal-access-tokens.js';
 
@@ -10,12 +10,6 @@ const BAD_NAME = 'Name must be 1 to 100 characters.';
 const BAD_DAYS = `days must be one of ${PERSONAL_TOKEN_LIFETIMES.join(', ')}.`;
 const MAX_NAME = 100;
 const DAY_MS = 86_400_000;
-
-/** SHA-256 của token: kho chỉ lưu giá trị này, như token đăng nhập. */
-export const hashPersonalAccessToken = (secret: string) => createHash('sha256').update(secret).digest('hex');
-
-/** Người được có token cá nhân và được `/mcp` nhận là người gọi: `Active` và phải logwork (ADR 0010). */
-export const canUsePersonalAccessTokens = (e: Employee | null): e is Employee => e !== null && e.active && logworkApplies(e);
 
 const toDto = (t: PersonalAccessToken): PersonalAccessTokenDto => ({
   id: t.id,

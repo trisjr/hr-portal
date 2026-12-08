@@ -1,6 +1,6 @@
 import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server';
 import { Hono } from 'hono';
-import { canUsePersonalAccessTokens, hashPersonalAccessToken } from '../api/personal-access-tokens.js';
+import { canUsePersonalAccessTokens, hashPersonalAccessToken } from '../shared/model/personal-access-token.js';
 import type { PersonalAccessTokenStore } from '../shared/ports/personal-access-tokens.js';
 import type { SiteDeps } from '../site/deps.js';
 import { createToolRateLimiter } from './rate-limit.js';

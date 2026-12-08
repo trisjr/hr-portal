@@ -33,12 +33,7 @@ import { approvalDetailView } from './approvals.js';
 import { ATTENDANCE_DETAIL_FORBIDDEN, attendanceDetailDto, attendancePeople, attendanceScope } from './attendance-detail.js';
 import { openEvents } from './events.js';
 import { canReadLogwork, logworkMonth, logworkPeople, parseMonth } from './logwork.js';
-import {
-  canUsePersonalAccessTokens,
-  createPersonalAccessToken,
-  listPersonalAccessTokens,
-  PERSONAL_ACCESS_TOKENS_FORBIDDEN,
-} from './personal-access-tokens.js';
+import { createPersonalAccessToken, listPersonalAccessTokens, PERSONAL_ACCESS_TOKENS_FORBIDDEN } from './personal-access-tokens.js';
 import { CLICKUP_OWN_ONLY, clickUpWeek, currentIsoWeek, setClickUpSync, syncOwnWeek, type ClickUpSiteDeps } from './clickup-sync.js';
 import { addCategory, categoryList, reorderCategories, updateCategory, type CategoryWrite } from './logwork-categories.js';
 import {
@@ -61,6 +56,7 @@ import {
 import { toActionDto, toDto } from './serialize.js';
 import { clientIp } from '../site/client-ip.js';
 import { recordIdOf } from '../shared/model/attendance.js';
+import { canUsePersonalAccessTokens } from '../shared/model/personal-access-token.js';
 import { nextChangeAt, punchOpensAt, todayPage } from './today.js';
 import { addHolidays, BAD_YEAR, deleteHolidays, holidayList, parseYear, renameHolidays, type HolidayWrite } from './holidays.js';
 import { addUnit, removeUnit, renameUnit, setUnitActive, unitList, type UnitWrite } from './units.js';
