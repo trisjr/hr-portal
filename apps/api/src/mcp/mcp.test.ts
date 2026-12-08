@@ -356,9 +356,10 @@ describe('add_logwork_entry', () => {
       [{ content: 'x'.repeat(501) }, 'This card is invalid or no longer usable.'],
       [{ links: ['https://ok.example.com', 'ftp://files.example.com/a'] }, 'Links must start with http:// or https://.'],
       [{ workDate: '07/12/2026' }, 'workDate must be a date in YYYY-MM-DD format, e.g. 2026-12-07.'],
+      [{ requestId: '  ' }, 'requestId must not be empty. Send a new unique id, e.g. a UUID, for each new line.'],
     ];
     for (const [i, [args, message]] of cases.entries()) {
-      const result = await add({ ...args, requestId: `req-${i}` });
+      const result = await add({ requestId: `req-${i}`, ...args });
       expect(result.isError, message).toBe(true);
       expect(result.content).toEqual([{ type: 'text', text: message }]);
     }

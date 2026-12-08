@@ -20,6 +20,7 @@ export interface McpCaller {
 
 const BAD_MONTH = 'month must be in YYYY-MM format, e.g. 2026-12.';
 const BAD_DATE = 'workDate must be a date in YYYY-MM-DD format, e.g. 2026-12-07.';
+const EMPTY_REQUEST_ID = 'requestId must not be empty. Send a new unique id, e.g. a UUID, for each new line.';
 const rateLimited = (kind: ToolKind) =>
   `Too many ${kind} calls: at most ${TOOL_CALLS_PER_MINUTE[kind]} per minute for this token. Stop and try again in a minute.`;
 
@@ -160,6 +161,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       if (!allowed('write')) return failure(rateLimited('write'));
       const date = localDate(workDate);
       if (date === null) return failure(BAD_DATE);
+      if (requestId.trim() === '') return failure(EMPTY_REQUEST_ID);
       const result = await writeLogwork(
         deps,
         actor,
