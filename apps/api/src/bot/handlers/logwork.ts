@@ -98,6 +98,12 @@ export function logworkDayBlock(
 export const logworkTurns = new KeyedQueue();
 
 /**
+ * Lượt thêm dòng qua MCP có `requestId`, lần lượt theo người và `requestId`: hai lượt gọi lại chạy đồng thời thì lượt sau
+ * thấy dòng lượt trước vừa thêm, không đụng unique index `(personnel_id, request_id)`.
+ */
+const requestTurns = new KeyedQueue();
+
+/**
  * Ghi một dòng của `actor`, nội dung đã cắt khoảng trắng. Trả dòng vừa thêm, sửa; `deleted` khi đã xóa; `null` khi sửa,
  * xóa dòng mà người đó không có vào ngày đó.
  */
@@ -221,6 +227,14 @@ export async function writeLogwork(
   a: LogworkWrite,
   mcp?: McpWriteOrigin,
 ): Promise<LogworkWriteResult> {
+  if (a.verb === 'addLogwork' && mcp?.requestId !== undefined) {
+    return requestTurns.run(`${actor.personnelId}:${mcp.requestId}`, () => writeOnce(deps, actor, a, mcp));
+  }
+  return writeOnce(deps, actor, a, mcp);
+}
+
+/** Thân của `writeLogwork`, chạy sau khi đã xếp lượt theo `requestId` khi cần. */
+async function writeOnce(deps: BotDeps, actor: Employee, a: LogworkWrite, mcp: McpWriteOrigin | undefined): Promise<LogworkWriteResult> {
   const reject = (message: string): LogworkWriteResult => ({ ok: false, message });
   const now = deps.clock.now();
   // Gọi lại sau khi rớt kết nối trả đúng kết quả cũ, kể cả khi tháng đã chốt từ đó.
