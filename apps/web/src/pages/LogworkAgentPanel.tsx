@@ -1,4 +1,8 @@
-import type { PersonalAccessTokenCreatedDto, PersonalAccessTokenDto } from '@hr-portal/contract';
+import {
+  PERSONAL_ACCESS_TOKEN_LIFETIMES as LIFETIMES,
+  type PersonalAccessTokenCreatedDto,
+  type PersonalAccessTokenDto,
+} from '@hr-portal/contract';
 import { CopyIcon, KeyRoundIcon, PlusIcon } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
@@ -13,9 +17,6 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDateTime } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
-
-/** Các hạn token chọn được; khớp `PERSONAL_TOKEN_LIFETIMES` của API. */
-const LIFETIMES = [30, 60, 90] as const;
 
 /** Tên server trong cấu hình agent. */
 const SERVER_NAME = 'hr-portal-logwork';
@@ -169,10 +170,7 @@ function CreateTokenDialog({ onClose, onCreated }: { onClose: () => void; onCrea
   );
 }
 
-const isPast = (iso: string) => new Date(iso).getTime() <= Date.now();
-
 function TokenRow({ token, busy, onRevoke }: { token: PersonalAccessTokenDto; busy: boolean; onRevoke: () => void }) {
-  const expired = isPast(token.expiresAt);
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3.5 py-3">
       <div className="min-w-0">
@@ -180,7 +178,7 @@ function TokenRow({ token, busy, onRevoke }: { token: PersonalAccessTokenDto; bu
         <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
           <span>Created {formatDateTime(token.createdAt)}</span>
           <span>
-            {expired ? 'Expired' : 'Expires'} {formatDateTime(token.expiresAt)}
+            {token.expired ? 'Expired' : 'Expires'} {formatDateTime(token.expiresAt)}
           </span>
           <span>Last used: {token.lastUsedAt === null ? 'Never' : formatDateTime(token.lastUsedAt)}</span>
         </p>

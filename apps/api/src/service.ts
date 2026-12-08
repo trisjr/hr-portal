@@ -24,7 +24,7 @@ import type { ExportReader } from './shared/ports/export-store.js';
 import type { HrDataWriter } from './shared/ports/hr-writer.js';
 import type { LoginService, LoginStore } from './shared/ports/login.js';
 import type { NotificationOutbox } from './shared/ports/outbox.js';
-import type { PersonalAccessTokenStore } from './shared/ports/personal-tokens.js';
+import type { PersonalAccessTokenStore } from './shared/ports/personal-access-tokens.js';
 import type { SiteDeps } from './site/deps.js';
 import { createLoginService } from './site/login-service.js';
 
@@ -33,7 +33,7 @@ export interface ServicePorts {
   outbox: NotificationOutbox;
   loginStore: LoginStore;
   /** Kho token cá nhân; chỉ dùng khi `MCP_ENABLED` bật. */
-  personalTokens?: PersonalAccessTokenStore;
+  personalAccessTokens?: PersonalAccessTokenStore;
   exportReader: ExportReader;
   /** Trang Nhân viên ghi qua đây. */
   hrWriter: Pick<HrDataWriter, 'upsertEmployee'>;
@@ -143,11 +143,12 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     hrWriter: ports.hrWriter,
     units: repos.units,
     holidayWriter: repos.holidays,
+    employeeRepo: repos.employees,
     refreshCache: () => cache.refresh(),
     clickUp: ports.clickUp ?? null,
     clickUpArchives: repos.clickUpArchives,
     events,
-    personalTokens: config.mcp.enabled ? (ports.personalTokens ?? null) : null,
+    personalAccessTokens: config.mcp.enabled ? (ports.personalAccessTokens ?? null) : null,
   };
   const login = createLoginService({
     store: ports.loginStore,

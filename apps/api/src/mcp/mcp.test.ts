@@ -24,7 +24,7 @@ afterAll(async () => {
   await rm(dist, { recursive: true, force: true });
 });
 
-const setup = (o: { enabled?: boolean } = {}) => setupMcpServer({ now: NOW, distDir: dist, ...o });
+const setup = (o: { enabled?: boolean; cachedEmployees?: boolean } = {}) => setupMcpServer({ now: NOW, distDir: dist, ...o });
 const bearer = (secret: string) => ({ Authorization: `Bearer ${secret}` });
 
 describe('cờ, Origin và fallback SPA', () => {
@@ -88,6 +88,19 @@ describe('token cá nhân ở /mcp', () => {
     t.repos.employees.update(id, { logworkRequired: true, active: false });
     expect((await rawMcp(bearer(secret), 'tools/call')).status).toBe(401);
     expect((await tokens.listOwn('TNM001')).find((x) => x.id === token.id)?.lastUsedAt).toBeNull();
+  });
+
+  test('import:hr cho chủ token nghỉ hay thôi phải logwork: request ngay sau đó trả 401, không chờ làm mới cache', async () => {
+    const { t, rawMcp, createToken } = await setup({ cachedEmployees: true });
+    const { secret } = await createToken(MEMBER);
+    expect((await rawMcp(bearer(secret))).status).toBe(200);
+    const id = t.employee('TNM001').id;
+    t.repos.employees.update(id, { active: false });
+    expect((await rawMcp(bearer(secret))).status).toBe(401);
+    t.repos.employees.update(id, { active: true, logworkRequired: false });
+    expect((await rawMcp(bearer(secret))).status).toBe(401);
+    t.repos.employees.update(id, { logworkRequired: true });
+    expect((await rawMcp(bearer(secret))).status).toBe(200);
   });
 
   test('request thành công ghi lần dùng gần nhất', async () => {

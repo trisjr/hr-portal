@@ -3,12 +3,14 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import type { PersonalAccessTokenCreatedDto } from '@hr-portal/contract';
 import { onTestFinished } from 'vitest';
 import { makeTestDeps } from '../bot/testing/fixtures.js';
-import { PgPersonalAccessTokenStore } from '../data/postgres/personal-token-store.js';
+import { PgPersonalAccessTokenStore } from '../data/postgres/personal-access-token-store.js';
 import { openTestDatabase } from '../data/testing/pglite.js';
+import { createRepoCache } from '../jobs/cache.js';
 import { createEventHub } from '../realtime/hub.js';
 import { withSignals } from '../realtime/signalling-repos.js';
 import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
 import { createServer } from '../server.js';
+import { createMcpApp } from './app.js';
 import { InMemoryEmployeeWriter } from '../shared/fakes/in-memory-employee-writer.js';
 import { InMemoryExportStore } from '../shared/fakes/in-memory-export-store.js';
 import type { SiteDeps } from '../site/deps.js';
@@ -17,7 +19,11 @@ import { sessionCookie, stubLogin, TEST_ORIGIN } from '../site/testing.js';
 /** Bản giao thức client dùng: `legacy` là 2025-11-25 (mặc định của client SDK), còn lại là bản 2026. */
 export type McpVersion = 'legacy' | '2026-07-28';
 
-export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?: boolean }) {
+/**
+ * `cachedEmployees`: `deps.employees` đọc qua cache như `service.ts` (làm mới một lần lúc dựng), để thấy chỗ nào còn
+ * đọc người từ cache thay vì repo gốc.
+ */
+export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?: boolean; cachedEmployees?: boolean }) {
   const t = makeTestDeps(o.now);
   const { deps, repos } = t;
   const db = await openTestDatabase();
@@ -27,22 +33,28 @@ export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?:
   const events = createEventHub();
   // Bọc các repo ghi như `service.ts`: ghi qua MCP phát tín hiệu realtime như ghi trên site.
   onTestFinished(() => events.closeAll());
+  const cache = createRepoCache(repos, t.clock);
+  if (o.cachedEmployees === true) await cache.refresh();
   const siteDeps: SiteDeps = {
     ...deps,
     ...withSignals({ attendance: deps.attendance, requests: deps.requests, logworkEntries: deps.logworkEntries }, events),
+    ...(o.cachedEmployees === true ? { employees: cache.employees } : {}),
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(repos),
     exportReader: new InMemoryExportStore(),
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
     holidayWriter: repos.holidays,
+    employeeRepo: repos.employees,
     refreshCache: () => Promise.resolve(),
     clickUp: null,
     clickUpArchives: repos.clickUpArchives,
     events,
-    personalTokens: o.enabled === false ? null : tokens,
+    personalAccessTokens: o.enabled === false ? null : tokens,
   };
-  const app = createServer(siteDeps, stubLogin, { distDir: o.distDir ?? '/khong-co-ban-build' });
+  const mcp = createMcpApp(siteDeps);
+  onTestFinished(() => mcp.close());
+  const app = createServer(siteDeps, stubLogin, { distDir: o.distDir ?? '/khong-co-ban-build', mcp });
 
   /** Gọi `/api` như trang web: cookie phiên của `upn`, `Origin` đúng, body JSON. */
   const api = async (method: string, target: string, upn: string, body?: unknown) =>

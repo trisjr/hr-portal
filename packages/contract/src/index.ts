@@ -132,12 +132,17 @@ export interface PersonalAccessTokenDto {
   name: string;
   createdAt: IsoDateTime;
   expiresAt: IsoDateTime;
+  /** Đã tới `expiresAt` theo đồng hồ của service: `/mcp` không nhận token này nữa. */
+  expired: boolean;
   /** `null` khi chưa dùng lần nào. */
   lastUsedAt: IsoDateTime | null;
 }
 
+/** Hạn chọn được khi tạo token cá nhân, theo ngày. */
+export const PERSONAL_ACCESS_TOKEN_LIFETIMES = [30, 60, 90] as const;
+
 /**
- * Kết quả tạo token (`POST /api/personal-tokens` với `{ name, days }`, `days` là 30, 60 hoặc 90). Chỉ ở đây có
+ * Kết quả tạo token (`POST /api/personal-tokens` với `{ name, days }`, `days` thuộc `PERSONAL_ACCESS_TOKEN_LIFETIMES`). Chỉ ở đây có
  * `secret`: trang hiện một lần rồi không lấy lại được.
  */
 export interface PersonalAccessTokenCreatedDto {

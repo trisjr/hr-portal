@@ -6,7 +6,7 @@ import { logworkApplies, type Employee } from '../../shared/model/employee.js';
 import { activeCategoryNames, isLogworkLink, SITE_ORIGIN } from '../../shared/model/logwork.js';
 import { isOpenRequest, requestIdOf, type RequestStatus } from '../../shared/model/request.js';
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
-import type { LogworkEntry } from '../../shared/model/logwork.js';
+import type { LogworkEntry, LogworkEntryOrigin } from '../../shared/model/logwork.js';
 import type { LogworkLine } from '../../shared/ports/logwork.js';
 import { formatTime } from '../../shared/format.js';
 import { localDateOf, type LocalDate } from '../../shared/time.js';
@@ -44,15 +44,6 @@ export type LogworkWrite = WithoutPersonnel<LogworkWriteAction>;
 export type LogworkWriteResult =
   | { ok: false; message: string }
   | { ok: true; line?: LogworkEntry; lines: LogworkEntry[] };
-
-/**
- * Lượt ghi do agent AI của chính người đó gửi qua MCP (ADR 0010): id token cá nhân đã dùng và, khi thêm dòng,
- * `requestId` để gọi lại sau khi rớt kết nối không thêm dòng thứ hai.
- */
-export interface McpWriteOrigin {
-  tokenId: string;
-  requestId?: string;
-}
 
 /** Nội dung dòng logwork sau khi cắt khoảng trắng phải dài 1–500 ký tự. Lời báo giống thẻ không hợp lệ, như site vẫn báo. */
 const LINE_CONTENT_MAX = 500;
@@ -98,30 +89,40 @@ export function logworkDayBlock(
 export const logworkTurns = new KeyedQueue();
 
 /**
- * Ghi một dòng của `actor`, nội dung đã cắt khoảng trắng. Trả dòng vừa thêm, sửa; `deleted` khi đã xóa; `null` khi sửa,
- * xóa dòng mà người đó không có vào ngày đó.
+ * Lượt thêm dòng qua MCP có `requestId`, lần lượt theo người và `requestId`: hai lượt gọi lại chạy đồng thời thì lượt sau
+ * thấy dòng lượt trước vừa thêm, không đụng unique index `(personnel_id, request_id)`.
+ */
+const requestTurns = new KeyedQueue();
+
+/**
+ * Ghi một dòng của `actor`, nội dung đã cắt khoảng trắng, dòng thêm mới mang nơi thêm `origin`. Trả id dòng đã ghi kèm
+ * dòng vừa thêm, sửa (`null` khi đã xóa); `null` khi sửa, xóa dòng mà người đó không có vào ngày đó.
  */
 async function writeEntry(
   deps: BotDeps,
   actor: Employee,
   a: LogworkWrite,
   now: Date,
-  mcp: McpWriteOrigin | undefined,
-): Promise<LogworkEntry | 'deleted' | null> {
+  origin: LogworkEntryOrigin,
+): Promise<{ lineId: string; line: LogworkEntry | null } | null> {
   const key = { personnelId: actor.personnelId, workDate: a.workDate };
   switch (a.verb) {
-    case 'addLogwork':
-      return deps.logworkEntries.add(
+    case 'addLogwork': {
+      const line = await deps.logworkEntries.add(
         { ...key, addedAt: now, category: a.category, content: a.content.trim(), links: a.links },
-        mcp === undefined ? SITE_ORIGIN : { source: 'mcp', tokenId: mcp.tokenId, requestId: mcp.requestId ?? null },
+        origin,
       );
-    case 'editLogwork':
-      return deps.logworkEntries.update(
+      return { lineId: line.lineId, line };
+    }
+    case 'editLogwork': {
+      const line = await deps.logworkEntries.update(
         { ...key, lineId: a.lineId },
         { category: a.category, content: a.content.trim(), links: a.links },
       );
+      return line === null ? null : { lineId: line.lineId, line };
+    }
     case 'deleteLogwork':
-      return (await deps.logworkEntries.remove({ ...key, lineId: a.lineId })) ? 'deleted' : null;
+      return (await deps.logworkEntries.remove({ ...key, lineId: a.lineId })) ? { lineId: a.lineId, line: null } : null;
   }
 }
 
@@ -214,18 +215,30 @@ async function replayAdd(
  * trong tháng chưa chốt (ADR 0003, #59), rồi cập nhật ngày thiếu logwork và tính lại `LogworkStatus`, `ClickUpTasks` của
  * ngày đó qua `writeDay`, trong hàng đợi theo RecordID. Trang site và công cụ MCP cùng gọi để cùng chịu mọi luật ghi; chỉ
  * sửa, xóa được dòng của chính `actor`. Trả dòng vừa ghi và các dòng của ngày sau lượt ghi.
+ *
+ * `origin`: lượt ghi do agent AI của chính người đó gửi qua MCP (ADR 0010) mang id token cá nhân đã dùng và, khi thêm
+ * dòng, `requestId` để gọi lại sau khi rớt kết nối không thêm dòng thứ hai.
  */
 export async function writeLogwork(
   deps: BotDeps,
   actor: Employee,
   a: LogworkWrite,
-  mcp?: McpWriteOrigin,
+  origin: LogworkEntryOrigin = SITE_ORIGIN,
 ): Promise<LogworkWriteResult> {
+  const { requestId } = origin;
+  if (a.verb === 'addLogwork' && requestId !== null) {
+    return requestTurns.run(`${actor.personnelId}:${requestId}`, () => writeOnce(deps, actor, a, origin));
+  }
+  return writeOnce(deps, actor, a, origin);
+}
+
+/** Thân của `writeLogwork`, chạy sau khi đã xếp lượt theo `requestId` khi cần. */
+async function writeOnce(deps: BotDeps, actor: Employee, a: LogworkWrite, origin: LogworkEntryOrigin): Promise<LogworkWriteResult> {
   const reject = (message: string): LogworkWriteResult => ({ ok: false, message });
   const now = deps.clock.now();
   // Gọi lại sau khi rớt kết nối trả đúng kết quả cũ, kể cả khi tháng đã chốt từ đó.
-  if (a.verb === 'addLogwork' && mcp?.requestId !== undefined) {
-    const replay = await replayAdd(deps, actor, a, mcp.requestId);
+  if (a.verb === 'addLogwork' && origin.requestId !== null) {
+    const replay = await replayAdd(deps, actor, a, origin.requestId);
     if (replay !== null) return replay;
   }
   if (a.verb !== 'deleteLogwork') {
@@ -241,12 +254,16 @@ export async function writeLogwork(
     return reject('Links must start with http:// or https://.');
   }
   if (!(await categoryAllowed(deps, actor, a))) return reject('Choose a category from the list.');
-  const written = await writeEntry(deps, actor, a, now, mcp);
+  const written = await writeEntry(deps, actor, a, now, origin);
   if (written === null) return reject('This logwork line no longer exists.');
-  if (mcp !== undefined) {
+  if (origin.source === 'mcp') {
     // Lần vết lượt ghi của agent (ADR 0010): không bao giờ ghi token hay hash của token.
-    const lineId = 'lineId' in a ? a.lineId : (written as LogworkEntry).lineId;
-    deps.logger.info('Ghi logwork qua MCP', { personnelId: actor.personnelId, lineId, verb: a.verb, tokenId: mcp.tokenId });
+    deps.logger.info('Ghi logwork qua MCP', {
+      personnelId: actor.personnelId,
+      lineId: written.lineId,
+      verb: a.verb,
+      tokenId: origin.tokenId,
+    });
   }
 
   const lines = await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
@@ -269,7 +286,7 @@ export async function writeLogwork(
     });
     return deps.logworkEntries.listDay(actor.personnelId, a.workDate);
   });
-  return written === 'deleted' ? { ok: true, lines } : { ok: true, line: written, lines };
+  return written.line === null ? { ok: true, lines } : { ok: true, line: written.line, lines };
 }
 
 /** Lượt thêm, sửa, xóa dòng logwork từ màn Check-out chiều hay trang Logwork: ghi qua `writeLogwork`, trả màn Check-out chiều của ngày đó. */

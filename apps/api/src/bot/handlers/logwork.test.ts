@@ -99,4 +99,22 @@ describe('writeLogwork', () => {
     expect((await h.repos.requests.get(missing.requestId))?.status).toBe('Chờ duyệt');
     expect(await h.repos.attendance.get(recordIdOf(D, 'TNM001'))).toMatchObject({ logworkStatus: 'Không', clickUpTasks: null });
   });
+
+  test('hai lượt thêm qua MCP cùng requestId chạy đồng thời: cùng nội dung thì cùng một dòng; khác ngày thì lượt sau báo requestId đã dùng, không ném lỗi', async () => {
+    const { h } = await setup();
+    const tnm001 = h.people.find((p) => p.personnelId === 'TNM001')!;
+    const add = (requestId: string, workDate = D) =>
+      writeLogwork(h.botDeps, tnm001, { verb: 'addLogwork', workDate, ...LINE }, { source: 'mcp', tokenId: '1', requestId });
+
+    const [a, b] = await Promise.all([add('req-race'), add('req-race')]);
+    expect(a).toMatchObject({ ok: true });
+    expect(b).toEqual(a);
+
+    const [c, d] = await Promise.all([add('req-race-2'), add('req-race-2', parseLocalDate('2026-12-04'))]);
+    expect(c).toMatchObject({ ok: true });
+    expect(d).toEqual({ ok: false, message: 'This requestId was already used for a different line. Send a new requestId to add a new line.' });
+
+    const lines = await h.repos.logworkEntries.listRange('TNM001', parseLocalDate('2026-12-01'), D);
+    expect(lines).toHaveLength(2);
+  });
 });
