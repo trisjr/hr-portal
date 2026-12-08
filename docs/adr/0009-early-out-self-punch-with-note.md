@@ -17,4 +17,4 @@ ADR 0001 để chấm hộ là đường duy nhất cho người về trước g
 - Đã có Out thì bấm lại không ghi đè, kể cả Out sớm. Ô ghi chú bắt buộc là bước xác nhận chống bấm nhầm.
 - Out sớm ca chiều đi cùng luồng logwork của Out chiều thường.
 - Chấm hộ đè giờ mốc thì ghi chú mốc giữ nguyên; xóa mốc thì ghi chú mất theo.
-- Ghi chú mốc hiện ở màn Chi tiết chấm công và ở cột Notes của Bảng giờ (ADR 0008), cột này gộp cả lý do đơn ân hạn của ngày. Không gửi thông báo cho Admin hay Head. Owner phải thêm cột Notes vào List và flow sau khi deploy.
+- Ghi chú mốc hiện ở màn Chi tiết chấm công, ở cột Notes của Bảng giờ (ADR 0008), và trên thẻ Check-in/Check-out ở trang Hôm nay của chính nhân viên đó. Cột Notes gộp cả lý do đơn ân hạn của ngày. Không gửi thông báo cho Admin hay Head. Owner phải thêm cột Notes vào List và flow sau khi deploy.
