@@ -10,7 +10,7 @@ import { isScheduled, leaveFor } from './recipients.js';
 import type { SendItem } from './send.js';
 import type { JobContext } from './types.js';
 
-const IN_SLOT = { Sáng: 'inMorning', Chiều: 'inAfternoon' } as const;
+export const IN_SLOT = { Sáng: 'inMorning', Chiều: 'inAfternoon' } as const;
 
 /** Ca sáng đã được quyết "Full day": ca chiều không thành ca vắng nữa. */
 export const coveredByFullDay = (requests: HrRequest[], personnelId: string) =>
