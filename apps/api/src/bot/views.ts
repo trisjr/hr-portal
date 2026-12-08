@@ -1,4 +1,4 @@
-import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
+import { punchNoteOf, recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import { logworkApplies, type Employee } from '../shared/model/employee.js';
 import { activeCategoryNames } from '../shared/model/logwork.js';
 import type { CardIntent } from '../shared/ports/card-sender.js';
@@ -73,10 +73,14 @@ export async function viewOfIntent(deps: ViewDeps, personnelId: string | null, i
         },
       });
       const record = await deps.attendance.get(recordIdOf(intent.workDate, pid));
-      const outAt = record?.[slotOf('CHECK_OUT', intent.shift)] ?? null;
-      if (outAt !== null) return checkOut({ kind: 'done', outAt });
+      const slot = slotOf('CHECK_OUT', intent.shift);
+      const outAt = record?.[slot] ?? null;
+      if (outAt !== null) return checkOut({ kind: 'done', outAt, note: punchNoteOf(record, slot) });
       const w = punchWindow(intent.workDate, 'CHECK_OUT', intent.shift, shifts);
       if (now >= w.end) return checkOut({ kind: 'expired', outAt: null });
+      // Trước giờ hết ca mà ca đã có In: Out sớm kèm ghi chú mốc (ADR 0009).
+      const inAt = record?.[slotOf('CHECK_IN', intent.shift)] ?? null;
+      if (now < w.start && inAt !== null) return checkOut({ kind: 'early', endsAt: w.start });
       return checkOut({ kind: 'open' });
     }
     case 'APPROVAL': {

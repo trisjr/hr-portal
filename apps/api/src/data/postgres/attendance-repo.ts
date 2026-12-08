@@ -3,6 +3,7 @@ import type {
   AttendanceFlag,
   AttendanceRecord,
   LogworkStatus,
+  PunchNote,
   PunchOrigin,
   PunchSlot,
   ShiftStatus,
@@ -36,13 +37,14 @@ interface Row {
   source_audit: unknown;
   flags: unknown;
   punch_origins: unknown;
+  punch_notes: unknown;
 }
 
 const UPSERT = upsertSql('attendance_records', 'record_id', [
   'record_id', 'work_date', 'personnel_id', 'full_name', 'unit_id',
   'in_morning', 'out_morning', 'in_afternoon', 'out_afternoon', 'shift1_status', 'shift2_status', 'daily_code',
   'late_minutes', 'early_minutes', 'shortfall_minutes', 'is_compensated', 'logwork_status',
-  'click_up_tasks', 'source_audit', 'flags', 'punch_origins',
+  'click_up_tasks', 'source_audit', 'flags', 'punch_origins', 'punch_notes',
 ]);
 
 function toRecord(r: Row): AttendanceRecord {
@@ -68,6 +70,7 @@ function toRecord(r: Row): AttendanceRecord {
     sourceAudit: decodeJson<SourceAudit[]>(r.source_audit),
     flags: decodeJson<AttendanceFlag[]>(r.flags),
     punchOrigins: decodeJson<Partial<Record<PunchSlot, PunchOrigin>>>(r.punch_origins),
+    punchNotes: decodeJson<Partial<Record<PunchSlot, PunchNote>>>(r.punch_notes),
   };
 }
 
@@ -104,6 +107,7 @@ async function write(q: Queryable, r: AttendanceRecord): Promise<void> {
     encodeJson(r.sourceAudit),
     encodeJson(r.flags),
     encodeJson(r.punchOrigins),
+    encodeJson(r.punchNotes),
   ]);
 }
 

@@ -14,6 +14,11 @@ export interface TimesheetRow {
   afternoonOut: string | null;
   /** Giờ làm, số giờ thập phân làm tròn 2 chữ số. */
   workedHours: number;
+  /**
+   * Ghi chú mốc của từng mốc và lý do đơn ân hạn của ca (đặt ở dòng In của ca đó, bất kể trạng thái đơn), mỗi mục một
+   * dòng theo thứ tự mốc, dạng `<Mốc> HH:mm: <nội dung>` (ADR 0009). `null` khi không có mục nào.
+   */
+  notes: string | null;
 }
 
 /** `error` không chứa URL hay secret của flow. */

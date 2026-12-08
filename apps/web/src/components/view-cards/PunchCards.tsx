@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
+import { formatTime } from '@/lib/format';
 import { EXPIRED_TEXT } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import { LogworkEditorBlock } from './LogworkEditor';
@@ -121,33 +122,95 @@ function LateBlock({ late }: { late: LatePromptDto }) {
 /** Toast khi form người xem đang gõ biến mất vì việc đã xong ở nơi khác (tải lại ngầm theo realtime). */
 export const UPDATED_ELSEWHERE = 'Updated from another device.';
 
-/** `onDraft` nhận chữ đang gõ; gửi đi thì nhận chuỗi rỗng (form biến mất vì chính lượt gửi này, không báo). */
-function LateReasonForm({ v, act, onDraft }: { v: CheckInViewDto; act: Act; onDraft: (text: string) => void }) {
-  const [reason, setReason] = useState('');
+/**
+ * Form một ô chữ (tối đa 500 ký tự) và nút gửi, dùng cho lý do muộn và ghi chú mốc. `required`: nút khóa tới khi ô có chữ
+ * (khoảng trắng không tính). `onSubmit` nhận chữ đúng như đã gõ.
+ */
+function TextNoteForm(p: {
+  act: Act;
+  busyKey: string;
+  name: string;
+  label: string;
+  placeholder: string;
+  required?: boolean;
+  intro?: ReactNode;
+  onChange?: (text: string) => void;
+  onSubmit: (text: string) => void;
+  children: ReactNode;
+}) {
+  const [text, setText] = useState('');
+  const busy = busyProps(p.act, p.busyKey);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    onDraft('');
-    act.run('reason', { verb: 'lateReason', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, reason });
+    p.onSubmit(text);
   };
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 rounded-md border bg-muted/30 p-3.5">
-      <FormField label="Reason for being late" counter={`${reason.length}/500`}>
+      {p.intro}
+      <FormField label={p.label} required={p.required} counter={`${text.length}/500`}>
         <Textarea
-          name="reason"
+          name={p.name}
           maxLength={500}
           rows={3}
-          placeholder="Briefly explain why you are late for Admin grace review..."
-          value={reason}
+          placeholder={p.placeholder}
+          value={text}
           onChange={(e) => {
-            setReason(e.target.value);
-            onDraft(e.target.value);
+            setText(e.target.value);
+            p.onChange?.(e.target.value);
           }}
         />
       </FormField>
-      <Button type="submit" size="lg" className="self-start" {...busyProps(act, 'reason')}>
-        Submit reason
+      <Button
+        type="submit"
+        size="lg"
+        className="self-start"
+        {...busy}
+        disabled={busy.disabled || (p.required === true && text.trim() === '')}
+      >
+        {p.children}
       </Button>
     </form>
+  );
+}
+
+/** `onDraft` nhận chữ đang gõ; gửi đi thì nhận chuỗi rỗng (form biến mất vì chính lượt gửi này, không báo). */
+function LateReasonForm({ v, act, onDraft }: { v: CheckInViewDto; act: Act; onDraft: (text: string) => void }) {
+  return (
+    <TextNoteForm
+      act={act}
+      busyKey="reason"
+      name="reason"
+      label="Reason for being late"
+      placeholder="Briefly explain why you are late for Admin grace review..."
+      onChange={onDraft}
+      onSubmit={(reason) => {
+        onDraft('');
+        act.run('reason', { verb: 'lateReason', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, reason });
+      }}
+    >
+      Submit reason
+    </TextNoteForm>
+  );
+}
+
+/**
+ * Ghi chú mốc tùy chọn của In muộn không được ân hạn (ADR 0009): chỉ để Admin đọc, không tạo đơn, bỏ trống vẫn được.
+ * Gửi qua trường `reason` của `lateReason`: In không được ân hạn thì server lưu nó thành ghi chú mốc của In.
+ */
+function LateNoteForm({ v, act }: { v: CheckInViewDto; act: Act }) {
+  return (
+    <TextNoteForm
+      act={act}
+      busyKey="note"
+      name="note"
+      label="Note for Admin (optional)"
+      placeholder="Briefly explain why you are late. Admin reads this note; it does not request grace..."
+      onSubmit={(note) =>
+        act.run('note', { verb: 'lateReason', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, reason: note })
+      }
+    >
+      Save note
+    </TextNoteForm>
   );
 }
 
@@ -200,6 +263,8 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
     <>
       <LateBlock late={s.late} />
       {s.late.kind === 'askReason' && <LateReasonForm v={v} act={act} onDraft={(text) => (draft.current = text)} />}
+      {s.late.kind === 'ineligible' && !s.note && <LateNoteForm v={v} act={act} />}
+      {s.note && <PunchNoteLine note={s.note} />}
       {s.outAt !== null && <Mark size="small" label="Left early at" iso={s.outAt} />}
     </>
   );
@@ -284,17 +349,59 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
   );
 }
 
+/**
+ * Form Out trước giờ hết ca (ADR 0009): ghi chú mốc bắt buộc, nút khóa tới khi ô có chữ (khoảng trắng không tính).
+ * Ghi chú gửi kèm lượt bấm Check-out, đã bỏ khoảng trắng hai đầu.
+ */
+function EarlyOutForm({ base, endsAt, act }: { base: Record<string, string>; endsAt: string; act: Act }) {
+  return (
+    <TextNoteForm
+      act={act}
+      busyKey="early"
+      name="note"
+      label="Reason for leaving early"
+      placeholder="Briefly explain why you are leaving before the end of the shift..."
+      required
+      intro={
+        <p className="text-sm text-muted-foreground">
+          The shift ends at {formatTime(endsAt)}. Checking out now counts as leaving early, and Admin will read your note.
+        </p>
+      }
+      onSubmit={(note) => act.run('early', { ...base, choice: 'confirm', note: note.trim() })}
+    >
+      <LogOutIcon aria-hidden="true" />
+      Check out early
+    </TextNoteForm>
+  );
+}
+
+/** Ghi chú mốc đã ghi (In muộn hoặc Out sớm). */
+function PunchNoteLine({ note }: { note: string }) {
+  return (
+    <p className="text-sm text-muted-foreground">
+      <span className="font-medium">Note:</span> <span className="text-foreground">{note}</span>
+    </p>
+  );
+}
+
 /** Thẻ Check-out. `inPanel` như ở `CheckInCard`. */
 export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOutViewDto; act: Act; inPanel?: boolean }) {
   const title = punchTitle('checkOut', v.shift);
   const base = { verb: 'punch', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, card: 'CHECK_OUT' };
   const s = v.state;
+  // Thẻ còn thao tác được: khung Check-out đang mở, hoặc trước giờ hết ca mà ca đã có In (Out sớm).
+  const actionable = s.kind === 'open' || s.kind === 'early';
 
   const badge =
     s.kind === 'open' ? (
       <Badge variant="primary">
         <span className="size-1.5 rounded-full bg-primary-ink" aria-hidden="true" />
         Open
+      </Badge>
+    ) : s.kind === 'early' ? (
+      <Badge variant="warning">
+        <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+        Early
       </Badge>
     ) : s.kind === 'done' ? (
       <Badge variant="info">
@@ -324,16 +431,37 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
     </>
   );
 
+  const early = s.kind === 'early' && (
+    <>
+      {logwork}
+      <EarlyOutForm base={base} endsAt={s.endsAt} act={act} />
+    </>
+  );
+
   if (inPanel) {
     return (
-      <div className={cn('flex flex-col gap-3 px-3.5', s.kind === 'open' ? 'py-3.5' : 'py-2.5')}>
+      <div className={cn('flex flex-col gap-3 px-3.5', actionable ? 'py-3.5' : 'py-2.5')}>
         {s.kind === 'open' && <PunchHead title={title} tone="open" />}
         {s.kind === 'open' && checkOut}
+        {s.kind === 'early' && (
+          <>
+            <PunchHead title={title} tone="upcoming">
+              <p className="text-[13px] text-muted-foreground">
+                <span className="font-medium">Shift ends at</span>{' '}
+                <time dateTime={s.endsAt} className="text-base font-bold text-foreground">
+                  {formatTime(s.endsAt)}
+                </time>
+              </p>
+            </PunchHead>
+            {early}
+          </>
+        )}
         {s.kind === 'done' && (
           <>
             <PunchHead title={title} tone="recorded">
               {outRow(s.outAt, 'text-[13px] [&_time]:text-info')}
             </PunchHead>
+            {s.note !== null && <PunchNoteLine note={s.note} />}
             {logwork}
           </>
         )}
@@ -347,14 +475,13 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
     );
   }
 
-  const cardTone =
-    s.kind === 'open' ? 'border-primary-edge' : s.kind === 'done' ? 'border-info-border' : 'border-destructive-border';
+  const cardTone = actionable ? 'border-primary-edge' : s.kind === 'done' ? 'border-info-border' : 'border-destructive-border';
 
   return (
     <Card className={cn('gap-4 py-5', cardTone)}>
       <CardHeader className="flex flex-row items-start justify-between gap-2 px-5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <ShiftIcon shift={v.shift} active={s.kind === 'open'} />
+          <ShiftIcon shift={v.shift} active={actionable} />
           <div className="min-w-0">
             <CardTitle className="text-[15px]">
               <h2 className="whitespace-nowrap">{title}</h2>
@@ -380,11 +507,14 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
 
         {s.kind === 'open' && checkOut}
 
+        {early}
+
         {s.kind === 'done' && (
           <div className="flex flex-col gap-3">
             <div className="rounded-md border border-info-border bg-info-soft px-3.5 py-2.5">
               <Mark label="Checked out at" iso={s.outAt} className="[&_time]:text-info-soft-foreground" />
             </div>
+            {s.note !== null && <PunchNoteLine note={s.note} />}
             {logwork}
           </div>
         )}

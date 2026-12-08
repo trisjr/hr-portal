@@ -6,4 +6,4 @@ Bản đề xuất ngày 30/11 cho nhân viên nộp giải trình khi thiếu m
 
 - Không còn hạn giải trình. Việc chốt tháng chuyển về 10:30 ngày 1 tháng sau, không phụ thuộc lịch ngày lễ.
 - Trạng thái "Chờ" chỉ còn dùng cho ca vắng mà Admin để Pending hoặc chưa xử lý.
-- Chấm hộ là đường duy nhất để thêm mốc sau khi khung bấm đã đóng, kể cả trường hợp về trước giờ.
+- Chấm hộ là đường duy nhất để thêm mốc sau khi khung bấm đã đóng, kể cả trường hợp về trước giờ. Riêng về trước giờ đã được thay bằng ADR 0009: nhân viên tự bấm Out sớm kèm ghi chú mốc.

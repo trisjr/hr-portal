@@ -77,10 +77,12 @@ function checkOutDto(v: CheckOutView): CheckOutViewDto {
   switch (state.kind) {
     case 'open':
       return { ...base, state };
+    case 'early':
+      return { ...base, state: { kind: 'early', endsAt: iso(state.endsAt) } };
     case 'expired':
       return { ...base, state: { kind: 'expired', outAt: isoOrNull(state.outAt) } };
     case 'done':
-      return { ...base, state: { kind: 'done', outAt: iso(state.outAt) } };
+      return { ...base, state: { kind: 'done', outAt: iso(state.outAt), note: state.note } };
   }
 }
 
