@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { isEligible } from '../reports/facts.js';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
-import type { TimesheetRow } from '../shared/ports/timesheet.js';
+import { TIMESHEET_BATCH_TIMEOUT_MS, type TimesheetRow } from '../shared/ports/timesheet.js';
 import { addDays, dayOfWeek, localTimeOf, type LocalDate } from '../shared/time.js';
 import { firstDayOf, previousMonthOf } from './schedule.js';
 import { clip, sendAdminAlert, type SendRun } from './send.js';
@@ -68,8 +68,14 @@ const hashOf = (row: TimesheetRow) => createHash('sha256').update(JSON.stringify
  * Gửi các dòng Bảng giờ của cửa sổ theo ngày slot mà nội dung khác lần flow nhận thành công gần nhất, từng lô tối đa 100
  * dòng. Dấu băm chỉ lưu cho lô thành công, nên dòng của lô lỗi tự gửi lại ở lượt sau. Lô lỗi không chặn lô sau; hết lượt
  * mà có lô lỗi thì báo Nhóm Admin một lần cho ngày slot. Không ném lỗi vì flow lỗi. Không có cổng thì chỉ ghi log.
+ *
+ * `budgetMs` là hạn của lượt, tính từ `run.now`: thời gian còn lại ít hơn hạn một lô thì không gửi lô mới, để lượt
+ * này không chạy chồng với lượt chạy lại sau khi quá hạn. Dòng chưa gửi tính là chưa đẩy và gửi ở lượt sau.
  */
-export async function syncTimesheet(ctx: JobContext, run: Pick<SendRun, 'workDate' | 'mode' | 'now'>): Promise<void> {
+export async function syncTimesheet(
+  ctx: JobContext,
+  run: Pick<SendRun, 'workDate' | 'mode' | 'now'> & { budgetMs: number },
+): Promise<void> {
   const { timesheet } = ctx;
   if (timesheet === null) {
     ctx.logger.info('Sync Bảng giờ đang tắt (chưa đặt TIMESHEET_FLOW_URL)', { workDate: run.workDate });
@@ -78,9 +84,15 @@ export async function syncTimesheet(ctx: JobContext, run: Pick<SendRun, 'workDat
   const all = await timesheetRows(ctx, run.workDate);
   const sent = await ctx.timesheetHashes.get(all.map((r) => r.key));
   const rows = all.map((row) => ({ row, hash: hashOf(row) })).filter((r) => sent.get(r.row.key) !== r.hash);
+  const stopAt = run.now.getTime() + run.budgetMs - TIMESHEET_BATCH_TIMEOUT_MS;
   let failed = 0;
+  let unsent = 0;
   let firstError: string | null = null;
   for (let i = 0; i < rows.length; i += TIMESHEET_BATCH_SIZE) {
+    if (ctx.clock.now().getTime() > stopAt) {
+      unsent = rows.length - i;
+      break;
+    }
     const chunk = rows.slice(i, i + TIMESHEET_BATCH_SIZE);
     const batch = chunk.map((r) => r.row);
     const result = await timesheet.writeRows(batch).catch((e: unknown) => ({ ok: false as const, error: String(e) }));
@@ -92,12 +104,16 @@ export async function syncTimesheet(ctx: JobContext, run: Pick<SendRun, 'workDat
     firstError ??= result.error;
     ctx.logger.error('Gửi lô Bảng giờ lỗi', { workDate: run.workDate, rows: batch.length, error: clip(result.error, 500) });
   }
-  ctx.logger.info('Đã sync Bảng giờ', { workDate: run.workDate, rows: all.length, changed: rows.length, failed });
-  if (failed === 0) return;
+  ctx.logger.info('Đã sync Bảng giờ', { workDate: run.workDate, rows: all.length, changed: rows.length, failed, unsent });
+  if (failed + unsent === 0) return;
+  const reasons = [
+    ...(firstError === null ? [] : [`First error: ${clip(firstError, 500)}`]),
+    ...(unsent === 0 ? [] : [`Stopped at the ${run.budgetMs / 60_000}-minute time limit; the rest is sent at the next run.`]),
+  ];
   await sendAdminAlert(
     ctx,
     run,
     `TIMESHEET-SYNC-${run.workDate}`,
-    `The 23:00 timesheet sync for ${run.workDate} could not push ${failed} of ${rows.length} rows to SharePoint. First error: ${clip(firstError ?? '', 500)}`,
+    `The 23:00 timesheet sync for ${run.workDate} could not push ${failed + unsent} of ${rows.length} rows to SharePoint. ${reasons.join(' ')}`,
   );
 }

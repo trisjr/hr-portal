@@ -314,3 +314,5 @@ Xong thì xóa các dòng `TNM999` trên List và đóng shell (hoặc `unset FL
 | Mã khác (kể cả 202), quá 2 phút, lỗi mạng | | Cả lô lỗi |
 
 Lô lỗi không chặn các lô sau trong cùng đêm. Hết lượt mà có lô lỗi thì Nhóm Admin nhận **một** cảnh báo ghi số dòng chưa đẩy được và lỗi đầu tiên (đã che URL và secret); đêm sau service gửi lại các dòng đó.
+
+Mỗi lượt chạy tối đa **30 phút**. Khi chỉ còn chưa tới 2 phút (thời gian chờ một lô), service không gửi lô mới: các dòng chưa gửi tính vào số dòng chưa đẩy trong cùng cảnh báo đó và được gửi ở lượt sau.

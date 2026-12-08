@@ -21,6 +21,8 @@ export interface SchedulerOptions {
   tickIntervalMs: number;
   /** Hạn mỗi lần chạy slot; quá hạn tính là lỗi và không chặn slot sau (Q6). */
   slotTimeoutMs: number;
+  /** Hạn riêng của sync Bảng giờ: lượt đầu gửi nhiều lô, mỗi lô chờ flow tới `TIMESHEET_BATCH_TIMEOUT_MS`. */
+  timesheetSlotTimeoutMs: number;
   /** Số lần chạy lỗi tối đa của một slot rồi dừng và báo Admin (Q6). */
   maxAttempts: number;
   /** Vòng quét nghỉ phép, ngày lễ (design mục 5). */
@@ -30,6 +32,7 @@ export interface SchedulerOptions {
 export const DEFAULT_SCHEDULER_OPTIONS: SchedulerOptions = {
   tickIntervalMs: 30_000,
   slotTimeoutMs: 5 * 60_000,
+  timesheetSlotTimeoutMs: 30 * 60_000,
   maxAttempts: 5,
   roundIntervalMs: 5 * 60_000,
 };
@@ -170,7 +173,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
         break;
       case 'TIMESHEET_SYNC':
         await refreshCacheSafe();
-        await syncTimesheet(ctx, run);
+        await syncTimesheet(ctx, { ...run, budgetMs: options.timesheetSlotTimeoutMs });
         break;
       case 'MONTH_CLOSE':
         return closeMonth(ctx, slot, mode, () => runRescan(false));
@@ -191,7 +194,8 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     for (const slot of slots) {
       if (ran.has(slot.id) || !isDue(slot, now)) continue;
       try {
-        if (await withTimeout(runSlot(slot, mode), options.slotTimeoutMs, slot.id)) ran.add(slot.id);
+        const timeoutMs = slot.kind === 'TIMESHEET_SYNC' ? options.timesheetSlotTimeoutMs : options.slotTimeoutMs;
+        if (await withTimeout(runSlot(slot, mode), timeoutMs, slot.id)) ran.add(slot.id);
         attempts.delete(slot.id);
       } catch (e) {
         const n = (attempts.get(slot.id) ?? 0) + 1;

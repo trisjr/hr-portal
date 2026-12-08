@@ -5,7 +5,9 @@ import { submitProxy } from '../bot/commands/proxy.js';
 import { emptyRecord } from '../bot/punches.js';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
+import { TIMESHEET_BATCH_TIMEOUT_MS } from '../shared/ports/timesheet.js';
 import { parseLocalDate, parseLocalTime } from '../shared/time.js';
+import { createScheduler, DEFAULT_SCHEDULER_OPTIONS } from './scheduler.js';
 import { runClock } from './testing/day.js';
 import { createHarness, HARNESS_OWNER_EMAIL, type Harness, type HarnessOptions } from './testing/harness.js';
 
@@ -47,6 +49,14 @@ const rowOf = (h: Harness, personnelId: string, date: string) => h.timesheet.row
 const alerts = (h: Harness) =>
   h.recorder.sent.flatMap((s) =>
     s.intent.kind === 'ADMIN_ALERT' && s.intent.alertId.startsWith('TIMESHEET') && s.target.kind === 'email' && s.target.email === HARNESS_OWNER_EMAIL
+      ? [[s.intent.alertId, s.intent.message] as const]
+      : [],
+  );
+
+/** Mọi cảnh báo Admin (kể cả `SLOT-FAILED`), theo bản gửi owner: `[alertId, message]`. */
+const adminAlerts = (h: Harness) =>
+  h.recorder.sent.flatMap((s) =>
+    s.intent.kind === 'ADMIN_ALERT' && s.target.kind === 'email' && s.target.email === HARNESS_OWNER_EMAIL
       ? [[s.intent.alertId, s.intent.message] as const]
       : [],
   );
@@ -302,5 +312,42 @@ describe('Bảng giờ: chỉ gửi dòng đổi', () => {
     await syncNight(h, '2026-12-27');
 
     expect(h.timesheet.calls).toHaveLength(3);
+  });
+});
+
+describe('Bảng giờ: hạn của một lượt chạy', () => {
+  test('flow chậm: còn ít hơn hạn một lô thì không gửi lô mới, báo Admin một lần; lượt sau gửi nốt phần chưa đẩy', async () => {
+    // 25/12/2026 là Thứ 6: 40 ngày Thứ 2–6 từ 02/11 × 8 người = 320 dòng, bốn lô 100 + 100 + 100 + 20.
+    const h = createHarness({ now: vn('2026-12-25', '22:58'), goLiveDate: d('2026-11-01') });
+    h.jobs = createScheduler(h.jobDeps, { ...DEFAULT_SCHEDULER_OPTIONS, timesheetSlotTimeoutMs: 7 * 60_000 });
+    await h.jobs.tick();
+    h.timesheet.clear();
+    h.repos.timesheetHashes.clear();
+    // Mỗi lô flow trả lời đúng lúc hết hạn chờ: lô 1, 2, 3 bắt đầu ở phút 0, 2, 4; tới phút 6 chỉ còn 1 phút.
+    h.timesheet.beforeWrite = () => h.clock.advance(TIMESHEET_BATCH_TIMEOUT_MS);
+
+    await syncAt(h, '2026-12-25');
+    for (let i = 0; i < 5; i++) {
+      h.clock.advance(30_000);
+      await h.jobs.tick();
+    }
+
+    expect(h.timesheet.calls.map((c) => c.length)).toEqual([100, 100, 100]);
+    expect(adminAlerts(h)).toEqual([
+      [
+        'TIMESHEET-SYNC-2026-12-25',
+        'The 23:00 timesheet sync for 2026-12-25 could not push 20 of 320 rows to SharePoint. Stopped at the 7-minute time limit; the rest is sent at the next run.',
+      ],
+    ]);
+    const firstNight = sentKeys(h);
+
+    h.timesheet.beforeWrite = null;
+    await syncNight(h, '2026-12-26');
+
+    const rest = sentKeys(h, 3);
+    expect(rest).toHaveLength(20);
+    expect(new Set([...firstNight, ...rest]).size).toBe(320);
+    expect(h.timesheet.rows.size).toBe(320);
+    expect(adminAlerts(h)).toHaveLength(1);
   });
 });
