@@ -46,6 +46,16 @@ export type ActionData =
   /** Chủ xác nhận mọi bản nháp logwork của ngày `workDate`, cả hoặc không (ADR 0011). */
   | { verb: 'confirmDrafts'; personnelId: string; workDate: LocalDate }
   | {
+      verb: 'editDraft';
+      personnelId: string;
+      workDate: LocalDate;
+      draftId: string;
+      category: string;
+      content: string;
+      links: string[];
+    }
+  | { verb: 'discardDraft'; personnelId: string; workDate: LocalDate; draftId: string }
+  | {
       verb: 'decide';
       requestId: string;
       decision: 'approve' | 'pending' | 'reject';
@@ -145,6 +155,16 @@ const schema = z.discriminatedUnion('verb', [
   z.object({ verb: z.literal('deleteLogwork'), personnelId: id, workDate: localDate, lineId: id }),
   z.object({ verb: z.literal('confirmDraft'), personnelId: id, workDate: localDate, draftId: id }),
   z.object({ verb: z.literal('confirmDrafts'), personnelId: id, workDate: localDate }),
+  z.object({
+    verb: z.literal('editDraft'),
+    personnelId: id,
+    workDate: localDate,
+    draftId: id,
+    category: id,
+    content: input,
+    links: logworkLinks,
+  }),
+  z.object({ verb: z.literal('discardDraft'), personnelId: id, workDate: localDate, draftId: id }),
   z.object({
     verb: z.literal('decide'),
     requestId: id,

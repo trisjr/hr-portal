@@ -8,12 +8,23 @@ import { handleAbsenceDecision } from './handlers/absence.js';
 import { handleDecision, handleReopen } from './handlers/approval.js';
 import { handleLateReason } from './handlers/late.js';
 import { handleLogworkWrite } from './handlers/logwork.js';
+import { handleDraftWrite } from './handlers/logwork-draft.js';
 import { handleConfirmDrafts } from './handlers/logwork-draft-confirm.js';
 import { handlePunch } from './handlers/punch.js';
 import type { ActionResult } from './view.js';
 
 /** Verb mà thẻ thuộc về một người: chỉ chính người đó được bấm. */
-const OWNED_VERBS = new Set(['punch', 'lateReason', 'addLogwork', 'editLogwork', 'deleteLogwork', 'confirmDraft', 'confirmDrafts']);
+const OWNED_VERBS = new Set([
+  'punch',
+  'lateReason',
+  'addLogwork',
+  'editLogwork',
+  'deleteLogwork',
+  'editDraft',
+  'discardDraft',
+  'confirmDraft',
+  'confirmDrafts',
+]);
 
 /**
  * Xử lý một lượt bấm. `actor` phải lấy qua `employeeByUpn` (chỉ nhân viên `Active`); router tin `actor`
@@ -41,6 +52,9 @@ export async function routeAction(
     case 'editLogwork':
     case 'deleteLogwork':
       return handleLogworkWrite(deps, actor, a);
+    case 'editDraft':
+    case 'discardDraft':
+      return handleDraftWrite(deps, actor, a);
     case 'confirmDraft':
     case 'confirmDrafts':
       return handleConfirmDrafts(deps, actor, a);
