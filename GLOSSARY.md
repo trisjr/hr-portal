@@ -38,6 +38,10 @@ _Avoid_: buổi, session
 Một thời điểm In hoặc Out của một ca. Mỗi ngày có 4 mốc: In sáng, Out sáng, In chiều, Out chiều.
 _Avoid_: lượt bấm, timestamp, check
 
+**Khung bấm** (`PunchWindow`):
+Khoảng giờ nhân viên tự bấm được một mốc. Khung In mở trước giờ bắt đầu ca 15 phút và đóng lúc hết ca; bấm In trong 15 phút đó vẫn chỉ là đúng giờ, không được cộng phút nào. Khung Out mở từ giờ hết ca. Ngoài khung bấm, mốc chỉ ghi được bằng chấm hộ.
+_Avoid_: check-in sớm, vào sớm (dễ lẫn với về sớm)
+
 **Ca đang mở** (`OpenShift`):
 Ca mà khung giờ bấm mốc chưa đóng và chưa đủ mốc. Ca đang mở chưa có trạng thái. Đếm theo ca.
 _Avoid_: thiếu dữ liệu (đó là ca đã đóng mà vẫn thiếu mốc), chưa check-out (đó là đếm theo người)
