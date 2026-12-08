@@ -248,7 +248,17 @@ async function writer(o: { enabled?: boolean } = {}) {
       name: 'add_logwork_entry',
       arguments: { workDate: '2026-12-07', category: 'Dev', content: 'Sửa lỗi đăng nhập', requestId: 'req-1', ...args },
     });
-  return { ...s, client, token: created.token, secret: created.secret, add };
+  const update = (args: Record<string, unknown>) =>
+    client.callTool({
+      name: 'update_logwork_entry',
+      arguments: { workDate: '2026-12-07', category: 'Dev', content: 'Đã sửa nội dung', ...args },
+    });
+  const remove = (args: Record<string, unknown>) =>
+    client.callTool({ name: 'delete_logwork_entry', arguments: { workDate: '2026-12-07', ...args } });
+  /** Thêm một dòng qua MCP lúc NOW, trả id dòng. */
+  const added = async (requestId = 'req-seed') =>
+    ((await add({ requestId })).structuredContent as { line: { lineId: string } }).line.lineId;
+  return { ...s, client, token: created.token, secret: created.secret, add, update, remove, added };
 }
 
 describe('add_logwork_entry', () => {
@@ -370,6 +380,44 @@ describe('add_logwork_entry', () => {
 
     const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as { days: { entries: unknown[] }[] };
     expect(page.days.flatMap((d) => d.entries)).toEqual([]);
+  });
+});
+
+type DayPage = { days: { date: string; entries: { lineId: string; addedAt: string; category: string; content: string; links: string[] }[] }[] };
+
+describe('update_logwork_entry', () => {
+  test('sửa được dòng gõ tay trên site và dòng thêm qua MCP; giờ thêm giữ nguyên, GET /api/logwork/:month thấy nội dung mới', async () => {
+    const { t, api, update, added } = await writer();
+    const site = await api('POST', '/api/actions', MEMBER, {
+      verb: 'addLogwork', personnelId: 'TNM001', workDate: '2026-12-07', category: 'Dev', content: 'Gõ tay trên site',
+    });
+    expect(site.status).toBe(200);
+    const [typed] = await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'));
+    const viaMcp = await added();
+    t.clock.set(vn('2026-12-07', '10:00'));
+
+    const first = await update({ lineId: typed!.lineId, content: 'Sửa dòng gõ tay', links: ['https://github.com/x/y/pull/2'] });
+    expect(first.isError).toBeFalsy();
+    expect((first.structuredContent as { line: unknown }).line).toEqual({
+      lineId: typed!.lineId,
+      workDate: '2026-12-07',
+      addedAt: '2026-12-07T02:00:00.000Z',
+      category: 'Dev',
+      content: 'Sửa dòng gõ tay',
+      links: ['https://github.com/x/y/pull/2'],
+    });
+    const second = await update({ lineId: viaMcp, content: '  Sửa dòng MCP  ' });
+    expect(second.isError).toBeFalsy();
+    expect((second.structuredContent as { lines: { lineId: string; content: string }[] }).lines.map((l) => [l.lineId, l.content])).toEqual([
+      [typed!.lineId, 'Sửa dòng gõ tay'],
+      [viaMcp, 'Sửa dòng MCP'],
+    ]);
+
+    const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as DayPage;
+    expect(page.days.find((d) => d.date === '2026-12-07')!.entries.map((e) => [e.lineId, e.addedAt, e.content])).toEqual([
+      [typed!.lineId, '2026-12-07T02:00:00.000Z', 'Sửa dòng gõ tay'],
+      [viaMcp, '2026-12-07T02:00:00.000Z', 'Sửa dòng MCP'],
+    ]);
   });
 });
 
