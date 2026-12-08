@@ -19,6 +19,7 @@ import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
 import { Forbidden } from './Forbidden';
+import { AgentPanel } from './LogworkAgentPanel';
 import { NotFoundPage } from './NotFound';
 
 /** `YYYY-MM`, khớp `parseMonth` của API. */
@@ -686,6 +687,7 @@ function LogworkLoader({ month, person, people }: { month: string; person: strin
       <PageHeader title="Logwork" description={state.status === 'ready' ? description(state.data, own) : ABOUT} />
       {options !== null && <PersonSwitcher month={month} people={options} value={person ?? myId} />}
       {me.clickUpArchiveEnabled === true && own && state.data.required && <ClickUpSyncPanel month={month} />}
+      {me.logworkMcpEnabled === true && own && state.data.required && <AgentPanel />}
       <MonthToolbar month={month} person={person} />
       {state.status === 'loading' && <LoadingState variant="logwork" />}
       {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
