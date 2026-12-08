@@ -1,4 +1,4 @@
-import { punchWindow, type Window } from '../bot/windows.js';
+import { punchWindow, type PunchWindow } from '../bot/windows.js';
 import type { View } from '../bot/view.js';
 import { viewOfIntent } from '../bot/views.js';
 import { isScheduled, leaveFor } from '../jobs/recipients.js';
@@ -117,7 +117,7 @@ export function punchOpensAt(deps: SiteDeps, v: View, now: Date): Date | null {
 }
 
 /** Khung của khối check-in/check-out còn `open` (chưa mở hoặc đang mở); khối khác hoặc đã xong, hết hạn thì `null`. */
-function openWindowOf(deps: SiteDeps, v: View): Window | null {
+function openWindowOf(deps: SiteDeps, v: View): PunchWindow | null {
   if ((v.kind !== 'checkIn' && v.kind !== 'checkOut') || v.view.state.kind !== 'open') return null;
   const card = v.kind === 'checkIn' ? 'CHECK_IN' : 'CHECK_OUT';
   return punchWindow(v.view.workDate, card, v.view.shift, deps.config.shifts);

@@ -40,6 +40,7 @@ describe('daySlots', () => {
       morning: { start: parseLocalTime('07:30'), end: parseLocalTime('11:30') },
       afternoon: { start: parseLocalTime('13:00'), end: parseLocalTime('17:00') },
       onTimeWindowMinutes: 10,
+      checkInOpensBeforeMinutes: 15,
     };
     const byKind = new Map(slotsOf(d('2026-12-08'), [], shifts).map((s) => [s.kind, [fmt(s.at), fmt(s.until)]]));
     expect(byKind.get('CHECK_IN_AM')).toEqual(['2026-12-08 07:30', '2026-12-08 11:30']);

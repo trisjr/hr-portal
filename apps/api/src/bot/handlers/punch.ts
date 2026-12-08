@@ -57,7 +57,9 @@ async function writeSelfPunch(
 
 async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now: Date, device: PunchDevice): Promise<ActionResult> {
   const base = { personnelId: actor.personnelId, workDate: a.workDate, shift: a.shift };
-  if (!isOpen(punchWindow(a.workDate, 'CHECK_IN', a.shift, deps.config.shifts), now)) {
+  const window = punchWindow(a.workDate, 'CHECK_IN', a.shift, deps.config.shifts);
+  if (now < window.start) return notice(`Check-in opens at ${formatTime(window.start)}.`);
+  if (!isOpen(window, now)) {
     const record = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
     return viewResult(expiredCheckInView(deps, { ...base, record }));
   }

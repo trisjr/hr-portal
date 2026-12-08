@@ -28,6 +28,7 @@ export const SHIFTS: ShiftConfig = {
   morning: { start: parseLocalTime('08:00'), end: parseLocalTime('12:00') },
   afternoon: { start: parseLocalTime('13:30'), end: parseLocalTime('17:30') },
   onTimeWindowMinutes: 15,
+  checkInOpensBeforeMinutes: 15,
 };
 
 /** Email owner trong test; owner không có trong `FIXTURE_EMPLOYEES`. */

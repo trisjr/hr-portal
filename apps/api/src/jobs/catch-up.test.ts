@@ -75,7 +75,7 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     expect(receivers(h, 'CHECK_IN Sáng').sort()).toEqual(REQUIRED);
   });
 
-  test('chết cả khung Check-in sáng (07:50–12:10): Admin nhận 1 cảnh báo đã lỡ, thẻ Check-out sáng gửi bù; khởi động lại lần nữa không báo lặp', async () => {
+  test('chết cả khung Check-in sáng (07:40–12:10, khung bấm In mở 07:45): Admin nhận 1 cảnh báo đã lỡ, thẻ Check-out sáng gửi bù; khởi động lại lần nữa không báo lặp', async () => {
     const h = createHarness({ now: vn(D, '12:10'), goLiveDate: D });
     await h.jobs.bootstrap();
     expect(receivers(h, 'CHECK_IN Sáng')).toEqual([]);
