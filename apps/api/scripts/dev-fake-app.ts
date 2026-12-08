@@ -78,6 +78,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     hrWriter: new InMemoryEmployeeWriter(t.repos.employees),
     units: t.repos.units,
     holidayWriter: t.repos.holidays,
+    employeeRepo: t.repos.employees,
     // Repo trong bộ nhớ không qua cache: ghi xong là đọc thấy ngay.
     refreshCache: () => Promise.resolve(),
     clickUp,

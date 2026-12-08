@@ -217,6 +217,7 @@ describe('production không có /dev-login', () => {
       hrWriter: new InMemoryEmployeeWriter(t.repos.employees),
       units: t.repos.units,
       holidayWriter: t.repos.holidays,
+      employeeRepo: t.repos.employees,
       refreshCache: () => Promise.resolve(),
       clickUp: null,
       clickUpArchives: t.repos.clickUpArchives,

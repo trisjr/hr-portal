@@ -20,7 +20,8 @@ async function authenticate(deps: SiteDeps, store: PersonalAccessTokenStore, hea
   const now = deps.clock.now();
   const token = await store.findUsable(hashPersonalToken(secret), now);
   if (token === null) return null;
-  const actor = (await deps.employees.list()).find((e) => e.personnelId === token.personnelId) ?? null;
+  // Repo gốc, không qua cache: `import:hr` cho nghỉ hay thôi phải logwork thì request kế tiếp bị chặn ngay.
+  const actor = (await deps.employeeRepo.list()).find((e) => e.personnelId === token.personnelId) ?? null;
   if (!canUsePersonalTokens(actor)) return null;
   await store.touch(token.id, now);
   return { tokenId: token.id, actor };

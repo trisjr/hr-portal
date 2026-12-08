@@ -143,6 +143,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     hrWriter: ports.hrWriter,
     units: repos.units,
     holidayWriter: repos.holidays,
+    employeeRepo: repos.employees,
     refreshCache: () => cache.refresh(),
     clickUp: ports.clickUp ?? null,
     clickUpArchives: repos.clickUpArchives,
