@@ -4,6 +4,7 @@
 // của `makeTestDeps`, đăng nhập giả bằng `/dev-login`. Từ chối chạy khi `APP_ENV` khác `development`.
 import { Hono } from 'hono';
 import { FIXTURE_EMPLOYEES, makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
+import { DEFAULT_SCHEDULER_OPTIONS } from '../src/jobs/scheduler.js';
 import { syncTimesheet } from '../src/jobs/timesheet-sync.js';
 import { createEventHub } from '../src/realtime/hub.js';
 import { withSignals } from '../src/realtime/signalling-repos.js';
@@ -125,7 +126,10 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
   app.get('/dev-timesheet', async (c) => {
     const now = t.clock.now();
     const workDate = localDateOf(now);
-    await syncTimesheet({ ...siteDeps, timesheet, timesheetHashes: t.repos.timesheetHashes }, { workDate, mode: 'tick', now });
+    await syncTimesheet(
+      { ...siteDeps, timesheet, timesheetHashes: t.repos.timesheetHashes },
+      { workDate, mode: 'tick', now, budgetMs: DEFAULT_SCHEDULER_OPTIONS.timesheetSlotTimeoutMs },
+    );
     const rows = [...timesheet.rows.values()].sort((a, b) => a.date.localeCompare(b.date) || a.employeeId.localeCompare(b.employeeId));
     return c.json({ workDate, rows });
   });
