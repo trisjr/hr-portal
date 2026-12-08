@@ -8,6 +8,8 @@ import type {
 } from '@hr-portal/contract';
 import {
   AlertCircleIcon,
+  CheckCheckIcon,
+  CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ClipboardListIcon,
@@ -244,7 +246,8 @@ function NoticeAlert({ notice, className }: { notice: Notice; className?: string
     >
       {notice.tone === 'error' ? <AlertCircleIcon aria-hidden="true" /> : <InfoIcon aria-hidden="true" />}
       <AlertDescription>
-        <p>{notice.text}</p>
+        {/* Lời báo xác nhận cả ngày nêu mỗi bản nháp cần sửa một dòng. */}
+        <p className="whitespace-pre-line">{notice.text}</p>
       </AlertDescription>
     </Alert>
   );
@@ -311,7 +314,44 @@ function AddLine({
 }
 
 /**
- * Một bản nháp logwork của chủ (ADR 0011): giờ là lúc agent tạo. Sửa trong dialog khi `canEdit` (tháng chưa chốt); bỏ
+ * Nút xác nhận một bản nháp logwork (ADR 0011): bản nháp thành dòng logwork của ngày đó, giờ nhập là lúc bấm. Server
+ * từ chối thì lời báo hiện ở ngày đó.
+ */
+function ConfirmDraftButton({ draftId, base, act }: { draftId: string; base: DayTarget; act: Act }) {
+  const key = `draft-confirm-${draftId}`;
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label="Confirm draft"
+      title="Confirm draft"
+      {...busyProps(act, key)}
+      onClick={() => act.run(key, { verb: 'confirmDraft', ...base, draftId })}
+    >
+      <CheckIcon aria-hidden="true" />
+    </Button>
+  );
+}
+
+/** Nút xác nhận mọi bản nháp của ngày (ADR 0011): cả hoặc không; server nêu bản nháp cần sửa khi có bản phạm luật. */
+function ConfirmDayDrafts({ base, act }: { base: DayTarget; act: Act }) {
+  const key = `drafts-confirm-${base.workDate}`;
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="h-11 md:h-8"
+      {...busyProps(act, key)}
+      onClick={() => act.run(key, { verb: 'confirmDrafts', ...base })}
+    >
+      <CheckCheckIcon aria-hidden="true" />
+      Confirm all drafts
+    </Button>
+  );
+}
+
+/**
+ * Một bản nháp logwork của chủ (ADR 0011): giờ là lúc agent tạo. Xác nhận, sửa trong dialog khi `canEdit` (tháng chưa chốt); bỏ
  * sau khi xác nhận, kể cả tháng đã chốt. Server từ chối lượt sửa thì lời báo hiện trong dialog, nội dung đang sửa còn nguyên.
  */
 function DraftRow({
@@ -340,6 +380,7 @@ function DraftRow({
       <div className="flex shrink-0">
         {canEdit && (
           <>
+            <ConfirmDraftButton draftId={draft.draftId} base={base} act={act} />
             <Button variant="ghost" size="icon" aria-label="Edit draft" onClick={() => setEditing(true)} disabled={act.busy !== null}>
               <PencilIcon aria-hidden="true" />
             </Button>
@@ -436,9 +477,10 @@ function DayPanel({
       )}
       {day.drafts.length > 0 && (
         <div className="border-t border-dashed bg-muted/30">
-          <p className="px-3.5 pt-2 text-xs text-muted-foreground">
-            Drafts from your AI agent, written outside your shift. Not logwork yet.
-          </p>
+          <div className="flex items-center justify-between gap-3 px-3.5 pt-2">
+            <p className="text-xs text-muted-foreground">Drafts from your AI agent, written outside your shift. Not logwork yet.</p>
+            {!readOnly && <ConfirmDayDrafts base={base} act={act} />}
+          </div>
           <ul aria-label={`Drafts on ${formatDate(day.date)}`} className="divide-y">
             {/* Khóa theo cả nội dung: sửa thành công thì bản nháp dựng lại và đóng dialog sửa. */}
             {day.drafts.map((d) => (

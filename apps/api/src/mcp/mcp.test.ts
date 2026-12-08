@@ -622,6 +622,161 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
   });
 });
 
+/** Lượt `/api/actions` của trang Logwork. */
+type ActionOut = { kind: string; text?: string };
+const noLogwork = (t: { repos: { requests: { create: (r: never) => Promise<{ requestId: string }> } } }, workDate: string) =>
+  t.repos.requests.create({
+    type: 'NO_LOGWORK', personnelId: 'TNM001', workDate: parseLocalDate(workDate), shift: null, reason: '', note: null,
+    status: 'Chờ duyệt', approver: 'TNM020', decidedBy: null, decidedAt: null, submitDeadline: null,
+  } as never);
+
+describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () => {
+  /** Chủ chưa In: mọi lượt agent thêm thành bản nháp; `confirm`, `confirmAll` gọi `/api/actions` như trang Logwork. */
+  async function drafter() {
+    const s = await writer({ punchedIn: false });
+    const draftOf = async (args: Record<string, unknown>) => outOf(await s.add(args)).draft!;
+    const post = async (body: Record<string, unknown>, upn = MEMBER) => {
+      const res = await s.api('POST', '/api/actions', upn, body);
+      expect(res.status).toBe(200);
+      return (await res.json()) as ActionOut;
+    };
+    const confirm = (draft: { draftId: string; workDate: string }, upn = MEMBER, personnelId = 'TNM001') =>
+      post({ verb: 'confirmDraft', personnelId, workDate: draft.workDate, draftId: draft.draftId }, upn);
+    const confirmAll = (workDate: string) => post({ verb: 'confirmDrafts', personnelId: 'TNM001', workDate });
+    const page = async () =>
+      (await (await s.api('GET', '/api/logwork/2026-12', MEMBER)).json()) as {
+        days: { date: string; entries: { lineId: string; addedAt: string; content: string }[]; drafts: { draftId: string; content: string }[] }[];
+      };
+    const dayOf = async (date: string) => (await page()).days.find((d) => d.date === date)!;
+    return { ...s, draftOf, post, confirm, confirmAll, page, dayOf };
+  }
+
+  test('xác nhận một bản nháp: thành dòng của ngày đó, giờ nhập là lúc xác nhận; bản nháp biến mất; phát tín hiệu realtime', async () => {
+    const { t, deps, draftOf, confirm, dayOf, token } = await drafter();
+    const draft = await draftOf({ links: ['https://github.com/x/y/pull/1'] });
+    t.clock.set(vn('2026-12-07', '10:15'));
+    const signals: string[] = [];
+    deps.events.connect('TNM001', [todayTopic('TNM001')], { send: (s) => signals.push(s), close: () => undefined });
+
+    const result = await confirm(draft);
+
+    expect(result.kind).not.toBe('message');
+    const today = await dayOf('2026-12-07');
+    expect(today.drafts).toEqual([]);
+    expect(today.entries).toEqual([
+      expect.objectContaining({ addedAt: '2026-12-07T03:15:00.000Z', category: 'Dev', content: 'Sửa lỗi đăng nhập', links: ['https://github.com/x/y/pull/1'] }),
+    ]);
+    expect(signals).toContain('today');
+    const [line] = await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'));
+    expect(await t.repos.logworkEntries.originOf(line!)).toEqual({ source: 'mcp', tokenId: token.id, requestId: 'req-1' });
+  });
+
+  test('xác nhận bản nháp của ngày trước: dòng ghi bù của ngày đó; ngày thiếu logwork đang mở của ngày đó thành Has logwork', async () => {
+    const { t, draftOf, confirm, dayOf } = await drafter();
+    const missing = await noLogwork(t, '2026-12-04');
+    const draft = await draftOf({ workDate: '2026-12-04', content: 'Việc tối thứ 6' });
+    expect((await t.repos.requests.get(missing.requestId))?.status).toBe('Chờ duyệt');
+    t.clock.set(vn('2026-12-07', '10:00'));
+
+    expect((await confirm(draft)).kind).not.toBe('message');
+
+    expect((await dayOf('2026-12-04')).entries).toEqual([
+      expect.objectContaining({ addedAt: '2026-12-07T03:00:00.000Z', content: 'Việc tối thứ 6' }),
+    ]);
+    expect((await dayOf('2026-12-04')).drafts).toEqual([]);
+    expect((await t.repos.requests.get(missing.requestId))?.status).toBe('Đã có logwork');
+  });
+
+  test('xác nhận cả ngày: mọi dòng cùng giờ xác nhận, theo thứ tự tạo bản nháp; bản nháp ngày khác giữ nguyên', async () => {
+    const { t, draftOf, confirmAll, dayOf } = await drafter();
+    for (const [i, content] of ['Việc một', 'Việc hai', 'Việc ba'].entries()) {
+      t.clock.set(vn('2026-12-07', `09:0${i}`));
+      await draftOf({ requestId: `req-${i}`, content });
+    }
+    const other = await draftOf({ requestId: 'req-old', workDate: '2026-12-04' });
+    t.clock.set(vn('2026-12-07', '11:00'));
+
+    expect((await confirmAll('2026-12-07')).kind).not.toBe('message');
+
+    const today = await dayOf('2026-12-07');
+    expect(today.drafts).toEqual([]);
+    expect(today.entries.map((e) => [e.content, e.addedAt])).toEqual([
+      ['Việc một', '2026-12-07T04:00:00.000Z'],
+      ['Việc hai', '2026-12-07T04:00:00.000Z'],
+      ['Việc ba', '2026-12-07T04:00:00.000Z'],
+    ]);
+    expect((await dayOf('2026-12-04')).drafts.map((d) => d.draftId)).toEqual([other.draftId]);
+  });
+
+  test('xác nhận cả ngày không có bản nháp: không xác nhận gì, không báo lỗi', async () => {
+    const { confirmAll, dayOf } = await drafter();
+    expect((await confirmAll('2026-12-07')).kind).not.toBe('message');
+    expect(await dayOf('2026-12-07')).toMatchObject({ entries: [], drafts: [] });
+  });
+
+  test('xác nhận cả ngày khi một bản nháp có hạng mục đã ngừng dùng: không xác nhận bản nào, lời báo nêu bản nháp đó', async () => {
+    const { t, draftOf, confirmAll, dayOf } = await drafter();
+    const ops = (await t.repos.logworkCategories.add('Ops'))!;
+    await draftOf({ requestId: 'req-a', content: 'Việc hợp lệ' });
+    await draftOf({ requestId: 'req-b', category: 'Ops', content: 'Trực server' });
+    await t.repos.logworkCategories.update(ops.id, { active: false });
+
+    const result = await confirmAll('2026-12-07');
+
+    expect(result.kind).toBe('message');
+    expect(result.text).toMatch(/No drafts were confirmed/);
+    expect(result.text).toContain('Ops — "Trực server": Choose a category from the list.');
+    expect(result.text).not.toContain('Việc hợp lệ');
+    const today = await dayOf('2026-12-07');
+    expect(today.entries).toEqual([]);
+    expect(today.drafts.map((d) => d.content)).toEqual(['Việc hợp lệ', 'Trực server']);
+  });
+
+  test('tháng đã chốt hay hạng mục đã ngừng dùng: từ chối với lời báo của site, bản nháp còn nguyên', async () => {
+    const { t, draftOf, confirm, dayOf } = await drafter();
+    const draft = await draftOf({});
+    const dev = (await t.repos.logworkCategories.list()).find((c) => c.name === 'Dev')!;
+    await t.repos.logworkCategories.update(dev.id, { active: false });
+    expect(await confirm(draft)).toEqual({ kind: 'message', text: 'Choose a category from the list.' });
+    await t.repos.logworkCategories.update(dev.id, { active: true });
+
+    t.clock.set(new Date('2027-01-02T02:00:00Z'));
+    expect(await confirm(draft)).toEqual({ kind: 'message', text: 'This month is closed. Logwork can no longer be changed.' });
+    t.clock.set(vn('2026-12-07', '10:00'));
+    const today = await dayOf('2026-12-07');
+    expect(today.entries).toEqual([]);
+    expect(today.drafts.map((d) => d.draftId)).toEqual([draft.draftId]);
+  });
+
+  test('người khác (Head, Admin, CEO) không xác nhận được bản nháp của chủ, kể cả có đúng id', async () => {
+    const { draftOf, confirm, dayOf } = await drafter();
+    const draft = await draftOf({});
+    const others: [string, string][] = [['tnm010@tenomad.test', 'TNM010'], ['tnm020@tenomad.test', 'TNM020'], ['tnm030@tenomad.test', 'TNM030']];
+    for (const [upn, own] of others) {
+      expect(await confirm(draft, upn), upn).toEqual({ kind: 'message', text: 'This card does not belong to you.' });
+      expect(await confirm(draft, upn, own), upn).toEqual({ kind: 'message', text: 'This draft no longer exists.' });
+    }
+    const today = await dayOf('2026-12-07');
+    expect(today.entries).toEqual([]);
+    expect(today.drafts.map((d) => d.draftId)).toEqual([draft.draftId]);
+  });
+
+  test('agent gọi lại requestId của bản nháp đã xác nhận: nhận dòng đã xác nhận, không thêm bản nháp', async () => {
+    const { t, add, draftOf, confirm, dayOf } = await drafter();
+    const draft = await draftOf({ requestId: 'req-x' });
+    t.clock.set(vn('2026-12-07', '10:00'));
+    await confirm(draft);
+
+    const replay = outOf(await add({ requestId: 'req-x' }));
+
+    const today = await dayOf('2026-12-07');
+    expect(replay.result).toBe('recorded');
+    expect(replay.line).toMatchObject({ lineId: today.entries[0]!.lineId, addedAt: '2026-12-07T03:00:00.000Z' });
+    expect(today.entries).toHaveLength(1);
+    expect(today.drafts).toEqual([]);
+  });
+});
+
 type DayPage = { days: { date: string; entries: { lineId: string; addedAt: string; category: string; content: string; links: string[] }[] }[] };
 
 const CHANGE_ON_SITE = /^This is a Logwork line, not a draft, and it was not changed\. .*change the line on the Logwork page/;

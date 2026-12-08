@@ -93,7 +93,7 @@ export const logworkTurns = new KeyedQueue();
  * Lượt thêm dòng qua MCP có `requestId`, lần lượt theo người và `requestId`: hai lượt gọi lại chạy đồng thời thì lượt sau
  * thấy dòng lượt trước vừa thêm, không đụng unique index `(personnel_id, request_id)`.
  */
-const requestTurns = new KeyedQueue();
+export const requestTurns = new KeyedQueue();
 
 /**
  * Ghi một dòng của `actor`, nội dung đã cắt khoảng trắng, dòng thêm mới mang nơi thêm `origin`. Trả id dòng đã ghi kèm
@@ -281,15 +281,16 @@ export async function addFromAgent(
  * sửa, xóa được dòng của chính `actor`. Trả dòng vừa ghi và các dòng của ngày sau lượt ghi.
  *
  * `origin`: lượt ghi do agent AI của chính người đó gửi qua MCP (ADR 0010) mang id token cá nhân đã dùng và, khi thêm
- * dòng, `requestId` (`addFromAgent` đã xếp lượt và xét gọi lại).
+ * dòng, `requestId` (`addFromAgent` đã xếp lượt và xét gọi lại). `now`: giờ của lượt ghi, mặc định giờ của `Clock`;
+ * xác nhận cả ngày bản nháp truyền một giờ chung cho mọi dòng.
  */
 export async function writeLogwork(
   deps: BotDeps,
   actor: Employee,
   a: LogworkWrite,
   origin: LogworkEntryOrigin = SITE_ORIGIN,
+  now: Date = deps.clock.now(),
 ): Promise<LogworkWriteResult> {
-  const now = deps.clock.now();
   const rejection = await writeRejection(deps, actor, a, now);
   if (rejection !== null) return { ok: false, message: rejection };
   const written = await writeEntry(deps, actor, a, now, origin);

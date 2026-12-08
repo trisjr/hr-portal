@@ -429,6 +429,38 @@ describe('bản nháp logwork (ADR 0011)', () => {
     expect(await screen.findByText('Viết test buổi tối')).toBeInTheDocument();
     expect(callsTo(mock, PAGE)).toHaveLength(2);
   });
+
+  test('xác nhận một bản nháp: gửi confirmDraft của bản nháp đó rồi tải lại tháng', async () => {
+    const mock = setup(withDrafts(), { 'POST /api/actions': () => json(saved) });
+    renderRoute(`/logwork/${MONTH}`);
+    const drafts9 = within(await screen.findByRole('region', { name: DEC_9 })).getByRole('list', { name: 'Drafts on 09/12/2026' });
+    fireEvent.click(within(drafts9).getByRole('button', { name: 'Confirm draft' }));
+    await waitFor(() => expect(callsTo(mock, PAGE)).toHaveLength(2));
+    expect(callsTo(mock, 'POST /api/actions').map((c) => bodyOf(c as never))).toEqual([
+      { verb: 'confirmDraft', personnelId: 'P1', workDate: '2026-12-09', draftId: 'draft-1' },
+    ]);
+  });
+
+  test('xác nhận cả ngày: gửi confirmDrafts của ngày đó; server từ chối thì hiện lời báo ở ngày đó', async () => {
+    const text = 'No drafts were confirmed. Fix these drafts first:\nDev — "Review PR lúc 22:00": Choose a category from the list.';
+    const mock = setup(withDrafts(), { 'POST /api/actions': () => json({ kind: 'message', text } satisfies ActionResultDto) });
+    renderRoute(`/logwork/${MONTH}`);
+    await screen.findByRole('region', { name: DEC_8 });
+    fireEvent.click(within(day(DEC_8)).getByRole('button', { name: 'Confirm all drafts' }));
+    expect(await within(day(DEC_8)).findByRole('status')).toHaveTextContent('Review PR lúc 22:00": Choose a category from the list.');
+    expect(callsTo(mock, 'POST /api/actions').map((c) => bodyOf(c as never))).toEqual([
+      { verb: 'confirmDrafts', personnelId: 'P1', workDate: '2026-12-08' },
+    ]);
+    await waitFor(() => expect(callsTo(mock, PAGE)).toHaveLength(2));
+  });
+
+  test('tháng đã chốt: không có nút xác nhận', async () => {
+    setup({ ...withDrafts(), closed: true });
+    renderRoute(`/logwork/${MONTH}`);
+    await screen.findByRole('region', { name: DEC_9 });
+    expect(screen.getByText('Viết test buổi tối')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Confirm/ })).not.toBeInTheDocument();
+  });
 });
 
 describe('Sync ClickUp', () => {

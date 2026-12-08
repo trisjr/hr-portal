@@ -15,6 +15,8 @@ export const PHASE1_VERBS = new Set([
   'deleteLogwork',
   'editDraft',
   'discardDraft',
+  'confirmDraft',
+  'confirmDrafts',
   'decide',
   'decideAbsence',
   'reopen',
