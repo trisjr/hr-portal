@@ -119,6 +119,35 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...valid, CLICKUP_ARCHIVE_TOKEN: 'pk_new' }).clickUp).toEqual({ archiveToken: 'pk_new' });
   });
 
+  test('TIMESHEET_FLOW_URL không bắt buộc ở mọi môi trường, kể cả production: để trống thì tắt sync Bảng giờ', () => {
+    expect(loadConfig(valid).timesheet).toBeNull();
+    expect(loadConfig({ ...valid, ...prodFlow }).timesheet).toBeNull();
+    expect(loadConfig({ ...valid, ...prodFlow, TIMESHEET_FLOW_URL: '', TIMESHEET_FLOW_SECRET: '' }).timesheet).toBeNull();
+  });
+
+  test('TIMESHEET_FLOW_URL kèm TIMESHEET_FLOW_SECRET thì bật sync Bảng giờ, secret riêng với flow thông báo', () => {
+    const c = loadConfig({ ...valid, ...prodFlow, TIMESHEET_FLOW_URL: 'https://flow.example.com/ts', TIMESHEET_FLOW_SECRET: 'ts-secret' });
+    expect(c.timesheet).toEqual({ flowUrl: 'https://flow.example.com/ts', flowSecret: 'ts-secret' });
+    expect(c.notify.flowSecret).toBe('flow-secret');
+  });
+
+  test.each([valid, { ...valid, ...prodFlow }])('TIMESHEET_FLOW_URL http (không phải https) bị từ chối (APP_ENV=$APP_ENV)', (env) => {
+    const e = errorOf({ ...env, TIMESHEET_FLOW_URL: 'http://flow.example.com/ts', TIMESHEET_FLOW_SECRET: 'ts-secret' });
+    expect(e.variables).toEqual(['TIMESHEET_FLOW_URL']);
+    expect(e.message).toContain('https');
+  });
+
+  test('TIMESHEET_FLOW_URL không phải URL bị từ chối', () => {
+    expect(errorOf({ ...valid, TIMESHEET_FLOW_URL: 'khong-phai-url', TIMESHEET_FLOW_SECRET: 'ts-secret' }).variables).toEqual([
+      'TIMESHEET_FLOW_URL',
+    ]);
+  });
+
+  test('có TIMESHEET_FLOW_URL mà thiếu TIMESHEET_FLOW_SECRET thì bị từ chối, không mượn NOTIFY_FLOW_SECRET', () => {
+    const e = errorOf({ ...valid, ...prodFlow, TIMESHEET_FLOW_URL: 'https://flow.example.com/ts' });
+    expect(e.variables).toEqual(['TIMESHEET_FLOW_SECRET']);
+  });
+
   test('DATA_DIR mặc định ./data, DATABASE_URL giữ nguyên', () => {
     expect(loadConfig(valid).data).toEqual({ dir: './data', databaseUrl: valid.DATABASE_URL });
     expect(loadConfig({ ...valid, DATA_DIR: '/srv/hr' }).data.dir).toBe('/srv/hr');

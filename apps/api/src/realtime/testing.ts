@@ -28,6 +28,7 @@ const config: Config = {
   notify: { flowUrls: [], flowSecret: null, adminChatId: null },
   devClockStart: null,
   clickUp: { archiveToken: null },
+  timesheet: null,
 };
 
 type Person = Pick<Employee, 'personnelId' | 'fullName' | 'role'>;
