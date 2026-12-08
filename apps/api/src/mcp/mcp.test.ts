@@ -297,6 +297,29 @@ describe('add_logwork_entry', () => {
     expect(await t.repos.logworkEntries.originOf(viaMcp!)).toEqual({ source: 'mcp', tokenId: token.id, requestId: 'req-mcp' });
   });
 
+  test('gọi lại cùng requestId cùng nội dung trả đúng dòng cũ, không thêm dòng; khác nội dung thì isError, không đổi gì', async () => {
+    const { t, add } = await writer();
+    const payload = { requestId: 'req-retry', links: ['https://github.com/x/y/pull/1'] };
+    const first = (await add(payload)).structuredContent as { line: { lineId: string } };
+    t.clock.set(vn('2026-12-07', '09:05'));
+    const retry = await add(payload);
+    expect(retry.isError).toBeFalsy();
+    expect(retry.structuredContent).toEqual(await add(payload).then((r) => r.structuredContent));
+    expect((retry.structuredContent as { line: { lineId: string; addedAt: string } }).line).toMatchObject({
+      lineId: first.line.lineId,
+      addedAt: '2026-12-07T02:00:00.000Z',
+    });
+
+    const reused = 'This requestId was already used for a different line. Send a new requestId to add a new line.';
+    for (const changed of [{ content: 'Nội dung khác' }, { category: 'Khác' }, { links: [] }, { workDate: '2026-12-04' }]) {
+      const result = await add({ ...payload, ...changed });
+      expect(result.isError, JSON.stringify(changed)).toBe(true);
+      expect(result.content).toEqual([{ type: 'text', text: reused }]);
+    }
+    const lines = await t.repos.logworkEntries.listRange('TNM001', parseLocalDate('2026-12-01'), parseLocalDate('2026-12-07'));
+    expect(lines.map((l) => [l.lineId, l.content])).toEqual([[first.line.lineId, 'Sửa lỗi đăng nhập']]);
+  });
+
   test('mỗi luật ghi trả isError với lời báo của site và không ghi gì', async () => {
     const { t, api, add } = await writer();
     const cases: [Record<string, unknown>, string][] = [

@@ -58,6 +58,8 @@ export interface McpWriteOrigin {
 const LINE_CONTENT_MAX = 500;
 const INVALID_CONTENT = 'This card is invalid or no longer usable.';
 
+const REQUEST_ID_REUSED = 'This requestId was already used for a different line. Send a new requestId to add a new line.';
+
 /** Vì sao một ngày không phải ngày nhập logwork của người đó (`logworkDayBlock`). */
 export type LogworkDayBlock = 'future' | 'notWorkingDay';
 
@@ -186,6 +188,28 @@ async function syncMissingLogwork(deps: BotDeps, person: Employee, workDate: Loc
 }
 
 /**
+ * Lượt thêm dòng qua MCP gọi lại với `requestId` đã có dòng (#164): cùng ngày, hạng mục, nội dung (đã cắt khoảng trắng)
+ * và link thì trả dòng cũ cùng các dòng của ngày đó, không ghi gì; khác thì từ chối. `null` khi `requestId` chưa có dòng.
+ */
+async function replayAdd(
+  deps: BotDeps,
+  actor: Employee,
+  a: Extract<LogworkWrite, { verb: 'addLogwork' }>,
+  requestId: string,
+): Promise<LogworkWriteResult | null> {
+  const existing = await deps.logworkEntries.findByRequestId(actor.personnelId, requestId);
+  if (existing === null) return null;
+  const same =
+    existing.workDate === a.workDate &&
+    existing.category === a.category &&
+    existing.content === a.content.trim() &&
+    existing.links.length === a.links.length &&
+    existing.links.every((l, i) => l === a.links[i]);
+  if (!same) return { ok: false, message: REQUEST_ID_REUSED };
+  return { ok: true, line: existing, lines: await deps.logworkEntries.listDay(actor.personnelId, existing.workDate) };
+}
+
+/**
  * Lõi ghi logwork (#161): thêm, sửa, xóa dòng logwork của chính `actor` vào một ngày nhập logwork (`logworkDayBlock`)
  * trong tháng chưa chốt (ADR 0003, #59), rồi cập nhật ngày thiếu logwork và tính lại `LogworkStatus`, `ClickUpTasks` của
  * ngày đó qua `writeDay`, trong hàng đợi theo RecordID. Trang site và công cụ MCP cùng gọi để cùng chịu mọi luật ghi; chỉ
@@ -199,6 +223,11 @@ export async function writeLogwork(
 ): Promise<LogworkWriteResult> {
   const reject = (message: string): LogworkWriteResult => ({ ok: false, message });
   const now = deps.clock.now();
+  // Gọi lại sau khi rớt kết nối trả đúng kết quả cũ, kể cả khi tháng đã chốt từ đó.
+  if (a.verb === 'addLogwork' && mcp?.requestId !== undefined) {
+    const replay = await replayAdd(deps, actor, a, mcp.requestId);
+    if (replay !== null) return replay;
+  }
   if (a.verb !== 'deleteLogwork') {
     const length = a.content.trim().length;
     if (length < 1 || length > LINE_CONTENT_MAX) return reject(INVALID_CONTENT);
