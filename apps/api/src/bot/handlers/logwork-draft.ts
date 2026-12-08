@@ -43,6 +43,21 @@ export async function editDraft(deps: DraftDeps, actor: Employee, a: DraftEdit):
   return updated === null ? { ok: false, message: DRAFT_GONE } : { ok: true, draft: updated };
 }
 
+/**
+ * Lượt sửa, bỏ bản nháp từ trang Logwork của chủ (router đã kiểm PersonnelID là của `actor`): trả màn Check-out chiều
+ * của ngày đó như lượt ghi dòng logwork, hoặc lời báo khi bị từ chối.
+ */
+export async function handleDraftWrite(
+  deps: DraftDeps,
+  actor: Employee,
+  a: Extract<ActionData, { verb: 'editDraft' | 'discardDraft' }>,
+): Promise<ActionResult> {
+  const result = a.verb === 'editDraft' ? await editDraft(deps, actor, a) : await discardDraft(deps, actor, a.draftId);
+  if (!result.ok) return notice(result.message);
+  const intent = { kind: 'CHECK_OUT', workDate: a.workDate, shift: 'Chiều' } as const;
+  return viewResult(await viewOfIntent(deps, actor.personnelId, intent, deps.clock.now()));
+}
+
 /** Bỏ bản nháp `draftId` của chính `actor`. Không xét luật ghi nào: tháng đã chốt vẫn bỏ được (ADR 0011). */
 export async function discardDraft(deps: DraftDeps, actor: Employee, draftId: string): Promise<DraftWriteResult> {
   const removed = await deps.logworkDrafts.remove({ draftId, personnelId: actor.personnelId });

@@ -806,6 +806,78 @@ describe('delete_logwork_entry: chỉ bỏ bản nháp (ADR 0011)', () => {
   });
 });
 
+describe('trang Logwork: chủ sửa, bỏ bản nháp qua /api/actions (ADR 0011)', () => {
+  type Action = { kind: string; text?: string };
+  const act = async (s: Awaited<ReturnType<typeof writer>>, upn: string, body: Record<string, string>) => {
+    const res = await s.api('POST', '/api/actions', upn, body);
+    expect(res.status).toBe(200);
+    return (await res.json()) as Action;
+  };
+  const draftsOf = async (s: Awaited<ReturnType<typeof writer>>) =>
+    ((await (await s.api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage).days.flatMap((d) => d.drafts);
+
+  test('sửa: nội dung mới hiện trên trang và ở tool đọc của agent; bỏ: bản nháp mất', async () => {
+    const s = await writer({ punchedIn: false });
+    const draftId = await s.drafted();
+    const target = { personnelId: 'TNM001', workDate: '2026-12-07', draftId };
+
+    const edited = await act(s, MEMBER, { verb: 'editDraft', ...target, category: 'Dev', content: ' Chủ sửa ', links: 'https://a.example.com\n\nhttps://b.example.com' });
+    expect(edited.kind).not.toBe('message');
+    expect(await draftsOf(s)).toEqual([
+      expect.objectContaining({ draftId, content: 'Chủ sửa', links: ['https://a.example.com', 'https://b.example.com'] }),
+    ]);
+    const list = await s.client.callTool({ name: 'list_logwork_days', arguments: { month: '2026-12' } });
+    const days = (list.structuredContent as { days: { date: string; drafts: { content: string }[] }[] }).days;
+    expect(days.find((d) => d.date === '2026-12-07')!.drafts.map((d) => d.content)).toEqual(['Chủ sửa']);
+
+    const discarded = await act(s, MEMBER, { verb: 'discardDraft', ...target });
+    expect(discarded.kind).not.toBe('message');
+    expect(await draftsOf(s)).toEqual([]);
+  });
+
+  test('sửa phạm luật ghi: báo lời của site, bản nháp không đổi', async () => {
+    const s = await writer({ punchedIn: false });
+    const draftId = await s.drafted();
+    const target = { personnelId: 'TNM001', workDate: '2026-12-07', draftId };
+    for (const [fields, text] of [
+      [{ category: 'Old', content: 'Đổi' }, 'Choose a category from the list.'],
+      [{ category: 'Dev', content: '   ' }, 'Content must be 1 to 500 characters.'],
+      [{ category: 'Dev', content: 'Đổi', links: 'ftp://x' }, 'Links must start with http:// or https://.'],
+    ] as const) {
+      expect(await act(s, MEMBER, { verb: 'editDraft', ...target, ...fields })).toEqual({ kind: 'message', text });
+    }
+    expect(await draftsOf(s)).toEqual([expect.objectContaining({ draftId, category: 'Dev', content: 'Sửa lỗi đăng nhập' })]);
+  });
+
+  test('tháng đã chốt: sửa bị từ chối, bỏ vẫn được', async () => {
+    const s = await writer({ punchedIn: false });
+    const draftId = await s.drafted();
+    const target = { personnelId: 'TNM001', workDate: '2026-12-07', draftId };
+    s.t.clock.set(new Date('2027-01-02T02:00:00Z'));
+    expect(await act(s, MEMBER, { verb: 'editDraft', ...target, category: 'Dev', content: 'Muộn' })).toEqual({
+      kind: 'message',
+      text: 'This month is closed. Logwork can no longer be changed.',
+    });
+    expect(await draftsOf(s)).toEqual([expect.objectContaining({ draftId, content: 'Sửa lỗi đăng nhập' })]);
+    expect((await act(s, MEMBER, { verb: 'discardDraft', ...target })).kind).not.toBe('message');
+    expect(await draftsOf(s)).toEqual([]);
+  });
+
+  test('chỉ chủ: Head gửi PersonnelID của người đó bị từ chối; draftId của người khác báo không còn; không đổi gì', async () => {
+    const s = await writer({ punchedIn: false });
+    const draftId = await s.drafted();
+    for (const verb of ['editDraft', 'discardDraft']) {
+      const body = { verb, personnelId: 'TNM001', workDate: '2026-12-07', draftId, category: 'Dev', content: 'Head sửa' };
+      expect(await act(s, 'tnm010@tenomad.test', body)).toEqual({ kind: 'message', text: 'This card does not belong to you.' });
+      expect(await act(s, 'tnm010@tenomad.test', { ...body, personnelId: 'TNM010' })).toEqual({
+        kind: 'message',
+        text: 'This draft no longer exists.',
+      });
+    }
+    expect(await draftsOf(s)).toEqual([expect.objectContaining({ draftId, content: 'Sửa lỗi đăng nhập' })]);
+  });
+});
+
 test('log không bao giờ chứa token hay hash của token', async () => {
   const { t, api, rawMcp, connect, createToken } = await setup();
   const { secret, token } = await createToken(MEMBER);
