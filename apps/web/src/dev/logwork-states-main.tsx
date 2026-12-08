@@ -65,7 +65,7 @@ const days: LogworkDayDto[] = workdays(month).map((date, i) => {
           addedAt: new Date(`${date}T${at}:00+07:00`).toISOString(),
         }))
       : [];
-  return { date, onLeave: kind === 'leave', entries };
+  return { date, onLeave: kind === 'leave', entries, drafts: [] };
 });
 
 const page = (): LogworkMonthDto => {

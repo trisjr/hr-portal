@@ -47,6 +47,7 @@ describe('UAT #7: 25 người bấm đồng thời, store Postgres', () => {
       refreshCache: () => Promise.resolve(),
       clickUp: null,
       clickUpArchives: {} as SiteDeps['clickUpArchives'],
+      logworkDrafts: {} as SiteDeps['logworkDrafts'],
       events: createEventHub(),
     };
     const app = createApi(deps);

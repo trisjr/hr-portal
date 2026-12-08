@@ -16,6 +16,7 @@ import { EntryRow, entryKey, LineDialog, LineForm } from '@/components/view-card
 import type { Act } from '@/components/view-cards/shared';
 import { formatDate, formatDateTime, formatLongDate, isoWeekOf, todayVn } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
+import { useLiveReload } from '@/lib/use-live-reload';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
 import { Forbidden } from './Forbidden';
@@ -329,6 +330,26 @@ function DayPanel({
             />
           ))}
         </ul>
+      )}
+      {day.drafts.length > 0 && (
+        <div className="border-t border-dashed bg-muted/30">
+          <p className="px-3.5 pt-2 text-xs text-muted-foreground">
+            Drafts from your AI agent, written outside your shift. Not logwork yet.
+          </p>
+          <ul aria-label={`Drafts on ${formatDate(day.date)}`} className="divide-y">
+            {/* Bản nháp hiện như dòng chỉ xem: giờ là lúc agent tạo bản nháp. */}
+            {day.drafts.map((d) => (
+              <EntryRow
+                key={d.draftId}
+                entry={{ lineId: d.draftId, addedAt: d.createdAt, category: d.category, content: d.content, links: d.links }}
+                categories={categories}
+                base={base}
+                act={act}
+                readOnly
+              />
+            ))}
+          </ul>
+        </div>
       )}
       {notice !== null && <NoticeAlert notice={notice} className="mx-3.5 my-3 w-auto" />}
     </section>
@@ -668,6 +689,8 @@ function PersonSwitcher({ month, people, value }: { month: string; people: Logwo
 function LogworkLoader({ month, person, people }: { month: string; person: string | null; people: LogworkPersonDto[] | null }) {
   const me = useMe();
   const { state, retry, refresh } = useApi<LogworkMonthDto>(`/api/logwork/${month}${personQuery(person)}`);
+  // Agent của chủ vừa ghi dòng hay bản nháp (ADR 0011): server báo `today` cho chủ, trang tải lại ngầm.
+  useLiveReload(['today'], refresh);
 
   if (state.status === 'error' && state.error instanceof ApiHttpError) {
     if (state.error.status === 404) return <NotFoundPage />;

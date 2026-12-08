@@ -6,6 +6,9 @@ import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave } from '../model/leave.js';
 import type {
   LogworkCategory,
+  LogworkDraft,
+  LogworkDraftFields,
+  LogworkDraftKey,
   LogworkEntry,
   LogworkEntryFields,
   LogworkEntryKey,
@@ -85,6 +88,23 @@ export interface LogworkEntryRepo {
   update(key: LogworkEntryKey, fields: LogworkEntryFields): Promise<LogworkEntry | null>;
   /** `false` khi người đó không có dòng này vào ngày đó. */
   remove(key: LogworkEntryKey): Promise<boolean>;
+}
+
+/** Bản nháp logwork (ADR 0011). */
+export interface LogworkDraftRepo {
+  /** Bản nháp của một người trong [`from`, `to`], theo ngày rồi giờ tạo; cùng giờ thì theo thứ tự thêm. */
+  listRange(personnelId: string, from: LocalDate, to: LocalDate): Promise<LogworkDraft[]>;
+  /** Thêm; `draftId` do nơi lưu cấp. `requestId` trùng trong bản nháp của người đó thì ném lỗi. */
+  add(draft: Omit<LogworkDraft, 'draftId'>): Promise<LogworkDraft>;
+  /** Bản nháp của người đó với `requestId`; `null` khi không có. */
+  findByRequestId(personnelId: string, requestId: string): Promise<LogworkDraft | null>;
+  /** Sửa các trường của bản nháp `key`. `null` khi người đó không có bản nháp này. */
+  update(key: LogworkDraftKey, fields: LogworkDraftFields): Promise<LogworkDraft | null>;
+  /**
+   * Gỡ bản nháp `key` và trả nó, một bước: hai lượt cùng lúc chỉ một lượt nhận được bản nháp (bỏ hay xác nhận).
+   * `null` khi người đó không có bản nháp này.
+   */
+  remove(key: LogworkDraftKey): Promise<LogworkDraft | null>;
 }
 
 /** Hạng mục logwork (issue #67). Tên không trùng nhau, không phân biệt hoa thường, kể cả hạng mục ngừng dùng. */

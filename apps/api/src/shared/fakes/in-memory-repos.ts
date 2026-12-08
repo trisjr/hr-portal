@@ -8,6 +8,9 @@ import type { Holiday, Leave } from '../model/leave.js';
 import {
   SITE_ORIGIN,
   type LogworkCategory,
+  type LogworkDraft,
+  type LogworkDraftFields,
+  type LogworkDraftKey,
   type LogworkEntry,
   type LogworkEntryFields,
   type LogworkEntryKey,
@@ -27,6 +30,7 @@ import type {
   HolidayWriter,
   LeaveRepo,
   LogworkCategoryRepo,
+  LogworkDraftRepo,
   LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
@@ -335,6 +339,54 @@ export class InMemoryLogworkEntryRepo implements LogworkEntryRepo {
   }
 }
 
+export class InMemoryLogworkDraftRepo implements LogworkDraftRepo {
+  private readonly drafts: LogworkDraft[] = [];
+  private seq = 0;
+
+  listRange(personnelId: string, from: LocalDate, to: LocalDate): Promise<LogworkDraft[]> {
+    return Promise.resolve(
+      this.drafts
+        .filter((x) => x.personnelId === personnelId && inRange(x.workDate, from, to))
+        .sort((a, b) => a.workDate.localeCompare(b.workDate) || a.createdAt.getTime() - b.createdAt.getTime())
+        .map(copy),
+    );
+  }
+
+  add(draft: Omit<LogworkDraft, 'draftId'>): Promise<LogworkDraft> {
+    if (this.drafts.some((x) => x.personnelId === draft.personnelId && x.requestId === draft.requestId)) {
+      return Promise.reject(new Error(`requestId ${draft.requestId} đã có bản nháp của ${draft.personnelId}`));
+    }
+    // Tiền tố như bản Postgres: id bản nháp không bao giờ trùng id dòng logwork.
+    const created = { ...copy(draft), draftId: `draft-${++this.seq}` };
+    this.drafts.push(created);
+    return Promise.resolve(copy(created));
+  }
+
+  findByRequestId(personnelId: string, requestId: string): Promise<LogworkDraft | null> {
+    const found = this.drafts.find((x) => x.personnelId === personnelId && x.requestId === requestId);
+    return Promise.resolve(found === undefined ? null : copy(found));
+  }
+
+  update(key: LogworkDraftKey, fields: LogworkDraftFields): Promise<LogworkDraft | null> {
+    const i = this.indexOf(key);
+    if (i < 0) return Promise.resolve(null);
+    const next = { ...this.drafts[i]!, category: fields.category, content: fields.content, links: [...fields.links] };
+    this.drafts[i] = next;
+    return Promise.resolve(copy(next));
+  }
+
+  remove(key: LogworkDraftKey): Promise<LogworkDraft | null> {
+    const i = this.indexOf(key);
+    if (i < 0) return Promise.resolve(null);
+    const [removed] = this.drafts.splice(i, 1);
+    return Promise.resolve(copy(removed!));
+  }
+
+  private indexOf(key: LogworkDraftKey): number {
+    return this.drafts.findIndex((x) => x.draftId === key.draftId && x.personnelId === key.personnelId);
+  }
+}
+
 export class InMemoryLogworkCategoryRepo implements LogworkCategoryRepo {
   /** Theo thứ tự hiển thị. */
   private categories: LogworkCategory[] = [];
@@ -550,6 +602,7 @@ export function createInMemoryRepos(clock: Clock) {
     botState: new InMemoryBotStateRepo(clock),
     notifications: new InMemoryNotificationRepo(clock),
     logworkEntries: new InMemoryLogworkEntryRepo(),
+    logworkDrafts: new InMemoryLogworkDraftRepo(),
     logworkCategories: new InMemoryLogworkCategoryRepo(),
     units,
     clickUpArchives: new InMemoryClickUpArchiveRepo(),

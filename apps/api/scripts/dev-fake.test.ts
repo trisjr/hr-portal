@@ -221,6 +221,7 @@ describe('production không có /dev-login', () => {
       refreshCache: () => Promise.resolve(),
       clickUp: null,
       clickUpArchives: t.repos.clickUpArchives,
+      logworkDrafts: t.repos.logworkDrafts,
       events: createEventHub(),
     };
     const app = createServer(deps, stubLogin, { distDir: path.join(API_DIR, 'không-có-dist') });

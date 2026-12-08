@@ -4,7 +4,8 @@ import { FIXTURE_EMPLOYEES, vn } from '../testing/fixtures.js';
 import { createHarness } from '../../jobs/testing/harness.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import { parseLocalDate } from '../../shared/time.js';
-import { writeLogwork } from './logwork.js';
+import { emptyRecord } from '../punches.js';
+import { addFromAgent, writeLogwork } from './logwork.js';
 
 /** Thứ 2. */
 const DAY = '2026-12-07';
@@ -100,21 +101,32 @@ describe('writeLogwork', () => {
     expect(await h.repos.attendance.get(recordIdOf(D, 'TNM001'))).toMatchObject({ logworkStatus: 'Không', clickUpTasks: null });
   });
 
-  test('hai lượt thêm qua MCP cùng requestId chạy đồng thời: cùng nội dung thì cùng một dòng; khác ngày thì lượt sau báo requestId đã dùng, không ném lỗi', async () => {
+  test('hai lượt thêm qua MCP cùng requestId chạy đồng thời: cùng nội dung thì cùng một bản nháp hay dòng; khác ngày thì lượt sau báo requestId đã dùng, không ném lỗi', async () => {
     const { h } = await setup();
     const tnm001 = h.people.find((p) => p.personnelId === 'TNM001')!;
     const add = (requestId: string, workDate = D) =>
-      writeLogwork(h.botDeps, tnm001, { verb: 'addLogwork', workDate, ...LINE }, { source: 'mcp', tokenId: '1', requestId });
+      addFromAgent(h.siteDeps, tnm001, { verb: 'addLogwork', workDate, ...LINE }, { tokenId: '1', requestId });
+    const reused = { ok: false, message: 'This requestId was already used for a different line. Send a new requestId to add a new line.' };
+    const from = parseLocalDate('2026-12-01');
 
+    // Chưa có mốc nào: bản nháp.
     const [a, b] = await Promise.all([add('req-race'), add('req-race')]);
-    expect(a).toMatchObject({ ok: true });
+    expect(a).toMatchObject({ ok: true, kind: 'draft' });
     expect(b).toEqual(a);
-
     const [c, d] = await Promise.all([add('req-race-2'), add('req-race-2', parseLocalDate('2026-12-04'))]);
-    expect(c).toMatchObject({ ok: true });
-    expect(d).toEqual({ ok: false, message: 'This requestId was already used for a different line. Send a new requestId to add a new line.' });
+    expect(c).toMatchObject({ ok: true, kind: 'draft' });
+    expect(d).toEqual(reused);
+    expect(await h.siteDeps.logworkDrafts.listRange('TNM001', from, D)).toHaveLength(2);
 
-    const lines = await h.repos.logworkEntries.listRange('TNM001', parseLocalDate('2026-12-01'), D);
-    expect(lines).toHaveLength(2);
+    // In chiều, chưa Out: dòng logwork.
+    const base = emptyRecord(tnm001, D);
+    await h.repos.attendance.mutate(base.recordId, () => ({ ...base, inAfternoon: vn(DAY, '13:30') }));
+    const [e, f] = await Promise.all([add('req-race-3'), add('req-race-3')]);
+    expect(e).toMatchObject({ ok: true, kind: 'recorded' });
+    expect(f).toEqual(e);
+    const [g, i] = await Promise.all([add('req-race-4'), add('req-race-4', parseLocalDate('2026-12-04'))]);
+    expect(g).toMatchObject({ ok: true, kind: 'recorded' });
+    expect(i).toEqual(reused);
+    expect(await h.repos.logworkEntries.listRange('TNM001', from, D)).toHaveLength(2);
   });
 });

@@ -78,6 +78,9 @@ export interface DayDetail {
   dayViolations: Violation[];
 }
 
+/** Ngày và bốn mốc của bản ghi, đủ để biết có đang trong ca không. */
+export type OnShiftPunches = Pick<AttendanceRecord, 'workDate' | 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon'>;
+
 /** Bốn mốc của một ngày, đủ để tính Giờ làm. */
 export type WorkedPunches = Pick<AttendanceRecord, 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon'>;
 
@@ -106,4 +109,6 @@ export interface AttendanceRules {
   isWeekend(date: LocalDate): boolean;
   /** Giờ làm: tổng giờ hai ca theo mốc thật, ca thiếu In hoặc Out tính 0; giờ thập phân làm tròn 2 chữ số. */
   workedHours(record: WorkedPunches | null): number;
+  /** Đang trong ca lúc `now` theo bản ghi ngày của `now` (ADR 0011): agent ghi logwork thẳng, không thành bản nháp. */
+  isOnShift(record: OnShiftPunches | null, now: Date, shifts: ShiftConfig): boolean;
 }

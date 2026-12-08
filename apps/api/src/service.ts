@@ -147,6 +147,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     refreshCache: () => cache.refresh(),
     clickUp: ports.clickUp ?? null,
     clickUpArchives: repos.clickUpArchives,
+    logworkDrafts: repos.logworkDrafts,
     events,
     personalAccessTokens: config.mcp.enabled ? (ports.personalAccessTokens ?? null) : null,
   };

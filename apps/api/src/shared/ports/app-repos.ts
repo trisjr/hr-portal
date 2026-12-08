@@ -9,6 +9,7 @@ import type {
   HolidayWriter,
   LeaveRepo,
   LogworkCategoryRepo,
+  LogworkDraftRepo,
   LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
@@ -25,6 +26,7 @@ export interface AppRepos {
   requests: RequestRepo;
   logs: AdjustmentLogRepo;
   logworkEntries: LogworkEntryRepo;
+  logworkDrafts: LogworkDraftRepo;
   logworkCategories: LogworkCategoryRepo;
   units: UnitRepo;
   clickUpArchives: ClickUpArchiveRepo;
