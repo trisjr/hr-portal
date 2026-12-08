@@ -26,6 +26,15 @@ async function setup(date: string, o: Omit<HarnessOptions, 'now'> = {}) {
 /** Tua qua slot 23:00 của `date`. */
 const syncAt = (h: Harness, date: string) => runClock(h, vn(date, '23:01'));
 
+/**
+ * Lượt 23:00 của một đêm sau: nhảy đồng hồ tới 22:58 ngày `date` (như service vừa chạy lại, các slot còn mở được chạy
+ * bù) rồi tua qua 23:00, thay vì tua cả ngày theo nhịp 30 giây.
+ */
+function syncNight(h: Harness, date: string) {
+  h.clock.set(vn(date, '22:58'));
+  return syncAt(h, date);
+}
+
 const rowsOf = (h: Harness, personnelId: string) =>
   [...h.timesheet.rows.values()].filter((r) => r.employeeId === personnelId).sort((a, b) => a.date.localeCompare(b.date));
 
@@ -230,7 +239,7 @@ describe('Bảng giờ: chỉ gửi dòng đổi', () => {
     expect(sentKeys(h)).toHaveLength(72);
     const sent = h.timesheet.calls.length;
 
-    await syncAt(h, '2026-12-12');
+    await syncNight(h, '2026-12-12');
 
     expect(h.timesheet.calls.length).toBe(sent);
     expect(h.timesheet.rows.size).toBe(72);
@@ -241,7 +250,7 @@ describe('Bảng giờ: chỉ gửi dòng đổi', () => {
     await syncAt(h, '2026-12-11');
     const sent = h.timesheet.calls.length;
 
-    await runClock(h, vn('2026-12-12', '10:00'));
+    h.clock.set(vn('2026-12-12', '10:00'));
     const admin = h.people.find((p) => p.personnelId === 'TNM020')!;
     await submitProxy(h.botDeps, admin, {
       verb: 'proxy',
@@ -252,7 +261,7 @@ describe('Bảng giờ: chỉ gửi dòng đổi', () => {
       time: parseLocalTime('08:05'),
       reason: 'quên bấm',
     });
-    await syncAt(h, '2026-12-12');
+    await syncNight(h, '2026-12-12');
 
     expect(sentKeys(h, sent)).toEqual(['ATT-20261203-TNM001']);
     expect(rowOf(h, 'TNM001', '2026-12-03')).toMatchObject({ morningIn: '08:05', morningOut: null });
@@ -265,7 +274,7 @@ describe('Bảng giờ: chỉ gửi dòng đổi', () => {
 
     const a = h.people.find((p) => p.personnelId === 'TNM001')!;
     h.repos.employees.update(a.id, { fullName: 'Nguyễn Văn Anh' });
-    await syncAt(h, '2026-12-12');
+    await syncNight(h, '2026-12-12');
 
     const resent = h.timesheet.calls.slice(sent).flat();
     expect(resent.map((r) => r.date)).toEqual([
@@ -285,12 +294,12 @@ describe('Bảng giờ: chỉ gửi dòng đổi', () => {
     expect(h.timesheet.calls.map((c) => c.length)).toEqual([100, 52]);
     const failedKeys = h.timesheet.calls[0]!.map((r) => r.key);
 
-    await syncAt(h, '2026-12-26');
+    await syncNight(h, '2026-12-26');
 
     expect(sentKeys(h, 2)).toEqual(failedKeys);
     expect(h.timesheet.rows.size).toBe(152);
 
-    await syncAt(h, '2026-12-27');
+    await syncNight(h, '2026-12-27');
 
     expect(h.timesheet.calls).toHaveLength(3);
   });
