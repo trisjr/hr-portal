@@ -203,7 +203,7 @@ const sameAdd = (existing: Pick<LogworkEntry, 'workDate' | 'category' | 'content
  * Lời báo khi lượt ghi `a` của `actor` lúc `now` phạm một luật ghi logwork của site (ADR 0003, #59, #67); `null` khi
  * ghi được. Dòng logwork và bản nháp logwork (ADR 0011) cùng chịu các luật này, cùng thứ tự kiểm.
  */
-async function writeRejection(deps: BotDeps, actor: Employee, a: LogworkWrite, now: Date): Promise<string | null> {
+export async function writeRejection(deps: BotDeps, actor: Employee, a: LogworkWrite, now: Date): Promise<string | null> {
   if (a.verb !== 'deleteLogwork') {
     const length = a.content.trim().length;
     if (length < 1 || length > LINE_CONTENT_MAX) return INVALID_CONTENT;
