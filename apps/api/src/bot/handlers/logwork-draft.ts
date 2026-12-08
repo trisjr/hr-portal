@@ -1,14 +1,10 @@
 import type { Employee } from '../../shared/model/employee.js';
 import type { LogworkDraft } from '../../shared/model/logwork.js';
-import type { LogworkDraftRepo } from '../../shared/ports/repos.js';
 import type { LocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
-import { notice, type BotDeps } from '../deps.js';
-import { viewResult, type ActionResult } from '../view.js';
-import { viewOfIntent } from '../views.js';
-import { writeRejection } from './logwork.js';
-
-type DraftDeps = BotDeps & { logworkDrafts: LogworkDraftRepo };
+import { notice, type DraftDeps } from '../deps.js';
+import type { ActionResult } from '../view.js';
+import { checkOutView, writeRejection } from './logwork.js';
 
 /** Lượt sửa một bản nháp logwork của chính người sửa: `content` chưa cắt khoảng trắng, `links` mỗi phần tử một link. */
 export interface DraftEdit {
@@ -19,10 +15,10 @@ export interface DraftEdit {
   links: string[];
 }
 
-/** Kết quả sửa, bỏ bản nháp: lời báo khi bị từ chối, hoặc bản nháp sau khi sửa (hay vừa bỏ). */
+/** Kết quả sửa bản nháp: lời báo khi bị từ chối, hoặc bản nháp sau khi sửa. */
 export type DraftWriteResult = { ok: false; message: string } | { ok: true; draft: LogworkDraft };
 
-const DRAFT_GONE = 'This draft no longer exists.';
+export const DRAFT_GONE = 'This draft no longer exists.';
 
 /**
  * Sửa hạng mục, nội dung, link của bản nháp `a.draftId` ngày `a.workDate` của chính `actor` (ADR 0011). Chịu lại mọi
@@ -52,14 +48,23 @@ export async function handleDraftWrite(
   actor: Employee,
   a: Extract<ActionData, { verb: 'editDraft' | 'discardDraft' }>,
 ): Promise<ActionResult> {
-  const result = a.verb === 'editDraft' ? await editDraft(deps, actor, a) : await discardDraft(deps, actor, a.draftId);
+  const result = a.verb === 'editDraft' ? await editDraft(deps, actor, a) : await discardDraft(deps, actor, a);
   if (!result.ok) return notice(result.message);
-  const intent = { kind: 'CHECK_OUT', workDate: a.workDate, shift: 'Chiều' } as const;
-  return viewResult(await viewOfIntent(deps, actor.personnelId, intent, deps.clock.now()));
+  return checkOutView(deps, actor.personnelId, a.workDate, deps.clock.now());
 }
 
-/** Bỏ bản nháp `draftId` của chính `actor`. Không xét luật ghi nào: tháng đã chốt vẫn bỏ được (ADR 0011). */
-export async function discardDraft(deps: DraftDeps, actor: Employee, draftId: string): Promise<DraftWriteResult> {
-  const removed = await deps.logworkDrafts.remove({ draftId, personnelId: actor.personnelId });
-  return removed === null ? { ok: false, message: DRAFT_GONE } : { ok: true, draft: removed };
+/**
+ * Bỏ bản nháp `a.draftId` ngày `a.workDate` của chính `actor`; như khi sửa, ngày phải là ngày của bản nháp. Không xét
+ * luật ghi nào: tháng đã chốt vẫn bỏ được (ADR 0011).
+ */
+export async function discardDraft(
+  deps: DraftDeps,
+  actor: Employee,
+  a: { workDate: LocalDate; draftId: string },
+): Promise<{ ok: false; message: string } | { ok: true }> {
+  const pid = actor.personnelId;
+  const draft = (await deps.logworkDrafts.listRange(pid, a.workDate, a.workDate)).find((d) => d.draftId === a.draftId);
+  if (draft === undefined) return { ok: false, message: DRAFT_GONE };
+  const removed = await deps.logworkDrafts.remove({ draftId: a.draftId, personnelId: pid });
+  return removed === null ? { ok: false, message: DRAFT_GONE } : { ok: true };
 }

@@ -64,6 +64,9 @@ export type LogworkDraftFields = Pick<LogworkDraft, 'category' | 'content' | 'li
 /** Khóa một bản nháp: chỉ khớp bản nháp của đúng người. */
 export type LogworkDraftKey = Pick<LogworkDraft, 'draftId' | 'personnelId'>;
 
+/** Tiền tố của mọi `draftId`: `lineId` của dòng logwork là số, nên không bao giờ mang tiền tố này. */
+export const DRAFT_ID_PREFIX = 'draft-';
+
 /** Hạng mục logwork, Admin quản lý trên site (issue #67). Ngừng dùng thì `active = false`, không bao giờ xóa. */
 export interface LogworkCategory {
   id: string;

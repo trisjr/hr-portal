@@ -42,15 +42,15 @@ export async function logworkPeople(deps: SiteDeps, viewer: Employee): Promise<L
 
 /**
  * Trang Logwork của `employee` cho tháng `month` lúc `now` (#59): các ngày nhập logwork của tháng (`logworkDayBlock`),
- * mới nhất trước, kèm dòng của từng ngày. Qua giờ chốt công của tháng thì `closed`: trang chỉ xem. `owner`: người xem là
- * chính `employee`; chỉ khi đó mỗi ngày kèm bản nháp logwork (ADR 0011).
+ * mới nhất trước, kèm dòng của từng ngày. Qua giờ chốt công của tháng thì `closed`: trang chỉ xem. `o.owner`: người xem
+ * là chính `employee`; chỉ khi đó mỗi ngày kèm bản nháp logwork (ADR 0011).
  */
 export async function logworkMonth(
   deps: SiteDeps,
   employee: Employee,
   month: MonthRef,
   now: Date,
-  owner: boolean,
+  o: { owner: boolean },
 ): Promise<LogworkMonthDto> {
   const closesAt = monthClosesAt(month);
   const base = {
@@ -71,7 +71,7 @@ export async function logworkMonth(
     deps.leaves.listInRange(from, to),
     deps.requests.listInRange(from, to),
     deps.logworkEntries.listRange(pid, from, to),
-    owner ? deps.logworkDrafts.listRange(pid, from, to) : Promise.resolve([]),
+    o.owner ? deps.logworkDrafts.listRange(pid, from, to) : Promise.resolve([]),
     deps.logworkCategories.list(),
   ]);
   const holidayDates = holidays.map((h) => h.date);

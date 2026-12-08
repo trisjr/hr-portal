@@ -6,6 +6,7 @@ import { isoWeekLabel, type ClickUpArchive, type ClickUpSyncStatus } from '../mo
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave } from '../model/leave.js';
 import {
+  DRAFT_ID_PREFIX,
   SITE_ORIGIN,
   type LogworkCategory,
   type LogworkDraft,
@@ -357,7 +358,7 @@ export class InMemoryLogworkDraftRepo implements LogworkDraftRepo {
       return Promise.reject(new Error(`requestId ${draft.requestId} đã có bản nháp của ${draft.personnelId}`));
     }
     // Tiền tố như bản Postgres: id bản nháp không bao giờ trùng id dòng logwork.
-    const created = { ...copy(draft), draftId: `draft-${++this.seq}` };
+    const created = { ...copy(draft), draftId: `${DRAFT_ID_PREFIX}${++this.seq}` };
     this.drafts.push(created);
     return Promise.resolve(copy(created));
   }

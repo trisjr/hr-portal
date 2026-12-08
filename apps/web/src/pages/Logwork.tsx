@@ -350,6 +350,9 @@ function ConfirmDayDrafts({ base, act }: { base: DayTarget; act: Act }) {
   );
 }
 
+/** Bản nháp dưới dạng dòng logwork để dùng chung phần hiển thị, khóa của dòng: giờ là lúc agent tạo. */
+const asEntry = (d: LogworkDraftDto) => ({ lineId: d.draftId, addedAt: d.createdAt, category: d.category, content: d.content, links: d.links });
+
 /**
  * Một bản nháp logwork của chủ (ADR 0011): giờ là lúc agent tạo. Xác nhận, sửa trong dialog khi `canEdit` (tháng chưa chốt); bỏ
  * sau khi xác nhận, kể cả tháng đã chốt. Server từ chối lượt sửa thì lời báo hiện trong dialog, nội dung đang sửa còn nguyên.
@@ -376,7 +379,7 @@ function DraftRow({
 
   return (
     <li className="flex items-start gap-2 py-2 pr-1.5 pl-3">
-      <EntryBody entry={{ lineId: draft.draftId, addedAt: draft.createdAt, ...draft }} workDate={base.workDate} />
+      <EntryBody entry={asEntry(draft)} workDate={base.workDate} />
       <div className="flex shrink-0">
         {canEdit && (
           <>
@@ -485,7 +488,7 @@ function DayPanel({
             {/* Khóa theo cả nội dung: sửa thành công thì bản nháp dựng lại và đóng dialog sửa. */}
             {day.drafts.map((d) => (
               <DraftRow
-                key={[d.draftId, d.category, d.content, ...d.links].join('|')}
+                key={entryKey(asEntry(d))}
                 draft={d}
                 categories={categories}
                 base={base}

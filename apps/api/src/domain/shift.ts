@@ -75,8 +75,8 @@ export function isShiftClosed(
 }
 
 /**
- * Đang trong ca lúc `now` (ADR 0011): có ca đã có mốc In, chưa có mốc Out mà khung Out của ca đó còn mở (Out sáng tới
- * 13:30, Out chiều tới 23:59). Chỉ đọc mốc, tự bấm hay chấm hộ đều tính, nên nghỉ phép hay ngày lễ không cần luật riêng.
+ * Đang trong ca lúc `now` (ADR 0011): có ca đã có mốc In, chưa có mốc Out mà khung Out của ca đó còn mở
+ * (`punchClosesAt`). Chỉ đọc mốc, tự bấm hay chấm hộ đều tính, nên nghỉ phép hay ngày lễ không cần luật riêng.
  * `record`: bản ghi chấm công của người đó ngày của `now`.
  */
 export function isOnShift(record: OnShiftPunches | null, now: Date, shifts: ShiftConfig): boolean {

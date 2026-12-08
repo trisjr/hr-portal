@@ -8,12 +8,11 @@ import { isOpenRequest, requestIdOf, type RequestStatus } from '../../shared/mod
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
 import type { LogworkDraft, LogworkEntry, LogworkEntryOrigin } from '../../shared/model/logwork.js';
 import type { LogworkLine } from '../../shared/ports/logwork.js';
-import type { LogworkDraftRepo } from '../../shared/ports/repos.js';
 import { formatTime } from '../../shared/format.js';
 import { localDateOf, type LocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
 import { alertAdmin, writeDay } from '../day-write.js';
-import { notice, type BotDeps } from '../deps.js';
+import { notice, type BotDeps, type DraftDeps } from '../deps.js';
 import { emptyRecord } from '../punches.js';
 import { viewResult, type ActionResult } from '../view.js';
 import { viewOfIntent } from '../views.js';
@@ -218,6 +217,17 @@ export async function writeRejection(deps: BotDeps, actor: Employee, a: LogworkW
   return null;
 }
 
+/**
+ * Lần vết một lượt agent tạo, sửa, bỏ bản nháp qua MCP thành công, như dòng ghi qua MCP: không bao giờ ghi token hay hash
+ * của token.
+ */
+export function logDraftWrite(
+  deps: Pick<BotDeps, 'logger'>,
+  e: { personnelId: string; draftId: string; verb: 'addLogwork' | 'editDraft' | 'discardDraft'; tokenId: string },
+): void {
+  deps.logger.info('Ghi bản nháp logwork qua MCP', { personnelId: e.personnelId, draftId: e.draftId, verb: e.verb, tokenId: e.tokenId });
+}
+
 /** Kết quả lượt thêm dòng của agent (`addFromAgent`): lời báo khi bị từ chối, dòng logwork đã ghi, hoặc bản nháp. */
 export type AgentAddResult =
   | { ok: false; message: string }
@@ -232,7 +242,7 @@ export type AgentAddResult =
  * Agent không chọn được cách nào.
  */
 export async function addFromAgent(
-  deps: BotDeps & { logworkDrafts: LogworkDraftRepo },
+  deps: DraftDeps,
   actor: Employee,
   a: LogworkAdd,
   origin: { tokenId: string; requestId: string },
@@ -253,7 +263,7 @@ export async function addFromAgent(
     const now = deps.clock.now();
     const today = await deps.attendance.get(recordIdOf(localDateOf(now), pid));
     if (deps.rules.isOnShift(today, now, deps.config.shifts)) {
-      const written = await writeLogwork(deps, actor, a, { source: 'mcp', tokenId, requestId });
+      const written = await writeLogwork(deps, actor, a, { source: 'mcp', tokenId, requestId }, now);
       return written.ok ? { ok: true, kind: 'recorded', line: written.line!, lines: written.lines } : written;
     }
     const rejection = await writeRejection(deps, actor, a, now);
@@ -268,8 +278,7 @@ export async function addFromAgent(
       tokenId,
       requestId,
     });
-    // Lần vết như dòng ghi qua MCP: không bao giờ ghi token hay hash của token.
-    deps.logger.info('Ghi bản nháp logwork qua MCP', { personnelId: pid, draftId: draft.draftId, verb: a.verb, tokenId });
+    logDraftWrite(deps, { personnelId: pid, draftId: draft.draftId, verb: a.verb, tokenId });
     return { ok: true, kind: 'draft', draft };
   });
 }
@@ -277,12 +286,14 @@ export async function addFromAgent(
 /**
  * Lõi ghi logwork (#161): thêm, sửa, xóa dòng logwork của chính `actor` vào một ngày nhập logwork (`logworkDayBlock`)
  * trong tháng chưa chốt (ADR 0003, #59), rồi cập nhật ngày thiếu logwork và tính lại `LogworkStatus`, `ClickUpTasks` của
- * ngày đó qua `writeDay`, trong hàng đợi theo RecordID. Trang site và công cụ MCP cùng gọi để cùng chịu mọi luật ghi; chỉ
- * sửa, xóa được dòng của chính `actor`. Trả dòng vừa ghi và các dòng của ngày sau lượt ghi.
+ * ngày đó qua `writeDay`, trong hàng đợi theo RecordID. Trang site thêm, sửa, xóa dòng qua đây; qua MCP chỉ có thêm dòng
+ * (ADR 0011): agent thêm lúc chủ đang trong ca (`addFromAgent`), hay chủ xác nhận bản nháp. Agent không sửa, xóa dòng
+ * logwork. Mọi lượt cùng chịu mọi luật ghi; chỉ sửa, xóa được dòng của chính `actor`. Trả dòng vừa ghi và các dòng của
+ * ngày sau lượt ghi.
  *
- * `origin`: lượt ghi do agent AI của chính người đó gửi qua MCP (ADR 0010) mang id token cá nhân đã dùng và, khi thêm
- * dòng, `requestId` (`addFromAgent` đã xếp lượt và xét gọi lại). `now`: giờ của lượt ghi, mặc định giờ của `Clock`;
- * xác nhận cả ngày bản nháp truyền một giờ chung cho mọi dòng.
+ * `origin`: dòng thêm qua MCP (ADR 0010, ADR 0011) mang id token cá nhân và `requestId` của lượt agent đã gửi
+ * (`addFromAgent` hay bản nháp được xác nhận, đã xếp lượt và xét gọi lại). `now`: giờ của lượt ghi, mặc định giờ của
+ * `Clock`; xác nhận cả ngày bản nháp truyền một giờ chung cho mọi dòng.
  */
 export async function writeLogwork(
   deps: BotDeps,
@@ -328,11 +339,15 @@ export async function writeLogwork(
   return written.line === null ? { ok: true, lines } : { ok: true, line: written.line, lines };
 }
 
+/** Màn Check-out chiều của ngày `workDate` lúc `now`: màn trả về sau lượt ghi dòng logwork hay bản nháp từ site. */
+export async function checkOutView(deps: BotDeps, personnelId: string, workDate: LocalDate, now: Date): Promise<ActionResult> {
+  return viewResult(await viewOfIntent(deps, personnelId, { kind: 'CHECK_OUT', workDate, shift: 'Chiều' }, now));
+}
+
 /** Lượt thêm, sửa, xóa dòng logwork từ màn Check-out chiều hay trang Logwork: ghi qua `writeLogwork`, trả màn Check-out chiều của ngày đó. */
 export async function handleLogworkWrite(deps: BotDeps, actor: Employee, a: LogworkWriteAction): Promise<ActionResult> {
   const now = deps.clock.now();
   const result = await writeLogwork(deps, actor, a);
   if (!result.ok) return notice(result.message);
-  const intent = { kind: 'CHECK_OUT', workDate: a.workDate, shift: 'Chiều' } as const;
-  return viewResult(await viewOfIntent(deps, actor.personnelId, intent, now));
+  return checkOutView(deps, actor.personnelId, a.workDate, now);
 }
