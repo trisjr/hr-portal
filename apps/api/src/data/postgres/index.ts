@@ -18,6 +18,7 @@ import { migrate } from './migrations.js';
 import { PgNotificationRepo } from './notification-repo.js';
 import { PgEmployeeRepo, PgHolidayRepo, PgHrDataWriter, PgLeaveRepo } from './reference-repos.js';
 import { PgRequestRepo } from './request-repo.js';
+import { PgTimesheetHashRepo } from './timesheet-hash-repo.js';
 import { PgUnitRepo } from './unit-repo.js';
 
 export interface PgRepos {
@@ -55,6 +56,7 @@ export async function createPgRepos(o: {
       logworkCategories: new PgLogworkCategoryRepo(db),
       units: new PgUnitRepo(db),
       clickUpArchives: new PgClickUpArchiveRepo(db),
+      timesheetHashes: new PgTimesheetHashRepo(db),
       botState: new PgBotStateRepo(db, o.clock),
       notifications,
       exportStore,

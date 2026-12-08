@@ -1,6 +1,6 @@
 import type { BotDeps } from '../bot/deps.js';
 import type { ClickUpPort } from '../shared/ports/clickup.js';
-import type { ClickUpArchiveRepo, UnitRepo } from '../shared/ports/repos.js';
+import type { ClickUpArchiveRepo, TimesheetHashRepo, UnitRepo } from '../shared/ports/repos.js';
 import type { RescanLeaves } from '../shared/ports/rescan.js';
 import type { TimesheetPort } from '../shared/ports/timesheet.js';
 import type { LocalDate } from '../shared/time.js';
@@ -19,6 +19,8 @@ export type JobDeps = Omit<BotDeps, 'rescanLeaves'> & {
   clickUpArchives: ClickUpArchiveRepo;
   /** Ghi Bảng giờ lúc 23:00 (ADR 0008); `null` khi chưa đặt URL flow (chỉ ghi log). */
   timesheet: TimesheetPort | null;
+  /** Dấu băm dòng Bảng giờ flow đã nhận, để chỉ gửi dòng đổi. */
+  timesheetHashes: TimesheetHashRepo;
 };
 
 export interface Jobs {

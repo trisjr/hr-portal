@@ -1,4 +1,5 @@
-// Sync Bảng giờ sang SharePoint List lúc 23:00 (ADR 0008, issue #149).
+// Sync Bảng giờ sang SharePoint List lúc 23:00 (ADR 0008, issue #149, #150).
+import { createHash } from 'node:crypto';
 import { isEligible } from '../reports/facts.js';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
@@ -60,9 +61,13 @@ async function timesheetRows(ctx: JobContext, workDate: LocalDate): Promise<Time
   return rows;
 }
 
+/** Dấu băm nội dung một dòng; `rowOf` dựng các trường theo thứ tự cố định nên JSON ổn định. */
+const hashOf = (row: TimesheetRow) => createHash('sha256').update(JSON.stringify(row)).digest('hex');
+
 /**
- * Gửi mọi dòng Bảng giờ của cửa sổ theo ngày slot, từng lô tối đa 100 dòng. Lô lỗi không chặn lô sau; hết lượt mà có lô
- * lỗi thì báo Nhóm Admin một lần cho ngày slot. Không ném lỗi vì flow lỗi. Không có cổng thì chỉ ghi log.
+ * Gửi các dòng Bảng giờ của cửa sổ theo ngày slot mà nội dung khác lần flow nhận thành công gần nhất, từng lô tối đa 100
+ * dòng. Dấu băm chỉ lưu cho lô thành công, nên dòng của lô lỗi tự gửi lại ở lượt sau. Lô lỗi không chặn lô sau; hết lượt
+ * mà có lô lỗi thì báo Nhóm Admin một lần cho ngày slot. Không ném lỗi vì flow lỗi. Không có cổng thì chỉ ghi log.
  */
 export async function syncTimesheet(ctx: JobContext, run: Pick<SendRun, 'workDate' | 'mode' | 'now'>): Promise<void> {
   const { timesheet } = ctx;
@@ -70,18 +75,24 @@ export async function syncTimesheet(ctx: JobContext, run: Pick<SendRun, 'workDat
     ctx.logger.info('Sync Bảng giờ đang tắt (chưa đặt TIMESHEET_FLOW_URL)', { workDate: run.workDate });
     return;
   }
-  const rows = await timesheetRows(ctx, run.workDate);
+  const all = await timesheetRows(ctx, run.workDate);
+  const sent = await ctx.timesheetHashes.get(all.map((r) => r.key));
+  const rows = all.map((row) => ({ row, hash: hashOf(row) })).filter((r) => sent.get(r.row.key) !== r.hash);
   let failed = 0;
   let firstError: string | null = null;
   for (let i = 0; i < rows.length; i += TIMESHEET_BATCH_SIZE) {
-    const batch = rows.slice(i, i + TIMESHEET_BATCH_SIZE);
+    const chunk = rows.slice(i, i + TIMESHEET_BATCH_SIZE);
+    const batch = chunk.map((r) => r.row);
     const result = await timesheet.writeRows(batch).catch((e: unknown) => ({ ok: false as const, error: String(e) }));
-    if (result.ok) continue;
+    if (result.ok) {
+      await ctx.timesheetHashes.save(chunk.map((r) => ({ key: r.row.key, hash: r.hash })));
+      continue;
+    }
     failed += batch.length;
     firstError ??= result.error;
     ctx.logger.error('Gửi lô Bảng giờ lỗi', { workDate: run.workDate, rows: batch.length, error: clip(result.error, 500) });
   }
-  ctx.logger.info('Đã sync Bảng giờ', { workDate: run.workDate, rows: rows.length, failed });
+  ctx.logger.info('Đã sync Bảng giờ', { workDate: run.workDate, rows: all.length, changed: rows.length, failed });
   if (failed === 0) return;
   await sendAdminAlert(
     ctx,

@@ -11,6 +11,9 @@ import { addDays, instantAt, localDateOf, type LocalDate } from '../shared/time.
 import { isScheduled } from './recipients.js';
 import type { JobContext } from './types.js';
 
+/** Làm mới bản ghi không cần Bảng giờ, nên trang Ngày lễ gọi được với deps của site. */
+type RefreshContext = Omit<JobContext, 'timesheet' | 'timesheetHashes'>;
+
 const COMPUTED: (keyof DayResult)[] = [
   'shift1Status',
   'shift2Status',
@@ -63,7 +66,7 @@ export interface DayData {
 }
 
 /** Nghỉ phép, đơn, ngày lễ của [`from`, `to`]: phần đầu vào của `computeDay` ngoài bản ghi. */
-async function loadContext(ctx: JobContext, from: LocalDate, to: LocalDate) {
+async function loadContext(ctx: RefreshContext, from: LocalDate, to: LocalDate) {
   const [leaves, requests, holidays] = await Promise.all([
     ctx.leaves.listInRange(from, to),
     ctx.requests.listInRange(from, to),
@@ -76,7 +79,7 @@ async function loadContext(ctx: JobContext, from: LocalDate, to: LocalDate) {
   };
 }
 
-export async function loadDays(ctx: JobContext, from: LocalDate, to: LocalDate): Promise<DayData> {
+export async function loadDays(ctx: RefreshContext, from: LocalDate, to: LocalDate): Promise<DayData> {
   const [employees, records, context] = await Promise.all([
     ctx.employees.list(),
     ctx.attendance.listInRange(from, to),
@@ -86,13 +89,13 @@ export async function loadDays(ctx: JobContext, from: LocalDate, to: LocalDate):
 }
 
 /** Khóa so sánh ngữ cảnh của một người một ngày; thứ tự phần tử không quan trọng. */
-function contextKey(ctx: JobContext, data: DayData, e: Employee, date: LocalDate): string {
+function contextKey(ctx: RefreshContext, data: DayData, e: Employee, date: LocalDate): string {
   const i = dayInputOf(ctx, data, e, date, new Date(0))(null);
   return JSON.stringify([i.leaves, i.requests, i.holidays].map((xs) => xs.map((x) => JSON.stringify(x)).sort()));
 }
 
 /** `DayInput` của một người một ngày; ngày lễ cắt theo [`workDate`, `workDate + 31`] (G5). */
-export function dayInputOf(ctx: JobContext, data: DayData, e: Employee, date: LocalDate, now: Date) {
+export function dayInputOf(ctx: RefreshContext, data: DayData, e: Employee, date: LocalDate, now: Date) {
   const end = addDays(date, 31);
   return (record: AttendanceRecord | null): DayInput => ({
     now,
@@ -124,7 +127,7 @@ export interface RefreshScope {
  * ghi đè bằng ngữ cảnh cũ. Ghi xong thì đọc lại nghỉ phép, đơn, ngày lễ của cả khoảng **một lần** và tính lại
  * bản ghi có ngữ cảnh đổi, tối đa `MAX_RECOMPUTE_PASSES` lượt như `writeDay` (`src/bot/day-write.ts`).
  */
-export async function refreshRecords(ctx: JobContext, scope: RefreshScope, now: Date): Promise<number> {
+export async function refreshRecords(ctx: RefreshContext, scope: RefreshScope, now: Date): Promise<number> {
   const today = localDateOf(now);
   const to = scope.to < today ? scope.to : today;
   const from = scope.from < ctx.config.goLiveDate ? ctx.config.goLiveDate : scope.from;
@@ -178,7 +181,7 @@ export async function refreshRecords(ctx: JobContext, scope: RefreshScope, now: 
  * ghi lại. Lỗi ở đây không làm hỏng lượt ghi đã xong: chỉ ghi log, lần làm mới sau tính lại.
  */
 async function recomputeIfStale(
-  ctx: JobContext,
+  ctx: RefreshContext,
   written: { e: Employee; date: LocalDate }[],
   data: DayData,
   range: { from: LocalDate; to: LocalDate },
@@ -217,7 +220,7 @@ const REREAD: (LogworkStatus | null)[] = [null, 'Không'];
  * `null` hoặc `Không` (Q17, design mục 10): bản ghi không có Out chiều tự bấm vẫn có trạng thái trước khi job cuối ngày
  * xét ngày thiếu logwork. Chỉ cho ngày làm việc (`logworkStatusOf` không loại ngày nghỉ).
  */
-export async function refreshLogwork(ctx: JobContext, date: LocalDate, now: Date): Promise<void> {
+export async function refreshLogwork(ctx: RefreshContext, date: LocalDate, now: Date): Promise<void> {
   const data = await loadDays(ctx, date, date);
   if (!ctx.rules.isWorkingDay(date, data.holidays)) return;
   const candidates = data.employees.filter((e) => {

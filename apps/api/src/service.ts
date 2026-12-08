@@ -122,6 +122,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     refreshCache: () => cache.refresh(),
     clickUp: ports.clickUp ?? null,
     units: repos.units,
+    timesheetHashes: repos.timesheetHashes,
     clickUpArchives: repos.clickUpArchives,
     // Không đặt `TIMESHEET_FLOW_URL` thì không có cổng: slot 23:00 chỉ ghi log (ADR 0008).
     timesheet:

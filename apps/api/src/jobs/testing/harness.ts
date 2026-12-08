@@ -112,6 +112,7 @@ export function createHarness(options: HarnessOptions) {
     units: repos.units,
     clickUpArchives: repos.clickUpArchives,
     timesheet: options.timesheetSyncEnabled === false ? null : timesheet,
+    timesheetHashes: repos.timesheetHashes,
   };
 
   const harness = {

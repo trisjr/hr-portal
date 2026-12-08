@@ -23,6 +23,7 @@ import type {
   LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
+  TimesheetHashRepo,
   UnitRepo,
 } from '../ports/repos.js';
 import { localDateOf, type IsoWeek, type LocalDate } from '../time.js';
@@ -489,6 +490,24 @@ export class InMemoryClickUpArchiveRepo implements ClickUpArchiveRepo {
   }
 }
 
+export class InMemoryTimesheetHashRepo implements TimesheetHashRepo {
+  private readonly hashes = new Map<string, string>();
+
+  get(keys: string[]): Promise<Map<string, string>> {
+    return Promise.resolve(new Map(keys.flatMap((k) => (this.hashes.has(k) ? [[k, this.hashes.get(k)!] as const] : []))));
+  }
+
+  save(entries: { key: string; hash: string }[]): Promise<void> {
+    for (const e of entries) this.hashes.set(e.key, e.hash);
+    return Promise.resolve();
+  }
+
+  /** Chỉ test dùng: quên mọi dấu băm, như chưa gửi dòng nào. */
+  clear(): void {
+    this.hashes.clear();
+  }
+}
+
 export function createInMemoryRepos(clock: Clock) {
   const units = new InMemoryUnitRepo();
   const employees = new InMemoryEmployeeRepo(units);
@@ -507,6 +526,7 @@ export function createInMemoryRepos(clock: Clock) {
     logworkCategories: new InMemoryLogworkCategoryRepo(),
     units,
     clickUpArchives: new InMemoryClickUpArchiveRepo(),
+    timesheetHashes: new InMemoryTimesheetHashRepo(),
   };
 }
 
