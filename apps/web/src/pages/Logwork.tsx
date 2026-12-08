@@ -1,5 +1,15 @@
 import type { ActionResultDto, ClickUpSyncWeekDto, LogworkDayDto, LogworkMonthDto, LogworkPersonDto } from '@hr-portal/contract';
-import { AlertCircleIcon, ChevronLeftIcon, ChevronRightIcon, ClipboardListIcon, InfoIcon, LockIcon, PlusIcon } from 'lucide-react';
+import {
+  AlertCircleIcon,
+  CheckCheckIcon,
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ClipboardListIcon,
+  InfoIcon,
+  LockIcon,
+  PlusIcon,
+} from 'lucide-react';
 import { useId, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
@@ -13,7 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import { EntryRow, entryKey, LineDialog, LineForm } from '@/components/view-cards/LogworkEditor';
-import type { Act } from '@/components/view-cards/shared';
+import { busyProps, type Act } from '@/components/view-cards/shared';
 import { formatDate, formatDateTime, formatLongDate, isoWeekOf, todayVn } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
 import { useLiveReload } from '@/lib/use-live-reload';
@@ -216,7 +226,8 @@ function NoticeAlert({ notice, className }: { notice: Notice; className?: string
     >
       {notice.tone === 'error' ? <AlertCircleIcon aria-hidden="true" /> : <InfoIcon aria-hidden="true" />}
       <AlertDescription>
-        <p>{notice.text}</p>
+        {/* Lời báo xác nhận cả ngày nêu mỗi bản nháp cần sửa một dòng. */}
+        <p className="whitespace-pre-line">{notice.text}</p>
       </AlertDescription>
     </Alert>
   );
@@ -282,6 +293,43 @@ function AddLine({
   );
 }
 
+/**
+ * Nút xác nhận một bản nháp logwork (ADR 0011): bản nháp thành dòng logwork của ngày đó, giờ nhập là lúc bấm. Server
+ * từ chối thì lời báo hiện ở ngày đó.
+ */
+function ConfirmDraftButton({ draftId, base, act }: { draftId: string; base: DayTarget; act: Act }) {
+  const key = `draft-confirm-${draftId}`;
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label="Confirm draft"
+      title="Confirm draft"
+      {...busyProps(act, key)}
+      onClick={() => act.run(key, { verb: 'confirmDraft', ...base, draftId })}
+    >
+      <CheckIcon aria-hidden="true" />
+    </Button>
+  );
+}
+
+/** Nút xác nhận mọi bản nháp của ngày (ADR 0011): cả hoặc không; server nêu bản nháp cần sửa khi có bản phạm luật. */
+function ConfirmDayDrafts({ base, act }: { base: DayTarget; act: Act }) {
+  const key = `drafts-confirm-${base.workDate}`;
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="h-11 md:h-8"
+      {...busyProps(act, key)}
+      onClick={() => act.run(key, { verb: 'confirmDrafts', ...base })}
+    >
+      <CheckCheckIcon aria-hidden="true" />
+      Confirm all drafts
+    </Button>
+  );
+}
+
 /** Một ngày nhập logwork: ngày, trạng thái và nút thêm dòng khi sửa được (tháng chưa chốt, logwork của mình), rồi các dòng. */
 function DayPanel({
   day,
@@ -333,9 +381,10 @@ function DayPanel({
       )}
       {day.drafts.length > 0 && (
         <div className="border-t border-dashed bg-muted/30">
-          <p className="px-3.5 pt-2 text-xs text-muted-foreground">
-            Drafts from your AI agent, written outside your shift. Not logwork yet.
-          </p>
+          <div className="flex items-center justify-between gap-3 px-3.5 pt-2">
+            <p className="text-xs text-muted-foreground">Drafts from your AI agent, written outside your shift. Not logwork yet.</p>
+            {!readOnly && <ConfirmDayDrafts base={base} act={act} />}
+          </div>
           <ul aria-label={`Drafts on ${formatDate(day.date)}`} className="divide-y">
             {/* Bản nháp hiện như dòng chỉ xem: giờ là lúc agent tạo bản nháp. */}
             {day.drafts.map((d) => (
@@ -346,6 +395,7 @@ function DayPanel({
                 base={base}
                 act={act}
                 readOnly
+                actions={readOnly ? undefined : <ConfirmDraftButton draftId={d.draftId} base={base} act={act} />}
               />
             ))}
           </ul>

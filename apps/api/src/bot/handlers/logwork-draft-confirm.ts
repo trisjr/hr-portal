@@ -58,15 +58,15 @@ export async function confirmDrafts(
       const taken = await deps.logworkDrafts.remove({ draftId: d.draftId, personnelId: pid });
       // Lượt khác vừa bỏ hay xác nhận bản nháp này.
       if (taken === null) return null;
+      const { draftId, ...draft } = taken;
       const origin = { source: 'mcp', tokenId: taken.tokenId, requestId: taken.requestId } as const;
       const result = await writeLogwork(deps, actor, addOf(taken), origin, now);
       if (!result.ok) {
         // Luật đổi giữa lúc kiểm và lúc ghi: trả bản nháp lại cho chủ.
-        const { draftId: _, ...rest } = taken;
-        await deps.logworkDrafts.add(rest);
+        await deps.logworkDrafts.add(draft);
         return result;
       }
-      deps.logger.info('Xác nhận bản nháp logwork', { personnelId: pid, draftId: taken.draftId, lineId: result.line!.lineId });
+      deps.logger.info('Xác nhận bản nháp logwork', { personnelId: pid, draftId, lineId: result.line!.lineId });
       return result;
     });
     if (written === null && a.verb === 'confirmDraft') return { ok: false, message: DRAFT_GONE };
