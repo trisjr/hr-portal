@@ -152,6 +152,32 @@ function LateReasonForm({ v, act, onDraft }: { v: CheckInViewDto; act: Act; onDr
   );
 }
 
+/** Ghi chú mốc tùy chọn của In muộn không được ân hạn (ADR 0009): chỉ để Admin đọc, không tạo đơn, bỏ trống vẫn được. */
+function LateNoteForm({ v, act }: { v: CheckInViewDto; act: Act }) {
+  const [note, setNote] = useState('');
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    act.run('note', { verb: 'lateReason', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, reason: note });
+  };
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3 rounded-md border bg-muted/30 p-3.5">
+      <FormField label="Note for Admin (optional)" counter={`${note.length}/500`}>
+        <Textarea
+          name="note"
+          maxLength={500}
+          rows={3}
+          placeholder="Briefly explain why you are late. Admin reads this note; it does not request grace..."
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </FormField>
+      <Button type="submit" size="lg" className="self-start" {...busyProps(act, 'note')}>
+        Save note
+      </Button>
+    </form>
+  );
+}
+
 /**
  * Thẻ Check-in. `inPanel`: dựng như một mốc trong panel ca của trang Hôm nay (không khung riêng; mốc đã ghi gọn
  * một dòng, chỉ mở rộng khi còn thao tác hoặc thông báo).
@@ -201,6 +227,8 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
     <>
       <LateBlock late={s.late} />
       {s.late.kind === 'askReason' && <LateReasonForm v={v} act={act} onDraft={(text) => (draft.current = text)} />}
+      {s.late.kind === 'ineligible' && !s.note && <LateNoteForm v={v} act={act} />}
+      {s.note && <PunchNoteLine note={s.note} />}
       {s.outAt !== null && <Mark size="small" label="Left early at" iso={s.outAt} />}
     </>
   );
@@ -319,8 +347,8 @@ function EarlyOutForm({ base, endsAt, act }: { base: Record<string, string>; end
   );
 }
 
-/** Ghi chú mốc của Out đã ghi. */
-function OutNote({ note }: { note: string }) {
+/** Ghi chú mốc đã ghi (In muộn hoặc Out sớm). */
+function PunchNoteLine({ note }: { note: string }) {
   return (
     <p className="text-sm text-muted-foreground">
       <span className="font-medium">Note:</span> <span className="text-foreground">{note}</span>
@@ -398,7 +426,7 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
             <PunchHead title={title} tone="recorded">
               {outRow(s.outAt, 'text-[13px] [&_time]:text-info')}
             </PunchHead>
-            {s.note !== null && <OutNote note={s.note} />}
+            {s.note !== null && <PunchNoteLine note={s.note} />}
             {logwork}
           </>
         )}
@@ -456,7 +484,7 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
             <div className="rounded-md border border-info-border bg-info-soft px-3.5 py-2.5">
               <Mark label="Checked out at" iso={s.outAt} className="[&_time]:text-info-soft-foreground" />
             </div>
-            {s.note !== null && <OutNote note={s.note} />}
+            {s.note !== null && <PunchNoteLine note={s.note} />}
             {logwork}
           </div>
         )}
