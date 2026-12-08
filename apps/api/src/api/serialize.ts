@@ -6,6 +6,7 @@ import type {
   CheckOutViewDto,
   HrRequestDto,
   LogworkEditorDto,
+  LogworkDraftDto,
   LogworkEntryDto,
   ViewDto,
 } from '@hr-portal/contract';
@@ -18,7 +19,7 @@ import type {
   LogworkEditor,
   View,
 } from '../bot/view.js';
-import type { LogworkEntry } from '../shared/model/logwork.js';
+import type { LogworkDraft, LogworkEntry } from '../shared/model/logwork.js';
 import type { HrRequest } from '../shared/model/request.js';
 
 /**
@@ -57,6 +58,15 @@ function checkInDto(v: CheckInView): CheckInViewDto {
       return { ...v, state: { ...state, inAt: iso(state.inAt), outAt: isoOrNull(state.outAt) } };
   }
 }
+
+/** Bản nháp logwork build tường minh: không đưa người, ngày, token, `requestId` ra JSON. */
+export const logworkDraftDto = ({ draftId, createdAt, category, content, links }: LogworkDraft): LogworkDraftDto => ({
+  draftId,
+  createdAt: iso(createdAt),
+  category,
+  content,
+  links,
+});
 
 /** Dòng logwork build tường minh: màn đã có người và ngày, không đưa `personnelId`, `workDate` của từng dòng ra JSON. */
 export const logworkEntryDto = ({ lineId, addedAt, category, content, links }: LogworkEntry): LogworkEntryDto => ({

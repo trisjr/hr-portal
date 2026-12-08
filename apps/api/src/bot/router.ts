@@ -2,23 +2,35 @@ import type { PunchDevice } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import { parseActionData, REMOVED_VERB_MESSAGE, REMOVED_VERBS } from './action-data.js';
 import { submitProxy } from './commands/proxy.js';
-import { notice, type BotDeps } from './deps.js';
+import { notice, type DraftDeps } from './deps.js';
 import { handleAbsenceDecision } from './handlers/absence.js';
 import { handleDecision, handleReopen } from './handlers/approval.js';
 import { handleLateReason } from './handlers/late.js';
 import { handleLogworkWrite } from './handlers/logwork.js';
+import { handleDraftWrite } from './handlers/logwork-draft.js';
+import { handleConfirmDrafts } from './handlers/logwork-draft-confirm.js';
 import { handlePunch } from './handlers/punch.js';
 import type { ActionResult } from './view.js';
 
 /** Verb mà thẻ thuộc về một người: chỉ chính người đó được bấm. */
-const OWNED_VERBS = new Set(['punch', 'lateReason', 'addLogwork', 'editLogwork', 'deleteLogwork']);
+const OWNED_VERBS = new Set([
+  'punch',
+  'lateReason',
+  'addLogwork',
+  'editLogwork',
+  'deleteLogwork',
+  'editDraft',
+  'discardDraft',
+  'confirmDraft',
+  'confirmDrafts',
+]);
 
 /**
  * Xử lý một lượt bấm. `actor` phải lấy qua `employeeByUpn` (chỉ nhân viên `Active`); router tin `actor`
  * và không tự kiểm tra lại trạng thái hoạt động. `device` là thiết bị bấm của request (IP, User-Agent); chỉ verb `punch` dùng.
  */
 export async function routeAction(
-  deps: BotDeps,
+  deps: DraftDeps,
   i: { actor: Employee; verb: string; data: unknown; device?: PunchDevice },
 ): Promise<ActionResult> {
   const { actor } = i;
@@ -39,6 +51,12 @@ export async function routeAction(
     case 'editLogwork':
     case 'deleteLogwork':
       return handleLogworkWrite(deps, actor, a);
+    case 'editDraft':
+    case 'discardDraft':
+      return handleDraftWrite(deps, actor, a);
+    case 'confirmDraft':
+    case 'confirmDrafts':
+      return handleConfirmDrafts(deps, actor, a);
     case 'decide':
       return handleDecision(deps, actor, a);
     case 'decideAbsence':

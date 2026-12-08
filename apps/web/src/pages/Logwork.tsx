@@ -1,21 +1,52 @@
-import type { ActionResultDto, ClickUpSyncWeekDto, LogworkDayDto, LogworkMonthDto, LogworkPersonDto } from '@hr-portal/contract';
-import { AlertCircleIcon, ChevronLeftIcon, ChevronRightIcon, ClipboardListIcon, InfoIcon, LockIcon, PlusIcon } from 'lucide-react';
+import type {
+  ActionResultDto,
+  ClickUpSyncWeekDto,
+  LogworkDayDto,
+  LogworkDraftDto,
+  LogworkMonthDto,
+  LogworkPersonDto,
+} from '@hr-portal/contract';
+import {
+  AlertCircleIcon,
+  CheckCheckIcon,
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ClipboardListIcon,
+  InfoIcon,
+  LockIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { useId, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 
 import { api, ApiHttpError } from '@/api';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
-import { EntryRow, entryKey, LineDialog, LineForm } from '@/components/view-cards/LogworkEditor';
-import type { Act } from '@/components/view-cards/shared';
+import { EntryBody, EntryRow, entryKey, LineDialog, LineForm } from '@/components/view-cards/LogworkEditor';
+import { busyProps, type Act } from '@/components/view-cards/shared';
 import { formatDate, formatDateTime, formatLongDate, isoWeekOf, todayVn } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
+import { useLiveReload } from '@/lib/use-live-reload';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
 import { Forbidden } from './Forbidden';
@@ -215,7 +246,8 @@ function NoticeAlert({ notice, className }: { notice: Notice; className?: string
     >
       {notice.tone === 'error' ? <AlertCircleIcon aria-hidden="true" /> : <InfoIcon aria-hidden="true" />}
       <AlertDescription>
-        <p>{notice.text}</p>
+        {/* Lời báo xác nhận cả ngày nêu mỗi bản nháp cần sửa một dòng. */}
+        <p className="whitespace-pre-line">{notice.text}</p>
       </AlertDescription>
     </Alert>
   );
@@ -281,6 +313,122 @@ function AddLine({
   );
 }
 
+/**
+ * Nút xác nhận một bản nháp logwork (ADR 0011): bản nháp thành dòng logwork của ngày đó, giờ nhập là lúc bấm. Server
+ * từ chối thì lời báo hiện ở ngày đó.
+ */
+function ConfirmDraftButton({ draftId, base, act }: { draftId: string; base: DayTarget; act: Act }) {
+  const key = `draft-confirm-${draftId}`;
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label="Confirm draft"
+      title="Confirm draft"
+      {...busyProps(act, key)}
+      onClick={() => act.run(key, { verb: 'confirmDraft', ...base, draftId })}
+    >
+      <CheckIcon aria-hidden="true" />
+    </Button>
+  );
+}
+
+/** Nút xác nhận mọi bản nháp của ngày (ADR 0011): cả hoặc không; server nêu bản nháp cần sửa khi có bản phạm luật. */
+function ConfirmDayDrafts({ base, act }: { base: DayTarget; act: Act }) {
+  const key = `drafts-confirm-${base.workDate}`;
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="h-11 md:h-8"
+      {...busyProps(act, key)}
+      onClick={() => act.run(key, { verb: 'confirmDrafts', ...base })}
+    >
+      <CheckCheckIcon aria-hidden="true" />
+      Confirm all drafts
+    </Button>
+  );
+}
+
+/** Bản nháp dưới dạng dòng logwork để dùng chung phần hiển thị, khóa của dòng: giờ là lúc agent tạo. */
+const asEntry = (d: LogworkDraftDto) => ({ lineId: d.draftId, addedAt: d.createdAt, category: d.category, content: d.content, links: d.links });
+
+/**
+ * Một bản nháp logwork của chủ (ADR 0011): giờ là lúc agent tạo. Xác nhận, sửa trong dialog khi `canEdit` (tháng chưa chốt); bỏ
+ * sau khi xác nhận, kể cả tháng đã chốt. Server từ chối lượt sửa thì lời báo hiện trong dialog, nội dung đang sửa còn nguyên.
+ */
+function DraftRow({
+  draft,
+  categories,
+  base,
+  act,
+  canEdit,
+  notice,
+}: {
+  draft: LogworkDraftDto;
+  categories: string[];
+  base: DayTarget;
+  act: Act;
+  canEdit: boolean;
+  notice: Notice | null;
+}) {
+  const [editing, setEditing] = useState(false);
+  const target = { ...base, draftId: draft.draftId };
+  const editKey = `draft-edit-${draft.draftId}`;
+  const discardKey = `draft-discard-${draft.draftId}`;
+
+  return (
+    <li className="flex items-start gap-2 py-2 pr-1.5 pl-3">
+      <EntryBody entry={asEntry(draft)} workDate={base.workDate} />
+      <div className="flex shrink-0">
+        {canEdit && (
+          <>
+            <ConfirmDraftButton draftId={draft.draftId} base={base} act={act} />
+            <Button variant="ghost" size="icon" aria-label="Edit draft" onClick={() => setEditing(true)} disabled={act.busy !== null}>
+              <PencilIcon aria-hidden="true" />
+            </Button>
+            <LineDialog open={editing} onOpenChange={setEditing} title="Edit draft" description={formatLongDate(base.workDate)}>
+              <LineForm
+                variant="dialog"
+                name="Edit draft"
+                categories={categories}
+                initial={{ category: draft.category, content: draft.content, links: draft.links.join('\n') }}
+                submitLabel="Save"
+                busyKey={editKey}
+                act={act}
+                onSubmit={(fields) => act.run(editKey, { verb: 'editDraft', ...target, ...fields })}
+                onCancel={() => setEditing(false)}
+              />
+              {notice !== null && <NoticeAlert notice={notice} />}
+            </LineDialog>
+          </>
+        )}
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Discard draft" {...busyProps(act, discardKey)}>
+              <Trash2Icon aria-hidden="true" />
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent className="bg-popover shadow-none">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="font-display">Discard this draft?</AlertDialogTitle>
+              <AlertDialogDescription className="break-words">
+                {draft.category}: {draft.content}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" onClick={() => act.run(discardKey, { verb: 'discardDraft', ...target })}>
+                Discard
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    </li>
+  );
+}
+
 /** Một ngày nhập logwork: ngày, trạng thái và nút thêm dòng khi sửa được (tháng chưa chốt, logwork của mình), rồi các dòng. */
 function DayPanel({
   day,
@@ -329,6 +477,28 @@ function DayPanel({
             />
           ))}
         </ul>
+      )}
+      {day.drafts.length > 0 && (
+        <div className="border-t border-dashed bg-muted/30">
+          <div className="flex items-center justify-between gap-3 px-3.5 pt-2">
+            <p className="text-xs text-muted-foreground">Drafts from your AI agent, written outside your shift. Not logwork yet.</p>
+            {!readOnly && <ConfirmDayDrafts base={base} act={act} />}
+          </div>
+          <ul aria-label={`Drafts on ${formatDate(day.date)}`} className="divide-y">
+            {/* Khóa theo cả nội dung: sửa thành công thì bản nháp dựng lại và đóng dialog sửa. */}
+            {day.drafts.map((d) => (
+              <DraftRow
+                key={entryKey(asEntry(d))}
+                draft={d}
+                categories={categories}
+                base={base}
+                act={act}
+                canEdit={!readOnly}
+                notice={notice}
+              />
+            ))}
+          </ul>
+        </div>
       )}
       {notice !== null && <NoticeAlert notice={notice} className="mx-3.5 my-3 w-auto" />}
     </section>
@@ -668,6 +838,8 @@ function PersonSwitcher({ month, people, value }: { month: string; people: Logwo
 function LogworkLoader({ month, person, people }: { month: string; person: string | null; people: LogworkPersonDto[] | null }) {
   const me = useMe();
   const { state, retry, refresh } = useApi<LogworkMonthDto>(`/api/logwork/${month}${personQuery(person)}`);
+  // Agent của chủ vừa ghi dòng hay bản nháp (ADR 0011): server báo `today` cho chủ, trang tải lại ngầm.
+  useLiveReload(['today'], refresh);
 
   if (state.status === 'error' && state.error instanceof ApiHttpError) {
     if (state.error.status === 404) return <NotFoundPage />;

@@ -10,7 +10,7 @@ import type { NewHrRequest } from '../../shared/model/request.js';
 import type { ShiftConfig } from '../../shared/ports/attendance-rules.js';
 import type { AttendanceRepo } from '../../shared/ports/repos.js';
 import { instantAt, parseLocalDate, parseLocalTime, type LocalDate } from '../../shared/time.js';
-import type { BotDeps, BotLogger } from '../deps.js';
+import type { BotLogger, DraftDeps } from '../deps.js';
 import { emptyRecord } from '../punches.js';
 import type { ActionResult } from '../view.js';
 import { StubRules } from './stub-rules.js';
@@ -87,7 +87,7 @@ export function makeTestDeps(start: Date) {
     error: (msg, meta) => lines.push(`ERROR ${msg} ${JSON.stringify(meta ?? {})}`),
   };
   const rescans = { count: 0 };
-  const deps: BotDeps = {
+  const deps: DraftDeps = {
     clock,
     rules,
     logwork,

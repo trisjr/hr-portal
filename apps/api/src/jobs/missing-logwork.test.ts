@@ -73,6 +73,24 @@ describe('job cuối ngày', () => {
     ]);
   });
 
+  test('ngày chỉ có bản nháp logwork, không có dòng: job cuối ngày vẫn tạo ngày thiếu logwork (ADR 0011)', async () => {
+    const { h } = await setup();
+    for (const e of fullDays(h, ['TNM003'])) {
+      h.clock.set(e.at);
+      await e.run();
+    }
+    await h.repos.logworkDrafts.add({
+      personnelId: 'TNM003', workDate: D, createdAt: vn(DAY, '21:00'), category: LINE.category, content: LINE.content,
+      links: [], tokenId: 'token-1', requestId: 'req-1',
+    });
+    // Nhảy tới ngay trước slot 23:59 rồi mới tua qua slot.
+    h.clock.set(vn(DAY, '23:58'));
+    await runClock(h, vn(DAY, '23:59'));
+
+    expect(await missingCards(h)).toEqual([['23:59', 'TNM003']]);
+    expect((await h.repos.requests.listInRange(D, D)).filter((r) => r.type === 'NO_LOGWORK').map((r) => r.personnelId)).toEqual(['TNM003']);
+  });
+
   test('không tự Check-out chiều, không có dòng: job cuối ngày đặt LogworkStatus Không và gửi một thẻ', async () => {
     const { h, sim } = await setup();
     await runClock(h, vn(DAY, '23:58'), fullDays(h, ['TNM003']).slice(0, 3));

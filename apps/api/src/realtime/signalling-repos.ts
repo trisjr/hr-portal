@@ -1,10 +1,10 @@
 import type { HrRequest } from '../shared/model/request.js';
 import type { AppRepos } from '../shared/ports/app-repos.js';
-import type { AttendanceRepo, LogworkEntryRepo, RequestRepo } from '../shared/ports/repos.js';
+import type { AttendanceRepo, LogworkDraftRepo, LogworkEntryRepo, RequestRepo } from '../shared/ports/repos.js';
 import { APPROVALS_TOPIC, todayTopic, type EventPublisher } from '../shared/ports/events.js';
 
 /** Các cổng ghi được bọc. Thêm cổng ở đây thì mọi nơi nối dây (`service.ts`, server giả dữ liệu của `pnpm dev`) phải đưa cổng đó vào. */
-export type SignalledPorts = Pick<AppRepos, 'attendance' | 'requests' | 'logworkEntries'>;
+export type SignalledPorts = Pick<AppRepos, 'attendance' | 'requests' | 'logworkEntries' | 'logworkDrafts'>;
 
 /** Ghi bản ghi chấm công thành công thì báo `today` cho chủ bản ghi. */
 function signallingAttendance(repo: AttendanceRepo, hub: EventPublisher): AttendanceRepo {
@@ -57,6 +57,7 @@ export function withSignals<R extends SignalledPorts>(repos: R, hub: EventPublis
     attendance: signallingAttendance(repos.attendance, hub),
     requests: signallingRequests(repos.requests, hub),
     logworkEntries: signallingLogworkEntries(repos.logworkEntries, hub),
+    logworkDrafts: signallingLogworkDrafts(repos.logworkDrafts, hub),
   };
 }
 
@@ -81,6 +82,29 @@ function signallingLogworkEntries(repo: LogworkEntryRepo, hub: EventPublisher): 
     remove: async (key) => {
       const removed = await repo.remove(key);
       if (removed) hub.publish(todayTopic(key.personnelId));
+      return removed;
+    },
+  };
+}
+
+/** Thêm, sửa, gỡ bản nháp logwork thành công thì báo `today` cho chủ bản nháp, để trang Logwork đang mở của chủ tải lại. */
+function signallingLogworkDrafts(repo: LogworkDraftRepo, hub: EventPublisher): LogworkDraftRepo {
+  return {
+    listRange: (personnelId, from, to) => repo.listRange(personnelId, from, to),
+    findByRequestId: (personnelId, requestId) => repo.findByRequestId(personnelId, requestId),
+    add: async (draft) => {
+      const added = await repo.add(draft);
+      hub.publish(todayTopic(added.personnelId));
+      return added;
+    },
+    update: async (key, fields) => {
+      const updated = await repo.update(key, fields);
+      if (updated !== null) hub.publish(todayTopic(key.personnelId));
+      return updated;
+    },
+    remove: async (key) => {
+      const removed = await repo.remove(key);
+      if (removed !== null) hub.publish(todayTopic(key.personnelId));
       return removed;
     },
   };

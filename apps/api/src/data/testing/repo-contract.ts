@@ -7,7 +7,7 @@ import type { CardLogEntry } from '../../shared/model/bot-state.js';
 import type { ClickUpArchive } from '../../shared/model/clickup-archive.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { Holiday, Leave } from '../../shared/model/leave.js';
-import type { LogworkEntry } from '../../shared/model/logwork.js';
+import type { LogworkDraft, LogworkEntry } from '../../shared/model/logwork.js';
 import type { NewHrRequest } from '../../shared/model/request.js';
 import { ExportNameConflictError, type ExportStore } from '../../shared/ports/export-store.js';
 import type {
@@ -20,6 +20,7 @@ import type {
   HolidayWriter,
   LeaveRepo,
   LogworkCategoryRepo,
+  LogworkDraftRepo,
   LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
@@ -41,6 +42,7 @@ export interface ContractHarness {
   botState: BotStateRepo;
   notifications: NotificationRepo;
   logworkEntries: LogworkEntryRepo;
+  logworkDrafts: LogworkDraftRepo;
   logworkCategories: LogworkCategoryRepo;
   units: UnitRepo;
   clickUpArchives: ClickUpArchiveRepo;
@@ -64,6 +66,7 @@ export type ContractGroup =
   | 'botState'
   | 'notifications'
   | 'logwork'
+  | 'logworkDrafts'
   | 'logworkCategories'
   | 'units'
   | 'clickUpArchives'
@@ -651,6 +654,77 @@ export function describeRepoContract(
       expect(await logworkEntries.findByRequestId('TNM002', 'req-1')).toEqual(theirs);
       await expect(logworkEntries.add(line({ content: 'Lần hai' }), origin)).rejects.toThrow();
       expect(await logworkEntries.listDay('TNM001', day)).toHaveLength(1);
+    });
+  });
+
+  group('logworkDrafts', `${label}: logwork drafts`, () => {
+    const day = d('2026-12-07');
+    let seq = 0;
+    const draft = (patch: Partial<Omit<LogworkDraft, 'draftId'>> = {}): Omit<LogworkDraft, 'draftId'> => ({
+      personnelId: 'TNM001',
+      workDate: day,
+      createdAt: new Date('2026-12-07T14:00:00Z'),
+      category: 'HR Portal',
+      content: 'Viết test',
+      links: ['https://github.com/tenomad/hr-portal/pull/1118'],
+      tokenId: '7',
+      requestId: `req-${++seq}`,
+      ...patch,
+    });
+
+    test('add trả bản nháp kèm draftId không trùng id dòng logwork; listRange theo ngày rồi giờ tạo, chỉ của người đó', async () => {
+      const { logworkDrafts, logworkEntries } = await make();
+      const line = await logworkEntries.add({
+        personnelId: 'TNM001', workDate: day, addedAt: new Date('2026-12-07T03:00:00Z'), category: 'HR Portal', content: 'Dòng', links: [],
+      });
+      const input = draft({ createdAt: new Date('2026-12-07T15:00:00Z'), content: 'Muộn' });
+      const late = await logworkDrafts.add(input);
+      expect(late).toEqual({ ...input, draftId: expect.any(String) as string });
+      expect(late.draftId).not.toBe(line.lineId);
+      const early = await logworkDrafts.add(draft({ createdAt: new Date('2026-12-07T13:00:00Z'), content: 'Sớm' }));
+      const twin = await logworkDrafts.add(draft({ createdAt: new Date('2026-12-07T15:00:00Z'), content: 'Muộn, sau' }));
+      const tuesday = await logworkDrafts.add(draft({ workDate: d('2026-12-08'), createdAt: new Date('2026-12-07T12:00:00Z') }));
+      await logworkDrafts.add(draft({ workDate: d('2026-12-06') }));
+      await logworkDrafts.add(draft({ workDate: d('2026-12-09') }));
+      await logworkDrafts.add(draft({ personnelId: 'TNM002' }));
+      expect(await logworkDrafts.listRange('TNM001', day, d('2026-12-08'))).toEqual([early, late, twin, tuesday]);
+      expect(await logworkDrafts.listRange('TNM003', day, d('2026-12-08'))).toEqual([]);
+      expect(await logworkEntries.listDay('TNM001', day)).toEqual([line]);
+    });
+
+    test('requestId: tìm chỉ trong bản nháp của người đó; trùng trong bản nháp của một người thì ném lỗi', async () => {
+      const { logworkDrafts } = await make();
+      const mine = await logworkDrafts.add(draft({ requestId: 'req-x' }));
+      const theirs = await logworkDrafts.add(draft({ personnelId: 'TNM002', requestId: 'req-x' }));
+      expect(await logworkDrafts.findByRequestId('TNM001', 'req-x')).toEqual(mine);
+      expect(await logworkDrafts.findByRequestId('TNM002', 'req-x')).toEqual(theirs);
+      expect(await logworkDrafts.findByRequestId('TNM001', 'req-y')).toBeNull();
+      await expect(logworkDrafts.add(draft({ requestId: 'req-x', content: 'Lần hai' }))).rejects.toThrow();
+      expect(await logworkDrafts.listRange('TNM001', day, day)).toEqual([mine]);
+    });
+
+    test('update đổi hạng mục, nội dung, link, giữ phần còn lại; khóa của người khác hay id không có thì null', async () => {
+      const { logworkDrafts } = await make();
+      const mine = await logworkDrafts.add(draft());
+      const fields = { category: 'Internal', content: 'Đã sửa', links: ['https://a.example.com'] };
+      for (const key of [{ ...mine, personnelId: 'TNM002' }, { ...mine, draftId: 'draft-999999' }, { ...mine, draftId: 'abc' }, { ...mine, draftId: '' }]) {
+        expect(await logworkDrafts.update(key, fields)).toBeNull();
+      }
+      expect(await logworkDrafts.update(mine, fields)).toEqual({ ...mine, ...fields });
+      expect(await logworkDrafts.listRange('TNM001', day, day)).toEqual([{ ...mine, ...fields }]);
+    });
+
+    test('remove lấy ra đúng bản nháp một lần: lần sau, khóa của người khác hay hai lượt cùng lúc chỉ một lượt được', async () => {
+      const { logworkDrafts } = await make();
+      const first = await logworkDrafts.add(draft({ content: 'Một' }));
+      const second = await logworkDrafts.add(draft({ content: 'Hai' }));
+      expect(await logworkDrafts.remove({ ...first, personnelId: 'TNM002' })).toBeNull();
+      expect(await logworkDrafts.remove(first)).toEqual(first);
+      expect(await logworkDrafts.remove(first)).toBeNull();
+      expect(await logworkDrafts.findByRequestId('TNM001', first.requestId)).toBeNull();
+      const both = await Promise.all([logworkDrafts.remove(second), logworkDrafts.remove(second)]);
+      expect(both.filter((x) => x !== null)).toEqual([second]);
+      expect(await logworkDrafts.listRange('TNM001', day, day)).toEqual([]);
     });
   });
 

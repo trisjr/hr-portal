@@ -4,7 +4,10 @@ import { FIXTURE_EMPLOYEES, vn } from '../testing/fixtures.js';
 import { createHarness } from '../../jobs/testing/harness.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import { parseLocalDate } from '../../shared/time.js';
-import { writeLogwork } from './logwork.js';
+import { emptyRecord } from '../punches.js';
+import { addFromAgent, writeLogwork } from './logwork.js';
+import { discardDraft, editDraft } from './logwork-draft.js';
+import { confirmDraft } from './logwork-draft-confirm.js';
 
 /** Thứ 2. */
 const DAY = '2026-12-07';
@@ -100,21 +103,75 @@ describe('writeLogwork', () => {
     expect(await h.repos.attendance.get(recordIdOf(D, 'TNM001'))).toMatchObject({ logworkStatus: 'Không', clickUpTasks: null });
   });
 
-  test('hai lượt thêm qua MCP cùng requestId chạy đồng thời: cùng nội dung thì cùng một dòng; khác ngày thì lượt sau báo requestId đã dùng, không ném lỗi', async () => {
+  test('hai lượt thêm qua MCP cùng requestId chạy đồng thời: cùng nội dung thì cùng một bản nháp hay dòng; khác ngày thì lượt sau báo requestId đã dùng, không ném lỗi', async () => {
     const { h } = await setup();
     const tnm001 = h.people.find((p) => p.personnelId === 'TNM001')!;
     const add = (requestId: string, workDate = D) =>
-      writeLogwork(h.botDeps, tnm001, { verb: 'addLogwork', workDate, ...LINE }, { source: 'mcp', tokenId: '1', requestId });
+      addFromAgent(h.siteDeps, tnm001, { verb: 'addLogwork', workDate, ...LINE }, { tokenId: '1', requestId });
+    const reused = { ok: false, message: 'This requestId was already used for a different line. Send a new requestId to add a new line.' };
+    const from = parseLocalDate('2026-12-01');
 
+    // Chưa có mốc nào: bản nháp.
     const [a, b] = await Promise.all([add('req-race'), add('req-race')]);
-    expect(a).toMatchObject({ ok: true });
+    expect(a).toMatchObject({ ok: true, kind: 'draft' });
     expect(b).toEqual(a);
-
     const [c, d] = await Promise.all([add('req-race-2'), add('req-race-2', parseLocalDate('2026-12-04'))]);
-    expect(c).toMatchObject({ ok: true });
-    expect(d).toEqual({ ok: false, message: 'This requestId was already used for a different line. Send a new requestId to add a new line.' });
+    expect(c).toMatchObject({ ok: true, kind: 'draft' });
+    expect(d).toEqual(reused);
+    expect(await h.siteDeps.logworkDrafts.listRange('TNM001', from, D)).toHaveLength(2);
 
-    const lines = await h.repos.logworkEntries.listRange('TNM001', parseLocalDate('2026-12-01'), D);
-    expect(lines).toHaveLength(2);
+    // In chiều, chưa Out: dòng logwork.
+    const base = emptyRecord(tnm001, D);
+    await h.repos.attendance.mutate(base.recordId, () => ({ ...base, inAfternoon: vn(DAY, '13:30') }));
+    const [e, f] = await Promise.all([add('req-race-3'), add('req-race-3')]);
+    expect(e).toMatchObject({ ok: true, kind: 'recorded' });
+    expect(f).toEqual(e);
+    const [g, i] = await Promise.all([add('req-race-4'), add('req-race-4', parseLocalDate('2026-12-04'))]);
+    expect(g).toMatchObject({ ok: true, kind: 'recorded' });
+    expect(i).toEqual(reused);
+    expect(await h.repos.logworkEntries.listRange('TNM001', from, D)).toHaveLength(2);
+  });
+});
+
+describe('sửa, bỏ bản nháp chạy lần lượt với lượt xác nhận cùng ngày (ADR 0011)', () => {
+  async function withDraft() {
+    const { h } = await setup();
+    const owner = h.people.find((p) => p.personnelId === 'TNM001')!;
+    // Chưa có mốc nào: thêm qua agent thành bản nháp.
+    const added = await addFromAgent(h.siteDeps, owner, { verb: 'addLogwork', workDate: D, ...LINE }, { tokenId: '1', requestId: 'req-1' });
+    expect(added).toMatchObject({ ok: true, kind: 'draft' });
+    const [draft] = await h.siteDeps.logworkDrafts.listRange('TNM001', D, D);
+    return { h, owner, key: { workDate: D, draftId: draft!.draftId } };
+  }
+
+  test('bỏ bản nháp đúng lúc đang xác nhận nó: lượt nào vào trước thì xong, lượt sau báo bản nháp không còn; không có dòng của bản nháp đã bỏ', async () => {
+    const first = await withDraft();
+    const [confirmed, discarded] = await Promise.all([
+      confirmDraft(first.h.siteDeps, first.owner, first.key),
+      discardDraft(first.h.siteDeps, first.owner, first.key),
+    ]);
+    expect(confirmed).toEqual({ ok: true });
+    expect(discarded).toEqual({ ok: false, message: 'This draft no longer exists.' });
+    expect(await first.h.repos.logworkEntries.listDay('TNM001', D)).toHaveLength(1);
+
+    const second = await withDraft();
+    const [dropped, late] = await Promise.all([
+      discardDraft(second.h.siteDeps, second.owner, second.key),
+      confirmDraft(second.h.siteDeps, second.owner, second.key),
+    ]);
+    expect(dropped).toEqual({ ok: true });
+    expect(late).toEqual({ ok: false, message: 'This draft no longer exists.' });
+    expect(await second.h.repos.logworkEntries.listDay('TNM001', D)).toEqual([]);
+  });
+
+  test('sửa bản nháp ngay trước khi xác nhận: dòng mang nội dung đã sửa', async () => {
+    const { h, owner, key } = await withDraft();
+    const [edited, confirmed] = await Promise.all([
+      editDraft(h.siteDeps, owner, { ...key, ...LINE, content: 'Đã sửa' }),
+      confirmDraft(h.siteDeps, owner, key),
+    ]);
+    expect(edited).toMatchObject({ ok: true });
+    expect(confirmed).toEqual({ ok: true });
+    expect((await h.repos.logworkEntries.listDay('TNM001', D)).map((e) => e.content)).toEqual(['Đã sửa']);
   });
 });

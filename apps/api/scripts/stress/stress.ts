@@ -8,7 +8,7 @@ import type { BotDeps } from '../../src/bot/deps.js';
 import { routeAction } from '../../src/bot/router.js';
 import { attendanceRules } from '../../src/domain/index.js';
 import { createLogworkSource } from '../../src/data/logwork-source.js';
-import { InMemoryBotStateRepo, InMemoryEmployeeRepo } from '../../src/shared/fakes/in-memory-repos.js';
+import { InMemoryBotStateRepo, InMemoryEmployeeRepo, InMemoryLogworkDraftRepo } from '../../src/shared/fakes/in-memory-repos.js';
 import { RecordingCardSender } from '../../src/shared/fakes/recording-card-sender.js';
 import type { Clock } from '../../src/shared/ports/clock.js';
 import { recordIdOf, type AttendanceRecord } from '../../src/shared/model/attendance.js';
@@ -190,13 +190,15 @@ const punchData = (
  */
 async function burst(instances: BotDeps[], turns: Turn[]): Promise<TurnOutcome[]> {
   const employees = await instances[0]!.employees.list();
+  // Stress chỉ bấm thẻ, không có bản nháp logwork: một kho rỗng cho cả đợt.
+  const logworkDrafts = new InMemoryLogworkDraftRepo();
   return Promise.all(
     turns.map(async (t, i): Promise<TurnOutcome> => {
       const deps: BotDeps = { ...instances[i % instances.length]!, clock: { now: () => t.at } };
       try {
         const actor = employees.find((e) => e.personnelId === t.personnelId);
         if (actor === undefined) throw new Error(`Không có nhân viên ${t.personnelId}`);
-        const r = await routeAction(deps, { actor, verb: t.verb, data: t.data });
+        const r = await routeAction({ ...deps, logworkDrafts }, { actor, verb: t.verb, data: t.data });
         return { label: t.label, status: r.kind === 'view' ? 'view' : 'notice', detail: r.kind === 'message' ? r.text : '' };
       } catch (e) {
         return { label: t.label, status: 'rejected', detail: String(e) };

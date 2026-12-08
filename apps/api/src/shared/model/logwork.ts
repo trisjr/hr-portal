@@ -38,6 +38,35 @@ export type LogworkEntryFields = Pick<LogworkEntry, 'category' | 'content' | 'li
 /** Khóa một dòng: chỉ khớp dòng của đúng người, đúng ngày. */
 export type LogworkEntryKey = Pick<LogworkEntry, 'lineId' | 'personnelId' | 'workDate'>;
 
+/**
+ * Bản nháp logwork (ADR 0011): dòng agent AI ghi bằng token cá nhân `tokenId` lúc chủ không đang trong ca, chờ chủ xác
+ * nhận trên site. Chưa phải logwork: không có trong `LogworkEntryRepo`. Chỉ chủ thấy. `draftId` không bao giờ trùng
+ * `lineId` của dòng logwork.
+ */
+export interface LogworkDraft {
+  draftId: string;
+  personnelId: string;
+  /** Ngày agent ghi cho dòng; xác nhận thì dòng logwork thuộc ngày này. */
+  workDate: LocalDate;
+  /** Lúc agent tạo bản nháp. Không phải giờ của dòng logwork: dòng có giờ lúc xác nhận. */
+  createdAt: Date;
+  category: string;
+  content: string;
+  links: string[];
+  tokenId: string;
+  /** Không trùng trong bản nháp và dòng logwork của một người. */
+  requestId: string;
+}
+
+/** Các trường sửa được của bản nháp. */
+export type LogworkDraftFields = Pick<LogworkDraft, 'category' | 'content' | 'links'>;
+
+/** Khóa một bản nháp: chỉ khớp bản nháp của đúng người. */
+export type LogworkDraftKey = Pick<LogworkDraft, 'draftId' | 'personnelId'>;
+
+/** Tiền tố của mọi `draftId`: `lineId` của dòng logwork là số, nên không bao giờ mang tiền tố này. */
+export const DRAFT_ID_PREFIX = 'draft-';
+
 /** Hạng mục logwork, Admin quản lý trên site (issue #67). Ngừng dùng thì `active = false`, không bao giờ xóa. */
 export interface LogworkCategory {
   id: string;

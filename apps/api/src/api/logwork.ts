@@ -5,11 +5,11 @@ import { firstDayOf, lastDayOf, monthClosesAt } from '../jobs/schedule.js';
 import type { MonthRef } from '../jobs/types.js';
 import { logworkApplies, type Employee } from '../shared/model/employee.js';
 import { sameUnit } from '../shared/model/unit.js';
-import { activeCategoryNames, type LogworkEntry } from '../shared/model/logwork.js';
+import { activeCategoryNames, type LogworkDraft, type LogworkEntry } from '../shared/model/logwork.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { proxyLabel } from './admin.js';
-import { logworkEntryDto } from './serialize.js';
+import { logworkDraftDto, logworkEntryDto } from './serialize.js';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -42,9 +42,16 @@ export async function logworkPeople(deps: SiteDeps, viewer: Employee): Promise<L
 
 /**
  * Trang Logwork của `employee` cho tháng `month` lúc `now` (#59): các ngày nhập logwork của tháng (`logworkDayBlock`),
- * mới nhất trước, kèm dòng của từng ngày. Qua giờ chốt công của tháng thì `closed`: trang chỉ xem.
+ * mới nhất trước, kèm dòng của từng ngày. Qua giờ chốt công của tháng thì `closed`: trang chỉ xem. `o.owner`: người xem
+ * là chính `employee`; chỉ khi đó mỗi ngày kèm bản nháp logwork (ADR 0011).
  */
-export async function logworkMonth(deps: SiteDeps, employee: Employee, month: MonthRef, now: Date): Promise<LogworkMonthDto> {
+export async function logworkMonth(
+  deps: SiteDeps,
+  employee: Employee,
+  month: MonthRef,
+  now: Date,
+  o: { owner: boolean },
+): Promise<LogworkMonthDto> {
   const closesAt = monthClosesAt(month);
   const base = {
     month: `${month.year}-${pad(month.month)}`,
@@ -59,22 +66,30 @@ export async function logworkMonth(deps: SiteDeps, employee: Employee, month: Mo
   const last = lastDayOf(month);
   const to = last < today ? last : today;
   const pid = employee.personnelId;
-  const [holidays, leaves, requests, entries, categories] = await Promise.all([
+  const [holidays, leaves, requests, entries, drafts, categories] = await Promise.all([
     deps.holidays.listInRange(from, to),
     deps.leaves.listInRange(from, to),
     deps.requests.listInRange(from, to),
     deps.logworkEntries.listRange(pid, from, to),
+    o.owner ? deps.logworkDrafts.listRange(pid, from, to) : Promise.resolve([]),
     deps.logworkCategories.list(),
   ]);
   const holidayDates = holidays.map((h) => h.date);
   const byDate = new Map<LocalDate, LogworkEntry[]>();
   for (const e of entries) byDate.set(e.workDate, [...(byDate.get(e.workDate) ?? []), e]);
+  const draftsByDate = new Map<LocalDate, LogworkDraft[]>();
+  for (const d of drafts) draftsByDate.set(d.workDate, [...(draftsByDate.get(d.workDate) ?? []), d]);
 
   const days: LogworkDayDto[] = [];
   for (let date = from; date <= to; date = addDays(date, 1)) {
     const dayEntries = byDate.get(date) ?? [];
     if (logworkDayBlock(employee, date, { today, holidays: holidayDates, config: deps.config, rules: deps.rules }) === null) {
-      days.push({ date, onLeave: isFullDayLeave(leaves, requests, pid, date), entries: dayEntries.map(logworkEntryDto) });
+      days.push({
+        date,
+        onLeave: isFullDayLeave(leaves, requests, pid, date),
+        entries: dayEntries.map(logworkEntryDto),
+        drafts: (draftsByDate.get(date) ?? []).map(logworkDraftDto),
+      });
     }
   }
   return { ...base, required: true, categories: activeCategoryNames(categories), days: days.reverse() };

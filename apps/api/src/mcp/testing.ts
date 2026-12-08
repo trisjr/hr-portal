@@ -13,6 +13,8 @@ import { createServer } from '../server.js';
 import { createMcpApp } from './app.js';
 import { InMemoryEmployeeWriter } from '../shared/fakes/in-memory-employee-writer.js';
 import { InMemoryExportStore } from '../shared/fakes/in-memory-export-store.js';
+import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
+import { parseLocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { sessionCookie, stubLogin, TEST_ORIGIN } from '../site/testing.js';
 
@@ -37,7 +39,15 @@ export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?:
   if (o.cachedEmployees === true) await cache.refresh();
   const siteDeps: SiteDeps = {
     ...deps,
-    ...withSignals({ attendance: deps.attendance, requests: deps.requests, logworkEntries: deps.logworkEntries }, events),
+    ...withSignals(
+      {
+        attendance: deps.attendance,
+        requests: deps.requests,
+        logworkEntries: deps.logworkEntries,
+        logworkDrafts: repos.logworkDrafts,
+      },
+      events,
+    ),
     ...(o.cachedEmployees === true ? { employees: cache.employees } : {}),
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(repos),
@@ -63,6 +73,17 @@ export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?:
       headers: { Cookie: await sessionCookie(siteDeps, upn), Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+
+  /** `upn` tự bấm mốc ngày 07/12 lúc giờ hiện tại của đồng hồ qua `/api/actions`; mốc không được ghi thì ném lỗi. */
+  const punch = async (upn: string, card: 'CHECK_IN' | 'CHECK_OUT', shift: ShiftName) => {
+    const me = (await siteDeps.employeeRepo.list()).find((e) => e.email === upn)!;
+    const res = await api('POST', '/api/actions', upn, {
+      verb: 'punch', personnelId: me.personnelId, workDate: '2026-12-07', card, shift, choice: 'confirm',
+    });
+    const record = await siteDeps.attendance.get(recordIdOf(parseLocalDate('2026-12-07'), me.personnelId));
+    const slot = card === 'CHECK_IN' ? (shift === 'Sáng' ? 'inMorning' : 'inAfternoon') : shift === 'Sáng' ? 'outMorning' : 'outAfternoon';
+    if (res.status !== 200 || !record?.[slot]) throw new Error(`Bấm ${slot} lỗi ${res.status}: ${await res.text()}`);
+  };
 
   /** Tạo token qua API cho `upn` và trả token (chỉ lần tạo mới thấy). */
   const createToken = async (upn: string, body: { name?: string; days?: number } = {}) => {
@@ -99,5 +120,5 @@ export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?:
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: {} }),
     });
 
-  return { t, deps: siteDeps, app, tokens, api, createToken, connect, rawMcp };
+  return { t, deps: siteDeps, app, tokens, api, punch, createToken, connect, rawMcp };
 }

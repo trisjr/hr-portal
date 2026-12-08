@@ -4,7 +4,7 @@ import type { EventHub } from '../shared/ports/events.js';
 import type { ExportReader } from '../shared/ports/export-store.js';
 import type { HrDataWriter } from '../shared/ports/hr-writer.js';
 import type { PersonalAccessTokenStore } from '../shared/ports/personal-access-tokens.js';
-import type { ClickUpArchiveRepo, EmployeeRepo, HolidayWriter, UnitRepo } from '../shared/ports/repos.js';
+import type { ClickUpArchiveRepo, EmployeeRepo, HolidayWriter, LogworkDraftRepo, UnitRepo } from '../shared/ports/repos.js';
 import type { ReportBuilder, ReportDatasetLoader } from '../shared/ports/reports.js';
 
 /**
@@ -25,6 +25,8 @@ export type SiteDeps = BotDeps & {
   refreshCache: () => Promise<void>;
   clickUp: ClickUpPort | null;
   clickUpArchives: ClickUpArchiveRepo;
+  /** Bản nháp logwork (ADR 0011): chỉ site và `/mcp` dùng; job, báo cáo, xuất công không bao giờ đọc. */
+  logworkDrafts: LogworkDraftRepo;
   events: EventHub;
   /** Kho token cá nhân; `null` hoặc thiếu khi `MCP_ENABLED` tắt: `/mcp` và API token trả 404 (ADR 0010). */
   personalAccessTokens?: PersonalAccessTokenStore | null;

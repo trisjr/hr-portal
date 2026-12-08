@@ -133,7 +133,7 @@ _Avoid_: duyệt ca vắng
 ## Logwork
 
 **Logwork** (`Logwork`):
-Các dòng công việc nhân viên tự khai cho một ngày làm việc, mỗi dòng nhập khi xong một việc. Mỗi dòng có giờ nhập, hạng mục, nội dung và có thể kèm một hoặc nhiều link (PR, tài liệu, ticket). Dòng không có trạng thái. Dòng do agent AI của chính người đó ghi bằng token cá nhân vẫn là tự khai; không ai ghi logwork cho người khác.
+Các dòng công việc nhân viên tự khai cho một ngày làm việc, mỗi dòng nhập khi xong một việc. Mỗi dòng có giờ nhập, hạng mục, nội dung và có thể kèm một hoặc nhiều link (PR, tài liệu, ticket). Dòng không có trạng thái. Dòng do agent AI của chính người đó ghi bằng token cá nhân vẫn là tự khai; agent chỉ ghi thẳng được khi người đó đang trong ca, ngoài ra thành bản nháp logwork. Không ai ghi logwork cho người khác.
 _Avoid_: hoạt động ClickUp, task report, báo cáo ngày
 
 **Ngày thiếu logwork** (`MissingLogwork`):
@@ -143,6 +143,10 @@ _Avoid_: giải trình (không còn đơn giải trình), thiếu task
 **Token cá nhân** (`PersonalAccessToken`):
 Mã do một người phải logwork tự tạo trên HR Portal để agent AI của mình đọc và ghi logwork của chính mình. Có tên, có hạn, chủ token tự thu hồi; hết tác dụng khi người đó không còn Active.
 _Avoid_: API key, PAT, token MCP
+
+**Bản nháp logwork** (`LogworkDraft`):
+Dòng công việc agent AI của một người ghi bằng token cá nhân lúc người đó không đang trong ca (không có ca nào đã có mốc In, chưa có mốc Out mà khung Out còn mở), chờ chính người đó xác nhận trên HR Portal. Chỉ chủ bản nháp thấy bản nháp. Bản nháp chưa phải logwork: không tính cho ngày thiếu logwork, không vào báo cáo, không Sync ClickUp. Agent không xác nhận được; Head và Admin không xác nhận hộ. Trước khi xác nhận, chủ bản nháp sửa được hoặc bỏ. Xác nhận biến bản nháp thành một dòng logwork của ngày ghi trên bản nháp, giờ nhập là lúc xác nhận; tháng đã chốt thì bản nháp chỉ còn bỏ được. Bản nháp không tự hết hạn.
+_Avoid_: dòng chờ duyệt, logwork chưa duyệt
 
 **Bản lưu ClickUp** (`ClickUpArchive`):
 Task ClickUp chứa logwork một tuần của một người cho một hạng mục, nằm trong nơi lưu ClickUp của Unit. Chỉ để lưu trữ: nội dung luôn chép lại từ logwork trên HR Portal, sửa trên ClickUp sẽ bị ghi đè; xóa hết dòng thì bản lưu còn lại với nội dung rỗng. Mỗi người tự bật cho mình, mặc định tắt.

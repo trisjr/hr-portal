@@ -286,6 +286,23 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE logwork_entries ADD COLUMN request_id text;
   CREATE UNIQUE INDEX logwork_entries_request ON logwork_entries (personnel_id, request_id);
   `,
+  // Bản nháp logwork: dòng agent ghi ngoài ca, chờ chủ xác nhận (ADR 0011, issue #174). Bảng riêng, dòng logwork giữ
+  // nguyên không trạng thái.
+  `
+  CREATE TABLE logwork_drafts (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    personnel_id text NOT NULL,
+    work_date date NOT NULL,
+    created_at timestamptz NOT NULL,
+    category text NOT NULL,
+    content text NOT NULL,
+    links jsonb NOT NULL,
+    token_id text NOT NULL,
+    request_id text NOT NULL
+  );
+  CREATE UNIQUE INDEX logwork_drafts_request ON logwork_drafts (personnel_id, request_id);
+  CREATE INDEX logwork_drafts_person_date ON logwork_drafts (personnel_id, work_date);
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */
