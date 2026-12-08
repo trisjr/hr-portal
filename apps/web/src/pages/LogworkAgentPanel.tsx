@@ -10,6 +10,16 @@ import { toast } from 'sonner';
 import { api } from '@/api';
 import { FormField } from '@/components/FormField';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -199,6 +209,8 @@ export function AgentPanel() {
   const { state, retry, refresh } = useApi<PersonalAccessTokenDto[]>('/api/personal-tokens');
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<string | null>(null);
+  // Token đang chờ xác nhận thu hồi.
+  const [confirming, setConfirming] = useState<PersonalAccessTokenDto | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const headingId = useId();
 
@@ -260,7 +272,7 @@ export function AgentPanel() {
       {state.status === 'ready' && state.data.length > 0 && (
         <ul aria-label="Your tokens" className="divide-y border-t">
           {state.data.map((t) => (
-            <TokenRow key={t.id} token={t} busy={revoking !== null} onRevoke={() => revoke(t)} />
+            <TokenRow key={t.id} token={t} busy={revoking !== null} onRevoke={() => setConfirming(t)} />
           ))}
         </ul>
       )}
@@ -271,6 +283,25 @@ export function AgentPanel() {
           </ErrorState>
         </div>
       )}
+      <AlertDialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{`Revoke ${confirming?.name ?? ''}?`}</AlertDialogTitle>
+            <AlertDialogDescription>The AI agent using this token will stop working immediately.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (confirming !== null) revoke(confirming);
+                setConfirming(null);
+              }}
+            >
+              Revoke
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {creating && <CreateTokenDialog onClose={() => setCreating(false)} onCreated={refresh} />}
     </section>
   );

@@ -752,9 +752,30 @@ describe('Connect an AI agent', () => {
       });
       renderRoute(`/logwork/${MONTH}`);
       fireEvent.click(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByRole('button', { name: 'Revoke Claude Code laptop' }));
+      fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Revoke' }));
       await waitFor(() => expect(within(panel()).queryByText('Claude Code laptop')).not.toBeInTheDocument());
       expect(within(panel()).getByText('VS Code')).toBeInTheDocument();
       expect(callsTo(mock, 'DELETE /api/personal-tokens/T1')).toHaveLength(1);
+    });
+
+    test('thu hồi: bấm Revoke mở hộp xác nhận nêu tên token, chưa gọi API', async () => {
+      const mock = setupAgent([token()]);
+      renderRoute(`/logwork/${MONTH}`);
+      fireEvent.click(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByRole('button', { name: 'Revoke Claude Code laptop' }));
+      const dialog = await screen.findByRole('alertdialog');
+      expect(dialog).toHaveTextContent('Revoke Claude Code laptop?');
+      expect(dialog).toHaveTextContent('stop working immediately');
+      expect(callsTo(mock, 'DELETE /api/personal-tokens/T1')).toHaveLength(0);
+    });
+
+    test('thu hồi: Cancel không gọi API, token vẫn còn', async () => {
+      const mock = setupAgent([token()]);
+      renderRoute(`/logwork/${MONTH}`);
+      fireEvent.click(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByRole('button', { name: 'Revoke Claude Code laptop' }));
+      fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(within(panel()).getByText('Claude Code laptop')).toBeInTheDocument();
+      expect(callsTo(mock, 'DELETE /api/personal-tokens/T1')).toHaveLength(0);
     });
 
     test('thu hồi lỗi: báo lỗi kèm Retry, token vẫn còn; Retry thu hồi lại', async () => {
@@ -764,6 +785,7 @@ describe('Connect an AI agent', () => {
       });
       renderRoute(`/logwork/${MONTH}`);
       fireEvent.click(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByRole('button', { name: 'Revoke Claude Code laptop' }));
+      fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Revoke' }));
       const alert = await within(panel()).findByRole('alert');
       expect(alert).toHaveTextContent('Not found.');
       expect(within(panel()).getByText('Claude Code laptop')).toBeInTheDocument();
