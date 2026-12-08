@@ -104,8 +104,9 @@ const TONE: Record<DayTone, { legend: string; status: string; cell: string; swat
   missing: {
     legend: 'No logwork',
     status: 'text-warning',
-    cell: 'border-warning-border bg-warning-soft text-warning-soft-foreground',
-    swatch: 'bg-warning',
+    // Chấm ở góc ô (legend cũng là chấm tròn): phân biệt với ô đã có dòng không chỉ bằng màu.
+    cell: 'relative border-warning-border bg-warning-soft text-warning-soft-foreground after:absolute after:top-1 after:right-1 after:size-1.5 after:rounded-full after:bg-current',
+    swatch: 'rounded-full bg-warning',
   },
   leave: {
     legend: 'On leave',
@@ -129,8 +130,9 @@ type DayTarget = { personnelId: string; workDate: string };
  */
 function MonthIndex({ data }: { data: LogworkMonthDto }) {
   const byDate = new Map(data.days.map((d) => [d.date, d]));
-  const missing = data.days.filter((d) => toneOf(d) === 'missing').length;
   const today = todayVn();
+  // Ngày thiếu logwork tính lúc cuối ngày (GLOSSARY): hôm nay chưa có dòng vẫn tô "No logwork" nhưng chưa đếm là thiếu.
+  const missing = data.days.filter((d) => d.date !== today && toneOf(d) === 'missing').length;
 
   return (
     <nav aria-label={`Days of ${monthName(data.month)}`} className="rounded-md border bg-card">
@@ -346,7 +348,6 @@ function ConfirmAllDrafts({ base, act }: { base: DraftTarget; act: Act }) {
   const key = 'drafts-confirm';
   return (
     <Button
-      variant="outline"
       size="sm"
       className="h-11 w-full md:h-8 @xl:w-auto"
       {...busyProps(act, key)}
@@ -385,9 +386,10 @@ function DraftRow({
   const discardKey = `draft-discard-${draft.draftId}`;
 
   return (
-    <li className="flex items-start gap-2 py-2 pr-1.5 pl-3">
+    <li className="flex flex-col gap-1 py-2 pr-1.5 pl-3 @xl:flex-row @xl:items-start @xl:gap-2">
       <EntryBody entry={asEntry(draft)} workDate={todayVn()} />
-      <div className="flex shrink-0">
+      {/* Panel hẹp dưới 36rem: ba nút 44px xuống dưới chữ, căn phải, để nội dung bản nháp dùng hết bề ngang. */}
+      <div className="flex shrink-0 justify-end [&>button]:size-11 md:[&>button]:size-9">
         <ConfirmDraftButton draftId={draft.draftId} base={base} act={act} />
         <Button variant="ghost" size="icon" aria-label="Edit draft" onClick={() => setEditing(true)} disabled={act.busy !== null}>
           <PencilIcon aria-hidden="true" />
@@ -506,7 +508,11 @@ function DayPanel({
     >
       <div className="flex items-center justify-between gap-3 px-3.5 py-2">
         <h2 id={headingId} className="label-caps text-label">
-          <time dateTime={day.date}>{formatLongDate(day.date)}</time>
+          {/* Thanh chuyển tháng đã nêu năm: bỏ năm cho tiêu đề vừa một dòng trên điện thoại, trình đọc màn hình vẫn đọc đủ. */}
+          <time dateTime={day.date}>
+            {formatLongDate(day.date).slice(0, -5)}
+            <span className="sr-only">{formatLongDate(day.date).slice(-5)}</span>
+          </time>
         </h2>
         <div className="flex shrink-0 items-center gap-1.5">
           <p className={cn('label-caps', TONE[tone].status)}>{statusText(day)}</p>
@@ -785,10 +791,10 @@ function ClickUpSyncPanel({ month }: { month: string }) {
             <Button
               key={w}
               size="sm"
-              variant={w === week ? 'secondary' : 'ghost'}
+              variant="outline"
               aria-pressed={w === week}
               disabled={busy}
-              className="font-mono tabular-nums"
+              className="h-11 font-mono tabular-nums md:h-8 aria-pressed:border-primary-edge aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground"
               onClick={() => selectWeek(w)}
             >
               {w.slice(5)}
@@ -808,7 +814,7 @@ function ClickUpSyncPanel({ month }: { month: string }) {
               {lastSyncText(viewed)}
             </p>
             {viewed.canSync && (
-              <Button size="sm" variant="outline" disabled={busy} onClick={sync}>
+              <Button size="sm" variant="outline" className="h-11 md:h-8" disabled={busy} onClick={sync}>
                 {busy ? 'Syncing…' : 'Sync to ClickUp'}
               </Button>
             )}
