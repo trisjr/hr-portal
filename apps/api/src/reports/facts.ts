@@ -1,5 +1,5 @@
 import type { LogworkStatus, ShiftName, ShiftStatus, SourceAudit } from '../shared/model/attendance.js';
-import { isCounted, isEligible, type Employee, type Role } from '../shared/model/employee.js';
+import { isCounted, isEligible, type Role } from '../shared/model/employee.js';
 import type { HrRequest } from '../shared/model/request.js';
 import type { Unit } from '../shared/model/unit.js';
 import type {
