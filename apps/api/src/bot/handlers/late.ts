@@ -1,8 +1,9 @@
-import { recordIdOf, type AttendanceRecord, type ShiftName } from '../../shared/model/attendance.js';
+import { recordIdOf, type AttendanceRecord, type PunchNote, type ShiftName } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { HrRequest } from '../../shared/model/request.js';
 import { addDays, type LocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
+import { writeDay } from '../day-write.js';
 import { notice, type BotDeps } from '../deps.js';
 import { slotOf } from '../punches.js';
 import { submitRequest } from '../requests.js';
@@ -82,7 +83,8 @@ export function checkInDoneView(
   deps: Pick<BotDeps, 'config'>,
   v: { personnelId: string; workDate: LocalDate; shift: ShiftName; record: AttendanceRecord; late: LatePrompt },
 ): View {
-  const inAt = v.record[slotOf('CHECK_IN', v.shift)];
+  const inSlot = slotOf('CHECK_IN', v.shift);
+  const inAt = v.record[inSlot];
   if (inAt === null) throw new Error('checkInDoneView cần mốc In');
   return {
     kind: 'checkIn',
@@ -90,9 +92,32 @@ export function checkInDoneView(
       personnelId: v.personnelId,
       workDate: v.workDate,
       shift: v.shift,
-      state: { kind: 'done', inAt, late: v.late, outAt: earlyOutOf(deps, v) },
+      state: { kind: 'done', inAt, late: v.late, outAt: earlyOutOf(deps, v), note: v.record.punchNotes[inSlot] ?? null },
     },
   };
+}
+
+/** Ghi chú mốc của In ghi một lần: In đã có ghi chú thì giữ nguyên. Không đổi mốc nên không ra log điều chỉnh. */
+async function writeInNote(
+  deps: BotDeps,
+  actor: Employee,
+  a: Extract<ActionData, { verb: 'lateReason' }>,
+  note: PunchNote,
+): Promise<AttendanceRecord> {
+  const slot = slotOf('CHECK_IN', a.shift);
+  const { record } = await writeDay(deps, {
+    employee: actor,
+    workDate: a.workDate,
+    now: deps.clock.now(),
+    actor: actor.personnelId,
+    reason: null,
+    apply: (current) => {
+      if (current === null) throw new Error('writeInNote cần bản ghi đã có In');
+      if (current.punchNotes[slot] !== undefined) return { record: current, changes: [] };
+      return { record: { ...current, punchNotes: { ...current.punchNotes, [slot]: note } }, changes: [] };
+    },
+  });
+  return record;
 }
 
 export async function handleLateReason(
@@ -112,8 +137,13 @@ export async function handleLateReason(
   }
 
   let late = await assessLate(deps, { ...base, inAt });
+  const reason = a.reason.trim();
+  if (late.kind === 'ineligible') {
+    // Không được ân hạn: lý do là ghi chú mốc của In, chỉ để Admin đọc, không tạo đơn (ADR 0009).
+    const updated = reason === '' ? record : await writeInNote(deps, actor, a, reason);
+    return viewResult(checkInDoneView(deps, { ...base, record: updated, late }));
+  }
   if (late.kind === 'askReason') {
-    const reason = a.reason.trim();
     if (reason === '') {
       late = { kind: 'reasonSkipped', lateMinutes: late.lateMinutes };
     } else {

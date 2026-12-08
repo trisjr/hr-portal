@@ -869,3 +869,65 @@ describe('đang gõ lý do đi muộn khi trang tải lại ngầm', () => {
     expect(screen.queryByText(ELSEWHERE)).toBeNull();
   });
 });
+
+describe('Ghi chú mốc cho In muộn không được ân hạn', () => {
+  const NOTE_BOX = { name: /Note for Admin/ };
+  const lateIn = (late: Extract<CheckInViewDto['state'], { kind: 'done' }>['late'], note: string | null = null): CheckInViewDto['state'] => ({
+    kind: 'done',
+    inAt: '2026-12-01T01:40:00.000Z',
+    late,
+    outAt: null,
+    note,
+  });
+  const morning = (state: CheckInViewDto['state']) => today({ punches: [checkIn('Sáng', state), checkOut('Sáng', { kind: 'open' })] });
+
+  test('ô ghi chú tùy chọn chỉ hiện khi muộn không được ân hạn (ineligible)', async () => {
+    for (const why of ['TOO_LATE', 'WEEK_USED'] as const) {
+      setup(morning(lateIn({ kind: 'ineligible', lateMinutes: 40, why })));
+      const { unmount } = renderRoute('/');
+      const region = await screen.findByRole('region', { name: 'Morning shift' });
+      expect(within(region).getByRole('textbox', NOTE_BOX)).toBeInTheDocument();
+      expect(within(region).getByRole('button', { name: 'Save note' })).toBeEnabled();
+      unmount();
+    }
+    for (const late of [{ kind: 'none' }, { kind: 'askReason', lateMinutes: 20 }, { kind: 'graceRequested', lateMinutes: 20 }] as const) {
+      setup(morning(lateIn(late)));
+      const { unmount } = renderRoute('/');
+      await screen.findByRole('region', { name: 'Morning shift' });
+      expect(screen.queryByRole('textbox', NOTE_BOX)).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  test('lưu ghi chú: gửi lateReason; ghi chú đã lưu hiện ra, ô nhập biến mất', async () => {
+    const saved: ActionResultDto = {
+      kind: 'view',
+      view: {
+        kind: 'checkIn',
+        view: { personnelId: 'P1', workDate: DAY, shift: 'Sáng', state: lateIn({ kind: 'ineligible', lateMinutes: 40, why: 'TOO_LATE' }, 'Kẹt xe') },
+      },
+    };
+    // Sau lượt gửi, trang tải lại /api/today: trả ghi chú đã lưu.
+    let note: string | null = null;
+    const mock = setup(() => json(morning(lateIn({ kind: 'ineligible', lateMinutes: 40, why: 'TOO_LATE' }, note))), memberMe, {
+      'POST /api/actions': () => {
+        note = 'Kẹt xe';
+        return json(saved);
+      },
+    });
+    renderRoute('/');
+    fireEvent.change(await screen.findByRole('textbox', NOTE_BOX), { target: { value: 'Kẹt xe' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+    await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
+    expect(bodyOf(callsTo(mock, 'POST /api/actions')[0] as never)).toEqual({
+      verb: 'lateReason',
+      personnelId: 'P1',
+      workDate: DAY,
+      shift: 'Sáng',
+      reason: 'Kẹt xe',
+    });
+    const region = await screen.findByRole('region', { name: 'Morning shift' });
+    expect(await within(region).findByText('Kẹt xe')).toBeInTheDocument();
+    expect(within(region).queryByRole('textbox', NOTE_BOX)).not.toBeInTheDocument();
+  });
+});

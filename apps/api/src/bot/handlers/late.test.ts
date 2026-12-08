@@ -103,6 +103,7 @@ describe('handleLateReason', () => {
       inAt: at('08:20'),
       late: { kind: 'graceRequested', lateMinutes: 20 },
       outAt: null,
+      note: null,
     });
   });
 

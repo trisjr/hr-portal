@@ -597,3 +597,74 @@ describe('POST /api/actions: Out trước giờ hết ca kèm Ghi chú mốc', (
     expect((await dayFact(h)).shifts[0]).toMatchObject({ status: 'Đúng giờ', violations: ['EARLY_LEAVE'] });
   });
 });
+
+describe('POST /api/actions: Ghi chú mốc cho In muộn không được ân hạn', () => {
+  const LATE = { verb: 'lateReason', personnelId: 'TNM001', workDate: DAY, shift: SANG };
+
+  test('In 08:40 (TOO_LATE), lý do "kẹt xe": lưu thành ghi chú của In, không tạo đơn', async () => {
+    const { post, recordOf, requests, json } = setupVerbs('08:40');
+    const punch = viewOf(await json(await post(PUNCH)));
+    expect(punch).toMatchObject({ view: { state: { kind: 'done', late: { kind: 'ineligible', why: 'TOO_LATE' }, note: null } } });
+    const view = viewOf(await json(await post({ ...LATE, reason: '  kẹt xe  ' })));
+    expect(view).toMatchObject({
+      kind: 'checkIn',
+      view: { state: { kind: 'done', late: { kind: 'ineligible', why: 'TOO_LATE' }, note: 'kẹt xe' } },
+    });
+    expect((await recordOf('TNM001'))?.punchNotes).toEqual({ inMorning: 'kẹt xe' });
+    expect(await requests()).toEqual([]);
+  });
+
+  test('tuần đã dùng ân hạn (WEEK_USED), In 08:20: lý do lưu thành ghi chú của In, không tạo thêm đơn', async () => {
+    const { h, post, recordOf, requests, json } = setupVerbs('08:20');
+    await h.repos.requests.create({
+      type: 'LATE_GRACE', personnelId: 'TNM001', workDate: parseLocalDate('2026-12-08'), shift: 'Sáng', reason: 'x', note: null,
+      status: 'Đã duyệt', approver: 'TNM020', decidedBy: 'TNM020', decidedAt: vn('2026-12-08', '09:00'), submitDeadline: null,
+    });
+    const punch = viewOf(await json(await post(PUNCH)));
+    expect(punch).toMatchObject({ view: { state: { late: { kind: 'ineligible', why: 'WEEK_USED' } } } });
+    const view = viewOf(await json(await post({ ...LATE, reason: 'mưa to' })));
+    expect(view).toMatchObject({ view: { state: { kind: 'done', note: 'mưa to' } } });
+    expect((await recordOf('TNM001'))?.punchNotes).toEqual({ inMorning: 'mưa to' });
+    expect(await requests()).toEqual([]);
+  });
+
+  test('lý do rỗng hoặc toàn khoảng trắng: không lưu gì, view vẫn done', async () => {
+    const { post, recordOf, requests, json } = setupVerbs('08:40');
+    await post(PUNCH);
+    const before = await recordOf('TNM001');
+    for (const reason of ['', '   ']) {
+      const view = viewOf(await json(await post({ ...LATE, reason })));
+      expect(view).toMatchObject({ view: { state: { kind: 'done', late: { kind: 'ineligible' }, note: null } } });
+    }
+    expect(await recordOf('TNM001')).toEqual(before);
+    expect(await requests()).toEqual([]);
+  });
+
+  test('In 08:20 còn được ân hạn: lý do vẫn tạo đơn ân hạn, không lưu ghi chú mốc', async () => {
+    const { post, recordOf, requests, json } = setupVerbs('08:20');
+    await post(PUNCH);
+    const view = viewOf(await json(await post({ ...LATE, reason: 'kẹt xe' })));
+    expect(view).toMatchObject({ view: { state: { kind: 'done', late: { kind: 'graceRequested' }, note: null } } });
+    expect((await recordOf('TNM001'))?.punchNotes).toEqual({});
+    expect(await requests()).toMatchObject([{ type: 'LATE_GRACE', reason: 'kẹt xe' }]);
+  });
+
+  test('khung Check-in đã đóng: trả view hết hạn, không lưu gì', async () => {
+    const { h, post, recordOf, json } = setupVerbs('08:40');
+    await post(PUNCH);
+    const before = await recordOf('TNM001');
+    h.clock.set(vn(DAY, '12:01'));
+    const view = viewOf(await json(await post({ ...LATE, reason: 'kẹt xe' })));
+    expect(view).toMatchObject({ kind: 'checkIn', view: { state: { kind: 'expired' } } });
+    expect(await recordOf('TNM001')).toEqual(before);
+  });
+
+  test('ghi chú chỉ ghi một lần: gửi lý do lần hai không ghi đè', async () => {
+    const { post, recordOf, json } = setupVerbs('08:40');
+    await post(PUNCH);
+    await post({ ...LATE, reason: 'kẹt xe' });
+    const view = viewOf(await json(await post({ ...LATE, reason: 'thủng lốp' })));
+    expect(view).toMatchObject({ view: { state: { kind: 'done', note: 'kẹt xe' } } });
+    expect((await recordOf('TNM001'))?.punchNotes).toEqual({ inMorning: 'kẹt xe' });
+  });
+});
