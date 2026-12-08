@@ -257,7 +257,7 @@ export function AgentPanel() {
   );
 
   return (
-    <section aria-labelledby={headingId} className="mb-6 rounded-md border bg-card">
+    <section aria-labelledby={headingId} className="mt-6 rounded-md border bg-card">
       <div className="flex items-start justify-between gap-4 px-3.5 py-3">
         <div className="min-w-0">
           <h2 id={headingId} className="label-caps text-label">

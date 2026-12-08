@@ -19,7 +19,7 @@ import {
   PlusIcon,
   Trash2Icon,
 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 
@@ -36,6 +36,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -132,7 +133,7 @@ function MonthIndex({ data }: { data: LogworkMonthDto }) {
   const today = todayVn();
 
   return (
-    <nav aria-label={`Days of ${monthName(data.month)}`} className="rounded-md border bg-card lg:sticky lg:top-20">
+    <nav aria-label={`Days of ${monthName(data.month)}`} className="rounded-md border bg-card">
       <div className="flex items-center justify-between gap-3 px-3.5 py-2">
         <p className="label-caps text-label">Working days</p>
         <p className={cn('label-caps', missing > 0 ? 'text-warning' : 'text-info')}>
@@ -347,7 +348,7 @@ function ConfirmAllDrafts({ base, act }: { base: DraftTarget; act: Act }) {
     <Button
       variant="outline"
       size="sm"
-      className="h-11 md:h-8"
+      className="h-11 w-full md:h-8 @xl:w-auto"
       {...busyProps(act, key)}
       onClick={() => act.run(key, { verb: 'confirmDrafts', ...base })}
     >
@@ -433,7 +434,8 @@ function DraftRow({
 
 /**
  * Khu "chờ xác nhận" trên trang Logwork của chủ (ADR 0011): mọi bản nháp agent ghi ngoài ca, không thuộc ngày nào, theo
- * giờ tạo. Xác nhận thì thành dòng của hôm nay; tháng đã chốt không chặn.
+ * giờ tạo. Xác nhận thì thành dòng của hôm nay; tháng đã chốt không chặn. Không thuộc tháng nào nên đứng trên thanh chuyển
+ * tháng, kèm số bản nháp cạnh nhãn.
  */
 function DraftsPanel({
   drafts,
@@ -450,12 +452,16 @@ function DraftsPanel({
 }) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="rounded-md border border-dashed bg-muted/30">
-      <div className="flex items-center justify-between gap-3 px-3.5 py-2">
+    <section aria-labelledby={headingId} className="@container mb-6 rounded-md border border-dashed bg-muted/30">
+      {/* Panel hẹp dưới 36rem: nút xuống dưới chữ, tràn ngang (như `ListSection`), để mô tả không bị ép thành cột hẹp. */}
+      <div className="flex flex-col gap-2.5 px-3.5 py-2 @xl:flex-row @xl:items-center @xl:justify-between @xl:gap-3">
         <div className="min-w-0">
-          <h2 id={headingId} className="label-caps text-label">
-            Awaiting confirmation
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 id={headingId} className="label-caps text-label">
+              Awaiting confirmation
+            </h2>
+            <Badge variant="warning">{drafts.length}</Badge>
+          </div>
           <p className="mt-1 text-xs text-muted-foreground">
             Drafts from your AI agent, written outside your shift. Not logwork yet: confirming adds them to today.
           </p>
@@ -527,30 +533,21 @@ function DayPanel({
   );
 }
 
-function LogworkMonth({ data, own, onChanged }: { data: LogworkMonthDto; own: boolean; onChanged: () => void }) {
-  const writes = useLogworkWrites(onChanged);
-  const drafts =
-    own && data.drafts.length > 0 ? (
-      <DraftsPanel
-        drafts={data.drafts}
-        categories={data.categories}
-        base={{ personnelId: data.person.personnelId }}
-        act={writes.actFor(DRAFTS_NOTICE)}
-        notice={writes.notice?.date === DRAFTS_NOTICE ? writes.notice : null}
-      />
-    ) : null;
-  const days = <MonthDays data={data} own={own} writes={writes} />;
-  if (drafts === null) return days;
-  return (
-    <div className="flex flex-col gap-6">
-      {drafts}
-      {days}
-    </div>
-  );
-}
-
-/** Các ngày của tháng: bảng tháng và panel từng ngày, hoặc lời báo khi không có ngày nào. */
-function MonthDays({ data, own, writes }: { data: LogworkMonthDto; own: boolean; writes: ReturnType<typeof useLogworkWrites> }) {
+/**
+ * Các ngày của tháng: bảng tháng và panel từng ngày, hoặc lời báo khi không có ngày nào. `aside` (panel ClickUp) nằm ngay
+ * dưới bảng tháng. Từ `lg` cả cột trái dính khi cuộn; màn thấp không chứa hết thì cột tự cuộn, không bị cắt đáy.
+ */
+function MonthDays({
+  data,
+  own,
+  writes,
+  aside,
+}: {
+  data: LogworkMonthDto;
+  own: boolean;
+  writes: ReturnType<typeof useLogworkWrites>;
+  aside: ReactNode;
+}) {
   const icon = <ClipboardListIcon className="size-5" aria-hidden="true" />;
 
   if (!data.required) {
@@ -566,15 +563,21 @@ function MonthDays({ data, own, writes }: { data: LogworkMonthDto; own: boolean;
   }
   if (data.days.length === 0) {
     return (
-      <EmptyState title="No working days to log" icon={icon}>
-        This month has no working days to log yet.
-      </EmptyState>
+      <div className="flex flex-col gap-6">
+        <EmptyState title="No working days to log" icon={icon}>
+          This month has no working days to log yet.
+        </EmptyState>
+        {aside}
+      </div>
     );
   }
 
   return (
     <div className="grid gap-3 sm:gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-      <MonthIndex data={data} />
+      <div className="flex flex-col gap-3 sm:gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto">
+        <MonthIndex data={data} />
+        {aside}
+      </div>
       <div className="flex flex-col gap-3 sm:gap-4">
         {data.days.map((day) => (
           <DayPanel
@@ -685,23 +688,25 @@ function ClickUpSyncPanel({ month }: { month: string }) {
   const weeksId = useId();
   // Đổi tuần mà bản mới chưa về: công tắc vẫn theo bản cũ (cờ bật là của người, không theo tuần).
   const data = saved ?? (state.status === 'ready' ? state.data : null);
-  const header = (
-    <div className="min-w-0">
-      <h2 id={headingId} className="label-caps text-label">
-        Sync to ClickUp
-      </h2>
+  // Panel nằm trong cột 20rem dưới bảng tháng: dòng đầu chỉ có nhãn và công tắc, mô tả xuống dưới tràn ngang.
+  const header = (control: ReactNode, reason?: ReactNode) => (
+    <div className="px-3.5 py-2">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id={headingId} className="label-caps text-label">
+          Sync to ClickUp
+        </h2>
+        {control}
+      </div>
       <p className="mt-1 text-sm text-muted-foreground">
         Copies your logwork to your Unit&apos;s ClickUp Folder, one task per category each week.
       </p>
+      {reason}
     </div>
   );
   if (data === null) {
     return (
-      <section aria-labelledby={headingId} className="mb-6 rounded-md border bg-card">
-        <div className="flex items-start justify-between gap-4 px-3.5 py-3">
-          {header}
-          {state.status !== 'error' && <Skeleton aria-hidden="true" className="my-3 h-5 w-16 shrink-0 md:my-2" />}
-        </div>
+      <section aria-labelledby={headingId} className="rounded-md border bg-card">
+        {header(state.status !== 'error' && <Skeleton aria-hidden="true" className="my-1.5 h-5 w-16 shrink-0 md:my-0" />)}
         {state.status === 'error' ? (
           <div className="border-t p-3.5">
             <ErrorState title="Unable to load ClickUp sync" onRetry={retry}>
@@ -746,19 +751,11 @@ function ClickUpSyncPanel({ month }: { month: string }) {
   const locked = blocked && !data.enabled;
 
   return (
-    <section aria-labelledby={headingId} className="mb-6 rounded-md border bg-card">
-      <div className="flex items-start justify-between gap-4 px-3.5 py-3">
-        <div className="min-w-0">
-          {header}
-          {blocked && (
-            <p id={reasonId} className="mt-1 text-xs text-muted-foreground">
-              {data.blockedReason}
-            </p>
-          )}
-        </div>
-        {/* Công tắc disabled không nhận hover; title đặt ở label bọc ngoài để chuột vẫn thấy lý do (như `UnitStatus`). */}
+    <section aria-labelledby={headingId} className="rounded-md border bg-card">
+      {header(
+        // Công tắc disabled không nhận hover; title đặt ở label bọc ngoài để chuột vẫn thấy lý do (như `UnitStatus`).
         <label
-          className={cn('inline-flex min-h-11 shrink-0 items-center gap-2.5 md:min-h-9', !locked && 'cursor-pointer')}
+          className={cn('-my-1.5 inline-flex min-h-11 shrink-0 items-center gap-2.5 md:min-h-8', !locked && 'cursor-pointer')}
           title={locked ? (data.blockedReason ?? undefined) : undefined}
         >
           <Switch
@@ -772,8 +769,13 @@ function ClickUpSyncPanel({ month }: { month: string }) {
             {data.enabled ? 'On' : 'Off'}
           </span>
           {locked && <LockIcon aria-hidden="true" className="size-3.5 text-muted-foreground" />}
-        </label>
-      </div>
+        </label>,
+        blocked && (
+          <p id={reasonId} className="mt-1 text-xs text-muted-foreground">
+            {data.blockedReason}
+          </p>
+        ),
+      )}
       <div className="flex flex-wrap items-center gap-2 border-t px-3.5 py-2.5">
         <span id={weeksId} className="text-sm font-medium">
           Week
@@ -864,7 +866,11 @@ function PersonSwitcher({ month, people, value }: { month: string; people: Logwo
         value={value}
         onValueChange={(p) => void navigate(`/logwork/${month}${personQuery(p === me.employee?.personnelId ? null : p)}`)}
       >
-        <SelectTrigger id={id} className="w-full sm:w-80">
+        {/* Nhãn dài (mã, tên, Unit) không đẩy ô tràn màn hình: ô co được, chữ cắt bằng dấu … thay vì cụt. */}
+        <SelectTrigger
+          id={id}
+          className="w-full min-w-0 sm:w-80 *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"
+        >
           <SelectValue placeholder="Select a person" />
         </SelectTrigger>
         <SelectContent>
@@ -884,6 +890,7 @@ function LogworkLoader({ month, person, people }: { month: string; person: strin
   const { state, retry, refresh } = useApi<LogworkMonthDto>(`/api/logwork/${month}${personQuery(person)}`);
   // Agent của chủ vừa ghi dòng hay bản nháp (ADR 0011): server báo `today` cho chủ, trang tải lại ngầm.
   useLiveReload(['today'], refresh);
+  const writes = useLogworkWrites(refresh);
 
   if (state.status === 'error' && state.error instanceof ApiHttpError) {
     if (state.error.status === 404) return <NotFoundPage />;
@@ -898,16 +905,33 @@ function LogworkLoader({ month, person, people }: { month: string; person: strin
     people !== null && shown !== null && !people.some((p) => p.personnelId === shown.personnelId)
       ? [...people, { personnelId: shown.personnelId, label: `${shown.personnelId} - ${shown.fullName}` }]
       : people;
+  // Thứ tự theo việc chính: bản nháp chờ xác nhận (không thuộc tháng nào) đứng trên thanh chuyển tháng; panel ClickUp
+  // đi theo tuần của tháng đang xem nên nằm dưới bảng tháng; kết nối agent là cài đặt làm một lần nên xuống cuối trang.
   return (
     <section>
       <PageHeader title="Logwork" description={state.status === 'ready' ? description(state.data, own) : ABOUT} />
       {options !== null && <PersonSwitcher month={month} people={options} value={person ?? myId} />}
-      {me.clickUpArchiveEnabled === true && own && state.data.required && <ClickUpSyncPanel month={month} />}
-      {me.logworkMcpEnabled === true && own && state.data.required && <AgentPanel />}
+      {own && state.data.drafts.length > 0 && (
+        <DraftsPanel
+          drafts={state.data.drafts}
+          categories={state.data.categories}
+          base={{ personnelId: state.data.person.personnelId }}
+          act={writes.actFor(DRAFTS_NOTICE)}
+          notice={writes.notice?.date === DRAFTS_NOTICE ? writes.notice : null}
+        />
+      )}
       <MonthToolbar month={month} person={person} />
       {state.status === 'loading' && <LoadingState variant="logwork" />}
       {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
-      {state.status === 'ready' && <LogworkMonth data={state.data} own={own} onChanged={refresh} />}
+      {state.status === 'ready' && (
+        <MonthDays
+          data={state.data}
+          own={own}
+          writes={writes}
+          aside={me.clickUpArchiveEnabled === true && own && state.data.required ? <ClickUpSyncPanel month={month} /> : null}
+        />
+      )}
+      {me.logworkMcpEnabled === true && own && state.data.required && <AgentPanel />}
     </section>
   );
 }
