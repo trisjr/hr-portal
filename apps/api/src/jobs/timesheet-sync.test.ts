@@ -1,10 +1,11 @@
 // Bảng giờ (issue #149, ADR 0008): job 23:00 mỗi ngày gửi mọi dòng của cửa sổ sang List qua cổng Bảng giờ.
 import { describe, expect, test } from 'vitest';
 import { FIXTURE_EMPLOYEES, vn } from '../bot/testing/fixtures.js';
+import { submitProxy } from '../bot/commands/proxy.js';
 import { emptyRecord } from '../bot/punches.js';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
-import { parseLocalDate } from '../shared/time.js';
+import { parseLocalDate, parseLocalTime } from '../shared/time.js';
 import { runClock } from './testing/day.js';
 import { createHarness, HARNESS_OWNER_EMAIL, type Harness, type HarnessOptions } from './testing/harness.js';
 
@@ -12,12 +13,13 @@ const d = parseLocalDate;
 
 /**
  * Harness lúc 22:58 ngày `date`, đã chạy bù các slot còn mở của hôm trước (kể cả Bảng giờ hôm trước), rồi xóa List giả
- * để chỉ thấy lượt 23:00 của `date`.
+ * và các dòng đã ghi nhận là đã gửi, để lượt 23:00 của `date` là lần sync đầu tiên.
  */
 async function setup(date: string, o: Omit<HarnessOptions, 'now'> = {}) {
   const h = createHarness({ ...o, now: vn(date, '22:58') });
   await h.jobs.tick();
   h.timesheet.clear();
+  h.repos.timesheetHashes.clear();
   return h;
 }
 
@@ -26,6 +28,9 @@ const syncAt = (h: Harness, date: string) => runClock(h, vn(date, '23:01'));
 
 const rowsOf = (h: Harness, personnelId: string) =>
   [...h.timesheet.rows.values()].filter((r) => r.employeeId === personnelId).sort((a, b) => a.date.localeCompare(b.date));
+
+/** Khóa các dòng đã gửi tới flow từ lần gọi thứ `from` (đếm từ 0), theo thứ tự gửi. */
+const sentKeys = (h: Harness, from = 0) => h.timesheet.calls.slice(from).flat().map((r) => r.key);
 
 const rowOf = (h: Harness, personnelId: string, date: string) => h.timesheet.rows.get(recordIdOf(d(date), personnelId));
 
@@ -212,5 +217,81 @@ describe('Bảng giờ: sync 23:00', () => {
     expect(h.timesheet.calls).toEqual([]);
     expect(alerts(h)).toEqual([]);
     expect(h.logger.lines.some((l) => l.includes('Sync Bảng giờ đang tắt'))).toBe(true);
+  });
+});
+
+describe('Bảng giờ: chỉ gửi dòng đổi', () => {
+  // 11/12/2026 là Thứ 6: lượt Thứ 7 sau đó không có ngày làm việc mới, chỉ gửi dòng đổi.
+  test('lần đầu gửi mọi dòng của cửa sổ; lần sau không đổi gì thì không gọi flow', async () => {
+    const h = await setup('2026-12-11');
+
+    await syncAt(h, '2026-12-11');
+    // 9 ngày Thứ 2–6 từ 01/12 (GoLiveDate) × 8 người phải chấm công.
+    expect(sentKeys(h)).toHaveLength(72);
+    const sent = h.timesheet.calls.length;
+
+    await syncAt(h, '2026-12-12');
+
+    expect(h.timesheet.calls.length).toBe(sent);
+    expect(h.timesheet.rows.size).toBe(72);
+  });
+
+  test('Chấm hộ một ngày đã qua trong cửa sổ: lượt sau gửi lại đúng dòng đó', async () => {
+    const h = await setup('2026-12-11');
+    await syncAt(h, '2026-12-11');
+    const sent = h.timesheet.calls.length;
+
+    await runClock(h, vn('2026-12-12', '10:00'));
+    const admin = h.people.find((p) => p.personnelId === 'TNM020')!;
+    await submitProxy(h.botDeps, admin, {
+      verb: 'proxy',
+      mode: 'one',
+      personnelId: 'TNM001',
+      slot: 'inMorning',
+      workDate: d('2026-12-03'),
+      time: parseLocalTime('08:05'),
+      reason: 'quên bấm',
+    });
+    await syncAt(h, '2026-12-12');
+
+    expect(sentKeys(h, sent)).toEqual(['ATT-20261203-TNM001']);
+    expect(rowOf(h, 'TNM001', '2026-12-03')).toMatchObject({ morningIn: '08:05', morningOut: null });
+  });
+
+  test('đổi tên: lượt sau gửi lại mọi dòng của người đó trong cửa sổ với tên mới, không gửi dòng người khác', async () => {
+    const h = await setup('2026-12-11');
+    await syncAt(h, '2026-12-11');
+    const sent = h.timesheet.calls.length;
+
+    const a = h.people.find((p) => p.personnelId === 'TNM001')!;
+    h.repos.employees.update(a.id, { fullName: 'Nguyễn Văn Anh' });
+    await syncAt(h, '2026-12-12');
+
+    const resent = h.timesheet.calls.slice(sent).flat();
+    expect(resent.map((r) => r.date)).toEqual([
+      '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04',
+      '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11',
+    ]);
+    expect(new Set(resent.map((r) => r.employeeId))).toEqual(new Set(['TNM001']));
+    expect(new Set(rowsOf(h, 'TNM001').map((r) => r.employeeName))).toEqual(new Set(['Nguyễn Văn Anh']));
+    expect(rowOf(h, 'TNM002', '2026-12-01')?.employeeName).not.toBe('Nguyễn Văn Anh');
+  });
+
+  test('lô lỗi được gửi lại ở lượt sau, lô đã thành công thì không; lượt mọi lô thành công không để lại gì', async () => {
+    // 25/12/2026 là Thứ 6: 19 ngày Thứ 2–6 × 8 người = 152 dòng, hai lô 100 + 52.
+    const h = await setup('2026-12-25');
+    h.timesheet.failCall(1, 'Flow 502');
+    await syncAt(h, '2026-12-25');
+    expect(h.timesheet.calls.map((c) => c.length)).toEqual([100, 52]);
+    const failedKeys = h.timesheet.calls[0]!.map((r) => r.key);
+
+    await syncAt(h, '2026-12-26');
+
+    expect(sentKeys(h, 2)).toEqual(failedKeys);
+    expect(h.timesheet.rows.size).toBe(152);
+
+    await syncAt(h, '2026-12-27');
+
+    expect(h.timesheet.calls).toHaveLength(3);
   });
 });
