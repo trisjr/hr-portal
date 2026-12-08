@@ -1,0 +1,21 @@
+name: PR title
+
+# PR được squash-merge nên title thành commit trên main: giữ đúng format `<type>(<scope>): <summary>`.
+# Workflow riêng để sửa title (`edited`) chỉ chạy lại bước này, không chạy lại cả CI.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+jobs:
+  pr-title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 'Title theo format <type>(<scope>): <summary>'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if ! printf '%s\n' "$TITLE" | grep -Eq '^(feat|fix|docs|chore|ci|refactor|test|perf|build|revert|style)\([a-z0-9-]+\): [^ ].*$'; then
+            echo "PR title phải theo format <type>(<scope>): <summary>, ví dụ: feat(logwork): add MCP endpoint"
+            echo "Title hiện tại: $TITLE"
+            exit 1
+          fi
