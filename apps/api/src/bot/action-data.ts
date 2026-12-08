@@ -101,9 +101,7 @@ const id = z.string().min(1);
 const input = z.string().default('');
 const version = z.string().regex(/^\d+$/).transform(Number);
 const flag = z.enum(['true', 'false']).default('false').transform((s) => s === 'true');
-/** Nội dung một dòng logwork, đã bỏ khoảng trắng hai đầu. */
-const logworkContent = z.string().trim().min(1).max(500);
-/** Link của dòng logwork: mỗi link một dòng, bỏ dòng trống. Handler kiểm tra `http(s)` để báo lỗi riêng. */
+/** Link của dòng logwork: mỗi link một dòng, bỏ dòng trống. Lõi ghi logwork (`writeLogwork`) kiểm tra `http(s)` và nội dung. */
 const logworkLinks = input.transform((s) =>
   s
     .split('\n')
@@ -128,7 +126,7 @@ const schema = z.discriminatedUnion('verb', [
     personnelId: id,
     workDate: localDate,
     category: id,
-    content: logworkContent,
+    content: input,
     links: logworkLinks,
   }),
   z.object({
@@ -137,7 +135,7 @@ const schema = z.discriminatedUnion('verb', [
     workDate: localDate,
     lineId: id,
     category: id,
-    content: logworkContent,
+    content: input,
     links: logworkLinks,
   }),
   z.object({ verb: z.literal('deleteLogwork'), personnelId: id, workDate: localDate, lineId: id }),

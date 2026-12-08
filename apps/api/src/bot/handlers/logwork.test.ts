@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import { FIXTURE_EMPLOYEES, vn } from '../testing/fixtures.js';
 import { createHarness } from '../../jobs/testing/harness.js';
+import { recordIdOf } from '../../shared/model/attendance.js';
 import { parseLocalDate } from '../../shared/time.js';
 import { writeLogwork } from './logwork.js';
 
@@ -42,5 +43,60 @@ describe('writeLogwork', () => {
     const after = await h.repos.logworkEntries.listDay('TNM001', D);
     expect(after.map((e) => e.content)).toEqual(['Xong API', 'Họp']);
     expect(edited).toEqual({ ok: true, line: after[0], lines: after });
+  });
+
+  test('gọi thẳng với nội dung 0 hay 501 ký tự sau khi cắt khoảng trắng: từ chối với lời báo như site, không ghi; 500 ký tự thì nhận', async () => {
+    const { h, write } = await setup();
+    const id = (await write('TNM001', { verb: 'addLogwork', workDate: D, ...LINE })) as { line: { lineId: string } };
+    const lineId = id.line.lineId;
+    const before = await h.repos.logworkEntries.listDay('TNM001', D);
+    for (const content of ['', '  \n\t ', 'x'.repeat(501), ` ${'x'.repeat(501)} `]) {
+      const rejected = { ok: false, message: 'This card is invalid or no longer usable.' };
+      expect(await write('TNM001', { verb: 'addLogwork', workDate: D, ...LINE, content })).toEqual(rejected);
+      expect(await write('TNM001', { verb: 'editLogwork', workDate: D, lineId, ...LINE, content })).toEqual(rejected);
+    }
+    expect(await h.repos.logworkEntries.listDay('TNM001', D)).toEqual(before);
+    const edited = await write('TNM001', { verb: 'editLogwork', workDate: D, lineId, ...LINE, content: `  ${'x'.repeat(500)}  ` });
+    expect(edited).toMatchObject({ ok: true, line: { lineId, content: 'x'.repeat(500) } });
+  });
+
+  test('gọi thẳng với link không phải http(s): từ chối với lời báo về link, không ghi', async () => {
+    const { h, write } = await setup();
+    for (const bad of ['javascript:alert(1)', 'ftp://example.com/a', 'example.com/a']) {
+      expect(await write('TNM001', { verb: 'addLogwork', workDate: D, ...LINE, links: ['https://ok.example.com', bad] })).toEqual({
+        ok: false,
+        message: 'Links must start with http:// or https://.',
+      });
+    }
+    expect(await h.repos.logworkEntries.listDay('TNM001', D)).toEqual([]);
+  });
+
+  test('sửa, xóa dòng của người khác bằng đúng lineId: từ chối, dòng của người đó không đổi', async () => {
+    const { h, write } = await setup();
+    await write('TNM001', { verb: 'addLogwork', workDate: D, ...LINE });
+    const before = await h.repos.logworkEntries.listDay('TNM001', D);
+    const lineId = before[0]!.lineId;
+    const gone = { ok: false, message: 'This logwork line no longer exists.' };
+    expect(await write('TNM003', { verb: 'editLogwork', workDate: D, lineId, ...LINE, content: 'Ghi đè' })).toEqual(gone);
+    expect(await write('TNM003', { verb: 'deleteLogwork', workDate: D, lineId })).toEqual(gone);
+    expect(await h.repos.logworkEntries.listDay('TNM001', D)).toEqual(before);
+    expect(await h.repos.logworkEntries.listDay('TNM003', D)).toEqual([]);
+  });
+
+  test('xóa dòng: trả các dòng còn lại; xóa dòng cuối trả rỗng và mở lại ngày thiếu logwork như hôm nay', async () => {
+    const { h, write } = await setup();
+    const missing = await h.repos.requests.create({
+      type: 'NO_LOGWORK', personnelId: 'TNM001', workDate: D, shift: null, reason: '', note: null,
+      status: 'Chờ duyệt', approver: 'TNM020', decidedBy: null, decidedAt: null, submitDeadline: null,
+    });
+    await write('TNM001', { verb: 'addLogwork', workDate: D, ...LINE });
+    await write('TNM001', { verb: 'addLogwork', workDate: D, ...LINE, content: 'Họp' });
+    expect((await h.repos.requests.get(missing.requestId))?.status).toBe('Đã có logwork');
+    const [first, second] = await h.repos.logworkEntries.listDay('TNM001', D);
+
+    expect(await write('TNM001', { verb: 'deleteLogwork', workDate: D, lineId: first!.lineId })).toEqual({ ok: true, lines: [second] });
+    expect(await write('TNM001', { verb: 'deleteLogwork', workDate: D, lineId: second!.lineId })).toEqual({ ok: true, lines: [] });
+    expect((await h.repos.requests.get(missing.requestId))?.status).toBe('Chờ duyệt');
+    expect(await h.repos.attendance.get(recordIdOf(D, 'TNM001'))).toMatchObject({ logworkStatus: 'Không', clickUpTasks: null });
   });
 });
