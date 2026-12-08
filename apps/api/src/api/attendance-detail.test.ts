@@ -92,10 +92,10 @@ describe('Thiết bị bấm: ghi IP và User-Agent khi tự bấm', () => {
       person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn A' },
       date: DAY,
       slots: [
-        { slot: 'inMorning', time: vn(DAY, '08:05').toISOString(), source: 'self', device: { ip: '198.51.100.4', userAgent: IPHONE, label: 'iPhone · Safari' } },
-        { slot: 'outMorning', time: vn(DAY, '12:02').toISOString(), source: 'self', device: { ip: '203.0.113.7', userAgent: WINDOWS, label: 'Windows · Chrome' } },
-        { slot: 'inAfternoon', time: null, source: null, device: null },
-        { slot: 'outAfternoon', time: null, source: null, device: null },
+        { slot: 'inMorning', time: vn(DAY, '08:05').toISOString(), source: 'self', device: { ip: '198.51.100.4', userAgent: IPHONE, label: 'iPhone · Safari' }, note: null },
+        { slot: 'outMorning', time: vn(DAY, '12:02').toISOString(), source: 'self', device: { ip: '203.0.113.7', userAgent: WINDOWS, label: 'Windows · Chrome' }, note: null },
+        { slot: 'inAfternoon', time: null, source: null, device: null, note: null },
+        { slot: 'outAfternoon', time: null, source: null, device: null, note: null },
       ],
     } satisfies AttendanceDetailDto);
   });
@@ -112,6 +112,7 @@ describe('Thiết bị bấm: ghi IP và User-Agent khi tự bấm', () => {
       time: vn(DAY, '12:02').toISOString(),
       source: 'self',
       device: { ip: '203.0.113.7', userAgent: WINDOWS, label: 'Windows · Chrome' },
+      note: null,
     });
   });
 
@@ -138,6 +139,7 @@ describe('Thiết bị bấm: ghi IP và User-Agent khi tự bấm', () => {
       time: vn(DAY, '08:05').toISOString(),
       source: 'self',
       device: { ip: 'unknown', userAgent: null, label: 'Unknown device' },
+      note: null,
     });
   });
 });
@@ -184,7 +186,7 @@ describe('Thiết bị bấm: chấm hộ và mốc cũ', () => {
   test('chấm hộ mốc trống: nguồn proxy, không có thiết bị bấm (kể cả của Admin)', async () => {
     const { h, proxy, slot } = setup('15:00');
     await proxy('inMorning', '08:00');
-    expect(await slot('inMorning')).toEqual({ slot: 'inMorning', time: vn(DAY, '08:00').toISOString(), source: 'proxy', device: null });
+    expect(await slot('inMorning')).toEqual({ slot: 'inMorning', time: vn(DAY, '08:00').toISOString(), source: 'proxy', device: null, note: null });
     expect(JSON.stringify(await h.repos.logs.listInRange(D, D))).not.toContain('192.0.2.50');
   });
 
@@ -193,7 +195,7 @@ describe('Thiết bị bấm: chấm hộ và mốc cũ', () => {
     await punch('CHECK_IN', 'Sáng', { remote: '198.51.100.4', userAgent: IPHONE });
     h.clock.set(vn(DAY, '15:00'));
     await proxy('inMorning', '08:00');
-    expect(await slot('inMorning')).toEqual({ slot: 'inMorning', time: vn(DAY, '08:00').toISOString(), source: 'proxy', device: null });
+    expect(await slot('inMorning')).toEqual({ slot: 'inMorning', time: vn(DAY, '08:00').toISOString(), source: 'proxy', device: null, note: null });
     const logs = JSON.stringify(await h.repos.logs.listInRange(D, D));
     expect(logs).toContain('InMorning');
     expect(logs).not.toContain('198.51.100.4');
@@ -204,11 +206,67 @@ describe('Thiết bị bấm: chấm hộ và mốc cũ', () => {
     const { seedLegacy, detail } = setup('15:00');
     await seedLegacy('TNM001', { inMorning: vn(DAY, '08:01'), outMorning: vn(DAY, '12:00') });
     expect((await detail()).slots).toEqual([
-      { slot: 'inMorning', time: vn(DAY, '08:01').toISOString(), source: 'unknown', device: null },
-      { slot: 'outMorning', time: vn(DAY, '12:00').toISOString(), source: 'unknown', device: null },
-      { slot: 'inAfternoon', time: null, source: null, device: null },
-      { slot: 'outAfternoon', time: null, source: null, device: null },
+      { slot: 'inMorning', time: vn(DAY, '08:01').toISOString(), source: 'unknown', device: null, note: null },
+      { slot: 'outMorning', time: vn(DAY, '12:00').toISOString(), source: 'unknown', device: null, note: null },
+      { slot: 'inAfternoon', time: null, source: null, device: null, note: null },
+      { slot: 'outAfternoon', time: null, source: null, device: null, note: null },
     ]);
+  });
+});
+
+describe('Ghi chú mốc trên Attendance detail (ADR 0009)', () => {
+  /** Out sáng 10:00 tự bấm sớm kèm ghi chú, In chiều 13:45 kèm ghi chú (ghi thẳng vào bản ghi). */
+  async function dayWithNotes(s: ReturnType<typeof setup>) {
+    const { h, app, deps } = s;
+    await s.punch('CHECK_IN', 'Sáng');
+    h.clock.set(vn(DAY, '10:00'));
+    const res = await app.request('/api/actions', {
+      method: 'POST',
+      headers: { Origin: TEST_ORIGIN, 'Content-Type': 'application/json', Cookie: await sessionCookie(deps, MEMBER) },
+      body: JSON.stringify({ verb: 'punch', personnelId: 'TNM001', workDate: DAY, card: 'CHECK_OUT', shift: 'Sáng', choice: 'confirm', note: 'Đi khám bệnh' }),
+    });
+    expect(res.status).toBe(200);
+    const id = recordIdOf(D, 'TNM001');
+    await h.repos.attendance.mutate(id, (r) => ({
+      ...r!,
+      inAfternoon: vn(DAY, '13:45'),
+      punchNotes: { ...r!.punchNotes, inAfternoon: 'Kẹt xe' },
+    }));
+  }
+
+  test('mỗi ghi chú nằm trên mốc của nó, mốc không có ghi chú là null', async () => {
+    const s = setup('08:05');
+    await dayWithNotes(s);
+    expect((await s.detail()).slots.map((x) => [x.slot, x.note])).toEqual([
+      ['inMorning', null],
+      ['outMorning', 'Đi khám bệnh'],
+      ['inAfternoon', 'Kẹt xe'],
+      ['outAfternoon', null],
+    ]);
+  });
+
+  test('chấm hộ đè giờ Out sáng 10:00 thành 11:00: giữ ghi chú, mất thiết bị bấm', async () => {
+    const s = setup('08:05');
+    await dayWithNotes(s);
+    s.h.clock.set(vn(DAY, '15:00'));
+    await s.proxy('outMorning', '11:00');
+    expect(await s.slot('outMorning')).toEqual({
+      slot: 'outMorning',
+      time: vn(DAY, '11:00').toISOString(),
+      source: 'proxy',
+      device: null,
+      note: 'Đi khám bệnh',
+    });
+  });
+
+  test('ghi chú theo quyền xem giờ mốc: Admin, CEO và Head cùng Unit thấy; Head Unit khác và Member nhận 403', async () => {
+    const s = setup('08:05');
+    await dayWithNotes(s);
+    for (const upn of [ADMIN, CEO, HEAD]) {
+      expect((await s.detail('TNM001', DAY, upn)).slots[1]!.note).toBe('Đi khám bệnh');
+    }
+    expect((await s.get(`/api/attendance-detail/${DAY}/TNM001`, 'tnm011@tenomad.test')).status).toBe(403);
+    expect((await s.get(`/api/attendance-detail/${DAY}/TNM001`, MEMBER)).status).toBe(403);
   });
 });
 
@@ -271,8 +329,8 @@ describe('Thiết bị bấm: xóa sau 3 tháng (ADR 0007)', () => {
 
     await runEndOfDay(h, '2027-03-08');
 
-    expect(await slot('inMorning')).toEqual({ slot: 'inMorning', time: vn(DAY, '08:05').toISOString(), source: 'self', device: 'expired' });
-    expect(await slot('outMorning')).toEqual({ slot: 'outMorning', time: vn(DAY, '12:00').toISOString(), source: 'proxy', device: null });
+    expect(await slot('inMorning')).toEqual({ slot: 'inMorning', time: vn(DAY, '08:05').toISOString(), source: 'self', device: 'expired', note: null });
+    expect(await slot('outMorning')).toEqual({ slot: 'outMorning', time: vn(DAY, '12:00').toISOString(), source: 'proxy', device: null, note: null });
     expect(withoutOrigins((await h.repos.attendance.get(id))!)).toEqual(withoutOrigins(before));
   });
 

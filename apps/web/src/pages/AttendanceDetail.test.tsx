@@ -30,10 +30,10 @@ const DETAIL: AttendanceDetailDto = {
   person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn A' },
   date: DAY,
   slots: [
-    { slot: 'inMorning', time: '2026-12-07T01:05:00.000Z', source: 'self', device: { ip: '198.51.100.4', userAgent: IPHONE, label: 'iPhone · Safari' } },
-    { slot: 'outMorning', time: '2026-12-07T05:00:00.000Z', source: 'proxy', device: null },
-    { slot: 'inAfternoon', time: '2026-12-07T06:31:00.000Z', source: 'unknown', device: null },
-    { slot: 'outAfternoon', time: null, source: null, device: null },
+    { slot: 'inMorning', time: '2026-12-07T01:05:00.000Z', source: 'self', device: { ip: '198.51.100.4', userAgent: IPHONE, label: 'iPhone · Safari' }, note: null },
+    { slot: 'outMorning', time: '2026-12-07T05:00:00.000Z', source: 'proxy', device: null, note: null },
+    { slot: 'inAfternoon', time: '2026-12-07T06:31:00.000Z', source: 'unknown', device: null, note: null },
+    { slot: 'outAfternoon', time: null, source: null, device: null, note: null },
   ],
 };
 
@@ -126,6 +126,25 @@ test('mốc tự bấm đã quá 3 tháng: ghi thiết bị bấm không còn l�
   expect(within(self).getByText('Self-punched')).toBeInTheDocument();
   expect(within(self).getByText('Device record no longer kept (over 3 months)')).toBeInTheDocument();
   expect(within(self).queryByText('IP')).not.toBeInTheDocument();
+});
+
+test('ghi chú mốc hiện cạnh mốc của nó; mốc không có ghi chú hiện như cũ', async () => {
+  const withNotes: AttendanceDetailDto = {
+    ...DETAIL,
+    slots: DETAIL.slots.map((s) => (s.slot === 'outMorning' ? { ...s, note: 'Đi khám bệnh' } : s)),
+  };
+  mockApi({
+    'GET /api/me': () => json(adminMe),
+    [`GET /api/attendance-detail/${DAY}`]: () => json(PEOPLE),
+    [`GET /api/attendance-detail/${DAY}/TNM001`]: () => json(withNotes),
+  });
+  renderAt(`${PATH}?date=${DAY}&person=TNM001`);
+
+  const out = await screen.findByRole('region', { name: 'Morning Out' });
+  expect(within(out).getByText('12:00')).toBeInTheDocument();
+  expect(within(out).getByText('Đi khám bệnh')).toBeInTheDocument();
+  expect(within(slot('Morning In')).queryByText('Note')).not.toBeInTheDocument();
+  expect(within(slot('Morning In')).queryByText('Đi khám bệnh')).not.toBeInTheDocument();
 });
 
 test('ngày không có ai có bản ghi: trạng thái trống, không có bộ chọn người', async () => {

@@ -507,6 +507,8 @@ export interface AttendanceSlotDto {
   source: PunchTriggerDto | null;
   /** Chỉ mốc tự bấm có thiết bị bấm; `'expired'` khi đã bị xóa theo hạn lưu. */
   device: PunchDeviceDto | ExpiredPunchDeviceDto | null;
+  /** Ghi chú mốc (ADR 0009), ai xem được giờ mốc thì xem được ghi chú; `null` khi mốc không có ghi chú. */
+  note: string | null;
 }
 
 /** Một người, một ngày trên trang Attendance detail (`GET /api/attendance-detail/:date/:personnelId`): 4 mốc theo thứ tự trong ngày. */

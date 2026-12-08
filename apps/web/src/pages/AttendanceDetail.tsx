@@ -42,7 +42,7 @@ function DeviceInfo({ slot }: { slot: AttendanceSlotDto }) {
   return null;
 }
 
-/** Một mốc: giờ, nguồn và thiết bị bấm. */
+/** Một mốc: giờ, nguồn, ghi chú mốc (nếu có) và thiết bị bấm. */
 function SlotPanel({ slot }: { slot: AttendanceSlotDto }) {
   const headingId = useId();
   return (
@@ -57,6 +57,12 @@ function SlotPanel({ slot }: { slot: AttendanceSlotDto }) {
         <p className="text-sm text-muted-foreground">Not punched</p>
       ) : (
         <p className="font-mono text-2xl font-semibold tabular-nums">{formatTime(slot.time)}</p>
+      )}
+      {slot.note !== null && (
+        <div className="flex flex-col gap-1 text-sm">
+          <p className="text-muted-foreground">Note</p>
+          <p className="break-words whitespace-pre-line">{slot.note}</p>
+        </div>
       )}
       <DeviceInfo slot={slot} />
     </section>
