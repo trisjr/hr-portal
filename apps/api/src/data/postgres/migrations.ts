@@ -278,6 +278,14 @@ export const MIGRATIONS: readonly string[] = [
   CREATE UNIQUE INDEX personal_access_tokens_hash ON personal_access_tokens (token_hash);
   CREATE INDEX personal_access_tokens_owner ON personal_access_tokens (personnel_id);
   `,
+  // Nơi thêm dòng logwork: site hay MCP, token cá nhân và requestId của agent (ADR 0010, issue #164). Dòng cũ là site.
+  // requestId không trùng trong dòng của một người; NULL không tính trùng nên dòng site không vướng.
+  `
+  ALTER TABLE logwork_entries ADD COLUMN source text NOT NULL DEFAULT 'site' CHECK (source IN ('site', 'mcp'));
+  ALTER TABLE logwork_entries ADD COLUMN token_id text;
+  ALTER TABLE logwork_entries ADD COLUMN request_id text;
+  CREATE UNIQUE INDEX logwork_entries_request ON logwork_entries (personnel_id, request_id);
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */
