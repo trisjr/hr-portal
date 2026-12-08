@@ -211,4 +211,33 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       return json({ line: { ...logworkEntryDto(line), workDate: line.workDate }, lines: result.lines.map(logworkEntryDto) });
     },
   );
+
+  server.registerTool(
+    'delete_logwork_entry',
+    {
+      title: 'Delete a Logwork line',
+      description: [
+        "Delete one of the token owner's Logwork lines, including lines typed on the site, on a working day up to today in a month that is not closed.",
+        'Use the lineId and workDate from list_logwork_days, and only after the person confirms.',
+        'Deleting the last line of a day leaves that day without Logwork again.',
+        'Returns deleted and the remaining lines of that day.',
+      ].join(' '),
+      inputSchema: z.object({
+        workDate: z.string().describe('Work day of the line as YYYY-MM-DD.'),
+        lineId: z.string().describe('The lineId from list_logwork_days.'),
+      }),
+      outputSchema: z.object({ deleted: z.boolean(), lines: dayLines }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      // Client như Claude hỏi người dùng xác nhận trước mỗi lượt xóa.
+      _meta: { 'anthropic/requiresUserInteraction': true },
+    },
+    async ({ workDate, lineId }) => {
+      if (!allowed('write')) return failure(rateLimited('write'));
+      const date = localDate(workDate);
+      if (date === null) return failure(BAD_DATE);
+      const result = await writeLogwork(deps, actor, { verb: 'deleteLogwork', workDate: date, lineId }, { tokenId: caller.tokenId });
+      if (!result.ok) return failure(result.message);
+      return json({ deleted: true, lines: result.lines.map(logworkEntryDto) });
+    },
+  );
 }

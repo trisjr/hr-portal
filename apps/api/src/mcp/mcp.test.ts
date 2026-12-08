@@ -466,6 +466,56 @@ describe('update_logwork_entry', () => {
   });
 });
 
+describe('delete_logwork_entry', () => {
+  test('xóa dòng cuối của ngày trả danh sách rỗng và mở lại ngày thiếu logwork như trên site; xóa lại dòng đã xóa thì isError', async () => {
+    const { t, api, remove, added } = await writer();
+    const missing = await t.repos.requests.create({
+      type: 'NO_LOGWORK', personnelId: 'TNM001', workDate: parseLocalDate('2026-12-07'), shift: null, reason: '', note: null,
+      status: 'Chờ duyệt', approver: 'TNM020', decidedBy: null, decidedAt: null, submitDeadline: null,
+    });
+    const lineId = await added();
+    expect((await t.repos.requests.get(missing.requestId))?.status).toBe('Đã có logwork');
+
+    const result = await remove({ lineId });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual({ deleted: true, lines: [] });
+    expect((await t.repos.requests.get(missing.requestId))?.status).toBe('Chờ duyệt');
+    const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as DayPage;
+    expect(page.days.flatMap((d) => d.entries)).toEqual([]);
+
+    const again = await remove({ lineId });
+    expect(again.isError).toBe(true);
+    expect(again.content).toEqual([{ type: 'text', text: 'This logwork line no longer exists.' }]);
+  });
+
+  test('xóa được dòng gõ tay trên site; trả các dòng còn lại của ngày', async () => {
+    const { t, api, remove, added } = await writer();
+    await api('POST', '/api/actions', MEMBER, {
+      verb: 'addLogwork', personnelId: 'TNM001', workDate: '2026-12-07', category: 'Dev', content: 'Gõ tay trên site',
+    });
+    const [typed] = await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'));
+    const viaMcp = await added();
+
+    const result = await remove({ lineId: typed!.lineId });
+    expect(result.isError).toBeFalsy();
+    const out = result.structuredContent as { deleted: boolean; lines: { lineId: string }[] };
+    expect(out.deleted).toBe(true);
+    expect(out.lines.map((l) => l.lineId)).toEqual([viaMcp]);
+  });
+
+  test('tháng đã chốt hoặc workDate sai định dạng: isError với lời báo của site, dòng còn nguyên', async () => {
+    const { t, remove, added } = await writer();
+    const lineId = await added();
+    const bad = await remove({ lineId, workDate: '07/12/2026' });
+    expect(bad.content).toEqual([{ type: 'text', text: 'workDate must be a date in YYYY-MM-DD format, e.g. 2026-12-07.' }]);
+    t.clock.set(new Date('2027-01-02T02:00:00Z'));
+    const closed = await remove({ lineId });
+    expect(closed.isError).toBe(true);
+    expect(closed.content).toEqual([{ type: 'text', text: 'This month is closed. Logwork can no longer be changed.' }]);
+    expect(await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'))).toHaveLength(1);
+  });
+});
+
 test('log không bao giờ chứa token hay hash của token', async () => {
   const { t, api, rawMcp, connect, createToken } = await setup();
   const { secret, token } = await createToken(MEMBER);
