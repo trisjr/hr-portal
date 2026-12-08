@@ -79,9 +79,9 @@ describe('UAT #21: Khung bấm In mở trước giờ bắt đầu ca 15 phút',
         isCompensated: r.isCompensated,
       };
     };
-    const early = await outcome('TNM001');
-    expect(early).toEqual(await outcome('TNM002'));
-    expect(early).toMatchObject({ shift1Status: 'Đúng giờ', shift2Status: 'Đúng giờ', lateMinutes: 0, earlyMinutes: 0, shortfallMinutes: 0 });
+    const inBeforeStart = await outcome('TNM001');
+    expect(inBeforeStart).toEqual(await outcome('TNM002'));
+    expect(inBeforeStart).toMatchObject({ shift1Status: 'Đúng giờ', shift2Status: 'Đúng giờ', lateMinutes: 0, earlyMinutes: 0, shortfallMinutes: 0 });
     expect(await sim.record('TNM001', DAY)).toMatchObject({ inMorning: vn(DAY, '07:50') });
   });
 

@@ -1,8 +1,8 @@
 // Danh sách thẻ của từng slot: Check-in, Check-out (design mục 8, 10, Q10, Q17, G4).
-import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
+import type { ShiftName } from '../shared/model/attendance.js';
 import type { CardIntent, CardTarget } from '../shared/ports/card-sender.js';
 import type { LocalDate } from '../shared/time.js';
-import { coveredByFullDay, IN_SLOT } from './absent.js';
+import { coveredByFullDay, hasIn } from './absent.js';
 import { punchCardRecipients } from './recipients.js';
 import type { SendItem } from './send.js';
 import type { JobContext } from './types.js';
@@ -25,11 +25,11 @@ export async function punchCardItems(
     ctx.requests.listInRange(date, date),
     card === 'CHECK_IN' ? ctx.attendance.listInRange(date, date) : [],
   ]);
-  const hasIn = (personnelId: string) =>
-    records.find((r) => r.recordId === recordIdOf(date, personnelId))?.[IN_SLOT[shift]] != null;
   // Ca vắng quyết "Full day" từ sáng là nghỉ cả ca chiều, như một dòng nghỉ phép (issue #36).
   const recipients = punchCardRecipients(employees, leaves, requests, date, shift, ctx.config.goLiveDate).filter(
-    (e) => (shift === 'Sáng' || !coveredByFullDay(requests, e.personnelId)) && !hasIn(e.personnelId),
+    (e) =>
+      (shift === 'Sáng' || !coveredByFullDay(requests, e.personnelId)) &&
+      !(card === 'CHECK_IN' && hasIn(records, date, e.personnelId, shift)),
   );
   return recipients.map((e): SendItem => {
     const target = person(e.personnelId);

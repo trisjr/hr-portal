@@ -1,8 +1,8 @@
 // Ca vắng lúc 08:30 và 14:00 (issue #36): tạo việc cho Admin, thẻ vào Nhóm Admin, tin gộp cho Head.
 import { resolveApprover } from '../bot/approver.js';
 import { absentCardIntent } from '../bot/handlers/approval.js';
-import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
-import type { Employee } from '../shared/model/employee.js';
+import { slotOf } from '../bot/punches.js';
+import { recordIdOf, type AttendanceRecord, type ShiftName } from '../shared/model/attendance.js';
 import { sameUnit } from '../shared/model/unit.js';
 import { isFullDayAbsence, type HrRequest } from '../shared/model/request.js';
 import type { LocalDate } from '../shared/time.js';
@@ -10,7 +10,9 @@ import { isScheduled, leaveFor } from './recipients.js';
 import type { SendItem } from './send.js';
 import type { JobContext } from './types.js';
 
-export const IN_SLOT = { Sáng: 'inMorning', Chiều: 'inAfternoon' } as const;
+/** Người `personnelId` đã có mốc In của ca `shift` ngày `date` trong `records`. */
+export const hasIn = (records: AttendanceRecord[], date: LocalDate, personnelId: string, shift: ShiftName) =>
+  records.find((r) => r.recordId === recordIdOf(date, personnelId))?.[slotOf('CHECK_IN', shift)] != null;
 
 /** Ca sáng đã được quyết "Full day": ca chiều không thành ca vắng nữa. */
 export const coveredByFullDay = (requests: HrRequest[], personnelId: string) =>
@@ -28,13 +30,12 @@ export async function absentShiftItems(ctx: JobContext, date: LocalDate, shift: 
     ctx.attendance.listInRange(date, date),
     ctx.requests.listInRange(date, date),
   ]);
-  const hasIn = (e: Employee) => records.find((r) => r.recordId === recordIdOf(date, e.personnelId))?.[IN_SLOT[shift]] != null;
   const absent = employees
     .filter(
       (e) =>
         isScheduled(e, date, ctx.config.goLiveDate) &&
         !leaveFor(leaves, requests, e.personnelId, date, shift) &&
-        !hasIn(e) &&
+        !hasIn(records, date, e.personnelId, shift) &&
         !(shift === 'Chiều' && coveredByFullDay(requests, e.personnelId)),
     )
     .sort((a, b) => a.personnelId.localeCompare(b.personnelId));
