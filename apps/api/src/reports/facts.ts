@@ -1,5 +1,5 @@
 import type { LogworkStatus, ShiftName, ShiftStatus, SourceAudit } from '../shared/model/attendance.js';
-import type { Employee, Role } from '../shared/model/employee.js';
+import { isCounted, isEligible, type Employee, type Role } from '../shared/model/employee.js';
 import type { HrRequest } from '../shared/model/request.js';
 import type { Unit } from '../shared/model/unit.js';
 import type {
@@ -61,21 +61,6 @@ export interface PersonRef {
   personnelId: string;
   fullName: string;
   unit: Unit | null;
-}
-
-/** Người phải chấm công, đang trong hạn tại `date`. */
-export function isEligible(e: Employee, date: LocalDate): boolean {
-  return (
-    isCounted(e) && date >= e.startDate && (e.endDate === null || date <= e.endDate)
-  );
-}
-
-/**
- * Người vào mọi số đếm: `AttendanceRequired = Có`, và không phải `Active = Không` mà không có
- * `EndDate` (không biết nghỉ từ ngày nào; hiện ở "Lỗi dữ liệu").
- */
-export function isCounted(e: Employee): boolean {
-  return e.attendanceRequired && !(!e.active && e.endDate === null);
 }
 
 const keyOf = (personnelId: string, date: LocalDate) => `${personnelId}|${date}`;

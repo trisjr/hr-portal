@@ -1,5 +1,6 @@
 // Gọi một bản flow Power Automate (trigger HTTP) để gửi một thông báo vào Teams (spec mục 6).
 import { systemClock } from '../shared/clock.js';
+import { masker } from '../shared/masker.js';
 import type { NotificationTarget } from '../shared/model/notification.js';
 import type { Clock } from '../shared/ports/clock.js';
 
@@ -20,12 +21,6 @@ export interface FlowClient {
 }
 
 const ERROR_BODY_CHARS = 200;
-
-/** Thay mọi lần xuất hiện của URL và secret bằng `***` để chúng không lọt vào cột `error` hay log. */
-export function masker(secrets: string[]): (text: string) => string {
-  const words = secrets.filter((s) => s !== '');
-  return (text) => words.reduce((t, w) => t.split(w).join('***'), text);
-}
 
 /** `Retry-After` là số giây hoặc HTTP-date; không đọc được thì `null`. */
 function retryAfterMs(header: string | null, now: Date): number | null {

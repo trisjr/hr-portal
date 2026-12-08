@@ -1,8 +1,7 @@
 // Sync Bảng giờ sang SharePoint List lúc 23:00 (ADR 0008, issue #149, #150).
 import { createHash } from 'node:crypto';
-import { isEligible } from '../reports/facts.js';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
-import type { Employee } from '../shared/model/employee.js';
+import { isEligible, type Employee } from '../shared/model/employee.js';
 import { TIMESHEET_BATCH_TIMEOUT_MS, type TimesheetRow } from '../shared/ports/timesheet.js';
 import { addDays, dayOfWeek, localTimeOf, type LocalDate } from '../shared/time.js';
 import { firstDayOf, previousMonthOf } from './schedule.js';

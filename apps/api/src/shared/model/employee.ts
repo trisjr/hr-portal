@@ -25,6 +25,21 @@ export interface Employee {
   clickUpSyncEnabled: boolean;
 }
 
+/** Người phải chấm công, đang trong hạn tại `date`. */
+export function isEligible(e: Employee, date: LocalDate): boolean {
+  return (
+    isCounted(e) && date >= e.startDate && (e.endDate === null || date <= e.endDate)
+  );
+}
+
+/**
+ * Người vào mọi số đếm: `AttendanceRequired = Có`, và không phải `Active = Không` mà không có
+ * `EndDate` (không biết nghỉ từ ngày nào; hiện ở "Lỗi dữ liệu").
+ */
+export function isCounted(e: Employee): boolean {
+  return e.attendanceRequired && !(!e.active && e.endDate === null);
+}
+
 /** Người phải logwork: chỉ theo `LogworkRequired` (ADR 0003). */
 export function logworkApplies(employee: Employee): boolean {
   return employee.logworkRequired;

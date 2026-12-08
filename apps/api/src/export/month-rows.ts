@@ -1,7 +1,8 @@
 import type { AttendanceRules, ShiftConfig } from '../shared/ports/attendance-rules.js';
 import type { ReportDataset } from '../shared/ports/reports.js';
 import { dayOfWeek, localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
-import { buildFacts, isCounted, type DayFact } from '../reports/facts.js';
+import { buildFacts, type DayFact } from '../reports/facts.js';
+import { isCounted } from '../shared/model/employee.js';
 import { daysOfMonth, firstDayOf, lastDayOf, type MonthRef } from '../reports/weeks.js';
 import {
   cellKey,

@@ -1,6 +1,11 @@
 // Gọi flow Power Automate `HR Portal - Timesheet` để ghi một lô dòng Bảng giờ vào List `HR_Timesheet` (ADR 0008).
-import { masker } from '../notify/flow-client.js';
-import type { TimesheetPort, TimesheetRow, TimesheetWriteResult } from '../shared/ports/timesheet.js';
+import { masker } from '../shared/masker.js';
+import {
+  TIMESHEET_BATCH_TIMEOUT_MS,
+  type TimesheetPort,
+  type TimesheetRow,
+  type TimesheetWriteResult,
+} from '../shared/ports/timesheet.js';
 
 const ERROR_BODY_CHARS = 200;
 
@@ -15,7 +20,7 @@ export function createTimesheetFlowClient(o: {
   timeoutMs?: number;
 }): TimesheetPort {
   const doFetch = o.fetch ?? fetch;
-  const timeoutMs = o.timeoutMs ?? 120_000;
+  const timeoutMs = o.timeoutMs ?? TIMESHEET_BATCH_TIMEOUT_MS;
   const mask = masker([o.url, o.secret]);
   const failure = (error: string): TimesheetWriteResult => ({ ok: false, error: mask(error) });
 
