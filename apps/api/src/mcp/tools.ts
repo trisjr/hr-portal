@@ -3,9 +3,8 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { logworkMonth, parseMonth } from '../api/logwork.js';
 import { logworkEntryDto } from '../api/serialize.js';
-import { writeLogwork } from '../bot/handlers/logwork.js';
-import { monthClosesAt, monthOf } from '../jobs/schedule.js';
-import type { MonthRef } from '../jobs/types.js';
+import { writeLogwork, type LogworkWriteResult } from '../bot/handlers/logwork.js';
+import { firstDayOf, monthClosesAt, monthOf, previousMonthOf } from '../jobs/schedule.js';
 import type { Employee } from '../shared/model/employee.js';
 import { activeCategoryNames } from '../shared/model/logwork.js';
 import { localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
@@ -24,20 +23,17 @@ const EMPTY_REQUEST_ID = 'requestId must not be empty. Send a new unique id, e.g
 const rateLimited = (kind: ToolKind) =>
   `Too many ${kind} calls: at most ${TOOL_CALLS_PER_MINUTE[kind]} per minute for this token. Stop and try again in a minute.`;
 
+const WRITE_NOTE =
+  "A line's time is when it was added and cannot be edited; a line added for an earlier day shows its entry date.";
+
 const RULES = [
   'You read and write the Logwork of the token owner only.',
   'A line is one finished piece of work on a work day: a category from the active list, content of 1 to 500 characters, and optional http or https links.',
   'Lines can be added only for scheduled working days up to today, in a month that is not closed.',
-  "A line's time is when it was added and cannot be edited; a back-dated line shows its entry date.",
+  WRITE_NOTE,
 ].join(' ');
 
 const READ_ONLY = { readOnlyHint: true, idempotentHint: true, openWorldHint: false } as const;
-const WRITE_NOTE =
-  "A line's time is when it was added and cannot be edited; a line added for an earlier day shows its entry date.";
-
-const pad = (n: number) => String(n).padStart(2, '0');
-const label = (m: MonthRef) => `${m.year}-${pad(m.month)}`;
-const previous = (m: MonthRef): MonthRef => (m.month === 1 ? { year: m.year - 1, month: 12 } : { year: m.year, month: m.month - 1 });
 
 const monthStatus = z.object({ month: z.string(), closesAt: z.string(), closed: z.boolean() });
 const entry = z.object({
@@ -66,10 +62,22 @@ const json = <T extends Record<string, unknown>>(output: T) => ({
 });
 const failure = (message: string) => ({ content: [{ type: 'text' as const, text: message }], isError: true });
 
+/** Đuôi của tool thêm, sửa dòng: lời báo khi bị từ chối, hoặc dòng vừa ghi kèm `workDate` và các dòng của ngày đó. */
+function writtenLineResult(result: LogworkWriteResult) {
+  if (!result.ok) return failure(result.message);
+  const line = result.line!;
+  return json({ line: { ...logworkEntryDto(line), workDate: line.workDate }, lines: result.lines.map(logworkEntryDto) });
+}
+
 /** Đăng ký tool logwork cho `caller`. Mỗi lượt gọi tool trừ vào hạn mức theo loại của token trước khi chạy. */
 export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: McpCaller, limiter: ToolRateLimiter): void {
   const allowed = (kind: ToolKind) => limiter.take(caller.tokenId, kind);
   const { actor } = caller;
+  /** Đầu mỗi tool ghi: trừ một lượt ghi rồi đọc `workDate`. Trả ngày đã đọc, hoặc lỗi để trả agent. */
+  const startWrite = (workDate: string): LocalDate | ReturnType<typeof failure> => {
+    if (!allowed('write')) return failure(rateLimited('write'));
+    return localDate(workDate) ?? failure(BAD_DATE);
+  };
 
   server.registerTool(
     'get_logwork_context',
@@ -92,9 +100,9 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       const now = deps.clock.now();
       const today = localDateOf(now);
       const thisMonth = monthOf(today);
-      const months = [thisMonth, previous(thisMonth)].map((m) => {
+      const months = [thisMonth, previousMonthOf(today)].map((m) => {
         const closesAt = monthClosesAt(m);
-        return { month: label(m), closesAt: closesAt.toISOString(), closed: now >= closesAt };
+        return { month: firstDayOf(m).slice(0, 7), closesAt: closesAt.toISOString(), closed: now >= closesAt };
       });
       return json({
         person: { personnelId: actor.personnelId, fullName: actor.fullName },
@@ -159,9 +167,8 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ workDate, category, content, links, requestId }) => {
-      if (!allowed('write')) return failure(rateLimited('write'));
-      const date = localDate(workDate);
-      if (date === null) return failure(BAD_DATE);
+      const date = startWrite(workDate);
+      if (typeof date !== 'string') return date;
       if (requestId.trim() === '') return failure(EMPTY_REQUEST_ID);
       const result = await writeLogwork(
         deps,
@@ -169,9 +176,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
         { verb: 'addLogwork', workDate: date, category, content, links: links ?? [] },
         { tokenId: caller.tokenId, requestId },
       );
-      if (!result.ok) return failure(result.message);
-      const line = result.line!;
-      return json({ line: { ...logworkEntryDto(line), workDate: line.workDate }, lines: result.lines.map(logworkEntryDto) });
+      return writtenLineResult(result);
     },
   );
 
@@ -197,18 +202,15 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async ({ workDate, lineId, category, content, links }) => {
-      if (!allowed('write')) return failure(rateLimited('write'));
-      const date = localDate(workDate);
-      if (date === null) return failure(BAD_DATE);
+      const date = startWrite(workDate);
+      if (typeof date !== 'string') return date;
       const result = await writeLogwork(
         deps,
         actor,
         { verb: 'editLogwork', workDate: date, lineId, category, content, links: links ?? [] },
         { tokenId: caller.tokenId },
       );
-      if (!result.ok) return failure(result.message);
-      const line = result.line!;
-      return json({ line: { ...logworkEntryDto(line), workDate: line.workDate }, lines: result.lines.map(logworkEntryDto) });
+      return writtenLineResult(result);
     },
   );
 
@@ -232,9 +234,8 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       _meta: { 'anthropic/requiresUserInteraction': true },
     },
     async ({ workDate, lineId }) => {
-      if (!allowed('write')) return failure(rateLimited('write'));
-      const date = localDate(workDate);
-      if (date === null) return failure(BAD_DATE);
+      const date = startWrite(workDate);
+      if (typeof date !== 'string') return date;
       const result = await writeLogwork(deps, actor, { verb: 'deleteLogwork', workDate: date, lineId }, { tokenId: caller.tokenId });
       if (!result.ok) return failure(result.message);
       return json({ deleted: true, lines: result.lines.map(logworkEntryDto) });
