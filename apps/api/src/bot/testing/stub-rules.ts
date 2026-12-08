@@ -1,4 +1,5 @@
 // Chỉ test dùng: domain giả để test việc điều phối của bot, không test quy tắc.
+import { workedHours } from '../../domain/worked-hours.js';
 import type { LogworkStatus, ShiftName } from '../../shared/model/attendance.js';
 import type {
   AttendanceRules,
@@ -8,6 +9,7 @@ import type {
   GraceCheckInput,
   LogworkStatusInput,
   ShiftConfig,
+  WorkedPunches,
 } from '../../shared/ports/attendance-rules.js';
 import { dayOfWeek, type LocalDate } from '../../shared/time.js';
 
@@ -68,5 +70,14 @@ export class StubRules implements AttendanceRules {
   isWorkingDay(date: LocalDate, holidays: LocalDate[]): boolean {
     this.record('isWorkingDay', { date, holidays });
     return this.workingDay(date, holidays);
+  }
+
+  isWeekend(date: LocalDate): boolean {
+    return dayOfWeek(date) >= 6;
+  }
+
+  /** Quy tắc thật: `pnpm dev` dùng bản này cho sync Bảng giờ. */
+  workedHours(record: WorkedPunches | null): number {
+    return workedHours(record);
   }
 }

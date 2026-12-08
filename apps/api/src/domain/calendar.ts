@@ -1,6 +1,6 @@
 import { addDays, dayOfWeek, type LocalDate } from '../shared/time.js';
 
-function isWeekend(date: LocalDate): boolean {
+export function isWeekend(date: LocalDate): boolean {
   return dayOfWeek(date) >= 6;
 }
 

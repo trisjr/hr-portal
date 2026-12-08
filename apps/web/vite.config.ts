@@ -20,6 +20,7 @@ export default defineConfig({
       // Chỉ có ở dev-fake; production không có route này (SPA fallback sẽ xử lý).
       '/dev-login': API_ORIGIN,
       '/dev-clock': API_ORIGIN,
+      '/dev-timesheet': API_ORIGIN,
     },
   },
   test: {

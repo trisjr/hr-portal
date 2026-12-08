@@ -116,6 +116,20 @@ export interface ClickUpArchiveRepo {
   saveStatus(status: ClickUpSyncStatus): Promise<void>;
 }
 
+/** Dấu băm nội dung một dòng Bảng giờ, theo khóa dòng. */
+export interface TimesheetHash {
+  key: string;
+  hash: string;
+}
+
+/** Dấu băm nội dung dòng Bảng giờ mà flow đã nhận lần gần nhất, theo khóa dòng (ADR 0008). */
+export interface TimesheetHashRepo {
+  /** Dấu băm đã lưu của các khóa trong `keys`; khóa chưa lưu thì không có trong Map. */
+  get(keys: string[]): Promise<Map<string, string>>;
+  /** Tạo, hoặc ghi đè dấu băm của từng khóa. */
+  save(entries: TimesheetHash[]): Promise<void>;
+}
+
 export interface RequestRepo {
   /** Trùng mã đơn thì trả đơn đã có, không ném lỗi. */
   create(req: NewHrRequest): Promise<HrRequest>;

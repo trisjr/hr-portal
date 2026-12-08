@@ -1,7 +1,7 @@
-import type { Employee } from '../../shared/model/employee.js';
+import { isCounted, type Employee } from '../../shared/model/employee.js';
 import { sameUnit, type Unit } from '../../shared/model/unit.js';
 import { addDays, type LocalDate } from '../../shared/time.js';
-import { isCounted, type DayFact, type PersonRef } from '../facts.js';
+import type { DayFact, PersonRef } from '../facts.js';
 
 export interface PersonnelChange {
   joined: PersonRef[];

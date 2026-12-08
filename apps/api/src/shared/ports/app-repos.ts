@@ -12,6 +12,7 @@ import type {
   LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
+  TimesheetHashRepo,
   UnitRepo,
 } from './repos.js';
 
@@ -27,6 +28,7 @@ export interface AppRepos {
   logworkCategories: LogworkCategoryRepo;
   units: UnitRepo;
   clickUpArchives: ClickUpArchiveRepo;
+  timesheetHashes: TimesheetHashRepo;
   botState: BotStateRepo;
   notifications: NotificationRepo;
   exportStore: ExportStore;

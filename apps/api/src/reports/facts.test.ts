@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import type { DayInput } from '../shared/ports/attendance-rules.js';
 import { parseLocalDate as d } from '../shared/time.js';
-import { buildFacts, isEligible, type FactsInput } from './facts.js';
+import { isEligible } from '../shared/model/employee.js';
+import { buildFacts, type FactsInput } from './facts.js';
 import { onTimeRate } from './metrics/rates.js';
 import {
   ctxAt,

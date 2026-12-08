@@ -11,6 +11,7 @@ import { refreshLogwork, refreshRecords } from './refresh.js';
 import { reportItems } from './reports.js';
 import { Rescanner } from './rescan.js';
 import { syncClickUpArchives } from './clickup-sync.js';
+import { syncTimesheet } from './timesheet-sync.js';
 import { candidateSlots, holidayWindow, isDue, isLastWorkingDayOfWeek, LOOKBACK_DAYS } from './schedule.js';
 import { clip, loadCardLog, sendAdminAlert, sendOnce, shortHash, type SendItem } from './send.js';
 import type { JobContext, JobDeps, Jobs, RunMode, Slot, SlotKind } from './types.js';
@@ -20,6 +21,8 @@ export interface SchedulerOptions {
   tickIntervalMs: number;
   /** Hạn mỗi lần chạy slot; quá hạn tính là lỗi và không chặn slot sau (Q6). */
   slotTimeoutMs: number;
+  /** Hạn riêng của sync Bảng giờ: lượt đầu gửi nhiều lô, mỗi lô chờ flow tới `TIMESHEET_BATCH_TIMEOUT_MS`. */
+  timesheetSlotTimeoutMs: number;
   /** Số lần chạy lỗi tối đa của một slot rồi dừng và báo Admin (Q6). */
   maxAttempts: number;
   /** Vòng quét nghỉ phép, ngày lễ (design mục 5). */
@@ -29,6 +32,7 @@ export interface SchedulerOptions {
 export const DEFAULT_SCHEDULER_OPTIONS: SchedulerOptions = {
   tickIntervalMs: 30_000,
   slotTimeoutMs: 5 * 60_000,
+  timesheetSlotTimeoutMs: 30 * 60_000,
   maxAttempts: 5,
   roundIntervalMs: 5 * 60_000,
 };
@@ -46,6 +50,7 @@ const SLOT_NAMES: Record<SlotKind, string> = {
   CHAIN_1800: '18:00 report',
   END_OF_DAY: '23:59 end-of-day job',
   ERASE_DEVICES: 'punch device erasure',
+  TIMESHEET_SYNC: '23:00 timesheet sync',
   MONTH_CLOSE: 'month-end export',
 };
 
@@ -166,6 +171,10 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
       case 'ERASE_DEVICES':
         await eraseExpiredDevices(ctx, now);
         break;
+      case 'TIMESHEET_SYNC':
+        await refreshCacheSafe();
+        await syncTimesheet(ctx, { ...run, budgetMs: options.timesheetSlotTimeoutMs });
+        break;
       case 'MONTH_CLOSE':
         return closeMonth(ctx, slot, mode, () => runRescan(false));
     }
@@ -185,7 +194,8 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     for (const slot of slots) {
       if (ran.has(slot.id) || !isDue(slot, now)) continue;
       try {
-        if (await withTimeout(runSlot(slot, mode), options.slotTimeoutMs, slot.id)) ran.add(slot.id);
+        const timeoutMs = slot.kind === 'TIMESHEET_SYNC' ? options.timesheetSlotTimeoutMs : options.slotTimeoutMs;
+        if (await withTimeout(runSlot(slot, mode), timeoutMs, slot.id)) ran.add(slot.id);
         attempts.delete(slot.id);
       } catch (e) {
         const n = (attempts.get(slot.id) ?? 0) + 1;

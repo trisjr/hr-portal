@@ -1,7 +1,7 @@
 import type { LeaveType } from '../../shared/model/leave.js';
 import type { ReportDocument } from '../../shared/ports/reports.js';
 import type { IsoWeek, LocalDate } from '../../shared/time.js';
-import { isEligible } from '../facts.js';
+import { isEligible } from '../../shared/model/employee.js';
 import { formatDate } from '../../shared/format.js';
 import { formatNumber, formatPercent, formatWeek } from '../format.js';
 import type { WeeklyInput } from '../input.js';

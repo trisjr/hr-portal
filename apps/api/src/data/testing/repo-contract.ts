@@ -23,6 +23,7 @@ import type {
   LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
+  TimesheetHashRepo,
   UnitRepo,
 } from '../../shared/ports/repos.js';
 import { parseLocalDate, type LocalDate } from '../../shared/time.js';
@@ -43,6 +44,7 @@ export interface ContractHarness {
   logworkCategories: LogworkCategoryRepo;
   units: UnitRepo;
   clickUpArchives: ClickUpArchiveRepo;
+  timesheetHashes: TimesheetHashRepo;
   exportStore: ExportStore;
   /** Nội dung file trong `HR_Exports`, đọc thẳng từ nơi lưu. */
   readExport(fileName: string): Uint8Array | undefined;
@@ -65,6 +67,7 @@ export type ContractGroup =
   | 'logworkCategories'
   | 'units'
   | 'clickUpArchives'
+  | 'timesheetHashes'
   | 'exports';
 
 export const employee: Omit<Employee, 'id'> = {
@@ -855,6 +858,33 @@ export function describeRepoContract(
       await clickUpArchives.saveStatus(synced);
       expect(await clickUpArchives.getStatus('TNM001', w48)).toEqual(synced);
       expect(await clickUpArchives.getStatus('TNM001', { year: 2026, week: 49 })).toBeNull();
+    });
+  });
+
+  group('timesheetHashes', `${label}: Bảng giờ hashes`, () => {
+    test('get chỉ trả khóa đã lưu trong các khóa hỏi; save ghi đè theo khóa', async () => {
+      const { timesheetHashes } = await make();
+      expect(await timesheetHashes.get(['ATT-20261201-TNM001'])).toEqual(new Map());
+      await timesheetHashes.save([
+        { key: 'ATT-20261201-TNM001', hash: 'h1' },
+        { key: 'ATT-20261201-TNM002', hash: 'h2' },
+        { key: 'ATT-20261202-TNM001', hash: 'h3' },
+      ]);
+      expect(await timesheetHashes.get(['ATT-20261201-TNM001', 'ATT-20261202-TNM001', 'ATT-20261203-TNM001'])).toEqual(
+        new Map([
+          ['ATT-20261201-TNM001', 'h1'],
+          ['ATT-20261202-TNM001', 'h3'],
+        ]),
+      );
+      await timesheetHashes.save([{ key: 'ATT-20261201-TNM001', hash: 'h1b' }]);
+      expect(await timesheetHashes.get(['ATT-20261201-TNM001', 'ATT-20261201-TNM002'])).toEqual(
+        new Map([
+          ['ATT-20261201-TNM001', 'h1b'],
+          ['ATT-20261201-TNM002', 'h2'],
+        ]),
+      );
+      await timesheetHashes.save([]);
+      expect(await timesheetHashes.get([])).toEqual(new Map());
     });
   });
 

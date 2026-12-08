@@ -4,11 +4,11 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, test } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import { handlePunch } from './bot/handlers/punch.js';
 import { SHIFTS, vn } from './bot/testing/fixtures.js';
 import { createPgRepos } from './data/postgres/index.js';
-import { openTestDatabase } from './data/testing/pglite.js';
+import { closeTestDatabases, openTestDatabase } from './data/testing/pglite.js';
 import type { FlowClient } from './notify/flow-client.js';
 import { buildService } from './service.js';
 import { FakeClock } from './shared/fakes/fake-clock.js';
@@ -35,6 +35,7 @@ const config: Config = {
   notify: { flowUrls: [], flowSecret: null, adminChatId: '19:admins@thread.v2' },
   devClockStart: null,
   clickUp: { archiveToken: null },
+  timesheet: null,
 };
 
 const PEOPLE: (Partial<Omit<Employee, 'id' | 'unit'>> & { unit?: string })[] = [
@@ -241,4 +242,68 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
   expect(records.get('TNM002')).toMatchObject({ shift1Status: 'Đúng giờ', shift2Status: 'Vắng (Ro)' });
   expect(records.get('TNM020')?.logworkStatus).toBe('Không áp dụng');
   expect(await fresh.attendance.get(recordIdOf(D, 'TNM030'))).toBeNull();
+});
+
+// Bảng giờ (issue #151): service dựng client flow từ `config.timesheet` và đưa cho jobs; không có URL thì jobs không
+// có cổng, slot 23:00 không gọi gì.
+describe('sync Bảng giờ qua flow', () => {
+  afterEach(() => closeTestDatabases());
+
+  const FLOW_URL = 'https://flow.example.com/timesheet?sig=SIG';
+
+  function fakeFetch(status: number) {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fetch = ((url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return Promise.resolve(new Response('', { status }));
+    }) as unknown as typeof globalThis.fetch;
+    return { fetch, calls };
+  }
+
+  /** Service lúc 23:01 ngày `D`: `bootstrap` chạy bù slot 23:00 của `D`. */
+  async function runAt2301(timesheet: Config['timesheet'], status = 200) {
+    const { clock, pg, ports } = await pgWithPeople();
+    const f = fakeFetch(status);
+    const service = await buildService(
+      { ...config, timesheet },
+      { ...ports, clock, timesheetFetch: f.fetch, logger: { info: () => undefined, error: () => undefined } },
+    );
+    clock.set(vn(D, '23:01'));
+    await service.cache.refresh();
+    await service.jobs.bootstrap();
+    const alerts = (await pg.repos.notifications.listInRange(D, D)).filter(
+      (i) => i.kind === 'ADMIN_ALERT' && i.key.includes('TIMESHEET-SYNC'),
+    );
+    return { calls: f.calls, alerts };
+  }
+
+  test('có TIMESHEET_FLOW_URL: slot 23:00 POST các dòng Bảng giờ tới flow, kèm X-HR-Secret', async () => {
+    const { calls, alerts } = await runAt2301({ flowUrl: FLOW_URL, flowSecret: 'ts-secret' });
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe(FLOW_URL);
+    expect(new Headers(calls[0]!.init.headers).get('X-HR-Secret')).toBe('ts-secret');
+    const body = JSON.parse(calls[0]!.init.body as string) as { rows: { key: string }[] };
+    expect(body.rows.map((r) => r.key).sort()).toEqual([
+      'ATT-20261208-TNM001',
+      'ATT-20261208-TNM002',
+      'ATT-20261208-TNM010',
+      'ATT-20261208-TNM020',
+    ]);
+    expect(alerts).toEqual([]);
+  });
+
+  test('flow trả lỗi: Nhóm Admin nhận cảnh báo của lượt sync, không lộ URL', async () => {
+    const { alerts } = await runAt2301({ flowUrl: FLOW_URL, flowSecret: 'ts-secret' }, 502);
+
+    expect(alerts.length).toBeGreaterThan(0);
+    expect(JSON.stringify(alerts.map((a) => a.card))).not.toContain(FLOW_URL);
+  });
+
+  test('không có TIMESHEET_FLOW_URL: slot 23:00 không gọi flow, không báo Admin', async () => {
+    const { calls, alerts } = await runAt2301(null, 502);
+
+    expect(calls).toEqual([]);
+    expect(alerts).toEqual([]);
+  });
 });

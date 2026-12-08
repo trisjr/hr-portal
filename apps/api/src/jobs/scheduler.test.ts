@@ -72,6 +72,16 @@ describe('scheduler', () => {
     expect(checkIns(h)).toBe(8);
   });
 
+  test('sync Bảng giờ có hạn riêng, dài hơn hạn slot thường: lượt chậm không bị tính quá hạn', async () => {
+    const h = createHarness({ now: vn(D, '22:59'), goLiveDate: D });
+    h.jobs = createScheduler(h.jobDeps, { ...DEFAULT_SCHEDULER_OPTIONS, slotTimeoutMs: 20 });
+    h.timesheet.beforeWrite = () => new Promise((r) => setTimeout(r, 60));
+    await runClock(h, vn(D, '23:01'));
+
+    expect(slotErrors(h, 'TIMESHEET_SYNC:2026-12-08')).toEqual([]);
+    expect(h.timesheet.calls).toHaveLength(1);
+  });
+
   test('không chạy chồng: gọi tick khi tick trước chưa xong thì nhận lại đúng lượt đó, thẻ không trùng', async () => {
     const h = createHarness({ now: vn(D, '08:00'), goLiveDate: D });
     const first = h.jobs.tick();

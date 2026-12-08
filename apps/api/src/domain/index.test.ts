@@ -2,14 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { attendanceRules } from './index.js';
 
 describe('attendanceRules', () => {
-  it('có đủ 7 hàm của AttendanceRules', () => {
+  it('có đủ 9 hàm của AttendanceRules', () => {
     const names = [
       'computeDay',
       'describeDay',
       'monthlyDeduction',
       'isGraceEligible',
       'isWorkingDay',
+      'isWeekend',
       'shiftLateMinutes',
+      'workedHours',
       'logworkStatusOf',
     ];
     expect(Object.keys(attendanceRules).sort()).toEqual([...names].sort());
