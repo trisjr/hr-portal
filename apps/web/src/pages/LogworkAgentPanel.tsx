@@ -1,4 +1,8 @@
-import type { PersonalAccessTokenCreatedDto, PersonalAccessTokenDto } from '@hr-portal/contract';
+import {
+  PERSONAL_ACCESS_TOKEN_LIFETIMES as LIFETIMES,
+  type PersonalAccessTokenCreatedDto,
+  type PersonalAccessTokenDto,
+} from '@hr-portal/contract';
 import { CopyIcon, KeyRoundIcon, PlusIcon } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
@@ -13,9 +17,6 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDateTime } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
-
-/** Các hạn token chọn được; khớp `PERSONAL_TOKEN_LIFETIMES` của API. */
-const LIFETIMES = [30, 60, 90] as const;
 
 /** Tên server trong cấu hình agent. */
 const SERVER_NAME = 'hr-portal-logwork';

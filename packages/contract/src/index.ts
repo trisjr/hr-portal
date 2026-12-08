@@ -138,8 +138,11 @@ export interface PersonalAccessTokenDto {
   lastUsedAt: IsoDateTime | null;
 }
 
+/** Hạn chọn được khi tạo token cá nhân, theo ngày. */
+export const PERSONAL_ACCESS_TOKEN_LIFETIMES = [30, 60, 90] as const;
+
 /**
- * Kết quả tạo token (`POST /api/personal-tokens` với `{ name, days }`, `days` là 30, 60 hoặc 90). Chỉ ở đây có
+ * Kết quả tạo token (`POST /api/personal-tokens` với `{ name, days }`, `days` thuộc `PERSONAL_ACCESS_TOKEN_LIFETIMES`). Chỉ ở đây có
  * `secret`: trang hiện một lần rồi không lấy lại được.
  */
 export interface PersonalAccessTokenCreatedDto {

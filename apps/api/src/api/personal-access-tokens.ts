@@ -1,13 +1,17 @@
-import type { PersonalAccessTokenCreatedDto, PersonalAccessTokenDto } from '@hr-portal/contract';
+import {
+  PERSONAL_ACCESS_TOKEN_LIFETIMES,
+  type PersonalAccessTokenCreatedDto,
+  type PersonalAccessTokenDto,
+} from '@hr-portal/contract';
 import { randomBytes } from 'node:crypto';
 import type { Employee } from '../shared/model/employee.js';
-import { hashPersonalAccessToken, PERSONAL_TOKEN_LIFETIMES, type PersonalAccessToken } from '../shared/model/personal-access-token.js';
+import { hashPersonalAccessToken, type PersonalAccessToken } from '../shared/model/personal-access-token.js';
 import type { Clock } from '../shared/ports/clock.js';
 import type { PersonalAccessTokenStore } from '../shared/ports/personal-access-tokens.js';
 
 export const PERSONAL_ACCESS_TOKENS_FORBIDDEN = 'Only people who must log work can manage personal tokens.';
 const BAD_NAME = 'Name must be 1 to 100 characters.';
-const BAD_DAYS = `days must be one of ${PERSONAL_TOKEN_LIFETIMES.join(', ')}.`;
+const BAD_DAYS = `days must be one of ${PERSONAL_ACCESS_TOKEN_LIFETIMES.join(', ')}.`;
 const MAX_NAME = 100;
 const DAY_MS = 86_400_000;
 
@@ -37,7 +41,7 @@ export async function createPersonalAccessToken(
 ): Promise<{ kind: 'ok'; value: PersonalAccessTokenCreatedDto } | { kind: 'invalid'; error: string }> {
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   if (name === '' || name.length > MAX_NAME) return { kind: 'invalid', error: BAD_NAME };
-  const days = PERSONAL_TOKEN_LIFETIMES.find((n) => n === body.days);
+  const days = PERSONAL_ACCESS_TOKEN_LIFETIMES.find((n) => n === body.days);
   if (days === undefined) return { kind: 'invalid', error: BAD_DAYS };
   const secret = randomBytes(32).toString('base64url');
   const now = d.clock.now();

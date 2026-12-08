@@ -18,6 +18,3 @@ export const hashPersonalAccessToken = (secret: string) => createHash('sha256').
 
 /** Người được có token cá nhân và được `/mcp` nhận là người gọi: `Active` và phải logwork (ADR 0010). */
 export const canUsePersonalAccessTokens = (e: Employee | null): e is Employee => e !== null && e.active && logworkApplies(e);
-
-/** Hạn chọn được khi tạo token, theo ngày. */
-export const PERSONAL_TOKEN_LIFETIMES = [30, 60, 90] as const;
