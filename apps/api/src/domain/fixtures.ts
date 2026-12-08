@@ -23,6 +23,7 @@ export const SHIFTS: ShiftConfig = {
   morning: { start: t('08:00'), end: t('12:00') },
   afternoon: { start: t('13:30'), end: t('17:30') },
   onTimeWindowMinutes: 15,
+  checkInOpensBeforeMinutes: 15,
 };
 
 /** `HH:MM` hoặc `HH:MM:SS` giờ VN của ngày `date`. */

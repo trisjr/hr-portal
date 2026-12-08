@@ -9,14 +9,15 @@ const SHIFTS: ShiftConfig = {
   morning: { start: parseLocalTime('08:00'), end: parseLocalTime('12:00') },
   afternoon: { start: parseLocalTime('13:30'), end: parseLocalTime('17:30') },
   onTimeWindowMinutes: 15,
+  checkInOpensBeforeMinutes: 15,
 };
 const at = (t: string) => vn('2026-12-07', t);
 
 describe('khung bấm', () => {
-  test('Check-in sáng: 07:59 đóng, 08:00 mở, 11:59 mở, 12:00 đóng', () => {
+  test('Check-in sáng: 07:44 đóng, 07:45 mở (trước giờ bắt đầu ca 15 phút), 11:59 mở, 12:00 đóng', () => {
     const w = punchWindow(D, 'CHECK_IN', 'Sáng', SHIFTS);
-    expect(isOpen(w, at('07:59'))).toBe(false);
-    expect(isOpen(w, at('08:00'))).toBe(true);
+    expect(isOpen(w, at('07:44'))).toBe(false);
+    expect(isOpen(w, at('07:45'))).toBe(true);
     expect(isOpen(w, at('11:59'))).toBe(true);
     expect(isOpen(w, at('12:00'))).toBe(false);
   });
@@ -29,10 +30,10 @@ describe('khung bấm', () => {
     expect(isOpen(w, at('13:30'))).toBe(false);
   });
 
-  test('Check-in chiều: 13:30 mở, 17:30 đóng', () => {
+  test('Check-in chiều: 13:14 đóng, 13:15 mở, 17:30 đóng', () => {
     const w = punchWindow(D, 'CHECK_IN', 'Chiều', SHIFTS);
-    expect(isOpen(w, at('13:29'))).toBe(false);
-    expect(isOpen(w, at('13:30'))).toBe(true);
+    expect(isOpen(w, at('13:14'))).toBe(false);
+    expect(isOpen(w, at('13:15'))).toBe(true);
     expect(isOpen(w, at('17:30'))).toBe(false);
   });
 
@@ -54,7 +55,10 @@ describe('khung bấm', () => {
   test('khung lấy theo ShiftConfig', () => {
     const shifts = { ...SHIFTS, morning: { ...SHIFTS.morning, start: parseLocalTime('08:30') } };
     const w = punchWindow(D, 'CHECK_IN', 'Sáng', shifts);
-    expect(isOpen(w, at('08:15'))).toBe(false);
-    expect(isOpen(w, at('08:30'))).toBe(true);
+    expect(isOpen(w, at('08:14'))).toBe(false);
+    expect(isOpen(w, at('08:15'))).toBe(true);
+    const sameStart = punchWindow(D, 'CHECK_IN', 'Sáng', { ...SHIFTS, checkInOpensBeforeMinutes: 0 });
+    expect(isOpen(sameStart, at('07:59'))).toBe(false);
+    expect(isOpen(sameStart, at('08:00'))).toBe(true);
   });
 });

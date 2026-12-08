@@ -14,7 +14,10 @@ export interface Window {
  */
 const AFTERNOON_CHECKOUT_CLOSES_AT: LocalTime = parseLocalTime('23:59');
 
-/** Khung tính theo `workDate` của thẻ, không theo ngày hôm nay. */
+/**
+ * Khung tính theo `workDate` của thẻ, không theo ngày hôm nay. Khung In mở trước giờ bắt đầu ca
+ * `checkInOpensBeforeMinutes` phút và đóng lúc hết ca; các mốc đóng của domain (`punchClosesAt`) không đổi.
+ */
 export function punchWindow(
   workDate: LocalDate,
   card: 'CHECK_IN' | 'CHECK_OUT',
@@ -24,7 +27,7 @@ export function punchWindow(
   const at = (t: LocalTime) => instantAt(workDate, t);
   if (card === 'CHECK_IN') {
     const s = shift === 'Sáng' ? shifts.morning : shifts.afternoon;
-    return { start: at(s.start), end: at(s.end) };
+    return { start: new Date(at(s.start).getTime() - shifts.checkInOpensBeforeMinutes * 60_000), end: at(s.end) };
   }
   if (shift === 'Sáng') return { start: at(shifts.morning.end), end: at(shifts.afternoon.start) };
   return { start: at(shifts.afternoon.end), end: at(AFTERNOON_CHECKOUT_CLOSES_AT) };

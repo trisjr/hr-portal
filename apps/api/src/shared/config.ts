@@ -41,6 +41,7 @@ const DEFAULTS: Record<string, string> = {
   SHIFT_AFTERNOON_START: '13:30',
   SHIFT_AFTERNOON_END: '17:30',
   ON_TIME_WINDOW_MINUTES: '15',
+  CHECK_IN_OPENS_BEFORE_MINUTES: '15',
   DATA_DIR: './data',
   TRUST_PROXY: 'loopback',
 };
@@ -110,6 +111,7 @@ const schema = z
     SHIFT_AFTERNOON_START: localTime,
     SHIFT_AFTERNOON_END: localTime,
     ON_TIME_WINDOW_MINUTES: z.coerce.number().int().min(0).max(60),
+    CHECK_IN_OPENS_BEFORE_MINUTES: z.coerce.number().int().min(0).max(60),
     SITE_BASE_URL: siteBaseUrl,
     SESSION_SECRET: z.string().min(32, 'phải có ít nhất 32 ký tự'),
     TRUST_PROXY: z.enum(['loopback', 'private'], 'phải là loopback hoặc private'),
@@ -210,6 +212,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       morning: { start: v.SHIFT_MORNING_START, end: v.SHIFT_MORNING_END },
       afternoon: { start: v.SHIFT_AFTERNOON_START, end: v.SHIFT_AFTERNOON_END },
       onTimeWindowMinutes: v.ON_TIME_WINDOW_MINUTES,
+      checkInOpensBeforeMinutes: v.CHECK_IN_OPENS_BEFORE_MINUTES,
     },
     site: {
       baseUrl: v.SITE_BASE_URL,

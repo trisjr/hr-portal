@@ -9,6 +9,8 @@ export interface ShiftConfig {
   morning: { start: LocalTime; end: LocalTime };
   afternoon: { start: LocalTime; end: LocalTime };
   onTimeWindowMinutes: number;
+  /** Khung bấm In mở trước giờ bắt đầu ca bao nhiêu phút; chỉ dời giờ mở, không cộng phút nào. */
+  checkInOpensBeforeMinutes: number;
 }
 
 export interface DayInput {
