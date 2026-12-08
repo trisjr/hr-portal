@@ -119,8 +119,8 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     refreshCache: () => cache.refresh(),
     clickUp: ports.clickUp ?? null,
     units: repos.units,
-    clickUpArchives: repos.clickUpArchives,
     timesheetHashes: repos.timesheetHashes,
+    clickUpArchives: repos.clickUpArchives,
     // Client HTTP của flow Bảng giờ nối ở ticket sau; tới lúc đó slot 23:00 chỉ ghi log.
     timesheet: null,
   });
