@@ -88,6 +88,7 @@ export function record(p: Punches = {}, overrides: Partial<AttendanceRecord> = {
     sourceAudit: ['Tự bấm Teams'],
     flags: [],
     punchOrigins: {},
+    punchNotes: {},
     ...overrides,
   };
 }

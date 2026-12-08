@@ -44,7 +44,7 @@ describe('UAT #5: màn Check-out chiều 17:30 khi có logwork', () => {
     sim.at(DAY, '17:35');
     const after = await sim.pressPunch('TNM001', sent);
 
-    expect(checkOutOf(after).state).toEqual({ kind: 'done', outAt: vn(DAY, '17:35') });
+    expect(checkOutOf(after).state).toEqual({ kind: 'done', outAt: vn(DAY, '17:35'), note: null });
     const r = await sim.record('TNM001', DAY);
     expect(r).toMatchObject({
       inMorning: vn(DAY, '08:00'),

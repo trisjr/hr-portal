@@ -1,7 +1,8 @@
 // Sync Bảng giờ sang SharePoint List lúc 23:00 (ADR 0008, issue #149, #150).
 import { createHash } from 'node:crypto';
-import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
+import { punchNoteOf, recordIdOf, type AttendanceRecord, type PunchSlot, type ShiftName } from '../shared/model/attendance.js';
 import { isEligible, type Employee } from '../shared/model/employee.js';
+import { requestIdOf, type HrRequest } from '../shared/model/request.js';
 import { TIMESHEET_BATCH_TIMEOUT_MS, type TimesheetRow } from '../shared/ports/timesheet.js';
 import { addDays, localTimeOf, type LocalDate } from '../shared/time.js';
 import { firstDayOf, previousMonthOf } from './schedule.js';
@@ -13,7 +14,44 @@ export const TIMESHEET_BATCH_SIZE = 100;
 
 const timeOf = (t: Date | null) => (t === null ? null : localTimeOf(t));
 
-function rowOf(ctx: JobContext, e: Employee, date: LocalDate, r: AttendanceRecord | undefined): TimesheetRow {
+/** Thứ tự mốc trong cột Notes. `graceReasonShift`: ca có lý do đơn ân hạn đặt ở mốc này (mốc In của ca), `null` nếu không có. */
+const NOTE_SLOTS: { slot: PunchSlot; label: string; graceReasonShift: ShiftName | null }[] = [
+  { slot: 'inMorning', label: 'In sáng', graceReasonShift: 'Sáng' },
+  { slot: 'outMorning', label: 'Out sáng', graceReasonShift: null },
+  { slot: 'inAfternoon', label: 'In chiều', graceReasonShift: 'Chiều' },
+  { slot: 'outAfternoon', label: 'Out chiều', graceReasonShift: null },
+];
+
+/** Gộp mỗi đoạn khoảng trắng có xuống dòng thành một dấu cách, để mỗi mục của cột Notes vẫn nằm trên một dòng. */
+const oneLine = (text: string) => text.replace(/\s*[\r\n]\s*/g, ' ');
+
+/** Cột Notes: Ghi chú mốc và lý do đơn ân hạn theo thứ tự mốc, mỗi mục một dòng; mốc không có giờ thì bỏ phần giờ. */
+function notesOf(
+  r: AttendanceRecord | undefined,
+  date: LocalDate,
+  personnelId: string,
+  graces: Map<string, HrRequest>,
+): string | null {
+  const lines: string[] = [];
+  for (const { slot, label, graceReasonShift } of NOTE_SLOTS) {
+    const time = timeOf(r?.[slot] ?? null);
+    const prefix = time === null ? label : `${label} ${time}`;
+    const note = punchNoteOf(r, slot);
+    if (note !== null) lines.push(`${prefix}: ${oneLine(note)}`);
+    const grace =
+      graceReasonShift === null ? undefined : graces.get(requestIdOf('LATE_GRACE', date, personnelId, graceReasonShift));
+    if (grace !== undefined) lines.push(`${prefix}: ${oneLine(grace.reason)}`);
+  }
+  return lines.length === 0 ? null : lines.join('\n');
+}
+
+function rowOf(
+  ctx: JobContext,
+  e: Employee,
+  date: LocalDate,
+  r: AttendanceRecord | undefined,
+  graces: Map<string, HrRequest>,
+): TimesheetRow {
   return {
     key: recordIdOf(date, e.personnelId),
     date,
@@ -24,6 +62,7 @@ function rowOf(ctx: JobContext, e: Employee, date: LocalDate, r: AttendanceRecor
     afternoonIn: timeOf(r?.inAfternoon ?? null),
     afternoonOut: timeOf(r?.outAfternoon ?? null),
     workedHours: ctx.rules.workedHours(r ?? null),
+    notes: notesOf(r, date, e.personnelId, graces),
   };
 }
 
@@ -34,14 +73,19 @@ function rowOf(ctx: JobContext, e: Employee, date: LocalDate, r: AttendanceRecor
 async function timesheetRows(ctx: JobContext, workDate: LocalDate): Promise<TimesheetRow[]> {
   const start = firstDayOf(previousMonthOf(workDate));
   const from = start < ctx.config.goLiveDate ? ctx.config.goLiveDate : start;
-  const [people, records] = await Promise.all([ctx.employees.list(), ctx.attendance.listInRange(from, workDate)]);
+  const [people, records, requests] = await Promise.all([
+    ctx.employees.list(),
+    ctx.attendance.listInRange(from, workDate),
+    ctx.requests.listInRange(from, workDate),
+  ]);
   const byId = new Map(records.map((r) => [r.recordId, r]));
+  const graces = new Map(requests.filter((q) => q.type === 'LATE_GRACE').map((q) => [q.requestId, q]));
   const sorted = [...people].sort((a, b) => a.personnelId.localeCompare(b.personnelId));
   const rows: TimesheetRow[] = [];
   for (let date = from; date <= workDate; date = addDays(date, 1)) {
     if (ctx.rules.isWeekend(date)) continue;
     for (const e of sorted) {
-      if (isEligible(e, date)) rows.push(rowOf(ctx, e, date, byId.get(recordIdOf(date, e.personnelId))));
+      if (isEligible(e, date)) rows.push(rowOf(ctx, e, date, byId.get(recordIdOf(date, e.personnelId)), graces));
     }
   }
   return rows;

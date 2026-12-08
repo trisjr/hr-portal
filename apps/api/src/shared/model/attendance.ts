@@ -36,6 +36,12 @@ export interface PunchOrigin {
   device: PunchDevice | null;
 }
 
+/**
+ * Ghi chú mốc (ADR 0009): lời nhân viên tự ghi kèm một mốc mình tự bấm, đã bỏ khoảng trắng hai đầu và không rỗng.
+ * Chỉ để Admin đọc, không đổi cách tính công.
+ */
+export type PunchNote = string;
+
 /** Một item của `HR_Attendance_Records`: mỗi người mỗi ngày 1 item, khóa là `recordId`. */
 export interface AttendanceRecord {
   /** Cột `Title`, dạng `ATT-YYYYMMDD-<PersonnelID>`. */
@@ -65,6 +71,13 @@ export interface AttendanceRecord {
   flags: AttendanceFlag[];
   /** Nguồn của từng mốc. Mốc có giờ mà không có mục ở đây là mốc ghi trước khi có Thiết bị bấm. */
   punchOrigins: Partial<Record<PunchSlot, PunchOrigin>>;
+  /** Ghi chú mốc của từng mốc, tối đa một ghi chú mỗi mốc. Mốc không có mục ở đây là mốc không có ghi chú. */
+  punchNotes: Partial<Record<PunchSlot, PunchNote>>;
+}
+
+/** Ghi chú mốc của `slot`, `null` khi không có bản ghi hoặc mốc không có ghi chú. */
+export function punchNoteOf(record: AttendanceRecord | null | undefined, slot: PunchSlot): PunchNote | null {
+  return record?.punchNotes[slot] ?? null;
 }
 
 export function recordIdOf(date: LocalDate, personnelId: string): string {

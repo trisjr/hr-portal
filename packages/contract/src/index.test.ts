@@ -49,7 +49,7 @@ describe('contract DTO types', () => {
         personnelId: 'E1',
         workDate: DAY,
         shift: 'Sáng',
-        state: { kind: 'done', inAt: ISO, late: { kind: 'askReason', lateMinutes: 5 }, outAt: null },
+        state: { kind: 'done', inAt: ISO, late: { kind: 'askReason', lateMinutes: 5 }, outAt: null, note: null },
       },
     };
     const lates = [
@@ -71,8 +71,10 @@ describe('contract DTO types', () => {
     };
     const views: ViewDto[] = [
       { kind: 'checkOut', view: { ...base, logworkEditor: null, state: { kind: 'open' } } },
+      { kind: 'checkOut', view: { ...base, logworkEditor: null, state: { kind: 'early', endsAt: ISO } } },
       { kind: 'checkOut', view: { ...base, logworkEditor: null, state: { kind: 'expired', outAt: null } } },
-      { kind: 'checkOut', view: { ...base, logworkEditor, state: { kind: 'done', outAt: ISO } } },
+      { kind: 'checkOut', view: { ...base, logworkEditor, state: { kind: 'done', outAt: ISO, note: null } } },
+      { kind: 'checkOut', view: { ...base, logworkEditor, state: { kind: 'done', outAt: ISO, note: 'đi khám bệnh' } } },
     ];
     expectTypeOf(views).toEqualTypeOf<ViewDto[]>();
   });
@@ -119,7 +121,7 @@ describe('contract DTO types', () => {
 
   it('dates are strings, not Date', () => {
     // @ts-expect-error Date không phải JSON: phải là chuỗi ISO 8601
-    const bad: ViewDto = { kind: 'checkOut', view: { personnelId: 'E1', workDate: DAY, shift: 'Sáng', logworkEditor: null, state: { kind: 'done', outAt: new Date() } } };
+    const bad: ViewDto = { kind: 'checkOut', view: { personnelId: 'E1', workDate: DAY, shift: 'Sáng', logworkEditor: null, state: { kind: 'done', outAt: new Date(), note: null } } };
     expectTypeOf(bad).not.toBeAny();
     // @ts-expect-error kind lạ bị từ chối
     const unknown: ViewDto = { kind: 'other' };

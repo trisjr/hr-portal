@@ -93,7 +93,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     const shown = await untilCheckOut(sim);
     sim.at(DAY, '17:45');
     const after = checkOutOf(await sim.pressPunch('TNM001', shown));
-    expect(after.state).toEqual({ kind: 'done', outAt: vn(DAY, '17:45') });
+    expect(after.state).toEqual({ kind: 'done', outAt: vn(DAY, '17:45'), note: null });
     expect(after.logworkEditor).toEqual({ categories: CATEGORIES, entries: [] });
     expect(await sim.record('TNM001', DAY)).toMatchObject({ outAfternoon: vn(DAY, '17:45'), logworkStatus: 'Không' });
   });
@@ -105,7 +105,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     const added = viewIn(await sim.pressAddLogwork('TNM001', shown, LINE));
     sim.at(DAY, '17:40');
     const after = checkOutOf(await sim.pressPunch('TNM001', added));
-    expect(after.state).toEqual({ kind: 'done', outAt: vn(DAY, '17:40') });
+    expect(after.state).toEqual({ kind: 'done', outAt: vn(DAY, '17:40'), note: null });
     expect(after.logworkEditor?.entries.map((e) => e.content)).toEqual([LINE.content]);
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       outAfternoon: vn(DAY, '17:40'),
@@ -124,7 +124,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
 
     sim.at(DAY, '18:40');
     const late = await sim.viewFor('TNM001', CHECK_OUT_PM(DAY));
-    expect(checkOutOf(late).state).toEqual({ kind: 'done', outAt: vn(DAY, '17:45') });
+    expect(checkOutOf(late).state).toEqual({ kind: 'done', outAt: vn(DAY, '17:45'), note: null });
     expect(checkOutOf(late).logworkEditor).toEqual({ categories: CATEGORIES, entries: [] });
     const added = viewIn(await sim.pressAddLogwork('TNM001', late, LINE));
     expect(entriesOf(added)).toEqual([LINE]);

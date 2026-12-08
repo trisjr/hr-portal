@@ -236,7 +236,7 @@ describe('Check-out', () => {
     const t = makeTestDeps(at('12:01'));
     const v = await pressOut(t, at('12:01'), action('CHECK_OUT', 'Sáng'));
     expect((await recordOf(t, 'TNM001'))?.outMorning).toEqual(at('12:01'));
-    expect(v.state).toEqual({ kind: 'done', outAt: at('12:01') });
+    expect(v.state).toEqual({ kind: 'done', outAt: at('12:01'), note: null });
     expect(t.rules.callsOf('logworkStatusOf')).toEqual([]);
   });
 
@@ -244,11 +244,11 @@ describe('Check-out', () => {
     ['Sáng', '11:59', '12:00'],
     ['Chiều', '17:29', '17:30'],
   ] as const) {
-    test(`Check-out ${shift} lúc ${time}, trước khi khung mở: từ chối, không ghi Out, không đọc logwork`, async () => {
+    test(`Check-out ${shift} lúc ${time}, trước giờ hết ca, có In mà không ghi chú: từ chối, không ghi Out, không đọc logwork`, async () => {
       const t = makeTestDeps(at(time));
       await seedRecord(t, 'TNM001', { inMorning: at('08:05'), outMorning: shift === 'Chiều' ? at('12:01') : null, inAfternoon: shift === 'Chiều' ? at('13:31') : null });
       const result = await press(t, at(time), action('CHECK_OUT', shift));
-      expect(messageOf(result)).toBe(`Check-out opens at ${opens}.`);
+      expect(messageOf(result)).toBe(`Enter a note to check out before ${opens}.`);
       const r = await recordOf(t, 'TNM001');
       expect(shift === 'Sáng' ? r?.outMorning : r?.outAfternoon).toBeNull();
       expect(t.rules.callsOf('logworkStatusOf')).toEqual([]);
@@ -301,7 +301,7 @@ describe('Check-out', () => {
       clickUpTasks: '[16:20] Dev — Làm API',
     });
     expect(t.rules.callsOf('logworkStatusOf')).toHaveLength(1);
-    expect(v.state).toEqual({ kind: 'done', outAt: at('19:00') });
+    expect(v.state).toEqual({ kind: 'done', outAt: at('19:00'), note: null });
   });
 
   test('lựa chọn Quên bấm cũ (forgot) không còn: lượt bấm không hợp lệ, không ghi 17:30', async () => {
@@ -371,7 +371,7 @@ describe('Check-out', () => {
     const v = await pressOut(t, at('17:50'), action('CHECK_OUT', 'Chiều'));
     expect((await recordOf(t, 'TNM001'))?.outAfternoon).toEqual(at('17:40'));
     expect(t.rules.callsOf('logworkStatusOf')).toEqual([]);
-    expect(v.state).toEqual({ kind: 'done', outAt: at('17:40') });
+    expect(v.state).toEqual({ kind: 'done', outAt: at('17:40'), note: null });
   });
 
   test('tự bấm không ghi log điều chỉnh', async () => {

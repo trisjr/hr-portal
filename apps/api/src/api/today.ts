@@ -91,7 +91,7 @@ export async function todayPage(
 }
 
 /**
- * Lần tới trang Today đổi theo giờ: khung của khối còn `open` mở hoặc đóng, ca chưa Check-in thành ca vắng
+ * Lần tới trang Today đổi theo giờ: khung của khối còn `open` (hoặc Check-out `early`) mở hoặc đóng, ca chưa Check-in thành ca vắng
  * (giờ của job ca vắng). `null` khi không còn gì đổi hôm nay,
  * kể cả ngày không có khối nào. Luôn sau `now` để web không tải lại liên tục.
  */
@@ -112,13 +112,17 @@ export function nextChangeAt(deps: SiteDeps, punches: View[], now: Date): Date |
  * `viewOfIntent` coi mọi lúc trước `end` là `open`, nên khung chưa mở phải tách ra ở đây (spec mục 6.2).
  */
 export function punchOpensAt(deps: SiteDeps, v: View, now: Date): Date | null {
+  if ((v.kind !== 'checkIn' && v.kind !== 'checkOut') || v.view.state.kind !== 'open') return null;
   const w = openWindowOf(deps, v);
   return w !== null && now < w.start ? w.start : null;
 }
 
-/** Khung của khối check-in/check-out còn `open` (chưa mở hoặc đang mở); khối khác hoặc đã xong, hết hạn thì `null`. */
+/**
+ * Khung của khối check-in/check-out còn `open` (chưa mở hoặc đang mở) hoặc Check-out `early` (Out sớm trước khung);
+ * khối khác hoặc đã xong, hết hạn thì `null`.
+ */
 function openWindowOf(deps: SiteDeps, v: View): PunchWindow | null {
-  if ((v.kind !== 'checkIn' && v.kind !== 'checkOut') || v.view.state.kind !== 'open') return null;
+  if ((v.kind !== 'checkIn' && v.kind !== 'checkOut') || (v.view.state.kind !== 'open' && v.view.state.kind !== 'early')) return null;
   const card = v.kind === 'checkIn' ? 'CHECK_IN' : 'CHECK_OUT';
   return punchWindow(v.view.workDate, card, v.view.shift, deps.config.shifts);
 }

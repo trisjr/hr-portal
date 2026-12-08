@@ -55,7 +55,7 @@ describe('UAT #2: bấm Check-in sáng lúc 08:05', () => {
     sim.at(DAY, '08:05');
     const after = checkInOf(await sim.pressPunch('TNM001', sent));
 
-    expect(after.state).toEqual({ kind: 'done', inAt: vn(DAY, '08:05'), late: { kind: 'none' }, outAt: null });
+    expect(after.state).toEqual({ kind: 'done', inAt: vn(DAY, '08:05'), late: { kind: 'none' }, outAt: null, note: null });
   });
 
   it('bấm lại lúc 08:07 không tạo bản ghi thứ hai, giữ In sáng 08:05', async () => {

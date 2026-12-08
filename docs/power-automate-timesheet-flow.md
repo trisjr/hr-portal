@@ -12,6 +12,7 @@ Những điều cần biết trước:
 - Mỗi đêm service tính lại các dòng từ ngày đầu tháng trước tới hôm nay và chỉ gửi những dòng đã đổi kể từ lần gửi thành công trước. Lần chạy đầu gửi cả cửa sổ (khoảng 1.000 dòng, nhiều lô).
 - Lô nào lỗi thì đêm sau service tự gửi lại; đêm có lỗi thì Nhóm Admin nhận một cảnh báo ghi số dòng chưa đẩy được.
 - Site và List đích chỉ nằm trong flow. Chuyển List sang chỗ khác thì sửa flow, không cần deploy lại service.
+- List và flow dựng trước khi có cột **Notes** (ADR 0009) thì làm thêm mục 7 để bật cột này. Service gửi trường `notes` ngay sau khi deploy; flow chưa sửa thì chỉ bỏ qua trường đó, không lỗi.
 - Chưa đặt `TIMESHEET_FLOW_URL` thì job 23:00 chỉ ghi log "Sync Bảng giờ đang tắt", kể cả ở production. Vì vậy service deploy được trước khi dựng xong List và flow.
 
 Tenant đã cho phép trigger HTTP "Anyone" và owner đã có license Premium cho flow thông báo, nên không cần xin quản trị tenant gì thêm. Chỉ cần quyền **Edit** trên List mới cho tài khoản đứng tên connection SharePoint của flow (mục 2.3).
@@ -42,6 +43,7 @@ Tên cột dưới đây là tên flow dùng ở mục 2.6. Đặt đúng chữ 
 | **Afternoon In** | Single line of text | Giờ In chiều, như trên |
 | **Afternoon Out** | Single line of text | Giờ Out chiều, như trên |
 | **Worked Hours** | Number | **Number of decimal places**: 2. Giờ làm dạng số thập phân (8 giờ 25 phút là `8.42`) |
+| **Notes** | Multiple lines of text | **Type of text**: Plain text. Ghi chú mốc và lý do đơn ân hạn trong ngày, mỗi mục một dòng; trống khi không có |
 
 Vì sao giờ là cột chữ chứ không phải cột ngày giờ: cột ngày giờ của SharePoint đổi theo múi giờ của site và của người xem, giờ dễ bị lệch. Chữ `HH:mm` luôn hiện đúng giờ Việt Nam mà HR Portal tính.
 
@@ -114,7 +116,8 @@ Giữ chuỗi này để dán vào bước 2.2 và vào biến môi trường �
           "morningOut": { "type": ["string", "null"] },
           "afternoonIn": { "type": ["string", "null"] },
           "afternoonOut": { "type": ["string", "null"] },
-          "workedHours": { "type": "number" }
+          "workedHours": { "type": "number" },
+          "notes": { "type": ["string", "null"] }
         }
       }
     }
@@ -133,6 +136,7 @@ Giữ chuỗi này để dán vào bước 2.2 và vào biến môi trường �
 | `employeeName` | Họ tên | Employee Name |
 | `morningIn`, `morningOut`, `afternoonIn`, `afternoonOut` | Giờ `HH:mm` giờ Việt Nam, `null` khi không có mốc | Morning In, Morning Out, Afternoon In, Afternoon Out |
 | `workedHours` | Giờ làm, số thập phân 2 chữ số (`8.42`) | Worked Hours |
+| `notes` | Ghi chú mốc của từng mốc và lý do đơn ân hạn của ca (ở dòng In của ca đó, bất kể đơn đã duyệt, từ chối hay đang chờ), mỗi mục một dòng theo thứ tự In sáng, Out sáng, In chiều, Out chiều, dạng `<Mốc> HH:mm: <nội dung>` (ví dụ `Out chiều 15:00: đi khám bệnh`). `null` khi không có mục nào | Notes |
 
 ### 2.2 Kiểm header `X-HR-Secret`, nhánh False trả 401
 
@@ -184,8 +188,9 @@ Nhánh **False**: action **Create item** (SharePoint), **Site Address** và **Li
 | **Afternoon In** | `items('Apply_to_each')?['afternoonIn']` |
 | **Afternoon Out** | `items('Apply_to_each')?['afternoonOut']` |
 | **Worked Hours** | `items('Apply_to_each')?['workedHours']` |
+| **Notes** | `items('Apply_to_each')?['notes']` |
 
-- Giờ là `null` thì ô phải thành trống, kể cả khi trước đó có giá trị (ví dụ Chấm hộ xóa một mốc). **[cần kiểm]** bằng bài thử (b) ở mục 4: nếu ô cũ vẫn giữ giá trị, đổi expression thành `coalesce(items('Apply_to_each')?['morningIn'], '')` cho cả bốn cột giờ.
+- Giờ là `null` thì ô phải thành trống, kể cả khi trước đó có giá trị (ví dụ Chấm hộ xóa một mốc). **[cần kiểm]** bằng bài thử (b) ở mục 4: nếu ô cũ vẫn giữ giá trị, đổi expression thành `coalesce(items('Apply_to_each')?['morningIn'], '')` cho cả bốn cột giờ và cột **Notes**.
 - **[cần kiểm]** cột **Date** hiện đúng ngày gửi lên, không lùi một ngày do múi giờ của site (bài thử (a)). Lệch thì báo lại.
 
 ### 2.7 Trả 200 hoặc 502
@@ -318,3 +323,16 @@ Xong thì xóa các dòng `TNM999` trên List và đóng shell (hoặc `unset FL
 Lô lỗi không chặn các lô sau trong cùng đêm. Hết lượt mà có lô lỗi thì Nhóm Admin nhận **một** cảnh báo ghi số dòng chưa đẩy được và lỗi đầu tiên (đã che URL và secret); đêm sau service gửi lại các dòng đó.
 
 Mỗi lượt chạy tối đa **30 phút**. Khi chỉ còn chưa tới 2 phút (thời gian chờ một lô), service không gửi lô mới: các dòng chưa gửi tính vào số dòng chưa đẩy trong cùng cảnh báo đó và được gửi ở lượt sau.
+
+## 7. Thêm cột Notes cho List và flow đã dựng
+
+Làm một lần nếu List `HR_Timesheet` và flow đã dựng trước khi có cột **Notes** (ADR 0009). Service đã deploy gửi được ngay: flow cũ bỏ qua trường `notes`, nên làm mục này lúc nào cũng được.
+
+1. Trên List `HR_Timesheet`: **+ Add column** → **Multiple lines of text**, tên `Notes`, **Type of text** chọn Plain text (như bảng ở mục 1.2). Thêm cột vào view **All Items** nếu cần.
+2. Trong flow `HR Portal - Timesheet`:
+   - Trigger: thay **Request Body JSON Schema** bằng schema ở mục 2.1 (có thêm `notes`).
+   - **Update item** và **Create item**: điền cột **Notes** bằng `items('Apply_to_each')?['notes']` (mục 2.6).
+   - **Save**. URL của trigger không đổi.
+3. Kiểm lại bằng một lần chạy thử như mục 4 (a), thêm `"notes": "Out chiều 15:00: thử"` vào dòng: ô Notes của dòng `TNM999` hiện đúng chữ đó. Xóa dòng thử sau đó.
+
+**Gửi lại cả cửa sổ một lần.** Thêm trường `notes` làm đổi dấu băm của mọi dòng, nên đêm 23:00 đầu tiên sau khi deploy bản có `notes`, service gửi lại toàn bộ cửa sổ (từ đầu tháng trước tới hôm nay, khoảng 1.000 dòng, nhiều lô) như lần chạy đầu. Đây là điều đã tính trước, chỉ xảy ra một lần; các đêm sau chỉ gửi dòng đổi như cũ. Nếu đêm đó flow chưa có cột Notes, cột này sẽ chỉ được điền cho dòng nào đổi về sau: muốn điền đủ cả cửa sổ thì làm mục này trước đêm deploy.

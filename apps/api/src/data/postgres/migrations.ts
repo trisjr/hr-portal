@@ -259,6 +259,10 @@ export const MIGRATIONS: readonly string[] = [
     hash text NOT NULL
   );
   `,
+  // Ghi chú mốc của từng mốc (ADR 0009, issue #154). Bản ghi cũ để trống: không mốc nào có ghi chú.
+  `
+  ALTER TABLE attendance_records ADD COLUMN punch_notes jsonb NOT NULL DEFAULT '{}';
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

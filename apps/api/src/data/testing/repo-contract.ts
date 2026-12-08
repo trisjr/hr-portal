@@ -126,6 +126,7 @@ export function record(date: LocalDate, personnelId: string, patch: Partial<Atte
     sourceAudit: [],
     flags: [],
     punchOrigins: {},
+    punchNotes: {},
     ...patch,
   };
 }
@@ -274,6 +275,18 @@ export function describeRepoContract(
       expect(await attendance.mutate(id, () => r)).toEqual(r);
       expect(await attendance.get(id)).toEqual(r);
       expect(await attendance.get('ATT-khong-co')).toBeNull();
+    });
+
+    test('ghi chú mốc của từng mốc: ghi rồi đọc lại đúng', async () => {
+      const { attendance } = await make();
+      const r = record(date, 'TNM001', {
+        inMorning: new Date('2026-12-07T01:40:00Z'),
+        outMorning: new Date('2026-12-07T03:00:00Z'),
+        punchNotes: { inMorning: 'Xe hỏng giữa đường', outMorning: 'Đi khám bệnh, "gấp"\nmai bù' },
+      });
+      await attendance.mutate(id, () => r);
+      expect((await attendance.get(id))!.punchNotes).toEqual(r.punchNotes);
+      expect((await attendance.listInRange(date, date))[0]!.punchNotes).toEqual(r.punchNotes);
     });
 
     test('listInRange lấy cả hai đầu', async () => {

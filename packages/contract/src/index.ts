@@ -184,7 +184,8 @@ export interface CheckInViewDto {
   state:
     | { kind: 'open' }
     | { kind: 'expired'; inAt: IsoDateTime | null; outAt: IsoDateTime | null }
-    | { kind: 'done'; inAt: IsoDateTime; late: LatePromptDto; outAt: IsoDateTime | null };
+    /** `note`: ghi chú mốc của In, `null` khi không có. */
+    | { kind: 'done'; inAt: IsoDateTime; late: LatePromptDto; outAt: IsoDateTime | null; note: string | null };
 }
 
 export interface CheckOutViewDto {
@@ -195,8 +196,11 @@ export interface CheckOutViewDto {
   logworkEditor: LogworkEditorDto | null;
   state:
     | { kind: 'open' }
+    /** Trước giờ hết ca, ca đã có In, chưa có Out: form Out sớm, bắt buộc ghi chú mốc. `endsAt`: giờ hết ca. */
+    | { kind: 'early'; endsAt: IsoDateTime }
     | { kind: 'expired'; outAt: IsoDateTime | null }
-    | { kind: 'done'; outAt: IsoDateTime };
+    /** `note`: ghi chú mốc của Out, `null` khi không có. */
+    | { kind: 'done'; outAt: IsoDateTime; note: string | null };
 }
 
 export interface ApprovalViewDto {
@@ -503,6 +507,8 @@ export interface AttendanceSlotDto {
   source: PunchTriggerDto | null;
   /** Chỉ mốc tự bấm có thiết bị bấm; `'expired'` khi đã bị xóa theo hạn lưu. */
   device: PunchDeviceDto | ExpiredPunchDeviceDto | null;
+  /** Ghi chú mốc (ADR 0009), ai xem được giờ mốc thì xem được ghi chú; `null` khi mốc không có ghi chú. */
+  note: string | null;
 }
 
 /** Một người, một ngày trên trang Attendance detail (`GET /api/attendance-detail/:date/:personnelId`): 4 mốc theo thứ tự trong ngày. */

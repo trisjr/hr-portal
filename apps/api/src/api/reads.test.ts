@@ -209,6 +209,25 @@ describe('GET /api/today', () => {
     expect((await opens('09:00'))[0]).toBeNull();
   });
 
+  test('ca sáng đã có In, trước 12:00: khối Check-out sáng là Out sớm (early, hết ca 12:00), không có opensAt', async () => {
+    const { get, seed } = setup('10:00');
+    await seed('TNM001', { inMorning: vn(DAY, '08:00') });
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.punches[1]).toEqual({
+      view: {
+        kind: 'checkOut',
+        view: {
+          personnelId: 'TNM001',
+          workDate: DAY,
+          shift: 'Sáng',
+          logworkEditor: null,
+          state: { kind: 'early', endsAt: vn(DAY, '12:00').toISOString() },
+        },
+      },
+      opensAt: null,
+    });
+  });
+
   const pendingOf = async (get: ReturnType<typeof setup>['get'], upn?: string) =>
     ((await (await get('/api/today', upn)).json()) as TodayDto).pending;
 

@@ -1,4 +1,4 @@
-import { recordIdOf, type AttendanceRecord, type PunchDevice } from '../../shared/model/attendance.js';
+import { punchNoteOf, recordIdOf, type AttendanceRecord, type PunchDevice, type PunchNote } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
 import { formatTime } from '../../shared/format.js';
 import type { DailyLogwork } from '../../shared/ports/logwork.js';
@@ -22,7 +22,16 @@ type PunchAction = Extract<ActionData, { verb: 'punch' }>;
  */
 async function writeSelfPunch(
   deps: BotDeps,
-  i: { employee: Employee; workDate: LocalDate; slot: PunchSlot; at: Date; now: Date; daily: DailyLogwork | null; device: PunchDevice },
+  i: {
+    employee: Employee;
+    workDate: LocalDate;
+    slot: PunchSlot;
+    at: Date;
+    now: Date;
+    daily: DailyLogwork | null;
+    device: PunchDevice;
+    note?: PunchNote | null;
+  },
 ): Promise<AttendanceRecord> {
   const { record } = await writeDay(deps, {
     employee: i.employee,
@@ -40,6 +49,7 @@ async function writeSelfPunch(
         trigger: 'self',
         device: i.device,
         overwrite: false,
+        note: i.note ?? null,
       });
       if (i.daily === null || r.changes.length === 0) return r;
       const logworkStatus = deps.rules.logworkStatusOf({
@@ -71,29 +81,44 @@ async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now
   return viewResult(checkInDoneView(deps, { ...base, record, late }));
 }
 
-/** Check-out chỉ mở từ giờ kết thúc ca; về trước giờ thì Admin chấm hộ (ADR 0001). */
+/**
+ * Check-out. Đã có Out thì bấm lại không ghi đè, trả thẻ đã ghi (kể cả Out chấm hộ ở ca chưa có In). Từ giờ hết ca: như
+ * thường, không cần ghi chú. Trước giờ hết ca (ADR 0009): ca chưa có In thì báo giờ mở; ca đã có In thì là Out sớm, ghi ở
+ * giờ thật và bắt buộc kèm ghi chú mốc.
+ */
 async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, now: Date, device: PunchDevice): Promise<ActionResult> {
   const base = { personnelId: actor.personnelId, workDate: a.workDate, shift: a.shift };
   const slot = slotOf('CHECK_OUT', a.shift);
+  const id = recordIdOf(a.workDate, actor.personnelId);
   const window = punchWindow(a.workDate, 'CHECK_OUT', a.shift, deps.config.shifts);
-  if (now < window.start) return notice(`Check-out opens at ${formatTime(window.start)}.`);
+  const early = now < window.start;
+  const existing = await deps.attendance.get(id);
   const editor = await logworkEditorOf(deps, actor, a.workDate, a.shift);
   const checkOut = (state: CheckOutView['state']) => viewResult({ kind: 'checkOut', view: { ...base, logworkEditor: editor, state } });
-  const existing = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
   const existingOut = existing?.[slot] ?? null;
-  if (!isOpen(window, now)) {
+  if (!early && !isOpen(window, now)) {
     return checkOut({ kind: 'expired', outAt: existingOut });
   }
 
-  // Bấm lại khi đã có Out: không ghi, không đọc lại logwork.
-  if (existingOut !== null) return checkOut({ kind: 'done', outAt: existingOut });
+  // Bấm lại khi đã có Out (kể cả Out sớm, Out chấm hộ ở ca chưa có In): không ghi, không đọc lại logwork.
+  if (existingOut !== null) return checkOut({ kind: 'done', outAt: existingOut, note: punchNoteOf(existing, slot) });
 
-  // Out chiều đọc dòng logwork để đặt `LogworkStatus`. Đọc và ghi trong lượt logwork của bản ghi: dòng thêm, sửa, xóa lúc đó được tính lại sau lần ghi này.
-  const record = await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
+  if (early && (existing?.[slotOf('CHECK_IN', a.shift)] ?? null) === null) {
+    return notice(`Check-out opens at ${formatTime(window.start)}.`);
+  }
+
+  // Ghi chú chỉ đi cùng Out sớm; Out từ giờ hết ca không lưu ghi chú.
+  const note = early ? (a.note ?? null) : null;
+  if (early && note === null) {
+    return notice(`Enter a note to check out before ${formatTime(window.start)}.`);
+  }
+
+  // Out chiều (kể cả Out sớm) đọc dòng logwork để đặt `LogworkStatus`. Đọc và ghi trong lượt logwork của bản ghi: dòng thêm, sửa, xóa lúc đó được tính lại sau lần ghi này.
+  const record = await logworkTurns.run(id, async () => {
     const daily = slot === 'outAfternoon' ? await deps.logwork.getDailyLogwork(actor, a.workDate) : null;
-    return writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot, at: now, now, daily, device });
+    return writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot, at: now, now, daily, device, note });
   });
-  return checkOut({ kind: 'done', outAt: record[slot]! });
+  return checkOut({ kind: 'done', outAt: record[slot]!, note: punchNoteOf(record, slot) });
 }
 
 /** `device`: thiết bị bấm của request, lưu cùng mốc được ghi (ADR 0007). */
