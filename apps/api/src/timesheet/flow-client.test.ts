@@ -18,6 +18,7 @@ const ROWS: TimesheetRow[] = [
     afternoonIn: '13:25',
     afternoonOut: '18:00',
     workedHours: 8.42,
+    notes: 'Out chiều 18:00: đón con',
   },
   {
     key: 'ATT-20261208-TNM002',
@@ -29,6 +30,7 @@ const ROWS: TimesheetRow[] = [
     afternoonIn: null,
     afternoonOut: null,
     workedHours: 0,
+    notes: null,
   },
 ];
 
@@ -70,6 +72,7 @@ describe('createTimesheetFlowClient', () => {
           afternoonIn: '13:25',
           afternoonOut: '18:00',
           workedHours: 8.42,
+          notes: 'Out chiều 18:00: đón con',
         },
         {
           key: 'ATT-20261208-TNM002',
@@ -81,6 +84,7 @@ describe('createTimesheetFlowClient', () => {
           afternoonIn: null,
           afternoonOut: null,
           workedHours: 0,
+          notes: null,
         },
       ],
     });

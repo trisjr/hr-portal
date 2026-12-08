@@ -411,11 +411,11 @@ describe('Bảng giờ: cột Notes (Ghi chú mốc và lý do đơn ân hạn, 
     await syncAt(h, '2026-12-08');
     const sent = h.timesheet.calls.length;
 
-    await h.repos.attendance.mutate(recordIdOf(d('2026-12-08'), 'TNM001'), (r) => ({
-      ...r,
+    await seedRecord(h, 'TNM001', '2026-12-08', {
+      inMorning: vn('2026-12-08', '08:00'),
       outMorning: vn('2026-12-08', '10:00'),
       punchNotes: { outMorning: 'đón con' },
-    }));
+    });
     await syncNight(h, '2026-12-09');
 
     expect(sentKeys(h, sent)).toContain('ATT-20261208-TNM001');
