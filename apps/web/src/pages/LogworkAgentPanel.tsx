@@ -169,10 +169,7 @@ function CreateTokenDialog({ onClose, onCreated }: { onClose: () => void; onCrea
   );
 }
 
-const isPast = (iso: string) => new Date(iso).getTime() <= Date.now();
-
 function TokenRow({ token, busy, onRevoke }: { token: PersonalAccessTokenDto; busy: boolean; onRevoke: () => void }) {
-  const expired = isPast(token.expiresAt);
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3.5 py-3">
       <div className="min-w-0">
@@ -180,7 +177,7 @@ function TokenRow({ token, busy, onRevoke }: { token: PersonalAccessTokenDto; bu
         <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
           <span>Created {formatDateTime(token.createdAt)}</span>
           <span>
-            {expired ? 'Expired' : 'Expires'} {formatDateTime(token.expiresAt)}
+            {token.expired ? 'Expired' : 'Expires'} {formatDateTime(token.expiresAt)}
           </span>
           <span>Last used: {token.lastUsedAt === null ? 'Never' : formatDateTime(token.lastUsedAt)}</span>
         </p>

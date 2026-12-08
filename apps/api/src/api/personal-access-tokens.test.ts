@@ -40,6 +40,7 @@ describe('tạo và liệt kê token', () => {
       name: 'Claude Code laptop',
       createdAt: '2026-12-07T02:00:00.000Z',
       expiresAt: '2027-01-06T02:00:00.000Z',
+      expired: false,
       lastUsedAt: null,
     });
 
@@ -48,7 +49,16 @@ describe('tạo và liệt kê token', () => {
     expect(text).not.toContain(created.secret);
     const list = JSON.parse(text) as PersonalAccessTokenDto[];
     expect(list).toEqual([created.token]);
-    expect(Object.keys(list[0]!).sort()).toEqual(['createdAt', 'expiresAt', 'id', 'lastUsedAt', 'name']);
+    expect(Object.keys(list[0]!).sort()).toEqual(['createdAt', 'expired', 'expiresAt', 'id', 'lastUsedAt', 'name']);
+  });
+
+  test('token tới giờ hết hạn theo đồng hồ của service vẫn trong danh sách, có expired', async () => {
+    const { t, api, createToken } = await setupMcpServer({ now: NOW });
+    const created = await createToken(MEMBER, { days: 30 });
+    t.clock.set(new Date('2027-01-06T01:59:00.000Z'));
+    expect(await (await api('GET', '/api/personal-tokens', MEMBER)).json()).toEqual([{ ...created.token, expired: false }]);
+    t.clock.set(new Date('2027-01-06T02:00:00.000Z'));
+    expect(await (await api('GET', '/api/personal-tokens', MEMBER)).json()).toEqual([{ ...created.token, expired: true }]);
   });
 
   test('hạn 60 và 90 ngày được; hạn khác hoặc thiếu tên bị từ chối', async () => {

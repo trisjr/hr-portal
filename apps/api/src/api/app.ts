@@ -333,7 +333,8 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
   });
 
   app.get('/api/personal-tokens', async (c) => {
-    const list: PersonalAccessTokenDto[] = await listPersonalAccessTokens(deps.personalAccessTokens!, c.get('viewer').employee!);
+    const store = deps.personalAccessTokens!;
+    const list: PersonalAccessTokenDto[] = await listPersonalAccessTokens({ store, clock: deps.clock }, c.get('viewer').employee!);
     return c.json(list);
   });
 

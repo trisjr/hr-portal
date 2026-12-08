@@ -580,6 +580,7 @@ describe('Connect an AI agent', () => {
     name: 'Claude Code laptop',
     createdAt: '2026-12-01T02:30:00.000Z',
     expiresAt: '2027-03-01T02:30:00.000Z',
+    expired: false,
     lastUsedAt: null,
     ...over,
   });
@@ -770,10 +771,8 @@ describe('Connect an AI agent', () => {
       await waitFor(() => expect(deletes).toBe(2));
     });
 
-    test('token hết hạn vẫn hiện, ghi "Expired"', async () => {
-      vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(new Date('2026-12-09T05:00:00.000Z'));
-      setupAgent([token({ expiresAt: '2026-12-01T02:30:00.000Z' })]);
+    test('token API báo hết hạn vẫn hiện, ghi "Expired"', async () => {
+      setupAgent([token({ expiresAt: '2026-12-01T02:30:00.000Z', expired: true })]);
       renderRoute(`/logwork/${MONTH}`);
       expect(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByText('Expired 01/12/2026 09:30')).toBeInTheDocument();
     });

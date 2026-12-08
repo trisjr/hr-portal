@@ -11,16 +11,22 @@ const BAD_DAYS = `days must be one of ${PERSONAL_TOKEN_LIFETIMES.join(', ')}.`;
 const MAX_NAME = 100;
 const DAY_MS = 86_400_000;
 
-const toDto = (t: PersonalAccessToken): PersonalAccessTokenDto => ({
+/** Bản gửi trang của token `t` lúc `now`. Hết hạn khi `expiresAt <= now`, khớp `findUsable`. */
+const toDto = (t: PersonalAccessToken, now: Date): PersonalAccessTokenDto => ({
   id: t.id,
   name: t.name,
   createdAt: t.createdAt.toISOString(),
   expiresAt: t.expiresAt.toISOString(),
+  expired: t.expiresAt <= now,
   lastUsedAt: t.lastUsedAt?.toISOString() ?? null,
 });
 
-export async function listPersonalAccessTokens(store: PersonalAccessTokenStore, owner: Employee): Promise<PersonalAccessTokenDto[]> {
-  return (await store.listOwn(owner.personnelId)).map(toDto);
+export async function listPersonalAccessTokens(
+  d: { store: PersonalAccessTokenStore; clock: Clock },
+  owner: Employee,
+): Promise<PersonalAccessTokenDto[]> {
+  const now = d.clock.now();
+  return (await d.store.listOwn(owner.personnelId)).map((t) => toDto(t, now));
 }
 
 /** Tạo token `{ name, days }` cho `owner`. Token 32 byte ngẫu nhiên chỉ trả ở đây; kho giữ hash. */
@@ -42,5 +48,5 @@ export async function createPersonalAccessToken(
     createdAt: now,
     expiresAt: new Date(now.getTime() + days * DAY_MS),
   });
-  return { kind: 'ok', value: { token: toDto(token), secret } };
+  return { kind: 'ok', value: { token: toDto(token, now), secret } };
 }

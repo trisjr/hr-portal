@@ -132,6 +132,8 @@ export interface PersonalAccessTokenDto {
   name: string;
   createdAt: IsoDateTime;
   expiresAt: IsoDateTime;
+  /** Đã tới `expiresAt` theo đồng hồ của service: `/mcp` không nhận token này nữa. */
+  expired: boolean;
   /** `null` khi chưa dùng lần nào. */
   lastUsedAt: IsoDateTime | null;
 }
