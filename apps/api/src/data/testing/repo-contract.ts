@@ -662,7 +662,6 @@ export function describeRepoContract(
     let seq = 0;
     const draft = (patch: Partial<Omit<LogworkDraft, 'draftId'>> = {}): Omit<LogworkDraft, 'draftId'> => ({
       personnelId: 'TNM001',
-      workDate: day,
       createdAt: new Date('2026-12-07T14:00:00Z'),
       category: 'HR Portal',
       content: 'Viết test',
@@ -672,7 +671,7 @@ export function describeRepoContract(
       ...patch,
     });
 
-    test('add trả bản nháp kèm draftId không trùng id dòng logwork; listRange theo ngày rồi giờ tạo, chỉ của người đó', async () => {
+    test('add trả bản nháp kèm draftId không trùng id dòng logwork; list theo giờ tạo rồi thứ tự thêm, chỉ của người đó', async () => {
       const { logworkDrafts, logworkEntries } = await make();
       const line = await logworkEntries.add({
         personnelId: 'TNM001', workDate: day, addedAt: new Date('2026-12-07T03:00:00Z'), category: 'HR Portal', content: 'Dòng', links: [],
@@ -683,12 +682,11 @@ export function describeRepoContract(
       expect(late.draftId).not.toBe(line.lineId);
       const early = await logworkDrafts.add(draft({ createdAt: new Date('2026-12-07T13:00:00Z'), content: 'Sớm' }));
       const twin = await logworkDrafts.add(draft({ createdAt: new Date('2026-12-07T15:00:00Z'), content: 'Muộn, sau' }));
-      const tuesday = await logworkDrafts.add(draft({ workDate: d('2026-12-08'), createdAt: new Date('2026-12-07T12:00:00Z') }));
-      await logworkDrafts.add(draft({ workDate: d('2026-12-06') }));
-      await logworkDrafts.add(draft({ workDate: d('2026-12-09') }));
+      const nextDay = await logworkDrafts.add(draft({ createdAt: new Date('2026-12-08T01:00:00Z'), content: 'Hôm sau' }));
+      const earliest = await logworkDrafts.add(draft({ createdAt: new Date('2026-12-01T12:00:00Z'), content: 'Tuần trước' }));
       await logworkDrafts.add(draft({ personnelId: 'TNM002' }));
-      expect(await logworkDrafts.listRange('TNM001', day, d('2026-12-08'))).toEqual([early, late, twin, tuesday]);
-      expect(await logworkDrafts.listRange('TNM003', day, d('2026-12-08'))).toEqual([]);
+      expect(await logworkDrafts.list('TNM001')).toEqual([earliest, early, late, twin, nextDay]);
+      expect(await logworkDrafts.list('TNM003')).toEqual([]);
       expect(await logworkEntries.listDay('TNM001', day)).toEqual([line]);
     });
 
@@ -700,7 +698,7 @@ export function describeRepoContract(
       expect(await logworkDrafts.findByRequestId('TNM002', 'req-x')).toEqual(theirs);
       expect(await logworkDrafts.findByRequestId('TNM001', 'req-y')).toBeNull();
       await expect(logworkDrafts.add(draft({ requestId: 'req-x', content: 'Lần hai' }))).rejects.toThrow();
-      expect(await logworkDrafts.listRange('TNM001', day, day)).toEqual([mine]);
+      expect(await logworkDrafts.list('TNM001')).toEqual([mine]);
     });
 
     test('update đổi hạng mục, nội dung, link, giữ phần còn lại; khóa của người khác hay id không có thì null', async () => {
@@ -711,7 +709,7 @@ export function describeRepoContract(
         expect(await logworkDrafts.update(key, fields)).toBeNull();
       }
       expect(await logworkDrafts.update(mine, fields)).toEqual({ ...mine, ...fields });
-      expect(await logworkDrafts.listRange('TNM001', day, day)).toEqual([{ ...mine, ...fields }]);
+      expect(await logworkDrafts.list('TNM001')).toEqual([{ ...mine, ...fields }]);
     });
 
     test('remove lấy ra đúng bản nháp một lần: lần sau, khóa của người khác hay hai lượt cùng lúc chỉ một lượt được', async () => {
@@ -724,7 +722,7 @@ export function describeRepoContract(
       expect(await logworkDrafts.findByRequestId('TNM001', first.requestId)).toBeNull();
       const both = await Promise.all([logworkDrafts.remove(second), logworkDrafts.remove(second)]);
       expect(both.filter((x) => x !== null)).toEqual([second]);
-      expect(await logworkDrafts.listRange('TNM001', day, day)).toEqual([]);
+      expect(await logworkDrafts.list('TNM001')).toEqual([]);
     });
   });
 

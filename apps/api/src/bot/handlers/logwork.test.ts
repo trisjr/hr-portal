@@ -7,7 +7,7 @@ import { parseLocalDate } from '../../shared/time.js';
 import { emptyRecord } from '../punches.js';
 import { addFromAgent, writeLogwork } from './logwork.js';
 import { discardDraft, editDraft } from './logwork-draft.js';
-import { confirmDraft } from './logwork-draft-confirm.js';
+import { confirmDraft, confirmDrafts } from './logwork-draft-confirm.js';
 
 /** Thứ 2. */
 const DAY = '2026-12-07';
@@ -103,7 +103,7 @@ describe('writeLogwork', () => {
     expect(await h.repos.attendance.get(recordIdOf(D, 'TNM001'))).toMatchObject({ logworkStatus: 'Không', clickUpTasks: null });
   });
 
-  test('hai lượt thêm qua MCP cùng requestId chạy đồng thời: cùng nội dung thì cùng một bản nháp hay dòng; khác ngày thì lượt sau báo requestId đã dùng, không ném lỗi', async () => {
+  test('hai lượt thêm qua MCP cùng requestId chạy đồng thời: cùng nội dung thì cùng một bản nháp hay dòng, bản nháp bỏ qua ngày gửi; dòng khác ngày thì lượt sau báo requestId đã dùng, không ném lỗi', async () => {
     const { h } = await setup();
     const tnm001 = h.people.find((p) => p.personnelId === 'TNM001')!;
     const add = (requestId: string, workDate = D) =>
@@ -111,14 +111,14 @@ describe('writeLogwork', () => {
     const reused = { ok: false, message: 'This requestId was already used for a different line. Send a new requestId to add a new line.' };
     const from = parseLocalDate('2026-12-01');
 
-    // Chưa có mốc nào: bản nháp.
+    // Chưa có mốc nào: bản nháp, không mang ngày nên ngày gửi khác vẫn là cùng một lượt.
     const [a, b] = await Promise.all([add('req-race'), add('req-race')]);
     expect(a).toMatchObject({ ok: true, kind: 'draft' });
     expect(b).toEqual(a);
     const [c, d] = await Promise.all([add('req-race-2'), add('req-race-2', parseLocalDate('2026-12-04'))]);
     expect(c).toMatchObject({ ok: true, kind: 'draft' });
-    expect(d).toEqual(reused);
-    expect(await h.siteDeps.logworkDrafts.listRange('TNM001', from, D)).toHaveLength(2);
+    expect(d).toEqual(c);
+    expect(await h.siteDeps.logworkDrafts.list('TNM001')).toHaveLength(2);
 
     // In chiều, chưa Out: dòng logwork.
     const base = emptyRecord(tnm001, D);
@@ -133,15 +133,15 @@ describe('writeLogwork', () => {
   });
 });
 
-describe('sửa, bỏ bản nháp chạy lần lượt với lượt xác nhận cùng ngày (ADR 0011)', () => {
+describe('sửa, bỏ bản nháp chạy lần lượt với lượt xác nhận của cùng người (ADR 0011)', () => {
   async function withDraft() {
     const { h } = await setup();
     const owner = h.people.find((p) => p.personnelId === 'TNM001')!;
     // Chưa có mốc nào: thêm qua agent thành bản nháp.
     const added = await addFromAgent(h.siteDeps, owner, { verb: 'addLogwork', workDate: D, ...LINE }, { tokenId: '1', requestId: 'req-1' });
     expect(added).toMatchObject({ ok: true, kind: 'draft' });
-    const [draft] = await h.siteDeps.logworkDrafts.listRange('TNM001', D, D);
-    return { h, owner, key: { workDate: D, draftId: draft!.draftId } };
+    const [draft] = await h.siteDeps.logworkDrafts.list('TNM001');
+    return { h, owner, key: { draftId: draft!.draftId } };
   }
 
   test('bỏ bản nháp đúng lúc đang xác nhận nó: lượt nào vào trước thì xong, lượt sau báo bản nháp không còn; không có dòng của bản nháp đã bỏ', async () => {
@@ -173,5 +173,14 @@ describe('sửa, bỏ bản nháp chạy lần lượt với lượt xác nhận
     expect(edited).toMatchObject({ ok: true });
     expect(confirmed).toEqual({ ok: true });
     expect((await h.repos.logworkEntries.listDay('TNM001', D)).map((e) => e.content)).toEqual(['Đã sửa']);
+  });
+
+  test('bỏ bản nháp đúng lúc đang xác nhận tất cả: không có dòng của bản nháp đã bỏ', async () => {
+    const { h, owner, key } = await withDraft();
+    const [confirmed, discarded] = await Promise.all([confirmDrafts(h.siteDeps, owner), discardDraft(h.siteDeps, owner, key)]);
+    expect(confirmed).toEqual({ ok: true });
+    expect(discarded).toEqual({ ok: false, message: 'This draft no longer exists.' });
+    expect(await h.repos.logworkEntries.listDay('TNM001', D)).toHaveLength(1);
+    expect(await h.siteDeps.logworkDrafts.list('TNM001')).toEqual([]);
   });
 });

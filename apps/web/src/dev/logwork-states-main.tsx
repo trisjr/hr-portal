@@ -65,7 +65,7 @@ const days: LogworkDayDto[] = workdays(month).map((date, i) => {
           addedAt: new Date(`${date}T${at}:00+07:00`).toISOString(),
         }))
       : [];
-  return { date, onLeave: kind === 'leave', entries, drafts: [] };
+  return { date, onLeave: kind === 'leave', entries };
 });
 
 const page = (): LogworkMonthDto => {
@@ -77,6 +77,7 @@ const page = (): LogworkMonthDto => {
     closesAt,
     closed: state === 'closed',
     categories: CATEGORIES,
+    drafts: [],
   };
   if (state === 'not-required') return { ...base, required: false, categories: [], days: [] };
   if (state === 'empty') return { ...base, required: true, days: [] };

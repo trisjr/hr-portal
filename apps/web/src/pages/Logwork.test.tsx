@@ -30,7 +30,7 @@ const month = (over: Partial<LogworkMonthDto> = {}): LogworkMonthDto => ({
   closed: false,
   categories: ['Dev', 'Review'],
   days: [
-    { date: '2026-12-09', onLeave: false, entries: [], drafts: [] },
+    { date: '2026-12-09', onLeave: false, entries: [] },
     {
       date: '2026-12-08',
       onLeave: false,
@@ -50,10 +50,10 @@ const month = (over: Partial<LogworkMonthDto> = {}): LogworkMonthDto => ({
           links: ['https://docs.example.com/specs/logwork/v2/final-design-notes'],
         },
       ],
-      drafts: [],
     },
-    { date: '2026-12-07', onLeave: true, entries: [], drafts: [] },
+    { date: '2026-12-07', onLeave: true, entries: [] },
   ],
+  drafts: [],
   ...over,
 });
 
@@ -137,7 +137,6 @@ test('thêm xong một dòng: dialog vẫn mở, form trống, giữ hạng mụ
         date: '2026-12-09',
         onLeave: false,
         entries: [{ lineId: 'L9', addedAt: '2026-12-09T02:00:00.000Z', category: 'Review', content: 'First', links: [] }],
-        drafts: [],
       },
     ],
   });
@@ -312,46 +311,64 @@ test('link thẳng tới người không có trong bộ chọn (đã nghỉ): ô
 
 describe('bản nháp logwork (ADR 0011)', () => {
   const draft = (draftId: string, createdAt: string, content: string) => ({ draftId, createdAt, category: 'Dev', content, links: [] });
-  const withDrafts = () => {
-    const base = month();
-    return month({
-      days: [
-        { ...base.days[0]!, drafts: [draft('draft-1', '2026-12-09T14:00:00.000Z', 'Viết test buổi tối')] },
-        { ...base.days[1]!, drafts: [draft('draft-2', '2026-12-09T15:00:00.000Z', 'Review PR lúc 22:00')] },
-        base.days[2]!,
-      ],
+  const withDrafts = (over: Partial<LogworkMonthDto> = {}) =>
+    month({
+      drafts: [draft('draft-1', '2026-12-08T14:00:00.000Z', 'Viết test buổi tối'), draft('draft-2', '2026-12-08T15:00:00.000Z', 'Review PR lúc 22:00')],
+      ...over,
     });
-  };
+  const section = () => screen.getByRole('region', { name: 'Awaiting confirmation' });
+  const draftList = () => within(section()).getByRole('list', { name: 'Drafts' });
+  const draftItem = (text: string) => within(draftList()).getByText(text).closest('li')!;
 
-  test('chủ thấy bản nháp dưới ngày của nó, tách khỏi dòng logwork, có nút sửa và bỏ; ngày chỉ có bản nháp vẫn là No logwork', async () => {
+  test('chủ thấy mọi bản nháp trong một khu "Awaiting confirmation", không thuộc ngày nào; ngày không có dòng vẫn là No logwork', async () => {
     setup(withDrafts());
     renderRoute(`/logwork/${MONTH}`);
-    const drafts9 = within(await screen.findByRole('region', { name: DEC_9 })).getByRole('list', { name: 'Drafts on 09/12/2026' });
-    expect(within(drafts9).getByText('Viết test buổi tối')).toBeInTheDocument();
-    expect(within(day(DEC_9)).getByText('No logwork')).toBeInTheDocument();
-    expect(within(day(DEC_9)).queryByRole('list', { name: 'Logwork on 09/12/2026' })).not.toBeInTheDocument();
-    const index = screen.getByRole('navigation', { name: 'Days of December 2026' });
-    expect(within(index).getByRole('link', { name: `${DEC_9}: no logwork` })).toBeInTheDocument();
-
-    const lines8 = within(day(DEC_8)).getByRole('list', { name: 'Logwork on 08/12/2026' });
-    const drafts8 = within(day(DEC_8)).getByRole('list', { name: 'Drafts on 08/12/2026' });
-    expect(within(drafts8).getByText('Review PR lúc 22:00')).toBeInTheDocument();
-    expect(within(lines8).queryByText('Review PR lúc 22:00')).not.toBeInTheDocument();
-    expect(within(day(DEC_8)).getByText('2 lines')).toBeInTheDocument();
-    for (const list of [drafts9, drafts8]) {
-      expect(within(list).getByRole('button', { name: 'Edit draft' })).toBeEnabled();
-      expect(within(list).getByRole('button', { name: 'Discard draft' })).toBeEnabled();
-      expect(within(list).queryByRole('button', { name: 'Edit line' })).not.toBeInTheDocument();
+    await screen.findByRole('region', { name: DEC_9 });
+    expect(within(draftList()).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      expect.stringContaining('Viết test buổi tối'),
+      expect.stringContaining('Review PR lúc 22:00'),
+    ]);
+    for (const date of [DEC_9, DEC_8, DEC_7]) {
+      expect(within(day(date)).queryByText('Viết test buổi tối')).not.toBeInTheDocument();
     }
+    expect(within(day(DEC_9)).getByText('No logwork')).toBeInTheDocument();
+    expect(within(day(DEC_8)).getByText('2 lines')).toBeInTheDocument();
+    for (const name of ['Confirm draft', 'Edit draft', 'Discard draft']) {
+      expect(within(draftItem('Viết test buổi tối')).getByRole('button', { name })).toBeEnabled();
+    }
+    expect(within(section()).getByRole('button', { name: 'Confirm all drafts' })).toBeEnabled();
+    expect(within(draftList()).queryByRole('button', { name: 'Edit line' })).not.toBeInTheDocument();
   });
 
-  const drafts9 = () => within(day(DEC_9)).getByRole('list', { name: 'Drafts on 09/12/2026' });
-
-  test('sửa bản nháp: dialog điền sẵn nội dung, gửi editDraft với draftId và ngày của nó rồi tải lại tháng', async () => {
-    const mock = setup(withDrafts(), { 'POST /api/actions': () => json(saved) });
+  test('không có bản nháp: không có khu chờ xác nhận', async () => {
+    setup();
     renderRoute(`/logwork/${MONTH}`);
     await screen.findByRole('region', { name: DEC_9 });
-    fireEvent.click(within(drafts9()).getByRole('button', { name: 'Edit draft' }));
+    expect(screen.queryByRole('region', { name: 'Awaiting confirmation' })).not.toBeInTheDocument();
+  });
+
+  test('tháng đã chốt vẫn xác nhận, sửa, bỏ được bản nháp', async () => {
+    setup(withDrafts({ closed: true }));
+    renderRoute(`/logwork/${MONTH}`);
+    await screen.findByRole('region', { name: DEC_9 });
+    for (const name of ['Confirm draft', 'Edit draft', 'Discard draft']) {
+      expect(within(draftItem('Viết test buổi tối')).getByRole('button', { name })).toBeEnabled();
+    }
+    expect(within(section()).getByRole('button', { name: 'Confirm all drafts' })).toBeEnabled();
+  });
+
+  test('tháng chưa có ngày nào phải logwork: khu bản nháp vẫn hiện', async () => {
+    setup(withDrafts({ days: [] }));
+    renderRoute(`/logwork/${MONTH}`);
+    expect(await screen.findByRole('region', { name: 'Awaiting confirmation' })).toBeInTheDocument();
+    expect(screen.getByText('No working days to log')).toBeInTheDocument();
+  });
+
+  test('sửa bản nháp: dialog điền sẵn nội dung, gửi editDraft với draftId rồi tải lại tháng', async () => {
+    const mock = setup(withDrafts(), { 'POST /api/actions': () => json(saved) });
+    renderRoute(`/logwork/${MONTH}`);
+    await screen.findByRole('region', { name: 'Awaiting confirmation' });
+    fireEvent.click(within(draftItem('Viết test buổi tối')).getByRole('button', { name: 'Edit draft' }));
     const form = within(screen.getByRole('dialog', { name: 'Edit draft' })).getByRole('form', { name: 'Edit draft' });
     expect(within(form).getByRole('textbox', { name: 'Content' })).toHaveValue('Viết test buổi tối');
     fireEvent.change(within(form).getByRole('textbox', { name: 'Content' }), { target: { value: ' Viết test e2e ' } });
@@ -361,7 +378,6 @@ describe('bản nháp logwork (ADR 0011)', () => {
     expect(bodyOf(callsTo(mock, 'POST /api/actions')[0]!)).toEqual({
       verb: 'editDraft',
       personnelId: 'P1',
-      workDate: '2026-12-09',
       draftId: 'draft-1',
       category: 'Dev',
       content: 'Viết test e2e',
@@ -372,49 +388,26 @@ describe('bản nháp logwork (ADR 0011)', () => {
   test('bỏ bản nháp: hỏi xác nhận, gửi discardDraft rồi tải lại tháng', async () => {
     const mock = setup(withDrafts(), { 'POST /api/actions': () => json(saved) });
     renderRoute(`/logwork/${MONTH}`);
-    await screen.findByRole('region', { name: DEC_9 });
-    fireEvent.click(within(drafts9()).getByRole('button', { name: 'Discard draft' }));
+    await screen.findByRole('region', { name: 'Awaiting confirmation' });
+    fireEvent.click(within(draftItem('Viết test buổi tối')).getByRole('button', { name: 'Discard draft' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText('Dev: Viết test buổi tối')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Discard' }));
     await waitFor(() => expect(callsTo(mock, PAGE)).toHaveLength(2));
-    expect(bodyOf(callsTo(mock, 'POST /api/actions')[0]!)).toEqual({
-      verb: 'discardDraft',
-      personnelId: 'P1',
-      workDate: '2026-12-09',
-      draftId: 'draft-1',
-    });
-  });
-
-  test('tháng đã chốt: bản nháp chỉ còn nút bỏ, và bỏ được', async () => {
-    const mock = setup({ ...withDrafts(), closed: true }, { 'POST /api/actions': () => json(saved) });
-    renderRoute(`/logwork/${MONTH}`);
-    await screen.findByRole('region', { name: DEC_9 });
-    expect(screen.queryByRole('button', { name: 'Edit draft' })).not.toBeInTheDocument();
-    fireEvent.click(within(drafts9()).getByRole('button', { name: 'Discard draft' }));
-    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard' }));
-    await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
-    expect(bodyOf(callsTo(mock, 'POST /api/actions')[0]!)).toMatchObject({ verb: 'discardDraft', draftId: 'draft-1' });
+    expect(bodyOf(callsTo(mock, 'POST /api/actions')[0]!)).toEqual({ verb: 'discardDraft', personnelId: 'P1', draftId: 'draft-1' });
   });
 
   test('server từ chối sửa bản nháp: lời báo hiện trong dialog, nội dung đang sửa còn nguyên', async () => {
     const text = 'Choose a category from the list.';
     setup(withDrafts(), { 'POST /api/actions': () => json({ kind: 'message', text } satisfies ActionResultDto) });
     renderRoute(`/logwork/${MONTH}`);
-    await screen.findByRole('region', { name: DEC_9 });
-    fireEvent.click(within(drafts9()).getByRole('button', { name: 'Edit draft' }));
+    await screen.findByRole('region', { name: 'Awaiting confirmation' });
+    fireEvent.click(within(draftItem('Viết test buổi tối')).getByRole('button', { name: 'Edit draft' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit draft' });
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Content' }), { target: { value: 'Đổi nội dung' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await within(dialog).findByText(text)).toBeInTheDocument();
     expect(within(dialog).getByRole('textbox', { name: 'Content' })).toHaveValue('Đổi nội dung');
-  });
-
-  test('ngày không có bản nháp: không có danh sách bản nháp', async () => {
-    setup();
-    renderRoute(`/logwork/${MONTH}`);
-    await screen.findByRole('region', { name: DEC_9 });
-    expect(screen.queryByRole('list', { name: /^Drafts on/ })).not.toBeInTheDocument();
   });
 
   test('tín hiệu today (agent vừa ghi bản nháp): trang tải lại tháng và hiện bản nháp mới', async () => {
@@ -430,36 +423,37 @@ describe('bản nháp logwork (ADR 0011)', () => {
     expect(callsTo(mock, PAGE)).toHaveLength(2);
   });
 
-  test('xác nhận một bản nháp: gửi confirmDraft của bản nháp đó rồi tải lại tháng', async () => {
+  test('xác nhận một bản nháp: gửi confirmDraft của bản nháp đó, không kèm ngày, rồi tải lại tháng', async () => {
     const mock = setup(withDrafts(), { 'POST /api/actions': () => json(saved) });
     renderRoute(`/logwork/${MONTH}`);
-    const drafts9 = within(await screen.findByRole('region', { name: DEC_9 })).getByRole('list', { name: 'Drafts on 09/12/2026' });
-    fireEvent.click(within(drafts9).getByRole('button', { name: 'Confirm draft' }));
+    await screen.findByRole('region', { name: 'Awaiting confirmation' });
+    fireEvent.click(within(draftItem('Viết test buổi tối')).getByRole('button', { name: 'Confirm draft' }));
     await waitFor(() => expect(callsTo(mock, PAGE)).toHaveLength(2));
     expect(callsTo(mock, 'POST /api/actions').map((c) => bodyOf(c as never))).toEqual([
-      { verb: 'confirmDraft', personnelId: 'P1', workDate: '2026-12-09', draftId: 'draft-1' },
+      { verb: 'confirmDraft', personnelId: 'P1', draftId: 'draft-1' },
     ]);
   });
 
-  test('xác nhận cả ngày: gửi confirmDrafts của ngày đó; server từ chối thì hiện lời báo ở ngày đó', async () => {
+  test('xác nhận tất cả: gửi confirmDrafts; server từ chối thì hiện lời báo trong khu bản nháp', async () => {
     const text = 'No drafts were confirmed. Fix these drafts first:\nDev — "Review PR lúc 22:00": Choose a category from the list.';
     const mock = setup(withDrafts(), { 'POST /api/actions': () => json({ kind: 'message', text } satisfies ActionResultDto) });
     renderRoute(`/logwork/${MONTH}`);
-    await screen.findByRole('region', { name: DEC_8 });
-    fireEvent.click(within(day(DEC_8)).getByRole('button', { name: 'Confirm all drafts' }));
-    expect(await within(day(DEC_8)).findByRole('status')).toHaveTextContent('Review PR lúc 22:00": Choose a category from the list.');
-    expect(callsTo(mock, 'POST /api/actions').map((c) => bodyOf(c as never))).toEqual([
-      { verb: 'confirmDrafts', personnelId: 'P1', workDate: '2026-12-08' },
-    ]);
+    await screen.findByRole('region', { name: 'Awaiting confirmation' });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Confirm all drafts' }));
+    expect(await within(section()).findByRole('status')).toHaveTextContent('Review PR lúc 22:00": Choose a category from the list.');
+    expect(callsTo(mock, 'POST /api/actions').map((c) => bodyOf(c as never))).toEqual([{ verb: 'confirmDrafts', personnelId: 'P1' }]);
     await waitFor(() => expect(callsTo(mock, PAGE)).toHaveLength(2));
   });
 
-  test('tháng đã chốt: không có nút xác nhận', async () => {
-    setup({ ...withDrafts(), closed: true });
-    renderRoute(`/logwork/${MONTH}`);
+  test('xem logwork người khác: không có khu bản nháp', async () => {
+    mockApi({
+      'GET /api/me': () => json(headMe),
+      'GET /api/logwork-people': () => json(PEOPLE),
+      [`GET /api/logwork/${MONTH}?person=X9`]: () => json(withDrafts({ person: { personnelId: 'X9', fullName: 'Lý Đã Nghỉ' } })),
+    });
+    renderRoute(`/logwork/${MONTH}?person=X9`);
     await screen.findByRole('region', { name: DEC_9 });
-    expect(screen.getByText('Viết test buổi tối')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Confirm/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Awaiting confirmation' })).not.toBeInTheDocument();
   });
 });
 

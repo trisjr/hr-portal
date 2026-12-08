@@ -46,9 +46,7 @@ export type LogworkEntryKey = Pick<LogworkEntry, 'lineId' | 'personnelId' | 'wor
 export interface LogworkDraft {
   draftId: string;
   personnelId: string;
-  /** Ngày agent ghi cho dòng; xác nhận thì dòng logwork thuộc ngày này. */
-  workDate: LocalDate;
-  /** Lúc agent tạo bản nháp. Không phải giờ của dòng logwork: dòng có giờ lúc xác nhận. */
+  /** Lúc agent tạo bản nháp. Bản nháp không mang ngày: xác nhận thì dòng logwork thuộc ngày xác nhận. Không phải giờ của dòng logwork: dòng có giờ lúc xác nhận. */
   createdAt: Date;
   category: string;
   content: string;

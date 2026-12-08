@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { openMemoryDatabase } from '../testing/pglite-database.js';
 import { openTestDatabase } from '../testing/pglite.js';
 import { upsertSql } from './db.js';
+import { PgLogworkDraftRepo } from './logwork-draft-repo.js';
 import { MIGRATIONS, migrate } from './migrations.js';
 
 const TABLES = [
@@ -74,6 +75,36 @@ test('transaction ném lỗi giữa chừng thì rollback và ném lại', async
     }),
   ).rejects.toBe(boom);
   expect((await db.query('SELECT COUNT(*)::int AS n FROM exports')).rows).toEqual([{ n: 0 }]);
+});
+
+test('bản nháp logwork thôi mang ngày (#179): DB đã có bản nháp kèm ngày vẫn migrate được, bản nháp cũ còn, bản nháp mới không cần ngày', async () => {
+  const db = await openMemoryDatabase();
+  try {
+    const previous = MIGRATIONS.length - 1;
+    await db.exec('CREATE TABLE schema_version (version integer PRIMARY KEY, applied_at timestamptz NOT NULL)');
+    for (let version = 1; version <= previous; version++) {
+      await db.exec(MIGRATIONS[version - 1]!);
+      await db.query('INSERT INTO schema_version (version, applied_at) VALUES ($1, now())', [version]);
+    }
+    await db.query(
+      `INSERT INTO logwork_drafts (personnel_id, work_date, created_at, category, content, links, token_id, request_id)
+       VALUES ('TNM001', '2026-12-07', '2026-12-07T14:00:00Z', 'Dev', 'Bản nháp cũ', '[]', '7', 'req-old')`,
+    );
+
+    await migrate(db);
+
+    const drafts = new PgLogworkDraftRepo(db);
+    const added = await drafts.add({
+      personnelId: 'TNM001', createdAt: new Date('2026-12-08T01:00:00Z'), category: 'Dev', content: 'Bản nháp mới', links: [], tokenId: '7', requestId: 'req-new',
+    });
+    expect((await drafts.list('TNM001')).map((d) => [d.content, d.requestId])).toEqual([
+      ['Bản nháp cũ', 'req-old'],
+      ['Bản nháp mới', 'req-new'],
+    ]);
+    expect(added).not.toHaveProperty('workDate');
+  } finally {
+    await db.close();
+  }
 });
 
 test('upsertSql ghi đè mọi cột trừ khóa', () => {

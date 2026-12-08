@@ -92,8 +92,8 @@ export interface LogworkEntryRepo {
 
 /** Bản nháp logwork (ADR 0011). */
 export interface LogworkDraftRepo {
-  /** Bản nháp của một người trong [`from`, `to`], theo ngày rồi giờ tạo; cùng giờ thì theo thứ tự thêm. */
-  listRange(personnelId: string, from: LocalDate, to: LocalDate): Promise<LogworkDraft[]>;
+  /** Mọi bản nháp của một người, theo giờ tạo; cùng giờ thì theo thứ tự thêm. */
+  list(personnelId: string): Promise<LogworkDraft[]>;
   /** Thêm; `draftId` do nơi lưu cấp. `requestId` trùng trong bản nháp của người đó thì ném lỗi. */
   add(draft: Omit<LogworkDraft, 'draftId'>): Promise<LogworkDraft>;
   /** Bản nháp của người đó với `requestId`; `null` khi không có. */

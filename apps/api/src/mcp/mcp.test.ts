@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { emptyRecord } from '../bot/punches.js';
 import { vn } from '../bot/testing/fixtures.js';
 import { todayTopic } from '../shared/ports/events.js';
 import { parseLocalDate } from '../shared/time.js';
@@ -274,12 +275,8 @@ async function writer(o: { enabled?: boolean; punchedIn?: boolean; upn?: string 
       arguments: { workDate: '2026-12-07', category: 'Dev', content: 'Sửa lỗi đăng nhập', requestId: 'req-1', ...args },
     });
   const update = (args: Record<string, unknown>) =>
-    client.callTool({
-      name: 'update_logwork_entry',
-      arguments: { workDate: '2026-12-07', category: 'Dev', content: 'Đã sửa nội dung', ...args },
-    });
-  const remove = (args: Record<string, unknown>) =>
-    client.callTool({ name: 'delete_logwork_entry', arguments: { workDate: '2026-12-07', ...args } });
+    client.callTool({ name: 'update_logwork_entry', arguments: { category: 'Dev', content: 'Đã sửa nội dung', ...args } });
+  const remove = (args: Record<string, unknown>) => client.callTool({ name: 'delete_logwork_entry', arguments: args });
   /** Thêm một dòng qua MCP lúc NOW, trả id dòng (người đó đang trong ca). */
   const added = async (requestId = 'req-seed') =>
     ((await add({ requestId })).structuredContent as { line: { lineId: string } }).line.lineId;
@@ -408,9 +405,11 @@ describe('add_logwork_entry', () => {
       expect(result.isError, message).toBe(true);
       expect(result.content).toEqual([{ type: 'text', text: message }]);
     }
-    // Qua giờ chốt công tháng 12 (03:30 ngày 1/1 giờ UTC), token 30 ngày vẫn còn hạn.
-    t.clock.set(new Date('2027-01-02T02:00:00Z'));
-    const closed = await add({ requestId: 'req-closed' });
+    // Thứ 2 04/01/2027 đang trong ca, ghi bù vào tháng 12 đã chốt (10:30 ngày 1/1); token 30 ngày vẫn còn hạn.
+    t.clock.set(vn('2027-01-04', '09:00'));
+    const jan4 = emptyRecord(t.employee('TNM001'), parseLocalDate('2027-01-04'));
+    await t.repos.attendance.mutate(jan4.recordId, () => ({ ...jan4, inMorning: vn('2027-01-04', '08:00') }));
+    const closed = await add({ requestId: 'req-closed', workDate: '2026-12-31' });
     expect(closed.content).toEqual([{ type: 'text', text: 'This month is closed. Logwork can no longer be changed.' }]);
 
     const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as { days: { entries: unknown[] }[] };
@@ -422,12 +421,13 @@ const CONFIRM_ON_SITE = /confirm.*Logwork page.*https:\/\/hr\.example\.com\/logw
 type AddOut = {
   result: 'recorded' | 'draft';
   line?: { lineId: string; workDate: string; addedAt: string; content: string };
-  draft?: { draftId: string; workDate: string; createdAt: string; category: string; content: string; links: string[] };
+  draft?: { draftId: string; createdAt: string; category: string; content: string; links: string[] };
   message?: string;
 };
 const outOf = (r: { structuredContent?: unknown }) => r.structuredContent as AddOut;
 type MonthPage = {
-  days: { date: string; entries: { lineId: string; content: string }[]; drafts: { draftId: string; content: string }[] }[];
+  days: { date: string; entries: { lineId: string; addedAt: string; content: string }[] }[];
+  drafts: { draftId: string; createdAt: string; category: string; content: string; links: string[] }[];
 };
 
 describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong ca (ADR 0011)', () => {
@@ -439,7 +439,7 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
     const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
     const today = page.days.find((d) => d.date === '2026-12-07')!;
     expect(today.entries.map((e) => e.lineId)).toEqual([outOf(result).line!.lineId]);
-    expect(today.drafts).toEqual([]);
+    expect(page.drafts).toEqual([]);
   });
 
   test('chưa có In: trả draft kèm lời nhắc xác nhận trên trang Logwork; không thêm dòng, ngày thiếu logwork vẫn mở, phát tín hiệu realtime', async () => {
@@ -460,7 +460,6 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
     expect(out.line).toBeUndefined();
     expect(out.draft).toEqual({
       draftId: expect.any(String) as string,
-      workDate: '2026-12-07',
       createdAt: '2026-12-07T02:00:00.000Z',
       category: 'Dev',
       content: 'Sửa lỗi đăng nhập',
@@ -472,7 +471,8 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
     const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
     const today = page.days.find((d) => d.date === '2026-12-07')!;
     expect(today.entries).toEqual([]);
-    expect(today.drafts).toEqual([expect.objectContaining({ draftId: out.draft!.draftId, content: 'Sửa lỗi đăng nhập' })]);
+    expect(page.drafts).toEqual([expect.objectContaining({ draftId: out.draft!.draftId, content: 'Sửa lỗi đăng nhập' })]);
+    expect(page.days).not.toContainEqual(expect.objectContaining({ drafts: expect.anything() as unknown }));
     expect((await t.repos.requests.get(missing.requestId))?.status).toBe('Chờ duyệt');
     // Nguồn logwork của ngày thiếu logwork, báo cáo và Sync ClickUp không thấy bản nháp.
     expect(await deps.logwork.getDailyLogwork(t.employee('TNM001'), parseLocalDate('2026-12-07'))).toEqual({ status: 'Không', lines: [] });
@@ -518,7 +518,9 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
 
   test('xét theo lúc gọi, không theo ngày của dòng: trong ca thì ghi bù ngày cũ vào logwork; 21:00 sau Out chiều thì dòng hôm nay thành draft', async () => {
     const { t, punch, add } = await writer();
-    expect(outOf(await add({ workDate: '2026-12-04', requestId: 'req-old' })).result).toBe('recorded');
+    const old = outOf(await add({ workDate: '2026-12-04', requestId: 'req-old' }));
+    expect(old.result).toBe('recorded');
+    expect(old.line!.workDate).toBe('2026-12-04');
     t.clock.set(vn('2026-12-07', '13:30'));
     await punch(MEMBER, 'CHECK_IN', 'Chiều');
     t.clock.set(vn('2026-12-07', '17:30'));
@@ -527,7 +529,7 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
     expect(outOf(await add({ requestId: 'req-today' })).result).toBe('draft');
   });
 
-  test('gọi lại cùng requestId cùng nội dung trả đúng bản nháp cũ; khác nội dung thì isError; không thêm gì', async () => {
+  test('gọi lại cùng requestId cùng nội dung trả đúng bản nháp cũ, kể cả khác workDate (bản nháp không mang ngày); khác nội dung thì isError; không thêm gì', async () => {
     const { t, api, add } = await writer({ punchedIn: false });
     const payload = { requestId: 'req-retry', links: ['https://github.com/x/y/pull/1'] };
     const first = outOf(await add(payload));
@@ -535,14 +537,15 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
     const retry = await add(payload);
     expect(retry.isError).toBeFalsy();
     expect(outOf(retry)).toEqual(first);
+    expect(outOf(await add({ ...payload, workDate: '2026-12-04' }))).toEqual(first);
     const reused = 'This requestId was already used for a different line. Send a new requestId to add a new line.';
-    for (const changed of [{ content: 'Nội dung khác' }, { links: [] }, { workDate: '2026-12-04' }]) {
+    for (const changed of [{ content: 'Nội dung khác' }, { links: [] }]) {
       const result = await add({ ...payload, ...changed });
       expect(result.isError, JSON.stringify(changed)).toBe(true);
       expect(result.content).toEqual([{ type: 'text', text: reused }]);
     }
     const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
-    expect(page.days.flatMap((d) => d.drafts.map((x) => x.draftId))).toEqual([first.draft!.draftId]);
+    expect(page.drafts.map((x) => x.draftId)).toEqual([first.draft!.draftId]);
     expect(page.days.flatMap((d) => d.entries)).toEqual([]);
   });
 
@@ -553,14 +556,12 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
     expect(limited.isError).toBe(true);
     expect(JSON.stringify(limited.content)).toMatch(/Too many write calls.*Stop/);
     const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
-    expect(page.days.find((d) => d.date === '2026-12-07')!.drafts).toHaveLength(30);
+    expect(page.drafts).toHaveLength(30);
   });
 
-  test('mỗi luật ghi từ chối bản nháp với lời báo của site và không lưu gì', async () => {
-    const { t, api, add } = await writer({ punchedIn: false });
+  test('hạng mục, nội dung, link phạm luật: từ chối bản nháp với lời báo của site và không lưu gì', async () => {
+    const { api, add } = await writer({ punchedIn: false });
     const cases: [Record<string, unknown>, string][] = [
-      [{ workDate: '2026-12-08' }, 'You cannot log work for a future day.'],
-      [{ workDate: '2026-12-06' }, 'This is not a working day for you.'],
       [{ category: 'Old' }, 'Choose a category from the list.'],
       [{ content: '   ' }, 'Content must be 1 to 500 characters.'],
       [{ content: 'x'.repeat(501) }, 'Content must be 1 to 500 characters.'],
@@ -571,37 +572,52 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
       expect(result.isError, message).toBe(true);
       expect(result.content).toEqual([{ type: 'text', text: message }]);
     }
-    t.clock.set(new Date('2027-01-02T02:00:00Z'));
-    const closed = await add({ requestId: 'req-closed', workDate: '2026-12-04' });
-    expect(closed.content).toEqual([{ type: 'text', text: 'This month is closed. Logwork can no longer be changed.' }]);
     const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
-    expect(page.days.flatMap((d) => d.drafts)).toEqual([]);
+    expect(page.drafts).toEqual([]);
   });
 
-  test('tool đọc trả bản nháp của chủ, đánh dấu draft; ngày chỉ có bản nháp vẫn empty', async () => {
-    const { client, add } = await writer({ punchedIn: false });
+  test('workDate gửi lúc ngoài ca bị bỏ qua: ngày đã qua, tương lai, cuối tuần hay của tháng đã chốt vẫn lưu bản nháp', async () => {
+    const { t, api, add } = await writer({ punchedIn: false });
+    for (const [i, workDate] of ['2026-12-04', '2026-12-08', '2026-12-06', '2026-11-30'].entries()) {
+      const result = await add({ requestId: `req-${i}`, workDate, content: `Việc ${workDate}` });
+      expect(outOf(result).result, workDate).toBe('draft');
+    }
+    // Qua giờ chốt công tháng 12: bản nháp vẫn lưu được.
+    t.clock.set(new Date('2027-01-02T02:00:00Z'));
+    expect(outOf(await add({ requestId: 'req-closed', workDate: '2026-12-31', content: 'Sau chốt tháng' })).result).toBe('draft');
+    const page = (await (await api('GET', '/api/logwork/2027-01', MEMBER)).json()) as MonthPage;
+    expect(page.drafts.map((d) => d.content)).toEqual([
+      'Việc 2026-12-04', 'Việc 2026-12-08', 'Việc 2026-12-06', 'Việc 2026-11-30', 'Sau chốt tháng',
+    ]);
+  });
+
+  test('tool đọc trả bản nháp của chủ thành một danh sách, không theo ngày, đánh dấu draft; ngày không có dòng vẫn empty', async () => {
+    const { t, client, add } = await writer({ punchedIn: false });
     const { draft } = outOf(await add({ workDate: '2026-12-04', content: 'Việc tối thứ 6' }));
+    t.clock.set(vn('2026-12-07', '09:30'));
+    const second = outOf(await add({ requestId: 'req-2', content: 'Việc sáng' })).draft!;
+    const flagged = [
+      { draft: true, draftId: draft!.draftId, createdAt: '2026-12-07T02:00:00.000Z', category: 'Dev', content: 'Việc tối thứ 6', links: [] },
+      { draft: true, draftId: second.draftId, createdAt: '2026-12-07T02:30:00.000Z', category: 'Dev', content: 'Việc sáng', links: [] },
+    ];
 
     const list = await client.callTool({ name: 'list_logwork_days', arguments: { month: '2026-12' } });
-    const days = (list.structuredContent as { days: { date: string; empty: boolean; entries: unknown[]; drafts: unknown[] }[] }).days;
-    const dec4 = days.find((d) => d.date === '2026-12-04')!;
-    expect(dec4.empty).toBe(true);
-    expect(dec4.entries).toEqual([]);
-    expect(dec4.drafts).toEqual([
-      { draft: true, draftId: draft!.draftId, createdAt: '2026-12-07T02:00:00.000Z', category: 'Dev', content: 'Việc tối thứ 6', links: [] },
-    ]);
-    expect(days.find((d) => d.date === '2026-12-07')!.drafts).toEqual([]);
+    const out = list.structuredContent as { days: { date: string; empty: boolean; entries: unknown[] }[]; drafts: unknown[] };
+    expect(out.drafts).toEqual(flagged);
+    for (const d of out.days) expect(d, d.date).not.toHaveProperty('drafts');
+    expect(out.days.find((d) => d.date === '2026-12-07')).toMatchObject({ empty: true, entries: [] });
+    // Bản nháp không theo tháng: tháng trước cũng thấy đủ.
+    const previous = await client.callTool({ name: 'list_logwork_days', arguments: { month: '2026-11' } });
+    expect((previous.structuredContent as { drafts: unknown[] }).drafts).toEqual(flagged);
 
     const context = await client.callTool({ name: 'get_logwork_context', arguments: {} });
-    expect((context.structuredContent as { drafts: unknown[] }).drafts).toEqual([
-      { draft: true, draftId: draft!.draftId, workDate: '2026-12-04', createdAt: '2026-12-07T02:00:00.000Z', category: 'Dev', content: 'Việc tối thứ 6', links: [] },
-    ]);
+    expect((context.structuredContent as { drafts: unknown[] }).drafts).toEqual(flagged);
     const description = (await client.listTools()).tools.find((x) => x.name === 'add_logwork_entry')!.description!;
     expect(description).toMatch(/recorded/);
     expect(description).toMatch(/draft/);
   });
 
-  test('Head, Admin xem logwork của người đó không thấy bản nháp, kể cả ngày không có bản nháp', async () => {
+  test('Head, Admin xem logwork của người đó không thấy bản nháp', async () => {
     const { api, add } = await writer({ punchedIn: false });
     await add({});
     for (const viewer of ['tnm010@tenomad.test', 'tnm020@tenomad.test']) {
@@ -609,7 +625,7 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
       expect(res.status, viewer).toBe(200);
       const page = (await res.json()) as MonthPage;
       expect(page.days.length, viewer).toBeGreaterThan(1);
-      for (const d of page.days) expect(d.drafts, `${viewer} ${d.date}`).toEqual([]);
+      expect(page.drafts, viewer).toEqual([]);
     }
   });
 
@@ -640,19 +656,17 @@ describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () =>
       expect(res.status).toBe(200);
       return (await res.json()) as ActionOut;
     };
-    const confirm = (draft: { draftId: string; workDate: string }, upn = MEMBER, personnelId = 'TNM001') =>
-      post({ verb: 'confirmDraft', personnelId, workDate: draft.workDate, draftId: draft.draftId }, upn);
-    const confirmAll = (workDate: string) => post({ verb: 'confirmDrafts', personnelId: 'TNM001', workDate });
-    const page = async () =>
-      (await (await s.api('GET', '/api/logwork/2026-12', MEMBER)).json()) as {
-        days: { date: string; entries: { lineId: string; addedAt: string; content: string }[]; drafts: { draftId: string; content: string }[] }[];
-      };
+    const confirm = (draft: { draftId: string }, upn = MEMBER, personnelId = 'TNM001') =>
+      post({ verb: 'confirmDraft', personnelId, draftId: draft.draftId }, upn);
+    const confirmAll = () => post({ verb: 'confirmDrafts', personnelId: 'TNM001' });
+    const page = async () => (await (await s.api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
     const dayOf = async (date: string) => (await page()).days.find((d) => d.date === date)!;
-    return { ...s, draftOf, post, confirm, confirmAll, page, dayOf };
+    const drafts = async () => (await page()).drafts;
+    return { ...s, draftOf, post, confirm, confirmAll, page, dayOf, drafts };
   }
 
-  test('xác nhận một bản nháp: thành dòng của ngày đó, giờ nhập là lúc xác nhận; bản nháp biến mất; phát tín hiệu realtime', async () => {
-    const { t, deps, draftOf, confirm, dayOf, token } = await drafter();
+  test('xác nhận một bản nháp: thành dòng của hôm nay, giờ nhập là lúc xác nhận; bản nháp biến mất; phát tín hiệu realtime', async () => {
+    const { t, deps, draftOf, confirm, dayOf, drafts, token } = await drafter();
     const draft = await draftOf({ links: ['https://github.com/x/y/pull/1'] });
     t.clock.set(vn('2026-12-07', '10:15'));
     const signals: string[] = [];
@@ -662,7 +676,7 @@ describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () =>
 
     expect(result.kind).not.toBe('message');
     const today = await dayOf('2026-12-07');
-    expect(today.drafts).toEqual([]);
+    expect(await drafts()).toEqual([]);
     expect(today.entries).toEqual([
       expect.objectContaining({ addedAt: '2026-12-07T03:15:00.000Z', category: 'Dev', content: 'Sửa lỗi đăng nhập', links: ['https://github.com/x/y/pull/1'] }),
     ]);
@@ -671,98 +685,131 @@ describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () =>
     expect(await t.repos.logworkEntries.originOf(line!)).toEqual({ source: 'mcp', tokenId: token.id, requestId: 'req-1' });
   });
 
-  test('xác nhận bản nháp của ngày trước: dòng ghi bù của ngày đó; ngày thiếu logwork đang mở của ngày đó thành Has logwork', async () => {
-    const { t, draftOf, confirm, dayOf } = await drafter();
-    const missing = await noLogwork(t, '2026-12-04');
-    const draft = await draftOf({ workDate: '2026-12-04', content: 'Việc tối thứ 6' });
-    expect((await t.repos.requests.get(missing.requestId))?.status).toBe('Chờ duyệt');
-    t.clock.set(vn('2026-12-07', '10:00'));
+  test('bản nháp tạo 21:00 thứ 2 cho thứ 2, xác nhận 09:00 thứ 3: dòng của thứ 3, giờ 09:00 thứ 3, không phải dòng ghi bù; ngày thiếu logwork thứ 2 không đổi, thứ 3 thành Has logwork', async () => {
+    const { t, draftOf, confirm, page, drafts } = await drafter();
+    const monday = await noLogwork(t, '2026-12-07');
+    t.clock.set(vn('2026-12-07', '21:00'));
+    const draft = await draftOf({ workDate: '2026-12-07', content: 'Việc tối thứ 2' });
+    t.clock.set(vn('2026-12-08', '09:00'));
+    const tuesday = await noLogwork(t, '2026-12-08');
 
     expect((await confirm(draft)).kind).not.toBe('message');
 
-    expect((await dayOf('2026-12-04')).entries).toEqual([
-      expect.objectContaining({ addedAt: '2026-12-07T03:00:00.000Z', content: 'Việc tối thứ 6' }),
+    const days = (await page()).days;
+    expect(days.find((d) => d.date === '2026-12-07')!.entries).toEqual([]);
+    expect(days.find((d) => d.date === '2026-12-08')!.entries).toEqual([
+      expect.objectContaining({ addedAt: '2026-12-08T02:00:00.000Z', content: 'Việc tối thứ 2' }),
     ]);
-    expect((await dayOf('2026-12-04')).drafts).toEqual([]);
-    expect((await t.repos.requests.get(missing.requestId))?.status).toBe('Đã có logwork');
+    expect(await drafts()).toEqual([]);
+    expect((await t.repos.requests.get(monday.requestId))?.status).toBe('Chờ duyệt');
+    expect((await t.repos.requests.get(tuesday.requestId))?.status).toBe('Đã có logwork');
   });
 
-  test('xác nhận cả ngày: mọi dòng cùng giờ xác nhận, theo thứ tự tạo bản nháp; bản nháp ngày khác giữ nguyên', async () => {
-    const { t, draftOf, confirmAll, dayOf } = await drafter();
+  test('xác nhận tất cả: mọi bản nháp thành dòng của hôm nay cùng giờ xác nhận, theo thứ tự tạo, bất kể workDate agent gửi', async () => {
+    const { t, draftOf, confirmAll, dayOf, drafts } = await drafter();
     for (const [i, content] of ['Việc một', 'Việc hai', 'Việc ba'].entries()) {
       t.clock.set(vn('2026-12-07', `09:0${i}`));
       await draftOf({ requestId: `req-${i}`, content });
     }
-    const other = await draftOf({ requestId: 'req-old', workDate: '2026-12-04' });
+    t.clock.set(vn('2026-12-07', '09:05'));
+    await draftOf({ requestId: 'req-old', workDate: '2026-12-04', content: 'Việc tối thứ 6' });
     t.clock.set(vn('2026-12-07', '11:00'));
 
-    expect((await confirmAll('2026-12-07')).kind).not.toBe('message');
+    expect((await confirmAll()).kind).not.toBe('message');
 
-    const today = await dayOf('2026-12-07');
-    expect(today.drafts).toEqual([]);
-    expect(today.entries.map((e) => [e.content, e.addedAt])).toEqual([
+    expect(await drafts()).toEqual([]);
+    expect((await dayOf('2026-12-07')).entries.map((e) => [e.content, e.addedAt])).toEqual([
       ['Việc một', '2026-12-07T04:00:00.000Z'],
       ['Việc hai', '2026-12-07T04:00:00.000Z'],
       ['Việc ba', '2026-12-07T04:00:00.000Z'],
+      ['Việc tối thứ 6', '2026-12-07T04:00:00.000Z'],
     ]);
-    expect((await dayOf('2026-12-04')).drafts.map((d) => d.draftId)).toEqual([other.draftId]);
+    expect((await dayOf('2026-12-04')).entries).toEqual([]);
   });
 
-  test('xác nhận cả ngày không có bản nháp: không xác nhận gì, không báo lỗi', async () => {
-    const { confirmAll, dayOf } = await drafter();
-    expect((await confirmAll('2026-12-07')).kind).not.toBe('message');
-    expect(await dayOf('2026-12-07')).toMatchObject({ entries: [], drafts: [] });
+  test('xác nhận tất cả khi không có bản nháp: không xác nhận gì, không báo lỗi', async () => {
+    const { confirmAll, dayOf, drafts } = await drafter();
+    expect((await confirmAll()).kind).not.toBe('message');
+    expect((await dayOf('2026-12-07')).entries).toEqual([]);
+    expect(await drafts()).toEqual([]);
   });
 
-  test('xác nhận cả ngày khi một bản nháp có hạng mục đã ngừng dùng: không xác nhận bản nào, lời báo nêu bản nháp đó', async () => {
-    const { t, draftOf, confirmAll, dayOf } = await drafter();
+  test('xác nhận vào thứ 7, ngày lễ hay ngày nghỉ phép cả ngày: từ chối với lời báo của site, bản nháp còn nguyên', async () => {
+    const { t, draftOf, confirm, confirmAll, drafts } = await drafter();
+    const draft = await draftOf({});
+    const kept = async () => expect((await drafts()).map((d) => d.draftId)).toEqual([draft.draftId]);
+    const notWorking = { kind: 'message', text: 'This is not a working day for you.' };
+
+    t.clock.set(vn('2026-12-12', '09:00'));
+    expect(await confirm(draft)).toEqual(notWorking);
+    expect(await confirmAll()).toEqual(notWorking);
+    await kept();
+
+    await t.repos.holidays.addDates([parseLocalDate('2026-12-09')], 'Lễ thử');
+    t.clock.set(vn('2026-12-09', '09:00'));
+    expect(await confirm(draft)).toEqual(notWorking);
+    expect(await confirmAll()).toEqual(notWorking);
+    await kept();
+
+    t.repos.leaves.seed([{ personnelId: 'TNM001', date: parseLocalDate('2026-12-10'), type: 'P', half: 'Cả ngày' }]);
+    t.clock.set(vn('2026-12-10', '09:00'));
+    const onLeave = { kind: 'message', text: 'You are on leave all day today. Confirm drafts on a working day.' };
+    expect(await confirm(draft)).toEqual(onLeave);
+    expect(await confirmAll()).toEqual(onLeave);
+    await kept();
+    for (const date of ['2026-12-09', '2026-12-10', '2026-12-12']) {
+      expect(await t.repos.logworkEntries.listDay('TNM001', parseLocalDate(date)), date).toEqual([]);
+    }
+  });
+
+  test('xác nhận tất cả khi một bản nháp có hạng mục đã ngừng dùng: không xác nhận bản nào, lời báo nêu bản nháp đó', async () => {
+    const { t, draftOf, confirmAll, dayOf, drafts } = await drafter();
     const ops = (await t.repos.logworkCategories.add('Ops'))!;
     await draftOf({ requestId: 'req-a', content: 'Việc hợp lệ' });
     await draftOf({ requestId: 'req-b', category: 'Ops', content: 'Trực server' });
     await t.repos.logworkCategories.update(ops.id, { active: false });
 
-    const result = await confirmAll('2026-12-07');
+    const result = await confirmAll();
 
     expect(result.kind).toBe('message');
     expect(result.text).toMatch(/No drafts were confirmed/);
     expect(result.text).toContain('Ops — "Trực server": Choose a category from the list.');
     expect(result.text).not.toContain('Việc hợp lệ');
-    const today = await dayOf('2026-12-07');
-    expect(today.entries).toEqual([]);
-    expect(today.drafts.map((d) => d.content)).toEqual(['Việc hợp lệ', 'Trực server']);
+    expect((await dayOf('2026-12-07')).entries).toEqual([]);
+    expect((await drafts()).map((d) => d.content)).toEqual(['Việc hợp lệ', 'Trực server']);
   });
 
-  test('tháng đã chốt hay hạng mục đã ngừng dùng: từ chối với lời báo của site, bản nháp còn nguyên', async () => {
-    const { t, draftOf, confirm, dayOf } = await drafter();
-    const draft = await draftOf({});
+  test('hạng mục đã ngừng dùng: từ chối với lời báo của site, bản nháp còn nguyên; bản nháp tạo trước khi tháng chốt vẫn xác nhận được sang tháng mới', async () => {
+    const { t, draftOf, confirm, drafts } = await drafter();
+    const draft = await draftOf({ workDate: '2026-12-31' });
     const dev = (await t.repos.logworkCategories.list()).find((c) => c.name === 'Dev')!;
     await t.repos.logworkCategories.update(dev.id, { active: false });
     expect(await confirm(draft)).toEqual({ kind: 'message', text: 'Choose a category from the list.' });
+    expect((await drafts()).map((d) => d.draftId)).toEqual([draft.draftId]);
     await t.repos.logworkCategories.update(dev.id, { active: true });
 
-    t.clock.set(new Date('2027-01-02T02:00:00Z'));
-    expect(await confirm(draft)).toEqual({ kind: 'message', text: 'This month is closed. Logwork can no longer be changed.' });
-    t.clock.set(vn('2026-12-07', '10:00'));
-    const today = await dayOf('2026-12-07');
-    expect(today.entries).toEqual([]);
-    expect(today.drafts.map((d) => d.draftId)).toEqual([draft.draftId]);
+    // Thứ 2 04/01/2027, tháng 12 đã chốt.
+    t.clock.set(vn('2027-01-04', '09:00'));
+    expect((await confirm(draft)).kind).not.toBe('message');
+    expect(await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2027-01-04'))).toEqual([
+      expect.objectContaining({ content: 'Sửa lỗi đăng nhập', addedAt: vn('2027-01-04', '09:00') }),
+    ]);
   });
 
   test('người khác (Head, Admin, CEO) không xác nhận được bản nháp của chủ, kể cả có đúng id', async () => {
-    const { draftOf, confirm, dayOf } = await drafter();
+    const { draftOf, confirm, dayOf, drafts } = await drafter();
     const draft = await draftOf({});
     const others: [string, string][] = [['tnm010@tenomad.test', 'TNM010'], ['tnm020@tenomad.test', 'TNM020'], ['tnm030@tenomad.test', 'TNM030']];
     for (const [upn, own] of others) {
       expect(await confirm(draft, upn), upn).toEqual({ kind: 'message', text: 'This card does not belong to you.' });
       expect(await confirm(draft, upn, own), upn).toEqual({ kind: 'message', text: 'This draft no longer exists.' });
     }
-    const today = await dayOf('2026-12-07');
-    expect(today.entries).toEqual([]);
-    expect(today.drafts.map((d) => d.draftId)).toEqual([draft.draftId]);
+    expect((await dayOf('2026-12-07')).entries).toEqual([]);
+    expect((await drafts()).map((d) => d.draftId)).toEqual([draft.draftId]);
   });
 
   test('agent gọi lại requestId của bản nháp đã xác nhận: nhận dòng đã xác nhận, không thêm bản nháp', async () => {
-    const { t, add, draftOf, confirm, dayOf } = await drafter();
+    const { t, add, draftOf, confirm, dayOf, drafts } = await drafter();
     const draft = await draftOf({ requestId: 'req-x' });
     t.clock.set(vn('2026-12-07', '10:00'));
     await confirm(draft);
@@ -773,11 +820,11 @@ describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () =>
     expect(replay.result).toBe('recorded');
     expect(replay.line).toMatchObject({ lineId: today.entries[0]!.lineId, addedAt: '2026-12-07T03:00:00.000Z' });
     expect(today.entries).toHaveLength(1);
-    expect(today.drafts).toEqual([]);
+    expect(await drafts()).toEqual([]);
   });
 
   test('requestId của bản nháp đã có dòng (lượt xác nhận trước dừng giữa chừng): xác nhận lại chỉ gỡ bản nháp, không thêm dòng thứ hai', async () => {
-    const { t, draftOf, confirm, dayOf, token } = await drafter();
+    const { t, draftOf, confirm, dayOf, drafts, token } = await drafter();
     const draft = await draftOf({ requestId: 'req-x' });
     const written = await t.repos.logworkEntries.add(
       { personnelId: 'TNM001', workDate: parseLocalDate('2026-12-07'), addedAt: vn('2026-12-07', '09:30'), category: 'Dev', content: 'Sửa lỗi đăng nhập', links: [] },
@@ -787,29 +834,27 @@ describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () =>
 
     expect((await confirm(draft)).kind).not.toBe('message');
 
-    const today = await dayOf('2026-12-07');
-    expect(today.entries.map((e) => e.lineId)).toEqual([written.lineId]);
-    expect(today.drafts).toEqual([]);
+    expect((await dayOf('2026-12-07')).entries.map((e) => e.lineId)).toEqual([written.lineId]);
+    expect(await drafts()).toEqual([]);
   });
 
   test('ghi dòng lỗi lúc xác nhận: bản nháp còn nguyên, giữ id cũ; không có dòng', async () => {
-    const { t, api, draftOf, dayOf } = await drafter();
+    const { t, api, draftOf, dayOf, drafts } = await drafter();
     const draft = await draftOf({});
     vi.spyOn(t.repos.logworkEntries, 'add').mockRejectedValueOnce(new Error('nơi lưu lỗi'));
 
-    const res = await api('POST', '/api/actions', MEMBER, { verb: 'confirmDraft', personnelId: 'TNM001', workDate: draft.workDate, draftId: draft.draftId });
+    const res = await api('POST', '/api/actions', MEMBER, { verb: 'confirmDraft', personnelId: 'TNM001', draftId: draft.draftId });
 
     expect(res.status).not.toBe(200);
-    const today = await dayOf('2026-12-07');
-    expect(today.entries).toEqual([]);
-    expect(today.drafts.map((d) => d.draftId)).toEqual([draft.draftId]);
+    expect((await dayOf('2026-12-07')).entries).toEqual([]);
+    expect((await drafts()).map((d) => d.draftId)).toEqual([draft.draftId]);
   });
 });
 
 type DayPage = { days: { date: string; entries: { lineId: string; addedAt: string; category: string; content: string; links: string[] }[] }[] };
 
 const CHANGE_ON_SITE = /^This is a Logwork line, not a draft, and it was not changed\. .*change the line on the Logwork page/;
-type DraftOut = { draftId: string; workDate: string; createdAt: string; category: string; content: string; links: string[] };
+type DraftOut = { draftId: string; createdAt: string; category: string; content: string; links: string[] };
 
 describe('update_logwork_entry: chỉ sửa bản nháp (ADR 0011)', () => {
   test('sửa bản nháp: trả bản nháp mới; tool đọc và trang Logwork của chủ thấy nội dung mới, giờ tạo giữ nguyên', async () => {
@@ -822,7 +867,6 @@ describe('update_logwork_entry: chỉ sửa bản nháp (ADR 0011)', () => {
     expect(result.isError).toBeFalsy();
     const edited: DraftOut = {
       draftId,
-      workDate: '2026-12-07',
       createdAt: '2026-12-07T02:00:00.000Z',
       category: 'Dev',
       content: 'Sửa bản nháp',
@@ -830,9 +874,8 @@ describe('update_logwork_entry: chỉ sửa bản nháp (ADR 0011)', () => {
     };
     expect(result.structuredContent).toEqual({ draft: edited });
     const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
-    const today = page.days.find((d) => d.date === '2026-12-07')!;
-    expect(today.drafts).toEqual([{ draftId, createdAt: edited.createdAt, category: 'Dev', content: 'Sửa bản nháp', links: edited.links }]);
-    expect(today.entries).toEqual([]);
+    expect(page.drafts).toEqual([{ draftId, createdAt: edited.createdAt, category: 'Dev', content: 'Sửa bản nháp', links: edited.links }]);
+    expect(page.days.find((d) => d.date === '2026-12-07')!.entries).toEqual([]);
     const context = await client.callTool({ name: 'get_logwork_context', arguments: {} });
     expect((context.structuredContent as { drafts: unknown[] }).drafts).toEqual([{ draft: true, ...edited }]);
   });
@@ -862,29 +905,7 @@ describe('update_logwork_entry: chỉ sửa bản nháp (ADR 0011)', () => {
     expect(t.logger.lines.slice(before).filter((l) => l.includes('MCP'))).toEqual([]);
   });
 
-  test('id dòng logwork kèm workDate khác ngày của dòng: update, delete vẫn bảo sửa trên trang Logwork; dòng không đổi', async () => {
-    const { t, update, remove, added } = await writer();
-    const lineId = await added();
-    for (const result of [await update({ draftId: lineId, workDate: '2026-12-04' }), await remove({ draftId: lineId, workDate: '2026-12-04' })]) {
-      expect(result.isError).toBe(true);
-      expect(result.content).toEqual([{ type: 'text', text: expect.stringMatching(CHANGE_ON_SITE) as string }]);
-    }
-    const lines = await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'));
-    expect(lines.map((l) => [l.lineId, l.content])).toEqual([[lineId, 'Sửa lỗi đăng nhập']]);
-  });
-
-  test('bản nháp kèm workDate khác ngày của bản nháp: update, delete đều báo bản nháp không còn; bản nháp không đổi', async () => {
-    const { t, update, remove, drafted } = await writer({ punchedIn: false });
-    const draftId = await drafted();
-    for (const result of [await update({ draftId, workDate: '2026-12-04' }), await remove({ draftId, workDate: '2026-12-04' })]) {
-      expect(result.isError).toBe(true);
-      expect(result.content).toEqual([{ type: 'text', text: 'This draft no longer exists.' }]);
-    }
-    const drafts = await t.repos.logworkDrafts.listRange('TNM001', parseLocalDate('2026-12-07'), parseLocalDate('2026-12-07'));
-    expect(drafts.map((d) => [d.draftId, d.content])).toEqual([[draftId, 'Sửa lỗi đăng nhập']]);
-  });
-
-  test('mỗi luật ghi trả isError với lời báo của site và không đổi bản nháp, kể cả giữ hạng mục Admin đã ngừng dùng sau khi tạo', async () => {
+  test('hạng mục, nội dung, link phạm luật trả isError với lời báo của site và không đổi bản nháp, kể cả giữ hạng mục Admin đã ngừng dùng sau khi tạo; tháng chốt không chặn', async () => {
     const { t, api, update, drafted } = await writer({ punchedIn: false });
     const draftId = await drafted('req-seed', { links: ['https://github.com/x/y/pull/1'] });
     const cases: [Record<string, unknown>, string][] = [
@@ -892,7 +913,6 @@ describe('update_logwork_entry: chỉ sửa bản nháp (ADR 0011)', () => {
       [{ content: '   ' }, 'Content must be 1 to 500 characters.'],
       [{ content: 'x'.repeat(501) }, 'Content must be 1 to 500 characters.'],
       [{ links: ['https://ok.example.com', 'javascript:alert(1)'] }, 'Links must start with http:// or https://.'],
-      [{ workDate: '07/12/2026' }, 'workDate must be a date in YYYY-MM-DD format, e.g. 2026-12-07.'],
     ];
     for (const [args, message] of cases) {
       const result = await update({ draftId, ...args });
@@ -904,14 +924,15 @@ describe('update_logwork_entry: chỉ sửa bản nháp (ADR 0011)', () => {
     const retired = await update({ draftId, category: 'Dev' });
     expect(retired.content).toEqual([{ type: 'text', text: 'Choose a category from the list.' }]);
     await t.repos.logworkCategories.update(dev.id, { active: true });
-    t.clock.set(new Date('2027-01-02T02:00:00Z'));
-    const closed = await update({ draftId });
-    expect(closed.content).toEqual([{ type: 'text', text: 'This month is closed. Logwork can no longer be changed.' }]);
-
     const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
-    expect(page.days.flatMap((d) => d.drafts)).toEqual([
+    expect(page.drafts).toEqual([
       expect.objectContaining({ draftId, category: 'Dev', content: 'Sửa lỗi đăng nhập', links: ['https://github.com/x/y/pull/1'] }),
     ]);
+
+    t.clock.set(new Date('2027-01-02T02:00:00Z'));
+    const afterClose = await update({ draftId, content: 'Sửa sau chốt tháng' });
+    expect(afterClose.isError).toBeFalsy();
+    expect((afterClose.structuredContent as { draft: DraftOut }).draft.content).toBe('Sửa sau chốt tháng');
   });
 
   test('nội dung đúng 500 ký tự được nhận', async () => {
@@ -924,17 +945,17 @@ describe('update_logwork_entry: chỉ sửa bản nháp (ADR 0011)', () => {
 });
 
 describe('sửa, bỏ bản nháp của người khác', () => {
-  test('draftId của người khác, đúng workDate, vẫn trả isError; bản nháp đó không đổi', async () => {
+  test('draftId của người khác trả isError; bản nháp đó không đổi', async () => {
     const { t, update, remove } = await writer({ punchedIn: false });
     const theirs = await t.repos.logworkDrafts.add({
-      personnelId: 'TNM002', workDate: parseLocalDate('2026-12-07'), createdAt: NOW, category: 'Dev', content: 'Bản nháp của người khác',
+      personnelId: 'TNM002', createdAt: NOW, category: 'Dev', content: 'Bản nháp của người khác',
       links: [], tokenId: 'token-khac', requestId: 'req-khac',
     });
     for (const result of [await update({ draftId: theirs.draftId }), await remove({ draftId: theirs.draftId })]) {
       expect(result.isError).toBe(true);
       expect(result.content).toEqual([{ type: 'text', text: 'This draft no longer exists.' }]);
     }
-    const drafts = await t.repos.logworkDrafts.listRange('TNM002', parseLocalDate('2026-12-07'), parseLocalDate('2026-12-07'));
+    const drafts = await t.repos.logworkDrafts.list('TNM002');
     expect(drafts.map((d) => [d.draftId, d.content])).toEqual([[theirs.draftId, 'Bản nháp của người khác']]);
   });
 });
@@ -956,8 +977,7 @@ describe('giới hạn lượt ghi và log của sửa, bỏ bản nháp', () =>
       expect(limited.isError).toBe(true);
       expect(JSON.stringify(limited.content)).toMatch(/Too many write calls.*Stop/);
     }
-    const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
-    const drafts = page.days.find((d) => d.date === '2026-12-07')!.drafts;
+    const { drafts } = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
     expect(drafts).toHaveLength(5);
     expect(drafts[0]!.content).toBe('Đã sửa nội dung');
   });
@@ -989,7 +1009,7 @@ describe('delete_logwork_entry: chỉ bỏ bản nháp (ADR 0011)', () => {
     expect(result.structuredContent).toEqual({ deleted: true });
     expect(signals).toContain('today');
     const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
-    expect(page.days.flatMap((d) => d.drafts)).toEqual([]);
+    expect(page.drafts).toEqual([]);
     const context = await client.callTool({ name: 'get_logwork_context', arguments: {} });
     expect((context.structuredContent as { drafts: unknown[] }).drafts).toEqual([]);
 
@@ -998,13 +1018,11 @@ describe('delete_logwork_entry: chỉ bỏ bản nháp (ADR 0011)', () => {
     expect(again.content).toEqual([{ type: 'text', text: 'This draft no longer exists.' }]);
   });
 
-  test('tháng đã chốt vẫn bỏ được bản nháp; workDate sai định dạng thì isError, bản nháp còn nguyên', async () => {
+  test('tháng đã chốt vẫn bỏ được bản nháp', async () => {
     const { t, api, remove, drafted } = await writer({ punchedIn: false });
     const draftId = await drafted();
-    const bad = await remove({ draftId, workDate: '07/12/2026' });
-    expect(bad.content).toEqual([{ type: 'text', text: 'workDate must be a date in YYYY-MM-DD format, e.g. 2026-12-07.' }]);
     t.clock.set(new Date('2027-01-02T02:00:00Z'));
-    const page = async () => ((await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage).days.flatMap((d) => d.drafts);
+    const page = async () => ((await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage).drafts;
     expect(await page()).toHaveLength(1);
     const closed = await remove({ draftId });
     expect(closed.isError).toBeFalsy();
@@ -1020,12 +1038,12 @@ describe('trang Logwork: chủ sửa, bỏ bản nháp qua /api/actions (ADR 001
     return (await res.json()) as Action;
   };
   const draftsOf = async (s: Awaited<ReturnType<typeof writer>>) =>
-    ((await (await s.api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage).days.flatMap((d) => d.drafts);
+    ((await (await s.api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage).drafts;
 
   test('sửa: nội dung mới hiện trên trang và ở tool đọc của agent; bỏ: bản nháp mất', async () => {
     const s = await writer({ punchedIn: false });
     const draftId = await s.drafted();
-    const target = { personnelId: 'TNM001', workDate: '2026-12-07', draftId };
+    const target = { personnelId: 'TNM001', draftId };
 
     const edited = await act(s, MEMBER, { verb: 'editDraft', ...target, category: 'Dev', content: ' Chủ sửa ', links: 'https://a.example.com\n\nhttps://b.example.com' });
     expect(edited.kind).not.toBe('message');
@@ -1033,8 +1051,7 @@ describe('trang Logwork: chủ sửa, bỏ bản nháp qua /api/actions (ADR 001
       expect.objectContaining({ draftId, content: 'Chủ sửa', links: ['https://a.example.com', 'https://b.example.com'] }),
     ]);
     const list = await s.client.callTool({ name: 'list_logwork_days', arguments: { month: '2026-12' } });
-    const days = (list.structuredContent as { days: { date: string; drafts: { content: string }[] }[] }).days;
-    expect(days.find((d) => d.date === '2026-12-07')!.drafts.map((d) => d.content)).toEqual(['Chủ sửa']);
+    expect((list.structuredContent as { drafts: { content: string }[] }).drafts.map((d) => d.content)).toEqual(['Chủ sửa']);
 
     const discarded = await act(s, MEMBER, { verb: 'discardDraft', ...target });
     expect(discarded.kind).not.toBe('message');
@@ -1044,7 +1061,7 @@ describe('trang Logwork: chủ sửa, bỏ bản nháp qua /api/actions (ADR 001
   test('sửa phạm luật ghi: báo lời của site, bản nháp không đổi', async () => {
     const s = await writer({ punchedIn: false });
     const draftId = await s.drafted();
-    const target = { personnelId: 'TNM001', workDate: '2026-12-07', draftId };
+    const target = { personnelId: 'TNM001', draftId };
     for (const [fields, text] of [
       [{ category: 'Old', content: 'Đổi' }, 'Choose a category from the list.'],
       [{ category: 'Dev', content: '   ' }, 'Content must be 1 to 500 characters.'],
@@ -1055,16 +1072,13 @@ describe('trang Logwork: chủ sửa, bỏ bản nháp qua /api/actions (ADR 001
     expect(await draftsOf(s)).toEqual([expect.objectContaining({ draftId, category: 'Dev', content: 'Sửa lỗi đăng nhập' })]);
   });
 
-  test('tháng đã chốt: sửa bị từ chối, bỏ vẫn được', async () => {
+  test('tháng đã chốt: sửa, bỏ vẫn được', async () => {
     const s = await writer({ punchedIn: false });
     const draftId = await s.drafted();
-    const target = { personnelId: 'TNM001', workDate: '2026-12-07', draftId };
+    const target = { personnelId: 'TNM001', draftId };
     s.t.clock.set(new Date('2027-01-02T02:00:00Z'));
-    expect(await act(s, MEMBER, { verb: 'editDraft', ...target, category: 'Dev', content: 'Muộn' })).toEqual({
-      kind: 'message',
-      text: 'This month is closed. Logwork can no longer be changed.',
-    });
-    expect(await draftsOf(s)).toEqual([expect.objectContaining({ draftId, content: 'Sửa lỗi đăng nhập' })]);
+    expect((await act(s, MEMBER, { verb: 'editDraft', ...target, category: 'Dev', content: 'Muộn' })).kind).not.toBe('message');
+    expect(await draftsOf(s)).toEqual([expect.objectContaining({ draftId, content: 'Muộn' })]);
     expect((await act(s, MEMBER, { verb: 'discardDraft', ...target })).kind).not.toBe('message');
     expect(await draftsOf(s)).toEqual([]);
   });
@@ -1073,7 +1087,7 @@ describe('trang Logwork: chủ sửa, bỏ bản nháp qua /api/actions (ADR 001
     const s = await writer({ punchedIn: false });
     const draftId = await s.drafted();
     for (const verb of ['editDraft', 'discardDraft']) {
-      const body = { verb, personnelId: 'TNM001', workDate: '2026-12-07', draftId, category: 'Dev', content: 'Head sửa' };
+      const body = { verb, personnelId: 'TNM001', draftId, category: 'Dev', content: 'Head sửa' };
       expect(await act(s, 'tnm010@tenomad.test', body)).toEqual({ kind: 'message', text: 'This card does not belong to you.' });
       expect(await act(s, 'tnm010@tenomad.test', { ...body, personnelId: 'TNM010' })).toEqual({
         kind: 'message',

@@ -303,6 +303,11 @@ export const MIGRATIONS: readonly string[] = [
   CREATE UNIQUE INDEX logwork_drafts_request ON logwork_drafts (personnel_id, request_id);
   CREATE INDEX logwork_drafts_person_date ON logwork_drafts (personnel_id, work_date);
   `,
+  // Bản nháp logwork không mang ngày: xác nhận thì dòng thuộc ngày xác nhận (ADR 0011, issue #179). Giữ cột cũ, thôi
+  // đọc, thôi ghi.
+  `
+  ALTER TABLE logwork_drafts ALTER COLUMN work_date DROP NOT NULL;
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

@@ -344,11 +344,11 @@ export class InMemoryLogworkDraftRepo implements LogworkDraftRepo {
   private readonly drafts: LogworkDraft[] = [];
   private seq = 0;
 
-  listRange(personnelId: string, from: LocalDate, to: LocalDate): Promise<LogworkDraft[]> {
+  list(personnelId: string): Promise<LogworkDraft[]> {
     return Promise.resolve(
       this.drafts
-        .filter((x) => x.personnelId === personnelId && inRange(x.workDate, from, to))
-        .sort((a, b) => a.workDate.localeCompare(b.workDate) || a.createdAt.getTime() - b.createdAt.getTime())
+        .filter((x) => x.personnelId === personnelId)
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
         .map(copy),
     );
   }
