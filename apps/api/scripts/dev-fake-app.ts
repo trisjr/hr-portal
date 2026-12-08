@@ -4,11 +4,13 @@
 // của `makeTestDeps`, đăng nhập giả bằng `/dev-login`. Từ chối chạy khi `APP_ENV` khác `development`.
 import { Hono } from 'hono';
 import { FIXTURE_EMPLOYEES, makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
+import { syncTimesheet } from '../src/jobs/timesheet-sync.js';
 import { createEventHub } from '../src/realtime/hub.js';
 import { withSignals } from '../src/realtime/signalling-repos.js';
 import { createReportBuilder, createReportDatasetLoader } from '../src/reports/index.js';
 import { createServer, webDistDir } from '../src/server.js';
 import { FakeClickUp } from '../src/shared/fakes/fake-clickup.js';
+import { FakeTimesheetList } from '../src/shared/fakes/fake-timesheet-list.js';
 import { InMemoryEmployeeWriter } from '../src/shared/fakes/in-memory-employee-writer.js';
 import { InMemoryExportStore } from '../src/shared/fakes/in-memory-export-store.js';
 import { instantAt, localDateOf, parseLocalDate, parseLocalTime } from '../src/shared/time.js';
@@ -116,6 +118,16 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     t.clock.set(target);
     t.clock.run();
     return c.redirect('/', 302);
+  });
+  // Chạy job sync Bảng giờ (slot 23:00, ADR 0008) cho ngày đang giả vào List giả, rồi trả mọi dòng List đang giữ.
+  // Dev-fake không chạy lịch jobs nên route này thay cho slot 23:00.
+  const timesheet = new FakeTimesheetList();
+  app.get('/dev-timesheet', async (c) => {
+    const now = t.clock.now();
+    const workDate = localDateOf(now);
+    await syncTimesheet({ ...siteDeps, timesheet }, { workDate, mode: 'tick', now });
+    const rows = [...timesheet.rows.values()].sort((a, b) => a.date.localeCompare(b.date) || a.employeeId.localeCompare(b.employeeId));
+    return c.json({ workDate, rows });
   });
   app.route('/', createServer(siteDeps, stubLogin, { distDir: webDistDir(env) }));
   return { app, deps: siteDeps, baseUrl };
