@@ -190,13 +190,40 @@ async function syncMissingLogwork(deps: BotDeps, person: Employee, workDate: Loc
 
 type LogworkAdd = Extract<LogworkWrite, { verb: 'addLogwork' }>;
 
-/** Dòng hay bản nháp đã có với `requestId` khớp lượt thêm `a`: cùng ngày, hạng mục, nội dung (đã cắt khoảng trắng) và link. */
-const sameAdd = (existing: Pick<LogworkEntry, 'workDate' | 'category' | 'content' | 'links'>, a: LogworkAdd) =>
-  existing.workDate === a.workDate &&
+/** Bản nháp đã có với `requestId` khớp lượt thêm `a`: cùng hạng mục, nội dung (đã cắt khoảng trắng) và link. */
+const sameFields = (existing: Pick<LogworkEntry, 'category' | 'content' | 'links'>, a: LogworkAdd) =>
   existing.category === a.category &&
   existing.content === a.content.trim() &&
   existing.links.length === a.links.length &&
   existing.links.every((l, i) => l === a.links[i]);
+
+/** Dòng đã có với `requestId` khớp lượt thêm `a`: cùng ngày và cùng các trường như bản nháp. */
+const sameAdd = (existing: LogworkEntry, a: LogworkAdd) => existing.workDate === a.workDate && sameFields(existing, a);
+
+/**
+ * Lời báo khi người đó không ghi logwork được vào ngày `workDate` lúc `now` (ADR 0003, #59): không phải logwork, ngày
+ * không phải ngày nhập logwork, hay tháng đã chốt. `null` khi ghi được.
+ */
+export async function dayRejection(deps: BotDeps, actor: Employee, workDate: LocalDate, now: Date): Promise<string | null> {
+  if (!logworkApplies(actor)) return 'You do not need to log work.';
+  const holidays = (await deps.holidays.listInRange(workDate, workDate)).map((h) => h.date);
+  const blocked = logworkDayBlock(actor, workDate, { today: localDateOf(now), holidays, config: deps.config, rules: deps.rules });
+  if (blocked !== null) return DAY_BLOCKED[blocked];
+  if (now >= monthClosesAt(monthOf(workDate))) return 'This month is closed. Logwork can no longer be changed.';
+  return null;
+}
+
+/**
+ * Lời báo khi hạng mục, nội dung, link của bản nháp phạm luật ghi của site; `null` khi được. Bản nháp không mang ngày
+ * nên lúc tạo, sửa chỉ kiểm các trường này (ADR 0011); xác nhận mới kiểm mọi luật cho ngày xác nhận.
+ */
+export async function draftRejection(deps: BotDeps, f: Pick<LogworkEntry, 'category' | 'content' | 'links'>): Promise<string | null> {
+  const length = f.content.trim().length;
+  if (length < 1 || length > LINE_CONTENT_MAX) return INVALID_CONTENT;
+  if (!f.links.every(isLogworkLink)) return 'Links must start with http:// or https://.';
+  if (!activeCategoryNames(await deps.logworkCategories.list()).includes(f.category)) return 'Choose a category from the list.';
+  return null;
+}
 
 /**
  * Lời báo khi lượt ghi `a` của `actor` lúc `now` phạm một luật ghi logwork của site (ADR 0003, #59, #67); `null` khi
@@ -207,11 +234,8 @@ export async function writeRejection(deps: BotDeps, actor: Employee, a: LogworkW
     const length = a.content.trim().length;
     if (length < 1 || length > LINE_CONTENT_MAX) return INVALID_CONTENT;
   }
-  if (!logworkApplies(actor)) return 'You do not need to log work.';
-  const holidays = (await deps.holidays.listInRange(a.workDate, a.workDate)).map((h) => h.date);
-  const blocked = logworkDayBlock(actor, a.workDate, { today: localDateOf(now), holidays, config: deps.config, rules: deps.rules });
-  if (blocked !== null) return DAY_BLOCKED[blocked];
-  if (now >= monthClosesAt(monthOf(a.workDate))) return 'This month is closed. Logwork can no longer be changed.';
+  const day = await dayRejection(deps, actor, a.workDate, now);
+  if (day !== null) return day;
   if (a.verb !== 'deleteLogwork' && !a.links.every(isLogworkLink)) return 'Links must start with http:// or https://.';
   if (!(await categoryAllowed(deps, actor, a))) return 'Choose a category from the list.';
   return null;
@@ -238,8 +262,8 @@ export type AgentAddResult =
  * Lượt thêm dòng do agent AI của chính `actor` gửi qua MCP bằng token `tokenId` (ADR 0010, ADR 0011), lần lượt theo
  * người và `requestId`. `requestId` đã có dòng hay bản nháp thì trả đúng cái đó (dòng trước, để bản nháp đã xác nhận trả
  * dòng của nó) khi cùng nội dung, khác thì từ chối; không ghi gì, kể cả khi tháng đã chốt hay ca đã đổi từ đó. Còn lại:
- * `actor` đang trong ca lúc gọi thì ghi dòng logwork qua `writeLogwork`; không thì kiểm cùng luật ghi rồi lưu bản nháp.
- * Agent không chọn được cách nào.
+ * `actor` đang trong ca lúc gọi thì ghi dòng logwork qua `writeLogwork`; không thì bỏ qua `a.workDate`, chỉ kiểm hạng
+ * mục, nội dung, link rồi lưu bản nháp không mang ngày. Agent không chọn được cách nào.
  */
 export async function addFromAgent(
   deps: DraftDeps,
@@ -257,7 +281,7 @@ export async function addFromAgent(
     }
     const existing = await deps.logworkDrafts.findByRequestId(pid, requestId);
     if (existing !== null) {
-      return sameAdd(existing, a) ? { ok: true, kind: 'draft', draft: existing } : { ok: false, message: REQUEST_ID_REUSED };
+      return sameFields(existing, a) ? { ok: true, kind: 'draft', draft: existing } : { ok: false, message: REQUEST_ID_REUSED };
     }
 
     const now = deps.clock.now();
@@ -266,11 +290,10 @@ export async function addFromAgent(
       const written = await writeLogwork(deps, actor, a, { source: 'mcp', tokenId, requestId }, now);
       return written.ok ? { ok: true, kind: 'recorded', line: written.line!, lines: written.lines } : written;
     }
-    const rejection = await writeRejection(deps, actor, a, now);
+    const rejection = await draftRejection(deps, a);
     if (rejection !== null) return { ok: false, message: rejection };
     const draft = await deps.logworkDrafts.add({
       personnelId: pid,
-      workDate: a.workDate,
       createdAt: now,
       category: a.category,
       content: a.content.trim(),

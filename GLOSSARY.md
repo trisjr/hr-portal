@@ -145,7 +145,7 @@ Mã do một người phải logwork tự tạo trên HR Portal để agent AI c
 _Avoid_: API key, PAT, token MCP
 
 **Bản nháp logwork** (`LogworkDraft`):
-Dòng công việc agent AI của một người ghi bằng token cá nhân lúc người đó không đang trong ca (không có ca nào đã có mốc In, chưa có mốc Out mà khung Out còn mở), chờ chính người đó xác nhận trên HR Portal. Chỉ chủ bản nháp thấy bản nháp. Bản nháp chưa phải logwork: không tính cho ngày thiếu logwork, không vào báo cáo, không Sync ClickUp. Agent không xác nhận được; Head và Admin không xác nhận hộ. Trước khi xác nhận, chủ bản nháp sửa được hoặc bỏ. Xác nhận biến bản nháp thành một dòng logwork của ngày ghi trên bản nháp, giờ nhập là lúc xác nhận; tháng đã chốt thì bản nháp chỉ còn bỏ được. Bản nháp không tự hết hạn.
+Dòng công việc agent AI của một người ghi bằng token cá nhân lúc người đó không đang trong ca (không có ca nào đã có mốc In, chưa có mốc Out mà khung Out còn mở), chờ chính người đó xác nhận trên HR Portal. Chỉ chủ bản nháp thấy bản nháp. Bản nháp chưa phải logwork: không tính cho ngày thiếu logwork, không vào báo cáo, không Sync ClickUp. Agent không xác nhận được; Head và Admin không xác nhận hộ. Trước khi xác nhận, chủ bản nháp sửa được hoặc bỏ. Bản nháp không mang ngày: xác nhận biến nó thành một dòng logwork của ngày xác nhận, giờ nhập là lúc xác nhận; ngày xác nhận không phải ngày phải logwork thì chưa xác nhận được. Bản nháp không tự hết hạn.
 _Avoid_: dòng chờ duyệt, logwork chưa duyệt
 
 **Bản lưu ClickUp** (`ClickUpArchive`):

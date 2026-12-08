@@ -5,7 +5,7 @@ import { firstDayOf, lastDayOf, monthClosesAt } from '../jobs/schedule.js';
 import type { MonthRef } from '../jobs/types.js';
 import { logworkApplies, type Employee } from '../shared/model/employee.js';
 import { sameUnit } from '../shared/model/unit.js';
-import { activeCategoryNames, type LogworkDraft, type LogworkEntry } from '../shared/model/logwork.js';
+import { activeCategoryNames, type LogworkEntry } from '../shared/model/logwork.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { proxyLabel } from './admin.js';
@@ -43,7 +43,7 @@ export async function logworkPeople(deps: SiteDeps, viewer: Employee): Promise<L
 /**
  * Trang Logwork của `employee` cho tháng `month` lúc `now` (#59): các ngày nhập logwork của tháng (`logworkDayBlock`),
  * mới nhất trước, kèm dòng của từng ngày. Qua giờ chốt công của tháng thì `closed`: trang chỉ xem. `o.owner`: người xem
- * là chính `employee`; chỉ khi đó mỗi ngày kèm bản nháp logwork (ADR 0011).
+ * là chính `employee`; chỉ khi đó trang kèm mọi bản nháp logwork của người đó, không theo tháng (ADR 0011).
  */
 export async function logworkMonth(
   deps: SiteDeps,
@@ -59,7 +59,7 @@ export async function logworkMonth(
     closesAt: closesAt.toISOString(),
     closed: now >= closesAt,
   };
-  if (!logworkApplies(employee)) return { ...base, required: false, categories: [], days: [] };
+  if (!logworkApplies(employee)) return { ...base, required: false, categories: [], days: [], drafts: [] };
 
   const today = localDateOf(now);
   const from = firstDayOf(month);
@@ -71,14 +71,12 @@ export async function logworkMonth(
     deps.leaves.listInRange(from, to),
     deps.requests.listInRange(from, to),
     deps.logworkEntries.listRange(pid, from, to),
-    o.owner ? deps.logworkDrafts.listRange(pid, from, to) : Promise.resolve([]),
+    o.owner ? deps.logworkDrafts.list(pid) : Promise.resolve([]),
     deps.logworkCategories.list(),
   ]);
   const holidayDates = holidays.map((h) => h.date);
   const byDate = new Map<LocalDate, LogworkEntry[]>();
   for (const e of entries) byDate.set(e.workDate, [...(byDate.get(e.workDate) ?? []), e]);
-  const draftsByDate = new Map<LocalDate, LogworkDraft[]>();
-  for (const d of drafts) draftsByDate.set(d.workDate, [...(draftsByDate.get(d.workDate) ?? []), d]);
 
   const days: LogworkDayDto[] = [];
   for (let date = from; date <= to; date = addDays(date, 1)) {
@@ -88,9 +86,14 @@ export async function logworkMonth(
         date,
         onLeave: isFullDayLeave(leaves, requests, pid, date),
         entries: dayEntries.map(logworkEntryDto),
-        drafts: (draftsByDate.get(date) ?? []).map(logworkDraftDto),
       });
     }
   }
-  return { ...base, required: true, categories: activeCategoryNames(categories), days: days.reverse() };
+  return {
+    ...base,
+    required: true,
+    categories: activeCategoryNames(categories),
+    days: days.reverse(),
+    drafts: drafts.map(logworkDraftDto),
+  };
 }

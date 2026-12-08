@@ -191,7 +191,11 @@ function MonthIndex({ data }: { data: LogworkMonthDto }) {
   );
 }
 
+/** Khóa thông báo của khu bản nháp (bản nháp không thuộc ngày nào). */
+const DRAFTS_NOTICE = 'drafts';
+
 interface Notice {
+  /** Ngày vừa ghi, hoặc `DRAFTS_NOTICE` cho lượt ghi bản nháp. */
   date: string;
   tone: 'info' | 'error';
   text: string;
@@ -313,11 +317,14 @@ function AddLine({
   );
 }
 
+/** Người của các lượt ghi bản nháp: bản nháp không thuộc ngày nào. */
+type DraftTarget = { personnelId: string };
+
 /**
- * Nút xác nhận một bản nháp logwork (ADR 0011): bản nháp thành dòng logwork của ngày đó, giờ nhập là lúc bấm. Server
- * từ chối thì lời báo hiện ở ngày đó.
+ * Nút xác nhận một bản nháp logwork (ADR 0011): bản nháp thành dòng logwork của hôm nay, giờ nhập là lúc bấm. Server
+ * từ chối thì lời báo hiện ở khu bản nháp.
  */
-function ConfirmDraftButton({ draftId, base, act }: { draftId: string; base: DayTarget; act: Act }) {
+function ConfirmDraftButton({ draftId, base, act }: { draftId: string; base: DraftTarget; act: Act }) {
   const key = `draft-confirm-${draftId}`;
   return (
     <Button
@@ -333,9 +340,9 @@ function ConfirmDraftButton({ draftId, base, act }: { draftId: string; base: Day
   );
 }
 
-/** Nút xác nhận mọi bản nháp của ngày (ADR 0011): cả hoặc không; server nêu bản nháp cần sửa khi có bản phạm luật. */
-function ConfirmDayDrafts({ base, act }: { base: DayTarget; act: Act }) {
-  const key = `drafts-confirm-${base.workDate}`;
+/** Nút xác nhận mọi bản nháp (ADR 0011): cả hoặc không; server nêu bản nháp cần sửa khi có bản phạm luật. */
+function ConfirmAllDrafts({ base, act }: { base: DraftTarget; act: Act }) {
+  const key = 'drafts-confirm';
   return (
     <Button
       variant="outline"
@@ -354,22 +361,21 @@ function ConfirmDayDrafts({ base, act }: { base: DayTarget; act: Act }) {
 const asEntry = (d: LogworkDraftDto) => ({ lineId: d.draftId, addedAt: d.createdAt, category: d.category, content: d.content, links: d.links });
 
 /**
- * Một bản nháp logwork của chủ (ADR 0011): giờ là lúc agent tạo. Xác nhận, sửa trong dialog khi `canEdit` (tháng chưa chốt); bỏ
- * sau khi xác nhận, kể cả tháng đã chốt. Server từ chối lượt sửa thì lời báo hiện trong dialog, nội dung đang sửa còn nguyên.
+ * Một bản nháp logwork của chủ (ADR 0011): giờ là lúc agent tạo (kèm ngày khi không phải hôm nay). Xác nhận, sửa trong
+ * dialog, bỏ sau khi xác nhận, tháng nào cũng được. Server từ chối lượt sửa thì lời báo hiện trong dialog, nội dung đang
+ * sửa còn nguyên.
  */
 function DraftRow({
   draft,
   categories,
   base,
   act,
-  canEdit,
   notice,
 }: {
   draft: LogworkDraftDto;
   categories: string[];
-  base: DayTarget;
+  base: DraftTarget;
   act: Act;
-  canEdit: boolean;
   notice: Notice | null;
 }) {
   const [editing, setEditing] = useState(false);
@@ -379,30 +385,26 @@ function DraftRow({
 
   return (
     <li className="flex items-start gap-2 py-2 pr-1.5 pl-3">
-      <EntryBody entry={asEntry(draft)} workDate={base.workDate} />
+      <EntryBody entry={asEntry(draft)} workDate={todayVn()} />
       <div className="flex shrink-0">
-        {canEdit && (
-          <>
-            <ConfirmDraftButton draftId={draft.draftId} base={base} act={act} />
-            <Button variant="ghost" size="icon" aria-label="Edit draft" onClick={() => setEditing(true)} disabled={act.busy !== null}>
-              <PencilIcon aria-hidden="true" />
-            </Button>
-            <LineDialog open={editing} onOpenChange={setEditing} title="Edit draft" description={formatLongDate(base.workDate)}>
-              <LineForm
-                variant="dialog"
-                name="Edit draft"
-                categories={categories}
-                initial={{ category: draft.category, content: draft.content, links: draft.links.join('\n') }}
-                submitLabel="Save"
-                busyKey={editKey}
-                act={act}
-                onSubmit={(fields) => act.run(editKey, { verb: 'editDraft', ...target, ...fields })}
-                onCancel={() => setEditing(false)}
-              />
-              {notice !== null && <NoticeAlert notice={notice} />}
-            </LineDialog>
-          </>
-        )}
+        <ConfirmDraftButton draftId={draft.draftId} base={base} act={act} />
+        <Button variant="ghost" size="icon" aria-label="Edit draft" onClick={() => setEditing(true)} disabled={act.busy !== null}>
+          <PencilIcon aria-hidden="true" />
+        </Button>
+        <LineDialog open={editing} onOpenChange={setEditing} title="Edit draft" description={`Created ${formatDateTime(draft.createdAt)}`}>
+          <LineForm
+            variant="dialog"
+            name="Edit draft"
+            categories={categories}
+            initial={{ category: draft.category, content: draft.content, links: draft.links.join('\n') }}
+            submitLabel="Save"
+            busyKey={editKey}
+            act={act}
+            onSubmit={(fields) => act.run(editKey, { verb: 'editDraft', ...target, ...fields })}
+            onCancel={() => setEditing(false)}
+          />
+          {notice !== null && <NoticeAlert notice={notice} />}
+        </LineDialog>
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button variant="ghost" size="icon" aria-label="Discard draft" {...busyProps(act, discardKey)}>
@@ -426,6 +428,48 @@ function DraftRow({
         </AlertDialog>
       </div>
     </li>
+  );
+}
+
+/**
+ * Khu "chờ xác nhận" trên trang Logwork của chủ (ADR 0011): mọi bản nháp agent ghi ngoài ca, không thuộc ngày nào, theo
+ * giờ tạo. Xác nhận thì thành dòng của hôm nay; tháng đã chốt không chặn.
+ */
+function DraftsPanel({
+  drafts,
+  categories,
+  base,
+  act,
+  notice,
+}: {
+  drafts: LogworkDraftDto[];
+  categories: string[];
+  base: DraftTarget;
+  act: Act;
+  notice: Notice | null;
+}) {
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId} className="rounded-md border border-dashed bg-muted/30">
+      <div className="flex items-center justify-between gap-3 px-3.5 py-2">
+        <div className="min-w-0">
+          <h2 id={headingId} className="label-caps text-label">
+            Awaiting confirmation
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Drafts from your AI agent, written outside your shift. Not logwork yet: confirming adds them to today.
+          </p>
+        </div>
+        <ConfirmAllDrafts base={base} act={act} />
+      </div>
+      <ul aria-label="Drafts" className="divide-y border-t">
+        {/* Khóa theo cả nội dung: sửa thành công thì bản nháp dựng lại và đóng dialog sửa. */}
+        {drafts.map((d) => (
+          <DraftRow key={entryKey(asEntry(d))} draft={d} categories={categories} base={base} act={act} notice={notice} />
+        ))}
+      </ul>
+      {notice !== null && <NoticeAlert notice={notice} className="mx-3.5 my-3 w-auto" />}
+    </section>
   );
 }
 
@@ -478,28 +522,6 @@ function DayPanel({
           ))}
         </ul>
       )}
-      {day.drafts.length > 0 && (
-        <div className="border-t border-dashed bg-muted/30">
-          <div className="flex items-center justify-between gap-3 px-3.5 pt-2">
-            <p className="text-xs text-muted-foreground">Drafts from your AI agent, written outside your shift. Not logwork yet.</p>
-            {!readOnly && <ConfirmDayDrafts base={base} act={act} />}
-          </div>
-          <ul aria-label={`Drafts on ${formatDate(day.date)}`} className="divide-y">
-            {/* Khóa theo cả nội dung: sửa thành công thì bản nháp dựng lại và đóng dialog sửa. */}
-            {day.drafts.map((d) => (
-              <DraftRow
-                key={entryKey(asEntry(d))}
-                draft={d}
-                categories={categories}
-                base={base}
-                act={act}
-                canEdit={!readOnly}
-                notice={notice}
-              />
-            ))}
-          </ul>
-        </div>
-      )}
       {notice !== null && <NoticeAlert notice={notice} className="mx-3.5 my-3 w-auto" />}
     </section>
   );
@@ -507,6 +529,28 @@ function DayPanel({
 
 function LogworkMonth({ data, own, onChanged }: { data: LogworkMonthDto; own: boolean; onChanged: () => void }) {
   const writes = useLogworkWrites(onChanged);
+  const drafts =
+    own && data.drafts.length > 0 ? (
+      <DraftsPanel
+        drafts={data.drafts}
+        categories={data.categories}
+        base={{ personnelId: data.person.personnelId }}
+        act={writes.actFor(DRAFTS_NOTICE)}
+        notice={writes.notice?.date === DRAFTS_NOTICE ? writes.notice : null}
+      />
+    ) : null;
+  const days = <MonthDays data={data} own={own} writes={writes} />;
+  if (drafts === null) return days;
+  return (
+    <div className="flex flex-col gap-6">
+      {drafts}
+      {days}
+    </div>
+  );
+}
+
+/** Các ngày của tháng: bảng tháng và panel từng ngày, hoặc lời báo khi không có ngày nào. */
+function MonthDays({ data, own, writes }: { data: LogworkMonthDto; own: boolean; writes: ReturnType<typeof useLogworkWrites> }) {
   const icon = <ClipboardListIcon className="size-5" aria-hidden="true" />;
 
   if (!data.required) {

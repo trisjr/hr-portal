@@ -95,7 +95,7 @@ export interface LogworkPersonDto {
 
 /**
  * Bản JSON của `LogworkDraft` (ADR 0011): dòng agent AI ghi lúc chủ không đang trong ca, chờ chủ xác nhận. Chưa phải
- * logwork. Bỏ người, ngày, token và `requestId`.
+ * logwork, không mang ngày. Bỏ người, token và `requestId`.
  */
 export interface LogworkDraftDto {
   draftId: string;
@@ -113,8 +113,6 @@ export interface LogworkDayDto {
   onLeave: boolean;
   /** Theo giờ. */
   entries: LogworkEntryDto[];
-  /** Bản nháp logwork của ngày, theo giờ tạo. Chỉ chủ thấy: người khác xem thì luôn rỗng. Không tính là có logwork. */
-  drafts: LogworkDraftDto[];
 }
 
 /**
@@ -136,6 +134,12 @@ export interface LogworkMonthDto {
   categories: string[];
   /** Ngày làm việc của người xem trong tháng, tới hôm nay, mới nhất trước. */
   days: LogworkDayDto[];
+  /**
+   * Mọi bản nháp logwork đang chờ xác nhận của người đó, không theo ngày hay tháng, theo giờ tạo (ADR 0011). Chỉ chủ
+   * thấy: người khác xem thì luôn rỗng. Không tính là có logwork. Xác nhận qua `POST /api/actions` với verb
+   * `confirmDraft`, `confirmDrafts`: dòng thuộc ngày xác nhận.
+   */
+  drafts: LogworkDraftDto[];
 }
 
 /**

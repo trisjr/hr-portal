@@ -5,9 +5,9 @@ import { logworkMonth, parseMonth } from '../api/logwork.js';
 import { logworkDraftDto, logworkEntryDto } from '../api/serialize.js';
 import { addFromAgent, logDraftWrite } from '../bot/handlers/logwork.js';
 import { discardDraft, editDraft } from '../bot/handlers/logwork-draft.js';
-import { firstDayOf, lastDayOf, monthClosesAt, monthOf, previousMonthOf } from '../jobs/schedule.js';
+import { firstDayOf, monthClosesAt, monthOf, previousMonthOf } from '../jobs/schedule.js';
 import type { Employee } from '../shared/model/employee.js';
-import { activeCategoryNames, DRAFT_ID_PREFIX, type LogworkDraft } from '../shared/model/logwork.js';
+import { activeCategoryNames, DRAFT_ID_PREFIX } from '../shared/model/logwork.js';
 import { localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { TOOL_CALLS_PER_MINUTE, type ToolKind, type ToolRateLimiter } from './rate-limit.js';
@@ -29,7 +29,7 @@ const WRITE_NOTE =
 
 /** Luật bản nháp (ADR 0011), nói cho agent trong mô tả tool và `rules`. */
 const SHIFT_RULE =
-  'A new line goes into Logwork only while the person is on shift at the moment you call: a shift has an In punch, no Out punch, and its Out window is still open. At any other time it is saved as a draft instead: a draft is not Logwork until the person confirms it on the Logwork page. You cannot confirm drafts or choose which of the two happens.';
+  'A new line goes into Logwork only while the person is on shift at the moment you call: a shift has an In punch, no Out punch, and its Out window is still open. At any other time it is saved as a draft instead: a draft is not Logwork until the person confirms it on the Logwork page. A draft has no day: the workDate you send is ignored, and a confirmed draft becomes a line of the day the person confirms it. You cannot confirm drafts or choose which of the two happens.';
 
 /** Agent chỉ sửa, bỏ bản nháp (ADR 0011). */
 const DRAFTS_ONLY =
@@ -65,9 +65,8 @@ const draftEntry = z.object({
   content: z.string(),
   links: z.array(z.string()),
 });
-/** Bản nháp trong kết quả tool ghi: kèm `workDate`, không có cờ `draft`. */
-const draftOut = draftEntry.omit({ draft: true }).extend({ workDate: z.string() });
-const datedDraft = (d: LogworkDraft) => ({ ...logworkDraftDto(d), workDate: d.workDate });
+/** Bản nháp trong kết quả tool ghi: không có cờ `draft`. */
+const draftOut = draftEntry.omit({ draft: true });
 /** Bản nháp trong kết quả tool đọc: thêm cờ `draft`. */
 const flagged = <T extends object>(d: T) => ({ draft: true as const, ...d });
 
@@ -90,18 +89,15 @@ const failure = (message: string) => ({ content: [{ type: 'text' as const, text:
 export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: McpCaller, limiter: ToolRateLimiter): void {
   const allowed = (kind: ToolKind) => limiter.take(caller.tokenId, kind);
   const { actor } = caller;
-  /** Đầu mỗi tool ghi: trừ một lượt ghi rồi đọc `workDate`. Trả ngày đã đọc, hoặc lỗi để trả agent. */
-  const startWrite = (workDate: string): LocalDate | ReturnType<typeof failure> => {
-    if (!allowed('write')) return failure(rateLimited('write'));
-    return localDate(workDate) ?? failure(BAD_DATE);
-  };
+  /** Đầu mỗi tool ghi: trừ một lượt ghi; hết hạn mức thì lỗi để trả agent. */
+  const writeLimited = () => (allowed('write') ? null : failure(rateLimited('write')));
   /** `id` không phải id bản nháp thì là id dòng logwork: agent không sửa, xóa được (ADR 0011). */
   const isLineId = (id: string) => !id.startsWith(DRAFT_ID_PREFIX);
-  /** Trang Logwork của tháng chứa `workDate`. */
-  const logworkPage = (workDate: LocalDate) => `${deps.config.site.baseUrl}/logwork/${workDate.slice(0, 7)}`;
-  const changeOnSite = (workDate: LocalDate) =>
+  /** Trang Logwork của tháng hiện tại: chủ xác nhận bản nháp ở đó, và sửa dòng của tháng nào cũng từ đó. */
+  const logworkPage = () => `${deps.config.site.baseUrl}/logwork/${localDateOf(deps.clock.now()).slice(0, 7)}`;
+  const changeOnSite = () =>
     failure(
-      `This is a Logwork line, not a draft, and it was not changed. You can edit or discard only drafts. Tell ${actor.fullName} to change the line on the Logwork page: ${logworkPage(workDate)}`,
+      `This is a Logwork line, not a draft, and it was not changed. You can edit or discard only drafts. Tell ${actor.fullName} to change the line on the Logwork page: ${logworkPage()}`,
     );
   const logDraft = (draftId: string, verb: 'editDraft' | 'discardDraft') =>
     logDraftWrite(deps, { personnelId: actor.personnelId, draftId, verb, tokenId: caller.tokenId });
@@ -111,14 +107,14 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
     {
       title: 'Get Logwork context',
       description:
-        "Who you act for, today in Asia/Ho_Chi_Minh, the active Logwork categories in Admin order, the close time of this month and last month, and the person's drafts of those two months (flagged draft: not Logwork until the person confirms them on the Logwork page). Call this before writing Logwork.",
+        "Who you act for, today in Asia/Ho_Chi_Minh, the active Logwork categories in Admin order, the close time of this month and last month, and all the person's drafts (flagged draft: not Logwork until the person confirms them on the Logwork page). Call this before writing Logwork.",
       outputSchema: z.object({
         person: z.object({ personnelId: z.string(), fullName: z.string() }),
         required: z.boolean(),
         today: z.string(),
         categories: z.array(z.string()),
         months: z.array(monthStatus),
-        drafts: z.array(draftEntry.extend({ workDate: z.string() })),
+        drafts: z.array(draftEntry),
         rules: z.string(),
       }),
       annotations: READ_ONLY,
@@ -132,14 +128,14 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
         const closesAt = monthClosesAt(m);
         return { month: firstDayOf(m).slice(0, 7), closesAt: closesAt.toISOString(), closed: now >= closesAt };
       });
-      const drafts = await deps.logworkDrafts.listRange(actor.personnelId, firstDayOf(previousMonthOf(today)), lastDayOf(thisMonth));
+      const drafts = await deps.logworkDrafts.list(actor.personnelId);
       return json({
         person: { personnelId: actor.personnelId, fullName: actor.fullName },
         required: actor.logworkRequired,
         today,
         categories: activeCategoryNames(await deps.logworkCategories.list()),
         months,
-        drafts: drafts.map((d) => flagged(datedDraft(d))),
+        drafts: drafts.map((d) => flagged(logworkDraftDto(d))),
         rules: RULES,
       });
     },
@@ -150,7 +146,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
     {
       title: 'List Logwork days',
       description:
-        "The days of a month that need Logwork, up to today, newest first, with their lines and the person's drafts (flagged draft: not Logwork until the person confirms them on the Logwork page). A day is flagged empty when it has no line and is not a full-day leave; drafts do not count. Same data as the person's Logwork page.",
+        "The days of a month that need Logwork, up to today, newest first, with their lines, and all the person's drafts as one list that belongs to no day or month (flagged draft: not Logwork until the person confirms them on the Logwork page). A day is flagged empty when it has no line and is not a full-day leave; drafts do not count. Same data as the person's Logwork page.",
       inputSchema: z.object({
         month: z.string().optional().describe('Month as YYYY-MM. Defaults to the current month in Asia/Ho_Chi_Minh.'),
       }),
@@ -161,9 +157,8 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
         closesAt: z.string(),
         closed: z.boolean(),
         categories: z.array(z.string()),
-        days: z.array(
-          z.object({ date: z.string(), onLeave: z.boolean(), empty: z.boolean(), entries: z.array(entry), drafts: z.array(draftEntry) }),
-        ),
+        days: z.array(z.object({ date: z.string(), onLeave: z.boolean(), empty: z.boolean(), entries: z.array(entry) })),
+        drafts: z.array(draftEntry),
       }),
       annotations: READ_ONLY,
     },
@@ -175,11 +170,8 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       const page: LogworkMonthDto = await logworkMonth(deps, actor, ref, now, { owner: true });
       return json({
         ...page,
-        days: page.days.map((d) => ({
-          ...d,
-          empty: d.entries.length === 0 && !d.onLeave,
-          drafts: d.drafts.map(flagged),
-        })),
+        days: page.days.map((d) => ({ ...d, empty: d.entries.length === 0 && !d.onLeave })),
+        drafts: page.drafts.map(flagged),
       });
     },
   );
@@ -197,7 +189,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
         'Returns result "recorded" with the new line (its lineId) and the lines of that day, or result "draft" with the draft (its draftId) and a message: tell the person to confirm the draft on the Logwork page.',
       ].join(' '),
       inputSchema: z.object({
-        workDate: z.string().describe('Work day as YYYY-MM-DD.'),
+        workDate: z.string().describe('Work day as YYYY-MM-DD. Ignored when the line is saved as a draft.'),
         category: z.string().describe('An active category name, exactly as listed by get_logwork_context.'),
         content: z.string().describe('What was done, 1 to 500 characters.'),
         links: z.array(z.string()).optional().describe('Optional http or https links (PR, doc, ticket).'),
@@ -213,8 +205,10 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ workDate, category, content, links, requestId }) => {
-      const date = startWrite(workDate);
-      if (typeof date !== 'string') return date;
+      const limited = writeLimited();
+      if (limited !== null) return limited;
+      const date = localDate(workDate);
+      if (date === null) return failure(BAD_DATE);
       if (requestId.trim() === '') return failure(EMPTY_REQUEST_ID);
       const result = await addFromAgent(
         deps,
@@ -230,8 +224,8 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       const { draft } = result;
       return json({
         result: 'draft',
-        draft: datedDraft(draft),
-        message: `Saved as a draft, not as Logwork, because ${actor.fullName} was not on shift when it was added. Tell them to review and confirm it on the Logwork page: ${logworkPage(draft.workDate)}`,
+        draft: logworkDraftDto(draft),
+        message: `Saved as a draft, not as Logwork, because ${actor.fullName} was not on shift when it was added. Tell them to review and confirm it on the Logwork page: ${logworkPage()}`,
       });
     },
   );
@@ -242,13 +236,12 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       title: 'Edit a Logwork draft',
       description: [
         "Replace the category, content and links of one of the token owner's drafts.",
-        'Use the draftId and workDate from add_logwork_entry, list_logwork_days or get_logwork_context. category must be an active category.',
-        'content is 1 to 500 characters; links are optional http or https URLs and replace the old links. The draft keeps its day and creation time.',
+        'Use the draftId from add_logwork_entry, list_logwork_days or get_logwork_context. category must be an active category.',
+        'content is 1 to 500 characters; links are optional http or https URLs and replace the old links. The draft keeps its creation time.',
         DRAFTS_ONLY,
         'Returns the edited draft.',
       ].join(' '),
       inputSchema: z.object({
-        workDate: z.string().describe('Work day of the draft as YYYY-MM-DD.'),
         draftId: z.string().describe('The draftId of the draft.'),
         category: z.string().describe('An active category name.'),
         content: z.string().describe('What was done, 1 to 500 characters.'),
@@ -257,14 +250,14 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       outputSchema: z.object({ draft: draftOut }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    async ({ workDate, draftId, category, content, links }) => {
-      const date = startWrite(workDate);
-      if (typeof date !== 'string') return date;
-      if (isLineId(draftId)) return changeOnSite(date);
-      const result = await editDraft(deps, actor, { workDate: date, draftId, category, content, links: links ?? [] });
+    async ({ draftId, category, content, links }) => {
+      const limited = writeLimited();
+      if (limited !== null) return limited;
+      if (isLineId(draftId)) return changeOnSite();
+      const result = await editDraft(deps, actor, { draftId, category, content, links: links ?? [] });
       if (!result.ok) return failure(result.message);
       logDraft(draftId, 'editDraft');
-      return json({ draft: datedDraft(result.draft) });
+      return json({ draft: logworkDraftDto(result.draft) });
     },
   );
 
@@ -273,13 +266,12 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
     {
       title: 'Discard a Logwork draft',
       description: [
-        "Discard one of the token owner's drafts, also in a closed month.",
-        'Use the draftId and workDate from add_logwork_entry, list_logwork_days or get_logwork_context, and only after the person confirms.',
+        "Discard one of the token owner's drafts.",
+        'Use the draftId from add_logwork_entry, list_logwork_days or get_logwork_context, and only after the person confirms.',
         DRAFTS_ONLY,
         'Returns deleted.',
       ].join(' '),
       inputSchema: z.object({
-        workDate: z.string().describe('Work day of the draft as YYYY-MM-DD.'),
         draftId: z.string().describe('The draftId of the draft.'),
       }),
       outputSchema: z.object({ deleted: z.boolean() }),
@@ -288,11 +280,11 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       // Client như Claude hỏi người dùng xác nhận trước mỗi lượt xóa.
       _meta: { 'anthropic/requiresUserInteraction': true },
     },
-    async ({ workDate, draftId }) => {
-      const date = startWrite(workDate);
-      if (typeof date !== 'string') return date;
-      if (isLineId(draftId)) return changeOnSite(date);
-      const result = await discardDraft(deps, actor, { workDate: date, draftId });
+    async ({ draftId }) => {
+      const limited = writeLimited();
+      if (limited !== null) return limited;
+      if (isLineId(draftId)) return changeOnSite();
+      const result = await discardDraft(deps, actor, { draftId });
       if (!result.ok) return failure(result.message);
       logDraft(draftId, 'discardDraft');
       return json({ deleted: true });

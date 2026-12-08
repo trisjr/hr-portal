@@ -1,13 +1,11 @@
 import { DRAFT_ID_PREFIX, type LogworkDraft, type LogworkDraftFields, type LogworkDraftKey } from '../../shared/model/logwork.js';
 import type { LogworkDraftRepo } from '../../shared/ports/repos.js';
-import type { LocalDate } from '../../shared/time.js';
 import { integerIdOf } from './codec.js';
 import type { Database } from './db.js';
 
 interface Row {
   id: number;
   personnel_id: string;
-  work_date: string;
   created_at: Date;
   category: string;
   content: string;
@@ -24,7 +22,6 @@ function toDraft(r: Row): LogworkDraft {
   return {
     draftId: `${PREFIX}${r.id}`,
     personnelId: r.personnel_id,
-    workDate: r.work_date as LocalDate,
     createdAt: r.created_at,
     category: r.category,
     content: r.content,
@@ -37,19 +34,18 @@ function toDraft(r: Row): LogworkDraft {
 export class PgLogworkDraftRepo implements LogworkDraftRepo {
   constructor(private readonly db: Database) {}
 
-  async listRange(personnelId: string, from: LocalDate, to: LocalDate): Promise<LogworkDraft[]> {
-    const { rows } = await this.db.query<Row>(
-      'SELECT * FROM logwork_drafts WHERE personnel_id = $1 AND work_date BETWEEN $2 AND $3 ORDER BY work_date, created_at, id',
-      [personnelId, from, to],
-    );
+  async list(personnelId: string): Promise<LogworkDraft[]> {
+    const { rows } = await this.db.query<Row>('SELECT * FROM logwork_drafts WHERE personnel_id = $1 ORDER BY created_at, id', [
+      personnelId,
+    ]);
     return rows.map(toDraft);
   }
 
   async add(d: Omit<LogworkDraft, 'draftId'>): Promise<LogworkDraft> {
     const { rows } = await this.db.query<Row>(
-      `INSERT INTO logwork_drafts (personnel_id, work_date, created_at, category, content, links, token_id, request_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
-      [d.personnelId, d.workDate, d.createdAt, d.category, d.content, JSON.stringify(d.links), d.tokenId, d.requestId],
+      `INSERT INTO logwork_drafts (personnel_id, created_at, category, content, links, token_id, request_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [d.personnelId, d.createdAt, d.category, d.content, JSON.stringify(d.links), d.tokenId, d.requestId],
     );
     return toDraft(rows[0]!);
   }

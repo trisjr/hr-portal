@@ -90,7 +90,7 @@ function signallingLogworkEntries(repo: LogworkEntryRepo, hub: EventPublisher): 
 /** Thêm, sửa, gỡ bản nháp logwork thành công thì báo `today` cho chủ bản nháp, để trang Logwork đang mở của chủ tải lại. */
 function signallingLogworkDrafts(repo: LogworkDraftRepo, hub: EventPublisher): LogworkDraftRepo {
   return {
-    listRange: (personnelId, from, to) => repo.listRange(personnelId, from, to),
+    list: (personnelId) => repo.list(personnelId),
     findByRequestId: (personnelId, requestId) => repo.findByRequestId(personnelId, requestId),
     add: async (draft) => {
       const added = await repo.add(draft);
