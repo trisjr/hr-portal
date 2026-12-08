@@ -60,7 +60,14 @@ export async function confirmDrafts(
       if (taken === null) return null;
       const { draftId, ...draft } = taken;
       const origin = { source: 'mcp', tokenId: taken.tokenId, requestId: taken.requestId } as const;
-      const result = await writeLogwork(deps, actor, addOf(taken), origin, now);
+      let result;
+      try {
+        result = await writeLogwork(deps, actor, addOf(taken), origin, now);
+      } catch (e) {
+        // Lỗi trước khi dòng được ghi (nơi lưu lỗi): trả bản nháp lại, không để mất việc của chủ.
+        if ((await deps.logworkEntries.findByRequestId(pid, taken.requestId)) === null) await deps.logworkDrafts.add(draft);
+        throw e;
+      }
       if (!result.ok) {
         // Luật đổi giữa lúc kiểm và lúc ghi: trả bản nháp lại cho chủ.
         await deps.logworkDrafts.add(draft);
