@@ -2,11 +2,13 @@ import type { LogworkMonthDto } from '@hr-portal/contract';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { logworkMonth, parseMonth } from '../api/logwork.js';
+import { logworkEntryDto } from '../api/serialize.js';
+import { writeLogwork } from '../bot/handlers/logwork.js';
 import { monthClosesAt, monthOf } from '../jobs/schedule.js';
 import type { MonthRef } from '../jobs/types.js';
 import type { Employee } from '../shared/model/employee.js';
 import { activeCategoryNames } from '../shared/model/logwork.js';
-import { localDateOf } from '../shared/time.js';
+import { localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { TOOL_CALLS_PER_MINUTE, type ToolKind, type ToolRateLimiter } from './rate-limit.js';
 
@@ -17,6 +19,8 @@ export interface McpCaller {
 }
 
 const BAD_MONTH = 'month must be in YYYY-MM format, e.g. 2026-12.';
+const BAD_DATE = 'workDate must be a date in YYYY-MM-DD format, e.g. 2026-12-07.';
+const EMPTY_REQUEST_ID = 'requestId must not be empty. Send a new unique id, e.g. a UUID, for each new line.';
 const rateLimited = (kind: ToolKind) =>
   `Too many ${kind} calls: at most ${TOOL_CALLS_PER_MINUTE[kind]} per minute for this token. Stop and try again in a minute.`;
 
@@ -28,6 +32,8 @@ const RULES = [
 ].join(' ');
 
 const READ_ONLY = { readOnlyHint: true, idempotentHint: true, openWorldHint: false } as const;
+const WRITE_NOTE =
+  "A line's time is when it was added and cannot be edited; a line added for an earlier day shows its entry date.";
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const label = (m: MonthRef) => `${m.year}-${pad(m.month)}`;
@@ -41,6 +47,17 @@ const entry = z.object({
   content: z.string(),
   links: z.array(z.string()),
 });
+
+const dayLines = z.array(entry);
+
+/** Ngày `YYYY-MM-DD` có thật; sai thì `null`. */
+function localDate(s: string): LocalDate | null {
+  try {
+    return parseLocalDate(s);
+  } catch {
+    return null;
+  }
+}
 
 const json = <T extends Record<string, unknown>>(output: T) => ({
   content: [{ type: 'text' as const, text: JSON.stringify(output) }],
@@ -116,6 +133,44 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       if (ref === null) return failure(BAD_MONTH);
       const page: LogworkMonthDto = await logworkMonth(deps, actor, ref, now);
       return json({ ...page, days: page.days.map((d) => ({ ...d, empty: d.entries.length === 0 && !d.onLeave })) });
+    },
+  );
+
+  server.registerTool(
+    'add_logwork_entry',
+    {
+      title: 'Add a Logwork line',
+      description: [
+        'Add one Logwork line for the token owner: one finished piece of work on a working day up to today, in a month that is not closed.',
+        'category must be one of the active categories from get_logwork_context. content is 1 to 500 characters; links are optional http or https URLs.',
+        'Send a new requestId for each new line and reuse it only to retry the same call: a retry returns the same line instead of adding a second one.',
+        WRITE_NOTE,
+        'Returns the new line with its lineId and the lines of that day.',
+      ].join(' '),
+      inputSchema: z.object({
+        workDate: z.string().describe('Work day as YYYY-MM-DD.'),
+        category: z.string().describe('An active category name, exactly as listed by get_logwork_context.'),
+        content: z.string().describe('What was done, 1 to 500 characters.'),
+        links: z.array(z.string()).optional().describe('Optional http or https links (PR, doc, ticket).'),
+        requestId: z.string().describe('A unique id for this line, e.g. a UUID. Reuse it only when retrying the same call.'),
+      }),
+      outputSchema: z.object({ line: entry.extend({ workDate: z.string() }), lines: dayLines }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ workDate, category, content, links, requestId }) => {
+      if (!allowed('write')) return failure(rateLimited('write'));
+      const date = localDate(workDate);
+      if (date === null) return failure(BAD_DATE);
+      if (requestId.trim() === '') return failure(EMPTY_REQUEST_ID);
+      const result = await writeLogwork(
+        deps,
+        actor,
+        { verb: 'addLogwork', workDate: date, category, content, links: links ?? [] },
+        { tokenId: caller.tokenId, requestId },
+      );
+      if (!result.ok) return failure(result.message);
+      const line = result.line!;
+      return json({ line: { ...logworkEntryDto(line), workDate: line.workDate }, lines: result.lines.map(logworkEntryDto) });
     },
   );
 }

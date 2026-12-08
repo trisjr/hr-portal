@@ -6,6 +6,7 @@ import { makeTestDeps } from '../bot/testing/fixtures.js';
 import { PgPersonalAccessTokenStore } from '../data/postgres/personal-token-store.js';
 import { openTestDatabase } from '../data/testing/pglite.js';
 import { createEventHub } from '../realtime/hub.js';
+import { withSignals } from '../realtime/signalling-repos.js';
 import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
 import { createServer } from '../server.js';
 import { InMemoryEmployeeWriter } from '../shared/fakes/in-memory-employee-writer.js';
@@ -23,8 +24,12 @@ export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?:
   // Đóng ngay khi hết test: mỗi clone PGlite là một Postgres WASM riêng, để tới hết file thì RAM của runner CI cứ tăng.
   onTestFinished(() => db.close());
   const tokens = new PgPersonalAccessTokenStore(db);
+  const events = createEventHub();
+  // Bọc các repo ghi như `service.ts`: ghi qua MCP phát tín hiệu realtime như ghi trên site.
+  onTestFinished(() => events.closeAll());
   const siteDeps: SiteDeps = {
     ...deps,
+    ...withSignals({ attendance: deps.attendance, requests: deps.requests, logworkEntries: deps.logworkEntries }, events),
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(repos),
     exportReader: new InMemoryExportStore(),
@@ -34,7 +39,7 @@ export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?:
     refreshCache: () => Promise.resolve(),
     clickUp: null,
     clickUpArchives: repos.clickUpArchives,
-    events: createEventHub(),
+    events,
     personalTokens: o.enabled === false ? null : tokens,
   };
   const app = createServer(siteDeps, stubLogin, { distDir: o.distDir ?? '/khong-co-ban-build' });

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { vn } from '../bot/testing/fixtures.js';
+import { todayTopic } from '../shared/ports/events.js';
 import { parseLocalDate } from '../shared/time.js';
 import { TEST_ORIGIN } from '../site/testing.js';
 import { setupMcpServer } from './testing.js';
@@ -100,17 +101,18 @@ describe('token cá nhân ở /mcp', () => {
 });
 
 describe('client MCP SDK', () => {
-  test('kết nối được bằng 2025-11-25 và 2026-07-28; tools/list đúng hai tool đọc kèm annotations', async () => {
+  test('kết nối được bằng 2025-11-25 và 2026-07-28; tools/list đúng hai tool đọc và add_logwork_entry kèm annotations', async () => {
     const { connect, createToken } = await setup();
     const { secret } = await createToken(MEMBER);
     for (const version of ['legacy', '2026-07-28'] as const) {
       const { client, protocolVersion } = await connect(secret, version);
       expect(protocolVersion()).toBe(version === 'legacy' ? '2025-11-25' : '2026-07-28');
       const { tools } = await client.listTools();
-      expect(tools.map((x) => x.name).sort(), version).toEqual(['get_logwork_context', 'list_logwork_days']);
-      for (const tool of tools) {
-        expect(tool.annotations, tool.name).toEqual({ readOnlyHint: true, idempotentHint: true, openWorldHint: false });
-      }
+      expect(Object.fromEntries(tools.map((x) => [x.name, x.annotations])), version).toEqual({
+        get_logwork_context: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+        list_logwork_days: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+        add_logwork_entry: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      });
     }
   });
 });
@@ -230,6 +232,144 @@ describe('giới hạn lượt đọc theo token', () => {
 
     t.clock.set(new Date(NOW.getTime() + 60_000));
     expect((await client.callTool({ name: 'get_logwork_context', arguments: {} })).isError).toBeFalsy();
+  });
+});
+
+/** Dựng server có một hạng mục đang dùng `Dev` và một hạng mục ngừng dùng `Old`, rồi nối client MCP của TNM001. */
+async function writer(o: { enabled?: boolean } = {}) {
+  const s = await setup(o);
+  await s.t.repos.logworkCategories.add('Dev');
+  const old = (await s.t.repos.logworkCategories.add('Old'))!;
+  await s.t.repos.logworkCategories.update(old.id, { active: false });
+  const created = await s.createToken(MEMBER);
+  const { client } = await s.connect(created.secret);
+  const add = (args: Record<string, unknown>) =>
+    client.callTool({
+      name: 'add_logwork_entry',
+      arguments: { workDate: '2026-12-07', category: 'Dev', content: 'Sửa lỗi đăng nhập', requestId: 'req-1', ...args },
+    });
+  return { ...s, client, token: created.token, secret: created.secret, add };
+}
+
+describe('add_logwork_entry', () => {
+  test('dòng thêm qua MCP hiện ở GET /api/logwork/:month, đóng ngày thiếu logwork đang mở thành Has logwork, phát tín hiệu realtime', async () => {
+    const { t, deps, api, add } = await writer();
+    const missing = await t.repos.requests.create({
+      type: 'NO_LOGWORK', personnelId: 'TNM001', workDate: parseLocalDate('2026-12-07'), shift: null, reason: '', note: null,
+      status: 'Chờ duyệt', approver: 'TNM020', decidedBy: null, decidedAt: null, submitDeadline: null,
+    });
+    const signals: string[] = [];
+    deps.events.connect('TNM001', [todayTopic('TNM001')], { send: (s) => signals.push(s), close: () => undefined });
+
+    const result = await add({ links: ['https://github.com/x/y/pull/1'] });
+
+    expect(result.isError).toBeFalsy();
+    const out = result.structuredContent as { line: { lineId: string; workDate: string }; lines: { lineId: string }[] };
+    expect(out.line).toEqual({
+      lineId: expect.any(String) as string,
+      workDate: '2026-12-07',
+      addedAt: '2026-12-07T02:00:00.000Z',
+      category: 'Dev',
+      content: 'Sửa lỗi đăng nhập',
+      links: ['https://github.com/x/y/pull/1'],
+    });
+    expect(out.lines.map((l) => l.lineId)).toEqual([out.line.lineId]);
+
+    const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as { days: { date: string; entries: { lineId: string; content: string }[] }[] };
+    expect(page.days.find((d) => d.date === '2026-12-07')!.entries).toEqual([
+      expect.objectContaining({ lineId: out.line.lineId, content: 'Sửa lỗi đăng nhập' }),
+    ]);
+    expect((await t.repos.requests.get(missing.requestId))?.status).toBe('Đã có logwork');
+    expect(signals).toContain('today');
+  });
+
+  test('dòng thêm trên site có source site, không token; dòng thêm qua MCP có source mcp và id của token', async () => {
+    const { t, api, add, token } = await writer();
+    const site = await api('POST', '/api/actions', MEMBER, {
+      verb: 'addLogwork', personnelId: 'TNM001', workDate: '2026-12-07', category: 'Dev', content: 'Gõ tay trên site',
+    });
+    expect(site.status).toBe(200);
+    const mcp = (await add({ requestId: 'req-mcp' })).structuredContent as { line: { lineId: string } };
+
+    const [typed, viaMcp] = await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'));
+    expect(viaMcp!.lineId).toBe(mcp.line.lineId);
+    expect(await t.repos.logworkEntries.originOf(typed!)).toEqual({ source: 'site', tokenId: null, requestId: null });
+    expect(await t.repos.logworkEntries.originOf(viaMcp!)).toEqual({ source: 'mcp', tokenId: token.id, requestId: 'req-mcp' });
+  });
+
+  test('gọi lại cùng requestId cùng nội dung trả đúng dòng cũ, không thêm dòng; khác nội dung thì isError, không đổi gì', async () => {
+    const { t, add } = await writer();
+    const payload = { requestId: 'req-retry', links: ['https://github.com/x/y/pull/1'] };
+    const first = (await add(payload)).structuredContent as { line: { lineId: string } };
+    t.clock.set(vn('2026-12-07', '09:05'));
+    const retry = await add(payload);
+    expect(retry.isError).toBeFalsy();
+    expect(retry.structuredContent).toEqual(await add(payload).then((r) => r.structuredContent));
+    expect((retry.structuredContent as { line: { lineId: string; addedAt: string } }).line).toMatchObject({
+      lineId: first.line.lineId,
+      addedAt: '2026-12-07T02:00:00.000Z',
+    });
+
+    const reused = 'This requestId was already used for a different line. Send a new requestId to add a new line.';
+    for (const changed of [{ content: 'Nội dung khác' }, { category: 'Khác' }, { links: [] }, { workDate: '2026-12-04' }]) {
+      const result = await add({ ...payload, ...changed });
+      expect(result.isError, JSON.stringify(changed)).toBe(true);
+      expect(result.content).toEqual([{ type: 'text', text: reused }]);
+    }
+    const lines = await t.repos.logworkEntries.listRange('TNM001', parseLocalDate('2026-12-01'), parseLocalDate('2026-12-07'));
+    expect(lines.map((l) => [l.lineId, l.content])).toEqual([[first.line.lineId, 'Sửa lỗi đăng nhập']]);
+  });
+
+  test('lượt ghi thứ 31 trong một phút trên một token trả isError và không ghi; lượt đọc vẫn theo hạn mức riêng', async () => {
+    const { t, client, add } = await writer();
+    for (let i = 1; i <= 30; i++) {
+      expect((await add({ requestId: `req-${i}` })).isError, `lượt ${i}`).toBeFalsy();
+    }
+    const limited = await add({ requestId: 'req-31' });
+    expect(limited.isError).toBe(true);
+    expect(JSON.stringify(limited.content)).toMatch(/Too many write calls.*Stop/);
+    expect(await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'))).toHaveLength(30);
+    expect((await client.callTool({ name: 'get_logwork_context', arguments: {} })).isError).toBeFalsy();
+  });
+
+  test('mỗi lượt ghi qua MCP thành công ghi đúng một dòng log: mã nhân sự, id dòng, verb, id token; lượt bị từ chối thì không', async () => {
+    const { t, add, token } = await writer();
+    const before = t.logger.lines.length;
+    await add({ content: '', requestId: 'req-bad' });
+    expect(t.logger.lines.slice(before)).toEqual([]);
+    const { line } = (await add({ requestId: 'req-ok' })).structuredContent as { line: { lineId: string } };
+    await add({ requestId: 'req-ok' });
+    const written = t.logger.lines.slice(before).filter((l) => l.includes('MCP'));
+    expect(written).toEqual([
+      `INFO Ghi logwork qua MCP ${JSON.stringify({ personnelId: 'TNM001', lineId: line.lineId, verb: 'addLogwork', tokenId: token.id })}`,
+    ]);
+  });
+
+  test('mỗi luật ghi trả isError với lời báo của site và không ghi gì', async () => {
+    const { t, api, add } = await writer();
+    const cases: [Record<string, unknown>, string][] = [
+      [{ workDate: '2026-12-08' }, 'You cannot log work for a future day.'],
+      [{ workDate: '2026-12-06' }, 'This is not a working day for you.'],
+      [{ category: 'Old' }, 'Choose a category from the list.'],
+      [{ category: 'Không có' }, 'Choose a category from the list.'],
+      [{ content: '   ' }, 'This card is invalid or no longer usable.'],
+      [{ content: 'x'.repeat(501) }, 'This card is invalid or no longer usable.'],
+      [{ links: ['https://ok.example.com', 'ftp://files.example.com/a'] }, 'Links must start with http:// or https://.'],
+      [{ workDate: '07/12/2026' }, 'workDate must be a date in YYYY-MM-DD format, e.g. 2026-12-07.'],
+      [{ requestId: '  ' }, 'requestId must not be empty. Send a new unique id, e.g. a UUID, for each new line.'],
+    ];
+    for (const [i, [args, message]] of cases.entries()) {
+      const result = await add({ requestId: `req-${i}`, ...args });
+      expect(result.isError, message).toBe(true);
+      expect(result.content).toEqual([{ type: 'text', text: message }]);
+    }
+    // Qua giờ chốt công tháng 12 (03:30 ngày 1/1 giờ UTC), token 30 ngày vẫn còn hạn.
+    t.clock.set(new Date('2027-01-02T02:00:00Z'));
+    const closed = await add({ requestId: 'req-closed' });
+    expect(closed.content).toEqual([{ type: 'text', text: 'This month is closed. Logwork can no longer be changed.' }]);
+
+    const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as { days: { entries: unknown[] }[] };
+    expect(page.days.flatMap((d) => d.entries)).toEqual([]);
   });
 });
 

@@ -5,7 +5,14 @@ import type { CardLogEntry } from '../model/bot-state.js';
 import { isoWeekLabel, type ClickUpArchive, type ClickUpSyncStatus } from '../model/clickup-archive.js';
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave } from '../model/leave.js';
-import type { LogworkCategory, LogworkEntry, LogworkEntryFields, LogworkEntryKey } from '../model/logwork.js';
+import {
+  SITE_ORIGIN,
+  type LogworkCategory,
+  type LogworkEntry,
+  type LogworkEntryFields,
+  type LogworkEntryKey,
+  type LogworkEntryOrigin,
+} from '../model/logwork.js';
 import type { NewNotification, NotificationEntry } from '../model/notification.js';
 import { requestIdOf, type HrRequest, type NewHrRequest } from '../model/request.js';
 import type { CatalogUnit, Unit } from '../model/unit.js';
@@ -261,6 +268,7 @@ export class InMemoryBotStateRepo implements BotStateRepo {
 
 export class InMemoryLogworkEntryRepo implements LogworkEntryRepo {
   private readonly entries: LogworkEntry[] = [];
+  private readonly origins = new Map<string, LogworkEntryOrigin>();
   private seq = 0;
 
   listDay(personnelId: string, workDate: LocalDate): Promise<LogworkEntry[]> {
@@ -282,10 +290,28 @@ export class InMemoryLogworkEntryRepo implements LogworkEntryRepo {
     return Promise.resolve(this.entries.filter((e) => inRange(e.workDate, from, to)).map(copy));
   }
 
-  add(entry: Omit<LogworkEntry, 'lineId'>): Promise<LogworkEntry> {
+  add(entry: Omit<LogworkEntry, 'lineId'>, origin: LogworkEntryOrigin = SITE_ORIGIN): Promise<LogworkEntry> {
+    if (origin.requestId !== null && this.byRequestId(entry.personnelId, origin.requestId) !== undefined) {
+      return Promise.reject(new Error(`requestId ${origin.requestId} đã có dòng của ${entry.personnelId}`));
+    }
     const created = { ...copy(entry), lineId: String(++this.seq) };
     this.entries.push(created);
+    this.origins.set(created.lineId, { ...origin });
     return Promise.resolve(copy(created));
+  }
+
+  findByRequestId(personnelId: string, requestId: string): Promise<LogworkEntry | null> {
+    const found = this.byRequestId(personnelId, requestId);
+    return Promise.resolve(found === undefined ? null : copy(found));
+  }
+
+  originOf(key: LogworkEntryKey): Promise<LogworkEntryOrigin | null> {
+    const i = this.indexOf(key);
+    return Promise.resolve(i < 0 ? null : { ...this.origins.get(key.lineId)! });
+  }
+
+  private byRequestId(personnelId: string, requestId: string): LogworkEntry | undefined {
+    return this.entries.find((e) => e.personnelId === personnelId && this.origins.get(e.lineId)?.requestId === requestId);
   }
 
   update(key: LogworkEntryKey, fields: LogworkEntryFields): Promise<LogworkEntry | null> {
