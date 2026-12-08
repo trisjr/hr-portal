@@ -6,7 +6,7 @@ import { logworkEntryDto } from '../api/serialize.js';
 import { writeLogwork, type LogworkWriteResult } from '../bot/handlers/logwork.js';
 import { firstDayOf, monthClosesAt, monthOf, previousMonthOf } from '../jobs/schedule.js';
 import type { Employee } from '../shared/model/employee.js';
-import { activeCategoryNames } from '../shared/model/logwork.js';
+import { activeCategoryNames, type LogworkEntryOrigin } from '../shared/model/logwork.js';
 import { localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { TOOL_CALLS_PER_MINUTE, type ToolKind, type ToolRateLimiter } from './rate-limit.js';
@@ -73,6 +73,8 @@ function writtenLineResult(result: LogworkWriteResult) {
 export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: McpCaller, limiter: ToolRateLimiter): void {
   const allowed = (kind: ToolKind) => limiter.take(caller.tokenId, kind);
   const { actor } = caller;
+  /** Nơi thêm của lượt ghi qua token này; chỉ thêm dòng mới có `requestId`. */
+  const viaMcp = (requestId: string | null = null): LogworkEntryOrigin => ({ source: 'mcp', tokenId: caller.tokenId, requestId });
   /** Đầu mỗi tool ghi: trừ một lượt ghi rồi đọc `workDate`. Trả ngày đã đọc, hoặc lỗi để trả agent. */
   const startWrite = (workDate: string): LocalDate | ReturnType<typeof failure> => {
     if (!allowed('write')) return failure(rateLimited('write'));
@@ -174,7 +176,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
         deps,
         actor,
         { verb: 'addLogwork', workDate: date, category, content, links: links ?? [] },
-        { tokenId: caller.tokenId, requestId },
+        viaMcp(requestId),
       );
       return writtenLineResult(result);
     },
@@ -208,7 +210,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
         deps,
         actor,
         { verb: 'editLogwork', workDate: date, lineId, category, content, links: links ?? [] },
-        { tokenId: caller.tokenId },
+        viaMcp(),
       );
       return writtenLineResult(result);
     },
@@ -236,7 +238,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
     async ({ workDate, lineId }) => {
       const date = startWrite(workDate);
       if (typeof date !== 'string') return date;
-      const result = await writeLogwork(deps, actor, { verb: 'deleteLogwork', workDate: date, lineId }, { tokenId: caller.tokenId });
+      const result = await writeLogwork(deps, actor, { verb: 'deleteLogwork', workDate: date, lineId }, viaMcp());
       if (!result.ok) return failure(result.message);
       return json({ deleted: true, lines: result.lines.map(logworkEntryDto) });
     },

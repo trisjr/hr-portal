@@ -104,7 +104,7 @@ describe('writeLogwork', () => {
     const { h } = await setup();
     const tnm001 = h.people.find((p) => p.personnelId === 'TNM001')!;
     const add = (requestId: string, workDate = D) =>
-      writeLogwork(h.botDeps, tnm001, { verb: 'addLogwork', workDate, ...LINE }, { tokenId: '1', requestId });
+      writeLogwork(h.botDeps, tnm001, { verb: 'addLogwork', workDate, ...LINE }, { source: 'mcp', tokenId: '1', requestId });
 
     const [a, b] = await Promise.all([add('req-race'), add('req-race')]);
     expect(a).toMatchObject({ ok: true });
