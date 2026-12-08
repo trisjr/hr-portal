@@ -60,6 +60,14 @@ _Avoid_: device tracking, vân tay thiết bị
 
 **Ngày lễ** (`Holiday`):
 Một ngày cả công ty nghỉ: mọi ca của mọi nhân viên mang mã L. Gồm ngày lễ theo luật, ngày nghỉ bù và ngày công ty tự cho nghỉ; thắng cả cuối tuần lẫn nghỉ phép.
+
+**Giờ làm** (`WorkedHours`):
+Tổng thời gian từ In đến Out của các ca trong một ngày, theo giờ mốc thật, không cắt theo khung ca. Ca thiếu In hoặc Out tính 0 giờ. Chỉ để xem, không ảnh hưởng cách tính công.
+_Avoid_: giờ công, công (công tính theo ca, không theo giờ)
+
+**Bảng giờ** (`Timesheet`):
+Bản chép trên SharePoint giờ 4 mốc và giờ làm của từng người, mỗi người mỗi ngày làm việc phải chấm công một dòng; ngày nghỉ phép, ngày lễ, ca vắng vẫn có dòng với ô giờ trống. Chỉ để HR xem: nội dung luôn chép từ HR Portal, sửa trên SharePoint sẽ bị ghi đè.
+_Avoid_: bảng công (đó là file mã ca theo tháng), nguồn chấm công
 _Avoid_: ngày nghỉ công ty, ngày lễ theo Unit
 
 ## Vi phạm và trừ công
