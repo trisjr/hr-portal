@@ -266,7 +266,7 @@ describe('sync Bảng giờ qua flow', () => {
     const f = fakeFetch(status);
     const service = await buildService(
       { ...config, timesheet },
-      { ...ports, clock, fetch: f.fetch, logger: { info: () => undefined, error: () => undefined } },
+      { ...ports, clock, timesheetFetch: f.fetch, logger: { info: () => undefined, error: () => undefined } },
     );
     clock.set(vn(D, '23:01'));
     await service.cache.refresh();

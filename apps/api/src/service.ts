@@ -39,7 +39,7 @@ export interface ServicePorts {
   /** Ghi bản lưu ClickUp; bỏ trống hoặc `null` khi chưa có `CLICKUP_ARCHIVE_TOKEN` (tính năng tắt). */
   clickUp?: ClickUpPort | null;
   /** `fetch` của client flow Bảng giờ; mặc định `fetch` toàn cục. Test truyền bản giả. */
-  fetch?: typeof fetch;
+  timesheetFetch?: typeof fetch;
   /** Mặc định: `clockFromConfig(config)` (giờ dev khi có `DEV_CLOCK_START`). */
   clock?: Clock;
   logger?: BotLogger;
@@ -128,7 +128,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     timesheet:
       config.timesheet === null
         ? null
-        : createTimesheetFlowClient({ url: config.timesheet.flowUrl, secret: config.timesheet.flowSecret, fetch: ports.fetch }),
+        : createTimesheetFlowClient({ url: config.timesheet.flowUrl, secret: config.timesheet.flowSecret, fetch: ports.timesheetFetch }),
   });
   const deps: BotDeps = { ...viewDeps, cards, exporter, rescanLeaves: jobs.rescanLeaves };
   const reports = createReportBuilder({ rules, shifts });

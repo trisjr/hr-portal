@@ -1,4 +1,4 @@
-import type { TimesheetHashRepo } from '../../shared/ports/repos.js';
+import type { TimesheetHash, TimesheetHashRepo } from '../../shared/ports/repos.js';
 import type { Database } from './db.js';
 
 /** Dấu băm dòng Bảng giờ đã gửi thành công (bảng `timesheet_hashes`, ADR 0008). */
@@ -7,14 +7,14 @@ export class PgTimesheetHashRepo implements TimesheetHashRepo {
 
   async get(keys: string[]): Promise<Map<string, string>> {
     if (keys.length === 0) return new Map();
-    const { rows } = await this.db.query<{ key: string; hash: string }>(
+    const { rows } = await this.db.query<TimesheetHash>(
       'SELECT key, hash FROM timesheet_hashes WHERE key = ANY($1::text[])',
       [keys],
     );
     return new Map(rows.map((r) => [r.key, r.hash]));
   }
 
-  async save(entries: { key: string; hash: string }[]): Promise<void> {
+  async save(entries: TimesheetHash[]): Promise<void> {
     if (entries.length === 0) return;
     await this.db.query(
       `INSERT INTO timesheet_hashes (key, hash)

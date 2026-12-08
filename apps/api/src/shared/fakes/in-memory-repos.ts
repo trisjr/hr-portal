@@ -23,6 +23,7 @@ import type {
   LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
+  TimesheetHash,
   TimesheetHashRepo,
   UnitRepo,
 } from '../ports/repos.js';
@@ -497,7 +498,7 @@ export class InMemoryTimesheetHashRepo implements TimesheetHashRepo {
     return Promise.resolve(new Map(keys.flatMap((k) => (this.hashes.has(k) ? [[k, this.hashes.get(k)!] as const] : []))));
   }
 
-  save(entries: { key: string; hash: string }[]): Promise<void> {
+  save(entries: TimesheetHash[]): Promise<void> {
     for (const e of entries) this.hashes.set(e.key, e.hash);
     return Promise.resolve();
   }

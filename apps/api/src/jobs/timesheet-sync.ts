@@ -67,30 +67,38 @@ export async function syncTimesheet(
     ctx.logger.info('Sync Bảng giờ đang tắt (chưa đặt TIMESHEET_FLOW_URL)', { workDate: run.workDate });
     return;
   }
-  const all = await timesheetRows(ctx, run.workDate);
-  const sent = await ctx.timesheetHashes.get(all.map((r) => r.key));
-  const rows = all.map((row) => ({ row, hash: hashOf(row) })).filter((r) => sent.get(r.row.key) !== r.hash);
+  const windowRows = await timesheetRows(ctx, run.workDate);
+  const storedHashes = await ctx.timesheetHashes.get(windowRows.map((r) => r.key));
+  const changed = windowRows
+    .map((row) => ({ row, hash: hashOf(row) }))
+    .filter((entry) => storedHashes.get(entry.row.key) !== entry.hash);
   const stopAt = run.now.getTime() + run.budgetMs - TIMESHEET_BATCH_TIMEOUT_MS;
   let failed = 0;
   let unsent = 0;
   let firstError: string | null = null;
-  for (let i = 0; i < rows.length; i += TIMESHEET_BATCH_SIZE) {
+  for (let i = 0; i < changed.length; i += TIMESHEET_BATCH_SIZE) {
     if (ctx.clock.now().getTime() > stopAt) {
-      unsent = rows.length - i;
+      unsent = changed.length - i;
       break;
     }
-    const chunk = rows.slice(i, i + TIMESHEET_BATCH_SIZE);
-    const batch = chunk.map((r) => r.row);
-    const result = await timesheet.writeRows(batch).catch((e: unknown) => ({ ok: false as const, error: String(e) }));
+    const batchEntries = changed.slice(i, i + TIMESHEET_BATCH_SIZE);
+    const batchRows = batchEntries.map((entry) => entry.row);
+    const result = await timesheet.writeRows(batchRows).catch((e: unknown) => ({ ok: false as const, error: String(e) }));
     if (result.ok) {
-      await ctx.timesheetHashes.save(chunk.map((r) => ({ key: r.row.key, hash: r.hash })));
+      await ctx.timesheetHashes.save(batchEntries.map(({ row, hash }) => ({ key: row.key, hash })));
       continue;
     }
-    failed += batch.length;
+    failed += batchRows.length;
     firstError ??= result.error;
-    ctx.logger.error('Gửi lô Bảng giờ lỗi', { workDate: run.workDate, rows: batch.length, error: clip(result.error, 500) });
+    ctx.logger.error('Gửi lô Bảng giờ lỗi', { workDate: run.workDate, rows: batchRows.length, error: clip(result.error, 500) });
   }
-  ctx.logger.info('Đã sync Bảng giờ', { workDate: run.workDate, rows: all.length, changed: rows.length, failed, unsent });
+  ctx.logger.info('Đã sync Bảng giờ', {
+    workDate: run.workDate,
+    rows: windowRows.length,
+    changed: changed.length,
+    failed,
+    unsent,
+  });
   if (failed + unsent === 0) return;
   const reasons = [
     ...(firstError === null ? [] : [`First error: ${clip(firstError, 500)}`]),
@@ -100,6 +108,6 @@ export async function syncTimesheet(
     ctx,
     run,
     `TIMESHEET-SYNC-${run.workDate}`,
-    `The 23:00 timesheet sync for ${run.workDate} could not push ${failed + unsent} of ${rows.length} rows to SharePoint. ${reasons.join(' ')}`,
+    `The 23:00 timesheet sync for ${run.workDate} could not push ${failed + unsent} of ${changed.length} rows to SharePoint. ${reasons.join(' ')}`,
   );
 }
