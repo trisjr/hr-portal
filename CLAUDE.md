@@ -40,7 +40,7 @@ Code identifiers use the English term from `GLOSSARY.md`; docs, comments and log
 
 ## Merge and deploy
 
-CI on a non-draft PR authored by `trisjr` auto-merges (squash) when green, then deploys `main` to Dokploy (`.github/workflows/auto-merge.yml`). Opening a ready PR effectively ships it; use a draft PR to hold.
+PRs are merged by hand; nothing merges automatically when CI is green. Every push to `main` deploys to Dokploy (`.github/workflows/deploy.yml`), so merging a PR ships it.
 
 ## Agent skills
 
