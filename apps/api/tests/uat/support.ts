@@ -68,7 +68,7 @@ export class SiteSim {
 
   /** Gửi một lượt bấm tới `routeAction` với người bấm đọc từ `HR_Employees` hiện tại. */
   async press(personnelId: string, verb: string, data: Record<string, unknown>): Promise<ActionResult> {
-    return routeAction(this.h.botDeps, { actor: await this.actor(personnelId), verb, data });
+    return routeAction({ ...this.h.botDeps, logworkDrafts: this.h.siteDeps.logworkDrafts }, { actor: await this.actor(personnelId), verb, data });
   }
 
   /** Bấm rồi lấy view mới; ném lỗi nếu handler chỉ trả message. */
