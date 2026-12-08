@@ -26,6 +26,7 @@ function setup() {
     refreshCache: () => Promise.resolve(),
     clickUp: null,
     clickUpArchives: repos.clickUpArchives,
+    logworkDrafts: repos.logworkDrafts,
     events: createEventHub(),
   };
   return { t, deps: siteDeps, app: createApi(siteDeps) };

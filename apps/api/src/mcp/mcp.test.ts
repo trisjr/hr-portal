@@ -160,6 +160,7 @@ describe('get_logwork_context', () => {
         { month: '2026-12', closesAt: '2027-01-01T03:30:00.000Z', closed: false },
         { month: '2026-11', closesAt: '2026-12-01T03:30:00.000Z', closed: true },
       ],
+      drafts: [],
       rules: expect.any(String) as string,
     });
   });
@@ -253,13 +254,19 @@ describe('giới hạn lượt đọc theo token', () => {
   });
 });
 
-/** Dựng server có một hạng mục đang dùng `Dev` và một hạng mục ngừng dùng `Old`, rồi nối client MCP của TNM001. */
-async function writer(o: { enabled?: boolean } = {}) {
+/**
+ * Dựng server có một hạng mục đang dùng `Dev` và một hạng mục ngừng dùng `Old`, rồi nối client MCP của `upn` (mặc định
+ * TNM001). Mặc định người đó đã bấm In sáng lúc NOW nên đang trong ca và dòng agent thêm vào logwork; `punchedIn: false`
+ * thì không có mốc nào.
+ */
+async function writer(o: { enabled?: boolean; punchedIn?: boolean; upn?: string } = {}) {
   const s = await setup(o);
+  const upn = o.upn ?? MEMBER;
   await s.t.repos.logworkCategories.add('Dev');
   const old = (await s.t.repos.logworkCategories.add('Old'))!;
   await s.t.repos.logworkCategories.update(old.id, { active: false });
-  const created = await s.createToken(MEMBER);
+  if (o.punchedIn !== false) await s.punch(upn, 'CHECK_IN', 'Sáng');
+  const created = await s.createToken(upn);
   const { client } = await s.connect(created.secret);
   const add = (args: Record<string, unknown>) =>
     client.callTool({
@@ -405,6 +412,210 @@ describe('add_logwork_entry', () => {
 
     const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as { days: { entries: unknown[] }[] };
     expect(page.days.flatMap((d) => d.entries)).toEqual([]);
+  });
+});
+
+const CONFIRM_ON_SITE = /confirm.*Logwork page.*https:\/\/hr\.example\.com\/logwork\/2026-12/;
+type AddOut = {
+  result: 'recorded' | 'draft';
+  line?: { lineId: string; workDate: string; addedAt: string; content: string };
+  draft?: { draftId: string; workDate: string; createdAt: string; category: string; content: string; links: string[] };
+  message?: string;
+};
+const outOf = (r: { structuredContent?: unknown }) => r.structuredContent as AddOut;
+type MonthPage = {
+  days: { date: string; entries: { lineId: string; content: string }[]; drafts: { draftId: string; content: string }[] }[];
+};
+
+describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong ca (ADR 0011)', () => {
+  test('có In, chưa Out: trả recorded và dòng vào logwork như cũ', async () => {
+    const { api, add } = await writer();
+    const result = await add({});
+    expect(result.isError).toBeFalsy();
+    expect(outOf(result).result).toBe('recorded');
+    const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
+    const today = page.days.find((d) => d.date === '2026-12-07')!;
+    expect(today.entries.map((e) => e.lineId)).toEqual([outOf(result).line!.lineId]);
+    expect(today.drafts).toEqual([]);
+  });
+
+  test('chưa có In: trả draft kèm lời nhắc xác nhận trên trang Logwork; không thêm dòng, ngày thiếu logwork vẫn mở, phát tín hiệu realtime', async () => {
+    const { t, deps, api, add, token } = await writer({ punchedIn: false });
+    const missing = await t.repos.requests.create({
+      type: 'NO_LOGWORK', personnelId: 'TNM001', workDate: parseLocalDate('2026-12-07'), shift: null, reason: '', note: null,
+      status: 'Chờ duyệt', approver: 'TNM020', decidedBy: null, decidedAt: null, submitDeadline: null,
+    });
+    const signals: string[] = [];
+    deps.events.connect('TNM001', [todayTopic('TNM001')], { send: (s) => signals.push(s), close: () => undefined });
+    const before = t.logger.lines.length;
+
+    const result = await add({ links: ['https://github.com/x/y/pull/1'] });
+
+    expect(result.isError).toBeFalsy();
+    const out = outOf(result);
+    expect(out.result).toBe('draft');
+    expect(out.line).toBeUndefined();
+    expect(out.draft).toEqual({
+      draftId: expect.any(String) as string,
+      workDate: '2026-12-07',
+      createdAt: '2026-12-07T02:00:00.000Z',
+      category: 'Dev',
+      content: 'Sửa lỗi đăng nhập',
+      links: ['https://github.com/x/y/pull/1'],
+    });
+    expect(out.message).toMatch(CONFIRM_ON_SITE);
+    expect(JSON.stringify(result.content)).toMatch(CONFIRM_ON_SITE);
+
+    const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
+    const today = page.days.find((d) => d.date === '2026-12-07')!;
+    expect(today.entries).toEqual([]);
+    expect(today.drafts).toEqual([expect.objectContaining({ draftId: out.draft!.draftId, content: 'Sửa lỗi đăng nhập' })]);
+    expect((await t.repos.requests.get(missing.requestId))?.status).toBe('Chờ duyệt');
+    // Nguồn logwork của ngày thiếu logwork, báo cáo và Sync ClickUp không thấy bản nháp.
+    expect(await deps.logwork.getDailyLogwork(t.employee('TNM001'), parseLocalDate('2026-12-07'))).toEqual({ status: 'Không', lines: [] });
+    expect(signals).toContain('today');
+    expect(t.logger.lines.slice(before).filter((l) => l.includes('MCP'))).toEqual([
+      `INFO Ghi bản nháp logwork qua MCP ${JSON.stringify({ personnelId: 'TNM001', draftId: out.draft!.draftId, verb: 'addLogwork', tokenId: token.id })}`,
+    ]);
+  });
+
+  test('đã Out sáng, chưa In chiều: draft', async () => {
+    const { t, punch, add } = await writer();
+    t.clock.set(vn('2026-12-07', '12:00'));
+    await punch(MEMBER, 'CHECK_OUT', 'Sáng');
+    expect(outOf(await add({})).result).toBe('draft');
+  });
+
+  test('quên Out sáng: trong ca tới trước 13:30, từ 13:30 là draft', async () => {
+    const { t, add } = await writer();
+    t.clock.set(vn('2026-12-07', '13:29'));
+    expect(outOf(await add({ requestId: 'req-a' })).result).toBe('recorded');
+    t.clock.set(vn('2026-12-07', '13:30'));
+    expect(outOf(await add({ requestId: 'req-b' })).result).toBe('draft');
+  });
+
+  test('quên Out chiều: vẫn recorded tới 23:58, từ 23:59 là draft', async () => {
+    const { t, punch, add } = await writer({ punchedIn: false });
+    t.clock.set(vn('2026-12-07', '13:30'));
+    await punch(MEMBER, 'CHECK_IN', 'Chiều');
+    t.clock.set(vn('2026-12-07', '23:58'));
+    expect(outOf(await add({ requestId: 'req-a' })).result).toBe('recorded');
+    t.clock.set(vn('2026-12-07', '23:59'));
+    expect(outOf(await add({ requestId: 'req-b' })).result).toBe('draft');
+  });
+
+  test('mốc In Admin chấm hộ tính như In tự bấm', async () => {
+    const { api, add } = await writer({ punchedIn: false });
+    const proxy = await api('POST', '/api/actions', 'tnm020@tenomad.test', {
+      verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: '2026-12-07', time: '08:00', reason: 'quên bấm',
+    });
+    expect(proxy.status).toBe(200);
+    expect(outOf(await add({})).result).toBe('recorded');
+  });
+
+  test('xét theo lúc gọi, không theo ngày của dòng: trong ca thì ghi bù ngày cũ vào logwork; 21:00 sau Out chiều thì dòng hôm nay thành draft', async () => {
+    const { t, punch, add } = await writer();
+    expect(outOf(await add({ workDate: '2026-12-04', requestId: 'req-old' })).result).toBe('recorded');
+    t.clock.set(vn('2026-12-07', '13:30'));
+    await punch(MEMBER, 'CHECK_IN', 'Chiều');
+    t.clock.set(vn('2026-12-07', '17:30'));
+    await punch(MEMBER, 'CHECK_OUT', 'Chiều');
+    t.clock.set(vn('2026-12-07', '21:00'));
+    expect(outOf(await add({ requestId: 'req-today' })).result).toBe('draft');
+  });
+
+  test('gọi lại cùng requestId cùng nội dung trả đúng bản nháp cũ; khác nội dung thì isError; không thêm gì', async () => {
+    const { t, api, add } = await writer({ punchedIn: false });
+    const payload = { requestId: 'req-retry', links: ['https://github.com/x/y/pull/1'] };
+    const first = outOf(await add(payload));
+    t.clock.set(vn('2026-12-07', '09:05'));
+    const retry = await add(payload);
+    expect(retry.isError).toBeFalsy();
+    expect(outOf(retry)).toEqual(first);
+    const reused = 'This requestId was already used for a different line. Send a new requestId to add a new line.';
+    for (const changed of [{ content: 'Nội dung khác' }, { links: [] }, { workDate: '2026-12-04' }]) {
+      const result = await add({ ...payload, ...changed });
+      expect(result.isError, JSON.stringify(changed)).toBe(true);
+      expect(result.content).toEqual([{ type: 'text', text: reused }]);
+    }
+    const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
+    expect(page.days.flatMap((d) => d.drafts.map((x) => x.draftId))).toEqual([first.draft!.draftId]);
+    expect(page.days.flatMap((d) => d.entries)).toEqual([]);
+  });
+
+  test('tạo bản nháp tính vào hạn mức 30 lượt ghi mỗi phút', async () => {
+    const { api, add } = await writer({ punchedIn: false });
+    for (let i = 1; i <= 30; i++) expect(outOf(await add({ requestId: `req-${i}` })).result, `lượt ${i}`).toBe('draft');
+    const limited = await add({ requestId: 'req-31' });
+    expect(limited.isError).toBe(true);
+    expect(JSON.stringify(limited.content)).toMatch(/Too many write calls.*Stop/);
+    const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
+    expect(page.days.find((d) => d.date === '2026-12-07')!.drafts).toHaveLength(30);
+  });
+
+  test('mỗi luật ghi từ chối bản nháp với lời báo của site và không lưu gì', async () => {
+    const { t, api, add } = await writer({ punchedIn: false });
+    const cases: [Record<string, unknown>, string][] = [
+      [{ workDate: '2026-12-08' }, 'You cannot log work for a future day.'],
+      [{ workDate: '2026-12-06' }, 'This is not a working day for you.'],
+      [{ category: 'Old' }, 'Choose a category from the list.'],
+      [{ content: '   ' }, 'Content must be 1 to 500 characters.'],
+      [{ content: 'x'.repeat(501) }, 'Content must be 1 to 500 characters.'],
+      [{ links: ['ftp://files.example.com/a'] }, 'Links must start with http:// or https://.'],
+    ];
+    for (const [i, [args, message]] of cases.entries()) {
+      const result = await add({ requestId: `req-${i}`, ...args });
+      expect(result.isError, message).toBe(true);
+      expect(result.content).toEqual([{ type: 'text', text: message }]);
+    }
+    t.clock.set(new Date('2027-01-02T02:00:00Z'));
+    const closed = await add({ requestId: 'req-closed', workDate: '2026-12-04' });
+    expect(closed.content).toEqual([{ type: 'text', text: 'This month is closed. Logwork can no longer be changed.' }]);
+    const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
+    expect(page.days.flatMap((d) => d.drafts)).toEqual([]);
+  });
+
+  test('tool đọc trả bản nháp của chủ, đánh dấu draft; ngày chỉ có bản nháp vẫn empty', async () => {
+    const { client, add } = await writer({ punchedIn: false });
+    const { draft } = outOf(await add({ workDate: '2026-12-04', content: 'Việc tối thứ 6' }));
+
+    const list = await client.callTool({ name: 'list_logwork_days', arguments: { month: '2026-12' } });
+    const days = (list.structuredContent as { days: { date: string; empty: boolean; entries: unknown[]; drafts: unknown[] }[] }).days;
+    const dec4 = days.find((d) => d.date === '2026-12-04')!;
+    expect(dec4.empty).toBe(true);
+    expect(dec4.entries).toEqual([]);
+    expect(dec4.drafts).toEqual([
+      { draft: true, draftId: draft!.draftId, createdAt: '2026-12-07T02:00:00.000Z', category: 'Dev', content: 'Việc tối thứ 6', links: [] },
+    ]);
+    expect(days.find((d) => d.date === '2026-12-07')!.drafts).toEqual([]);
+
+    const context = await client.callTool({ name: 'get_logwork_context', arguments: {} });
+    expect((context.structuredContent as { drafts: unknown[] }).drafts).toEqual([
+      { draft: true, draftId: draft!.draftId, workDate: '2026-12-04', createdAt: '2026-12-07T02:00:00.000Z', category: 'Dev', content: 'Việc tối thứ 6', links: [] },
+    ]);
+    const description = (await client.listTools()).tools.find((x) => x.name === 'add_logwork_entry')!.description!;
+    expect(description).toMatch(/recorded/);
+    expect(description).toMatch(/draft/);
+  });
+
+  test('Head, Admin xem logwork của người đó không thấy bản nháp, kể cả ngày không có bản nháp', async () => {
+    const { api, add } = await writer({ punchedIn: false });
+    await add({});
+    for (const viewer of ['tnm010@tenomad.test', 'tnm020@tenomad.test']) {
+      const res = await api('GET', '/api/logwork/2026-12?person=TNM001', viewer);
+      expect(res.status, viewer).toBe(200);
+      const page = (await res.json()) as MonthPage;
+      expect(page.days.length, viewer).toBeGreaterThan(1);
+      for (const d of page.days) expect(d.drafts, `${viewer} ${d.date}`).toEqual([]);
+    }
+  });
+
+  test('Head dùng token của mình theo cùng luật: chưa In là draft, In rồi là recorded', async () => {
+    const { t, punch, add } = await writer({ punchedIn: false, upn: 'tnm010@tenomad.test' });
+    expect(outOf(await add({ requestId: 'req-a' })).result).toBe('draft');
+    t.clock.set(vn('2026-12-07', '09:01'));
+    await punch('tnm010@tenomad.test', 'CHECK_IN', 'Sáng');
+    expect(outOf(await add({ requestId: 'req-b' })).result).toBe('recorded');
   });
 });
 

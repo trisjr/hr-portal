@@ -117,5 +117,6 @@ export function scriptedRules(
       dayOfWeek(date) <= 5 && !holidays.includes(date),
     isWeekend: (date: LocalDate) => dayOfWeek(date) >= 6,
     workedHours: () => 0,
+    isOnShift: () => false,
   };
 }

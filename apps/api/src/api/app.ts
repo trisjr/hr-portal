@@ -220,7 +220,8 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
         : (await deps.employees.list()).find((e) => e.personnelId === personnelId);
     if (target === undefined) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
     if (!canReadLogwork(employee, target)) return c.json({ error: LOGWORK_FORBIDDEN } satisfies ApiError, 403);
-    const page: LogworkMonthDto = await logworkMonth(deps, target, month, deps.clock.now());
+    const owner = target.personnelId === employee.personnelId;
+    const page: LogworkMonthDto = await logworkMonth(deps, target, month, deps.clock.now(), owner);
     return c.json(page);
   });
 

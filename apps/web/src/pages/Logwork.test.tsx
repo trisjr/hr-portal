@@ -7,9 +7,9 @@ import type {
   PersonalAccessTokenCreatedDto,
   PersonalAccessTokenDto,
 } from '@hr-portal/contract';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { bodyOf, callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
+import { bodyOf, callsTo, json, liveEvents, memberMe, mockApi, renderRoute } from '@/test-utils';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -30,7 +30,7 @@ const month = (over: Partial<LogworkMonthDto> = {}): LogworkMonthDto => ({
   closed: false,
   categories: ['Dev', 'Review'],
   days: [
-    { date: '2026-12-09', onLeave: false, entries: [] },
+    { date: '2026-12-09', onLeave: false, entries: [], drafts: [] },
     {
       date: '2026-12-08',
       onLeave: false,
@@ -50,8 +50,9 @@ const month = (over: Partial<LogworkMonthDto> = {}): LogworkMonthDto => ({
           links: ['https://docs.example.com/specs/logwork/v2/final-design-notes'],
         },
       ],
+      drafts: [],
     },
-    { date: '2026-12-07', onLeave: true, entries: [] },
+    { date: '2026-12-07', onLeave: true, entries: [], drafts: [] },
   ],
   ...over,
 });
@@ -136,6 +137,7 @@ test('thêm xong một dòng: dialog vẫn mở, form trống, giữ hạng mụ
         date: '2026-12-09',
         onLeave: false,
         entries: [{ lineId: 'L9', addedAt: '2026-12-09T02:00:00.000Z', category: 'Review', content: 'First', links: [] }],
+        drafts: [],
       },
     ],
   });
@@ -306,6 +308,58 @@ test('link thẳng tới người không có trong bộ chọn (đã nghỉ): ô
   renderRoute(`/logwork/${MONTH}?person=X9`);
   await screen.findByRole('region', { name: DEC_9 });
   expect(await screen.findByRole('combobox', { name: 'Person' })).toHaveTextContent('X9 - Lý Đã Nghỉ');
+});
+
+describe('bản nháp logwork (ADR 0011)', () => {
+  const draft = (draftId: string, createdAt: string, content: string) => ({ draftId, createdAt, category: 'Dev', content, links: [] });
+  const withDrafts = () => {
+    const base = month();
+    return month({
+      days: [
+        { ...base.days[0]!, drafts: [draft('draft-1', '2026-12-09T14:00:00.000Z', 'Viết test buổi tối')] },
+        { ...base.days[1]!, drafts: [draft('draft-2', '2026-12-09T15:00:00.000Z', 'Review PR lúc 22:00')] },
+        base.days[2]!,
+      ],
+    });
+  };
+
+  test('chủ thấy bản nháp dưới ngày của nó, tách khỏi dòng logwork, chỉ xem; ngày chỉ có bản nháp vẫn là No logwork', async () => {
+    setup(withDrafts());
+    renderRoute(`/logwork/${MONTH}`);
+    const drafts9 = within(await screen.findByRole('region', { name: DEC_9 })).getByRole('list', { name: 'Drafts on 09/12/2026' });
+    expect(within(drafts9).getByText('Viết test buổi tối')).toBeInTheDocument();
+    expect(within(day(DEC_9)).getByText('No logwork')).toBeInTheDocument();
+    expect(within(day(DEC_9)).queryByRole('list', { name: 'Logwork on 09/12/2026' })).not.toBeInTheDocument();
+    const index = screen.getByRole('navigation', { name: 'Days of December 2026' });
+    expect(within(index).getByRole('link', { name: `${DEC_9}: no logwork` })).toBeInTheDocument();
+
+    const lines8 = within(day(DEC_8)).getByRole('list', { name: 'Logwork on 08/12/2026' });
+    const drafts8 = within(day(DEC_8)).getByRole('list', { name: 'Drafts on 08/12/2026' });
+    expect(within(drafts8).getByText('Review PR lúc 22:00')).toBeInTheDocument();
+    expect(within(lines8).queryByText('Review PR lúc 22:00')).not.toBeInTheDocument();
+    expect(within(day(DEC_8)).getByText('2 lines')).toBeInTheDocument();
+    for (const list of [drafts9, drafts8]) expect(within(list).queryAllByRole('button')).toEqual([]);
+  });
+
+  test('ngày không có bản nháp: không có danh sách bản nháp', async () => {
+    setup();
+    renderRoute(`/logwork/${MONTH}`);
+    await screen.findByRole('region', { name: DEC_9 });
+    expect(screen.queryByRole('list', { name: /^Drafts on/ })).not.toBeInTheDocument();
+  });
+
+  test('tín hiệu today (agent vừa ghi bản nháp): trang tải lại tháng và hiện bản nháp mới', async () => {
+    let loads = 0;
+    const mock = setup(month(), { [PAGE]: () => json(loads++ === 0 ? month() : withDrafts()) });
+    renderRoute(`/logwork/${MONTH}`);
+    await screen.findByRole('region', { name: DEC_9 });
+    act(() => {
+      liveEvents().open();
+      liveEvents().emit('today');
+    });
+    expect(await screen.findByText('Viết test buổi tối')).toBeInTheDocument();
+    expect(callsTo(mock, PAGE)).toHaveLength(2);
+  });
 });
 
 describe('Sync ClickUp', () => {

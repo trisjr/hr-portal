@@ -161,6 +161,7 @@ export function createHarness(options: HarnessOptions) {
     refreshCache: () => cache.refresh(),
     clickUp: options.clickUpArchiveEnabled === false ? null : clickUp,
     clickUpArchives: repos.clickUpArchives,
+    logworkDrafts: repos.logworkDrafts,
     events: createEventHub(),
   };
   return harness;

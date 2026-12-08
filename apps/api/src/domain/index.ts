@@ -4,7 +4,7 @@ import { monthlyDeduction } from './deduction.js';
 import { computeDay, describeDay } from './evaluate-day.js';
 import { isGraceEligible } from './grace.js';
 import { logworkStatusOf } from './logwork.js';
-import { shiftLateMinutes } from './shift.js';
+import { isOnShift, shiftLateMinutes } from './shift.js';
 import { workedHours } from './worked-hours.js';
 
 /** Quy tắc tính công (design mục 7), toàn hàm thuần. */
@@ -18,4 +18,5 @@ export const attendanceRules = {
   shiftLateMinutes,
   workedHours,
   logworkStatusOf,
+  isOnShift,
 } satisfies AttendanceRules;
