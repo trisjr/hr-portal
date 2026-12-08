@@ -167,6 +167,13 @@ test('xác nhận check-out gửi choice=confirm', async () => {
   });
 });
 
+test('Out sớm (trước giờ hết ca): huy hiệu "Early", không phải "Open"', () => {
+  renderCard(checkOut({ kind: 'early', endsAt: OUT_AT }));
+  expect(screen.getByText('Early')).toBeInTheDocument();
+  expect(screen.queryByText('Open')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Check out early' })).toBeDisabled();
+});
+
 test('check-out xong: giờ ra, không nút', () => {
   renderCard(checkOut({ kind: 'done', outAt: OUT_AT, note: null }));
   expect(line('Checked out at 17:30')).toBeInTheDocument();
