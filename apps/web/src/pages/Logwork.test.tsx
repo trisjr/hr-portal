@@ -678,11 +678,18 @@ describe('Connect an AI agent', () => {
       expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Claude Code laptop', days: 60 });
       expect(dialog.getByRole('textbox', { name: 'Token' })).toHaveValue(SECRET);
       expect(dialog.getByRole('textbox', { name: 'Claude Code command' })).toHaveValue(
-        `claude mcp add --transport http hr-portal-logwork ${siteMcp} --header "Authorization: Bearer ${SECRET}"`,
+        `claude mcp add --transport http --scope user hr-portal-logwork ${siteMcp} --header "Authorization: Bearer ${SECRET}"`,
       );
-      expect(JSON.parse(dialog.getByRole<HTMLTextAreaElement>('textbox', { name: 'VS Code mcp.json entry' }).value)).toEqual({
-        servers: { 'hr-portal-logwork': { type: 'http', url: siteMcp, headers: { Authorization: `Bearer ${SECRET}` } } },
+      expect(dialog.getByText(/Run this command in a terminal/)).toBeInTheDocument();
+      expect(
+        JSON.parse(dialog.getByRole<HTMLTextAreaElement>('textbox', { name: 'VS Code / Copilot entry (~/.copilot/mcp-config.json)' }).value),
+      ).toEqual({
+        mcpServers: {
+          'hr-portal-logwork': { type: 'http', url: siteMcp, headers: { Authorization: `Bearer ${SECRET}` }, tools: ['*'] },
+        },
       });
+      expect(dialog.getByText(/Add this to your user-level file ~\/\.copilot\/mcp-config\.json/)).toBeInTheDocument();
+      expect(dialog.queryByText(/mcp\.json entry/)).not.toBeInTheDocument();
       // Danh sách phía sau đã tải lại và có token mới.
       await waitFor(() => expect(callsTo(mock, TOKENS)).toHaveLength(2));
     });
@@ -719,7 +726,7 @@ describe('Connect an AI agent', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Copy Claude Code command' }));
       await waitFor(() =>
         expect(writeText).toHaveBeenCalledWith(
-          `claude mcp add --transport http hr-portal-logwork ${siteMcp} --header "Authorization: Bearer ${SECRET}"`,
+          `claude mcp add --transport http --scope user hr-portal-logwork ${siteMcp} --header "Authorization: Bearer ${SECRET}"`,
         ),
       );
     });
@@ -752,9 +759,30 @@ describe('Connect an AI agent', () => {
       });
       renderRoute(`/logwork/${MONTH}`);
       fireEvent.click(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByRole('button', { name: 'Revoke Claude Code laptop' }));
+      fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Revoke' }));
       await waitFor(() => expect(within(panel()).queryByText('Claude Code laptop')).not.toBeInTheDocument());
       expect(within(panel()).getByText('VS Code')).toBeInTheDocument();
       expect(callsTo(mock, 'DELETE /api/personal-tokens/T1')).toHaveLength(1);
+    });
+
+    test('thu hồi: bấm Revoke mở hộp xác nhận nêu tên token, chưa gọi API', async () => {
+      const mock = setupAgent([token()]);
+      renderRoute(`/logwork/${MONTH}`);
+      fireEvent.click(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByRole('button', { name: 'Revoke Claude Code laptop' }));
+      const dialog = await screen.findByRole('alertdialog');
+      expect(dialog).toHaveTextContent('Revoke Claude Code laptop?');
+      expect(dialog).toHaveTextContent('stop working immediately');
+      expect(callsTo(mock, 'DELETE /api/personal-tokens/T1')).toHaveLength(0);
+    });
+
+    test('thu hồi: Cancel không gọi API, token vẫn còn', async () => {
+      const mock = setupAgent([token()]);
+      renderRoute(`/logwork/${MONTH}`);
+      fireEvent.click(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByRole('button', { name: 'Revoke Claude Code laptop' }));
+      fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(within(panel()).getByText('Claude Code laptop')).toBeInTheDocument();
+      expect(callsTo(mock, 'DELETE /api/personal-tokens/T1')).toHaveLength(0);
     });
 
     test('thu hồi lỗi: báo lỗi kèm Retry, token vẫn còn; Retry thu hồi lại', async () => {
@@ -764,6 +792,7 @@ describe('Connect an AI agent', () => {
       });
       renderRoute(`/logwork/${MONTH}`);
       fireEvent.click(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByRole('button', { name: 'Revoke Claude Code laptop' }));
+      fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Revoke' }));
       const alert = await within(panel()).findByRole('alert');
       expect(alert).toHaveTextContent('Not found.');
       expect(within(panel()).getByText('Claude Code laptop')).toBeInTheDocument();

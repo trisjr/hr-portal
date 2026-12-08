@@ -45,9 +45,9 @@ export type LogworkWriteResult =
   | { ok: false; message: string }
   | { ok: true; line?: LogworkEntry; lines: LogworkEntry[] };
 
-/** Nội dung dòng logwork sau khi cắt khoảng trắng phải dài 1–500 ký tự. Lời báo giống thẻ không hợp lệ, như site vẫn báo. */
+/** Nội dung dòng logwork sau khi cắt khoảng trắng phải dài 1–500 ký tự. Lời báo nêu rõ khoảng cho phép. */
 const LINE_CONTENT_MAX = 500;
-const INVALID_CONTENT = 'This card is invalid or no longer usable.';
+const INVALID_CONTENT = `Content must be 1 to ${LINE_CONTENT_MAX} characters.`;
 
 const REQUEST_ID_REUSED = 'This requestId was already used for a different line. Send a new requestId to add a new line.';
 

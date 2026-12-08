@@ -373,6 +373,13 @@ describe('add_logwork_entry', () => {
     ]);
   });
 
+  test('nội dung đúng 500 ký tự được nhận', async () => {
+    const { add } = await writer();
+    const result = await add({ content: 'x'.repeat(500) });
+    expect(result.isError).toBeFalsy();
+    expect((result.structuredContent as { line: { content: string } }).line.content).toBe('x'.repeat(500));
+  });
+
   test('mỗi luật ghi trả isError với lời báo của site và không ghi gì', async () => {
     const { t, api, add } = await writer();
     const cases: [Record<string, unknown>, string][] = [
@@ -380,8 +387,8 @@ describe('add_logwork_entry', () => {
       [{ workDate: '2026-12-06' }, 'This is not a working day for you.'],
       [{ category: 'Old' }, 'Choose a category from the list.'],
       [{ category: 'Không có' }, 'Choose a category from the list.'],
-      [{ content: '   ' }, 'This card is invalid or no longer usable.'],
-      [{ content: 'x'.repeat(501) }, 'This card is invalid or no longer usable.'],
+      [{ content: '   ' }, 'Content must be 1 to 500 characters.'],
+      [{ content: 'x'.repeat(501) }, 'Content must be 1 to 500 characters.'],
       [{ links: ['https://ok.example.com', 'ftp://files.example.com/a'] }, 'Links must start with http:// or https://.'],
       [{ workDate: '07/12/2026' }, 'workDate must be a date in YYYY-MM-DD format, e.g. 2026-12-07.'],
       [{ requestId: '  ' }, 'requestId must not be empty. Send a new unique id, e.g. a UUID, for each new line.'],
@@ -460,12 +467,20 @@ describe('update_logwork_entry', () => {
     expect(lines.map((l) => [l.category, l.content])).toEqual([['Old', 'Vẫn hạng mục cũ'], ['Dev', 'Sửa lỗi đăng nhập']]);
   });
 
+  test('nội dung đúng 500 ký tự được nhận', async () => {
+    const { update, added } = await writer();
+    const lineId = await added();
+    const result = await update({ lineId, content: 'x'.repeat(500) });
+    expect(result.isError).toBeFalsy();
+    expect((result.structuredContent as { line: { content: string } }).line.content).toBe('x'.repeat(500));
+  });
+
   test('mỗi luật ghi trả isError với lời báo của site và không đổi dòng', async () => {
     const { t, update, added } = await writer();
     const lineId = await added();
     const cases: [Record<string, unknown>, string][] = [
-      [{ content: '   ' }, 'This card is invalid or no longer usable.'],
-      [{ content: 'x'.repeat(501) }, 'This card is invalid or no longer usable.'],
+      [{ content: '   ' }, 'Content must be 1 to 500 characters.'],
+      [{ content: 'x'.repeat(501) }, 'Content must be 1 to 500 characters.'],
       [{ links: ['https://ok.example.com', 'javascript:alert(1)'] }, 'Links must start with http:// or https://.'],
       [{ workDate: '2026-12-08' }, 'You cannot log work for a future day.'],
       [{ workDate: '07/12/2026' }, 'workDate must be a date in YYYY-MM-DD format, e.g. 2026-12-07.'],

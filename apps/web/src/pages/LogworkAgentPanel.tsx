@@ -10,6 +10,16 @@ import { toast } from 'sonner';
 import { api } from '@/api';
 import { FormField } from '@/components/FormField';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -23,13 +33,20 @@ const SERVER_NAME = 'hr-portal-logwork';
 
 const mcpUrl = () => `${window.location.origin}/mcp`;
 
-/** Lệnh thêm server vào Claude Code, kèm token trong header `Authorization`. */
+/**
+ * Lệnh thêm server vào Claude Code cho cả người dùng (`--scope user`, không ghi token vào file của dự án), kèm token trong
+ * header `Authorization`. `--header` đứng sau URL như ví dụ trong docs: nó nhận nhiều giá trị nên đặt trước tên sẽ nuốt luôn tên và URL.
+ */
 const claudeCodeCommand = (secret: string) =>
-  `claude mcp add --transport http ${SERVER_NAME} ${mcpUrl()} --header "Authorization: Bearer ${secret}"`;
+  `claude mcp add --transport http --scope user ${SERVER_NAME} ${mcpUrl()} --header "Authorization: Bearer ${secret}"`;
 
-/** Một mục của `.vscode/mcp.json` (hoặc `mcp.json` của người dùng) cho VS Code. */
-const vsCodeConfig = (secret: string) =>
-  JSON.stringify({ servers: { [SERVER_NAME]: { type: 'http', url: mcpUrl(), headers: { Authorization: `Bearer ${secret}` } } } }, null, 2);
+/** Một mục của `~/.copilot/mcp-config.json`, file cấu hình MCP gốc của Copilot (VS Code và Copilot CLI cùng đọc). */
+const copilotConfig = (secret: string) =>
+  JSON.stringify(
+    { mcpServers: { [SERVER_NAME]: { type: 'http', url: mcpUrl(), headers: { Authorization: `Bearer ${secret}` }, tools: ['*'] } } },
+    null,
+    2,
+  );
 
 async function copyText(text: string, what: string) {
   try {
@@ -41,7 +58,7 @@ async function copyText(text: string, what: string) {
 }
 
 /** Ô chỉ đọc kèm nút Copy. */
-function CopyField({ label, value, multiline = false }: { label: string; value: string; multiline?: boolean }) {
+function CopyField({ label, value, hint, multiline = false }: { label: string; value: string; hint?: string; multiline?: boolean }) {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
@@ -56,6 +73,7 @@ function CopyField({ label, value, multiline = false }: { label: string; value: 
       ) : (
         <Input readOnly aria-label={label} value={value} className="font-mono text-xs" />
       )}
+      {hint !== undefined && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -155,8 +173,18 @@ function CreateTokenDialog({ onClose, onCreated }: { onClose: () => void; onCrea
                 </AlertDescription>
               </Alert>
               <CopyField label="Token" value={created.secret} />
-              <CopyField label="Claude Code command" value={claudeCodeCommand(created.secret)} multiline />
-              <CopyField label="VS Code mcp.json entry" value={vsCodeConfig(created.secret)} multiline />
+              <CopyField
+                label="Claude Code command"
+                value={claudeCodeCommand(created.secret)}
+                hint="Run this command in a terminal. It adds the server for you across all your projects."
+                multiline
+              />
+              <CopyField
+                label="VS Code / Copilot entry (~/.copilot/mcp-config.json)"
+                value={copilotConfig(created.secret)}
+                hint="Add this to your user-level file ~/.copilot/mcp-config.json (create it if missing). VS Code and Copilot CLI both read it. Never put it in a workspace or shared file."
+                multiline
+              />
             </div>
             <DialogFooter>
               <Button type="button" onClick={onClose}>
@@ -199,6 +227,9 @@ export function AgentPanel() {
   const { state, retry, refresh } = useApi<PersonalAccessTokenDto[]>('/api/personal-tokens');
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<string | null>(null);
+  // Token đang chờ xác nhận thu hồi; giữ lại sau khi đóng để tiêu đề không nháy trống trong lúc hộp thoại mờ dần.
+  const [confirming, setConfirming] = useState<PersonalAccessTokenDto | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const headingId = useId();
 
@@ -260,7 +291,10 @@ export function AgentPanel() {
       {state.status === 'ready' && state.data.length > 0 && (
         <ul aria-label="Your tokens" className="divide-y border-t">
           {state.data.map((t) => (
-            <TokenRow key={t.id} token={t} busy={revoking !== null} onRevoke={() => revoke(t)} />
+            <TokenRow key={t.id} token={t} busy={revoking !== null} onRevoke={() => {
+                setConfirming(t);
+                setConfirmOpen(true);
+              }} />
           ))}
         </ul>
       )}
@@ -271,6 +305,25 @@ export function AgentPanel() {
           </ErrorState>
         </div>
       )}
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{`Revoke ${confirming?.name ?? ''}?`}</AlertDialogTitle>
+            <AlertDialogDescription>The AI agent using this token will stop working immediately.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (confirming !== null) revoke(confirming);
+                setConfirmOpen(false);
+              }}
+            >
+              Revoke
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {creating && <CreateTokenDialog onClose={() => setCreating(false)} onCreated={refresh} />}
     </section>
   );

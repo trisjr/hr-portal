@@ -51,7 +51,7 @@ describe('writeLogwork', () => {
     const lineId = id.line.lineId;
     const before = await h.repos.logworkEntries.listDay('TNM001', D);
     for (const content of ['', '  \n\t ', 'x'.repeat(501), ` ${'x'.repeat(501)} `]) {
-      const rejected = { ok: false, message: 'This card is invalid or no longer usable.' };
+      const rejected = { ok: false, message: 'Content must be 1 to 500 characters.' };
       expect(await write('TNM001', { verb: 'addLogwork', workDate: D, ...LINE, content })).toEqual(rejected);
       expect(await write('TNM001', { verb: 'editLogwork', workDate: D, lineId, ...LINE, content })).toEqual(rejected);
     }
