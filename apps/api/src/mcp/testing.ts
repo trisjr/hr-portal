@@ -19,7 +19,10 @@ export type McpVersion = 'legacy' | '2026-07-28';
 export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?: boolean }) {
   const t = makeTestDeps(o.now);
   const { deps, repos } = t;
-  const tokens = new PgPersonalAccessTokenStore(await openTestDatabase());
+  const db = await openTestDatabase();
+  // Đóng ngay khi hết test: mỗi clone PGlite là một Postgres WASM riêng, để tới hết file thì RAM của runner CI cứ tăng.
+  onTestFinished(() => db.close());
+  const tokens = new PgPersonalAccessTokenStore(db);
   const siteDeps: SiteDeps = {
     ...deps,
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
