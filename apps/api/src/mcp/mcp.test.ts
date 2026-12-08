@@ -101,7 +101,7 @@ describe('token cá nhân ở /mcp', () => {
 });
 
 describe('client MCP SDK', () => {
-  test('kết nối được bằng 2025-11-25 và 2026-07-28; tools/list đúng hai tool đọc và add_logwork_entry kèm annotations', async () => {
+  test('kết nối được bằng 2025-11-25 và 2026-07-28; tools/list đúng 5 tool kèm annotations, chỉ delete_logwork_entry đòi người dùng xác nhận', async () => {
     const { connect, createToken } = await setup();
     const { secret } = await createToken(MEMBER);
     for (const version of ['legacy', '2026-07-28'] as const) {
@@ -112,6 +112,11 @@ describe('client MCP SDK', () => {
         get_logwork_context: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
         list_logwork_days: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
         add_logwork_entry: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        update_logwork_entry: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+        delete_logwork_entry: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      });
+      expect(Object.fromEntries(tools.filter((x) => x._meta !== undefined).map((x) => [x.name, x._meta])), version).toEqual({
+        delete_logwork_entry: { 'anthropic/requiresUserInteraction': true },
       });
     }
   });
@@ -463,6 +468,56 @@ describe('update_logwork_entry', () => {
 
     const lines = await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'));
     expect(lines.map((l) => [l.lineId, l.content, l.links])).toEqual([[lineId, 'Sửa lỗi đăng nhập', []]]);
+  });
+});
+
+describe('sửa, xóa dòng của người khác', () => {
+  test('lineId đoán được và đúng workDate vẫn trả isError, dòng của người khác không đổi', async () => {
+    const { t, update, remove } = await writer();
+    const theirs = await t.repos.logworkEntries.add({
+      personnelId: 'TNM002', workDate: parseLocalDate('2026-12-07'), addedAt: NOW, category: 'Dev', content: 'Dòng của người khác', links: [],
+    });
+    for (const result of [await update({ lineId: theirs.lineId }), await remove({ lineId: theirs.lineId })]) {
+      expect(result.isError).toBe(true);
+      expect(result.content).toEqual([{ type: 'text', text: 'This logwork line no longer exists.' }]);
+    }
+    const lines = await t.repos.logworkEntries.listDay('TNM002', parseLocalDate('2026-12-07'));
+    expect(lines.map((l) => [l.lineId, l.content])).toEqual([[theirs.lineId, 'Dòng của người khác']]);
+  });
+});
+
+describe('giới hạn lượt ghi và log của sửa, xóa', () => {
+  test('sửa, xóa tính chung hạn mức 30 lượt ghi mỗi phút với thêm dòng', async () => {
+    const { t, add, update, remove } = await writer();
+    for (let i = 1; i <= 10; i++) {
+      const lineId = ((await add({ requestId: `req-${i}` })).structuredContent as { line: { lineId: string } }).line.lineId;
+      expect((await update({ lineId })).isError, `sửa ${i}`).toBeFalsy();
+      if (i <= 5) expect((await remove({ lineId })).isError, `xóa ${i}`).toBeFalsy();
+    }
+    // 10 thêm + 10 sửa + 5 xóa = 25 lượt; thêm 5 lượt sửa cho đủ 30.
+    const [first] = await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'));
+    for (let i = 1; i <= 5; i++) expect((await update({ lineId: first!.lineId })).isError, `sửa thêm ${i}`).toBeFalsy();
+    for (const limited of [await update({ lineId: first!.lineId, content: 'Quá hạn mức' }), await remove({ lineId: first!.lineId })]) {
+      expect(limited.isError).toBe(true);
+      expect(JSON.stringify(limited.content)).toMatch(/Too many write calls.*Stop/);
+    }
+    const lines = await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'));
+    expect(lines).toHaveLength(5);
+    expect(lines[0]!.content).toBe('Đã sửa nội dung');
+  });
+
+  test('mỗi lượt sửa, xóa thành công ghi đúng một dòng log; lượt bị từ chối thì không', async () => {
+    const { t, update, remove, added, token } = await writer();
+    const lineId = await added();
+    const before = t.logger.lines.length;
+    await update({ lineId, content: '' });
+    await remove({ lineId: 'khong-co' });
+    expect(t.logger.lines.slice(before).filter((l) => l.includes('MCP'))).toEqual([]);
+    await update({ lineId });
+    await remove({ lineId });
+    const log = (verb: string) =>
+      `INFO Ghi logwork qua MCP ${JSON.stringify({ personnelId: 'TNM001', lineId, verb, tokenId: token.id })}`;
+    expect(t.logger.lines.slice(before).filter((l) => l.includes('MCP'))).toEqual([log('editLogwork'), log('deleteLogwork')]);
   });
 });
 
