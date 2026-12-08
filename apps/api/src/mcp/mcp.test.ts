@@ -320,6 +320,31 @@ describe('add_logwork_entry', () => {
     expect(lines.map((l) => [l.lineId, l.content])).toEqual([[first.line.lineId, 'Sửa lỗi đăng nhập']]);
   });
 
+  test('lượt ghi thứ 31 trong một phút trên một token trả isError và không ghi; lượt đọc vẫn theo hạn mức riêng', async () => {
+    const { t, client, add } = await writer();
+    for (let i = 1; i <= 30; i++) {
+      expect((await add({ requestId: `req-${i}` })).isError, `lượt ${i}`).toBeFalsy();
+    }
+    const limited = await add({ requestId: 'req-31' });
+    expect(limited.isError).toBe(true);
+    expect(JSON.stringify(limited.content)).toMatch(/Too many write calls.*Stop/);
+    expect(await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'))).toHaveLength(30);
+    expect((await client.callTool({ name: 'get_logwork_context', arguments: {} })).isError).toBeFalsy();
+  });
+
+  test('mỗi lượt ghi qua MCP thành công ghi đúng một dòng log: mã nhân sự, id dòng, verb, id token; lượt bị từ chối thì không', async () => {
+    const { t, add, token } = await writer();
+    const before = t.logger.lines.length;
+    await add({ content: '', requestId: 'req-bad' });
+    expect(t.logger.lines.slice(before)).toEqual([]);
+    const { line } = (await add({ requestId: 'req-ok' })).structuredContent as { line: { lineId: string } };
+    await add({ requestId: 'req-ok' });
+    const written = t.logger.lines.slice(before).filter((l) => l.includes('MCP'));
+    expect(written).toEqual([
+      `INFO Ghi logwork qua MCP ${JSON.stringify({ personnelId: 'TNM001', lineId: line.lineId, verb: 'addLogwork', tokenId: token.id })}`,
+    ]);
+  });
+
   test('mỗi luật ghi trả isError với lời báo của site và không ghi gì', async () => {
     const { t, api, add } = await writer();
     const cases: [Record<string, unknown>, string][] = [

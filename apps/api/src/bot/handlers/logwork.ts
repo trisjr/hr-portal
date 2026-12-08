@@ -243,6 +243,11 @@ export async function writeLogwork(
   if (!(await categoryAllowed(deps, actor, a))) return reject('Choose a category from the list.');
   const written = await writeEntry(deps, actor, a, now, mcp);
   if (written === null) return reject('This logwork line no longer exists.');
+  if (mcp !== undefined) {
+    // Lần vết lượt ghi của agent (ADR 0010): không bao giờ ghi token hay hash của token.
+    const lineId = 'lineId' in a ? a.lineId : (written as LogworkEntry).lineId;
+    deps.logger.info('Ghi logwork qua MCP', { personnelId: actor.personnelId, lineId, verb: a.verb, tokenId: mcp.tokenId });
+  }
 
   const lines = await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
     const daily = await deps.logwork.getDailyLogwork(actor, a.workDate);
