@@ -1,6 +1,8 @@
+import { KeyedQueue } from '../../shared/keyed-queue.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { LogworkDraft } from '../../shared/model/logwork.js';
 import type { LogworkDraftRepo } from '../../shared/ports/repos.js';
+import type { LocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
 import { notice, type BotDeps } from '../deps.js';
 import { viewResult, type ActionResult } from '../view.js';
@@ -8,8 +10,16 @@ import { viewOfIntent } from '../views.js';
 import { requestTurns, writeLogwork, writeRejection, type LogworkWrite } from './logwork.js';
 
 type ConfirmAction = Extract<ActionData, { verb: 'confirmDraft' | 'confirmDrafts' }>;
+type DraftDeps = BotDeps & { logworkDrafts: LogworkDraftRepo };
+type ConfirmResult = { ok: false; message: string } | { ok: true };
 
 const DRAFT_GONE = 'This draft no longer exists.';
+
+/**
+ * Lượt xác nhận bản nháp, lần lượt theo người và ngày: lượt xác nhận cả ngày kiểm mọi bản nháp rồi ghi trong cùng một
+ * lượt, lượt xác nhận khác của ngày đó chờ tới khi xong.
+ */
+const confirmTurns = new KeyedQueue();
 
 /** Lượt thêm dòng mà bản nháp `d` sẽ thành khi xác nhận. */
 const addOf = (d: LogworkDraft): LogworkWrite => ({
@@ -24,72 +34,77 @@ const addOf = (d: LogworkDraft): LogworkWrite => ({
 const nameOf = (d: LogworkDraft) => `${d.category} — "${d.content.length > 60 ? `${d.content.slice(0, 59)}…` : d.content}"`;
 
 /**
- * Chủ xác nhận bản nháp logwork của chính mình ngày `a.workDate` (ADR 0011): một bản nháp (`confirmDraft`) hoặc mọi bản
- * nháp của ngày đó (`confirmDrafts`). Kiểm lại mọi luật ghi của site với một giờ chung; một bản nháp phạm luật thì không
- * xác nhận bản nào, lời báo nêu từng bản nháp cần sửa. Không phạm thì lần lượt theo thứ tự tạo, gỡ bản nháp và ghi dòng
- * qua `writeLogwork` như thêm dòng trên site lúc đó: giờ nhập là lúc xác nhận, nơi thêm là `mcp` với token và
- * `requestId` của bản nháp (chỉ để lần vết; agent gọi lại `requestId` đó thì nhận dòng này). Chỉ đọc, gỡ bản nháp của
- * `actor`, nên không ai xác nhận hộ được.
+ * Xác nhận bản nháp `d` của `actor` lúc `now`: ghi dòng trước, gỡ bản nháp sau, nên lỗi giữa chừng không làm mất
+ * bản nháp. Dòng mang nơi thêm `mcp` với token và `requestId` của bản nháp; `requestId` đó đã có dòng (lượt xác nhận
+ * trước dừng sau khi ghi) thì chỉ gỡ bản nháp, không ghi dòng thứ hai. Chạy trong hàng đợi `requestId` của agent: lượt
+ * agent gọi lại thấy hoặc bản nháp, hoặc dòng đã xác nhận. `null`: bản nháp không còn (lượt khác vừa bỏ, xác nhận).
  */
-export async function confirmDrafts(
-  deps: BotDeps & { logworkDrafts: LogworkDraftRepo },
-  actor: Employee,
-  a: ConfirmAction,
-): Promise<{ ok: false; message: string } | { ok: true }> {
+async function confirmOne(deps: DraftDeps, actor: Employee, d: LogworkDraft, now: Date): Promise<ConfirmResult | null> {
   const pid = actor.personnelId;
-  const ofDay = await deps.logworkDrafts.listRange(pid, a.workDate, a.workDate);
-  const chosen = a.verb === 'confirmDraft' ? ofDay.filter((d) => d.draftId === a.draftId) : ofDay;
-  if (a.verb === 'confirmDraft' && chosen.length === 0) return { ok: false, message: DRAFT_GONE };
-
-  const now = deps.clock.now();
-  const rejected: string[] = [];
-  for (const d of chosen) {
-    const rejection = await writeRejection(deps, actor, addOf(d), now);
-    if (rejection !== null) rejected.push(a.verb === 'confirmDraft' ? rejection : `${nameOf(d)}: ${rejection}`);
-  }
-  if (a.verb === 'confirmDraft' && rejected.length > 0) return { ok: false, message: rejected[0]! };
-  if (rejected.length > 0) {
-    return { ok: false, message: `No drafts were confirmed. Fix these drafts first:\n${rejected.join('\n')}` };
-  }
-
-  for (const d of chosen) {
-    // Cùng hàng đợi với lượt agent gọi lại `requestId` này: lượt đó thấy hoặc bản nháp, hoặc dòng đã xác nhận.
-    const written = await requestTurns.run(`${pid}:${d.requestId}`, async () => {
-      const taken = await deps.logworkDrafts.remove({ draftId: d.draftId, personnelId: pid });
-      // Lượt khác vừa bỏ hay xác nhận bản nháp này.
-      if (taken === null) return null;
-      const { draftId, ...draft } = taken;
-      const origin = { source: 'mcp', tokenId: taken.tokenId, requestId: taken.requestId } as const;
-      let result;
-      try {
-        result = await writeLogwork(deps, actor, addOf(taken), origin, now);
-      } catch (e) {
-        // Lỗi trước khi dòng được ghi (nơi lưu lỗi): trả bản nháp lại, không để mất việc của chủ.
-        if ((await deps.logworkEntries.findByRequestId(pid, taken.requestId)) === null) await deps.logworkDrafts.add(draft);
-        throw e;
-      }
-      if (!result.ok) {
-        // Luật đổi giữa lúc kiểm và lúc ghi: trả bản nháp lại cho chủ.
-        await deps.logworkDrafts.add(draft);
-        return result;
-      }
-      deps.logger.info('Xác nhận bản nháp logwork', { personnelId: pid, draftId, lineId: result.line!.lineId });
-      return result;
-    });
-    if (written === null && a.verb === 'confirmDraft') return { ok: false, message: DRAFT_GONE };
-    if (written !== null && !written.ok) return written;
-  }
-  return { ok: true };
+  return requestTurns.run(`${pid}:${d.requestId}`, async () => {
+    const draft = await deps.logworkDrafts.findByRequestId(pid, d.requestId);
+    if (draft === null || draft.draftId !== d.draftId) return null;
+    const key = { draftId: draft.draftId, personnelId: pid };
+    const existing = await deps.logworkEntries.findByRequestId(pid, draft.requestId);
+    if (existing === null) {
+      const origin = { source: 'mcp', tokenId: draft.tokenId, requestId: draft.requestId } as const;
+      const written = await writeLogwork(deps, actor, addOf(draft), origin, now);
+      // Luật đổi từ lúc kiểm: bản nháp còn nguyên cho chủ sửa.
+      if (!written.ok) return written;
+      await deps.logworkDrafts.remove(key);
+      deps.logger.info('Xác nhận bản nháp logwork', { personnelId: pid, draftId: draft.draftId, lineId: written.line!.lineId });
+    } else {
+      await deps.logworkDrafts.remove(key);
+      deps.logger.info('Xác nhận bản nháp logwork', { personnelId: pid, draftId: draft.draftId, lineId: existing.lineId });
+    }
+    return { ok: true };
+  });
 }
 
-/** Lượt xác nhận bản nháp từ trang Logwork: xác nhận qua `confirmDrafts`, trả màn Check-out chiều của ngày đó như lượt ghi dòng. */
-export async function handleConfirmDrafts(
-  deps: BotDeps & { logworkDrafts: LogworkDraftRepo },
-  actor: Employee,
-  a: ConfirmAction,
-): Promise<ActionResult> {
+/**
+ * Chủ xác nhận bản nháp `a.draftId` ngày `a.workDate` của chính mình (ADR 0011): bản nháp thành dòng của ngày đó như
+ * thêm dòng trên site lúc xác nhận, chịu mọi luật ghi của site; phạm luật thì bản nháp còn nguyên. Chỉ đọc, gỡ bản nháp
+ * của `actor`, nên không ai xác nhận hộ được.
+ */
+export async function confirmDraft(deps: DraftDeps, actor: Employee, a: { workDate: LocalDate; draftId: string }): Promise<ConfirmResult> {
+  const pid = actor.personnelId;
+  return confirmTurns.run(`${pid}:${a.workDate}`, async () => {
+    const draft = (await deps.logworkDrafts.listRange(pid, a.workDate, a.workDate)).find((d) => d.draftId === a.draftId);
+    if (draft === undefined) return { ok: false, message: DRAFT_GONE };
+    return (await confirmOne(deps, actor, draft, deps.clock.now())) ?? { ok: false, message: DRAFT_GONE };
+  });
+}
+
+/**
+ * Chủ xác nhận mọi bản nháp của chính mình ngày `a.workDate` (ADR 0011). Kiểm lại mọi luật ghi của site với một giờ
+ * chung; một bản nháp phạm luật thì không xác nhận bản nào, lời báo nêu từng bản nháp cần sửa. Không phạm thì xác nhận
+ * từng bản theo thứ tự tạo, mọi dòng cùng giờ nhập là lúc xác nhận.
+ */
+export async function confirmDrafts(deps: DraftDeps, actor: Employee, a: { workDate: LocalDate }): Promise<ConfirmResult> {
+  const pid = actor.personnelId;
+  return confirmTurns.run(`${pid}:${a.workDate}`, async () => {
+    const drafts = await deps.logworkDrafts.listRange(pid, a.workDate, a.workDate);
+    const now = deps.clock.now();
+    const rejected: string[] = [];
+    for (const d of drafts) {
+      const rejection = await writeRejection(deps, actor, addOf(d), now);
+      if (rejection !== null) rejected.push(`${nameOf(d)}: ${rejection}`);
+    }
+    if (rejected.length > 0) {
+      return { ok: false, message: `No drafts were confirmed. Fix these drafts first:\n${rejected.join('\n')}` };
+    }
+    for (const d of drafts) {
+      const done = await confirmOne(deps, actor, d, now);
+      if (done !== null && !done.ok) return done;
+    }
+    return { ok: true };
+  });
+}
+
+/** Lượt xác nhận bản nháp từ trang Logwork: trả màn Check-out chiều của ngày đó như lượt ghi dòng. */
+export async function handleConfirmDrafts(deps: DraftDeps, actor: Employee, a: ConfirmAction): Promise<ActionResult> {
   const now = deps.clock.now();
-  const result = await confirmDrafts(deps, actor, a);
+  const result = a.verb === 'confirmDraft' ? await confirmDraft(deps, actor, a) : await confirmDrafts(deps, actor, a);
   if (!result.ok) return notice(result.message);
   const intent = { kind: 'CHECK_OUT', workDate: a.workDate, shift: 'Chiều' } as const;
   return viewResult(await viewOfIntent(deps, actor.personnelId, intent, now));

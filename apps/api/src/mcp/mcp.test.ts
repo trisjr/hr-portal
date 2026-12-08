@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { vn } from '../bot/testing/fixtures.js';
 import { todayTopic } from '../shared/ports/events.js';
 import { parseLocalDate } from '../shared/time.js';
@@ -774,6 +774,35 @@ describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () =>
     expect(replay.line).toMatchObject({ lineId: today.entries[0]!.lineId, addedAt: '2026-12-07T03:00:00.000Z' });
     expect(today.entries).toHaveLength(1);
     expect(today.drafts).toEqual([]);
+  });
+
+  test('requestId của bản nháp đã có dòng (lượt xác nhận trước dừng giữa chừng): xác nhận lại chỉ gỡ bản nháp, không thêm dòng thứ hai', async () => {
+    const { t, draftOf, confirm, dayOf, token } = await drafter();
+    const draft = await draftOf({ requestId: 'req-x' });
+    const written = await t.repos.logworkEntries.add(
+      { personnelId: 'TNM001', workDate: parseLocalDate('2026-12-07'), addedAt: vn('2026-12-07', '09:30'), category: 'Dev', content: 'Sửa lỗi đăng nhập', links: [] },
+      { source: 'mcp', tokenId: token.id, requestId: 'req-x' },
+    );
+    t.clock.set(vn('2026-12-07', '10:00'));
+
+    expect((await confirm(draft)).kind).not.toBe('message');
+
+    const today = await dayOf('2026-12-07');
+    expect(today.entries.map((e) => e.lineId)).toEqual([written.lineId]);
+    expect(today.drafts).toEqual([]);
+  });
+
+  test('ghi dòng lỗi lúc xác nhận: bản nháp còn nguyên, giữ id cũ; không có dòng', async () => {
+    const { t, api, draftOf, dayOf } = await drafter();
+    const draft = await draftOf({});
+    vi.spyOn(t.repos.logworkEntries, 'add').mockRejectedValueOnce(new Error('nơi lưu lỗi'));
+
+    const res = await api('POST', '/api/actions', MEMBER, { verb: 'confirmDraft', personnelId: 'TNM001', workDate: draft.workDate, draftId: draft.draftId });
+
+    expect(res.status).not.toBe(200);
+    const today = await dayOf('2026-12-07');
+    expect(today.entries).toEqual([]);
+    expect(today.drafts.map((d) => d.draftId)).toEqual([draft.draftId]);
   });
 });
 
