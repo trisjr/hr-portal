@@ -49,6 +49,7 @@ const entry = z.object({
 });
 
 const dayLines = z.array(entry);
+const writtenLine = z.object({ line: entry.extend({ workDate: z.string() }), lines: dayLines });
 
 /** Ngày `YYYY-MM-DD` có thật; sai thì `null`. */
 function localDate(s: string): LocalDate | null {
@@ -154,7 +155,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
         links: z.array(z.string()).optional().describe('Optional http or https links (PR, doc, ticket).'),
         requestId: z.string().describe('A unique id for this line, e.g. a UUID. Reuse it only when retrying the same call.'),
       }),
-      outputSchema: z.object({ line: entry.extend({ workDate: z.string() }), lines: dayLines }),
+      outputSchema: writtenLine,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ workDate, category, content, links, requestId }) => {
@@ -171,6 +172,72 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       if (!result.ok) return failure(result.message);
       const line = result.line!;
       return json({ line: { ...logworkEntryDto(line), workDate: line.workDate }, lines: result.lines.map(logworkEntryDto) });
+    },
+  );
+
+  server.registerTool(
+    'update_logwork_entry',
+    {
+      title: 'Edit a Logwork line',
+      description: [
+        "Replace the category, content and links of one of the token owner's Logwork lines, including lines typed on the site, on a working day up to today in a month that is not closed.",
+        'Use the lineId and workDate from list_logwork_days. category must be an active category, or the line\'s current category even if it is no longer active.',
+        'content is 1 to 500 characters; links are optional http or https URLs and replace the old links.',
+        WRITE_NOTE,
+        'Returns the edited line and the lines of that day.',
+      ].join(' '),
+      inputSchema: z.object({
+        workDate: z.string().describe('Work day of the line as YYYY-MM-DD.'),
+        lineId: z.string().describe('The lineId from list_logwork_days.'),
+        category: z.string().describe("An active category name, or the line's current category."),
+        content: z.string().describe('What was done, 1 to 500 characters.'),
+        links: z.array(z.string()).optional().describe('Optional http or https links. Omit to remove all links.'),
+      }),
+      outputSchema: writtenLine,
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ workDate, lineId, category, content, links }) => {
+      if (!allowed('write')) return failure(rateLimited('write'));
+      const date = localDate(workDate);
+      if (date === null) return failure(BAD_DATE);
+      const result = await writeLogwork(
+        deps,
+        actor,
+        { verb: 'editLogwork', workDate: date, lineId, category, content, links: links ?? [] },
+        { tokenId: caller.tokenId },
+      );
+      if (!result.ok) return failure(result.message);
+      const line = result.line!;
+      return json({ line: { ...logworkEntryDto(line), workDate: line.workDate }, lines: result.lines.map(logworkEntryDto) });
+    },
+  );
+
+  server.registerTool(
+    'delete_logwork_entry',
+    {
+      title: 'Delete a Logwork line',
+      description: [
+        "Delete one of the token owner's Logwork lines, including lines typed on the site, on a working day up to today in a month that is not closed.",
+        'Use the lineId and workDate from list_logwork_days, and only after the person confirms.',
+        'Deleting the last line of a day leaves that day without Logwork again.',
+        'Returns deleted and the remaining lines of that day.',
+      ].join(' '),
+      inputSchema: z.object({
+        workDate: z.string().describe('Work day of the line as YYYY-MM-DD.'),
+        lineId: z.string().describe('The lineId from list_logwork_days.'),
+      }),
+      outputSchema: z.object({ deleted: z.boolean(), lines: dayLines }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      // Client như Claude hỏi người dùng xác nhận trước mỗi lượt xóa.
+      _meta: { 'anthropic/requiresUserInteraction': true },
+    },
+    async ({ workDate, lineId }) => {
+      if (!allowed('write')) return failure(rateLimited('write'));
+      const date = localDate(workDate);
+      if (date === null) return failure(BAD_DATE);
+      const result = await writeLogwork(deps, actor, { verb: 'deleteLogwork', workDate: date, lineId }, { tokenId: caller.tokenId });
+      if (!result.ok) return failure(result.message);
+      return json({ deleted: true, lines: result.lines.map(logworkEntryDto) });
     },
   );
 }
