@@ -1,4 +1,4 @@
-import { recordIdOf, type AttendanceRecord, type PunchDevice, type PunchNote } from '../../shared/model/attendance.js';
+import { punchNoteOf, recordIdOf, type AttendanceRecord, type PunchDevice, type PunchNote } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
 import { formatTime } from '../../shared/format.js';
 import type { DailyLogwork } from '../../shared/ports/logwork.js';
@@ -82,8 +82,9 @@ async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now
 }
 
 /**
- * Check-out. Từ giờ hết ca: như thường, không cần ghi chú. Trước giờ hết ca (ADR 0009): ca chưa có In thì báo giờ mở;
- * ca đã có In thì là Out sớm, ghi ở giờ thật và bắt buộc kèm ghi chú mốc. Đã có Out thì bấm lại không ghi đè.
+ * Check-out. Đã có Out thì bấm lại không ghi đè, trả thẻ đã ghi (kể cả Out chấm hộ ở ca chưa có In). Từ giờ hết ca: như
+ * thường, không cần ghi chú. Trước giờ hết ca (ADR 0009): ca chưa có In thì báo giờ mở; ca đã có In thì là Out sớm, ghi ở
+ * giờ thật và bắt buộc kèm ghi chú mốc.
  */
 async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, now: Date, device: PunchDevice): Promise<ActionResult> {
   const base = { personnelId: actor.personnelId, workDate: a.workDate, shift: a.shift };
@@ -92,19 +93,19 @@ async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, no
   const window = punchWindow(a.workDate, 'CHECK_OUT', a.shift, deps.config.shifts);
   const early = now < window.start;
   const existing = await deps.attendance.get(id);
-  if (early && (existing?.[slotOf('CHECK_IN', a.shift)] ?? null) === null) {
-    return notice(`Check-out opens at ${formatTime(window.start)}.`);
-  }
   const editor = await logworkEditorOf(deps, actor, a.workDate, a.shift);
   const checkOut = (state: CheckOutView['state']) => viewResult({ kind: 'checkOut', view: { ...base, logworkEditor: editor, state } });
-  const noteOf = (r: AttendanceRecord | null) => r?.punchNotes[slot] ?? null;
   const existingOut = existing?.[slot] ?? null;
   if (!early && !isOpen(window, now)) {
     return checkOut({ kind: 'expired', outAt: existingOut });
   }
 
-  // Bấm lại khi đã có Out (kể cả Out sớm): không ghi, không đọc lại logwork.
-  if (existingOut !== null) return checkOut({ kind: 'done', outAt: existingOut, note: noteOf(existing) });
+  // Bấm lại khi đã có Out (kể cả Out sớm, Out chấm hộ ở ca chưa có In): không ghi, không đọc lại logwork.
+  if (existingOut !== null) return checkOut({ kind: 'done', outAt: existingOut, note: punchNoteOf(existing, slot) });
+
+  if (early && (existing?.[slotOf('CHECK_IN', a.shift)] ?? null) === null) {
+    return notice(`Check-out opens at ${formatTime(window.start)}.`);
+  }
 
   // Ghi chú chỉ đi cùng Out sớm; Out từ giờ hết ca không lưu ghi chú.
   const note = early ? (a.note ?? null) : null;
@@ -117,7 +118,7 @@ async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, no
     const daily = slot === 'outAfternoon' ? await deps.logwork.getDailyLogwork(actor, a.workDate) : null;
     return writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot, at: now, now, daily, device, note });
   });
-  return checkOut({ kind: 'done', outAt: record[slot]!, note: noteOf(record) });
+  return checkOut({ kind: 'done', outAt: record[slot]!, note: punchNoteOf(record, slot) });
 }
 
 /** `device`: thiết bị bấm của request, lưu cùng mốc được ghi (ADR 0007). */

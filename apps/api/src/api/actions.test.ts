@@ -543,6 +543,20 @@ describe('POST /api/actions: Out trước giờ hết ca kèm Ghi chú mốc', (
     expect(await recordOf('TNM001')).toBeNull();
   });
 
+  test('ca chưa có In nhưng đã có Out chấm hộ: bấm Out trước giờ hết ca trả thẻ đã ghi, không báo giờ mở, không ghi gì', async () => {
+    const { h, post, recordOf, json } = setupVerbs('10:00');
+    const e = h.people.find((p) => p.personnelId === 'TNM001')!;
+    await h.repos.attendance.mutate(recordIdOf(D, 'TNM001'), () => ({ ...emptyRecord(e, D), outMorning: vn(DAY, '09:30') }));
+    const before = await recordOf('TNM001');
+    for (const body of [OUT, { ...OUT, note: 'đi khám bệnh' }]) {
+      expect(viewOf(await json(await post(body)))).toMatchObject({
+        kind: 'checkOut',
+        view: { state: { kind: 'done', outAt: vn(DAY, '09:30').toISOString(), note: null } },
+      });
+    }
+    expect(await recordOf('TNM001')).toEqual(before);
+  });
+
   test('bấm Out lần nữa sau Out sớm (trước và sau giờ hết ca): giữ Out và ghi chú đầu', async () => {
     const { h, post, recordOf, json } = setupVerbs('08:00');
     await post(PUNCH);
