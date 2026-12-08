@@ -1,4 +1,4 @@
-import type { LogworkDraft, LogworkDraftFields, LogworkDraftKey } from '../../shared/model/logwork.js';
+import { DRAFT_ID_PREFIX, type LogworkDraft, type LogworkDraftFields, type LogworkDraftKey } from '../../shared/model/logwork.js';
 import type { LogworkDraftRepo } from '../../shared/ports/repos.js';
 import type { LocalDate } from '../../shared/time.js';
 import { integerIdOf } from './codec.js';
@@ -16,8 +16,7 @@ interface Row {
   request_id: string;
 }
 
-/** Id bản nháp có tiền tố `draft-`, để không bao giờ trùng id dòng logwork (cũng là số). */
-const PREFIX = 'draft-';
+const PREFIX = DRAFT_ID_PREFIX;
 
 const idOf = (draftId: string): number | null => (draftId.startsWith(PREFIX) ? integerIdOf(draftId.slice(PREFIX.length)) : null);
 

@@ -862,6 +862,28 @@ describe('update_logwork_entry: chỉ sửa bản nháp (ADR 0011)', () => {
     expect(t.logger.lines.slice(before).filter((l) => l.includes('MCP'))).toEqual([]);
   });
 
+  test('id dòng logwork kèm workDate khác ngày của dòng: update, delete vẫn bảo sửa trên trang Logwork; dòng không đổi', async () => {
+    const { t, update, remove, added } = await writer();
+    const lineId = await added();
+    for (const result of [await update({ draftId: lineId, workDate: '2026-12-04' }), await remove({ draftId: lineId, workDate: '2026-12-04' })]) {
+      expect(result.isError).toBe(true);
+      expect(result.content).toEqual([{ type: 'text', text: expect.stringMatching(CHANGE_ON_SITE) as string }]);
+    }
+    const lines = await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'));
+    expect(lines.map((l) => [l.lineId, l.content])).toEqual([[lineId, 'Sửa lỗi đăng nhập']]);
+  });
+
+  test('bản nháp kèm workDate khác ngày của bản nháp: update, delete đều báo bản nháp không còn; bản nháp không đổi', async () => {
+    const { t, update, remove, drafted } = await writer({ punchedIn: false });
+    const draftId = await drafted();
+    for (const result of [await update({ draftId, workDate: '2026-12-04' }), await remove({ draftId, workDate: '2026-12-04' })]) {
+      expect(result.isError).toBe(true);
+      expect(result.content).toEqual([{ type: 'text', text: 'This draft no longer exists.' }]);
+    }
+    const drafts = await t.repos.logworkDrafts.listRange('TNM001', parseLocalDate('2026-12-07'), parseLocalDate('2026-12-07'));
+    expect(drafts.map((d) => [d.draftId, d.content])).toEqual([[draftId, 'Sửa lỗi đăng nhập']]);
+  });
+
   test('mỗi luật ghi trả isError với lời báo của site và không đổi bản nháp, kể cả giữ hạng mục Admin đã ngừng dùng sau khi tạo', async () => {
     const { t, api, update, drafted } = await writer({ punchedIn: false });
     const draftId = await drafted('req-seed', { links: ['https://github.com/x/y/pull/1'] });

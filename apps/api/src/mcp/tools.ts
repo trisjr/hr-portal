@@ -7,7 +7,7 @@ import { addFromAgent } from '../bot/handlers/logwork.js';
 import { discardDraft, editDraft } from '../bot/handlers/logwork-draft.js';
 import { firstDayOf, lastDayOf, monthClosesAt, monthOf, previousMonthOf } from '../jobs/schedule.js';
 import type { Employee } from '../shared/model/employee.js';
-import { activeCategoryNames, type LogworkDraft } from '../shared/model/logwork.js';
+import { activeCategoryNames, DRAFT_ID_PREFIX, type LogworkDraft } from '../shared/model/logwork.js';
 import { localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { TOOL_CALLS_PER_MINUTE, type ToolKind, type ToolRateLimiter } from './rate-limit.js';
@@ -93,9 +93,8 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
     if (!allowed('write')) return failure(rateLimited('write'));
     return localDate(workDate) ?? failure(BAD_DATE);
   };
-  /** `id` là dòng logwork của chủ ngày `workDate`: agent không sửa, xóa được (ADR 0011). */
-  const isOwnLine = async (workDate: LocalDate, id: string) =>
-    (await deps.logworkEntries.listDay(actor.personnelId, workDate)).some((l) => l.lineId === id);
+  /** `id` không phải id bản nháp thì là id dòng logwork: agent không sửa, xóa được (ADR 0011). */
+  const isLineId = (id: string) => !id.startsWith(DRAFT_ID_PREFIX);
   const changeOnSite = (workDate: LocalDate) =>
     failure(
       `This is a Logwork line, not a draft, and it was not changed. You can edit or discard only drafts. Tell ${actor.fullName} to change the line on the Logwork page: ${deps.config.site.baseUrl}/logwork/${workDate.slice(0, 7)}`,
@@ -259,7 +258,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
     async ({ workDate, draftId, category, content, links }) => {
       const date = startWrite(workDate);
       if (typeof date !== 'string') return date;
-      if (await isOwnLine(date, draftId)) return changeOnSite(date);
+      if (isLineId(draftId)) return changeOnSite(date);
       const result = await editDraft(deps, actor, { workDate: date, draftId, category, content, links: links ?? [] });
       if (!result.ok) return failure(result.message);
       logDraftWrite(draftId, 'editDraft');
@@ -289,8 +288,8 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
     async ({ workDate, draftId }) => {
       const date = startWrite(workDate);
       if (typeof date !== 'string') return date;
-      if (await isOwnLine(date, draftId)) return changeOnSite(date);
-      const result = await discardDraft(deps, actor, draftId);
+      if (isLineId(draftId)) return changeOnSite(date);
+      const result = await discardDraft(deps, actor, { workDate: date, draftId });
       if (!result.ok) return failure(result.message);
       logDraftWrite(draftId, 'discardDraft');
       return json({ deleted: true });

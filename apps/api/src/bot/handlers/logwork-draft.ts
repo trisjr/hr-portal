@@ -19,7 +19,7 @@ export interface DraftEdit {
   links: string[];
 }
 
-/** Kết quả sửa, bỏ bản nháp: lời báo khi bị từ chối, hoặc bản nháp sau khi sửa (hay vừa bỏ). */
+/** Kết quả sửa bản nháp: lời báo khi bị từ chối, hoặc bản nháp sau khi sửa. */
 export type DraftWriteResult = { ok: false; message: string } | { ok: true; draft: LogworkDraft };
 
 const DRAFT_GONE = 'This draft no longer exists.';
@@ -52,14 +52,24 @@ export async function handleDraftWrite(
   actor: Employee,
   a: Extract<ActionData, { verb: 'editDraft' | 'discardDraft' }>,
 ): Promise<ActionResult> {
-  const result = a.verb === 'editDraft' ? await editDraft(deps, actor, a) : await discardDraft(deps, actor, a.draftId);
+  const result = a.verb === 'editDraft' ? await editDraft(deps, actor, a) : await discardDraft(deps, actor, a);
   if (!result.ok) return notice(result.message);
   const intent = { kind: 'CHECK_OUT', workDate: a.workDate, shift: 'Chiều' } as const;
   return viewResult(await viewOfIntent(deps, actor.personnelId, intent, deps.clock.now()));
 }
 
-/** Bỏ bản nháp `draftId` của chính `actor`. Không xét luật ghi nào: tháng đã chốt vẫn bỏ được (ADR 0011). */
-export async function discardDraft(deps: DraftDeps, actor: Employee, draftId: string): Promise<DraftWriteResult> {
-  const removed = await deps.logworkDrafts.remove({ draftId, personnelId: actor.personnelId });
-  return removed === null ? { ok: false, message: DRAFT_GONE } : { ok: true, draft: removed };
+/**
+ * Bỏ bản nháp `a.draftId` ngày `a.workDate` của chính `actor`; như khi sửa, ngày phải là ngày của bản nháp. Không xét
+ * luật ghi nào: tháng đã chốt vẫn bỏ được (ADR 0011).
+ */
+export async function discardDraft(
+  deps: DraftDeps,
+  actor: Employee,
+  a: { workDate: LocalDate; draftId: string },
+): Promise<{ ok: false; message: string } | { ok: true }> {
+  const pid = actor.personnelId;
+  const draft = (await deps.logworkDrafts.listRange(pid, a.workDate, a.workDate)).find((d) => d.draftId === a.draftId);
+  if (draft === undefined) return { ok: false, message: DRAFT_GONE };
+  const removed = await deps.logworkDrafts.remove({ draftId: a.draftId, personnelId: pid });
+  return removed === null ? { ok: false, message: DRAFT_GONE } : { ok: true };
 }
