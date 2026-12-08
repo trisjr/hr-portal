@@ -5,6 +5,7 @@ import type { ExportReader } from '../../shared/ports/export-store.js';
 import type { HrDataWriter } from '../../shared/ports/hr-writer.js';
 import type { LoginStore } from '../../shared/ports/login.js';
 import type { NotificationOutbox } from '../../shared/ports/outbox.js';
+import type { PersonalAccessTokenStore } from '../../shared/ports/personal-tokens.js';
 import { PgAdjustmentLogRepo } from './adjustment-log-repo.js';
 import { PgAttendanceRepo } from './attendance-repo.js';
 import { PgBotStateRepo } from './bot-state-repo.js';
@@ -16,6 +17,7 @@ import { PgLogworkCategoryRepo } from './logwork-category-repo.js';
 import { PgLogworkEntryRepo } from './logwork-entry-repo.js';
 import { migrate } from './migrations.js';
 import { PgNotificationRepo } from './notification-repo.js';
+import { PgPersonalAccessTokenStore } from './personal-token-store.js';
 import { PgEmployeeRepo, PgHolidayRepo, PgHrDataWriter, PgLeaveRepo } from './reference-repos.js';
 import { PgRequestRepo } from './request-repo.js';
 import { PgTimesheetHashRepo } from './timesheet-hash-repo.js';
@@ -28,6 +30,7 @@ export interface PgRepos {
   writer: HrDataWriter;
   exportReader: ExportReader;
   loginStore: LoginStore;
+  personalTokens: PersonalAccessTokenStore;
 }
 
 /** Chạy migration (`create` chuyển cho `migrate`), tạo `exportsDir` nếu chưa có, rồi dựng mọi repo trên `db`. */
@@ -65,5 +68,6 @@ export async function createPgRepos(o: {
     writer: new PgHrDataWriter(db),
     exportReader: exportStore,
     loginStore: new PgLoginStore(db),
+    personalTokens: new PgPersonalAccessTokenStore(db),
   };
 }

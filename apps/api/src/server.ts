@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Hono } from 'hono';
 import { createApi } from './api/app.js';
+import { createMcpApp } from './mcp/app.js';
 import type { LoginService } from './shared/ports/login.js';
 import type { SiteDeps } from './site/deps.js';
 import { createExportsApp, createLoginApp } from './site/login-app.js';
@@ -56,6 +57,7 @@ export function createServer(
   app.route('/', createApi(deps));
   app.route('/', createLoginApp(deps, login));
   app.route('/', createExportsApp(deps));
+  app.route('/', createMcpApp(deps));
   app.route('/', createWeb(deps, opts));
   return app;
 }

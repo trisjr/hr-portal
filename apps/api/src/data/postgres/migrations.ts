@@ -263,6 +263,21 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE attendance_records ADD COLUMN punch_notes jsonb NOT NULL DEFAULT '{}';
   `,
+  // Token cá nhân cho agent AI ghi logwork qua MCP (ADR 0010, issue #162). Chỉ lưu SHA-256 của token.
+  `
+  CREATE TABLE personal_access_tokens (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    personnel_id text NOT NULL,
+    name text NOT NULL,
+    token_hash text NOT NULL,
+    created_at timestamptz NOT NULL,
+    expires_at timestamptz NOT NULL,
+    revoked_at timestamptz,
+    last_used_at timestamptz
+  );
+  CREATE UNIQUE INDEX personal_access_tokens_hash ON personal_access_tokens (token_hash);
+  CREATE INDEX personal_access_tokens_owner ON personal_access_tokens (personnel_id);
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */
