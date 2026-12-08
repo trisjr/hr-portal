@@ -11,7 +11,7 @@ pnpm monorepo:
 | `apps/api` | Service Node.js/TypeScript (Hono): domain chấm công, dữ liệu PostgreSQL, jobs, báo cáo, gửi thông báo Teams qua flow Power Automate, JSON `/api/*`, đăng nhập magic link (`/dang-nhap`, `/auth/*`), và phục vụ bản build của web |
 | `apps/web` | Site HR: Vite + React SPA, gọi `/api/*` (xem [apps/web/DESIGN.md](apps/web/DESIGN.md)) |
 | `packages/contract` | Kiểu DTO dùng chung giữa API và web |
-| `docs/` | Thiết kế, plan, [hướng dẫn triển khai](docs/deploy.md), [hướng dẫn dựng flow thông báo](docs/power-automate-flow.md) |
+| `docs/` | Thiết kế, plan, [hướng dẫn triển khai](docs/deploy.md), [hướng dẫn dựng flow thông báo](docs/power-automate-flow.md), [hướng dẫn dựng List và flow Bảng giờ](docs/power-automate-timesheet-flow.md) |
 
 ## Yêu cầu
 
@@ -33,6 +33,8 @@ pnpm dev
 Mở `http://localhost:5173/dev-login?as=member` để đăng nhập giả rồi vào trang Hôm nay. `as` nhận `member`, `head`, `admin`, `ceo`, `owner`, `unknown` (người không có trong danh sách nhân viên). Phiên hết hạn hoặc bấm Đăng xuất thì FE chuyển tới `/dang-nhap`. Dev-fake không gửi link đăng nhập, nên mở lại `/dev-login` để vào tiếp.
 
 Đồng hồ giả đứng yên ở Thứ Hai 07/12/2026 08:05 (đổi giờ bắt đầu bằng `DEV_CLOCK_START`). Để thử trang Hôm nay tự mở, đóng khung theo giờ, mở `http://localhost:5173/dev-clock?at=07:59`: đồng hồ tua tới 07:59 giờ VN của ngày đang giả rồi chạy tiếp theo giờ thật, và trình duyệt về trang Hôm nay. `at` nhận `HH:MM` hoặc ISO đủ ngày giờ (vd `2026-12-07T13:29:50+07:00`). Route này chỉ có ở dev-fake như `/dev-login`.
+
+Dev-fake không chạy lịch jobs. Để xem sync Bảng giờ (job 23:00, ADR 0008), mở `http://localhost:5173/dev-timesheet`: route chạy đúng job đó cho ngày đang giả vào một List giả trong bộ nhớ và trả JSON các dòng List đang giữ. Bấm mốc trên trang Hôm nay rồi mở lại để thấy dòng đổi.
 
 Dữ liệu nằm trong bộ nhớ, tắt server là mất. Đồng hồ đứng yên ở Thứ Hai 07/12/2026 08:05 (giờ VN, trong khung check-in sáng); đặt `DEV_CLOCK_START=2026-12-07T13:40:00+07:00` để chạy ở giờ khác.
 
@@ -86,6 +88,8 @@ Nạp từ `apps/api/.env` khi chạy `pnpm dev:api` (mẫu: `apps/api/.env.exam
 | `NOTIFY_FLOW_URLS` | production | URL các bản flow Power Automate gửi thông báo Teams, cách nhau dấu phẩy, mọi URL https. Development để trống thì chỉ ghi log |
 | `NOTIFY_FLOW_SECRET` | production | Secret gửi trong header `X-HR-Secret`, chung cho mọi bản flow |
 | `CLICKUP_ARCHIVE_TOKEN` | không | Token ClickUp (`pk_...`) của tài khoản dịch vụ, ghi bản lưu logwork vào Folder ClickUp của Unit (ADR 0005). Để trống thì tắt hẳn tính năng; `CLICKUP_API_TOKEN` cũ không còn được đọc |
+| `TIMESHEET_FLOW_URL` | không | URL https của flow Power Automate `HR Portal - Timesheet`, ghi Bảng giờ vào SharePoint List `HR_Timesheet` lúc 23:00 mỗi đêm (ADR 0008, [hướng dẫn dựng](docs/power-automate-timesheet-flow.md)). Để trống thì job 23:00 chỉ ghi log, ở mọi môi trường kể cả production |
+| `TIMESHEET_FLOW_SECRET` | khi có `TIMESHEET_FLOW_URL` | Secret gửi trong header `X-HR-Secret` cho flow Bảng giờ, riêng với `NOTIFY_FLOW_SECRET` |
 | `DEV_CLOCK_START` | không | Chỉ dev: coi như service khởi động tại mốc ISO này. Dev-fake cũng nhận biến này |
 | `TRUST_PROXY` | không | `loopback` (mặc định): chỉ tin `X-Forwarded-For` khi kết nối từ loopback (Caddy cùng máy). `private`: tin cả kết nối từ mạng nội bộ (10/8, 172.16/12, 192.168/16, fc00::/7), dùng sau Traefik của Dokploy; image Docker đặt sẵn. Không mở cổng API ra ngoài khi dùng `private` |
 | `WEB_DIST_DIR` | không | Thư mục bản build của web. Bỏ trống thì dùng `apps/web/dist`; đường dẫn tương đối tính từ thư mục chạy API. Không có `index.html` thì service vẫn chạy, các trang web trả 503 |
