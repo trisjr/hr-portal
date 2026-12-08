@@ -184,18 +184,25 @@ describe('GET /api/today', () => {
       const today = (await (await get('/api/today')).json()) as TodayDto;
       return today.punches.map((p) => p.opensAt);
     };
-    // 07:50: Check-in sáng chưa mở (08:00); các khung còn lại cũng chưa mở.
-    expect(await opens('07:50')).toEqual([
-      vn(DAY, '08:00').toISOString(),
+    // 07:44: Check-in sáng chưa mở (Khung bấm In mở 07:45); Check-in chiều mở 13:15; các khung Out mở lúc hết ca.
+    expect(await opens('07:44')).toEqual([
+      vn(DAY, '07:45').toISOString(),
       vn(DAY, '12:00').toISOString(),
-      vn(DAY, '13:30').toISOString(),
+      vn(DAY, '13:15').toISOString(),
       vn(DAY, '17:30').toISOString(),
     ]);
-    // 08:05: Check-in sáng đã mở -> null; các khung sau vẫn chưa mở.
+    // Từ 07:45: Check-in sáng đã mở -> null; các khung sau vẫn chưa mở.
+    expect(await opens('07:45')).toEqual([
+      null,
+      vn(DAY, '12:00').toISOString(),
+      vn(DAY, '13:15').toISOString(),
+      vn(DAY, '17:30').toISOString(),
+    ]);
+    // 08:05: như 07:45.
     expect(await opens('08:05')).toEqual([
       null,
       vn(DAY, '12:00').toISOString(),
-      vn(DAY, '13:30').toISOString(),
+      vn(DAY, '13:15').toISOString(),
       vn(DAY, '17:30').toISOString(),
     ]);
     // 09:00: như 08:05.
@@ -763,9 +770,9 @@ describe('GET /api/today: nextChangeAt', () => {
   const nextOf = async (get: ReturnType<typeof setup>['get'], upn = MEMBER) =>
     ((await (await get('/api/today', upn)).json()) as TodayDto).nextChangeAt;
 
-  test('trước giờ mở khung Check-in sáng: lúc khung mở', async () => {
+  test('trước giờ mở khung Check-in sáng: lúc khung mở (07:45)', async () => {
     const { get } = setup('07:00');
-    expect(await nextOf(get)).toBe(vn(DAY, '08:00').toISOString());
+    expect(await nextOf(get)).toBe(vn(DAY, '07:45').toISOString());
   });
 
   test('khung sáng đang mở, chưa Check-in: lúc ca sáng thành ca vắng (08:30)', async () => {
@@ -785,9 +792,9 @@ describe('GET /api/today: nextChangeAt', () => {
     expect(await nextOf(get)).toBe(vn(DAY, '12:00').toISOString());
   });
 
-  test('khung Check-in sáng đã đóng (Expired): lúc khung kế tiếp đóng hoặc mở', async () => {
+  test('khung Check-in sáng đã đóng (Expired): lúc khung kế tiếp đóng hoặc mở (Check-in chiều mở 13:15)', async () => {
     const { get } = setup('12:30');
-    expect(await nextOf(get)).toBe(vn(DAY, '13:30').toISOString());
+    expect(await nextOf(get)).toBe(vn(DAY, '13:15').toISOString());
   });
 
   test('chiều thiếu Out sau 17:30: lúc khung Check-out chiều đóng (23:59)', async () => {

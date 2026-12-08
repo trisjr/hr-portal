@@ -191,6 +191,7 @@ describe('D1: kịch bản ngày', () => {
       morning: { start: parseLocalTime('07:30'), end: parseLocalTime('11:30') },
       afternoon: { start: parseLocalTime('13:00'), end: parseLocalTime('17:00') },
       onTimeWindowMinutes: 10,
+      checkInOpensBeforeMinutes: 15,
     };
     const h = createHarness({ now: vn(D, '07:25'), goLiveDate: D, shifts });
     await logworkOk(h, D);

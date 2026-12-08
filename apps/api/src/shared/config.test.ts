@@ -40,6 +40,15 @@ describe('loadConfig', () => {
     expect(c.ownerEmail).toBe('owner@tenomad.com');
   });
 
+  test('CHECK_IN_OPENS_BEFORE_MINUTES mặc định 15, nhận 0 và 60, từ chối -1, 61 và số lẻ', () => {
+    expect(loadConfig(valid).shifts.checkInOpensBeforeMinutes).toBe(15);
+    expect(loadConfig({ ...valid, CHECK_IN_OPENS_BEFORE_MINUTES: '0' }).shifts.checkInOpensBeforeMinutes).toBe(0);
+    expect(loadConfig({ ...valid, CHECK_IN_OPENS_BEFORE_MINUTES: '60' }).shifts.checkInOpensBeforeMinutes).toBe(60);
+    for (const bad of ['-1', '61', '7.5', 'abc']) {
+      expect(errorOf({ ...valid, CHECK_IN_OPENS_BEFORE_MINUTES: bad }).variables).toEqual(['CHECK_IN_OPENS_BEFORE_MINUTES']);
+    }
+  });
+
   test('thiếu cả 3 biến site và owner thì báo đủ tên', () => {
     const e = errorOf({ ...valid, SITE_BASE_URL: undefined, SESSION_SECRET: undefined, OWNER_EMAIL: undefined });
     expect(e.variables).toEqual(['SITE_BASE_URL', 'SESSION_SECRET', 'OWNER_EMAIL']);

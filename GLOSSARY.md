@@ -38,6 +38,10 @@ _Avoid_: buổi, session
 Một thời điểm In hoặc Out của một ca. Mỗi ngày có 4 mốc: In sáng, Out sáng, In chiều, Out chiều.
 _Avoid_: lượt bấm, timestamp, check
 
+**Khung bấm** (`PunchWindow`):
+Khoảng giờ nhân viên tự bấm được một mốc. Khung In mở trước giờ bắt đầu ca 15 phút và đóng lúc hết ca; bấm In trong 15 phút đó vẫn chỉ là đúng giờ, không được cộng phút nào. Khung Out mở từ giờ hết ca. Ngoài khung bấm, mốc chỉ ghi được bằng chấm hộ.
+_Avoid_: check-in sớm, vào sớm (dễ lẫn với về sớm)
+
 **Ca đang mở** (`OpenShift`):
 Ca mà khung giờ bấm mốc chưa đóng và chưa đủ mốc. Ca đang mở chưa có trạng thái. Đếm theo ca.
 _Avoid_: thiếu dữ liệu (đó là ca đã đóng mà vẫn thiếu mốc), chưa check-out (đó là đếm theo người)
@@ -60,6 +64,14 @@ _Avoid_: device tracking, vân tay thiết bị
 
 **Ngày lễ** (`Holiday`):
 Một ngày cả công ty nghỉ: mọi ca của mọi nhân viên mang mã L. Gồm ngày lễ theo luật, ngày nghỉ bù và ngày công ty tự cho nghỉ; thắng cả cuối tuần lẫn nghỉ phép.
+
+**Giờ làm** (`WorkedHours`):
+Tổng thời gian từ In đến Out của các ca trong một ngày, theo giờ mốc thật, không cắt theo khung ca. Ca thiếu In hoặc Out tính 0 giờ. Chỉ để xem, không ảnh hưởng cách tính công.
+_Avoid_: giờ công, công (công tính theo ca, không theo giờ)
+
+**Bảng giờ** (`Timesheet`):
+Bản chép trên SharePoint giờ 4 mốc và giờ làm của từng người, mỗi người mỗi ngày làm việc phải chấm công một dòng; ngày nghỉ phép, ngày lễ, ca vắng vẫn có dòng với ô giờ trống. Chỉ để HR xem: nội dung luôn chép từ HR Portal, sửa trên SharePoint sẽ bị ghi đè.
+_Avoid_: bảng công (đó là file mã ca theo tháng), nguồn chấm công
 _Avoid_: ngày nghỉ công ty, ngày lễ theo Unit
 
 ## Vi phạm và trừ công
