@@ -282,6 +282,32 @@ describe('add_logwork_entry', () => {
     expect((await t.repos.requests.get(missing.requestId))?.status).toBe('Đã có logwork');
     expect(signals).toContain('today');
   });
+
+  test('mỗi luật ghi trả isError với lời báo của site và không ghi gì', async () => {
+    const { t, api, add } = await writer();
+    const cases: [Record<string, unknown>, string][] = [
+      [{ workDate: '2026-12-08' }, 'You cannot log work for a future day.'],
+      [{ workDate: '2026-12-06' }, 'This is not a working day for you.'],
+      [{ category: 'Old' }, 'Choose a category from the list.'],
+      [{ category: 'Không có' }, 'Choose a category from the list.'],
+      [{ content: '   ' }, 'This card is invalid or no longer usable.'],
+      [{ content: 'x'.repeat(501) }, 'This card is invalid or no longer usable.'],
+      [{ links: ['https://ok.example.com', 'ftp://files.example.com/a'] }, 'Links must start with http:// or https://.'],
+      [{ workDate: '07/12/2026' }, 'workDate must be a date in YYYY-MM-DD format, e.g. 2026-12-07.'],
+    ];
+    for (const [i, [args, message]] of cases.entries()) {
+      const result = await add({ ...args, requestId: `req-${i}` });
+      expect(result.isError, message).toBe(true);
+      expect(result.content).toEqual([{ type: 'text', text: message }]);
+    }
+    // Qua giờ chốt công tháng 12 (03:30 ngày 1/1 giờ UTC), token 30 ngày vẫn còn hạn.
+    t.clock.set(new Date('2027-01-02T02:00:00Z'));
+    const closed = await add({ requestId: 'req-closed' });
+    expect(closed.content).toEqual([{ type: 'text', text: 'This month is closed. Logwork can no longer be changed.' }]);
+
+    const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as { days: { entries: unknown[] }[] };
+    expect(page.days.flatMap((d) => d.entries)).toEqual([]);
+  });
 });
 
 test('log không bao giờ chứa token hay hash của token', async () => {
