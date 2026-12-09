@@ -436,3 +436,100 @@ describe('Bảng giờ: cột Notes (Ghi chú mốc và lý do đơn ân hạn, 
     expect(rowOf(h, 'TNM001', '2026-12-08')?.notes).toBe('Out sáng 10:00: đón con');
   });
 });
+
+describe('Bảng giờ: Admin sync tay', () => {
+  /** Chặn flow giả ở đầu mỗi lô cho tới khi gọi `release`. */
+  function gate(h: Harness) {
+    let release: () => void = () => undefined;
+    const open = new Promise<void>((resolve) => (release = resolve));
+    h.timesheet.beforeWrite = () => open;
+    return () => release();
+  }
+
+  const started = (h: Harness, by = 'Admin A') => {
+    const r = h.jobs.syncTimesheetNow(by);
+    if (r.kind !== 'started') throw new Error(`sync tay không chạy: ${r.kind}`);
+    return r.done;
+  };
+
+  test('chạy ngay cửa sổ tới hôm nay, báo kết quả vào Nhóm Admin; bấm lại thì chỉ gửi dòng đổi và vẫn có kết quả', async () => {
+    const h = createHarness({ now: vn('2026-12-09', '10:00') });
+    await h.jobs.tick();
+    h.timesheet.clear();
+    h.repos.timesheetHashes.clear();
+    await started(h);
+
+    const total = h.timesheet.rows.size;
+    expect(rowOf(h, 'TNM001', '2026-12-09')).toBeDefined();
+    expect(alerts(h)).toEqual([
+      [
+        `TIMESHEET-SYNC-MANUAL-${vn('2026-12-09', '10:00').getTime()}`,
+        `The manual timesheet sync started by Admin A pushed ${total} changed rows to SharePoint (${total} rows checked).`,
+      ],
+    ]);
+
+    h.clock.advance(60_000);
+    await started(h, 'Admin B');
+
+    expect(h.timesheet.calls.flat()).toHaveLength(total);
+    expect(alerts(h)[1]).toEqual([
+      `TIMESHEET-SYNC-MANUAL-${vn('2026-12-09', '10:01').getTime()}`,
+      `The manual timesheet sync started by Admin B pushed 0 changed rows to SharePoint (${total} rows checked).`,
+    ]);
+  });
+
+  test('đang có lượt sync chạy thì bấm nữa là busy, không xếp thêm lượt', async () => {
+    const h = createHarness({ now: vn('2026-12-09', '10:00') });
+    await h.jobs.tick();
+    const release = gate(h);
+    const done = started(h);
+
+    expect(h.jobs.syncTimesheetNow('Admin B')).toEqual({ kind: 'busy' });
+
+    release();
+    await done;
+    expect(alerts(h)).toHaveLength(1);
+  });
+
+  test('chưa đặt TIMESHEET_FLOW_URL: off, không gửi gì', () => {
+    const h = createHarness({ now: vn('2026-12-09', '10:00'), timesheetSyncEnabled: false });
+    expect(h.jobs.syncTimesheetNow('Admin A')).toEqual({ kind: 'off' });
+    expect(h.timesheet.calls).toEqual([]);
+  });
+
+  test('lượt 23:00 tới lúc lượt tay đang chạy: chờ lượt tay xong, không gửi lại dòng vừa gửi, không cảnh báo lỗi', async () => {
+    const h = await setup('2026-12-08');
+    const release = gate(h);
+    const done = started(h);
+
+    const night = syncAt(h, '2026-12-08');
+    release();
+    await Promise.all([done, night]);
+
+    const keys = sentKeys(h);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys).toHaveLength(h.timesheet.rows.size);
+    // Chỉ có kết quả của lượt tay; lượt 23:00 thành công thì im lặng.
+    expect(adminAlerts(h)).toEqual([[expect.stringMatching(/^TIMESHEET-SYNC-MANUAL-/), expect.stringContaining('pushed')]]);
+  });
+
+  test('lượt tay lỗi không chặn cảnh báo lỗi của lượt 23:00 cùng ngày', async () => {
+    const h = await setup('2026-12-08');
+    h.timesheet.failCall(1, 'Flow 502');
+    h.timesheet.failCall(2, 'Flow 503');
+    await started(h);
+    await syncAt(h, '2026-12-08');
+
+    const total = h.timesheet.calls[0]!.length;
+    expect(alerts(h)).toEqual([
+      [
+        `TIMESHEET-SYNC-MANUAL-${vn('2026-12-08', '22:58').getTime()}`,
+        `The manual timesheet sync started by Admin A could not push ${total} of ${total} rows to SharePoint. First error: Flow 502`,
+      ],
+      [
+        'TIMESHEET-SYNC-2026-12-08',
+        `The 23:00 timesheet sync for 2026-12-08 could not push ${total} of ${total} rows to SharePoint. First error: Flow 503`,
+      ],
+    ]);
+  });
+});

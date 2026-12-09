@@ -1,5 +1,5 @@
-import type { ActionResultDto } from '@hr-portal/contract';
-import { AlertTriangleIcon, CalendarIcon, DownloadIcon, FileSpreadsheetIcon, Loader2Icon } from 'lucide-react';
+import type { ActionResultDto, AdminTimesheetSyncDto } from '@hr-portal/contract';
+import { AlertTriangleIcon, CalendarIcon, DownloadIcon, FileSpreadsheetIcon, Loader2Icon, RefreshCwIcon } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
@@ -243,6 +243,43 @@ function ExportForm() {
   );
 }
 
+/**
+ * Sync Bảng giờ sang SharePoint ngay, không chờ lượt 23:00 (ADR 0008). Server chạy nền và trả về ngay; kết quả báo vào
+ * Nhóm Admin trên Teams, nên trang chỉ báo đã bắt đầu hoặc lỗi (đang có lượt sync chạy).
+ */
+function TimesheetSyncCard() {
+  const [busy, setBusy] = useState(false);
+
+  const sync = () => {
+    if (busy) return;
+    setBusy(true);
+    api
+      .post<AdminTimesheetSyncDto>('/api/admin/timesheet-sync', {})
+      .then(
+        () => toast.success('Timesheet sync started. The result will be posted to the Admin group on Teams.'),
+        (err: unknown) => toast.error(err instanceof Error ? err.message : String(err)),
+      )
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <Card className="mt-6 max-w-4xl gap-4 py-5 shadow-2xs">
+      <CardHeader className="px-5">
+        <CardTitle className="text-base">Sync timesheet to SharePoint</CardTitle>
+        <CardDescription className="text-xs">
+          Runs automatically at 23:00 every day. Sync now to push changed rows from the start of last month to today.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="px-5">
+        <Button type="button" variant="outline" loading={busy} onClick={sync}>
+          <RefreshCwIcon aria-hidden="true" />
+          Sync now
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
 /** `/admin/xuat-cong`: chỉ Admin. FE gửi tháng tường minh `{month: 'YYYY-MM'}`; kết quả là link file hoặc câu báo lỗi. */
 export function ExportPage() {
   const me = useMe();
@@ -255,6 +292,7 @@ export function ExportPage() {
         description="Compile and download monthly detailed timesheets for payroll"
       />
       <ExportForm />
+      {me.timesheetSyncEnabled === true && <TimesheetSyncCard />}
     </section>
   );
 }

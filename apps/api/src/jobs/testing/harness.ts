@@ -163,6 +163,7 @@ export function createHarness(options: HarnessOptions) {
     clickUpArchives: repos.clickUpArchives,
     logworkDrafts: repos.logworkDrafts,
     events: createEventHub(),
+    syncTimesheetNow: options.timesheetSyncEnabled === false ? null : (requestedBy) => harness.jobs.syncTimesheetNow(requestedBy),
   };
   return harness;
 }

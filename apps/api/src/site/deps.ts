@@ -1,4 +1,5 @@
 import type { BotDeps } from '../bot/deps.js';
+import type { TimesheetSyncStart } from '../jobs/types.js';
 import type { ClickUpPort } from '../shared/ports/clickup.js';
 import type { EventHub } from '../shared/ports/events.js';
 import type { ExportReader } from '../shared/ports/export-store.js';
@@ -30,4 +31,6 @@ export type SiteDeps = BotDeps & {
   events: EventHub;
   /** Kho token cá nhân; `null` hoặc thiếu khi `MCP_ENABLED` tắt: `/mcp` và API token trả 404 (ADR 0010). */
   personalAccessTokens?: PersonalAccessTokenStore | null;
+  /** Admin chạy sync Bảng giờ ngay (`Jobs.syncTimesheetNow`); `null` hoặc thiếu khi chưa đặt `TIMESHEET_FLOW_URL`: route trả 404. */
+  syncTimesheetNow?: ((requestedBy: string) => TimesheetSyncStart) | null;
 };

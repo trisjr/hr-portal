@@ -1,6 +1,6 @@
 import type { ActionResultDto, MeDto } from '@hr-portal/contract';
 import { fireEvent, screen, within } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, mockApi, renderRoute } from '@/test-utils';
 
 afterEach(() => {
@@ -133,4 +133,34 @@ test('nút chọn nhanh Last month điền đúng tháng liền trước', async
   expect(await monthInput()).toHaveValue('01/2027');
   fireEvent.click(screen.getByRole('button', { name: 'Last month (12/2026)' }));
   expect(screen.getByLabelText('Month (MM/YYYY)')).toHaveValue('12/2026');
+});
+
+describe('Sync Bảng giờ tay', () => {
+  const syncMe: MeDto = { ...adminMe, timesheetSyncEnabled: true };
+  const setupSync = (extra: Parameters<typeof mockApi>[0] = {}) => mockApi({ 'GET /api/me': () => json(syncMe), ...extra });
+  const syncButton = () => screen.findByRole('button', { name: 'Sync now' });
+
+  test('server chưa bật sync Bảng giờ: không có nút', async () => {
+    setup();
+    renderRoute('/admin/xuat-cong');
+    await monthInput();
+    expect(screen.queryByRole('button', { name: 'Sync now' })).not.toBeInTheDocument();
+  });
+
+  test('bấm Sync now: gọi API một lần, báo đã bắt đầu và kết quả gửi vào Teams', async () => {
+    const mock = setupSync({ 'POST /api/admin/timesheet-sync': () => json({ status: 'started' }, 202) });
+    renderRoute('/admin/xuat-cong');
+    fireEvent.click(await syncButton());
+    expect(await screen.findByText('Timesheet sync started. The result will be posted to the Admin group on Teams.')).toBeInTheDocument();
+    expect(callsTo(mock, 'POST /api/admin/timesheet-sync')).toHaveLength(1);
+  });
+
+  test('đang có lượt sync chạy: báo lỗi của server', async () => {
+    setupSync({
+      'POST /api/admin/timesheet-sync': () => json({ error: 'A timesheet sync is already running. Try again when it finishes.' }, 409),
+    });
+    renderRoute('/admin/xuat-cong');
+    fireEvent.click(await syncButton());
+    expect(await screen.findByText('A timesheet sync is already running. Try again when it finishes.')).toBeInTheDocument();
+  });
 });

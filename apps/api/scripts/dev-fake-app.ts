@@ -5,7 +5,7 @@
 import { Hono } from 'hono';
 import { FIXTURE_EMPLOYEES, makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
 import { DEFAULT_SCHEDULER_OPTIONS } from '../src/jobs/scheduler.js';
-import { syncTimesheet } from '../src/jobs/timesheet-sync.js';
+import { syncTimesheet, type TimesheetSyncTrigger } from '../src/jobs/timesheet-sync.js';
 import { createEventHub } from '../src/realtime/hub.js';
 import { withSignals } from '../src/realtime/signalling-repos.js';
 import { createReportBuilder, createReportDatasetLoader } from '../src/reports/index.js';
@@ -68,6 +68,13 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
   ]);
   // Như `service.ts`: repo ghi phát tín hiệu realtime để thử trang Today tự cập nhật giữa hai tab.
   const events = createEventHub();
+  // List Bảng giờ giả: dev-fake không chạy lịch jobs, nên `/dev-timesheet` thay cho slot 23:00 và nút sync tay chạy thẳng job.
+  const timesheet = new FakeTimesheetList();
+  const runTimesheetSync = (trigger: TimesheetSyncTrigger) =>
+    syncTimesheet(
+      { ...siteDeps, timesheet, timesheetHashes: t.repos.timesheetHashes },
+      { workDate: localDateOf(t.clock.now()), mode: 'tick', now: t.clock.now(), budgetMs: DEFAULT_SCHEDULER_OPTIONS.timesheetSlotTimeoutMs, trigger },
+    );
   const siteDeps: SiteDeps = {
     ...deps,
     ...withSignals(
@@ -92,6 +99,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     clickUp,
     clickUpArchives: t.repos.clickUpArchives,
     events,
+    syncTimesheetNow: (requestedBy) => ({ kind: 'started', done: runTimesheetSync({ kind: 'manual', requestedBy }) }),
   };
 
   const upns: Record<DevRole, string> = {
@@ -130,15 +138,9 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     return c.redirect('/', 302);
   });
   // Chạy job sync Bảng giờ (slot 23:00, ADR 0008) cho ngày đang giả vào List giả, rồi trả mọi dòng List đang giữ.
-  // Dev-fake không chạy lịch jobs nên route này thay cho slot 23:00.
-  const timesheet = new FakeTimesheetList();
   app.get('/dev-timesheet', async (c) => {
-    const now = t.clock.now();
-    const workDate = localDateOf(now);
-    await syncTimesheet(
-      { ...siteDeps, timesheet, timesheetHashes: t.repos.timesheetHashes },
-      { workDate, mode: 'tick', now, budgetMs: DEFAULT_SCHEDULER_OPTIONS.timesheetSlotTimeoutMs },
-    );
+    const workDate = localDateOf(t.clock.now());
+    await runTimesheetSync({ kind: 'scheduled' });
     const rows = [...timesheet.rows.values()].sort((a, b) => a.date.localeCompare(b.date) || a.employeeId.localeCompare(b.employeeId));
     return c.json({ workDate, rows });
   });
