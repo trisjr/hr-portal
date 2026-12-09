@@ -91,7 +91,7 @@ export function navItemsFor(me: MeDto): NavItem[] {
   const items: NavItem[] = [
     { to: '/', label: 'Today', shortLabel: 'Today', group: 'Personal', Icon: Clock3Icon, end: true },
   ];
-  // Trang Logwork của chính người xem (#59); người không phải logwork vào thì trang báo không cần.
+  // Trang Logwork của chính người xem (#59); người không phải logwork vẫn ghi tự nguyện được (ADR 0013).
   if (me.employee !== null) {
     items.push({ to: '/logwork', label: 'Logwork', shortLabel: 'Logwork', group: 'Personal', Icon: ClipboardListIcon });
   }

@@ -3,7 +3,7 @@ import { logworkDayBlock } from '../bot/handlers/logwork.js';
 import { isFullDayLeave } from '../jobs/recipients.js';
 import { firstDayOf, lastDayOf, monthClosesAt } from '../jobs/schedule.js';
 import type { MonthRef } from '../jobs/types.js';
-import { mayLogWork, type Employee } from '../shared/model/employee.js';
+import { mayLogWork, mustLogWork, type Employee } from '../shared/model/employee.js';
 import { sameUnit } from '../shared/model/unit.js';
 import { activeCategoryNames, type LogworkEntry } from '../shared/model/logwork.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
@@ -29,12 +29,12 @@ export function canReadLogwork(viewer: Employee, target: Employee): boolean {
   return viewer.role === 'Head' && viewer.unit !== null && sameUnit(target.unit, viewer.unit);
 }
 
-/** Bộ chọn người của trang Logwork: chính `viewer` và người `Active` phải logwork mà `viewer` đọc được, sắp theo mã. */
+/** Bộ chọn người của trang Logwork: chính `viewer` và người được nhập logwork mà `viewer` đọc được, sắp theo mã. */
 export async function logworkPeople(deps: SiteDeps, viewer: Employee): Promise<LogworkPersonDto[]> {
   return (await deps.employees.list())
     .filter(
       (e) =>
-        e.personnelId === viewer.personnelId || (e.active && mayLogWork(e) && canReadLogwork(viewer, e)),
+        e.personnelId === viewer.personnelId || (mayLogWork(e) && canReadLogwork(viewer, e)),
     )
     .sort((a, b) => (a.personnelId < b.personnelId ? -1 : a.personnelId > b.personnelId ? 1 : 0))
     .map((e) => ({ personnelId: e.personnelId, label: proxyLabel(e) }));
@@ -91,7 +91,7 @@ export async function logworkMonth(
   }
   return {
     ...base,
-    required: true,
+    required: mustLogWork(employee),
     categories: activeCategoryNames(categories),
     days: days.reverse(),
     drafts: drafts.map(logworkDraftDto),

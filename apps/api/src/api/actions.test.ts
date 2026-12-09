@@ -220,6 +220,7 @@ describe('POST /api/actions: logwork (#58)', () => {
         workDate: DAY,
         shift: 'Chiều',
         logworkEditor: {
+          required: true,
           categories: ['HR Portal', 'Internal'],
           entries: [
             {

@@ -43,9 +43,9 @@ export function isCounted(e: Employee): boolean {
   return e.attendanceRequired && !(!e.active && e.endDate === null);
 }
 
-/** Người được nhập logwork (ADR 0013). Tạm thời vẫn theo `LogworkRequired`. */
+/** Người được nhập logwork: mọi người `Active` (ADR 0013). */
 export function mayLogWork(employee: Employee): boolean {
-  return employee.logworkRequired;
+  return employee.active;
 }
 
 /** Người phải logwork: chỉ theo `LogworkRequired` (ADR 0003, ADR 0013). */

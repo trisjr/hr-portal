@@ -89,10 +89,14 @@ function weeksOf(month: string): (string | null)[][] {
   return weeks;
 }
 
-type DayTone = 'logged' | 'missing' | 'leave';
+type DayTone = 'logged' | 'missing' | 'none' | 'leave';
 
-/** Ngày nghỉ phép có dòng thì tính là đã logwork. */
-const toneOf = (d: LogworkDayDto): DayTone => (d.entries.length > 0 ? 'logged' : d.onLeave ? 'leave' : 'missing');
+/**
+ * Ngày nghỉ phép có dòng thì tính là đã logwork. Người ghi tự nguyện (`required` false, ADR 0013): ngày chưa có dòng là
+ * `none`, không phải thiếu logwork.
+ */
+const toneOf = (d: LogworkDayDto, required: boolean): DayTone =>
+  d.entries.length > 0 ? 'logged' : d.onLeave ? 'leave' : required ? 'missing' : 'none';
 
 const TONE: Record<DayTone, { legend: string; status: string; cell: string; swatch: string }> = {
   logged: {
@@ -108,6 +112,12 @@ const TONE: Record<DayTone, { legend: string; status: string; cell: string; swat
     cell: 'relative border-warning-border bg-warning-soft text-warning-soft-foreground after:absolute after:top-1 after:right-1 after:size-1.5 after:rounded-full after:bg-current',
     swatch: 'rounded-full bg-warning',
   },
+  none: {
+    legend: 'No lines',
+    status: 'text-muted-foreground',
+    cell: 'border-input bg-card text-foreground',
+    swatch: 'border border-input',
+  },
   leave: {
     legend: 'On leave',
     status: 'text-muted-foreground',
@@ -116,9 +126,9 @@ const TONE: Record<DayTone, { legend: string; status: string; cell: string; swat
   },
 };
 
-function statusText(d: LogworkDayDto): string {
+function statusText(d: LogworkDayDto, required: boolean): string {
   const n = d.entries.length;
-  return n > 0 ? `${n} ${n === 1 ? 'line' : 'lines'}` : TONE[toneOf(d)].legend;
+  return n > 0 ? `${n} ${n === 1 ? 'line' : 'lines'}` : TONE[toneOf(d, required)].legend;
 }
 
 /** Người và ngày của các lượt ghi trong một panel ngày. */
@@ -131,16 +141,19 @@ type DayTarget = { personnelId: string; workDate: string };
 function MonthIndex({ data }: { data: LogworkMonthDto }) {
   const byDate = new Map(data.days.map((d) => [d.date, d]));
   const today = todayVn();
+  const { required } = data;
   // Ngày thiếu logwork tính lúc cuối ngày (GLOSSARY): hôm nay chưa có dòng vẫn tô "No logwork" nhưng chưa đếm là thiếu.
-  const missing = data.days.filter((d) => d.date !== today && toneOf(d) === 'missing').length;
+  const missing = data.days.filter((d) => d.date !== today && toneOf(d, required) === 'missing').length;
 
   return (
     <nav aria-label={`Days of ${monthName(data.month)}`} className="rounded-md border bg-card">
       <div className="flex items-center justify-between gap-3 px-3.5 py-2">
         <p className="label-caps text-label">Working days</p>
-        <p className={cn('label-caps', missing > 0 ? 'text-warning' : 'text-info')}>
-          {missing > 0 ? `${missing} missing` : 'All logged'}
-        </p>
+        {required && (
+          <p className={cn('label-caps', missing > 0 ? 'text-warning' : 'text-info')}>
+            {missing > 0 ? `${missing} missing` : 'All logged'}
+          </p>
+        )}
       </div>
       <div className="grid grid-cols-5 gap-1.5 border-t px-3.5 py-3">
         {WEEKDAYS.map((w) => (
@@ -169,11 +182,11 @@ function MonthIndex({ data }: { data: LogworkMonthDto }) {
               <a
                 key={date}
                 href={`#day-${date}`}
-                aria-label={`${formatLongDate(date)}: ${statusText(day).toLowerCase()}`}
+                aria-label={`${formatLongDate(date)}: ${statusText(day, required).toLowerCase()}`}
                 aria-current={date === today ? 'date' : undefined}
                 className={cn(
                   'flex h-11 items-center justify-center rounded-sm border font-mono text-sm font-semibold tabular-nums no-underline transition-colors hover:border-current md:h-9',
-                  TONE[toneOf(day)].cell,
+                  TONE[toneOf(day, required)].cell,
                   date === today && 'underline decoration-2 underline-offset-4',
                 )}
               >
@@ -183,7 +196,7 @@ function MonthIndex({ data }: { data: LogworkMonthDto }) {
           })}
       </div>
       <ul aria-hidden="true" className="flex flex-wrap gap-x-4 gap-y-1 border-t px-3.5 py-2.5 text-[13px] text-subtle-foreground">
-        {(['logged', 'missing', 'leave'] as const).map((t) => (
+        {(['logged', required ? 'missing' : 'none', 'leave'] as const).map((t) => (
           <li key={t} className="flex items-center gap-1.5">
             <span className={cn('size-2.5 rounded-sm', TONE[t].swatch)} />
             {TONE[t].legend}
@@ -266,12 +279,14 @@ function NoticeAlert({ notice, className }: { notice: Notice; className?: string
  */
 function AddLine({
   day,
+  required,
   categories,
   base,
   act,
   notice,
 }: {
   day: LogworkDayDto;
+  required: boolean;
   categories: string[];
   base: DayTarget;
   act: Act;
@@ -297,7 +312,7 @@ function AddLine({
         open={open}
         onOpenChange={setOpen}
         title="Add logwork"
-        description={`${formatLongDate(day.date)} · ${statusText(day)}`}
+        description={`${formatLongDate(day.date)} · ${statusText(day, required)}`}
       >
         <LineForm
           key={day.entries.map((e) => e.lineId).join(' ')}
@@ -484,6 +499,7 @@ function DraftsPanel({
 /** Một ngày nhập logwork: ngày, trạng thái và nút thêm dòng khi sửa được (tháng chưa chốt, logwork của mình), rồi các dòng. */
 function DayPanel({
   day,
+  required,
   categories,
   readOnly,
   base,
@@ -491,6 +507,7 @@ function DayPanel({
   notice,
 }: {
   day: LogworkDayDto;
+  required: boolean;
   categories: string[];
   readOnly: boolean;
   base: DayTarget;
@@ -498,7 +515,7 @@ function DayPanel({
   notice: Notice | null;
 }) {
   const headingId = useId();
-  const tone = toneOf(day);
+  const tone = toneOf(day, required);
 
   return (
     <section
@@ -515,8 +532,8 @@ function DayPanel({
           </time>
         </h2>
         <div className="flex shrink-0 items-center gap-1.5">
-          <p className={cn('label-caps', TONE[tone].status)}>{statusText(day)}</p>
-          {!readOnly && <AddLine day={day} categories={categories} base={base} act={act} notice={notice} />}
+          <p className={cn('label-caps', TONE[tone].status)}>{statusText(day, required)}</p>
+          {!readOnly && <AddLine day={day} required={required} categories={categories} base={base} act={act} notice={notice} />}
         </div>
       </div>
       {day.entries.length > 0 && (
@@ -555,21 +572,24 @@ function MonthDays({
   aside: ReactNode;
 }) {
   const icon = <ClipboardListIcon className="size-5" aria-hidden="true" />;
+  // Người ghi tự nguyện (ADR 0013): trang như người phải logwork, kèm một dòng báo logwork không bắt buộc.
+  const optional = !data.required && (
+    <Alert variant="info" role="note" className="mb-3 sm:mb-4">
+      <InfoIcon aria-hidden="true" />
+      <AlertDescription>
+        <p>
+          {own
+            ? 'Logwork is optional for you. Days without logwork are not counted as missing.'
+            : `Logwork is optional for ${data.person.fullName}.`}
+        </p>
+      </AlertDescription>
+    </Alert>
+  );
 
-  if (!data.required) {
-    return own ? (
-      <EmptyState title="You do not need to log work" icon={icon}>
-        Logwork is not required for your account.
-      </EmptyState>
-    ) : (
-      <EmptyState title={`${data.person.fullName} does not need to log work`} icon={icon}>
-        Logwork is not required for this account.
-      </EmptyState>
-    );
-  }
   if (data.days.length === 0) {
     return (
       <div className="flex flex-col gap-6">
+        {optional}
         <EmptyState title="No working days to log" icon={icon}>
           This month has no working days to log yet.
         </EmptyState>
@@ -579,25 +599,29 @@ function MonthDays({
   }
 
   return (
-    <div className="grid gap-3 sm:gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-      <div className="flex flex-col gap-3 sm:gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto">
-        <MonthIndex data={data} />
-        {aside}
+    <>
+      {optional}
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <div className="flex flex-col gap-3 sm:gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto">
+          <MonthIndex data={data} />
+          {aside}
+        </div>
+        <div className="flex flex-col gap-3 sm:gap-4">
+          {data.days.map((day) => (
+            <DayPanel
+              key={day.date}
+              day={day}
+              required={data.required}
+              categories={data.categories}
+              readOnly={data.closed || !own}
+              base={{ personnelId: data.person.personnelId, workDate: day.date }}
+              act={writes.actFor(day.date)}
+              notice={writes.notice?.date === day.date ? writes.notice : null}
+            />
+          ))}
+        </div>
       </div>
-      <div className="flex flex-col gap-3 sm:gap-4">
-        {data.days.map((day) => (
-          <DayPanel
-            key={day.date}
-            day={day}
-            categories={data.categories}
-            readOnly={data.closed || !own}
-            base={{ personnelId: data.person.personnelId, workDate: day.date }}
-            act={writes.actFor(day.date)}
-            notice={writes.notice?.date === day.date ? writes.notice : null}
-          />
-        ))}
-      </div>
-    </div>
+    </>
   );
 }
 
@@ -845,7 +869,7 @@ function ClickUpSyncPanel({ month }: { month: string }) {
   );
 }
 
-/** Hạn sửa của tháng; tháng không có ngày nào (kể cả người không phải logwork) thì giữ câu giới thiệu. */
+/** Hạn sửa của tháng; tháng không có ngày nào thì giữ câu giới thiệu. */
 function description(data: LogworkMonthDto, own: boolean): string {
   if (!own) return `${data.person.fullName}'s logwork. You can view it but not change it.`;
   if (data.days.length === 0) return ABOUT;
@@ -905,7 +929,7 @@ function LogworkLoader({ month, person, people }: { month: string; person: strin
 
   const myId = me.employee?.personnelId ?? '';
   const own = state.status === 'ready' && state.data.person.personnelId === myId;
-  // Link thẳng tới người không có trong bộ chọn (đã nghỉ, không phải logwork): thêm người đó để ô chọn không trống.
+  // Link thẳng tới người không có trong bộ chọn (đã nghỉ): thêm người đó để ô chọn không trống.
   const shown = state.status === 'ready' ? state.data.person : null;
   const options =
     people !== null && shown !== null && !people.some((p) => p.personnelId === shown.personnelId)
@@ -934,7 +958,7 @@ function LogworkLoader({ month, person, people }: { month: string; person: strin
           data={state.data}
           own={own}
           writes={writes}
-          aside={me.clickUpArchiveEnabled === true && own && state.data.required ? <ClickUpSyncPanel month={month} /> : null}
+          aside={me.clickUpArchiveEnabled === true && own ? <ClickUpSyncPanel month={month} /> : null}
         />
       )}
       {me.logworkMcpEnabled === true && own && state.data.required && <AgentPanel />}

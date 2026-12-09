@@ -1,6 +1,6 @@
 // Công cụ chung của test UAT: giả lập phía người dùng site (màn hình người nhận thấy, bấm nút) trên `createHarness`.
 // Mọi lượt bấm đi qua `routeAction`, mọi lượt xuất công qua `exportMonth`: handler, domain, báo cáo, exporter thật.
-import type { LogworkMonthDto } from '@hr-portal/contract';
+import type { LogworkMonthDto, LogworkPersonDto } from '@hr-portal/contract';
 import ExcelJS from 'exceljs';
 import { createApi } from '../../src/api/app.js';
 import { exportMonth } from '../../src/bot/commands/export.js';
@@ -123,6 +123,15 @@ export class SiteSim {
     const res = await createApi(deps).request(`/api/logwork/${month}`, { headers: { Cookie: cookie } });
     if (res.status !== 200) throw new Error(`GET /api/logwork/${month}: ${res.status} ${await res.text()}`);
     return (await res.json()) as LogworkMonthDto;
+  }
+
+  /** Bộ chọn người của trang Logwork người đó thấy: `GET /api/logwork-people` qua API thật, chỉ lấy mã. */
+  async logworkPeople(personnelId: string): Promise<string[]> {
+    const deps = this.h.siteDeps;
+    const cookie = await sessionCookie(deps, (await this.actor(personnelId)).email);
+    const res = await createApi(deps).request('/api/logwork-people', { headers: { Cookie: cookie } });
+    if (res.status !== 200) throw new Error(`GET /api/logwork-people: ${res.status} ${await res.text()}`);
+    return ((await res.json()) as LogworkPersonDto[]).map((p) => p.personnelId);
   }
 
   /** Thêm một dòng logwork cho ngày `date` trên trang Logwork, với `data` như trang đặt vào form của ngày đó. */
