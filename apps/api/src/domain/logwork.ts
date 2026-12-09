@@ -1,5 +1,5 @@
 import type { LogworkStatus } from '../shared/model/attendance.js';
-import { logworkApplies } from '../shared/model/employee.js';
+import { mustLogWork } from '../shared/model/employee.js';
 import type { Leave } from '../shared/model/leave.js';
 import type { HrRequest } from '../shared/model/request.js';
 import type { DayInput, LogworkStatusInput } from '../shared/ports/attendance-rules.js';
@@ -20,7 +20,7 @@ function noLogworkRequest(requests: HrRequest[]): HrRequest | undefined {
  */
 export function logworkStatusOf(input: LogworkStatusInput): LogworkStatus {
   const { employee, daily, leaves, requests } = input;
-  if (!logworkApplies(employee) || isFullDayLeave(leaves)) {
+  if (!mustLogWork(employee) || isFullDayLeave(leaves)) {
     return 'Không áp dụng';
   }
   const decided = noLogworkRequest(requests)?.status;
@@ -36,6 +36,6 @@ export function logworkStatusOf(input: LogworkStatusInput): LogworkStatus {
  * Nơi gọi chỉ gọi cho ngày trong phạm vi.
  */
 export function isLogworkViolation(input: DayInput): boolean {
-  if (!input.employee.logworkRequired || input.record?.logworkStatus !== 'Không') return false;
+  if (!mustLogWork(input.employee) || input.record?.logworkStatus !== 'Không') return false;
   return noLogworkRequest(input.requests)?.status === 'Từ chối';
 }

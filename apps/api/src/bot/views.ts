@@ -1,5 +1,5 @@
 import { punchNoteOf, recordIdOf, type ShiftName } from '../shared/model/attendance.js';
-import { logworkApplies, type Employee } from '../shared/model/employee.js';
+import { mayLogWork, type Employee } from '../shared/model/employee.js';
 import { activeCategoryNames } from '../shared/model/logwork.js';
 import type { CardIntent } from '../shared/ports/card-sender.js';
 import type { LocalDate } from '../shared/time.js';
@@ -31,7 +31,7 @@ export async function logworkEditorOf(
   workDate: LocalDate,
   shift: ShiftName,
 ): Promise<LogworkEditor | null> {
-  if (shift !== 'Chiều' || !logworkApplies(employee)) return null;
+  if (shift !== 'Chiều' || !mayLogWork(employee)) return null;
   const [categories, entries] = await Promise.all([
     deps.logworkCategories.list(),
     deps.logworkEntries.listDay(employee.personnelId, workDate),

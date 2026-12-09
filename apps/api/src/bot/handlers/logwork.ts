@@ -2,7 +2,7 @@ import { isScheduled } from '../../jobs/recipients.js';
 import { monthClosesAt, monthOf } from '../../jobs/schedule.js';
 import { KeyedQueue } from '../../shared/keyed-queue.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
-import { logworkApplies, type Employee } from '../../shared/model/employee.js';
+import { mayLogWork, type Employee } from '../../shared/model/employee.js';
 import { activeCategoryNames, isLogworkLink, SITE_ORIGIN } from '../../shared/model/logwork.js';
 import { isOpenRequest, requestIdOf, type RequestStatus } from '../../shared/model/request.js';
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
@@ -205,7 +205,7 @@ const sameAdd = (existing: LogworkEntry, a: LogworkAdd) => existing.workDate ===
  * không phải ngày nhập logwork, hay tháng đã chốt. `null` khi ghi được.
  */
 export async function dayRejection(deps: BotDeps, actor: Employee, workDate: LocalDate, now: Date): Promise<string | null> {
-  if (!logworkApplies(actor)) return 'You do not need to log work.';
+  if (!mayLogWork(actor)) return 'You do not need to log work.';
   const holidays = (await deps.holidays.listInRange(workDate, workDate)).map((h) => h.date);
   const blocked = logworkDayBlock(actor, workDate, { today: localDateOf(now), holidays, config: deps.config, rules: deps.rules });
   if (blocked !== null) return DAY_BLOCKED[blocked];
