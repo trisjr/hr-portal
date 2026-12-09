@@ -33,6 +33,12 @@ import { NotFoundPage } from './NotFound';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** `YYYY-MM-DD` có trên lịch (loại `2026-13-01`, `2026-02-30`): đổi qua UTC rồi đổi lại vẫn ra đúng chuỗi đó. */
+function isCalendarDate(date: string): boolean {
+  const d = new Date(`${date}T00:00:00Z`);
+  return DATE.test(date) && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === date;
+}
+
 const SLOTS: PunchSlotDto[] = ['inMorning', 'outMorning', 'inAfternoon', 'outAfternoon'];
 const SHIFTS: ShiftName[] = ['Sáng', 'Chiều'];
 
@@ -452,7 +458,7 @@ export function AttendanceDetailPage() {
   const [params] = useSearchParams();
   const view: View = params.get('view') === 'week' ? 'week' : 'day';
   const date = params.get('date') ?? todayVn();
-  if (!DATE.test(date)) return <NotFoundPage />;
+  if (!isCalendarDate(date)) return <NotFoundPage />;
   // Week giữ một lượt tải cho cả tuần: bấm ô đổi `date` trong tuần không tải lại bảng.
   return <AttendanceTable key={`${view}:${rangeOf(view, date).from}`} view={view} date={date} person={params.get('person')} />;
 }

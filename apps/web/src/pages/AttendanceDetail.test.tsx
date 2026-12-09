@@ -455,6 +455,13 @@ test('bảng tuần: ô Ngày lễ không có bản ghi của người chưa và
   expect(wed).toHaveTextContent(/^$/);
 });
 
+test.each(['07-12-2026', '2026-13-01', '2026-02-30'])('ngày %s sai định dạng hoặc không có trên lịch: trang Not found, không gọi API bảng', async (date) => {
+  const mock = mockApi({ 'GET /api/me': () => json(adminMe) });
+  renderAt(`${PATH}?date=${date}`);
+  expect(await screen.findByText('Page not found.')).toBeInTheDocument();
+  expect(mock.mock.calls.some(([url]) => String(url).includes('/api/attendance-detail'))).toBe(false);
+});
+
 test('bảng tuần: ngày thuộc Unit khác hiện "Other Unit", không có giờ và không bấm được', async () => {
   mockApi({ 'GET /api/me': () => json(adminMe), [WEEK_RANGE]: () => json(WEEK) });
   const router = renderAt(`${PATH}?date=2026-12-09&view=week`);
