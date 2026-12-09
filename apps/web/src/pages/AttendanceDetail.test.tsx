@@ -459,7 +459,8 @@ test.each(['07-12-2026', '2026-13-01', '2026-02-30'])('ngày %s sai định dạ
   const mock = mockApi({ 'GET /api/me': () => json(adminMe) });
   renderAt(`${PATH}?date=${date}`);
   expect(await screen.findByText('Page not found.')).toBeInTheDocument();
-  expect(mock.mock.calls.some(([url]) => String(url).includes('/api/attendance-detail'))).toBe(false);
+  // Lượt gọi duy nhất là /api/me của phiên.
+  expect(mock.mock.calls).toHaveLength(callsTo(mock, 'GET /api/me').length);
 });
 
 test('bảng tuần: ngày thuộc Unit khác hiện "Other Unit", không có giờ và không bấm được', async () => {
