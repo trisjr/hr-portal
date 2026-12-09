@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState } from '@/components/ui/states';
 
 /** Câu 403 của các trang admin (khớp `ADMIN_ONLY` của API, nơi trả 403 cho `/api/admin/*`). */
-export const ADMIN_ONLY = 'Only Admin can access this page.';
+export const ADMIN_ONLY = 'Only Admin and CEO can access this page.';
 
 /**
  * 403 dùng chung cho mọi trang: `message` là câu server trả (hoặc `ADMIN_ONLY` khi FE chặn sớm theo vai).

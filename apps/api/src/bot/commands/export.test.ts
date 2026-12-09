@@ -34,11 +34,17 @@ describe('exportMonth', () => {
     test(`/xuatcong: ${who === 'TNM010' ? 'Head' : 'Member'} bị từ chối, exporter không được gọi`, async () => {
       const t = makeTestDeps(NOW);
       const result = await exportMonth(t.deps, t.employee(who), '');
-      expect(result).toEqual({ kind: 'message', text: 'Only Admin can access the Export page.' });
+      expect(result).toEqual({ kind: 'message', text: 'Only Admin and CEO can access the Export page.' });
       expect(t.exporter.calls).toEqual([]);
       expect(t.rescans.count).toBe(0);
     });
   }
+
+  test('/xuatcong: CEO xuất được như Admin', async () => {
+    const t = makeTestDeps(NOW);
+    await exportMonth(t.deps, t.employee('TNM030'), '');
+    expect(t.exporter.calls.map((c) => c.month)).toEqual([{ year: 2026, month: 12 }]);
+  });
 
   test('/xuatcong không tham số: tháng hiện tại', async () => {
     const t = makeTestDeps(NOW);

@@ -21,7 +21,7 @@ test('document.title đổi theo trang khi điều hướng, đúng định dạ
   mockApi({
     'GET /api/me': () => json(headMe),
     'GET /api/approvals': () => json({ items: [] }),
-    'GET /api/admin/employees': () => json({ error: 'Only Admin can access this page.' }, 403),
+    'GET /api/admin/employees': () => json({ error: 'Only Admin and CEO can access this page.' }, 403),
     [`GET /api/reports/ngay/${today}`]: () => json({ title: 'Daily Report — Today (Head)', sections: [] }),
     'GET /api/approvals/X1': () => json({ error: 'Not found.' }, 404),
   });

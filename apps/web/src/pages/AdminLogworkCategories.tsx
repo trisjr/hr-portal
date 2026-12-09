@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { hasAdminRights } from '@/lib/roles';
 import { useApi } from '@/lib/use-api';
 import { useMe } from '@/session';
 import { ADMIN_ONLY, Forbidden } from './Forbidden';
@@ -224,6 +225,6 @@ function CategoriesContent() {
 
 export function LogworkCategoriesPage() {
   const me = useMe();
-  if (me.employee?.role !== 'Admin') return <Forbidden message={ADMIN_ONLY} />;
+  if (!hasAdminRights(me.employee?.role)) return <Forbidden message={ADMIN_ONLY} />;
   return <CategoriesContent />;
 }

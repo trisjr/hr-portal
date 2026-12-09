@@ -66,7 +66,7 @@ describe('UAT #1: 08:00 mọi người phải chấm công nhận thông báo tr
     expect(checkIns(h)).toHaveLength(REQUIRED.length);
   });
 
-  it('gửi cho một người bị lỗi: những người khác vẫn nhận, nhật ký ghi Lỗi, Admin nhận 1 cảnh báo nêu người đó lúc 08:00', async () => {
+  it('gửi cho một người bị lỗi: những người khác vẫn nhận, nhật ký ghi Lỗi, Admin và CEO nhận 1 cảnh báo nêu người đó lúc 08:00', async () => {
     const h = await morning();
     h.faults.failFor({ kind: 'person', personnelId: 'TNM003' }, 'Không gửi được thông báo cho TNM003');
     await runClock(h, vnAt(DAY, '08:00:30'));
@@ -74,10 +74,11 @@ describe('UAT #1: 08:00 mọi người phải chấm công nhận thông báo tr
     expect(checkIns(h).map((s) => who(s.target)).sort()).toEqual(REQUIRED.filter((p) => p !== 'TNM003'));
     expect((await h.repos.botState.getCard('CARD-2026-12-07-CHECK_IN-Sáng-TNM003'))?.status).toBe('Lỗi');
     const alerts = h.recorder.sent.filter((s) => s.intent.kind === 'ADMIN_ALERT');
-    // Một cảnh báo tới từng Admin Active và owner.
+    // Một cảnh báo tới từng Admin và CEO Active, rồi owner.
     expect(alerts.map((a) => a.target)).toEqual([
       { kind: 'person', personnelId: 'TNM020' },
       { kind: 'person', personnelId: 'TNM021' },
+      { kind: 'person', personnelId: 'TNM030' },
       { kind: 'email', email: HARNESS_OWNER_EMAIL },
     ]);
     expect(alerts.every((a) => a.at.getTime() === vn(DAY, '08:00').getTime())).toBe(true);

@@ -50,7 +50,7 @@ async function setup(options: { clickUpArchiveEnabled?: boolean } = {}) {
 }
 
 describe('quyền', () => {
-  test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test', 'tnm030@tenomad.test', 'la@tenomad.test'])(
+  test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test', 'la@tenomad.test'])(
     '%s nhận 403 khi xem, thêm, đổi tên, ngừng dùng, dùng lại và xóa',
     async (upn) => {
       const { h, list, add, rename, setActive, remove, unitId } = await setup();
@@ -67,7 +67,7 @@ describe('quyền', () => {
         await rename(ocean, { name: 'Ocean', clickUpFolderId: FOLDER }, upn),
       ]) {
         expect(res.status).toBe(403);
-        expect(await res.json()).toEqual({ error: 'Only owner and Admin can access this page.' });
+        expect(await res.json()).toEqual({ error: 'Only owner, Admin and CEO can access this page.' });
       }
       expect((await h.repos.units.list()).map((u) => [u.name, u.active])).toEqual([
         ['Moon', false],
@@ -77,6 +77,11 @@ describe('quyền', () => {
       expect(h.clickUp.calls).toEqual([]);
     },
   );
+
+  test('CEO xem được Unit', async () => {
+    const { list } = await setup();
+    expect((await list('tnm030@tenomad.test')).status).toBe(200);
+  });
 
   test('Admin và owner không có hồ sơ đều xem, thêm và đổi tên được', async () => {
     const { list, add, rename, unitId } = await setup();

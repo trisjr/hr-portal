@@ -46,18 +46,18 @@ async function setup(holidays: { date: string; name: string }[] = [], goLiveDate
 }
 
 describe('quyền', () => {
-  test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test', 'tnm030@tenomad.test'])('%s (Member, Head, CEO) nhận 403', async (upn) => {
+  test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test'])('%s (Member, Head) nhận 403', async (upn) => {
     const { list } = await setup([{ date: '2026-12-25', name: 'Lễ thử' }]);
     const res = await list('?year=2026', upn);
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: 'Only owner and Admin can access this page.' } satisfies ApiError);
+    expect(await res.json()).toEqual({ error: 'Only owner, Admin and CEO can access this page.' } satisfies ApiError);
   });
 
-  test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test', 'tnm030@tenomad.test'])('%s (Member, Head, CEO) thêm Ngày lễ: 403, không ghi', async (upn) => {
+  test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test'])('%s (Member, Head) thêm Ngày lễ: 403, không ghi', async (upn) => {
     const { add, stored } = await setup();
     const res = await add({ from: '2026-12-25', to: '2026-12-25', name: 'Lễ thử' } satisfies HolidayAddDto, upn);
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: 'Only owner and Admin can access this page.' } satisfies ApiError);
+    expect(await res.json()).toEqual({ error: 'Only owner, Admin and CEO can access this page.' } satisfies ApiError);
     expect(await stored()).toEqual([]);
   });
 
@@ -67,9 +67,10 @@ describe('quyền', () => {
     expect(await stored()).toEqual([['2026-12-25', 'Lễ thử']]);
   });
 
-  test('Admin và owner không có hồ sơ xem được', async () => {
+  test('Admin, CEO và owner không có hồ sơ xem được', async () => {
     const { list } = await setup();
     expect((await list('?year=2026', ADMIN)).status).toBe(200);
+    expect((await list('?year=2026', 'tnm030@tenomad.test')).status).toBe(200);
     expect((await list('?year=2026', OWNER_EMAIL)).status).toBe(200);
   });
 });
@@ -253,7 +254,7 @@ describe('POST /api/holidays: thêm Ngày lễ theo khoảng ngày', () => {
 });
 
 describe('PUT /api/holidays: đổi tên Ngày lễ', () => {
-  test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test', 'tnm030@tenomad.test'])('%s (Member, Head, CEO): 403, không đổi', async (upn) => {
+  test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test'])('%s (Member, Head): 403, không đổi', async (upn) => {
     const { rename, stored } = await setup([{ date: '2026-12-31', name: 'Tất niên' }]);
     const res = await rename({ dates: ['2026-12-31'], name: 'Cuối năm' } satisfies HolidayRenameDto, upn);
     expect(res.status).toBe(403);
@@ -323,7 +324,7 @@ describe('PUT /api/holidays: đổi tên Ngày lễ', () => {
 });
 
 describe('DELETE /api/holidays: xóa Ngày lễ', () => {
-  test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test', 'tnm030@tenomad.test'])('%s (Member, Head, CEO): 403, không xóa', async (upn) => {
+  test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test'])('%s (Member, Head): 403, không xóa', async (upn) => {
     const { remove, stored } = await setup([{ date: '2026-12-31', name: 'Tất niên' }]);
     const res = await remove({ dates: ['2026-12-31'] } satisfies HolidayDeleteDto, upn);
     expect(res.status).toBe(403);

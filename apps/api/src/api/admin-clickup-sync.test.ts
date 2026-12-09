@@ -124,18 +124,27 @@ describe('Admin sync một người', () => {
 });
 
 describe('quyền và dữ liệu vào', () => {
-  test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test', 'tnm030@tenomad.test', OWNER_EMAIL])(
-    '%s (Member, Head, CEO, owner) nhận 403, không gọi ClickUp',
+  test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test', OWNER_EMAIL])(
+    '%s (Member, Head, owner) nhận 403, không gọi ClickUp',
     async (upn) => {
       const s = await setup();
       await s.enable('TNM001');
       await s.addLine('TNM001', '2026-12-07', 'MS', 'Fix login');
       const res = await s.sync({ unitId: s.ocean.id, week: '2026-W50' }, upn);
       expect(res.status).toBe(403);
-      expect(await res.json()).toEqual({ error: 'Only Admin can access this page.' });
+      expect(await res.json()).toEqual({ error: 'Only Admin and CEO can access this page.' });
       expect(s.h.clickUp.calls).toEqual([]);
     },
   );
+
+  test('CEO sync được như Admin', async () => {
+    const s = await setup();
+    await s.enable('TNM010');
+    await s.addLine('TNM010', '2026-12-07', 'MS', 'Review');
+    const res = await s.sync({ unitId: s.ocean.id, week: '2026-W50', personnelId: 'TNM010' }, 'tnm030@tenomad.test');
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as AdminClickUpSyncDto).people.map((p) => [p.personnelId, p.outcome])).toEqual([['TNM010', 'synced']]);
+  });
 
   test('không có CLICKUP_ARCHIVE_TOKEN: không có route', async () => {
     const s = await setup({ clickUpArchiveEnabled: false });

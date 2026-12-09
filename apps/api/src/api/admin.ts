@@ -1,7 +1,7 @@
 import type { Employee } from '../shared/model/employee.js';
 import type { SiteDeps } from '../site/deps.js';
 
-export const ADMIN_ONLY = 'Only Admin can access this page.';
+export const ADMIN_ONLY = 'Only Admin and CEO can access this page.';
 
 export const proxyLabel = (e: Pick<Employee, 'personnelId' | 'fullName' | 'unit'>) => `${e.personnelId} - ${e.fullName}${e.unit ? ` (${e.unit.name})` : ''}`;
 

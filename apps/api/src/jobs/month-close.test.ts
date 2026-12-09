@@ -9,10 +9,11 @@ import { createHarness, HARNESS_OWNER_EMAIL, type Harness } from './testing/harn
 
 const d = parseLocalDate;
 const OWNER = { kind: 'email', email: HARNESS_OWNER_EMAIL } as const;
-/** Mọi Admin `Active` của fixture rồi owner. */
+/** Mọi Admin và CEO `Active` của fixture rồi owner. */
 const TARGETS = [
   { kind: 'person', personnelId: 'TNM020' },
   { kind: 'person', personnelId: 'TNM021' },
+  { kind: 'person', personnelId: 'TNM030' },
   OWNER,
 ] as const;
 
@@ -39,7 +40,7 @@ async function seedMonth(h: Harness, days: LocalDate[]) {
 }
 
 describe('D7: chốt công tháng', () => {
-  test('10:30 ngày 1 xuất file tháng trước, Admin nhận link, workDate ghim bằng ngày chốt', async () => {
+  test('10:30 ngày 1 xuất file tháng trước, Admin và CEO nhận link, workDate ghim bằng ngày chốt', async () => {
     const h = createHarness({ now: vn('2027-01-01', '10:25') });
     await seedMonth(h, [d('2026-12-01'), d('2026-12-15'), d('2026-12-31')]);
     await h.jobs.bootstrap();
@@ -137,6 +138,7 @@ describe('D7: chốt công tháng', () => {
     expect(exportCards(h).map((c) => [c.target, c.url])).toEqual([
       [TARGETS[1], intent.url],
       [TARGETS[2], intent.url],
+      [TARGETS[3], intent.url],
     ]);
   });
 

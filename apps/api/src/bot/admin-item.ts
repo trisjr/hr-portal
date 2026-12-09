@@ -1,5 +1,5 @@
 import type { AdjustmentLog } from '../shared/model/adjustment-log.js';
-import type { Employee } from '../shared/model/employee.js';
+import { hasAdminRights, type Employee } from '../shared/model/employee.js';
 
 /**
  * Vòng đời chung của một việc Admin xử lý (đơn ân hạn; sau này ca vắng, ngày thiếu logwork):
@@ -16,14 +16,14 @@ export interface AdminItem {
 }
 
 /**
- * `FORBIDDEN`: không phải Admin đang hoạt động, hoặc việc của chính mình. `STALE`: việc đã đổi từ lúc người đó mở
+ * `FORBIDDEN`: không phải Admin hoặc CEO đang hoạt động, hoặc việc của chính mình. `STALE`: việc đã đổi từ lúc người đó mở
  * (người khác vừa xử lý hoặc mở lại). `NOT_DECIDED`: mở lại việc còn mở. `NO_REASON`: mở lại mà không có lý do.
  */
 export type Refusal = 'FORBIDDEN' | 'STALE' | 'NOT_DECIDED' | 'NO_REASON';
 
-/** Chỉ Admin đang hoạt động xử lý được, và không bao giờ xử lý việc của chính mình. */
+/** Chỉ Admin hoặc CEO đang hoạt động xử lý được, và không bao giờ xử lý việc của chính mình. */
 export function canDecideItem(actor: Employee, subject: string): boolean {
-  return actor.active && actor.role === 'Admin' && actor.personnelId !== subject;
+  return actor.active && hasAdminRights(actor.role) && actor.personnelId !== subject;
 }
 
 /** Lý do không cho `actor` xử lý việc đang ở phiên bản `version` (phiên bản người đó đã thấy); `null` là được. */

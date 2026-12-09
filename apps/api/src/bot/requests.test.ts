@@ -35,9 +35,9 @@ describe('submitRequest', () => {
     expect(t.cards.sent).toHaveLength(1);
   });
 
-  test('không có người duyệt thì tạo đơn approver null, cảnh báo Admin và vẫn gửi thẻ vào Nhóm Admin', async () => {
+  test('không còn Admin lẫn CEO nào quyết được thì tạo đơn approver null, cảnh báo owner và vẫn gửi thẻ vào Nhóm Admin', async () => {
     const t = makeTestDeps(NOW);
-    for (const id of ['TNM020', 'TNM021']) t.repos.employees.update(t.employee(id).id, { active: false });
+    for (const id of ['TNM020', 'TNM021', 'TNM030']) t.repos.employees.update(t.employee(id).id, { active: false });
     const { request } = await submitRequest(t.deps, {
       requester: t.employee('TNM001'),
       draft: draft({ type: 'LATE_GRACE', shift: 'Sáng' }),
@@ -45,7 +45,7 @@ describe('submitRequest', () => {
     });
     expect(request.approver).toBeNull();
     expect(await t.repos.requests.get(request.requestId)).not.toBeNull();
-    // Không còn Admin Active: cảnh báo chỉ owner nhận; thẻ duyệt vẫn vào Nhóm Admin.
+    // Không còn Admin hay CEO Active: cảnh báo chỉ owner nhận; thẻ duyệt vẫn vào Nhóm Admin.
     expect(t.cards.sent.map((s) => [s.target, s.intent.kind])).toEqual([
       [{ kind: 'email', email: OWNER_EMAIL }, 'ADMIN_ALERT'],
       [{ kind: 'adminChat' }, 'APPROVAL'],
@@ -58,8 +58,8 @@ describe('submitRequest', () => {
     const { request } = await submitRequest(t.deps, { requester: t.employee('TNM001'), draft: draft(), now: NOW });
     expect(await t.repos.requests.get(requestIdOf('MISSING_PUNCH', D, 'TNM001', 'Chiều'))).not.toBeNull();
     expect(request.approver).toBe('TNM020');
-    // Cảnh báo đi 1-1 cho hai Admin và owner.
-    expect(t.cards.sent.map((s) => s.intent.kind)).toEqual(['ADMIN_ALERT', 'ADMIN_ALERT', 'ADMIN_ALERT']);
+    // Cảnh báo đi 1-1 cho hai Admin, CEO và owner.
+    expect(t.cards.sent.map((s) => s.intent.kind)).toEqual(['ADMIN_ALERT', 'ADMIN_ALERT', 'ADMIN_ALERT', 'ADMIN_ALERT']);
     expect(t.logger.lines.some((l) => l.startsWith('ERROR'))).toBe(true);
   });
 });

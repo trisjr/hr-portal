@@ -67,10 +67,16 @@ test('owner không có hồ sơ vào được', async () => {
   expect(await table()).toBeInTheDocument();
 });
 
+test('CEO vào được như Admin', async () => {
+  setup([person('P1')], {}, { ...adminMe, employee: { ...adminMe.employee!, role: 'CEO' } });
+  renderRoute('/admin/nhan-vien');
+  expect(await table()).toBeInTheDocument();
+});
+
 test('Member nhận 403, không gọi API danh sách', async () => {
   const mock = setup([], {}, memberMe);
   renderRoute('/admin/nhan-vien');
-  expect(await screen.findByText('Only owner and Admin can access this page.')).toBeInTheDocument();
+  expect(await screen.findByText('Only owner, Admin and CEO can access this page.')).toBeInTheDocument();
   expect(callsTo(mock, 'GET /api/employees')).toHaveLength(0);
 });
 

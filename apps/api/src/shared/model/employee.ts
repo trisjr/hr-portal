@@ -3,6 +3,9 @@ import type { Unit } from './unit.js';
 
 export type Role = 'Member' | 'Head' | 'Admin' | 'CEO';
 
+/** Admin và CEO có cùng quyền thao tác: duyệt, xử lý việc Admin, chấm hộ, xuất công, quản lý dữ liệu (ADR 0012). */
+export const hasAdminRights = (role: Role): boolean => role === 'Admin' || role === 'CEO';
+
 /** Một item của `HR_Employees`. */
 export interface Employee {
   id: string;

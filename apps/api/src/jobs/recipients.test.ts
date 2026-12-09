@@ -4,7 +4,7 @@ import { fixtureEmployees, vn } from '../bot/testing/fixtures.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { Leave } from '../shared/model/leave.js';
 import { parseLocalDate } from '../shared/time.js';
-import { adminTargets, isScheduled, punchCardRecipients } from './recipients.js';
+import { adminTargets, isScheduled, punchCardRecipients, reportTargets } from './recipients.js';
 import { runClock, sentCards } from './testing/day.js';
 import { createHarness } from './testing/harness.js';
 
@@ -75,8 +75,18 @@ describe('adminTargets', () => {
   const people = [admin('TNM009'), admin('TNM002'), admin('TNM003', { active: false }), ...fixtureEmployees().filter((e) => e.role !== 'Admin')];
   const OWNER = 'Owner@Tenomad.com';
 
-  test('Admin Active theo personnelId tăng dần rồi tới owner; Admin không Active, Head, CEO bị bỏ', () => {
+  test('Admin và CEO Active theo personnelId tăng dần rồi tới owner; Admin không Active, Head, Member bị bỏ', () => {
     expect(adminTargets(people, OWNER)).toEqual([
+      { kind: 'person', personnelId: 'TNM002' },
+      { kind: 'person', personnelId: 'TNM009' },
+      { kind: 'person', personnelId: 'TNM030' },
+      { kind: 'email', email: OWNER },
+    ]);
+  });
+
+  test('CEO không Active không nhận thông báo của Admin', () => {
+    const ceoOff = people.map((e) => (e.role === 'CEO' ? { ...e, active: false } : e));
+    expect(adminTargets(ceoOff, OWNER)).toEqual([
       { kind: 'person', personnelId: 'TNM002' },
       { kind: 'person', personnelId: 'TNM009' },
       { kind: 'email', email: OWNER },
@@ -87,15 +97,28 @@ describe('adminTargets', () => {
     expect(adminTargets(people, 'TNM002@TENOMAD.TEST')).toEqual([
       { kind: 'person', personnelId: 'TNM002' },
       { kind: 'person', personnelId: 'TNM009' },
+      { kind: 'person', personnelId: 'TNM030' },
     ]);
   });
 
-  test('không có Admin Active thì chỉ còn owner', () => {
-    expect(adminTargets(fixtureEmployees().filter((e) => e.role !== 'Admin'), OWNER)).toEqual([{ kind: 'email', email: OWNER }]);
+  test('không có Admin Active thì còn CEO rồi owner', () => {
+    expect(adminTargets(fixtureEmployees().filter((e) => e.role !== 'Admin'), OWNER)).toEqual([
+      { kind: 'person', personnelId: 'TNM030' },
+      { kind: 'email', email: OWNER },
+    ]);
   });
 
   test('Admin không Active trùng email owner thì owner vẫn nhận', () => {
     expect(adminTargets([admin('TNM003', { active: false, email: OWNER })], OWNER)).toEqual([{ kind: 'email', email: OWNER }]);
+  });
+});
+
+describe('reportTargets', () => {
+  test('CEO Active nhận đúng một báo cáo với vai CEO, không nhận thêm báo cáo của Admin (ADR 0012)', () => {
+    const targets = reportTargets(fixtureEmployees(), 'owner@tenomad.com');
+    const ceo = targets.filter((t) => t.target.kind === 'person' && t.target.personnelId === 'TNM030');
+    expect(ceo).toEqual([{ target: { kind: 'person', personnelId: 'TNM030' }, audience: { role: 'CEO' } }]);
+    expect(targets.some((t) => t.audience.role === 'Admin' && t.target.kind === 'person' && t.target.personnelId === 'TNM030')).toBe(false);
   });
 });
 

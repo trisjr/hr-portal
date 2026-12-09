@@ -61,10 +61,10 @@ test('pendingFor Head: chỉ đơn có approver là Head của Unit, không có 
   expect(pendingFor({ role: 'Head', unit: unitOf('Pixel') }, items)).toEqual([]);
 });
 
-test('pendingFor Admin: gồm đơn chờ Admin và chờ Head, bỏ đơn chờ CEO', () => {
+test('pendingFor Admin: gồm đơn chờ Admin, chờ CEO và chờ Head', () => {
   const items = pendingApprovals(dataset());
   const admin = pendingFor({ role: 'Admin' }, items);
-  expect(admin.map((i) => i.request.type).sort()).toEqual(['LATE_GRACE', 'MISSING_PUNCH', 'NO_LOGWORK']);
+  expect(admin.map((i) => i.request.type).sort()).toEqual(['LATE_GRACE', 'MISSING_PUNCH', 'NO_LOGWORK', 'NO_LOGWORK']);
   expect(pendingFor({ role: 'CEO' }, items)).toHaveLength(4);
 });
 
@@ -82,16 +82,24 @@ test('đơn không có người duyệt (approver trống hoặc không tìm th�
     [PEOPLE.dung.fullName, 'Head'],
     [PEOPLE.giang.fullName, 'CEO'],
   ]);
-  expect(items.map(waitsForAdmin)).toEqual([true, true, false, false]);
-  // Admin thấy 2 đơn mồ côi và đơn chờ Head, không thấy đơn chờ CEO.
+  expect(items.map(waitsForAdmin)).toEqual([true, true, false, true]);
+  // Admin thấy 2 đơn mồ côi, đơn chờ Head và đơn chờ CEO (ADR 0012).
   expect(pendingFor({ role: 'Admin' }, items).map((i) => i.requesterName)).toEqual([
     PEOPLE.an.fullName,
     PEOPLE.binh.fullName,
     PEOPLE.dung.fullName,
+    PEOPLE.giang.fullName,
   ]);
   // Head không thấy đơn mồ côi; CEO thấy mọi đơn.
   expect(pendingFor({ role: 'Head', unit: unitOf('Mountain') }, items)).toEqual([]);
   expect(pendingFor({ role: 'CEO' }, items)).toHaveLength(4);
+});
+
+test('waitsForAdmin: đơn có người duyệt là CEO tính như đơn chờ Admin', () => {
+  const items = pendingApprovals(dataset([makeRequest({ personnelId: id('giang'), type: 'NO_LOGWORK', shift: null, approver: id('hoa') })]));
+  expect(items.map((i) => i.approverRole)).toEqual(['CEO']);
+  expect(items.map(waitsForAdmin)).toEqual([true]);
+  expect(pendingFor({ role: 'Admin' }, items)).toHaveLength(1);
 });
 
 test('createdOnDate: 2026-12-07T17:00:00Z là 2026-12-08', () => {
