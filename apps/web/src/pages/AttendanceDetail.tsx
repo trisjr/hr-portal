@@ -1,5 +1,6 @@
 import type {
   AttendanceDetailDto,
+  AttendanceOverviewDayDto,
   AttendanceOverviewDto,
   AttendanceOverviewPunchDto,
   AttendanceOverviewRowDto,
@@ -227,14 +228,49 @@ function WeekPunch({ punch }: { punch: AttendanceOverviewPunchDto }) {
 function WeekShift({ punchIn, punchOut, status }: { punchIn: AttendanceOverviewPunchDto; punchOut: AttendanceOverviewPunchDto; status: ShiftStatusDto | null }) {
   if (punchIn.time === null && punchOut.time === null) {
     const code = status !== null && status !== 'Đúng giờ' && status !== 'Muộn';
-    return <div className="min-h-5">{code && <Badge variant={SHIFT_STATUS_BADGES[status].variant}>{SHIFT_STATUS_BADGES[status].text}</Badge>}</div>;
+    return <span className="block min-h-5">{code && <Badge variant={SHIFT_STATUS_BADGES[status].variant}>{SHIFT_STATUS_BADGES[status].text}</Badge>}</span>;
   }
   const late = status === 'Muộn';
   return (
-    <div className={cn('flex min-h-5 w-fit items-center gap-1 rounded-sm font-mono', late && 'bg-warning-soft px-1 text-warning-soft-foreground')}>
+    <span className={cn('flex min-h-5 w-fit items-center gap-1 rounded-sm font-mono', late && 'bg-warning-soft px-1 text-warning-soft-foreground')}>
       <WeekPunch punch={punchIn} /> – <WeekPunch punch={punchOut} />
       {late && <span className="sr-only">Late</span>}
-    </div>
+    </span>
+  );
+}
+
+/**
+ * Ô một ngày của một người ở Week: nút mở panel, tên là người và ngày, mô tả là giờ hai ca (kể cả chữ "Late") để trình
+ * đọc màn hình đọc được. Ngày lễ chưa có mã ca hiện L.
+ */
+function WeekCell({
+  row,
+  day,
+  holiday,
+  onOpen,
+}: {
+  row: AttendanceOverviewRowDto;
+  day: Extract<AttendanceOverviewDayDto, { outOfScope: false }>;
+  holiday: boolean;
+  onOpen: (date: string, personnelId: string) => void;
+}) {
+  const contentId = useId();
+  const status = (shift: ShiftName) => day.shiftStatus[shift] ?? (holiday ? 'Nghỉ lễ (L)' : null);
+  return (
+    <TableCell className="p-1">
+      <button
+        type="button"
+        aria-label={`${row.label}, ${formatLongDate(day.date)}`}
+        aria-describedby={contentId}
+        onClick={() => onOpen(day.date, row.personnelId)}
+        className="flex w-full cursor-pointer flex-col rounded-md px-1 py-1 text-left outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        <span id={contentId} className="flex flex-col gap-1">
+          <WeekShift punchIn={day.punches.inMorning} punchOut={day.punches.outMorning} status={status('Sáng')} />
+          <WeekShift punchIn={day.punches.inAfternoon} punchOut={day.punches.outAfternoon} status={status('Chiều')} />
+        </span>
+      </button>
+    </TableCell>
   );
 }
 
@@ -271,21 +307,7 @@ function WeekTable({ overview, onOpen }: { overview: AttendanceOverviewDto; onOp
                   </TableCell>
                 );
               }
-              const holiday = overview.days[i]?.holiday === true;
-              const status = (shift: ShiftName) => day.shiftStatus[shift] ?? (holiday ? 'Nghỉ lễ (L)' : null);
-              return (
-                <TableCell key={day.date} className="p-1">
-                  <button
-                    type="button"
-                    aria-label={`${row.label}, ${formatLongDate(day.date)}`}
-                    onClick={() => onOpen(day.date, row.personnelId)}
-                    className="flex w-full cursor-pointer flex-col gap-1 rounded-md px-1 py-1 text-left outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                  >
-                    <WeekShift punchIn={day.punches.inMorning} punchOut={day.punches.outMorning} status={status('Sáng')} />
-                    <WeekShift punchIn={day.punches.inAfternoon} punchOut={day.punches.outAfternoon} status={status('Chiều')} />
-                  </button>
-                </TableCell>
-              );
+              return <WeekCell key={day.date} row={row} day={day} holiday={overview.days[i]?.holiday === true} onOpen={onOpen} />;
             })}
           </TableRow>
         ))}

@@ -357,6 +357,7 @@ test('bảng tuần: cột Thứ 2 đến Thứ 6, hôm nay được đánh dấ
   expect(within(mon!).getByRole('img', { name: 'Has punch note' })).toBeInTheDocument();
   // Chỉ ca sáng Muộn được tô màu cảnh báo, kèm chữ "Late" cho trình đọc màn hình.
   expect(within(mon!).getAllByText('Late')).toHaveLength(1);
+  expect(within(mon!).getByRole('button')).toHaveAccessibleDescription(/08:05 – 12:00\s*Late/);
   expect(within(tue!).getByText('P')).toBeInTheDocument();
   expect(within(tue!).getByText('Ro')).toBeInTheDocument();
   expect(tue).not.toHaveTextContent('–');
