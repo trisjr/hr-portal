@@ -18,6 +18,9 @@ const badgeVariants = cva(
         info: 'border-info-border bg-info-soft text-info-soft-foreground',
         destructive: 'border-destructive-border bg-destructive-soft text-destructive-soft-foreground',
         'destructive-solid': 'border-transparent bg-destructive text-destructive-foreground',
+        // Trạng thái bình thường trong bảng dày (On time): chữ Secondary Gray, không nền; giữ chiều cao badge, bỏ lề ngang để
+        // chữ thẳng mép với tiêu đề cột và mép các badge khác.
+        quiet: 'border-transparent px-0 text-subtle-foreground',
       },
     },
     defaultVariants: {

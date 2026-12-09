@@ -11,7 +11,6 @@ import { hasAdminRights, type Employee } from '../shared/model/employee.js';
 import { sameUnit, type Unit } from '../shared/model/unit.js';
 import { addDays, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
-import { proxyLabel } from './admin.js';
 import { deviceLabel } from './device-label.js';
 import { byPersonnelId } from './employees.js';
 
@@ -74,7 +73,7 @@ function dayCell(date: LocalDate, r: AttendanceRecord | undefined, employed: boo
 /**
  * Bảng Attendance detail của [`from`, `to`]. Mỗi ngày, người có dòng là người phải chấm công ngày làm việc đó (như
  * job làm mới bản ghi, kể cả ngày go-live) cộng người đã có bản ghi ngày đó; ngày cuối tuần, Ngày lễ chỉ người có bản ghi.
- * Người không có ngày nào vừa có dòng vừa trong phạm vi thì không có dòng. Không trả Thiết bị bấm.
+ * Người không có ngày nào vừa có dòng vừa trong phạm vi thì không có dòng. Không trả Thiết bị bấm; kèm giờ ca theo cấu hình.
  */
 export async function attendanceTable(
   deps: SiteDeps,
@@ -109,10 +108,15 @@ export async function attendanceTable(
       return dayCell(date, record, employedOn(employee, date));
     });
     if (!listed) continue;
-    const label = proxyLabel(latest ?? employee!);
-    rows.push({ personnelId, label, fullName: employee?.fullName ?? latest!.fullName, shortName: employee?.shortName ?? null, days });
+    const unit = (latest ?? employee!).unit?.name ?? null;
+    rows.push({ personnelId, fullName: employee?.fullName ?? latest!.fullName, shortName: employee?.shortName ?? null, unit, days });
   }
-  return { days: dates.map((date) => ({ date, holiday: holidayDates.includes(date) })), rows: rows.sort(byPersonnelId) };
+  const { morning, afternoon } = deps.config.shifts;
+  return {
+    days: dates.map((date) => ({ date, holiday: holidayDates.includes(date) })),
+    rows: rows.sort(byPersonnelId),
+    shifts: { morning: { start: morning.start, end: morning.end }, afternoon: { start: afternoon.start, end: afternoon.end } },
+  };
 }
 
 /** 4 mốc của bản ghi, mỗi mốc kèm nguồn, thiết bị bấm và ghi chú mốc. */

@@ -601,18 +601,23 @@ export type AttendanceTableDayDto =
 /** Một người trong bảng Attendance detail; `days` theo đúng thứ tự `AttendanceTableDto.days`. */
 export interface AttendanceTableRowDto {
   personnelId: string;
-  /** `Mã - Tên (Unit)`: Unit của bản ghi gần nhất trong khoảng mà người xem được xem, không có thì Unit hiện tại. */
-  label: string;
   fullName: string;
   shortName: string | null;
+  /**
+   * Tên Unit của bản ghi gần nhất trong khoảng mà người xem được xem, không có thì Unit hiện tại; `null`: không thuộc
+   * Unit nào. Web nhóm dòng theo Unit này.
+   */
+  unit: string | null;
   days: AttendanceTableDayDto[];
 }
 
 /**
  * Bảng Attendance detail (`GET /api/attendance-detail?from=&to=`, tối đa 7 ngày): mọi người trong phạm vi người xem,
- * sắp theo mã nhân viên. `holiday`: ngày đó là Ngày lễ.
+ * sắp theo mã nhân viên. `holiday`: ngày đó là Ngày lễ. `shifts`: giờ ca theo cấu hình như `TodayDto.shifts`, để web biết
+ * ca hôm nay đã bắt đầu chưa.
  */
 export interface AttendanceTableDto {
   days: { date: LocalDateStr; holiday: boolean }[];
   rows: AttendanceTableRowDto[];
+  shifts: TodayDto['shifts'];
 }

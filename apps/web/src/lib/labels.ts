@@ -30,9 +30,15 @@ export const SHIFT_LABELS: Record<ShiftName, string> = {
   Chiều: 'Afternoon',
 };
 
-/** Huy hiệu trạng thái ca: Đúng giờ, Muộn, rồi mã ca P, Ô, KL, L, Ro (mã giữ nguyên như bảng công, không dịch). */
-export const SHIFT_STATUS_BADGES: Record<ShiftStatusDto, { text: string; variant: 'success' | 'warning' | 'info' | 'secondary' | 'destructive' }> = {
-  'Đúng giờ': { text: 'On time', variant: 'success' },
+/**
+ * Huy hiệu trạng thái ca: Đúng giờ, Muộn, rồi mã ca P, Ô, KL, L, Ro (mã giữ nguyên như bảng công, không dịch). Đúng giờ là
+ * badge `quiet` (chữ thường, không nền) để Muộn và mã ca nổi lên giữa bảng.
+ */
+export const SHIFT_STATUS_BADGES: Record<
+  ShiftStatusDto,
+  { text: string; variant: 'quiet' | 'warning' | 'info' | 'secondary' | 'destructive' }
+> = {
+  'Đúng giờ': { text: 'On time', variant: 'quiet' },
   Muộn: { text: 'Late', variant: 'warning' },
   'Nghỉ phép (P)': { text: 'P', variant: 'info' },
   'Nghỉ ốm (Ô)': { text: 'Ô', variant: 'info' },
