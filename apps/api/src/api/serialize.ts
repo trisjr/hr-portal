@@ -78,7 +78,7 @@ export const logworkEntryDto = ({ lineId, addedAt, category, content, links }: L
 });
 
 function logworkEditorDto(e: LogworkEditor): LogworkEditorDto {
-  return { categories: e.categories, entries: e.entries.map(logworkEntryDto) };
+  return { required: e.required, categories: e.categories, entries: e.entries.map(logworkEntryDto) };
 }
 
 function checkOutDto(v: CheckOutView): CheckOutViewDto {

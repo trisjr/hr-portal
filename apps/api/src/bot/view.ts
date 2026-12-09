@@ -25,12 +25,14 @@ export interface CheckInView {
 
 /** Logwork người xem nhập ngay trên màn Check-out chiều (ADR 0003). */
 export interface LogworkEditor {
+  /** Người xem phải logwork; `false` là ghi tự nguyện, không có cảnh báo chưa có logwork (ADR 0013). */
+  required: boolean;
   /**
    * Hạng mục đang dùng, theo thứ tự Admin đặt. Dòng đang có hạng mục ngừng dùng (hoặc tên cũ trước khi đổi) vẫn giữ
    * và lưu lại được hạng mục đó khi sửa.
    */
   categories: string[];
-  /** Các dòng của ngày, theo giờ. Rỗng thì màn hiện cảnh báo chưa có logwork. */
+  /** Các dòng của ngày, theo giờ. Rỗng mà `required` thì màn hiện cảnh báo chưa có logwork. */
   entries: LogworkEntry[];
 }
 
@@ -39,7 +41,7 @@ export interface CheckOutView {
   workDate: LocalDate;
   shift: ShiftName;
   /**
-   * Ca chiều, người phải logwork (`mayLogWork`): các dòng sửa được ngay trên màn, ở mọi trạng thái
+   * Ca chiều, người được nhập logwork (`mayLogWork`): các dòng sửa được ngay trên màn, ở mọi trạng thái
    * và mọi giờ trong ngày. Còn lại `null`: không có form, không có cảnh báo.
    */
   logworkEditor: LogworkEditor | null;

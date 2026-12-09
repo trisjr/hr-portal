@@ -317,11 +317,12 @@ export function EntryRow({
 }
 
 /**
- * Logwork hôm nay nhập ngay trên màn Check-out chiều: các dòng đã nhập, cảnh báo khi chưa có dòng nào, và form thêm dòng.
+ * Logwork hôm nay nhập ngay trên màn Check-out chiều: các dòng đã nhập, cảnh báo khi người phải logwork chưa có dòng nào
+ * (người ghi tự nguyện không có cảnh báo, ADR 0013), và form thêm dòng.
  * Danh sách dòng mặc định thu gọn (cuối ngày có thể rất dài), bấm tiêu đề để mở. Không chặn Check-out.
  */
 export function LogworkEditorBlock({ v, editor, act }: { v: CheckOutViewDto; editor: LogworkEditorDto; act: Act }) {
-  const { categories, entries } = editor;
+  const { required, categories, entries } = editor;
   const base = { personnelId: v.personnelId, workDate: v.workDate };
   const count = entries.length;
   const [open, setOpen] = useState(false);
@@ -364,12 +365,14 @@ export function LogworkEditorBlock({ v, editor, act }: { v: CheckOutViewDto; edi
         </button>
       )}
       {count === 0 ? (
-        <Alert variant="warning" role="status">
-          <AlertTriangleIcon aria-hidden="true" />
-          <AlertDescription>
-            <p>No logwork for today yet. Add at least one line.</p>
-          </AlertDescription>
-        </Alert>
+        required && (
+          <Alert variant="warning" role="status">
+            <AlertTriangleIcon aria-hidden="true" />
+            <AlertDescription>
+              <p>No logwork for today yet. Add at least one line.</p>
+            </AlertDescription>
+          </Alert>
+        )
       ) : (
         open && (
         <ul id={listId} aria-label="Today's logwork" className="flex flex-col divide-y rounded-md border">
