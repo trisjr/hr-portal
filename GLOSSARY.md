@@ -8,8 +8,12 @@ Chấm công 2 ca mỗi ngày qua Teams, kiểm tra logwork, báo cáo và bản
 Role duyệt mọi đơn và xử lý mọi ca vắng, ngày thiếu logwork trong Nhóm Admin; chấm hộ và nhận báo cáo vận hành. Admin không xử lý việc của chính mình. Người làm HR mang role này.
 _Avoid_: HR (khi nói về role), quản trị viên
 
+**CEO** (`CEO`):
+Role giám đốc. Có toàn bộ quyền thao tác của Admin (ADR 0012) và nhận thông báo của Admin, nhưng xem và nhận báo cáo theo vai CEO. Như Admin, CEO không xử lý việc của chính mình.
+_Avoid_: giám đốc (khi nói về role)
+
 **HR**:
-Chức năng nhập và sửa dữ liệu nhân sự, nghỉ phép, ngày lễ, do Admin và owner thực hiện. Không phải một role.
+Chức năng nhập và sửa dữ liệu nhân sự, nghỉ phép, ngày lễ, do Admin, CEO và owner thực hiện. Không phải một role.
 _Avoid_: dùng "HR" để chỉ người duyệt đơn
 
 **Head** (`Head`):
@@ -17,7 +21,7 @@ Role trưởng một Unit. Không duyệt đơn; nhận cảnh báo và báo cá
 _Avoid_: leader, trưởng nhóm
 
 **Unit**:
-Một đơn vị của công ty (ví dụ Mountain, Ocean, Pixel, Moon Nomad), nằm trong danh mục Unit do Admin và owner quản lý. Head bắt buộc thuộc 1 Unit trong danh mục; Member, Admin và CEO có thể không thuộc Unit nào; Admin và CEO thuộc một Unit chỉ để xếp nhóm, không có thêm quyền gì. Member không thuộc Unit nào chỉ do Admin và CEO theo dõi, không Head nào nhận cảnh báo hay báo cáo về người đó. Head của Unit là người có role Head thuộc Unit đó, không phải thuộc tính của Unit. Đổi tên Unit là sửa tên của cùng Unit đó, áp dụng cả cho các ngày đã qua. Unit có thể có một nơi lưu ClickUp (một Folder trên ClickUp) chứa các bản lưu ClickUp của người thuộc Unit; không có thì người thuộc Unit không bật được Sync ClickUp.
+Một đơn vị của công ty (ví dụ Mountain, Ocean, Pixel, Moon Nomad), nằm trong danh mục Unit do Admin, CEO và owner quản lý. Head bắt buộc thuộc 1 Unit trong danh mục; Member, Admin và CEO có thể không thuộc Unit nào; Admin và CEO thuộc một Unit chỉ để xếp nhóm, không có thêm quyền gì. Member không thuộc Unit nào chỉ do Admin và CEO theo dõi, không Head nào nhận cảnh báo hay báo cáo về người đó. Head của Unit là người có role Head thuộc Unit đó, không phải thuộc tính của Unit. Đổi tên Unit là sửa tên của cùng Unit đó, áp dụng cả cho các ngày đã qua. Unit có thể có một nơi lưu ClickUp (một Folder trên ClickUp) chứa các bản lưu ClickUp của người thuộc Unit; không có thì người thuộc Unit không bật được Sync ClickUp.
 _Avoid_: team, phòng ban
 
 **Tên ngắn** (`ShortName`):
@@ -25,7 +29,7 @@ Tên gọi ngắn, không bắt buộc, của một nhân viên (ví dụ TrisJr
 _Avoid_: nickname, mã nhân viên
 
 **Unit ngừng dùng** (`inactive Unit`):
-Unit không còn nhân viên đang hoạt động nào và đã được Admin hoặc owner ngừng dùng. Không gán được cho nhân viên nữa nhưng vẫn hiện trong báo cáo các ngày cũ; có thể dùng lại.
+Unit không còn nhân viên đang hoạt động nào và đã được Admin, CEO hoặc owner ngừng dùng. Không gán được cho nhân viên nữa nhưng vẫn hiện trong báo cáo các ngày cũ; có thể dùng lại.
 _Avoid_: Unit đã xóa (chỉ Unit chưa từng dùng mới xóa được)
 
 ## Chấm công
@@ -55,7 +59,7 @@ Cách một mốc được ghi: tự bấm hoặc chấm hộ. Một bản ghi c
 _Avoid_: audit, `PunchSource`
 
 **Chấm hộ** (`ProxyPunch`):
-Mốc do Admin ghi thay cho nhân viên, bắt buộc có lý do. Là cách duy nhất để bổ sung mốc bị thiếu sau khi khung bấm đã đóng.
+Mốc do Admin hoặc CEO ghi thay cho nhân viên, bắt buộc có lý do. Là cách duy nhất để bổ sung mốc bị thiếu sau khi khung bấm đã đóng.
 _Avoid_: ADMIN_PROXY (đó là giá trị lưu, không phải tên khái niệm)
 
 **Ghi chú mốc** (`PunchNote`):
@@ -119,7 +123,7 @@ _Avoid_: bù giờ, OT (làm bù không phải OT)
 ## Xử lý của Admin
 
 **Nhóm Admin** (`AdminChat`):
-Group Chat trên Teams gồm các Admin và bot, nơi bot gửi mọi việc cần Admin quyết: đơn ân hạn, ca vắng, ngày thiếu logwork. Một Admin xử lý là xong.
+Group Chat trên Teams gồm các Admin và bot, nơi bot gửi mọi việc cần Admin quyết: đơn ân hạn, ca vắng, ngày thiếu logwork. Một Admin hoặc CEO xử lý là xong.
 _Avoid_: group HR, kênh duyệt
 
 **Ca vắng** (`AbsentShift`):

@@ -484,7 +484,7 @@ describe('POST /api/actions: chấm hộ', () => {
 
   test('Member bấm proxy: bị từ chối, không ghi', async () => {
     const { h, post } = setupVerbs('15:00');
-    expect(await (await post(proxy())).text()).toContain('Only Admin can access the Proxy punch page.');
+    expect(await (await post(proxy())).text()).toContain('Only Admin and CEO can access the Proxy punch page.');
     expect(await recordOfAll(h, 'TNM001')).toBeUndefined();
   });
 });

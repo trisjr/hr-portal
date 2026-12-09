@@ -150,14 +150,19 @@ test('owner không có hồ sơ vào được', async () => {
   expect(await table()).toBeInTheDocument();
 });
 
+test('CEO vào được trang Ngày lễ như Admin', async () => {
+  setup({ '2026': [day('2026-12-31', 'Tất niên')] }, { ...memberMe, employee: { ...memberMe.employee!, role: 'CEO' } });
+  renderRoute(PATH);
+  expect(await table()).toBeInTheDocument();
+});
+
 test.each([
   ['Member', memberMe],
   ['Head', { ...memberMe, employee: { ...memberMe.employee!, role: 'Head' } }],
-  ['CEO', { ...memberMe, employee: { ...memberMe.employee!, role: 'CEO' } }],
 ] satisfies [string, MeDto][])('%s nhận 403, không gọi API Ngày lễ', async (_role, me) => {
   const mock = setup({}, me);
   renderRoute(PATH);
-  expect(await screen.findByText('Only owner and Admin can access this page.')).toBeInTheDocument();
+  expect(await screen.findByText('Only owner, Admin and CEO can access this page.')).toBeInTheDocument();
   expect(mock.mock.calls.filter(([url]) => typeof url === 'string' && url.startsWith('/api/holidays'))).toHaveLength(0);
 });
 

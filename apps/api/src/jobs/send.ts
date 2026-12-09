@@ -127,7 +127,7 @@ async function alertSendFailures(deps: JobDeps, run: SendRun, failures: SendFail
 }
 
 /**
- * Gửi một `ADMIN_ALERT` tới từng Admin `Active` và owner, mỗi người một lần theo nhật ký riêng. Best-effort:
+ * Gửi một `ADMIN_ALERT` tới từng Admin và CEO `Active` và owner, mỗi người một lần theo nhật ký riêng. Best-effort:
  * gửi lỗi thì chỉ ghi log, không báo tiếp và không chặn người nhận còn lại (D4).
  */
 export async function sendAdminAlert(deps: JobDeps, run: Pick<SendRun, 'workDate' | 'mode' | 'now'>, alertId: string, message: string): Promise<void> {

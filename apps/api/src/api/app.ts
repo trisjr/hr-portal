@@ -20,6 +20,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { exportMonth } from '../bot/commands/export.js';
 import { REMOVED_VERB_MESSAGE, REMOVED_VERBS } from '../bot/action-data.js';
 import { routeAction } from '../bot/router.js';
+import { hasAdminRights } from '../shared/model/employee.js';
 import type { HrRequest } from '../shared/model/request.js';
 import { parseIsoWeek } from '../shared/model/clickup-archive.js';
 import { localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
@@ -357,7 +358,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     return revoked ? c.json({ id }) : c.json({ error: NOT_FOUND } satisfies ApiError, 404);
   });
 
-  // Trang Nhân viên: owner (kể cả khi không có hồ sơ) và Admin.
+  // Trang Nhân viên: owner (kể cả khi không có hồ sơ), Admin và CEO.
   app.use('/api/employees/*', async (c, next) => {
     if (!canManageEmployees(c.get('viewer'))) return c.json({ error: EMPLOYEES_FORBIDDEN } satisfies ApiError, 403);
     await next();
@@ -476,7 +477,8 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
   });
 
   app.use('/api/admin/*', async (c, next) => {
-    if (c.get('viewer').employee?.role !== 'Admin') return c.json({ error: ADMIN_ONLY } satisfies ApiError, 403);
+    const { employee } = c.get('viewer');
+    if (employee === null || !hasAdminRights(employee.role)) return c.json({ error: ADMIN_ONLY } satisfies ApiError, 403);
     await next();
   });
 
@@ -489,12 +491,12 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     const body = await readJsonObject(c.req);
     const match = typeof body?.month === 'string' ? /^(\d{4})-(0[1-9]|1[0-2])$/.exec(body.month) : null;
     if (match === null) return c.json({ error: BAD_MONTH } satisfies ApiError, 400);
-    // Admin đã được middleware `/api/admin/*` bảo đảm; `exportMonth` nhận `MM/YYYY`.
+    // Admin hoặc CEO đã được middleware `/api/admin/*` bảo đảm; `exportMonth` nhận `MM/YYYY`.
     const result = await exportMonth(deps, c.get('viewer').employee!, `${match[2]}/${match[1]}`);
     return c.json(toActionDto(result));
   });
 
-  // Admin sync ClickUp một tuần cho một Unit hoặc một người (ADR 0005). Không có `CLICKUP_ARCHIVE_TOKEN` thì như không có route.
+  // Admin hoặc CEO sync ClickUp một tuần cho một Unit hoặc một người (ADR 0005). Không có `CLICKUP_ARCHIVE_TOKEN` thì như không có route.
   app.post('/api/admin/clickup-sync', async (c) => {
     if (deps.clickUp === null) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
     const body = await readJsonObject(c.req);

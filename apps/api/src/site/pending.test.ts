@@ -8,7 +8,7 @@ import { pendingForViewer } from './pending.js';
 const DAY = '2026-12-07';
 const D = parseLocalDate(DAY);
 
-test('pendingForViewer: Admin thấy mọi đơn còn mở trừ đơn của mình; Head, CEO, Member không thấy gì', async () => {
+test('pendingForViewer: Admin và CEO thấy mọi đơn còn mở trừ đơn của mình; Head, Member không thấy gì', async () => {
   const h = createHarness({ now: vn(DAY, '09:00'), employees: FIXTURE_EMPLOYEES });
   const employee = (id: string) => h.people.find((p) => p.personnelId === id)!;
   const make = async (personnelId: string, status: RequestStatus) => {
@@ -26,5 +26,6 @@ test('pendingForViewer: Admin thấy mọi đơn còn mở trừ đơn của mì
   const ids = async (id: string) => (await pendingForViewer(h.siteDeps, employee(id), D)).map((p) => p.request.requestId).sort();
   expect(await ids('TNM020')).toEqual([open, held].sort());
   expect(await ids('TNM021')).toEqual([open, held, own].sort());
-  for (const id of ['TNM010', 'TNM030', 'TNM001']) expect(await ids(id)).toEqual([]);
+  expect(await ids('TNM030')).toEqual([open, held, own].sort());
+  for (const id of ['TNM010', 'TNM001']) expect(await ids(id)).toEqual([]);
 });

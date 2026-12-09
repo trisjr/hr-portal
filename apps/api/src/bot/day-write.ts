@@ -162,7 +162,7 @@ export function toLogEntries(
   });
 }
 
-/** Gửi tới từng Admin `Active` và owner. Best-effort: lỗi gửi thì chỉ ghi log của service, không chặn người còn lại. */
+/** Gửi tới từng Admin và CEO `Active` và owner. Best-effort: lỗi gửi thì chỉ ghi log của service, không chặn người còn lại. */
 export async function alertAdmin(deps: BotDeps, alertId: string, message: string, now: Date): Promise<void> {
   const intent = { kind: 'ADMIN_ALERT', workDate: localDateOf(now), alertId, message } as const;
   let targets: CardTarget[];

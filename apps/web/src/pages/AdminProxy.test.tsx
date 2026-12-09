@@ -195,10 +195,10 @@ test('không phải Admin hiện 403', async () => {
         isOwner: false,
         employee: { personnelId: 'P1', fullName: 'A', role: 'Member', unit: null },
       } satisfies MeDto),
-    'GET /api/admin/employees': () => json({ error: 'Only Admin can access this page.' }, 403),
+    'GET /api/admin/employees': () => json({ error: 'Only Admin and CEO can access this page.' }, 403),
   });
   renderRoute('/admin/cham-ho');
-  expect(await screen.findByText('Only Admin can access this page.')).toBeInTheDocument();
+  expect(await screen.findByText('Only Admin and CEO can access this page.')).toBeInTheDocument();
   expect(screen.getByRole('heading', { level: 1, name: 'Access denied' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Record proxy punch' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();

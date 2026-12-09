@@ -64,6 +64,7 @@ import {
 import { Toaster } from '@/components/ui/sonner';
 import { initialsOf } from '@/lib/format';
 import { ROLE_LABELS } from '@/lib/labels';
+import { hasAdminRights } from '@/lib/roles';
 import { useColorScheme, type ColorSchemePreference } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
@@ -97,27 +98,27 @@ export function navItemsFor(me: MeDto): NavItem[] {
   if (canSeeReports(me)) {
     items.push({ to: '/tong-quan', label: 'Overview', shortLabel: 'Overview', group: 'Management', Icon: BuildingIcon });
   }
-  // Mọi đơn do Admin quyết; Head và CEO không duyệt gì.
-  if (role === 'Admin') {
+  // Mọi đơn do Admin hoặc CEO quyết; Head không duyệt gì.
+  if (hasAdminRights(role)) {
     items.push({ to: '/duyet', label: 'Approvals', shortLabel: 'Approvals', group: 'Management', Icon: ClipboardCheckIcon });
   }
   // Khớp `attendanceScope` của API: Admin, CEO và Head tra Thiết bị bấm (ADR 0007); Head không có Unit thì thấy trạng thái trống.
   if (role === 'Admin' || role === 'CEO' || role === 'Head') {
     items.push({ to: '/chi-tiet-cham-cong', label: 'Attendance detail', shortLabel: 'Attendance', group: 'Management', Icon: FingerprintIcon });
   }
-  if (role === 'Admin') {
+  if (hasAdminRights(role)) {
     items.push(
       { to: '/admin/cham-ho', label: 'Proxy punch', shortLabel: 'Proxy', group: 'HR Admin', Icon: UserCheckIcon },
       { to: '/admin/xuat-cong', label: 'Export timesheet', shortLabel: 'Export', group: 'HR Admin', Icon: FileSpreadsheetIcon },
     );
   }
-  // Khớp `canManageEmployees` của API: owner (kể cả khi không có hồ sơ) và Admin.
-  if (me.isOwner || role === 'Admin') {
+  // Khớp `canManageEmployees` của API: owner (kể cả khi không có hồ sơ), Admin và CEO.
+  if (me.isOwner || hasAdminRights(role)) {
     items.push({ to: '/admin/nhan-vien', label: 'Employees', shortLabel: 'Employees', group: 'HR Admin', Icon: UsersIcon });
     items.push({ to: '/admin/don-vi', label: 'Units', shortLabel: 'Units', group: 'HR Admin', Icon: Building2Icon });
     items.push({ to: '/admin/ngay-le', label: 'Holidays', shortLabel: 'Holidays', group: 'HR Admin', Icon: CalendarDaysIcon });
   }
-  if (role === 'Admin') {
+  if (hasAdminRights(role)) {
     items.push({ to: '/admin/hang-muc-logwork', label: 'Logwork categories', shortLabel: 'Categories', group: 'HR Admin', Icon: TagsIcon });
   }
   if (canSeeReports(me)) {

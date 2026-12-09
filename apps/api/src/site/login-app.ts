@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { hasAdminRights } from '../shared/model/employee.js';
 import type { LoginService } from '../shared/ports/login.js';
 import { clientIp } from './client-ip.js';
 import type { SiteDeps } from './deps.js';
@@ -9,7 +10,7 @@ import { resolveViewer } from './viewer.js';
 
 const BAD_REQUEST = 'Invalid request.';
 const NOT_FOUND = 'Not found.';
-const FORBIDDEN = 'Only Admin can download the timesheet export.';
+const FORBIDDEN = 'Only Admin and CEO can download the timesheet export.';
 const EXPORT_NAME = /^[A-Za-z0-9._-]+\.xlsx$/;
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -63,7 +64,7 @@ export function createLoginApp(deps: SiteDeps, login: LoginService): Hono {
   return app;
 }
 
-/** `GET /exports/:name`: tải file xuất công, chỉ Admin hoặc owner. */
+/** `GET /exports/:name`: tải file xuất công, chỉ Admin, CEO hoặc owner. */
 export function createExportsApp(deps: SiteDeps): Hono {
   const { site } = deps.config;
   const app = new Hono();
@@ -72,7 +73,7 @@ export function createExportsApp(deps: SiteDeps): Hono {
     const upn = await readSessionAndRenew(c, site, deps.clock);
     if (upn === null) return c.redirect(`/dang-nhap?returnTo=${encodeURIComponent(pathOf(c.req.url))}`, 302);
     const viewer = await resolveViewer(deps, upn);
-    if (viewer.employee?.role !== 'Admin' && !viewer.isOwner) return c.text(FORBIDDEN, 403);
+    if (!viewer.isOwner && (viewer.employee === null || !hasAdminRights(viewer.employee.role))) return c.text(FORBIDDEN, 403);
     const name = c.req.param('name');
     if (!EXPORT_NAME.test(name)) return c.text(NOT_FOUND, 404);
     const content = await deps.exportReader.read(name);

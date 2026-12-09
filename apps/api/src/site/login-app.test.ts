@@ -210,20 +210,20 @@ describe('/auth/verify', () => {
 });
 
 describe('(j) /exports/:name', () => {
-  test('Admin và owner tải được; Member, Head, CEO 403; không phiên 302', async () => {
+  test('Admin, CEO và owner tải được; Member, Head 403; không phiên 302', async () => {
     const { app, deps, exportReader } = await setup();
     await exportReader.save('BangCong_2026-11.xlsx', XLSX);
     const get = async (upn: string | null, name = 'BangCong_2026-11.xlsx') =>
       app.request(`/exports/${name}`, upn === null ? {} : { headers: { Cookie: await sessionCookie(deps, upn) } });
 
-    for (const upn of [ADMIN, OWNER_EMAIL]) {
+    for (const upn of [ADMIN, 'tnm030@tenomad.test', OWNER_EMAIL]) {
       const res = await get(upn);
       expect(res.status, upn).toBe(200);
       expect(res.headers.get('Content-Type')).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       expect(res.headers.get('Content-Disposition')).toBe('attachment; filename="BangCong_2026-11.xlsx"');
       expect(new Uint8Array(await res.arrayBuffer())).toEqual(XLSX);
     }
-    for (const upn of [MEMBER, 'tnm010@tenomad.test', 'tnm030@tenomad.test']) expect((await get(upn)).status, upn).toBe(403);
+    for (const upn of [MEMBER, 'tnm010@tenomad.test']) expect((await get(upn)).status, upn).toBe(403);
     const anon = await get(null);
     expect(anon.status).toBe(302);
     expect(anon.headers.get('Location')).toBe('/dang-nhap?returnTo=%2Fexports%2FBangCong_2026-11.xlsx');

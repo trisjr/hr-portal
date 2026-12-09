@@ -1,4 +1,4 @@
-import type { Employee } from '../../shared/model/employee.js';
+import { hasAdminRights, type Employee } from '../../shared/model/employee.js';
 import { formatDate } from '../../shared/format.js';
 import { addDays, instantAt, localDateOf, type LocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
@@ -11,7 +11,7 @@ import { viewResult, type ActionResult } from '../view.js';
 
 type Proxy = Extract<ActionData, { verb: 'proxy' }>;
 
-const ADMIN_ONLY = 'Only Admin can access the Proxy punch page.';
+const ADMIN_ONLY = 'Only Admin and CEO can access the Proxy punch page.';
 const refuse = (text: string): ActionResult => ({ kind: 'message', text });
 
 const inScope = (e: Employee, date: LocalDate) =>
@@ -48,7 +48,7 @@ async function proxyWrite(deps: BotDeps, actor: Employee, a: Proxy, employee: Em
 /** Chấm hộ, trang `/admin/cham-ho` (design mục 9, C13). */
 export async function submitProxy(deps: BotDeps, actor: Employee, a: Proxy): Promise<ActionResult> {
   const now = deps.clock.now();
-  if (actor.role !== 'Admin') return refuse(ADMIN_ONLY);
+  if (!hasAdminRights(actor.role)) return refuse(ADMIN_ONLY);
   if (a.reason.trim() === '') return refuse('Reason is required.');
   if (a.workDate > localDateOf(now)) return refuse('Cannot record a proxy punch for a future date.');
   const what = `${SLOT_LABELS[a.slot]} at ${a.time} on ${formatDate(a.workDate)}`;

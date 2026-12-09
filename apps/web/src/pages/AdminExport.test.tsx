@@ -88,11 +88,11 @@ test('lỗi hiện message trả về', async () => {
 });
 
 test('lỗi HTTP của API hiện câu báo lỗi, kể cả 403 khi gửi', async () => {
-  setup({ 'POST /api/admin/export': () => json({ error: 'Only Admin can access this page.' }, 403) });
+  setup({ 'POST /api/admin/export': () => json({ error: 'Only Admin and CEO can access this page.' }, 403) });
   renderRoute('/admin/xuat-cong');
   fireEvent.change(await monthInput(), { target: { value: '11/2026' } });
   submit();
-  expect(await screen.findByRole('alert')).toHaveTextContent('Only Admin can access this page.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Only Admin and CEO can access this page.');
 });
 
 test('lượt sau thay kết quả lượt trước', async () => {
@@ -113,7 +113,7 @@ test('không phải Admin hiện 403, không có form', async () => {
     'GET /api/me': () => json({ upn: 'm@x.vn', isOwner: false, employee: { personnelId: 'P1', fullName: 'A', role: 'Member', unit: null } } satisfies MeDto),
   });
   renderRoute('/admin/xuat-cong');
-  expect(await screen.findByText('Only Admin can access this page.')).toBeInTheDocument();
+  expect(await screen.findByText('Only Admin and CEO can access this page.')).toBeInTheDocument();
   expect(screen.getByRole('heading', { level: 1, name: 'Access denied' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Export timesheet' })).not.toBeInTheDocument();
   expect(callsTo(mock, 'POST /api/admin/export')).toHaveLength(0);
@@ -122,7 +122,7 @@ test('không phải Admin hiện 403, không có form', async () => {
 test('owner không có hồ sơ cũng nhận 403', async () => {
   mockApi({ 'GET /api/me': () => json({ upn: 'o@x.vn', isOwner: true, employee: null } satisfies MeDto) });
   renderRoute('/admin/xuat-cong');
-  expect(await screen.findByText('Only Admin can access this page.')).toBeInTheDocument();
+  expect(await screen.findByText('Only Admin and CEO can access this page.')).toBeInTheDocument();
 });
 
 test('nút chọn nhanh Last month điền đúng tháng liền trước', async () => {

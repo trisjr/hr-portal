@@ -41,8 +41,8 @@ test('Admin thấy đủ mười hai mục', async () => {
   expect(await renderShell(employee('Admin'))).toEqual(['Today', 'Logwork', 'Overview', 'Approvals', 'Attendance detail', 'Proxy punch', 'Export timesheet', 'Employees', 'Units', 'Holidays', 'Logwork categories', 'Reports']);
 });
 
-test('CEO không có Unit thấy Reports và Attendance detail, không thấy Approvals hay trang Admin', async () => {
-  expect(await renderShell(employee('CEO', null))).toEqual(['Today', 'Logwork', 'Overview', 'Attendance detail', 'Reports']);
+test('CEO không có Unit có đủ quyền Admin: thấy Approvals và mọi trang HR Admin, cùng Reports và Attendance detail', async () => {
+  expect(await renderShell(employee('CEO', null))).toEqual(['Today', 'Logwork', 'Overview', 'Approvals', 'Attendance detail', 'Proxy punch', 'Export timesheet', 'Employees', 'Units', 'Holidays', 'Logwork categories', 'Reports']);
 });
 
 test('Attendance detail trỏ tới /chi-tiet-cham-cong, breadcrumb Attendance detail', async () => {

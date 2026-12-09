@@ -12,6 +12,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { formatDate, todayVn } from '@/lib/format';
 import { REQUEST_TITLE, SHIFT_LABELS } from '@/lib/labels';
+import { hasAdminRights } from '@/lib/roles';
 import { useApi } from '@/lib/use-api';
 import { useLiveReload } from '@/lib/use-live-reload';
 import { useMe } from '@/session';
@@ -213,10 +214,10 @@ function ApprovalList() {
   }
 }
 
-/** `/duyet`: đơn còn mở chờ Admin quyết, trừ đơn của chính người xem (server lọc). Chỉ Admin vào được. */
+/** `/duyet`: đơn còn mở chờ Admin quyết, trừ đơn của chính người xem (server lọc). Chỉ Admin và CEO vào được. */
 export function ApprovalsPage() {
   const me = useMe();
-  if (me.employee !== null && me.employee.role !== 'Admin') return <Forbidden message={ADMIN_ONLY} />;
+  if (me.employee !== null && !hasAdminRights(me.employee.role)) return <Forbidden message={ADMIN_ONLY} />;
   return (
     <section>
       <PageHeader

@@ -91,12 +91,20 @@ test('người xem không có hồ sơ nhân viên hiện lời nhắn liên h�
   expect(callsTo(mock, 'GET /api/approvals')).toHaveLength(0);
 });
 
-test('Member, Head và CEO: trang 403, không gọi API', async () => {
-  for (const role of ['Member', 'Head', 'CEO'] as const) {
+test('CEO thấy danh sách đơn chờ như Admin', async () => {
+  const ceoMe: MeDto = { ...adminMe, employee: { ...adminMe.employee!, role: 'CEO' } };
+  mockApi({ 'GET /api/me': () => json(ceoMe), 'GET /api/approvals': () => json(list) });
+  renderRoute('/duyet');
+  const table = await screen.findByRole('table', { name: /pending requests/i });
+  expect(within(table).getAllByRole('row')).toHaveLength(3);
+});
+
+test('Member và Head: trang 403, không gọi API', async () => {
+  for (const role of ['Member', 'Head'] as const) {
     const me: MeDto = { ...memberMe, employee: { ...memberMe.employee!, role } };
     const mock = mockApi({ 'GET /api/me': () => json(me), 'GET /api/approvals': () => json({ items: [] }) });
     const { unmount } = renderRoute('/duyet');
-    expect(await screen.findByText('Only Admin can access this page.')).toBeInTheDocument();
+    expect(await screen.findByText('Only Admin and CEO can access this page.')).toBeInTheDocument();
     expect(callsTo(mock, 'GET /api/approvals')).toHaveLength(0);
     unmount();
     vi.unstubAllGlobals();
