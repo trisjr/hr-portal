@@ -10,12 +10,13 @@ import type {
   ShiftName,
   ShiftStatusDto,
 } from '@hr-portal/contract';
-import { MessageSquareTextIcon, UserCogIcon, UserSearchIcon } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, MessageSquareTextIcon, UserCogIcon, UserSearchIcon } from 'lucide-react';
 import { useId } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { ApiHttpError } from '@/api';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
 import { PageHeader } from '@/components/ui/page-header';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -25,6 +26,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatDate, formatLongDate, formatTime, todayVn } from '@/lib/format';
 import { SHIFT_LABELS, SHIFT_STATUS_BADGES, SLOT_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
+import { useLiveReload } from '@/lib/use-live-reload';
 import { cn } from '@/lib/utils';
 import { Forbidden } from './Forbidden';
 import { NotFoundPage } from './NotFound';
@@ -337,6 +339,12 @@ function rangeOf(view: View, date: string): { from: string; to: string } {
   return { from, to: addDays(from, 4) };
 }
 
+/** Tải lại ngầm theo tín hiệu `today`, khi tab hiện lại và khi có mạng lại; chỉ gắn khi khoảng đang xem có hôm nay. */
+function LiveReload({ reload }: { reload: () => void }) {
+  useLiveReload(['today'], reload);
+  return null;
+}
+
 /**
  * Bảng mọi người trong phạm vi người xem, một ngày (Day) hoặc Thứ 2 đến Thứ 6 (Week), panel 4 mốc bên phải cho
  * `person`. Lựa chọn nằm trên URL (`?view=&date=&person=`) để chia sẻ link được.
@@ -344,7 +352,11 @@ function rangeOf(view: View, date: string): { from: string; to: string } {
 function Overview({ view, date, person }: { view: View; date: string; person: string | null }) {
   const [, setParams] = useSearchParams();
   const { from, to } = rangeOf(view, date);
-  const { state, retry } = useApi<AttendanceOverviewDto>(`/api/attendance-detail?from=${from}&to=${to}`);
+  // ‹ › lùi, tiến một ngày ở Day, một tuần ở Week.
+  const step = view === 'day' ? 1 : 7;
+  const { state, retry, refresh } = useApi<AttendanceOverviewDto>(`/api/attendance-detail?from=${from}&to=${to}`);
+  const today = todayVn();
+  const live = from <= today && today <= to;
   const dateId = useId();
 
   /** Đổi vài tham số URL, giữ nguyên các tham số khác (`null`: bỏ tham số). */
@@ -366,6 +378,7 @@ function Overview({ view, date, person }: { view: View; date: string; person: st
 
   return (
     <section>
+      {live && <LiveReload reload={refresh} />}
       <PageHeader
         title="Attendance detail"
         description="Everyone's punches for a day or a week. Select a person to see the source, note and device of each punch."
@@ -380,7 +393,18 @@ function Overview({ view, date, person }: { view: View; date: string; person: st
         <label htmlFor={dateId} className="shrink-0 text-sm font-medium">
           Date
         </label>
-        <DatePicker id={dateId} value={date} onChange={(d) => d !== '' && update({ date: d, person: null })} />
+        <div className="flex items-center gap-1.5">
+          <Button variant="outline" size="icon" aria-label={view === 'day' ? 'Previous day' : 'Previous week'} onClick={() => update({ date: addDays(date, -step), person: null })}>
+            <ChevronLeftIcon aria-hidden="true" />
+          </Button>
+          <DatePicker id={dateId} value={date} onChange={(d) => d !== '' && update({ date: d, person: null })} />
+          <Button variant="outline" size="icon" aria-label={view === 'day' ? 'Next day' : 'Next week'} onClick={() => update({ date: addDays(date, step), person: null })}>
+            <ChevronRightIcon aria-hidden="true" />
+          </Button>
+          <Button variant="secondary" onClick={() => update({ date: todayVn(), person: null })}>
+            Today
+          </Button>
+        </div>
         {view === 'week' && (
           <span className="text-sm text-muted-foreground">
             Week {formatDate(from).slice(0, 5)} – {formatDate(to)}
