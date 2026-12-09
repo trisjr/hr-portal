@@ -9,7 +9,7 @@ import { hashPersonalAccessToken, type PersonalAccessToken } from '../shared/mod
 import type { Clock } from '../shared/ports/clock.js';
 import type { PersonalAccessTokenStore } from '../shared/ports/personal-access-tokens.js';
 
-export const PERSONAL_ACCESS_TOKENS_FORBIDDEN = 'Only people who must log work can manage personal tokens.';
+export const PERSONAL_ACCESS_TOKENS_FORBIDDEN = 'Only active employees can manage personal tokens.';
 const BAD_NAME = 'Name must be 1 to 100 characters.';
 const BAD_DAYS = `days must be one of ${PERSONAL_ACCESS_TOKEN_LIFETIMES.join(', ')}.`;
 const MAX_NAME = 100;

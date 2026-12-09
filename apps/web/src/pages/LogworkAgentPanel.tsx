@@ -220,7 +220,7 @@ function TokenRow({ token, busy, onRevoke }: { token: PersonalAccessTokenDto; bu
 }
 
 /**
- * Panel "Connect an AI agent" của trang Logwork (ADR 0010): người phải logwork tạo, xem và thu hồi Token cá nhân để agent
+ * Panel "Connect an AI agent" của trang Logwork (ADR 0010, ADR 0013): mọi người `Active` tạo, xem và thu hồi Token cá nhân để agent
  * AI của mình ghi logwork qua `/mcp`. Chỉ dựng ở trang của chính người xem khi tính năng bật. Đang tải thì hiện skeleton
  * trong khung panel; tải, tạo hay thu hồi lỗi thì báo lỗi kèm nút Retry; trang Logwork vẫn dùng được.
  */
