@@ -99,7 +99,10 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     clickUp,
     clickUpArchives: t.repos.clickUpArchives,
     events,
-    syncTimesheetNow: (requestedBy) => ({ kind: 'started', done: runTimesheetSync({ kind: 'manual', requestedBy }) }),
+    syncTimesheetNow: (requestedBy) => ({
+      kind: 'started',
+      done: runTimesheetSync({ kind: 'manual', requestedBy }).catch((e: unknown) => deps.logger.error('Sync Bảng giờ tay lỗi', { error: String(e) })),
+    }),
   };
 
   const upns: Record<DevRole, string> = {

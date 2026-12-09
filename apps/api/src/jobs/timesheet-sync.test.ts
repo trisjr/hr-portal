@@ -503,6 +503,8 @@ describe('Bảng giờ: Admin sync tay', () => {
     const done = started(h);
 
     const night = syncAt(h, '2026-12-08');
+    // Cho lượt 23:00 kịp tới hàng đợi Bảng giờ trước khi mở flow.
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0));
     release();
     await Promise.all([done, night]);
 
