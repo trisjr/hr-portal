@@ -87,6 +87,7 @@ export type LoadingVariant =
   | 'report'
   | 'session'
   | 'logwork'
+  | 'attendance'
   | 'clickup-sync';
 
 /** Skeleton đồng bộ bố cục từng màn hình; luôn công bố `role="status"` ("Đang tải") cho trình đọc màn hình. */
@@ -277,6 +278,37 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
                   <Skeleton className="h-3 w-20" />
                   <Skeleton className="h-4 w-64 max-w-full" />
                 </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {variant === 'attendance' && (
+        // Cùng khung với Attendance detail dưới thanh công cụ: thanh lọc (ô tìm kiếm, nút lọc), rồi panel bảng với đầu bảng,
+        // dòng tiêu đề nhóm Unit và các dòng người.
+        <div className="flex flex-col">
+          <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+            <Skeleton className="h-11 w-full sm:w-80 md:h-9" />
+            <div className="flex gap-1.5">
+              {[16, 20, 16, 24].map((w, i) => (
+                <Skeleton key={i} className="h-10 md:h-8" style={{ width: `${w * 0.25}rem` }} />
+              ))}
+            </div>
+          </div>
+          <div className="overflow-hidden rounded-md border bg-card">
+            <div className="flex h-16 items-end gap-10 border-b px-3 pb-2.5">
+              <Skeleton className="h-3 w-16" />
+              <Skeleton className="hidden h-3 w-48 sm:block" />
+              <Skeleton className="hidden h-3 w-48 sm:block" />
+            </div>
+            <div className="border-b bg-muted px-3 py-2">
+              <Skeleton className="h-3 w-28" />
+            </div>
+            {Array.from({ length: 8 }, (_, i) => (
+              <div key={i} className="flex h-10 items-center gap-10 border-b px-3 last:border-b-0">
+                <Skeleton className="h-4 w-44" />
+                <Skeleton className="hidden h-4 w-72 sm:block" />
               </div>
             ))}
           </div>

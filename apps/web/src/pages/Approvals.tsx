@@ -1,12 +1,13 @@
 import type { ApprovalListDto, RequestType } from '@hr-portal/contract';
 import { CheckCircle2Icon, ChevronRightIcon, SearchIcon, XIcon } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 
 import { UnknownViewer } from '@/components/UnknownViewer';
 import { RequestTypeMark } from '@/components/view-cards/shared';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
+import { chipCount, FilterChip } from '@/components/ui/filter-chip';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
@@ -26,22 +27,6 @@ function workDateAge(date: string, today: string): string | null {
   if (Number.isNaN(days) || days < 0) return null;
   return days === 0 ? 'Today' : days === 1 ? '1 day ago' : `${days} days ago`;
 }
-
-/** Nút lọc dạng bật/tắt: đang chọn thì viền Amber Edge, nền amber mềm như `ChoiceRow`. */
-function FilterChip({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-3 text-sm font-medium whitespace-nowrap text-foreground transition-colors duration-150 ease-out not-aria-pressed:hover:bg-accent aria-pressed:border-primary-edge aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground md:h-8 md:px-2.5 md:text-[13px]"
-    >
-      {children}
-    </button>
-  );
-}
-
-const count = (n: number) => <span className="font-mono text-xs tabular-nums">({n})</span>;
 
 function ApprovalList() {
   const { state, retry, refresh } = useApi<ApprovalListDto>('/api/approvals');
@@ -130,12 +115,12 @@ function ApprovalList() {
                 className="-mx-4 flex w-[calc(100%+2rem)] items-center gap-1.5 overflow-x-auto px-4 py-1 sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:px-0 sm:py-0"
               >
                 <FilterChip pressed={typeFilter === 'ALL'} onClick={() => setTypeFilter('ALL')}>
-                  All {count(items.length)}
+                  All {chipCount(items.length)}
                 </FilterChip>
                 {availableTypes.map(([type, n]) => (
                   <FilterChip key={type} pressed={typeFilter === type} onClick={() => setTypeFilter(type)}>
                     <RequestTypeMark type={type} />
-                    {REQUEST_TITLE[type]} {count(n)}
+                    {REQUEST_TITLE[type]} {chipCount(n)}
                   </FilterChip>
                 ))}
               </div>
