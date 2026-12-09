@@ -23,10 +23,57 @@ export interface DataTableProps {
   className?: string;
 }
 
-/** Cột đầu dính; Hairline ngăn chỉ hiện khi bảng tràn (`data-overflow` trên vùng cuộn). */
-const PIN = 'sticky left-0 border-r border-r-transparent group-data-[overflow=true]/table:border-r-border';
+/** Cột đầu dính; Hairline ngăn chỉ hiện khi bảng tràn (`data-overflow` mà `useOverflowCue` ghi lên vùng cuộn). */
+export const PINNED_COLUMN = 'sticky left-0 border-r border-r-transparent group-data-[overflow=true]/table:border-r-border';
 /** Container hẹp: nội dung cột đầu rộng tối đa 8rem để còn chỗ cho các cột số. */
-const PIN_CAP = '@max-xl:max-w-32 @max-xl:whitespace-normal';
+export const PINNED_COLUMN_CAP = '@max-xl:max-w-32 @max-xl:whitespace-normal';
+
+/**
+ * Vùng cuộn của bảng ghim cột đầu ghi lên chính nó: có tràn không (`data-overflow`), bên phải còn cột chưa xem không
+ * (`data-more`). Gắn ref trả về vào vùng cuộn (class `group/table peer`); `enabled = false` thì không theo dõi.
+ */
+export function useOverflowCue(enabled: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!enabled || el === null) return;
+    const update = () => {
+      const hidden = el.scrollWidth - el.clientWidth;
+      el.dataset.overflow = String(hidden > 1);
+      el.dataset.more = String(hidden - el.scrollLeft > 1);
+      // Thanh cuộn dọc chiếm chỗ (Windows) thì ô chevron đứng sát bên trái nó, không đè lên.
+      el.parentElement?.style.setProperty('--scrollbar-width', `${el.offsetWidth - el.clientWidth - el.clientLeft * 2}px`);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    if (el.firstElementChild !== null) observer.observe(el.firstElementChild);
+    el.addEventListener('scroll', update, { passive: true });
+    return () => {
+      observer.disconnect();
+      el.removeEventListener('scroll', update);
+    };
+  }, [enabled]);
+  return ref;
+}
+
+/**
+ * Còn cột bên phải chưa xem: ô chevron phẳng ở mép phải đầu bảng (không bóng, không gradient). Đặt ngay sau vùng cuộn
+ * `peer` trong một khung `relative`; `className` đổi chiều cao cho khớp header nhiều tầng.
+ */
+export function OverflowCue({ className }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        'pointer-events-none absolute top-px right-[calc(var(--scrollbar-width,0px)+1px)] z-30 hidden h-10 w-8 items-center justify-center rounded-tr-[3px] border-b border-l bg-card text-muted-foreground peer-data-[more=true]:flex',
+        className,
+      )}
+    >
+      <ChevronRightIcon className="size-4" />
+    </div>
+  );
+}
 
 /** Bảng event (DESIGN.md "Bảng dày kiểu bảng event"): panel phẳng góc 4px, tiêu đề cột Label, dòng ngăn Hairline. */
 export function DataTable({
@@ -40,28 +87,8 @@ export function DataTable({
   className,
 }: DataTableProps) {
   const numericSet = numericColumns ? new Set(numericColumns) : null;
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useOverflowCue(pinFirstColumn);
   const pinned = (i: number) => pinFirstColumn && i === 0;
-
-  // Bảng ghim cột đầu ghi lên vùng cuộn: có tràn không (`data-overflow`), bên phải còn cột chưa xem không (`data-more`).
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!pinFirstColumn || el === null) return;
-    const update = () => {
-      const hidden = el.scrollWidth - el.clientWidth;
-      el.dataset.overflow = String(hidden > 1);
-      el.dataset.more = String(hidden - el.scrollLeft > 1);
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(el);
-    if (el.firstElementChild !== null) observer.observe(el.firstElementChild);
-    el.addEventListener('scroll', update, { passive: true });
-    return () => {
-      observer.disconnect();
-      el.removeEventListener('scroll', update);
-    };
-  }, [pinFirstColumn]);
 
   const region = (
     <div
@@ -96,10 +123,10 @@ export function DataTable({
                   className={cn(
                     'h-10 border-b px-3.5',
                     (isNumeric || isAction) && 'text-right',
-                    pinned(i) && [PIN, 'z-20 bg-card'],
+                    pinned(i) && [PINNED_COLUMN, 'z-20 bg-card'],
                   )}
                 >
-                  {pinned(i) ? <div className={PIN_CAP}>{head}</div> : head}
+                  {pinned(i) ? <div className={PINNED_COLUMN_CAP}>{head}</div> : head}
                 </TableHead>
               );
             })}
@@ -138,9 +165,9 @@ export function DataTable({
                   <TableCell
                     key={i}
                     data-label={label}
-                    className={cn(cellClass, pinned(i) && [PIN, 'z-[1] bg-card group-hover:bg-accent'])}
+                    className={cn(cellClass, pinned(i) && [PINNED_COLUMN, 'z-[1] bg-card group-hover:bg-accent'])}
                   >
-                    {pinned(i) ? <div className={PIN_CAP}>{cell}</div> : cell}
+                    {pinned(i) ? <div className={PINNED_COLUMN_CAP}>{cell}</div> : cell}
                   </TableCell>
                 );
               })}
@@ -155,13 +182,7 @@ export function DataTable({
   return (
     <div className="relative">
       {region}
-      {/* Còn cột bên phải chưa xem: ô chevron phẳng ở mép phải đầu bảng (không bóng, không gradient). */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-px right-px z-30 hidden h-10 w-8 items-center justify-center rounded-tr-[3px] border-b border-l bg-card text-muted-foreground peer-data-[more=true]:flex"
-      >
-        <ChevronRightIcon className="size-4" />
-      </div>
+      <OverflowCue />
     </div>
   );
 }
