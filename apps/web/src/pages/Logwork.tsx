@@ -961,7 +961,7 @@ function LogworkLoader({ month, person, people }: { month: string; person: strin
           aside={me.clickUpArchiveEnabled === true && own ? <ClickUpSyncPanel month={month} /> : null}
         />
       )}
-      {me.logworkMcpEnabled === true && own && state.data.required && <AgentPanel />}
+      {me.logworkMcpEnabled === true && own && <AgentPanel />}
     </section>
   );
 }

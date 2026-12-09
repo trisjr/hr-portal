@@ -80,27 +80,23 @@ describe('token cá nhân ở /mcp', () => {
     expect((await rawMcp(bearer(expiring.secret))).status).toBe(401);
   });
 
-  test('chủ token không còn Active hoặc không còn phải logwork: 401, không tool nào chạy, không ghi lần dùng', async () => {
+  test('chủ token không còn Active: 401, không tool nào chạy, không ghi lần dùng', async () => {
     const { t, rawMcp, createToken, tokens } = await setup();
     const { secret, token } = await createToken(MEMBER);
-    const id = t.employee('TNM001').id;
-    t.repos.employees.update(id, { logworkRequired: false });
-    expect((await rawMcp(bearer(secret), 'tools/call')).status).toBe(401);
-    t.repos.employees.update(id, { logworkRequired: true, active: false });
+    t.repos.employees.update(t.employee('TNM001').id, { active: false });
     expect((await rawMcp(bearer(secret), 'tools/call')).status).toBe(401);
     expect((await tokens.listOwn('TNM001')).find((x) => x.id === token.id)?.lastUsedAt).toBeNull();
   });
 
-  test('import:hr cho chủ token nghỉ hay thôi phải logwork: request ngay sau đó trả 401, không chờ làm mới cache', async () => {
+  test('import:hr thôi bắt chủ token logwork: token vẫn dùng được (ADR 0013); cho nghỉ: request ngay sau đó trả 401, không chờ làm mới cache', async () => {
     const { t, rawMcp, createToken } = await setup({ cachedEmployees: true });
     const { secret } = await createToken(MEMBER);
-    expect((await rawMcp(bearer(secret))).status).toBe(200);
     const id = t.employee('TNM001').id;
+    t.repos.employees.update(id, { logworkRequired: false });
+    expect((await rawMcp(bearer(secret))).status).toBe(200);
     t.repos.employees.update(id, { active: false });
     expect((await rawMcp(bearer(secret))).status).toBe(401);
-    t.repos.employees.update(id, { active: true, logworkRequired: false });
-    expect((await rawMcp(bearer(secret))).status).toBe(401);
-    t.repos.employees.update(id, { logworkRequired: true });
+    t.repos.employees.update(id, { active: true });
     expect((await rawMcp(bearer(secret))).status).toBe(200);
   });
 
@@ -1095,6 +1091,60 @@ describe('trang Logwork: chủ sửa, bỏ bản nháp qua /api/actions (ADR 001
       });
     }
     expect(await draftsOf(s)).toEqual([expect.objectContaining({ draftId, content: 'Sửa lỗi đăng nhập' })]);
+  });
+});
+
+describe('người ghi tự nguyện dùng agent (ADR 0013)', () => {
+  /** TNM020 là Admin: chấm công nhưng không bị bắt logwork. TNM030 là CEO: không chấm công, không bị bắt logwork. */
+  const VOLUNTARY = 'tnm020@tenomad.test';
+  const NON_PUNCHER = 'tnm030@tenomad.test';
+
+  test('người ghi tự nguyện có chấm công: trong ca thì recorded, ngoài ca thì draft', async () => {
+    const { t, punch, add } = await writer({ punchedIn: false, upn: VOLUNTARY });
+    expect(outOf(await add({ requestId: 'req-a' })).result).toBe('draft');
+    await punch(VOLUNTARY, 'CHECK_IN', 'Sáng');
+    const recorded = outOf(await add({ requestId: 'req-b' }));
+    expect(recorded.result).toBe('recorded');
+    expect(await t.repos.logworkEntries.listDay('TNM020', parseLocalDate('2026-12-07'))).toEqual([
+      expect.objectContaining({ lineId: recorded.line!.lineId }),
+    ]);
+  });
+
+  test('người không chấm công: agent ghi lúc nào cũng thành draft', async () => {
+    const { t, add } = await writer({ punchedIn: false, upn: NON_PUNCHER });
+    for (const [i, at] of (['09:00', '14:00', '21:00'] as const).entries()) {
+      t.clock.set(vn('2026-12-07', at));
+      expect(outOf(await add({ requestId: `req-${i}` })).result, at).toBe('draft');
+    }
+    expect(await t.repos.logworkEntries.listDay('TNM030', parseLocalDate('2026-12-07'))).toEqual([]);
+  });
+
+  test('người không chấm công xác nhận bản nháp vào ngày Logwork: thành dòng của ngày xác nhận; cuối tuần, ngày lễ, nghỉ phép cả ngày bị từ chối, bản nháp còn nguyên', async () => {
+    const { t, api, add } = await writer({ punchedIn: false, upn: NON_PUNCHER });
+    const first = outOf(await add({ requestId: 'req-a', content: 'Việc thứ 2' })).draft!;
+    const second = outOf(await add({ requestId: 'req-b', content: 'Việc khác' })).draft!;
+    const confirm = async (draftId: string) =>
+      (await (await api('POST', '/api/actions', NON_PUNCHER, { verb: 'confirmDraft', personnelId: 'TNM030', draftId })).json()) as ActionOut;
+    const draftIds = async () =>
+      (((await (await api('GET', '/api/logwork/2026-12', NON_PUNCHER)).json()) as MonthPage).drafts).map((d) => d.draftId);
+    const notWorking = { kind: 'message', text: 'This is not a working day for you.' };
+
+    t.clock.set(vn('2026-12-12', '09:00'));
+    expect(await confirm(second.draftId)).toEqual(notWorking);
+    await t.repos.holidays.addDates([parseLocalDate('2026-12-09')], 'Lễ thử');
+    t.clock.set(vn('2026-12-09', '09:00'));
+    expect(await confirm(second.draftId)).toEqual(notWorking);
+    t.repos.leaves.seed([{ personnelId: 'TNM030', date: parseLocalDate('2026-12-10'), type: 'P', half: 'Cả ngày' }]);
+    t.clock.set(vn('2026-12-10', '09:00'));
+    expect(await confirm(second.draftId)).toEqual({ kind: 'message', text: 'You are on leave all day today. Confirm drafts on a working day.' });
+    expect(await draftIds()).toEqual([first.draftId, second.draftId]);
+
+    t.clock.set(vn('2026-12-08', '10:00'));
+    expect((await confirm(first.draftId)).kind).not.toBe('message');
+    expect(await t.repos.logworkEntries.listDay('TNM030', parseLocalDate('2026-12-08'))).toEqual([
+      expect.objectContaining({ content: 'Việc thứ 2', addedAt: vn('2026-12-08', '10:00') }),
+    ]);
+    expect(await draftIds()).toEqual([second.draftId]);
   });
 });
 

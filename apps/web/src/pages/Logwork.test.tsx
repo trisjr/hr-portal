@@ -775,12 +775,12 @@ describe('Connect an AI agent', () => {
     expect(callsTo(mock, TOKENS)).toHaveLength(0);
   });
 
-  test('người ghi tự nguyện: không có panel, không gọi API token', async () => {
-    const mock = setupAgent([], { [PAGE]: () => json(month({ required: false })) });
+  test('người ghi tự nguyện (ADR 0013): có panel và danh sách token như người phải logwork', async () => {
+    const mock = setupAgent([token()], { [PAGE]: () => json(month({ required: false })) });
     renderRoute(`/logwork/${MONTH}`);
     await screen.findByText(OPTIONAL);
-    expect(screen.queryByRole('region', { name: 'Connect an AI agent' })).not.toBeInTheDocument();
-    expect(callsTo(mock, TOKENS)).toHaveLength(0);
+    expect(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByText('Claude Code laptop')).toBeInTheDocument();
+    expect(callsTo(mock, TOKENS)).toHaveLength(1);
   });
 
   test('xem logwork người khác: không có panel, không gọi API token', async () => {
