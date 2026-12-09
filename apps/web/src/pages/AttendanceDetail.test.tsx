@@ -1,10 +1,10 @@
 import type { AttendanceDetailDto, AttendanceOverviewDto, AttendanceOverviewPunchDto, MeDto } from '@hr-portal/contract';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import { routes } from '@/App';
 import { SessionProvider } from '@/session';
-import { callsTo, json, memberMe, mockApi } from '@/test-utils';
+import { callsTo, json, liveEvents, memberMe, mockApi } from '@/test-utils';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -172,6 +172,82 @@ test('đổi ngày: tải bảng ngày mới và bỏ person', async () => {
   fireEvent.click(screen.getByRole('button', { name: /December 15th, 2026/ }));
   await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-15`));
   expect(await screen.findByText('No one to show on this day')).toBeInTheDocument();
+});
+
+test('‹ và › ở Day lùi, tiến một ngày và bỏ person', async () => {
+  mockApi({
+    'GET /api/me': () => json(adminMe),
+    [range(DAY)]: () => json(OVERVIEW),
+    [range('2026-12-08')]: () => json(EMPTY),
+    [range('2026-12-06')]: () => json(EMPTY),
+  });
+  const router = renderAt(`${PATH}?date=${DAY}`);
+  await screen.findByRole('table');
+  fireEvent.click(screen.getByRole('button', { name: 'Next day' }));
+  await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-08`));
+  fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+  await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-06`));
+});
+
+test('‹ và › ở Week lùi, tiến 7 ngày, giữ view', async () => {
+  mockApi({
+    'GET /api/me': () => json(adminMe),
+    [WEEK_RANGE]: () => json(EMPTY_WEEK),
+    [`GET /api/attendance-detail?from=2026-12-14&to=2026-12-18`]: () => json(EMPTY_WEEK),
+  });
+  const router = renderAt(`${PATH}?date=2026-12-09&view=week`);
+  await screen.findByText('No one to show this week');
+  fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+  await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-16&view=week`));
+  expect(await screen.findByText('Week 14/12 – 18/12/2026')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
+  await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-09&view=week`));
+});
+
+test('Today đưa date về hôm nay, giữ view', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-09T05:00:00.000Z'));
+  mockApi({
+    'GET /api/me': () => json(adminMe),
+    [`GET /api/attendance-detail?from=2026-11-30&to=2026-12-04`]: () => json(EMPTY_WEEK),
+    [WEEK_RANGE]: () => json(EMPTY_WEEK),
+  });
+  const router = renderAt(`${PATH}?date=2026-12-01&view=week`);
+  fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
+  await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-09&view=week`));
+});
+
+test('khoảng đang xem có hôm nay: tín hiệu today tải lại bảng ngầm', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-07T05:00:00.000Z'));
+  let loads = 0;
+  // Lần tải lại: TNM003 không còn trong bảng.
+  const mock = mockApi({ 'GET /api/me': () => json(adminMe), [range(DAY)]: () => json(loads++ === 0 ? OVERVIEW : { ...OVERVIEW, rows: OVERVIEW.rows.slice(0, 1) }) });
+  renderAt(`${PATH}?date=${DAY}`);
+  expect(await screen.findByRole('button', { name: 'TNM003 - Lê Văn C (Sky)' })).toBeInTheDocument();
+  act(() => {
+    liveEvents().open();
+    liveEvents().emit('today');
+  });
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'TNM003 - Lê Văn C (Sky)' })).not.toBeInTheDocument());
+  expect(screen.getByRole('button', { name: 'TNM001 - Nguyễn Văn A (Ocean)' })).toBeInTheDocument();
+  expect(callsTo(mock, range(DAY))).toHaveLength(2);
+});
+
+test('khoảng đã qua: không nghe tín hiệu, tab hiện lại cũng không tải lại', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-07T05:00:00.000Z'));
+  const past = '2026-12-01';
+  const mock = mockApi({ 'GET /api/me': () => json(adminMe), [range(past)]: () => json(OVERVIEW) });
+  renderAt(`${PATH}?date=${past}`);
+  await screen.findByRole('table');
+  expect(() => liveEvents()).toThrow();
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  document.dispatchEvent(new Event('visibilitychange'));
+  visibility.mockRestore();
+  await new Promise((r) => setTimeout(r, 50));
+  expect(callsTo(mock, range(past))).toHaveLength(1);
 });
 
 test('mốc tự bấm hiện IP và User-Agent; mốc chấm hộ không có thiết bị; mốc cũ ghi trước khi có Thiết bị bấm', async () => {
