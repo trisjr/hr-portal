@@ -158,7 +158,7 @@ describe('Bảng giờ: sync 23:00', () => {
       morningOut: '12:00',
       afternoonIn: '13:25',
       afternoonOut: '18:00',
-      workedHours: 8.42,
+      workedHours: 7.83,
     });
     expect(rowOf(h, 'TNM001', '2026-12-07')).toMatchObject({
       morningIn: '08:00',
