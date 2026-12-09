@@ -82,9 +82,11 @@ export interface LogworkEntryDto {
  * Thêm, sửa, xóa qua `POST /api/actions` với verb `addLogwork`, `editLogwork`, `deleteLogwork`.
  */
 export interface LogworkEditorDto {
+  /** Người xem phải logwork; `false` là ghi tự nguyện, không có cảnh báo chưa có logwork. */
+  required: boolean;
   /** Hạng mục đang dùng, theo thứ tự Admin đặt; rỗng thì form hiện thông báo và không thêm được dòng. */
   categories: string[];
-  /** Theo giờ; rỗng thì hiện cảnh báo chưa có logwork. */
+  /** Theo giờ; rỗng mà `required` thì hiện cảnh báo chưa có logwork. */
   entries: LogworkEntryDto[];
 }
 
@@ -126,7 +128,7 @@ export interface LogworkMonthDto {
   month: string;
   /** Người có logwork trên trang: người xem, hoặc người người xem được đọc (#60). Khác người xem thì trang chỉ xem. */
   person: { personnelId: string; fullName: string };
-  /** `false`: người xem không phải logwork; `days` rỗng. */
+  /** `false`: người đó ghi tự nguyện (ADR 0013), không có ngày thiếu logwork; không còn `Active` thì `days` rỗng. */
   required: boolean;
   /** Giờ chốt công của tháng: 10:30 ngày 1 tháng sau. */
   closesAt: IsoDateTime;

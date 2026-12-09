@@ -6,7 +6,7 @@ import { logworkDraftDto, logworkEntryDto } from '../api/serialize.js';
 import { addFromAgent, logDraftWrite } from '../bot/handlers/logwork.js';
 import { discardDraft, editDraft } from '../bot/handlers/logwork-draft.js';
 import { firstDayOf, monthClosesAt, monthOf, previousMonthOf } from '../jobs/schedule.js';
-import type { Employee } from '../shared/model/employee.js';
+import { mustLogwork, type Employee } from '../shared/model/employee.js';
 import { activeCategoryNames, DRAFT_ID_PREFIX } from '../shared/model/logwork.js';
 import { localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
@@ -131,7 +131,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       const drafts = await deps.logworkDrafts.list(actor.personnelId);
       return json({
         person: { personnelId: actor.personnelId, fullName: actor.fullName },
-        required: actor.logworkRequired,
+        required: mustLogwork(actor),
         today,
         categories: activeCategoryNames(await deps.logworkCategories.list()),
         months,

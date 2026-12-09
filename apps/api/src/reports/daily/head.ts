@@ -1,4 +1,4 @@
-import { logworkApplies } from '../../shared/model/employee.js';
+import { mustLogwork } from '../../shared/model/employee.js';
 import type { Unit } from '../../shared/model/unit.js';
 import type { ReportAudience, ReportDocument } from '../../shared/ports/reports.js';
 import type { LocalDate } from '../../shared/time.js';
@@ -77,7 +77,7 @@ export function headDailyData(input: ReportInput, date: LocalDate): HeadDailyDat
   const noLogwork = facts
     .filter((f) => {
       const e = employees.get(f.personnelId);
-      return e !== undefined && logworkApplies(e) && requiredShifts(f).length > 0 && !logged.has(f.personnelId);
+      return e !== undefined && mustLogwork(e) && requiredShifts(f).length > 0 && !logged.has(f.personnelId);
     })
     .map(personOf);
 

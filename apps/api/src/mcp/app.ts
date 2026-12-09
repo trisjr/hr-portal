@@ -16,8 +16,8 @@ const BAD_ORIGIN = 'Invalid request.';
 const UNAUTHORIZED = 'A valid personal token is required.';
 
 /**
- * Người gọi theo header `Authorization: Bearer <token cá nhân>`: token còn hạn, chưa thu hồi, chủ token `Active` và phải
- * logwork. Thành công thì ghi lần dùng gần nhất. Không ghi log token hay hash của nó.
+ * Người gọi theo header `Authorization: Bearer <token cá nhân>`: token còn hạn, chưa thu hồi, chủ token `Active`.
+ * Thành công thì ghi lần dùng gần nhất. Không ghi log token hay hash của nó.
  */
 async function authenticate(deps: SiteDeps, store: PersonalAccessTokenStore, header: string | undefined): Promise<McpCaller | null> {
   const secret = /^Bearer\s+(\S+)$/i.exec(header ?? '')?.[1];
@@ -25,7 +25,7 @@ async function authenticate(deps: SiteDeps, store: PersonalAccessTokenStore, hea
   const now = deps.clock.now();
   const token = await store.findUsable(hashPersonalAccessToken(secret), now);
   if (token === null) return null;
-  // Repo gốc, không qua cache: `import:hr` cho nghỉ hay thôi phải logwork thì request kế tiếp bị chặn ngay.
+  // Repo gốc, không qua cache: `import:hr` cho nghỉ thì request kế tiếp bị chặn ngay.
   const actor = (await deps.employeeRepo.list()).find((e) => e.personnelId === token.personnelId) ?? null;
   if (!canUsePersonalAccessTokens(actor)) return null;
   await store.touch(token.id, now);

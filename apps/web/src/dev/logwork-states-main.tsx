@@ -79,7 +79,7 @@ const page = (): LogworkMonthDto => {
     categories: CATEGORIES,
     drafts: [],
   };
-  if (state === 'not-required') return { ...base, required: false, categories: [], days: [] };
+  if (state === 'optional') return { ...base, required: false, days: [...days].reverse() };
   if (state === 'empty') return { ...base, required: true, days: [] };
   return { ...base, required: true, days: [...days].reverse() };
 };

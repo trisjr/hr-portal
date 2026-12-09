@@ -401,7 +401,7 @@ test('ngày có mốc Admin chấm hộ: hiện ghi chú, không cờ thì khôn
 });
 
 const CATEGORIES = ['Dev', 'Review', 'Meeting'];
-const editor = (entries: LogworkEditorDto['entries'] = []): LogworkEditorDto => ({ categories: CATEGORIES, entries });
+const editor = (entries: LogworkEditorDto['entries'] = [], required = true): LogworkEditorDto => ({ required, categories: CATEGORIES, entries });
 const afternoonCheckOut = (state: CheckOutViewDto['state'], lw: LogworkEditorDto | null) =>
   today({
     punches: [
@@ -477,6 +477,14 @@ test('danh sách logwork mặc định thu gọn, bấm tiêu đề để mở v
   expect(screen.queryByRole('list', { name: "Today's logwork" })).not.toBeInTheDocument();
 });
 
+test('người ghi tự nguyện (required false), logwork trống: có form thêm dòng, không cảnh báo', async () => {
+  setup(afternoonCheckOut({ kind: 'open' }, editor([], false)));
+  renderRoute('/');
+  expect(await screen.findByRole('form', { name: 'Add logwork' })).toBeInTheDocument();
+  expect(screen.queryByText(NO_LOGWORK_YET)).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Confirm check-out' })).toBeEnabled();
+});
+
 test('logworkEditor null: không có form logwork, không cảnh báo, chỉ có nút Check-out', async () => {
   setup(afternoonCheckOut({ kind: 'open' }, null));
   renderRoute('/');
@@ -540,7 +548,7 @@ test('xóa dòng logwork gửi deleteLogwork với lineId sau khi xác nhận', 
 });
 
 test('không có hạng mục đang dùng: form hiện thông báo, không thêm được dòng (#67)', async () => {
-  setup(afternoonCheckOut({ kind: 'open' }, { categories: [], entries: [] }));
+  setup(afternoonCheckOut({ kind: 'open' }, { required: true, categories: [], entries: [] }));
   renderRoute('/');
   const form = await screen.findByRole('form', { name: 'Add logwork' });
   expect(within(form).getByText('No logwork categories yet. Ask Admin to add one.')).toBeInTheDocument();

@@ -72,13 +72,23 @@ describe('tạo và liệt kê token', () => {
     expect(await (await api('GET', '/api/personal-tokens', MEMBER)).json()).toHaveLength(2);
   });
 
-  test('người không phải logwork và owner không có hồ sơ nhận 403', async () => {
+  test('owner không có hồ sơ nhận 403', async () => {
     const { api } = await setupMcpServer({ now: NOW });
-    for (const upn of [ADMIN, OWNER_EMAIL]) {
-      expect((await api('GET', '/api/personal-tokens', upn)).status, upn).toBe(403);
-      expect((await api('POST', '/api/personal-tokens', upn, { name: 'x', days: 30 })).status, upn).toBe(403);
-      expect((await api('DELETE', '/api/personal-tokens/1', upn)).status, upn).toBe(403);
-    }
+    expect((await api('GET', '/api/personal-tokens', OWNER_EMAIL)).status).toBe(403);
+    expect((await api('POST', '/api/personal-tokens', OWNER_EMAIL, { name: 'x', days: 30 })).status).toBe(403);
+    expect((await api('DELETE', '/api/personal-tokens/1', OWNER_EMAIL)).status).toBe(403);
+  });
+
+  test('người ghi tự nguyện (không bị bắt logwork) tạo, đặt tên, dùng và thu hồi token như người phải logwork (ADR 0013)', async () => {
+    const { api, createToken, rawMcp } = await setupMcpServer({ now: NOW });
+    const created = await createToken(ADMIN, { name: '  Agent của Admin  ' });
+    expect(created.token.name).toBe('Agent của Admin');
+    expect(await (await api('GET', '/api/personal-tokens', ADMIN)).json()).toEqual([created.token]);
+    const bearer = { Authorization: `Bearer ${created.secret}` };
+    expect((await rawMcp(bearer)).status).toBe(200);
+    expect((await api('DELETE', `/api/personal-tokens/${created.token.id}`, ADMIN)).status).toBe(200);
+    expect((await rawMcp(bearer)).status).toBe(401);
+    expect(await (await api('GET', '/api/personal-tokens', ADMIN)).json()).toEqual([]);
   });
 
   test('người không còn Active nhận 403', async () => {
