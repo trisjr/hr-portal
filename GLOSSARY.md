@@ -50,6 +50,14 @@ _Avoid_: check-in sớm, vào sớm (dễ lẫn với về sớm)
 Ca mà khung giờ bấm mốc chưa đóng và chưa đủ mốc. Ca đang mở chưa có trạng thái. Đếm theo ca.
 _Avoid_: thiếu dữ liệu (đó là ca đã đóng mà vẫn thiếu mốc), chưa check-out (đó là đếm theo người)
 
+**Ca thiếu mốc** (`missingEntries`):
+Ca mà khung bấm đã đóng vẫn thiếu mốc In hoặc Out, và không có ca vắng phủ. Tự ghi Ro, không phải vi phạm; chỉ chấm hộ mới sửa được. Đếm theo ca.
+_Avoid_: thiếu dữ liệu, vắng không phép (đó là ca vắng Admin quyết Ro)
+
+**Chưa check-in** (`checkIn.notYet`):
+Người có ít nhất một ca mà khung In đã mở, chưa có mốc In và chưa tới giờ thành ca vắng (08:30 sáng, 14:00 chiều). Đếm theo người.
+_Avoid_: vắng, ca vắng (ca vắng chỉ có từ 08:30 hoặc 14:00)
+
 **Chưa check-out** (`checkOut.notYet`):
 Người có ít nhất một ca đang mở đã có mốc In mà chưa có mốc Out. Đếm theo người; người đó có thể vẫn đang làm hoặc làm bù.
 _Avoid_: ca đang mở (đó là đếm theo ca), thiếu mốc Out (đó là ca đã đóng)
