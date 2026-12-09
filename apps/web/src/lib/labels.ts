@@ -1,4 +1,4 @@
-import type { AbsenceDecisionDto, RequestStatus, RequestType, Role, ShiftName } from '@hr-portal/contract';
+import type { AbsenceDecisionDto, RequestStatus, RequestType, Role, ShiftName, ShiftStatusDto } from '@hr-portal/contract';
 
 /** Display labels matching `apps/api/src/bot/labels.ts`. */
 
@@ -28,6 +28,17 @@ export const SLOT_LABELS = {
 export const SHIFT_LABELS: Record<ShiftName, string> = {
   Sáng: 'Morning',
   Chiều: 'Afternoon',
+};
+
+/** Huy hiệu trạng thái ca: Đúng giờ, Muộn, rồi mã ca P, Ô, KL, L, Ro (mã giữ nguyên như bảng công, không dịch). */
+export const SHIFT_STATUS_BADGES: Record<ShiftStatusDto, { text: string; variant: 'success' | 'warning' | 'info' | 'secondary' | 'destructive' }> = {
+  'Đúng giờ': { text: 'On time', variant: 'success' },
+  Muộn: { text: 'Late', variant: 'warning' },
+  'Nghỉ phép (P)': { text: 'P', variant: 'info' },
+  'Nghỉ ốm (Ô)': { text: 'Ô', variant: 'info' },
+  'Nghỉ không lương (KL)': { text: 'KL', variant: 'info' },
+  'Nghỉ lễ (L)': { text: 'L', variant: 'secondary' },
+  'Vắng (Ro)': { text: 'Ro', variant: 'destructive' },
 };
 
 export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
