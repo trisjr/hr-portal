@@ -70,7 +70,7 @@ _Avoid_: device tracking, vân tay thiết bị
 Một ngày cả công ty nghỉ: mọi ca của mọi nhân viên mang mã L. Gồm ngày lễ theo luật, ngày nghỉ bù và ngày công ty tự cho nghỉ; thắng cả cuối tuần lẫn nghỉ phép.
 
 **Giờ làm** (`WorkedHours`):
-Tổng thời gian từ In đến Out của các ca trong một ngày, theo giờ mốc thật, không cắt theo khung ca. Ca thiếu In hoặc Out tính 0 giờ. Chỉ để xem, không ảnh hưởng cách tính công.
+Tổng thời gian từ In đến Out của các ca trong một ngày, theo giờ mốc thật, không cắt theo khung ca, nhưng mỗi ca tính tối đa 4 giờ nên cả ngày tối đa 8 giờ. Ca thiếu In hoặc Out tính 0 giờ. Chỉ để xem, không ảnh hưởng cách tính công.
 _Avoid_: giờ công, công (công tính theo ca, không theo giờ)
 
 **Bảng giờ** (`Timesheet`):

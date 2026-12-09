@@ -29,9 +29,16 @@ export interface Jobs {
   /** Làm mới cache, phát hiện lỡ khung, `tick()`, rồi tính lại toàn bộ khoảng ngày còn mở. */
   bootstrap(): Promise<void>;
   rescanLeaves: RescanLeaves;
+  /**
+   * Admin chạy sync Bảng giờ ngay, không chờ 23:00: chạy nền, kết quả báo vào Nhóm Admin. Đang có lượt sync (tay hoặc
+   * 23:00) chờ hay chạy thì `busy`; không có cổng Bảng giờ thì `off`. `done` xong khi lượt chạy xong, không bao giờ lỗi.
+   */
+  syncTimesheetNow(requestedBy: string): TimesheetSyncStart;
   start(): void;
   stop(): Promise<void>;
 }
+
+export type TimesheetSyncStart = { kind: 'started'; done: Promise<void> } | { kind: 'busy' } | { kind: 'off' };
 
 /**
  * Slot theo ca và `END_OF_DAY` chỉ có vào ngày làm việc (`daySlots`). Việc phải chạy mỗi ngày lịch, kể cả cuối tuần và

@@ -1,5 +1,6 @@
 import type {
   AdminEmployeeOptionDto,
+  AdminTimesheetSyncDto,
   ApiError,
   AttendanceDetailDto,
   AttendanceDetailPersonDto,
@@ -71,6 +72,7 @@ const FILE_TOO_LARGE = 'File exceeds 2 MB.';
 const EMPLOYEE_NOT_FOUND = 'Employee not found.';
 const CATEGORY_NOT_FOUND = 'Category not found.';
 const UNIT_NOT_FOUND = 'Unit not found.';
+export const TIMESHEET_SYNC_BUSY = 'A timesheet sync is already running. Try again when it finishes.';
 
 const invalid = (errors: string[]): EmployeeErrorDto => ({
   error: errors.length === 1 ? errors[0]! : `${errors.length} errors found, nothing was saved.`,
@@ -124,6 +126,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       isOwner,
       clickUpArchiveEnabled: deps.clickUp !== null,
       logworkMcpEnabled: (deps.personalAccessTokens ?? null) !== null,
+      timesheetSyncEnabled: (deps.syncTimesheetNow ?? null) !== null,
       employee: employee && {
         personnelId: employee.personnelId,
         fullName: employee.fullName,
@@ -498,6 +501,20 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
     const result = await adminClickUpSync(clickUpDeps, body);
     return result.kind === 'ok' ? c.json(result.value) : c.json({ error: result.error } satisfies ApiError, 400);
+  });
+
+  // Admin chạy sync Bảng giờ ngay (ADR 0008): chạy nền, kết quả báo vào Nhóm Admin. Không đặt `TIMESHEET_FLOW_URL` thì như không có route.
+  app.post('/api/admin/timesheet-sync', (c) => {
+    const start = deps.syncTimesheetNow ?? null;
+    const result = start === null ? { kind: 'off' as const } : start(c.get('viewer').employee!.fullName);
+    switch (result.kind) {
+      case 'off':
+        return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
+      case 'busy':
+        return c.json({ error: TIMESHEET_SYNC_BUSY } satisfies ApiError, 409);
+      case 'started':
+        return c.json({ status: 'started' } satisfies AdminTimesheetSyncDto, 202);
+    }
   });
 
   // Hạng mục logwork (#67): chỉ Admin, qua middleware `/api/admin/*`.
