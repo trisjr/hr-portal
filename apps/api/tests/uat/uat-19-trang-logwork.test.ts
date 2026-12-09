@@ -150,4 +150,5 @@ describe('Trang Logwork: các ngày làm việc của một tháng (#59)', () =>
     const after = await sim.logworkPage('TNM001', '2026-12');
     expect(entriesOn(after, '2026-12-08')).toEqual([LINE]);
     expect(after.days.find((x) => x.date === '2026-12-08')?.onLeave).toBe(true);
-  });});
+  });
+});

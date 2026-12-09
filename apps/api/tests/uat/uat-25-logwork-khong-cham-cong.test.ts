@@ -65,6 +65,14 @@ describe('Người không chấm công ghi logwork', () => {
     expect((await sim.logworkPage(CEO, '2026-11')).days).toEqual([]);
   });
 
+  it('có LogworkRequired mà không chấm công thì không phải logwork: trang có required false', async () => {
+    const { h, sim } = await setup();
+    const ceo = (await h.repos.employees.list()).find((e) => e.personnelId === CEO)!;
+    h.repos.employees.update(ceo.id, { logworkRequired: true });
+    await h.cache.refresh();
+    expect((await sim.logworkPage(CEO, '2026-12')).required).toBe(false);
+  });
+
   it('có dòng vẫn không có bản ghi chấm công, ngày thiếu logwork hay thẻ Nhóm Admin', async () => {
     const { h, sim } = await setup();
     await h.jobs.bootstrap();

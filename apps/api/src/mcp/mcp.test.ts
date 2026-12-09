@@ -163,6 +163,19 @@ describe('get_logwork_context', () => {
   });
 });
 
+describe('get_logwork_context của người có LogworkRequired mà không chấm công', () => {
+  test('required false: không chấm công thì không phải logwork', async () => {
+    const { t, connect, createToken } = await setup();
+    const member = (await t.repos.employees.list()).find((e) => e.personnelId === 'TNM001')!;
+    t.repos.employees.update(member.id, { attendanceRequired: false });
+    const { secret } = await createToken(MEMBER);
+    const { client } = await connect(secret);
+
+    const result = await client.callTool({ name: 'get_logwork_context', arguments: {} });
+    expect(result.structuredContent).toMatchObject({ required: false });
+  });
+});
+
 describe('list_logwork_days', () => {
   test('các ngày phải logwork tới hôm nay kèm dòng; ngày không dòng và không nghỉ cả ngày có cờ empty', async () => {
     const { t, connect, createToken } = await setup();

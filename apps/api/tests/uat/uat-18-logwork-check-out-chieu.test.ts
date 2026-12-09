@@ -20,7 +20,6 @@ const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
 
 const CHECK_OUT_PM = (date: string) => ({ kind: 'CHECK_OUT', workDate: d(date), shift: 'Chiều' }) as const;
 
-
 /** Hạng mục `categories` do Admin thêm sẵn trong DB (#67). */
 async function setup(date = DAY, categories = CATEGORIES) {
   const h = createHarness({ now: vn(date, '07:55'), employees: FIXTURE_EMPLOYEES });

@@ -58,9 +58,9 @@ describe('describeDay: logwork', () => {
     expect(describeDay(logworkDay('Không', 'Chờ duyệt', AFTER_DEADLINE)).dayViolations).toEqual([]);
   });
 
-  it('R30 LogworkRequired = Không thì không vi phạm', () => {
+  it('R30 ngày thiếu logwork bị từ chối vẫn vi phạm dù người đó đã thôi phải logwork (ADR 0013)', () => {
     const input = { ...logworkDay('Không', 'Từ chối'), employee: employee({ logworkRequired: false }) };
-    expect(describeDay(input).dayViolations).toEqual([]);
+    expect(describeDay(input).dayViolations).toEqual(['NO_LOGWORK']);
   });
 });
 

@@ -1,5 +1,5 @@
 import { punchNoteOf, recordIdOf, type ShiftName } from '../shared/model/attendance.js';
-import { mayLogWork, mustLogWork, type Employee } from '../shared/model/employee.js';
+import { mayLogwork, mustLogwork, type Employee } from '../shared/model/employee.js';
 import { activeCategoryNames } from '../shared/model/logwork.js';
 import type { CardIntent } from '../shared/ports/card-sender.js';
 import type { LocalDate } from '../shared/time.js';
@@ -31,12 +31,12 @@ export async function logworkEditorOf(
   workDate: LocalDate,
   shift: ShiftName,
 ): Promise<LogworkEditor | null> {
-  if (shift !== 'Chiều' || !mayLogWork(employee)) return null;
+  if (shift !== 'Chiều' || !mayLogwork(employee)) return null;
   const [categories, entries] = await Promise.all([
     deps.logworkCategories.list(),
     deps.logworkEntries.listDay(employee.personnelId, workDate),
   ]);
-  return { required: mustLogWork(employee), categories: activeCategoryNames(categories), entries };
+  return { required: mustLogwork(employee), categories: activeCategoryNames(categories), entries };
 }
 
 /** Dựng view của một intent từ dữ liệu hiện tại; chỉ đọc. */
