@@ -239,7 +239,7 @@ export async function refreshLogwork(ctx: RefreshContext, date: LocalDate, now: 
       const base = current ?? { ...emptyRecord(e, date), ...ctx.rules.computeDay(input(null)) };
       // Handler có thể đã đặt `Có`, `Đã giải trình` trong lúc đọc dòng logwork: không đè.
       if (current !== null && !REREAD.includes(current.logworkStatus)) return current;
-      const clickUpTasks = status === 'Có' ? formatLogworkLines(date, daily.lines) : base.clickUpTasks;
+      const clickUpTasks = daily.lines.length > 0 ? formatLogworkLines(date, daily.lines) : base.clickUpTasks;
       return { ...base, logworkStatus: status, clickUpTasks };
     });
   });
