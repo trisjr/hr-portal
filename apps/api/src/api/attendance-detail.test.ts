@@ -524,6 +524,20 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
     expect((await row('tnm011@tenomad.test')).days[0]).toEqual({ date: DAY, outOfScope: true });
   });
 
+  test('tuần có người chuyển Unit từ Thứ 4: Head cũ thấy Thứ 2, Thứ 3, các ngày còn lại outOfScope; Head mới ngược lại', async () => {
+    // Thứ 4 15:00: TNM001 đã sang Pixel (hồ sơ hiện tại), bản ghi Thứ 2, Thứ 3 mang Ocean, Thứ 4 mang Pixel; Thứ 5, Thứ 6 chưa có bản ghi.
+    const employees = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM001' ? { ...e, unit: unitOf('Pixel') } : e));
+    const s = setup('15:00', { employees });
+    s.h.clock.set(vn('2026-12-09', '15:00'));
+    for (const [date, unit] of [[DAY, 'Ocean'], ['2026-12-08', 'Ocean'], ['2026-12-09', 'Pixel']] as const) {
+      const r = emptyRecord(s.h.people.find((p) => p.personnelId === 'TNM001')!, parseLocalDate(date));
+      await s.h.repos.attendance.mutate(r.recordId, () => ({ ...r, unit: unitOf(unit), inMorning: vn(date, '08:00') }));
+    }
+    const row = async (upn: string) => (await overview(s, DAY, '2026-12-11', upn)).rows.find((x) => x.personnelId === 'TNM001')!;
+    expect((await row(HEAD)).days.map((d) => d.outOfScope)).toEqual([false, false, true, true, true]);
+    expect((await row('tnm011@tenomad.test')).days.map((d) => d.outOfScope)).toEqual([true, true, false, false, false]);
+  });
+
   test('Head không có Unit: bảng rỗng, không phải 403', async () => {
     const employees = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM010' ? { ...e, unit: null } : e));
     const s = setup('15:00', { employees });

@@ -1,5 +1,6 @@
 import type {
   AttendanceDetailDto,
+  AttendanceOverviewDayDto,
   AttendanceOverviewDto,
   AttendanceOverviewPunchDto,
   AttendanceOverviewRowDto,
@@ -7,6 +8,7 @@ import type {
   PunchSlotDto,
   PunchTriggerDto,
   ShiftName,
+  ShiftStatusDto,
 } from '@hr-portal/contract';
 import { MessageSquareTextIcon, UserCogIcon, UserSearchIcon } from 'lucide-react';
 import { useId } from 'react';
@@ -19,9 +21,11 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { formatLongDate, formatTime, todayVn } from '@/lib/format';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { formatDate, formatLongDate, formatTime, todayVn } from '@/lib/format';
 import { SHIFT_LABELS, SHIFT_STATUS_BADGES, SLOT_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
+import { cn } from '@/lib/utils';
 import { Forbidden } from './Forbidden';
 import { NotFoundPage } from './NotFound';
 
@@ -132,6 +136,19 @@ function PunchCell({ punch }: { punch: AttendanceOverviewPunchDto }) {
   );
 }
 
+/** Tên trong cột người: màn hình hẹp hiện mã và Tên ngắn (không có thì họ tên), màn hình rộng hiện nhãn đầy đủ. */
+function PersonName({ row }: { row: AttendanceOverviewRowDto }) {
+  return (
+    <>
+      <span className="flex flex-col whitespace-normal sm:hidden">
+        <span className="font-mono text-xs text-muted-foreground">{row.personnelId}</span>
+        <span>{row.shortName ?? row.fullName}</span>
+      </span>
+      <span className="hidden sm:inline">{row.label}</span>
+    </>
+  );
+}
+
 /** Bảng một ngày: mỗi người một dòng, bấm dòng để mở panel chi tiết. Cột tên dính bên trái khi cuộn ngang. */
 function DayTable({ rows, onOpen }: { rows: AttendanceOverviewRowDto[]; onOpen: (personnelId: string) => void }) {
   return (
@@ -154,11 +171,7 @@ function DayTable({ rows, onOpen }: { rows: AttendanceOverviewRowDto[]; onOpen: 
             <TableRow key={row.personnelId} className="cursor-pointer" onClick={() => onOpen(row.personnelId)}>
               <TableCell className="sticky left-0 z-10 bg-background">
                 <button type="button" aria-label={row.label} className="text-left font-medium outline-none focus-visible:underline">
-                  <span className="flex flex-col whitespace-normal sm:hidden">
-                    <span className="font-mono text-xs text-muted-foreground">{row.personnelId}</span>
-                    <span>{row.shortName ?? row.fullName}</span>
-                  </span>
-                  <span className="hidden sm:inline">{row.label}</span>
+                  <PersonName row={row} />
                 </button>
               </TableCell>
               {day !== undefined && !day.outOfScope && (
@@ -182,45 +195,221 @@ function DayTable({ rows, onOpen }: { rows: AttendanceOverviewRowDto[]; onOpen: 
   );
 }
 
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** Tiêu đề cột ngày ở Week: `Mon 07/12`. */
+function weekdayLabel(date: string): string {
+  return `${WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]} ${formatDate(date).slice(0, 5)}`;
+}
+
+/** Giờ một mốc trong ô tuần, kèm dấu chấm hộ và ghi chú mốc; mốc trống là "—". */
+function WeekPunch({ punch }: { punch: AttendanceOverviewPunchDto }) {
+  return (
+    <span className="inline-flex items-center gap-0.5">
+      {formatTime(punch.time)}
+      {punch.proxyPunch && (
+        <Marker label="Proxy punch">
+          <UserCogIcon aria-hidden="true" />
+        </Marker>
+      )}
+      {punch.hasPunchNote && (
+        <Marker label="Has punch note">
+          <MessageSquareTextIcon aria-hidden="true" />
+        </Marker>
+      )}
+    </span>
+  );
+}
+
 /**
- * Bảng mọi người trong phạm vi người xem cho ngày `date`, panel 4 mốc bên phải cho `person`. Lựa chọn nằm trên URL
- * (`?date=&person=`) để chia sẻ link được.
+ * Một ca trong ô tuần: `in – out`; ca không có mốc nào mà có mã P, Ô, KL, L, Ro thì hiện mã thay cho giờ. Ca Muộn tô màu
+ * cảnh báo, kèm chữ "Late" ẩn cho trình đọc màn hình.
  */
-function DayOverview({ date, person }: { date: string; person: string | null }) {
+function WeekShift({ punchIn, punchOut, status }: { punchIn: AttendanceOverviewPunchDto; punchOut: AttendanceOverviewPunchDto; status: ShiftStatusDto | null }) {
+  if (punchIn.time === null && punchOut.time === null) {
+    const code = status !== null && status !== 'Đúng giờ' && status !== 'Muộn';
+    return <span className="block min-h-5">{code && <Badge variant={SHIFT_STATUS_BADGES[status].variant}>{SHIFT_STATUS_BADGES[status].text}</Badge>}</span>;
+  }
+  const late = status === 'Muộn';
+  return (
+    <span className={cn('flex min-h-5 w-fit items-center gap-1 rounded-sm font-mono', late && 'bg-warning-soft px-1 text-warning-soft-foreground')}>
+      <WeekPunch punch={punchIn} /> – <WeekPunch punch={punchOut} />
+      {late && <span className="sr-only">Late</span>}
+    </span>
+  );
+}
+
+/**
+ * Ô một ngày của một người ở Week: nút mở panel, tên là người và ngày, mô tả là giờ hai ca (kể cả chữ "Late") để trình
+ * đọc màn hình đọc được. Ngày lễ chưa có mã ca hiện L.
+ */
+function WeekCell({
+  row,
+  day,
+  holiday,
+  onOpen,
+}: {
+  row: AttendanceOverviewRowDto;
+  day: Extract<AttendanceOverviewDayDto, { outOfScope: false }>;
+  holiday: boolean;
+  onOpen: (date: string, personnelId: string) => void;
+}) {
+  const contentId = useId();
+  const status = (shift: ShiftName) => day.shiftStatus[shift] ?? (holiday ? 'Nghỉ lễ (L)' : null);
+  return (
+    <TableCell className="p-1">
+      <button
+        type="button"
+        aria-label={`${row.label}, ${formatLongDate(day.date)}`}
+        aria-describedby={contentId}
+        onClick={() => onOpen(day.date, row.personnelId)}
+        className="flex w-full cursor-pointer flex-col rounded-md px-1 py-1 text-left outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        <span id={contentId} className="flex flex-col gap-1">
+          <WeekShift punchIn={day.punches.inMorning} punchOut={day.punches.outMorning} status={status('Sáng')} />
+          <WeekShift punchIn={day.punches.inAfternoon} punchOut={day.punches.outAfternoon} status={status('Chiều')} />
+        </span>
+      </button>
+    </TableCell>
+  );
+}
+
+/**
+ * Bảng một tuần: mỗi người một dòng, mỗi ngày một ô hai dòng (ca sáng, ca chiều). Ngày lễ chưa có mã ca hiện L. Ngày
+ * ngoài phạm vi của Head hiện "Other Unit" và không bấm được; bấm ô khác để mở panel ngày đó của người đó.
+ */
+function WeekTable({ overview, onOpen }: { overview: AttendanceOverviewDto; onOpen: (date: string, personnelId: string) => void }) {
+  const today = todayVn();
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="sticky left-0 z-10 bg-background">Person</TableHead>
+          {overview.days.map((d) => (
+            <TableHead key={d.date} aria-current={d.date === today ? 'date' : undefined} className={cn(d.date === today && 'text-primary')}>
+              {weekdayLabel(d.date)}
+              {d.holiday && <span className="block text-[10px] normal-case">Holiday</span>}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {overview.rows.map((row) => (
+          <TableRow key={row.personnelId}>
+            <TableCell className="sticky left-0 z-10 bg-background font-medium">
+              <PersonName row={row} />
+            </TableCell>
+            {row.days.map((day, i) => {
+              if (day.outOfScope) {
+                return (
+                  <TableCell key={day.date} className="text-muted-foreground">
+                    Other Unit
+                  </TableCell>
+                );
+              }
+              return <WeekCell key={day.date} row={row} day={day} holiday={overview.days[i]?.holiday === true} onOpen={onOpen} />;
+            })}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+type View = 'day' | 'week';
+
+/** `YYYY-MM-DD` cộng `n` ngày (tính theo UTC để không lệch múi giờ). */
+function addDays(date: string, n: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Thứ 2 của tuần chứa `date` (Chủ nhật thuộc tuần kết thúc hôm đó). */
+function mondayOf(date: string): string {
+  return addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
+}
+
+/** Khoảng ngày cần tải: một ngày ở Day, Thứ 2 đến Thứ 6 của tuần chứa `date` ở Week. */
+function rangeOf(view: View, date: string): { from: string; to: string } {
+  if (view === 'day') return { from: date, to: date };
+  const from = mondayOf(date);
+  return { from, to: addDays(from, 4) };
+}
+
+/**
+ * Bảng mọi người trong phạm vi người xem, một ngày (Day) hoặc Thứ 2 đến Thứ 6 (Week), panel 4 mốc bên phải cho
+ * `person`. Lựa chọn nằm trên URL (`?view=&date=&person=`) để chia sẻ link được.
+ */
+function Overview({ view, date, person }: { view: View; date: string; person: string | null }) {
   const [, setParams] = useSearchParams();
-  const { state, retry } = useApi<AttendanceOverviewDto>(`/api/attendance-detail?from=${date}&to=${date}`);
+  const { from, to } = rangeOf(view, date);
+  const { state, retry } = useApi<AttendanceOverviewDto>(`/api/attendance-detail?from=${from}&to=${to}`);
   const dateId = useId();
+
+  /** Đổi vài tham số URL, giữ nguyên các tham số khác (`null`: bỏ tham số). */
+  const update = (patch: Record<string, string | null>) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      for (const [k, v] of Object.entries(patch)) {
+        if (v === null) next.delete(k);
+        else next.set(k, v);
+      }
+      return next;
+    });
 
   if (state.status === 'error' && state.error instanceof ApiHttpError && state.error.status === 403) {
     return <Forbidden message={state.error.message} />;
   }
-  const rows = state.status === 'ready' ? state.data.rows : null;
-  const label = rows?.find((r) => r.personnelId === person)?.label ?? person;
+  const overview = state.status === 'ready' ? state.data : null;
+  const label = overview?.rows.find((r) => r.personnelId === person)?.label ?? person;
 
   return (
     <section>
-      <PageHeader title="Attendance detail" description="Everyone's punches for the day. Select a person to see the source, note and device of each punch." />
-      <div className="mb-6 flex items-center gap-3">
+      <PageHeader
+        title="Attendance detail"
+        description="Everyone's punches for a day or a week. Select a person to see the source, note and device of each punch."
+      />
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <Tabs value={view} onValueChange={(v) => update({ view: v })}>
+          <TabsList aria-label="View">
+            <TabsTrigger value="day">Day</TabsTrigger>
+            <TabsTrigger value="week">Week</TabsTrigger>
+          </TabsList>
+        </Tabs>
         <label htmlFor={dateId} className="shrink-0 text-sm font-medium">
           Date
         </label>
-        <DatePicker id={dateId} value={date} onChange={(d) => d !== '' && setParams({ date: d })} />
+        <DatePicker id={dateId} value={date} onChange={(d) => d !== '' && update({ date: d, person: null })} />
+        {view === 'week' && (
+          <span className="text-sm text-muted-foreground">
+            Week {formatDate(from).slice(0, 5)} – {formatDate(to)}
+          </span>
+        )}
       </div>
       {state.status === 'loading' && <LoadingState />}
       {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
-      {rows !== null && rows.length === 0 && (
-        <EmptyState title="No one to show on this day" icon={<UserSearchIcon className="size-5" aria-hidden="true" />}>
-          Nobody in your scope had to punch or punched on {formatLongDate(date)}. Pick another date.
+      {overview !== null && overview.rows.length === 0 && (
+        <EmptyState title={view === 'day' ? 'No one to show on this day' : 'No one to show this week'} icon={<UserSearchIcon className="size-5" aria-hidden="true" />}>
+          {view === 'day'
+            ? `Nobody in your scope had to punch or punched on ${formatLongDate(date)}.`
+            : `Nobody in your scope had to punch or punched from ${formatDate(from)} to ${formatDate(to)}.`}{' '}
+          Pick another date.
         </EmptyState>
       )}
-      {rows !== null && rows.length > 0 && <DayTable rows={rows} onOpen={(p) => setParams({ date, person: p })} />}
-      <Sheet open={person !== null} onOpenChange={(open) => !open && setParams({ date })}>
+      {overview !== null && overview.rows.length > 0 && view === 'day' && (
+        <DayTable rows={overview.rows} onOpen={(p) => update({ date, person: p })} />
+      )}
+      {overview !== null && overview.rows.length > 0 && view === 'week' && (
+        <WeekTable overview={overview} onOpen={(d, p) => update({ date: d, person: p })} />
+      )}
+      <Sheet open={person !== null} onOpenChange={(open) => !open && update({ person: null })}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
           <SheetHeader>
             <SheetTitle>{label}</SheetTitle>
             <SheetDescription>{formatLongDate(date)}</SheetDescription>
           </SheetHeader>
-          <div className="px-4 pb-4">{person !== null && <DayDetail key={person} date={date} person={person} />}</div>
+          <div className="px-4 pb-4">{person !== null && <DayDetail key={`${date}:${person}`} date={date} person={person} />}</div>
         </SheetContent>
       </Sheet>
     </section>
@@ -228,12 +417,15 @@ function DayOverview({ date, person }: { date: string; person: string | null }) 
 }
 
 /**
- * `/chi-tiet-cham-cong`: bảng chấm công một ngày của mọi người trong phạm vi người xem, bấm một người để xem 4 mốc kèm
- * Thiết bị bấm, chỉ xem (ADR 0007). Ngày mặc định là hôm nay. Người không có quyền nhận 403 từ API và thấy trang Forbidden.
+ * `/chi-tiet-cham-cong`: bảng chấm công một ngày hoặc một tuần của mọi người trong phạm vi người xem, bấm một người để
+ * xem 4 mốc kèm Thiết bị bấm, chỉ xem (ADR 0007). Mặc định là Day, hôm nay. Người không có quyền nhận 403 từ API và thấy
+ * trang Forbidden.
  */
 export function AttendanceDetailPage() {
   const [params] = useSearchParams();
+  const view: View = params.get('view') === 'week' ? 'week' : 'day';
   const date = params.get('date') ?? todayVn();
   if (!DATE.test(date)) return <NotFoundPage />;
-  return <DayOverview key={date} date={date} person={params.get('person')} />;
+  // Week giữ một lượt tải cho cả tuần: bấm ô đổi `date` trong tuần không tải lại bảng.
+  return <Overview key={`${view}:${rangeOf(view, date).from}`} view={view} date={date} person={params.get('person')} />;
 }

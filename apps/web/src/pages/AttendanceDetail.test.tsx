@@ -66,6 +66,12 @@ const OVERVIEW: AttendanceOverviewDto = {
 const EMPTY: AttendanceOverviewDto = { days: [{ date: DAY, holiday: false }], rows: [] };
 const range = (date: string) => `GET /api/attendance-detail?from=${date}&to=${date}`;
 
+const MON = '2026-12-07';
+const FRI = '2026-12-11';
+const WEEK_RANGE = `GET /api/attendance-detail?from=${MON}&to=${FRI}`;
+const WEEK_DAYS = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'];
+const EMPTY_WEEK: AttendanceOverviewDto = { days: WEEK_DAYS.map((date) => ({ date, holiday: false })), rows: [] };
+
 const DETAIL: AttendanceDetailDto = {
   person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn A' },
   date: DAY,
@@ -270,4 +276,122 @@ test('Member mở thẳng URL: trang Forbidden', async () => {
   renderAt(`${PATH}?date=${DAY}&person=TNM001`);
   expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeInTheDocument();
   expect(screen.getByText(text)).toBeInTheDocument();
+});
+
+test('nút Day / Week ghi view lên URL, giữ date; Week tải Thứ 2 đến Thứ 6 của tuần chứa date', async () => {
+  mockApi({ 'GET /api/me': () => json(adminMe), [range('2026-12-09')]: () => json(EMPTY), [WEEK_RANGE]: () => json(EMPTY_WEEK) });
+  const router = renderAt(`${PATH}?date=2026-12-09`);
+  const day = await screen.findByRole('tab', { name: 'Day' });
+  expect(day).toHaveAttribute('aria-selected', 'true');
+
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Week' }));
+  await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-09&view=week`));
+  expect(await screen.findByText('Week 07/12 – 11/12/2026')).toBeInTheDocument();
+  expect(await screen.findByText('No one to show this week')).toBeInTheDocument();
+
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Day' }));
+  await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-09&view=day`));
+  expect(await screen.findByText('No one to show on this day')).toBeInTheDocument();
+});
+
+const blankDay = (date: string) => ({
+  date,
+  outOfScope: false as const,
+  punches: { inMorning: NONE, outMorning: NONE, inAfternoon: NONE, outAfternoon: NONE },
+  shiftStatus: { Sáng: null, Chiều: null },
+});
+
+/**
+ * Tuần 07–11/12, Thứ 4 là Ngày lễ. TNM001: Thứ 2 có đủ 4 mốc (In sáng Muộn, Out sáng chấm hộ, In chiều có ghi chú mốc),
+ * Thứ 3 nghỉ P sáng và Ro chiều, Thứ 4 chưa có bản ghi, Thứ 5 thuộc Unit khác, Thứ 6 chưa tới.
+ */
+const WEEK: AttendanceOverviewDto = {
+  days: WEEK_DAYS.map((date) => ({ date, holiday: date === '2026-12-09' })),
+  rows: [
+    {
+      personnelId: 'TNM001',
+      label: 'TNM001 - Nguyễn Văn A (Ocean)',
+      fullName: 'Nguyễn Văn A',
+      shortName: 'AnNV',
+      days: [
+        {
+          date: '2026-12-07',
+          outOfScope: false,
+          punches: {
+            inMorning: punch('2026-12-07T01:05:00.000Z'),
+            outMorning: punch('2026-12-07T05:00:00.000Z', { proxyPunch: true }),
+            inAfternoon: punch('2026-12-07T06:31:00.000Z', { hasPunchNote: true }),
+            outAfternoon: punch('2026-12-07T10:30:00.000Z'),
+          },
+          shiftStatus: { Sáng: 'Muộn', Chiều: 'Đúng giờ' },
+        },
+        { ...blankDay('2026-12-08'), shiftStatus: { Sáng: 'Nghỉ phép (P)', Chiều: 'Vắng (Ro)' } },
+        blankDay('2026-12-09'),
+        { date: '2026-12-10', outOfScope: true },
+        blankDay('2026-12-11'),
+      ],
+    },
+  ],
+};
+
+/** Các ô của dòng đầu trong bảng tuần: ô tên rồi Thứ 2 đến Thứ 6. */
+const weekCells = async () => within((await screen.findAllByRole('row'))[1]!).getAllByRole('cell');
+
+test('bảng tuần: cột Thứ 2 đến Thứ 6, hôm nay được đánh dấu; ô có giờ hai ca, mã nghỉ, Ro, L ngày lễ và Muộn nổi bật', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-09T05:00:00.000Z'));
+  mockApi({ 'GET /api/me': () => json(adminMe), [WEEK_RANGE]: () => json(WEEK) });
+  renderAt(`${PATH}?date=2026-12-09&view=week`);
+
+  const table = await screen.findByRole('table');
+  const heads = within(table).getAllByRole('columnheader');
+  expect(heads.map((c) => c.textContent)).toEqual(['Person', 'Mon 07/12', 'Tue 08/12', 'Wed 09/12Holiday', 'Thu 10/12', 'Fri 11/12']);
+  expect(heads[3]).toHaveAttribute('aria-current', 'date');
+  expect(heads[1]).not.toHaveAttribute('aria-current');
+
+  const [name, mon, tue, wed, , fri] = await weekCells();
+  expect(name).toHaveTextContent('AnNV');
+  expect(mon).toHaveTextContent('08:05 – 12:00');
+  expect(mon).toHaveTextContent('13:31 – 17:30');
+  expect(within(mon!).getByRole('img', { name: 'Proxy punch' })).toBeInTheDocument();
+  expect(within(mon!).getByRole('img', { name: 'Has punch note' })).toBeInTheDocument();
+  // Chỉ ca sáng Muộn được tô màu cảnh báo, kèm chữ "Late" cho trình đọc màn hình.
+  expect(within(mon!).getAllByText('Late')).toHaveLength(1);
+  expect(within(mon!).getByRole('button')).toHaveAccessibleDescription(/08:05 – 12:00\s*Late/);
+  expect(within(tue!).getByText('P')).toBeInTheDocument();
+  expect(within(tue!).getByText('Ro')).toBeInTheDocument();
+  expect(tue).not.toHaveTextContent('–');
+  expect(within(wed!).getAllByText('L')).toHaveLength(2);
+  expect(fri).not.toHaveTextContent(/\d/);
+});
+
+test('bảng tuần: ngày thuộc Unit khác hiện "Other Unit", không có giờ và không bấm được', async () => {
+  mockApi({ 'GET /api/me': () => json(adminMe), [WEEK_RANGE]: () => json(WEEK) });
+  const router = renderAt(`${PATH}?date=2026-12-09&view=week`);
+  const thu = (await weekCells())[4]!;
+  expect(thu).toHaveTextContent(/^Other Unit$/);
+  expect(within(thu).queryByRole('button')).not.toBeInTheDocument();
+  fireEvent.click(thu);
+  expect(urlOf(router)).toBe(`${PATH}?date=2026-12-09&view=week`);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('bảng tuần: bấm một ô ghi date của ô và person lên URL, mở panel ngày đó; không tải lại bảng tuần', async () => {
+  const mock = mockApi({
+    'GET /api/me': () => json(adminMe),
+    [WEEK_RANGE]: () => json(WEEK),
+    [`GET /api/attendance-detail/${MON}/TNM001`]: () => json(DETAIL),
+  });
+  const router = renderAt(`${PATH}?date=2026-12-09&view=week`);
+  const name = 'TNM001 - Nguyễn Văn A (Ocean), Monday, 07/12/2026';
+  fireEvent.click(await screen.findByRole('button', { name }));
+  await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=${MON}&view=week&person=TNM001`));
+  const panel = await screen.findByRole('dialog', { name: 'TNM001 - Nguyễn Văn A (Ocean)' });
+  expect(within(panel).getByText('Monday, 07/12/2026')).toBeInTheDocument();
+  expect(await within(panel).findByRole('region', { name: 'Morning In' })).toBeInTheDocument();
+  expect(callsTo(mock, WEEK_RANGE)).toHaveLength(1);
+
+  fireEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=${MON}&view=week`));
+  expect(screen.getByRole('table')).toBeInTheDocument();
 });
