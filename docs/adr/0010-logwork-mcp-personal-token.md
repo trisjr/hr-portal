@@ -4,7 +4,7 @@ status: proposed
 
 # Agent AI ghi logwork qua MCP bằng token cá nhân
 
-Một phần bị thay bởi ADR 0011: ngoài ca, lượt ghi của agent thành bản nháp; agent không còn sửa, xóa dòng logwork.
+Một phần bị thay bởi ADR 0011: ngoài ca, lượt ghi của agent thành bản nháp; agent không còn sửa, xóa dòng logwork. Một phần bị thay bởi ADR 0013: mọi người Active tạo được token cá nhân.
 
 Nhân viên muốn để agent AI (Claude Code, VS Code/Copilot) tự soạn và ghi logwork. Ta mở endpoint MCP `/mcp` ngay trong `apps/api`, chỉ cho logwork, xác thực bằng token cá nhân do chính người phải logwork tạo trên trang Logwork. Mỗi token chỉ đọc và ghi logwork của chính chủ, qua đúng các luật ghi của site; dòng ghi qua agent vẫn là tự khai, server không bắt duyệt từng dòng. Bật bằng cờ `MCP_ENABLED`, mặc định tắt.
 

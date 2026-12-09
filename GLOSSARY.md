@@ -137,19 +137,23 @@ _Avoid_: duyệt ca vắng
 ## Logwork
 
 **Logwork** (`Logwork`):
-Các dòng công việc nhân viên tự khai cho một ngày làm việc, mỗi dòng nhập khi xong một việc. Mỗi dòng có giờ nhập, hạng mục, nội dung và có thể kèm một hoặc nhiều link (PR, tài liệu, ticket). Dòng không có trạng thái. Dòng do agent AI của chính người đó ghi bằng token cá nhân vẫn là tự khai; agent chỉ ghi thẳng được khi người đó đang trong ca, ngoài ra thành bản nháp logwork. Không ai ghi logwork cho người khác.
+Các dòng công việc nhân viên tự khai cho một ngày làm việc, mỗi dòng nhập khi xong một việc. Mỗi dòng có giờ nhập, hạng mục, nội dung và có thể kèm một hoặc nhiều link (PR, tài liệu, ticket). Dòng không có trạng thái. Mọi người Active đều ghi được logwork; chỉ người phải logwork mới bị xét ngày thiếu logwork, người còn lại ghi tự nguyện. Dòng do agent AI của chính người đó ghi bằng token cá nhân vẫn là tự khai; agent chỉ ghi thẳng được khi người đó đang trong ca, ngoài ra thành bản nháp logwork. Không ai ghi logwork cho người khác.
 _Avoid_: hoạt động ClickUp, task report, báo cáo ngày
+
+**Ngày nhập logwork** (`LogworkDay`):
+Ngày một người Active ghi được logwork: ngày làm việc, không phải ngày lễ, từ ngày go-live và ngày vào làm tới hôm nay, chưa quá ngày nghỉ việc. Như nhau cho người phải logwork và người ghi tự nguyện, có chấm công hay không; nghỉ phép cả ngày vẫn là ngày nhập logwork.
+_Avoid_: ngày phải logwork
 
 **Ngày thiếu logwork** (`MissingLogwork`):
 Ngày làm việc mà người phải logwork vẫn chưa có dòng logwork nào lúc cuối ngày. Admin Accept hoặc Reject trong Nhóm Admin; chỉ Reject mới là vi phạm. Người đó thêm dòng trước khi Admin quyết thì việc xong là "đã có logwork" (`Has logwork`), không cần quyết; xóa hết dòng thì việc mở lại.
 _Avoid_: giải trình (không còn đơn giải trình), thiếu task
 
 **Token cá nhân** (`PersonalAccessToken`):
-Mã do một người phải logwork tự tạo trên HR Portal để agent AI của mình đọc và ghi logwork của chính mình. Có tên, có hạn, chủ token tự thu hồi; hết tác dụng khi người đó không còn Active.
+Mã do một người Active tự tạo trên HR Portal để agent AI của mình đọc và ghi logwork của chính mình. Có tên, có hạn, chủ token tự thu hồi; hết tác dụng khi người đó không còn Active.
 _Avoid_: API key, PAT, token MCP
 
 **Bản nháp logwork** (`LogworkDraft`):
-Dòng công việc agent AI của một người ghi bằng token cá nhân lúc người đó không đang trong ca (không có ca nào đã có mốc In, chưa có mốc Out mà khung Out còn mở), chờ chính người đó xác nhận trên HR Portal. Chỉ chủ bản nháp thấy bản nháp. Bản nháp chưa phải logwork: không tính cho ngày thiếu logwork, không vào báo cáo, không Sync ClickUp. Agent không xác nhận được; Head và Admin không xác nhận hộ. Trước khi xác nhận, chủ bản nháp sửa được hoặc bỏ. Bản nháp không mang ngày: xác nhận biến nó thành một dòng logwork của ngày xác nhận, giờ nhập là lúc xác nhận; ngày xác nhận không phải ngày phải logwork thì chưa xác nhận được. Bản nháp không tự hết hạn.
+Dòng công việc agent AI của một người ghi bằng token cá nhân lúc người đó không đang trong ca (không có ca nào đã có mốc In, chưa có mốc Out mà khung Out còn mở), chờ chính người đó xác nhận trên HR Portal. Chỉ chủ bản nháp thấy bản nháp. Bản nháp chưa phải logwork: không tính cho ngày thiếu logwork, không vào báo cáo, không Sync ClickUp. Agent không xác nhận được; Head và Admin không xác nhận hộ. Trước khi xác nhận, chủ bản nháp sửa được hoặc bỏ. Bản nháp không mang ngày: xác nhận biến nó thành một dòng logwork của ngày xác nhận, giờ nhập là lúc xác nhận; ngày xác nhận không phải ngày nhập logwork hoặc người đó nghỉ phép cả ngày thì chưa xác nhận được. Bản nháp không tự hết hạn.
 _Avoid_: dòng chờ duyệt, logwork chưa duyệt
 
 **Bản lưu ClickUp** (`ClickUpArchive`):
