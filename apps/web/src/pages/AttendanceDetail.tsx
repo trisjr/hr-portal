@@ -811,7 +811,7 @@ function FilterBar({
 function AttendanceToolbar({ view, date, live, onDate }: { view: View; date: string; live: boolean; onDate: (date: string) => void }) {
   const [params] = useSearchParams();
   const step = view === 'day' ? 1 : 7;
-  const pager = 'h-11 w-11 px-0 md:h-9 @md:w-auto @md:px-3';
+  const pager = 'h-11 w-11 px-0 md:h-9 2xl:w-auto 2xl:px-3';
   /** Đường dẫn giữ tham số hiện có, đổi `patch` và bỏ `person`. */
   const href = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params);
@@ -820,9 +820,10 @@ function AttendanceToolbar({ view, date, live, onDate }: { view: View; date: str
     return `?${next.toString()}`;
   };
   return (
-    <div className="@container mb-4">
-      <div className="flex flex-col gap-2 @2xl:flex-row @2xl:items-center @2xl:justify-between @2xl:gap-4">
-        <div role="group" aria-label="Switch view" className="grid grid-cols-2 gap-1.5 @2xl:flex">
+    // Nằm trong ô actions của PageHeader: điện thoại xếp hai hàng full ngang, từ sm nằm cạnh tiêu đề.
+    <div className="w-full sm:w-auto">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
+        <div role="group" aria-label="Switch view" className="grid grid-cols-2 gap-1.5 sm:flex">
           <PeriodLink to={href({ view: 'day' })} current={view === 'day'}>
             <CalendarDaysIcon className="size-4" aria-hidden="true" />
             Daily
@@ -836,7 +837,7 @@ function AttendanceToolbar({ view, date, live, onDate }: { view: View; date: str
           <Button asChild variant="outline" className={pager}>
             <Link to={href({ date: addDays(date, -step) })}>
               <ChevronLeftIcon className="size-4" aria-hidden="true" />
-              <span className="sr-only @md:not-sr-only">{view === 'day' ? 'Previous day' : 'Previous week'}</span>
+              <span className="sr-only 2xl:not-sr-only">{view === 'day' ? 'Previous day' : 'Previous week'}</span>
             </Link>
           </Button>
           <DatePicker
@@ -844,11 +845,11 @@ function AttendanceToolbar({ view, date, live, onDate }: { view: View; date: str
             value={date}
             onChange={(d) => d !== '' && onDate(d)}
             align="end"
-            className="min-w-0 flex-1 @2xl:w-44 @2xl:flex-none"
+            className="min-w-0 flex-1 sm:w-44 sm:flex-none"
           />
           <Button asChild variant="outline" className={pager}>
             <Link to={href({ date: addDays(date, step) })}>
-              <span className="sr-only @md:not-sr-only">{view === 'day' ? 'Next day' : 'Next week'}</span>
+              <span className="sr-only 2xl:not-sr-only">{view === 'day' ? 'Next day' : 'Next week'}</span>
               <ChevronRightIcon className="size-4" aria-hidden="true" />
             </Link>
           </Button>
@@ -994,8 +995,13 @@ function AttendanceTable({
     // Từ md trang cao vừa màn hình (trừ thanh trên và lề của main) để bảng cuộn trong panel, giữ tiêu đề cột luôn thấy.
     <section className="flex flex-col md:h-[calc(100dvh-7.5rem)] lg:h-[calc(100dvh-7rem)]">
       {live && <LiveReload reload={refresh} />}
-      <PageHeader title="Attendance detail" description={view === 'day' ? formatLongDate(date) : `Week ${range}`} />
-      <AttendanceToolbar view={view} date={date} live={view === 'day' ? date === today : live} onDate={(d) => update({ date: d, person: null })} />
+      <PageHeader
+        title="Attendance detail"
+        description={view === 'day' ? formatLongDate(date) : `Week ${range}`}
+        actions={
+          <AttendanceToolbar view={view} date={date} live={view === 'day' ? date === today : live} onDate={(d) => update({ date: d, person: null })} />
+        }
+      />
       {state.status === 'loading' && <LoadingState variant="attendance" />}
       {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
       {table !== null && table.rows.length === 0 && (
