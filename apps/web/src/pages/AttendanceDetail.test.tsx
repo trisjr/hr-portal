@@ -115,7 +115,9 @@ test('bảng ngày: cột gom theo ca (In, Out, Status) dưới giờ ca, dấu 
   vi.setSystemTime(new Date('2026-12-07T05:00:00.000Z'));
   mockApi({ 'GET /api/me': () => json(adminMe), [range(DAY)]: () => json(DAY_TABLE) });
   renderAt(PATH);
-  expect(await screen.findByRole('button', { name: 'Date' })).toHaveTextContent('07/12/2026');
+  expect(await screen.findByRole('button', { name: 'Select date' })).toHaveTextContent('07/12/2026');
+  // Đang xem hôm nay: không có nút Today.
+  expect(within(screen.getByRole('main')).queryByRole('link', { name: 'Today' })).not.toBeInTheDocument();
 
   const table = await screen.findByRole('table', { name: 'Attendance on Monday, 07/12/2026' });
   expect(within(table).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
@@ -129,9 +131,9 @@ test('bảng ngày: cột gom theo ca (In, Out, Status) dưới giờ ca, dấu 
     'Out',
     'Status',
   ]);
-  // Ô tên: mã nhân viên rồi tên, không kèm Unit (Unit là tiêu đề nhóm); màn hình hẹp hiện Tên ngắn.
+  // Ô tên: mã nhân viên rồi họ tên, không kèm Unit (Unit là tiêu đề nhóm); bảng ngày không dùng Tên ngắn.
   const name = within(table).getByRole('rowheader', { name: /^TNM001/ });
-  expect(within(name).getByText('AnNV')).toBeInTheDocument();
+  expect(name).toHaveTextContent('TNM001Nguyễn Văn A');
   expect(name).not.toHaveTextContent('Ocean');
   const a = cellsOf('TNM001 Nguyễn Văn A');
   expect(a.map((x) => x.textContent)).toEqual(['08:05', '12:00', 'Late', '13:31', '—', 'Open']);
@@ -179,7 +181,7 @@ test('đổi ngày: tải bảng ngày mới và bỏ person', async () => {
   });
   const router = renderAt(`${PATH}?date=${DAY}`);
   await screen.findByRole('table');
-  fireEvent.click(screen.getByRole('button', { name: 'Date' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select date' }));
   fireEvent.click(screen.getByRole('button', { name: /December 15th, 2026/ }));
   await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-15`));
   expect(await screen.findByText('No one to show on this day')).toBeInTheDocument();
@@ -194,10 +196,11 @@ test('‹ và › ở Day lùi, tiến một ngày và bỏ person', async () =>
   });
   const router = renderAt(`${PATH}?date=${DAY}`);
   await screen.findByRole('table');
-  fireEvent.click(screen.getByRole('button', { name: 'Next day' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Next day' }));
   await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-08`));
-  fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Previous day' }));
+  await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-07`));
+  fireEvent.click(screen.getByRole('link', { name: 'Previous day' }));
   await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-06`));
 });
 
@@ -209,10 +212,10 @@ test('‹ và › ở Week lùi, tiến 7 ngày, giữ view', async () => {
   });
   const router = renderAt(`${PATH}?date=2026-12-09&view=week`);
   await screen.findByText('No one to show this week');
-  fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Next week' }));
   await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-16&view=week`));
   expect(await screen.findByText('Week 14/12 – 18/12/2026')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Previous week' }));
   await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-09&view=week`));
 });
 
@@ -225,7 +228,8 @@ test('Today đưa date về hôm nay, giữ view', async () => {
     [WEEK_RANGE]: () => json(EMPTY_WEEK),
   });
   const router = renderAt(`${PATH}?date=2026-12-01&view=week`);
-  fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
+  await screen.findByText('No one to show this week');
+  fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Today' }));
   await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-09&view=week`));
 });
 
@@ -360,18 +364,19 @@ test('Member mở thẳng URL: trang Forbidden', async () => {
   expect(screen.getByText(text)).toBeInTheDocument();
 });
 
-test('nút Day / Week ghi view lên URL, giữ date; Week tải Thứ 2 đến Thứ 6 của tuần chứa date', async () => {
+test('link Daily / Weekly ghi view lên URL, giữ date; Week tải Thứ 2 đến Thứ 6 của tuần chứa date', async () => {
   mockApi({ 'GET /api/me': () => json(adminMe), [range('2026-12-09')]: () => json(EMPTY), [WEEK_RANGE]: () => json(EMPTY_WEEK) });
   const router = renderAt(`${PATH}?date=2026-12-09`);
-  const day = await screen.findByRole('tab', { name: 'Day' });
-  expect(day).toHaveAttribute('aria-selected', 'true');
+  const day = await screen.findByRole('link', { name: 'Daily' });
+  expect(day).toHaveAttribute('aria-current', 'page');
 
-  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Week' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Weekly' }));
   await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-09&view=week`));
   expect(await screen.findByText('Week 07/12 – 11/12/2026')).toBeInTheDocument();
   expect(await screen.findByText('No one to show this week')).toBeInTheDocument();
 
-  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Day' }));
+  expect(screen.getByRole('link', { name: 'Weekly' })).toHaveAttribute('aria-current', 'page');
+  fireEvent.click(screen.getByRole('link', { name: 'Daily' }));
   await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-09&view=day`));
   expect(await screen.findByText('No one to show on this day')).toBeInTheDocument();
 });
@@ -450,14 +455,14 @@ test('bảng tuần: cột Thứ 2 đến Thứ 6, hôm nay được đánh dấ
   expect(fri).not.toHaveTextContent(/\d/);
 });
 
-test('bảng tuần: ô Ngày lễ không có bản ghi của người chưa vào làm hoặc đã nghỉ việc thì trống, không hiện L', async () => {
+test('bảng tuần: ô Ngày lễ không có bản ghi của người chưa vào làm hoặc đã nghỉ việc là —, không hiện L', async () => {
   const [row] = WEEK.rows;
   const notEmployed = { ...WEEK, rows: [{ ...row!, days: row!.days.map((d) => (d.date === '2026-12-09' ? { ...blankDay(d.date), employed: false } : d)) }] };
   mockApi({ 'GET /api/me': () => json(adminMe), [WEEK_RANGE]: () => json(notEmployed) });
   renderAt(`${PATH}?date=2026-12-09&view=week`);
   const wed = (await weekCells())[2]!;
   expect(within(wed).queryByText('L')).not.toBeInTheDocument();
-  expect(wed).toHaveTextContent(/^$/);
+  expect(wed).toHaveTextContent(/^——$/);
 });
 
 test.each(['07-12-2026', '2026-13-01', '2026-02-30'])('ngày %s sai định dạng hoặc không có trên lịch: trang Not found, không gọi API bảng', async (date) => {
@@ -518,7 +523,16 @@ test('bảng nhóm theo Unit: theo tên Unit, No Unit cuối, trong nhóm theo m
   const headers = within(table)
     .getAllByRole('rowheader')
     .map((h) => within(h).queryByRole('button')?.getAttribute('aria-label') ?? h.textContent);
-  expect(headers).toEqual(['Ocean', 'TNM003 Lê Văn C', 'Sky', 'TNM001 Nguyễn Văn A', 'TNM004 Đỗ Thị D', 'No Unit', 'TNM002 Trần Thị B']);
+  // Dòng nhóm: tên Unit, số người, số người Late (Ro, Leave không có ai nên không hiện).
+  expect(headers).toEqual([
+    'Ocean · 1 person · 1 Late',
+    'TNM003 Lê Văn C',
+    'Sky · 2 people · 2 Late',
+    'TNM001 Nguyễn Văn A',
+    'TNM004 Đỗ Thị D',
+    'No Unit · 1 person · 1 Late',
+    'TNM002 Trần Thị B',
+  ]);
   const [, , morning, , , afternoon] = cellsOf('TNM001 Nguyễn Văn A');
   expect(within(morning!).getByText('On time')).toHaveAttribute('data-variant', 'quiet');
   expect(within(afternoon!).getByText('Late')).toHaveAttribute('data-variant', 'warning');
@@ -527,7 +541,7 @@ test('bảng nhóm theo Unit: theo tên Unit, No Unit cuối, trong nhóm theo m
 test('Head chỉ thấy một Unit vẫn có dòng tiêu đề nhóm Unit', async () => {
   mockApi({ 'GET /api/me': () => json(headMe), [range(DAY)]: () => json({ ...DAY_TABLE, rows: DAY_TABLE.rows.slice(0, 1) }) });
   renderAt(`${PATH}?date=${DAY}`);
-  expect(await screen.findByRole('rowheader', { name: 'Ocean' })).toBeInTheDocument();
+  expect(await screen.findByRole('rowheader', { name: /^Ocean/ })).toHaveTextContent('Ocean · 1 person · 1 Late');
 });
 
 test('ca hôm nay chưa có trạng thái và chưa có In: qua giờ bắt đầu ca là No In yet, chưa tới giờ ca là —; ngày khác hôm nay không đoán', async () => {
@@ -544,7 +558,7 @@ test('ca hôm nay chưa có trạng thái và chưa có In: qua giờ bắt đ�
   await screen.findByRole('button', { name: 'TNM005 Vũ Văn E' });
   expect(cellsOf('TNM005 Vũ Văn E').map((x) => x.textContent)).toEqual(['—', '—', 'No In yet', '—', '—', '—']);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Previous day' }));
   await screen.findByRole('table', { name: 'Attendance on Sunday, 06/12/2026' });
   expect(cellsOf('TNM005 Vũ Văn E').map((x) => x.textContent)).toEqual(['—', '—', '—', '—', '—', '—']);
 });
@@ -594,4 +608,158 @@ test('bảng ngày: Ngày lễ chưa có mã ca hiện L như bảng tuần, kh�
   renderAt(`${PATH}?date=${DAY}`);
   await screen.findByRole('button', { name: 'TNM005 Vũ Văn E' });
   expect(cellsOf('TNM005 Vũ Văn E').map((x) => x.textContent)).toEqual(['—', '—', 'L', '—', '—', 'L']);
+});
+
+/** Nút lọc trong nhóm "Filter by exception". */
+const chip = (name: string | RegExp) => within(screen.getByRole('group', { name: 'Filter by exception' })).getByRole('button', { name });
+/** Mã nhân viên của các dòng người đang hiện (tiêu đề dòng không phải dòng nhóm Unit). */
+const shownPeople = () =>
+  screen
+    .getAllByRole('rowheader')
+    .map((h) => /^TNM\d+/.exec(h.textContent ?? '')?.[0])
+    .filter((id) => id !== undefined);
+
+test('thanh lọc: nút All và từng ngoại lệ có số người; bấm một nút chỉ còn đúng số người đó, giữ nhóm Unit', async () => {
+  mockApi({ 'GET /api/me': () => json(adminMe), [range(DAY)]: () => json(DAY_TABLE) });
+  renderAt(`${PATH}?date=${DAY}`);
+  await screen.findByRole('table');
+  const group = screen.getByRole('group', { name: 'Filter by exception' });
+  expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
+    'All (2)',
+    'Late (1)',
+    'Ro (1)',
+    'Leave (1)',
+    'Proxy (1)',
+    'Note (1)',
+  ]);
+  expect(chip('All (2)')).toHaveAttribute('aria-pressed', 'true');
+
+  fireEvent.click(chip('Ro (1)'));
+  expect(chip('Ro (1)')).toHaveAttribute('aria-pressed', 'true');
+  expect(shownPeople()).toEqual(['TNM003']);
+  expect(screen.getByRole('rowheader', { name: /^Sky/ })).toHaveTextContent('Sky · 1 person · 1 Ro · 1 Leave');
+
+  fireEvent.click(chip('Proxy (1)'));
+  expect(shownPeople()).toEqual(['TNM001']);
+  fireEvent.click(chip('All (2)'));
+  expect(shownPeople()).toEqual(['TNM001', 'TNM003']);
+});
+
+test('tìm theo tên hoặc mã không phân biệt dấu, kể cả đ; số trên nút lọc tính theo kết quả tìm', async () => {
+  const people: AttendanceTableDto = {
+    ...EMPTY,
+    rows: [
+      ...DAY_TABLE.rows,
+      { personnelId: 'TNM004', fullName: 'Đỗ Thị D', shortName: 'DoTD', unit: 'Sky', days: [{ ...blankDay(DAY), shiftStatus: { Sáng: 'Muộn', Chiều: null } }] },
+    ],
+  };
+  mockApi({ 'GET /api/me': () => json(adminMe), [range(DAY)]: () => json(people) });
+  renderAt(`${PATH}?date=${DAY}`);
+  await screen.findByRole('table');
+  const search = screen.getByRole('searchbox', { name: 'Search by name or ID' });
+
+  fireEvent.change(search, { target: { value: 'do thi' } });
+  expect(shownPeople()).toEqual(['TNM004']);
+  fireEvent.change(search, { target: { value: 'NGUYEN van' } });
+  expect(shownPeople()).toEqual(['TNM001']);
+  fireEvent.change(search, { target: { value: 'tnm00' } });
+  expect(shownPeople()).toEqual(['TNM001', 'TNM003', 'TNM004']);
+  expect(chip(/^Late/)).toHaveTextContent('Late (2)');
+  fireEvent.change(search, { target: { value: 'van' } });
+  expect(chip(/^Late/)).toHaveTextContent('Late (1)');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+  expect(search).toHaveValue('');
+  expect(shownPeople()).toEqual(['TNM001', 'TNM003', 'TNM004']);
+});
+
+test('không ai khớp bộ lọc: trạng thái trống có nút xóa bộ lọc', async () => {
+  mockApi({ 'GET /api/me': () => json(adminMe), [range(DAY)]: () => json(DAY_TABLE) });
+  renderAt(`${PATH}?date=${DAY}`);
+  await screen.findByRole('table');
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search by name or ID' }), { target: { value: 'zzz' } });
+  expect(screen.getByText('No one matches')).toBeInTheDocument();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  expect(screen.getByRole('searchbox', { name: 'Search by name or ID' })).toHaveValue('');
+  expect(shownPeople()).toEqual(['TNM001', 'TNM003']);
+});
+
+test('bộ lọc giữ nguyên khi sang ngày khác', async () => {
+  mockApi({
+    'GET /api/me': () => json(adminMe),
+    [range(DAY)]: () => json(DAY_TABLE),
+    [range('2026-12-08')]: () => json({ ...DAY_TABLE, days: [{ date: '2026-12-08', holiday: false }] }),
+  });
+  const router = renderAt(`${PATH}?date=${DAY}`);
+  await screen.findByRole('table');
+  fireEvent.click(chip('Late (1)'));
+  fireEvent.click(screen.getByRole('link', { name: 'Next day' }));
+  await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-08`));
+  await screen.findByRole('table', { name: 'Attendance on Tuesday, 08/12/2026' });
+  expect(chip('Late (1)')).toHaveAttribute('aria-pressed', 'true');
+  expect(shownPeople()).toEqual(['TNM001']);
+});
+
+test('bảng tuần: số trên nút lọc bằng số người hiện ra khi bấm', async () => {
+  const quiet = { personnelId: 'TNM002', fullName: 'Trần Thị B', shortName: null, unit: 'Ocean', days: WEEK_DAYS.map(blankDay) };
+  mockApi({ 'GET /api/me': () => json(adminMe), [WEEK_RANGE]: () => json({ ...WEEK, rows: [...WEEK.rows, quiet] }) });
+  renderAt(`${PATH}?date=${MON}&view=week`);
+  await weekCells();
+  expect(chip(/^All/)).toHaveTextContent('All (2)');
+  for (const name of ['Late', 'Ro', 'Leave', 'Proxy', 'Note']) {
+    fireEvent.click(chip(new RegExp(`^${name} \\(`)));
+    expect(chip(new RegExp(`^${name} \\(`))).toHaveTextContent(`${name} (${shownPeople().length})`);
+    expect(shownPeople()).toEqual(['TNM001']);
+  }
+});
+
+test('panel chi tiết: trạng thái hai ca như trên bảng, nút sang người sau và người trước theo thứ tự trên bảng', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-07T05:00:00.000Z'));
+  mockApi({
+    'GET /api/me': () => json(adminMe),
+    [range(DAY)]: () => json(DAY_TABLE),
+    [`GET /api/attendance-detail/${DAY}/TNM001`]: () => json(DETAIL),
+    [`GET /api/attendance-detail/${DAY}/TNM003`]: () => json({ error: 'Not found.' }, 404),
+  });
+  const router = renderAt(`${PATH}?date=${DAY}&person=TNM001`);
+  const panel = await screen.findByRole('dialog', { name: 'Nguyễn Văn A' });
+  const statuses = within(panel).getAllByRole('term').map((t) => `${t.textContent} ${t.nextElementSibling?.textContent}`);
+  expect(statuses).toEqual(['Morning Late', 'Afternoon Open']);
+  expect(within(panel).getByRole('button', { name: 'Previous person' })).toBeDisabled();
+
+  fireEvent.click(within(panel).getByRole('button', { name: 'Next person: TNM003 Lê Văn C' }));
+  await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=${DAY}&person=TNM003`));
+  const next = await screen.findByRole('dialog', { name: 'Lê Văn C' });
+  expect(within(next).getAllByRole('definition').map((d) => d.textContent)).toEqual(['P', 'Ro']);
+  expect(within(next).getByRole('button', { name: 'Next person' })).toBeDisabled();
+  expect(within(next).getByRole('button', { name: 'Previous person: TNM001 Nguyễn Văn A' })).toBeEnabled();
+});
+
+test('panel chi tiết ở Week: người sau bỏ qua người mà ngày đó thuộc Unit khác', async () => {
+  const [row] = WEEK.rows;
+  const elsewhere = { ...row!, personnelId: 'TNM002', fullName: 'Trần Thị B', days: row!.days.map((d) => (d.date === MON ? { date: MON, outOfScope: true as const } : d)) };
+  const third = { ...row!, personnelId: 'TNM003', fullName: 'Lê Văn C' };
+  mockApi({
+    'GET /api/me': () => json(adminMe),
+    [WEEK_RANGE]: () => json({ ...WEEK, rows: [row!, elsewhere, third] }),
+    [`GET /api/attendance-detail/${MON}/TNM001`]: () => json(DETAIL),
+  });
+  renderAt(`${PATH}?date=${MON}&view=week&person=TNM001`);
+  const panel = await screen.findByRole('dialog', { name: 'Nguyễn Văn A' });
+  expect(within(panel).getByRole('button', { name: 'Next person: TNM003 Lê Văn C' })).toBeEnabled();
+});
+
+test('bảng tuần: ngày chưa tới không có mốc hay mã ca là ô trống, không bấm được; Ngày lễ sắp tới vẫn hiện L', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-07T05:00:00.000Z'));
+  mockApi({ 'GET /api/me': () => json(adminMe), [WEEK_RANGE]: () => json(WEEK) });
+  renderAt(`${PATH}?date=${MON}&view=week`);
+  const [, tue, wed, , fri] = await weekCells();
+  expect(within(fri!).queryByRole('button')).not.toBeInTheDocument();
+  expect(fri).toHaveTextContent(/^$/);
+  expect(within(wed!).getByRole('button')).toHaveTextContent('LL');
+  expect(within(tue!).getByRole('button')).toBeInTheDocument();
 });
