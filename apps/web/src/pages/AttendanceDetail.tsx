@@ -243,7 +243,7 @@ function WeekShift({ punchIn, punchOut, status }: { punchIn: AttendanceTablePunc
 
 /**
  * Ô một ngày của một người ở Week: nút mở panel, tên là người và ngày, mô tả là giờ hai ca (kể cả chữ "Late") để trình
- * đọc màn hình đọc được. Ngày lễ chưa có mã ca hiện L.
+ * đọc màn hình đọc được. Ngày lễ chưa có mã ca hiện L, trừ ngày người đó chưa vào làm hoặc đã nghỉ việc.
  */
 function WeekCell({
   row,
@@ -257,7 +257,7 @@ function WeekCell({
   onOpen: (date: string, personnelId: string) => void;
 }) {
   const contentId = useId();
-  const status = (shift: ShiftName) => day.shiftStatus[shift] ?? (holiday ? 'Nghỉ lễ (L)' : null);
+  const status = (shift: ShiftName) => day.shiftStatus[shift] ?? (holiday && day.employed ? 'Nghỉ lễ (L)' : null);
   return (
     <TableCell className="p-1">
       <button

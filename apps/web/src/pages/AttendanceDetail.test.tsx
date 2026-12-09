@@ -37,6 +37,7 @@ const DAY_TABLE: AttendanceTableDto = {
         {
           date: DAY,
           outOfScope: false,
+          employed: true,
           punches: {
             inMorning: punch('2026-12-07T01:05:00.000Z'),
             outMorning: punch('2026-12-07T05:00:00.000Z', { proxyPunch: true }),
@@ -56,6 +57,7 @@ const DAY_TABLE: AttendanceTableDto = {
         {
           date: DAY,
           outOfScope: false,
+          employed: true,
           punches: { inMorning: NONE, outMorning: NONE, inAfternoon: NONE, outAfternoon: NONE },
           shiftStatus: { Sáng: 'Nghỉ phép (P)', Chiều: 'Vắng (Ro)' },
         },
@@ -373,6 +375,7 @@ test('nút Day / Week ghi view lên URL, giữ date; Week tải Thứ 2 đến T
 const blankDay = (date: string) => ({
   date,
   outOfScope: false as const,
+  employed: true,
   punches: { inMorning: NONE, outMorning: NONE, inAfternoon: NONE, outAfternoon: NONE },
   shiftStatus: { Sáng: null, Chiều: null },
 });
@@ -393,6 +396,7 @@ const WEEK: AttendanceTableDto = {
         {
           date: '2026-12-07',
           outOfScope: false,
+          employed: true,
           punches: {
             inMorning: punch('2026-12-07T01:05:00.000Z'),
             outMorning: punch('2026-12-07T05:00:00.000Z', { proxyPunch: true }),
@@ -439,6 +443,16 @@ test('bảng tuần: cột Thứ 2 đến Thứ 6, hôm nay được đánh dấ
   expect(tue).not.toHaveTextContent('–');
   expect(within(wed!).getAllByText('L')).toHaveLength(2);
   expect(fri).not.toHaveTextContent(/\d/);
+});
+
+test('bảng tuần: ô Ngày lễ không có bản ghi của người chưa vào làm hoặc đã nghỉ việc thì trống, không hiện L', async () => {
+  const [row] = WEEK.rows;
+  const notEmployed = { ...WEEK, rows: [{ ...row!, days: row!.days.map((d) => (d.date === '2026-12-09' ? { ...blankDay(d.date), employed: false } : d)) }] };
+  mockApi({ 'GET /api/me': () => json(adminMe), [WEEK_RANGE]: () => json(notEmployed) });
+  renderAt(`${PATH}?date=2026-12-09&view=week`);
+  const wed = (await weekCells())[3]!;
+  expect(within(wed).queryByText('L')).not.toBeInTheDocument();
+  expect(wed).toHaveTextContent(/^$/);
 });
 
 test('bảng tuần: ngày thuộc Unit khác hiện "Other Unit", không có giờ và không bấm được', async () => {

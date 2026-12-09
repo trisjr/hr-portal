@@ -51,8 +51,12 @@ export function parseRange(from: string | undefined, to: string | undefined): { 
 
 const EMPTY_PUNCH = { time: null, proxyPunch: false, hasPunchNote: false };
 
+/** Ngày `date` nằm trong `StartDate`–`EndDate` của người đó (không xét `Active`: người đã nghỉ vẫn có các ngày cũ). */
+const employedOn = (e: Employee | undefined, date: LocalDate): boolean =>
+  e !== undefined && date >= e.startDate && (e.endDate === null || date <= e.endDate);
+
 /** Ô của một ngày trong phạm vi: 4 mốc (giờ, chấm hộ, có ghi chú mốc) và trạng thái 2 ca; không có bản ghi thì trống. */
-function dayCell(date: LocalDate, r: AttendanceRecord | undefined): AttendanceTableDayDto {
+function dayCell(date: LocalDate, r: AttendanceRecord | undefined, employed: boolean): AttendanceTableDayDto {
   const punch = (slot: PunchSlotDto) => {
     const time = r?.[slot] ?? null;
     if (time === null) return EMPTY_PUNCH;
@@ -61,6 +65,7 @@ function dayCell(date: LocalDate, r: AttendanceRecord | undefined): AttendanceTa
   return {
     date,
     outOfScope: false,
+    employed,
     punches: { inMorning: punch('inMorning'), outMorning: punch('outMorning'), inAfternoon: punch('inAfternoon'), outAfternoon: punch('outAfternoon') },
     shiftStatus: { Sáng: r?.shift1Status ?? null, Chiều: r?.shift2Status ?? null },
   };
@@ -101,7 +106,7 @@ export async function attendanceTable(
       if (!inScope(record !== undefined ? record.unit : (employee?.unit ?? null))) return { date, outOfScope: true };
       if (record !== undefined) latest = record;
       if (record !== undefined || scheduled) listed = true;
-      return dayCell(date, record);
+      return dayCell(date, record, employedOn(employee, date));
     });
     if (!listed) continue;
     const label = proxyLabel(latest ?? employee!);

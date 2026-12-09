@@ -579,12 +579,14 @@ export interface AttendanceTablePunchDto {
 /**
  * Một người, một ngày trong bảng Attendance detail. `outOfScope`: ngày đó người xem không được xem (Head, khác Unit),
  * không kèm mốc. Người không có bản ghi ngày đó có 4 mốc trống và trạng thái `null`; trạng thái cũng `null` khi ca đang mở.
+ * `employed`: ngày đó nằm trong `StartDate`–`EndDate` của người đó (ô Ngày lễ không có bản ghi chỉ hiện L khi `true`).
  */
 export type AttendanceTableDayDto =
   | { date: LocalDateStr; outOfScope: true }
   | {
       date: LocalDateStr;
       outOfScope: false;
+      employed: boolean;
       punches: Record<PunchSlotDto, AttendanceTablePunchDto>;
       shiftStatus: Record<ShiftName, ShiftStatusDto | null>;
     };

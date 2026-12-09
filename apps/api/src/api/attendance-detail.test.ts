@@ -464,6 +464,7 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
         {
           date: DAY,
           outOfScope: false,
+          employed: true,
           punches: { inMorning: EMPTY_PUNCH, outMorning: EMPTY_PUNCH, inAfternoon: EMPTY_PUNCH, outAfternoon: EMPTY_PUNCH },
           shiftStatus: { Sáng: null, Chiều: null },
         },
@@ -556,6 +557,33 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
     expect(await label('tnm011@tenomad.test', '2026-12-10', '2026-12-11')).toBe('TNM001 - Nguyễn Văn A (Pixel)');
   });
 
+  test('người nghỉ việc giữa tuần (EndDate Thứ 4): có ô tới Thứ 4, Thứ 5 và Thứ 6 trống và không còn làm', async () => {
+    const employees = FIXTURE_EMPLOYEES.map((e) =>
+      e.personnelId === 'TNM001' ? { ...e, active: false, endDate: parseLocalDate('2026-12-09') } : e,
+    );
+    const s = setup('15:00', { employees });
+    s.h.clock.set(vn('2026-12-14', '15:00'));
+    for (const date of [DAY, '2026-12-08', '2026-12-09']) {
+      const r = emptyRecord(s.h.people.find((p) => p.personnelId === 'TNM001')!, parseLocalDate(date));
+      await s.h.repos.attendance.mutate(r.recordId, () => ({ ...r, inMorning: vn(date, '08:00'), shift1Status: 'Đúng giờ' }));
+    }
+    const row = (await table(s, DAY, '2026-12-11')).rows.find((x) => x.personnelId === 'TNM001')!;
+    expect(row.days.map((d) => !d.outOfScope && [d.punches.inMorning.time !== null, d.shiftStatus.Sáng, d.employed])).toEqual([
+      [true, 'Đúng giờ', true],
+      [true, 'Đúng giờ', true],
+      [true, 'Đúng giờ', true],
+      [false, null, false],
+      [false, null, false],
+    ]);
+    expect(row.days[3]).toEqual({
+      date: '2026-12-10',
+      outOfScope: false,
+      employed: false,
+      punches: { inMorning: EMPTY_PUNCH, outMorning: EMPTY_PUNCH, inAfternoon: EMPTY_PUNCH, outAfternoon: EMPTY_PUNCH },
+      shiftStatus: { Sáng: null, Chiều: null },
+    });
+  });
+
   test('Head không có Unit: bảng rỗng, không phải 403', async () => {
     const employees = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM010' ? { ...e, unit: null } : e));
     const s = setup('15:00', { employees });
@@ -597,6 +625,7 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
     expect(day).toEqual({
       date: DAY,
       outOfScope: false,
+      employed: true,
       punches: {
         inMorning: { time: vn(DAY, '08:05').toISOString(), proxyPunch: false, hasPunchNote: true },
         outMorning: { time: vn(DAY, '12:00').toISOString(), proxyPunch: true, hasPunchNote: false },
