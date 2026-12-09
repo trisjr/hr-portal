@@ -21,6 +21,14 @@ export function isScheduled(e: Employee, date: LocalDate, goLiveDate: LocalDate)
   );
 }
 
+/**
+ * Người phải chấm công ngày `date`: ngày làm việc (`workingDay`, nơi gọi tính theo Ngày lễ) và `isScheduled`. Job làm
+ * mới bản ghi và bảng Attendance detail dùng chung để hai nơi không lệch nhau.
+ */
+export function mustPunch(e: Employee, date: LocalDate, goLiveDate: LocalDate, workingDay: boolean): boolean {
+  return workingDay && isScheduled(e, date, goLiveDate);
+}
+
 /** Người đó nghỉ cả hai ca ngày `date` (nghỉ cả ngày, hoặc nghỉ từng ca đủ hai ca). */
 export const isFullDayLeave = (leaves: Leave[], requests: HrRequest[], personnelId: string, date: LocalDate): boolean =>
   leaveFor(leaves, requests, personnelId, date, 'Sáng') !== undefined &&

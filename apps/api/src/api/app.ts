@@ -3,7 +3,7 @@ import type {
   AdminTimesheetSyncDto,
   ApiError,
   AttendanceDetailDto,
-  AttendanceDetailPersonDto,
+  AttendanceTableDto,
   ApprovalListDto,
   ApprovalListItemDto,
   ClickUpSyncWeekDto,
@@ -32,7 +32,14 @@ import { resolveViewer, type Viewer } from '../site/viewer.js';
 import { ADMIN_ONLY, proxyOptions } from './admin.js';
 import { adminClickUpSync } from './admin-clickup-sync.js';
 import { approvalDetailView } from './approvals.js';
-import { ATTENDANCE_DETAIL_FORBIDDEN, attendanceDetailDto, attendancePeople, attendanceScope } from './attendance-detail.js';
+import {
+  ATTENDANCE_DETAIL_FORBIDDEN,
+  attendanceDetailDto,
+  attendanceTable,
+  attendanceScope,
+  BAD_RANGE,
+  parseRange,
+} from './attendance-detail.js';
 import { openEvents } from './events.js';
 import { canReadLogwork, logworkMonth, logworkPeople, parseMonth } from './logwork.js';
 import { createPersonalAccessToken, listPersonalAccessTokens, PERSONAL_ACCESS_TOKENS_FORBIDDEN } from './personal-access-tokens.js';
@@ -229,7 +236,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     return c.json(page);
   });
 
-  // Trang Attendance detail (#133): mốc của một người một ngày kèm Thiết bị bấm, chỉ xem (ADR 0007).
+  // Trang Attendance detail (#133, #186): bảng mọi người trong phạm vi, và mốc của một người một ngày kèm Thiết bị bấm, chỉ xem (ADR 0007).
   const attendanceDay = (c: Context<ApiEnv>): LocalDate | null => {
     try {
       return parseLocalDate(c.req.param('date') ?? '');
@@ -238,13 +245,13 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     }
   };
 
-  app.get('/api/attendance-detail/:date', async (c) => {
+  app.get('/api/attendance-detail', async (c) => {
     const inScope = attendanceScope(c.get('viewer').employee);
     if (inScope === null) return c.json({ error: ATTENDANCE_DETAIL_FORBIDDEN } satisfies ApiError, 403);
-    const date = attendanceDay(c);
-    if (date === null) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
-    const people: AttendanceDetailPersonDto[] = await attendancePeople(deps, date, inScope);
-    return c.json(people);
+    const range = parseRange(c.req.query('from'), c.req.query('to'));
+    if (range === null) return c.json({ error: BAD_RANGE } satisfies ApiError, 400);
+    const table: AttendanceTableDto = await attendanceTable(deps, range, inScope);
+    return c.json(table);
   });
 
   app.get('/api/attendance-detail/:date/:personnelId', async (c) => {
@@ -253,7 +260,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     const date = attendanceDay(c);
     const record = date === null ? null : await deps.attendance.get(recordIdOf(date, c.req.param('personnelId')));
     if (record === null) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
-    if (!inScope(record)) return c.json({ error: ATTENDANCE_DETAIL_FORBIDDEN } satisfies ApiError, 403);
+    if (!inScope(record.unit)) return c.json({ error: ATTENDANCE_DETAIL_FORBIDDEN } satisfies ApiError, 403);
     const detail: AttendanceDetailDto = attendanceDetailDto(record);
     return c.json(detail);
   });

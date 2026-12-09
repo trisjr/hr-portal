@@ -103,7 +103,7 @@ export function navItemsFor(me: MeDto): NavItem[] {
     items.push({ to: '/duyet', label: 'Approvals', shortLabel: 'Approvals', group: 'Management', Icon: ClipboardCheckIcon });
   }
   // Khớp `attendanceScope` của API: Admin, CEO và Head tra Thiết bị bấm (ADR 0007); Head không có Unit thì thấy trạng thái trống.
-  if (role === 'Admin' || role === 'CEO' || role === 'Head') {
+  if (hasAdminRights(role) || role === 'Head') {
     items.push({ to: '/chi-tiet-cham-cong', label: 'Attendance detail', shortLabel: 'Attendance', group: 'Management', Icon: FingerprintIcon });
   }
   if (hasAdminRights(role)) {
