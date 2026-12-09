@@ -1,16 +1,16 @@
 import { dailyWindow, weeklyWindow } from '../reports/index.js';
 import type { ReportAudience, ReportDocument } from '../shared/ports/reports.js';
+import { hasAdminRights } from '../shared/model/employee.js';
 import { isoWeekOf, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from './deps.js';
 import type { Viewer } from './viewer.js';
 
-/** Owner hoặc Admin xem vai Admin; Head có Unit xem Unit mình; CEO xem vai CEO; còn lại `null`. */
+/** Owner, Admin hoặc CEO xem vai Admin; Head có Unit xem Unit mình; còn lại `null`. */
 export function audienceFor(viewer: Viewer): ReportAudience | null {
   if (viewer.isOwner) return { role: 'Admin' };
   const e = viewer.employee;
   if (e === null) return null;
-  if (e.role === 'Admin') return { role: 'Admin' };
-  if (e.role === 'CEO') return { role: 'CEO' };
+  if (hasAdminRights(e.role)) return { role: 'Admin' };
   if (e.role === 'Head' && e.unit !== null) return { role: 'Head', unit: e.unit };
   return null;
 }

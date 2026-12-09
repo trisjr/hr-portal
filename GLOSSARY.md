@@ -9,7 +9,7 @@ Role duyệt mọi đơn và xử lý mọi ca vắng, ngày thiếu logwork tro
 _Avoid_: HR (khi nói về role), quản trị viên
 
 **CEO** (`CEO`):
-Role giám đốc. Có toàn bộ quyền thao tác của Admin (ADR 0012) và nhận thông báo của Admin, nhưng xem và nhận báo cáo theo vai CEO. Như Admin, CEO không xử lý việc của chính mình.
+Role giám đốc. Có toàn bộ quyền thao tác của Admin (ADR 0012), nhận thông báo của Admin, và xem, nhận báo cáo theo vai Admin. Như Admin, CEO không xử lý việc của chính mình.
 _Avoid_: giám đốc (khi nói về role)
 
 **HR**:

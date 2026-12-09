@@ -9,8 +9,8 @@ import { daySlots } from './schedule.js';
 import { punch, runClock, sentCards, type ClockEvent } from './testing/day.js';
 import { createHarness, HARNESS_OWNER_EMAIL, type Harness } from './testing/harness.js';
 
-/** Báo cáo vai Admin gửi tới Admin `Active` và owner. */
-const ADMIN_TARGETS = ['TNM020', 'TNM021', HARNESS_OWNER_EMAIL];
+/** Báo cáo vai Admin gửi tới Admin `Active`, CEO `Active` và owner. */
+const ADMIN_TARGETS = ['TNM020', 'TNM021', 'TNM030', HARNESS_OWNER_EMAIL];
 const HEADS = ['TNM010', 'TNM011', 'TNM012'];
 /** Người phải chấm công trong fixture (CEO có `AttendanceRequired = Không`). */
 const REQUIRED = ['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021'];
@@ -20,11 +20,10 @@ type Row = [string, string, string];
 const rows = (time: string, label: string, who: string[]): Row[] => who.map((w) => [`${time}:00`, w, label]);
 const sorted = (list: Row[]) => [...list].sort((a, b) => a.join('|').localeCompare(b.join('|')));
 const except = (list: string[], ...out: string[]) => list.filter((p) => !out.includes(p));
-/** Báo cáo kỳ `period` tới Admin và owner, mỗi Head và CEO. */
+/** Báo cáo kỳ `period` tới Admin, CEO và owner, mỗi Head. */
 const reports = (time: string, period: 'Ngày' | 'Tuần'): Row[] => [
   ...rows(time, `REPORT ${period} Admin`, ADMIN_TARGETS),
   ...rows(time, `REPORT ${period} Head`, HEADS),
-  ...rows(time, `REPORT ${period} CEO`, ['TNM030']),
 ];
 
 /** Một ngày làm việc bình thường của người `who`, theo giờ ca mặc định. */
@@ -137,7 +136,7 @@ describe('D1: kịch bản ngày', () => {
     await runClock(h, vn('2026-12-12', '00:00'), fullDay(h, thu, REQUIRED));
 
     const cards = sentCards(h);
-    // 2 Admin Active, owner, 3 Head và CEO.
+    // 2 Admin Active, CEO, owner và 3 Head.
     expect(cards.filter(([, , label]) => label.includes('Tuần')).length).toBe(7);
     expect(cards).toEqual(
       sorted([

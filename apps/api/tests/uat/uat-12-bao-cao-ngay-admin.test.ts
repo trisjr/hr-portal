@@ -32,10 +32,11 @@ beforeAll(async () => {
 });
 
 describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
-  it('gửi đúng 1 lần cho mỗi Admin Active và owner, đúng 18:00:00', () => {
+  it('gửi đúng 1 lần cho mỗi Admin Active, CEO Active và owner, đúng 18:00:00', () => {
     expect(sent.map((r) => [r.to, r.at])).toEqual([
       ['TNM020', vn(DAY2, '18:00')],
       ['TNM021', vn(DAY2, '18:00')],
+      ['TNM030', vn(DAY2, '18:00')],
       [HARNESS_OWNER_EMAIL, vn(DAY2, '18:00')],
     ]);
   });
