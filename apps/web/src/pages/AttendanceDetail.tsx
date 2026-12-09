@@ -339,9 +339,12 @@ function rangeOf(view: View, date: string): { from: string; to: string } {
   return { from, to: addDays(from, 4) };
 }
 
-/** Tải lại ngầm theo tín hiệu `today`, khi tab hiện lại và khi có mạng lại; chỉ gắn khi khoảng đang xem có hôm nay. */
+/**
+ * Tải lại ngầm theo tín hiệu `attendance` (bản ghi của ai đó đổi) và `today` (Ngày lễ đổi phát cho mọi người), khi tab
+ * hiện lại và khi có mạng lại; chỉ gắn khi khoảng đang xem có hôm nay.
+ */
 function LiveReload({ reload }: { reload: () => void }) {
-  useLiveReload(['today'], reload);
+  useLiveReload(['attendance', 'today'], reload);
   return null;
 }
 

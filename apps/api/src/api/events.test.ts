@@ -84,6 +84,24 @@ describe('GET /api/events: tín hiệu today', () => {
   });
 });
 
+describe('GET /api/events: tín hiệu attendance (Admin, CEO, Head)', () => {
+  test('X chấm công: Admin, CEO và Head nhận attendance; Member khác không nhận', async () => {
+    const { open, act } = await realtimeSetup();
+    const admin = await open('TNM020');
+    const ceo = await open('TNM030');
+    const head = await open('TNM010');
+    const member = await open('TNM002');
+    expect((await act('TNM001', PUNCH('TNM001'))).status).toBe(200);
+    await Promise.all([admin, ceo, head].map((s) => s.waitFor()));
+    for (const s of [admin, ceo, head]) expect(s.signals).toEqual(['attendance']);
+    // Member tự chấm công: tín hiệu đầu tiên Member nhận là today của chính mình, không có attendance.
+    await act('TNM002', PUNCH('TNM002'));
+    await member.waitFor();
+    expect(member.signals).toEqual(['today']);
+    await Promise.all([admin, ceo, head, member].map((s) => s.close()));
+  });
+});
+
 describe('GET /api/events: vòng đời kết nối', () => {
   test('phiên hết hạn: stream đóng ở heartbeat kế tiếp; phiên còn hạn thì vẫn mở', async () => {
     const { open, openWithCookie, clock, service } = await realtimeSetup();
@@ -152,8 +170,9 @@ describe('GET /api/events: tín hiệu approvals (chỉ Admin)', () => {
     await act('TNM001', PUNCH('TNM001'));
     await member.waitFor(1);
     expect((await act('TNM001', LATE_REASON)).status).toBe(200);
-    await admin.waitFor();
-    expect(admin.signals).toEqual(['approvals']);
+    await admin.waitForSignal('approvals');
+    // Admin nghe cả `attendance` (bản ghi đổi khi chấm công): chỉ xét tín hiệu khác.
+    expect(admin.signals.filter((s) => s !== 'attendance')).toEqual(['approvals']);
     await member.waitFor(2);
     expect(member.signals).toEqual(['today', 'today']);
     await Promise.all([admin.close(), member.close()]);
@@ -167,8 +186,8 @@ describe('GET /api/events: tín hiệu approvals (chỉ Admin)', () => {
     const admin = await open('TNM020');
     const decide = { verb: 'decide', requestId: request!.requestId, decision: 'approve', note: '', from: 'approval', version: String(request!.version) };
     expect((await act('TNM021', decide)).status).toBe(200);
-    await admin.waitFor();
-    expect(admin.signals).toEqual(['approvals']);
+    await admin.waitForSignal('approvals');
+    expect(admin.signals.filter((s) => s !== 'attendance')).toEqual(['approvals']);
     expect((await service.deps.requests.get(request!.requestId))?.status).toBe('Đã duyệt');
     await admin.close();
   });
@@ -179,8 +198,7 @@ describe('GET /api/events: tín hiệu approvals (chỉ Admin)', () => {
     const member = await open('TNM002');
     clock.set(new Date(clock.now().getTime() + 6 * 60_000));
     await service.jobs.tick();
-    await admin.waitFor();
-    expect(admin.signals).toContain('approvals');
+    await admin.waitForSignal('approvals');
     // Ca vắng của TNM002 báo today cho TNM002; thêm một lần ghi của chính TNM002 để chắc mọi tín hiệu đã về.
     const before = member.signals.length;
     await act('TNM002', PUNCH('TNM002'));

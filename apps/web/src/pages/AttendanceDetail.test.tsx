@@ -218,7 +218,7 @@ test('Today đưa date về hôm nay, giữ view', async () => {
   await waitFor(() => expect(urlOf(router)).toBe(`${PATH}?date=2026-12-09&view=week`));
 });
 
-test('khoảng đang xem có hôm nay: tín hiệu today tải lại bảng ngầm', async () => {
+test('khoảng đang xem có hôm nay: tín hiệu attendance (người khác chấm công) tải lại bảng ngầm', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-07T05:00:00.000Z'));
   let loads = 0;
@@ -228,7 +228,7 @@ test('khoảng đang xem có hôm nay: tín hiệu today tải lại bảng ng�
   expect(await screen.findByRole('button', { name: 'TNM003 - Lê Văn C (Sky)' })).toBeInTheDocument();
   act(() => {
     liveEvents().open();
-    liveEvents().emit('today');
+    liveEvents().emit('attendance');
   });
   await waitFor(() => expect(screen.queryByRole('button', { name: 'TNM003 - Lê Văn C (Sky)' })).not.toBeInTheDocument());
   expect(screen.getByRole('button', { name: 'TNM001 - Nguyễn Văn A (Ocean)' })).toBeInTheDocument();

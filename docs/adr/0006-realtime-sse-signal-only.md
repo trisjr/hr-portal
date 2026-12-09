@@ -18,6 +18,7 @@ Trang Today phải tự cập nhật khi tới giờ mở hoặc đóng khung ch
 
 - Thêm một lý do phải chạy đúng 1 instance (cùng với scheduler và outbox). Muốn chạy nhiều instance thì hub phải đi qua Postgres LISTEN/NOTIFY.
 - Chủ đề do server gán theo người xem (`today:<personnelId>`, `approvals` cho Admin); client không tự đăng ký chủ đề. Ngày lễ phát cho mọi người.
+- Chủ đề `attendance` cho Admin, CEO và Head: phát mỗi lần ghi bản ghi chấm công của bất kỳ ai, để trang Attendance detail của người xem người khác tải lại. Một chủ đề chung, không chia theo Unit: tín hiệu không mang dữ liệu và API áp lại phạm vi xem, nên Head có thể tải lại thừa khi người Unit khác chấm công.
 - Nghỉ phép và Ngày lễ không phát từ decorator bọc repo mà phát sau khi cache làm mới xong, vì trang Today đọc hai thứ này qua cache. Nghỉ phép do `import:hr` (tiến trình riêng) ghi nên chỉ tới các tab ở lần làm mới kế tiếp, chậm nhất khoảng 5 phút.
 - Session kiểm lúc mở kết nối và ở mỗi heartbeat (~25 giây); hết hạn hoặc nhân viên bị tắt thì đóng stream. Mỗi người tối đa ~10 kết nối, quá thì đóng kết nối cũ nhất.
 - Thiết bị vừa bấm cũng nhận lại tín hiệu của chính nó và tải thêm một lần; chấp nhận để không phải đánh id kết nối.

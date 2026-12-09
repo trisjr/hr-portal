@@ -18,7 +18,7 @@ export type RequestType = 'LATE_GRACE' | 'MISSING_PUNCH' | 'NO_LOGWORK' | 'ABSEN
 export type RequestStatus = 'Chờ duyệt' | 'Tạm hoãn' | 'Đã duyệt' | 'Từ chối' | 'Quá hạn' | 'Đã hủy' | 'Đã có logwork';
 
 /** Tín hiệu server đẩy qua `/api/events`, không kèm dữ liệu (ADR 0006). Thêm tín hiệu thì thêm tên vào đây. */
-export const LIVE_SIGNALS = ['today', 'approvals'] as const;
+export const LIVE_SIGNALS = ['today', 'approvals', 'attendance'] as const;
 export type LiveSignal = (typeof LIVE_SIGNALS)[number];
 
 /** Bản JSON của `AbsenceDecision`: quyết định của Admin cho một ca vắng. */
