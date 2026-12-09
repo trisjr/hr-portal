@@ -137,13 +137,13 @@ describe('GET /api/logwork/:month', () => {
 describe('GET /api/logwork-people', () => {
   const ids = async (res: Response) => ((await res.json()) as LogworkPersonDto[]).map((p) => p.personnelId);
 
-  test('người được đọc, đang làm và phải logwork, kèm chính người xem; sắp theo mã', async () => {
+  test('người được đọc và đang làm, kèm chính người xem; sắp theo mã', async () => {
     const { get } = setup('09:00');
     expect(await ids(await get('/api/logwork-people', MEMBER))).toEqual(['TNM001']);
     expect(await ids(await get('/api/logwork-people', HEAD))).toEqual(['TNM001', 'TNM010']);
-    const everyone = ['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012'];
-    expect(await ids(await get('/api/logwork-people', ADMIN))).toEqual([...everyone, 'TNM020']);
-    expect(await ids(await get('/api/logwork-people', CEO))).toEqual([...everyone, 'TNM030']);
+    const everyone = ['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021', 'TNM030'];
+    expect(await ids(await get('/api/logwork-people', ADMIN))).toEqual(everyone);
+    expect(await ids(await get('/api/logwork-people', CEO))).toEqual(everyone);
   });
 
   test('nhãn có mã, tên và Unit', async () => {

@@ -1,5 +1,5 @@
 import { punchNoteOf, recordIdOf, type ShiftName } from '../shared/model/attendance.js';
-import { logworkApplies, type Employee } from '../shared/model/employee.js';
+import { mayLogwork, mustLogwork, type Employee } from '../shared/model/employee.js';
 import { activeCategoryNames } from '../shared/model/logwork.js';
 import type { CardIntent } from '../shared/ports/card-sender.js';
 import type { LocalDate } from '../shared/time.js';
@@ -22,7 +22,7 @@ function requirePerson(personnelId: string | null, kind: ViewIntent['kind']): st
 }
 
 /**
- * Khối nhập logwork của màn Check-out (ADR 0003): ca chiều, người phải logwork; còn lại `null`.
+ * Khối nhập logwork của màn Check-out (ADR 0003, ADR 0013): ca chiều, người được nhập logwork; còn lại `null`.
  * Mọi nơi dựng `CheckOutView` lấy khối này từ đây, ở mọi trạng thái của màn và mọi giờ trong ngày.
  */
 export async function logworkEditorOf(
@@ -31,12 +31,12 @@ export async function logworkEditorOf(
   workDate: LocalDate,
   shift: ShiftName,
 ): Promise<LogworkEditor | null> {
-  if (shift !== 'Chiều' || !logworkApplies(employee)) return null;
+  if (shift !== 'Chiều' || !mayLogwork(employee)) return null;
   const [categories, entries] = await Promise.all([
     deps.logworkCategories.list(),
     deps.logworkEntries.listDay(employee.personnelId, workDate),
   ]);
-  return { categories: activeCategoryNames(categories), entries };
+  return { required: mustLogwork(employee), categories: activeCategoryNames(categories), entries };
 }
 
 /** Dựng view của một intent từ dữ liệu hiện tại; chỉ đọc. */

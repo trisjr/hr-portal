@@ -4,6 +4,8 @@ status: proposed
 
 # Logwork nhập thẳng vào bot, bỏ đọc ClickUp
 
+Một phần bị thay bởi ADR 0013: mọi người Active được logwork, `LogworkRequired` chỉ quyết ai bị xét ngày thiếu logwork.
+
 Spec v1.0 lấy logwork từ ClickUp làm "Proof-of-Work độc lập", nhưng thực tế nhân viên chỉ tự khai văn bản tự do trong mô tả một task report mỗi tuần, và team không dùng ClickUp cho việc gì khác. Bot phải parse markdown nên sinh trạng thái `Lỗi đọc`, phụ thuộc token, giới hạn request và định dạng API của ClickUp. Ta cho nhân viên nhập logwork có cấu trúc trên site HR (trang Logwork và màn Check-out chiều), lưu ở database của bot. Mỗi dòng nhập khi xong một việc, gồm giờ nhập do bot ghi, hạng mục, nội dung và có thể kèm nhiều link; dòng không có trạng thái. Logwork không khóa; ngày thiếu logwork vẫn do Admin xử lý như ADR 0001. Chờ BOM xác nhận việc bỏ tính "độc lập" của ClickUp.
 
 ## Consequences

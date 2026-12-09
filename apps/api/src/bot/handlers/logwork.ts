@@ -1,8 +1,7 @@
-import { isScheduled } from '../../jobs/recipients.js';
 import { monthClosesAt, monthOf } from '../../jobs/schedule.js';
 import { KeyedQueue } from '../../shared/keyed-queue.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
-import { logworkApplies, type Employee } from '../../shared/model/employee.js';
+import { mayLogwork, type Employee } from '../../shared/model/employee.js';
 import { activeCategoryNames, isLogworkLink, SITE_ORIGIN } from '../../shared/model/logwork.js';
 import { isOpenRequest, requestIdOf, type RequestStatus } from '../../shared/model/request.js';
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
@@ -60,9 +59,9 @@ const DAY_BLOCKED: Record<LogworkDayBlock, string> = {
 };
 
 /**
- * Ngày người phải logwork nhập logwork trên site (ADR 0003, #59): không sau hôm nay, và là ngày làm việc
- * trong phạm vi chấm công của người đó (`isScheduled`). Trang Logwork liệt kê đúng các ngày này; lượt ghi còn cần tháng
- * chưa chốt. `null`: ngày nhập được.
+ * Ngày nhập logwork trên site (ADR 0003, ADR 0013, #59): người đó `Active`, ngày không sau hôm nay, từ `GoLiveDate` và
+ * `StartDate`, chưa quá `EndDate`, là ngày làm việc. Không đòi `AttendanceRequired`: lịch chấm công (`isScheduled`)
+ * không dùng ở đây. Trang Logwork liệt kê đúng các ngày này; lượt ghi còn cần tháng chưa chốt. `null`: ngày nhập được.
  */
 export function logworkDayBlock(
   employee: Employee,
@@ -76,7 +75,12 @@ export function logworkDayBlock(
   },
 ): LogworkDayBlock | null {
   if (workDate > c.today) return 'future';
-  if (!isScheduled(employee, workDate, c.config.goLiveDate) || !c.rules.isWorkingDay(workDate, c.holidays)) {
+  const inTenure =
+    employee.active &&
+    workDate >= c.config.goLiveDate &&
+    workDate >= employee.startDate &&
+    (employee.endDate === null || workDate <= employee.endDate);
+  if (!inTenure || !c.rules.isWorkingDay(workDate, c.holidays)) {
     return 'notWorkingDay';
   }
   return null;
@@ -205,7 +209,7 @@ const sameAdd = (existing: LogworkEntry, a: LogworkAdd) => existing.workDate ===
  * không phải ngày nhập logwork, hay tháng đã chốt. `null` khi ghi được.
  */
 export async function dayRejection(deps: BotDeps, actor: Employee, workDate: LocalDate, now: Date): Promise<string | null> {
-  if (!logworkApplies(actor)) return 'You do not need to log work.';
+  if (!mayLogwork(actor)) return 'Your account is no longer active.';
   const holidays = (await deps.holidays.listInRange(workDate, workDate)).map((h) => h.date);
   const blocked = logworkDayBlock(actor, workDate, { today: localDateOf(now), holidays, config: deps.config, rules: deps.rules });
   if (blocked !== null) return DAY_BLOCKED[blocked];
@@ -342,7 +346,8 @@ export async function writeLogwork(
   const lines = await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
     const daily = await deps.logwork.getDailyLogwork(actor, a.workDate);
     await syncMissingLogwork(deps, actor, a.workDate, daily.lines.length > 0, now);
-    await writeDay(deps, {
+    // Người không chấm công không có bản ghi chấm công (ADR 0013): logwork của họ không lên bảng công.
+    if (actor.attendanceRequired) await writeDay(deps, {
       employee: actor,
       workDate: a.workDate,
       now,

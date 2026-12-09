@@ -1,7 +1,7 @@
 // Ngày thiếu logwork từ job cuối ngày (issue #61): tạo việc cho Admin, thẻ vào Nhóm Admin.
 import { resolveApprover } from '../bot/approver.js';
 import { recordIdOf, type AttendanceRecord, type ShiftStatus } from '../shared/model/attendance.js';
-import { logworkApplies } from '../shared/model/employee.js';
+import { mustLogwork } from '../shared/model/employee.js';
 import { isOpenRequest } from '../shared/model/request.js';
 import type { LocalDate } from '../shared/time.js';
 import { isScheduled } from './recipients.js';
@@ -26,7 +26,7 @@ export async function missingLogworkItems(ctx: JobContext, date: LocalDate): Pro
       return (
         r !== undefined &&
         isScheduled(e, date, ctx.config.goLiveDate) &&
-        logworkApplies(e) &&
+        mustLogwork(e) &&
         r.logworkStatus === 'Không' &&
         hasWorkedShift(r)
       );

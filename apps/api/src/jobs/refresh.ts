@@ -3,7 +3,7 @@ import { MAX_RECOMPUTE_PASSES } from '../bot/day-write.js';
 import { emptyRecord } from '../bot/punches.js';
 import { formatLogworkLines } from '../bot/handlers/logwork.js';
 import { recordIdOf, type AttendanceRecord, type LogworkStatus } from '../shared/model/attendance.js';
-import { logworkApplies, type Employee } from '../shared/model/employee.js';
+import { mustLogwork, type Employee } from '../shared/model/employee.js';
 import type { Leave } from '../shared/model/leave.js';
 import type { HrRequest } from '../shared/model/request.js';
 import type { DayInput, DayResult } from '../shared/ports/attendance-rules.js';
@@ -224,7 +224,7 @@ export async function refreshLogwork(ctx: RefreshContext, date: LocalDate, now: 
   const data = await loadDays(ctx, date, date);
   if (!ctx.rules.isWorkingDay(date, data.holidays)) return;
   const candidates = data.employees.filter((e) => {
-    if (!isScheduled(e, date, ctx.config.goLiveDate) || !logworkApplies(e)) return false;
+    if (!isScheduled(e, date, ctx.config.goLiveDate) || !mustLogwork(e)) return false;
     return REREAD.includes(data.records.get(recordIdOf(date, e.personnelId))?.logworkStatus ?? null);
   });
   const reads = await Promise.all(candidates.map(async (e) => ({ e, daily: await ctx.logwork.getDailyLogwork(e, date) })));
@@ -239,7 +239,7 @@ export async function refreshLogwork(ctx: RefreshContext, date: LocalDate, now: 
       const base = current ?? { ...emptyRecord(e, date), ...ctx.rules.computeDay(input(null)) };
       // Handler có thể đã đặt `Có`, `Đã giải trình` trong lúc đọc dòng logwork: không đè.
       if (current !== null && !REREAD.includes(current.logworkStatus)) return current;
-      const clickUpTasks = status === 'Có' ? formatLogworkLines(date, daily.lines) : base.clickUpTasks;
+      const clickUpTasks = daily.lines.length > 0 ? formatLogworkLines(date, daily.lines) : base.clickUpTasks;
       return { ...base, logworkStatus: status, clickUpTasks };
     });
   });

@@ -209,11 +209,39 @@ test('server từ chối (tháng vừa chốt): thông báo hiện trong dialog 
   expect(within(dialog).getByRole('textbox', { name: 'Content' })).toHaveValue('Build the logwork page');
 });
 
-test('người không phải logwork: báo không cần logwork, không có ngày nào', async () => {
-  setup(month({ required: false, categories: [], days: [] }));
+const OPTIONAL = 'Logwork is optional for you. Days without logwork are not counted as missing.';
+
+test('ghi tự nguyện (required false): liệt kê ngày và dòng, ghi chú logwork không bắt buộc, không cảnh báo thiếu logwork', async () => {
+  setup(month({ required: false }));
   renderRoute(`/logwork/${MONTH}`);
-  expect(await screen.findByText('You do not need to log work')).toBeInTheDocument();
-  expect(screen.queryByRole('navigation', { name: 'Days of December 2026' })).not.toBeInTheDocument();
+  expect(await screen.findByText(OPTIONAL)).toBeInTheDocument();
+  expect(within(day(DEC_8)).getByText('Build the logwork page')).toBeInTheDocument();
+  expect(within(day(DEC_8)).getAllByRole('button', { name: 'Edit line' })).toHaveLength(2);
+  expect(within(day(DEC_9)).getByRole('button', { name: 'Add line' })).toBeEnabled();
+  expect(within(day(DEC_9)).getByText('No lines')).toBeInTheDocument();
+  expect(within(day(DEC_7)).getByText('On leave')).toBeInTheDocument();
+  const index = screen.getByRole('navigation', { name: 'Days of December 2026' });
+  expect(within(index).getByRole('link', { name: `${DEC_9}: no lines` })).toBeInTheDocument();
+  expect(screen.queryByText(/^(\d+ missing|All logged|No logwork)$/)).not.toBeInTheDocument();
+});
+
+test('ghi tự nguyện, xem logwork người khác: ghi chú nêu tên người đó', async () => {
+  mockApi({
+    'GET /api/me': () => json({ ...memberMe, employee: { ...memberMe.employee!, role: 'Head' } }),
+    'GET /api/logwork-people': () => json([]),
+    [`${PAGE}?person=P2`]: () => json(month({ required: false, person: { personnelId: 'P2', fullName: 'Trần Thị B' } })),
+  });
+  renderRoute(`/logwork/${MONTH}?person=P2`);
+  expect(await screen.findByText('Logwork is optional for Trần Thị B.')).toBeInTheDocument();
+  expect(screen.queryByText(/^(\d+ missing|All logged)$/)).not.toBeInTheDocument();
+});
+
+test('người phải logwork (required true): không có ghi chú logwork không bắt buộc', async () => {
+  setup();
+  renderRoute(`/logwork/${MONTH}`);
+  await screen.findByRole('region', { name: DEC_9 });
+  expect(screen.queryByText(OPTIONAL)).not.toBeInTheDocument();
+  expect(within(day(DEC_9)).getByText('No logwork')).toBeInTheDocument();
 });
 
 test('/logwork chuyển về tháng hiện tại; tháng hiện tại không có tháng sau', async () => {
@@ -747,12 +775,12 @@ describe('Connect an AI agent', () => {
     expect(callsTo(mock, TOKENS)).toHaveLength(0);
   });
 
-  test('người không phải logwork: không có panel, không gọi API token', async () => {
-    const mock = setupAgent([], { [PAGE]: () => json(month({ required: false, days: [] })) });
+  test('người ghi tự nguyện (ADR 0013): có panel và danh sách token như người phải logwork', async () => {
+    const mock = setupAgent([token()], { [PAGE]: () => json(month({ required: false })) });
     renderRoute(`/logwork/${MONTH}`);
-    await screen.findByText('You do not need to log work');
-    expect(screen.queryByRole('region', { name: 'Connect an AI agent' })).not.toBeInTheDocument();
-    expect(callsTo(mock, TOKENS)).toHaveLength(0);
+    await screen.findByText(OPTIONAL);
+    expect(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByText('Claude Code laptop')).toBeInTheDocument();
+    expect(callsTo(mock, TOKENS)).toHaveLength(1);
   });
 
   test('xem logwork người khác: không có panel, không gọi API token', async () => {
