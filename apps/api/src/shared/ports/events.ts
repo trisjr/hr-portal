@@ -9,12 +9,18 @@ import type { LiveSignal } from '@hr-portal/contract';
 export type Signal = LiveSignal;
 
 /** Chủ đề do server gán theo người xem; client không tự chọn. Tín hiệu là phần trước dấu `:`. */
-export type Topic = `today:${string}` | 'approvals';
+export type Topic = `today:${string}` | 'approvals' | 'attendance';
 
 export const todayTopic = (personnelId: string): Topic => `today:${personnelId}`;
 
 /** Đơn được tạo hoặc đổi trạng thái; chỉ Admin nghe. */
 export const APPROVALS_TOPIC: Topic = 'approvals';
+
+/**
+ * Bản ghi chấm công của bất kỳ ai đổi; Admin, CEO và Head nghe để trang Attendance detail tải lại. Một chủ đề chung,
+ * không chia theo Unit: tín hiệu không mang dữ liệu và API áp lại phạm vi xem, tải thừa thì chấp nhận.
+ */
+export const ATTENDANCE_TOPIC: Topic = 'attendance';
 
 /**
  * Một kết nối SSE: `send` đẩy một tín hiệu, `close` đóng kết nối. Hub đóng khi người đó mở quá số kết nối (`evicted`)

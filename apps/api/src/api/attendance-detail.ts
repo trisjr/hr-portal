@@ -1,11 +1,11 @@
 import type {
   AttendanceDetailDto,
-  AttendanceOverviewDayDto,
-  AttendanceOverviewDto,
-  AttendanceOverviewRowDto,
+  AttendanceTableDayDto,
+  AttendanceTableDto,
+  AttendanceTableRowDto,
   PunchSlotDto,
 } from '@hr-portal/contract';
-import { isScheduled } from '../jobs/recipients.js';
+import { mustPunch } from '../jobs/recipients.js';
 import { punchNoteOf, recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import { sameUnit, type Unit } from '../shared/model/unit.js';
@@ -51,8 +51,12 @@ export function parseRange(from: string | undefined, to: string | undefined): { 
 
 const EMPTY_PUNCH = { time: null, proxyPunch: false, hasPunchNote: false };
 
+/** Ngày `date` nằm trong `StartDate`–`EndDate` của người đó (không xét `Active`: người đã nghỉ vẫn có các ngày cũ). */
+const employedOn = (e: Employee | undefined, date: LocalDate): boolean =>
+  e !== undefined && date >= e.startDate && (e.endDate === null || date <= e.endDate);
+
 /** Ô của một ngày trong phạm vi: 4 mốc (giờ, chấm hộ, có ghi chú mốc) và trạng thái 2 ca; không có bản ghi thì trống. */
-function dayCell(date: LocalDate, r: AttendanceRecord | undefined): AttendanceOverviewDayDto {
+function dayCell(date: LocalDate, r: AttendanceRecord | undefined, employed: boolean): AttendanceTableDayDto {
   const punch = (slot: PunchSlotDto) => {
     const time = r?.[slot] ?? null;
     if (time === null) return EMPTY_PUNCH;
@@ -61,6 +65,7 @@ function dayCell(date: LocalDate, r: AttendanceRecord | undefined): AttendanceOv
   return {
     date,
     outOfScope: false,
+    employed,
     punches: { inMorning: punch('inMorning'), outMorning: punch('outMorning'), inAfternoon: punch('inAfternoon'), outAfternoon: punch('outAfternoon') },
     shiftStatus: { Sáng: r?.shift1Status ?? null, Chiều: r?.shift2Status ?? null },
   };
@@ -71,11 +76,11 @@ function dayCell(date: LocalDate, r: AttendanceRecord | undefined): AttendanceOv
  * job làm mới bản ghi, kể cả ngày go-live) cộng người đã có bản ghi ngày đó; ngày cuối tuần, Ngày lễ chỉ người có bản ghi.
  * Người không có ngày nào vừa có dòng vừa trong phạm vi thì không có dòng. Không trả Thiết bị bấm.
  */
-export async function attendanceOverview(
+export async function attendanceTable(
   deps: SiteDeps,
   range: { from: LocalDate; to: LocalDate },
   inScope: (unit: Unit | null) => boolean,
-): Promise<AttendanceOverviewDto> {
+): Promise<AttendanceTableDto> {
   const [employees, records, holidays] = await Promise.all([
     deps.employees.list(),
     deps.attendance.listInRange(range.from, range.to),
@@ -89,18 +94,19 @@ export async function attendanceOverview(
   const byPerson = new Map<string, Employee>(employees.map((e) => [e.personnelId, e]));
   const ids = [...new Set([...employees.map((e) => e.personnelId), ...records.map((r) => r.personnelId)])];
 
-  const rows: AttendanceOverviewRowDto[] = [];
+  const rows: AttendanceTableRowDto[] = [];
   for (const personnelId of ids) {
     const employee = byPerson.get(personnelId);
     let listed = false;
+    // Bản ghi mới nhất trong phạm vi người xem: Head cũ của người chuyển Unit không thấy tên Unit mới.
     let latest: AttendanceRecord | undefined;
-    const days = dates.map((date): AttendanceOverviewDayDto => {
+    const days = dates.map((date): AttendanceTableDayDto => {
       const record = byRecordId.get(recordIdOf(date, personnelId));
-      if (record !== undefined) latest = record;
-      const scheduled = employee !== undefined && working.get(date)! && isScheduled(employee, date, deps.config.goLiveDate);
+      const scheduled = employee !== undefined && mustPunch(employee, date, deps.config.goLiveDate, working.get(date)!);
       if (!inScope(record !== undefined ? record.unit : (employee?.unit ?? null))) return { date, outOfScope: true };
+      if (record !== undefined) latest = record;
       if (record !== undefined || scheduled) listed = true;
-      return dayCell(date, record);
+      return dayCell(date, record, employedOn(employee, date));
     });
     if (!listed) continue;
     const label = proxyLabel(latest ?? employee!);

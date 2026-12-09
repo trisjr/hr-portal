@@ -1,4 +1,4 @@
-import type { AttendanceDetailDto, AttendanceOverviewDto } from '@hr-portal/contract';
+import type { AttendanceDetailDto, AttendanceTableDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { emptyRecord } from '../bot/punches.js';
 import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
@@ -389,7 +389,7 @@ describe('Attendance detail: Head xem theo Unit của bản ghi ngày đó', () 
 
   /** Mã nhân viên có dòng trong bảng ngày `date` của người xem `upn`. */
   const ids = async (get: ReturnType<typeof setup>['get'], date: string, upn: string) =>
-    ((await (await get(`/api/attendance-detail?from=${date}&to=${date}`, upn)).json()) as AttendanceOverviewDto).rows.map((r) => r.personnelId);
+    ((await (await get(`/api/attendance-detail?from=${date}&to=${date}`, upn)).json()) as AttendanceTableDto).rows.map((r) => r.personnelId);
 
   test('Head thấy người của Unit mình trong ngày và nhận 403 với người của Unit khác', async () => {
     const { h, get } = setup('15:00');
@@ -430,23 +430,23 @@ describe('Attendance detail: Head xem theo Unit của bản ghi ngày đó', () 
 
     const res = await get(`/api/attendance-detail?from=${DAY_A}&to=${DAY_A}`, HEAD);
     expect(res.status).toBe(200);
-    expect(((await res.json()) as AttendanceOverviewDto).rows).toEqual([]);
+    expect(((await res.json()) as AttendanceTableDto).rows).toEqual([]);
     expect((await get(`/api/attendance-detail/${DAY_A}/TNM002`, HEAD)).status).toBe(403);
   });
 });
 
 describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/attendance-detail?from=&to=)', () => {
-  const overview = async (s: ReturnType<typeof setup>, from: string, to = from, upn = ADMIN) => {
+  const table = async (s: ReturnType<typeof setup>, from: string, to = from, upn = ADMIN) => {
     const res = await s.get(`/api/attendance-detail?from=${from}&to=${to}`, upn);
     expect(res.status).toBe(200);
-    return (await res.json()) as AttendanceOverviewDto;
+    return (await res.json()) as AttendanceTableDto;
   };
   const EMPTY_PUNCH = { time: null, proxyPunch: false, hasPunchNote: false };
 
   test('Admin thấy mọi người phải chấm công, sắp theo mã; người chưa có bản ghi lúc 08:05 có dòng trống', async () => {
     const s = setup('08:05');
     await s.punch('CHECK_IN', 'Sáng');
-    const o = await overview(s, DAY);
+    const o = await table(s, DAY);
 
     expect(o.days).toEqual([{ date: DAY, holiday: false }]);
     // CEO (TNM030) không phải chấm công; TNM002 không thuộc Unit nào vẫn có dòng.
@@ -464,6 +464,7 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
         {
           date: DAY,
           outOfScope: false,
+          employed: true,
           punches: { inMorning: EMPTY_PUNCH, outMorning: EMPTY_PUNCH, inAfternoon: EMPTY_PUNCH, outAfternoon: EMPTY_PUNCH },
           shiftStatus: { Sáng: null, Chiều: null },
         },
@@ -478,7 +479,7 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
       : e,
     );
     const s = setup('15:00', { employees });
-    const ids = (await overview(s, DAY)).rows.map((r) => r.personnelId);
+    const ids = (await table(s, DAY)).rows.map((r) => r.personnelId);
     expect(ids).not.toContain('TNM001');
     expect(ids).not.toContain('TNM003');
     expect(ids).toContain('TNM002');
@@ -489,14 +490,14 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
     const sat = '2026-12-12';
     const r = emptyRecord(s.h.people.find((p) => p.personnelId === 'TNM003')!, parseLocalDate(sat));
     await s.h.repos.attendance.mutate(r.recordId, () => ({ ...r, inMorning: vn(sat, '09:00') }));
-    expect((await overview(s, sat)).rows.map((x) => x.personnelId)).toEqual(['TNM003']);
+    expect((await table(s, sat)).rows.map((x) => x.personnelId)).toEqual(['TNM003']);
 
     await s.h.repos.holidays.addDates([parseLocalDate('2026-12-08')], 'Nghỉ bù');
     await s.h.cache.refresh();
-    const o = await overview(s, '2026-12-08');
+    const o = await table(s, '2026-12-08');
     expect(o.days).toEqual([{ date: '2026-12-08', holiday: true }]);
     expect(o.rows).toEqual([]);
-    expect((await overview(s, DAY, '2026-12-08')).days).toEqual([
+    expect((await table(s, DAY, '2026-12-08')).days).toEqual([
       { date: DAY, holiday: false },
       { date: '2026-12-08', holiday: true },
     ]);
@@ -507,8 +508,8 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
     // TNM003 (hồ sơ ở Pixel) có bản ghi ngày đó ghi Unit Ocean; TNM001 (Ocean) chưa có bản ghi.
     const r = emptyRecord(s.h.people.find((p) => p.personnelId === 'TNM003')!, D);
     await s.h.repos.attendance.mutate(r.recordId, () => ({ ...r, unit: unitOf('Ocean'), inMorning: vn(DAY, '08:00') }));
-    expect((await overview(s, DAY, DAY, HEAD)).rows.map((x) => x.personnelId)).toEqual(['TNM001', 'TNM003', 'TNM010']);
-    expect((await overview(s, DAY, DAY, 'tnm011@tenomad.test')).rows.map((x) => x.personnelId)).toEqual(['TNM011', 'TNM012']);
+    expect((await table(s, DAY, DAY, HEAD)).rows.map((x) => x.personnelId)).toEqual(['TNM001', 'TNM003', 'TNM010']);
+    expect((await table(s, DAY, DAY, 'tnm011@tenomad.test')).rows.map((x) => x.personnelId)).toEqual(['TNM011', 'TNM012']);
   });
 
   test('người chuyển Unit giữa tuần: mỗi Head thấy ngày của Unit mình, ngày còn lại là outOfScope', async () => {
@@ -518,7 +519,7 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
       const r = emptyRecord(s.h.people.find((p) => p.personnelId === 'TNM001')!, parseLocalDate(date));
       await s.h.repos.attendance.mutate(r.recordId, () => ({ ...r, unit: unitOf(unit), inMorning: vn(date, '08:00') }));
     }
-    const row = async (upn: string) => (await overview(s, DAY, tue, upn)).rows.find((x) => x.personnelId === 'TNM001')!;
+    const row = async (upn: string) => (await table(s, DAY, tue, upn)).rows.find((x) => x.personnelId === 'TNM001')!;
     expect((await row(HEAD)).days.map((d) => d.outOfScope)).toEqual([false, true]);
     expect((await row('tnm011@tenomad.test')).days.map((d) => d.outOfScope)).toEqual([true, false]);
     expect((await row('tnm011@tenomad.test')).days[0]).toEqual({ date: DAY, outOfScope: true });
@@ -533,15 +534,60 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
       const r = emptyRecord(s.h.people.find((p) => p.personnelId === 'TNM001')!, parseLocalDate(date));
       await s.h.repos.attendance.mutate(r.recordId, () => ({ ...r, unit: unitOf(unit), inMorning: vn(date, '08:00') }));
     }
-    const row = async (upn: string) => (await overview(s, DAY, '2026-12-11', upn)).rows.find((x) => x.personnelId === 'TNM001')!;
+    const row = async (upn: string) => (await table(s, DAY, '2026-12-11', upn)).rows.find((x) => x.personnelId === 'TNM001')!;
     expect((await row(HEAD)).days.map((d) => d.outOfScope)).toEqual([false, false, true, true, true]);
     expect((await row('tnm011@tenomad.test')).days.map((d) => d.outOfScope)).toEqual([true, true, false, false, false]);
+  });
+
+  test('nhãn dòng theo bản ghi mới nhất trong phạm vi người xem: Head cũ thấy Unit cũ, Head mới thấy Unit mới', async () => {
+    // TNM001 sang Pixel từ Thứ 4 (hồ sơ hiện tại là Pixel): bản ghi Thứ 2 mang Ocean, Thứ 4 mang Pixel.
+    const employees = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM001' ? { ...e, unit: unitOf('Pixel') } : e));
+    const s = setup('15:00', { employees });
+    s.h.clock.set(vn('2026-12-09', '15:00'));
+    for (const [date, unit] of [[DAY, 'Ocean'], ['2026-12-09', 'Pixel']] as const) {
+      const r = emptyRecord(s.h.people.find((p) => p.personnelId === 'TNM001')!, parseLocalDate(date));
+      await s.h.repos.attendance.mutate(r.recordId, () => ({ ...r, unit: unitOf(unit), inMorning: vn(date, '08:00') }));
+    }
+    const label = async (upn: string, from = DAY, to = '2026-12-11') =>
+      (await table(s, from, to, upn)).rows.find((x) => x.personnelId === 'TNM001')?.label;
+    expect(await label(HEAD)).toBe('TNM001 - Nguyễn Văn A (Ocean)');
+    expect(await label('tnm011@tenomad.test')).toBe('TNM001 - Nguyễn Văn A (Pixel)');
+    expect(await label(ADMIN)).toBe('TNM001 - Nguyễn Văn A (Pixel)');
+    // Không có bản ghi nào trong phạm vi (Thứ 5, Thứ 6 chưa có bản ghi): theo hồ sơ hiện tại.
+    expect(await label('tnm011@tenomad.test', '2026-12-10', '2026-12-11')).toBe('TNM001 - Nguyễn Văn A (Pixel)');
+  });
+
+  test('người nghỉ việc giữa tuần (EndDate Thứ 4): có ô tới Thứ 4, Thứ 5 và Thứ 6 trống và không còn làm', async () => {
+    const employees = FIXTURE_EMPLOYEES.map((e) =>
+      e.personnelId === 'TNM001' ? { ...e, active: false, endDate: parseLocalDate('2026-12-09') } : e,
+    );
+    const s = setup('15:00', { employees });
+    s.h.clock.set(vn('2026-12-14', '15:00'));
+    for (const date of [DAY, '2026-12-08', '2026-12-09']) {
+      const r = emptyRecord(s.h.people.find((p) => p.personnelId === 'TNM001')!, parseLocalDate(date));
+      await s.h.repos.attendance.mutate(r.recordId, () => ({ ...r, inMorning: vn(date, '08:00'), shift1Status: 'Đúng giờ' }));
+    }
+    const row = (await table(s, DAY, '2026-12-11')).rows.find((x) => x.personnelId === 'TNM001')!;
+    expect(row.days.map((d) => !d.outOfScope && [d.punches.inMorning.time !== null, d.shiftStatus.Sáng, d.employed])).toEqual([
+      [true, 'Đúng giờ', true],
+      [true, 'Đúng giờ', true],
+      [true, 'Đúng giờ', true],
+      [false, null, false],
+      [false, null, false],
+    ]);
+    expect(row.days[3]).toEqual({
+      date: '2026-12-10',
+      outOfScope: false,
+      employed: false,
+      punches: { inMorning: EMPTY_PUNCH, outMorning: EMPTY_PUNCH, inAfternoon: EMPTY_PUNCH, outAfternoon: EMPTY_PUNCH },
+      shiftStatus: { Sáng: null, Chiều: null },
+    });
   });
 
   test('Head không có Unit: bảng rỗng, không phải 403', async () => {
     const employees = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM010' ? { ...e, unit: null } : e));
     const s = setup('15:00', { employees });
-    expect((await overview(s, DAY, DAY, HEAD)).rows).toEqual([]);
+    expect((await table(s, DAY, DAY, HEAD)).rows).toEqual([]);
   });
 
   test('Member nhận 403; khoảng quá 7 ngày, ngày sai, thiếu tham số hoặc from sau to: 400', async () => {
@@ -575,10 +621,11 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
     const res = await s.get(`/api/attendance-detail?from=${DAY}&to=${DAY}`);
     const text = await res.text();
     for (const leaked of ['device', 'ip', 'userAgent', '198.51.100.4', 'iPhone']) expect(text).not.toContain(leaked);
-    const day = (JSON.parse(text) as AttendanceOverviewDto).rows[0]!.days[0]!;
+    const day = (JSON.parse(text) as AttendanceTableDto).rows[0]!.days[0]!;
     expect(day).toEqual({
       date: DAY,
       outOfScope: false,
+      employed: true,
       punches: {
         inMorning: { time: vn(DAY, '08:05').toISOString(), proxyPunch: false, hasPunchNote: true },
         outMorning: { time: vn(DAY, '12:00').toISOString(), proxyPunch: true, hasPunchNote: false },

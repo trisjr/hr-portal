@@ -18,7 +18,7 @@ export type RequestType = 'LATE_GRACE' | 'MISSING_PUNCH' | 'NO_LOGWORK' | 'ABSEN
 export type RequestStatus = 'Chờ duyệt' | 'Tạm hoãn' | 'Đã duyệt' | 'Từ chối' | 'Quá hạn' | 'Đã hủy' | 'Đã có logwork';
 
 /** Tín hiệu server đẩy qua `/api/events`, không kèm dữ liệu (ADR 0006). Thêm tín hiệu thì thêm tên vào đây. */
-export const LIVE_SIGNALS = ['today', 'approvals'] as const;
+export const LIVE_SIGNALS = ['today', 'approvals', 'attendance'] as const;
 export type LiveSignal = (typeof LIVE_SIGNALS)[number];
 
 /** Bản JSON của `AbsenceDecision`: quyết định của Admin cho một ca vắng. */
@@ -570,7 +570,7 @@ export type ShiftStatusDto =
   | 'Vắng (Ro)';
 
 /** Một mốc trong bảng Attendance detail: giờ (`null` khi chưa có), có phải chấm hộ, có ghi chú mốc. Không có Thiết bị bấm. */
-export interface AttendanceOverviewPunchDto {
+export interface AttendanceTablePunchDto {
   time: IsoDateTime | null;
   proxyPunch: boolean;
   hasPunchNote: boolean;
@@ -579,31 +579,33 @@ export interface AttendanceOverviewPunchDto {
 /**
  * Một người, một ngày trong bảng Attendance detail. `outOfScope`: ngày đó người xem không được xem (Head, khác Unit),
  * không kèm mốc. Người không có bản ghi ngày đó có 4 mốc trống và trạng thái `null`; trạng thái cũng `null` khi ca đang mở.
+ * `employed`: ngày đó nằm trong `StartDate`–`EndDate` của người đó (ô Ngày lễ không có bản ghi chỉ hiện L khi `true`).
  */
-export type AttendanceOverviewDayDto =
+export type AttendanceTableDayDto =
   | { date: LocalDateStr; outOfScope: true }
   | {
       date: LocalDateStr;
       outOfScope: false;
-      punches: Record<PunchSlotDto, AttendanceOverviewPunchDto>;
+      employed: boolean;
+      punches: Record<PunchSlotDto, AttendanceTablePunchDto>;
       shiftStatus: Record<ShiftName, ShiftStatusDto | null>;
     };
 
-/** Một người trong bảng Attendance detail; `days` theo đúng thứ tự `AttendanceOverviewDto.days`. */
-export interface AttendanceOverviewRowDto {
+/** Một người trong bảng Attendance detail; `days` theo đúng thứ tự `AttendanceTableDto.days`. */
+export interface AttendanceTableRowDto {
   personnelId: string;
-  /** `Mã - Tên (Unit)`: Unit của bản ghi gần nhất trong khoảng, không có bản ghi thì Unit hiện tại. */
+  /** `Mã - Tên (Unit)`: Unit của bản ghi gần nhất trong khoảng mà người xem được xem, không có thì Unit hiện tại. */
   label: string;
   fullName: string;
   shortName: string | null;
-  days: AttendanceOverviewDayDto[];
+  days: AttendanceTableDayDto[];
 }
 
 /**
  * Bảng Attendance detail (`GET /api/attendance-detail?from=&to=`, tối đa 7 ngày): mọi người trong phạm vi người xem,
  * sắp theo mã nhân viên. `holiday`: ngày đó là Ngày lễ.
  */
-export interface AttendanceOverviewDto {
+export interface AttendanceTableDto {
   days: { date: LocalDateStr; holiday: boolean }[];
-  rows: AttendanceOverviewRowDto[];
+  rows: AttendanceTableRowDto[];
 }

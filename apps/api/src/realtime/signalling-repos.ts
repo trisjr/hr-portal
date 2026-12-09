@@ -1,12 +1,12 @@
 import type { HrRequest } from '../shared/model/request.js';
 import type { AppRepos } from '../shared/ports/app-repos.js';
 import type { AttendanceRepo, LogworkDraftRepo, LogworkEntryRepo, RequestRepo } from '../shared/ports/repos.js';
-import { APPROVALS_TOPIC, todayTopic, type EventPublisher } from '../shared/ports/events.js';
+import { APPROVALS_TOPIC, ATTENDANCE_TOPIC, todayTopic, type EventPublisher } from '../shared/ports/events.js';
 
 /** Các cổng ghi được bọc. Thêm cổng ở đây thì mọi nơi nối dây (`service.ts`, server giả dữ liệu của `pnpm dev`) phải đưa cổng đó vào. */
 export type SignalledPorts = Pick<AppRepos, 'attendance' | 'requests' | 'logworkEntries' | 'logworkDrafts'>;
 
-/** Ghi bản ghi chấm công thành công thì báo `today` cho chủ bản ghi. */
+/** Ghi bản ghi chấm công thành công thì báo `today` cho chủ bản ghi và `attendance` cho người xem Attendance detail. */
 function signallingAttendance(repo: AttendanceRepo, hub: EventPublisher): AttendanceRepo {
   return {
     get: (recordId) => repo.get(recordId),
@@ -14,6 +14,7 @@ function signallingAttendance(repo: AttendanceRepo, hub: EventPublisher): Attend
     mutate: async (recordId, fn) => {
       const record = await repo.mutate(recordId, fn);
       hub.publish(todayTopic(record.personnelId));
+      hub.publish(ATTENDANCE_TOPIC);
       return record;
     },
   };

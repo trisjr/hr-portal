@@ -34,12 +34,14 @@ const config: Config = {
 
 type Person = Pick<Employee, 'personnelId' | 'fullName' | 'role'>;
 
-/** TNM001, TNM002 là Member; TNM020, TNM021 là Admin. Email là `<mã viết thường>@tenomad.test`. */
+/** TNM001, TNM002 là Member; TNM010 là Head; TNM020, TNM021 là Admin; TNM030 là CEO. Email là `<mã viết thường>@tenomad.test`. */
 const PEOPLE: Person[] = [
   { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', role: 'Member' },
   { personnelId: 'TNM002', fullName: 'Trần Thị B', role: 'Member' },
+  { personnelId: 'TNM010', fullName: 'Lê Head', role: 'Head' },
   { personnelId: 'TNM020', fullName: 'Hoàng Admin', role: 'Admin' },
   { personnelId: 'TNM021', fullName: 'Phạm Admin', role: 'Admin' },
+  { personnelId: 'TNM030', fullName: 'Vũ CEO', role: 'CEO' },
 ];
 
 export const upnOf = (personnelId: string) => `${personnelId.toLowerCase()}@tenomad.test`;
@@ -53,6 +55,8 @@ export interface OpenStream {
   isEnded(): boolean;
   /** Chờ tới khi đã nhận `count` tín hiệu (mặc định 1). */
   waitFor(count?: number): Promise<void>;
+  /** Chờ tới khi đã nhận tín hiệu `signal` ít nhất một lần. */
+  waitForSignal(signal: string): Promise<void>;
   /** Client đóng kết nối. */
   close(): Promise<void>;
 }
@@ -60,7 +64,7 @@ export interface OpenStream {
 /** Đọc stream SSE của `res`; xong khi đã nhận chunk đầu (server đã đăng ký kết nối vào hub). */
 async function readStream(res: Response): Promise<OpenStream> {
   const signals: string[] = [];
-  const waiters: { count: number; resolve: () => void }[] = [];
+  const waiters: { done: () => boolean; resolve: () => void }[] = [];
   let ended = false;
   if (res.status !== 200 || res.body === null) {
     return {
@@ -69,6 +73,7 @@ async function readStream(res: Response): Promise<OpenStream> {
       ended: Promise.resolve(),
       isEnded: () => true,
       waitFor: () => Promise.reject(new Error(`stream không mở, status ${res.status}`)),
+      waitForSignal: () => Promise.reject(new Error(`stream không mở, status ${res.status}`)),
       close: () => Promise.resolve(),
     };
   }
@@ -83,11 +88,13 @@ async function readStream(res: Response): Promise<OpenStream> {
       const event = /^event: (.+)$/m.exec(block)?.[1];
       if (event !== undefined) signals.push(event);
     }
-    for (const w of waiters.filter((w) => signals.length >= w.count)) {
+    for (const w of waiters.filter((w) => w.done())) {
       waiters.splice(waiters.indexOf(w), 1);
       w.resolve();
     }
   };
+  const waitUntil = (done: () => boolean) =>
+    done() ? Promise.resolve() : new Promise<void>((resolve) => waiters.push({ done, resolve }));
   const first = await reader.read();
   if (!first.done) onChunk(first.value);
   const endedPromise = (async () => {
@@ -105,8 +112,8 @@ async function readStream(res: Response): Promise<OpenStream> {
     signals,
     ended: endedPromise,
     isEnded: () => ended,
-    waitFor: (count = 1) =>
-      signals.length >= count ? Promise.resolve() : new Promise<void>((resolve) => waiters.push({ count, resolve })),
+    waitFor: (count = 1) => waitUntil(() => signals.length >= count),
+    waitForSignal: (signal) => waitUntil(() => signals.includes(signal)),
     close: async () => {
       await reader.cancel().catch(() => undefined);
     },
