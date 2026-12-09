@@ -41,7 +41,7 @@ export interface CheckOutView {
   workDate: LocalDate;
   shift: ShiftName;
   /**
-   * Ca chiều, người được nhập logwork (`mayLogWork`): các dòng sửa được ngay trên màn, ở mọi trạng thái
+   * Ca chiều, người được nhập logwork (`mayLogwork`): các dòng sửa được ngay trên màn, ở mọi trạng thái
    * và mọi giờ trong ngày. Còn lại `null`: không có form, không có cảnh báo.
    */
   logworkEditor: LogworkEditor | null;

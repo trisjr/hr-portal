@@ -1,5 +1,5 @@
 import type { LogworkStatus } from '../shared/model/attendance.js';
-import { mustLogWork } from '../shared/model/employee.js';
+import { mustLogwork } from '../shared/model/employee.js';
 import type { Leave } from '../shared/model/leave.js';
 import type { HrRequest } from '../shared/model/request.js';
 import type { DayInput, LogworkStatusInput } from '../shared/ports/attendance-rules.js';
@@ -20,22 +20,22 @@ function noLogworkRequest(requests: HrRequest[]): HrRequest | undefined {
  */
 export function logworkStatusOf(input: LogworkStatusInput): LogworkStatus {
   const { employee, daily, leaves, requests } = input;
-  if (!mustLogWork(employee) || isFullDayLeave(leaves)) {
-    return 'Không áp dụng';
-  }
+  if (isFullDayLeave(leaves)) return 'Không áp dụng';
+  // Ngày thiếu logwork đã quyết giữ như lúc quyết, kể cả khi người đó đã thôi phải logwork (ADR 0013).
   const decided = noLogworkRequest(requests)?.status;
   if (decided === 'Đã duyệt') return 'Đã giải trình';
   // Đã Reject thì giữ như lúc quyết: dòng thêm sau không xóa vi phạm (#61).
   if (decided === 'Từ chối') return 'Không';
+  if (!mustLogwork(employee)) return 'Không áp dụng';
   return daily.status;
 }
 
 /**
- * Ngày thiếu logwork là vi phạm khi `LogworkRequired`, `LogworkStatus = Không`, và đơn `NO_LOGWORK`
- * bị từ chối (ADR 0001: không còn hạn giải trình). `Lỗi đọc` không bao giờ là vi phạm.
+ * Ngày thiếu logwork là vi phạm khi `LogworkStatus = Không` và đơn `NO_LOGWORK` bị từ chối (ADR 0001: không còn hạn
+ * giải trình), dù sau đó người đó thôi phải logwork (ADR 0013). `Lỗi đọc` không bao giờ là vi phạm.
  * Nơi gọi chỉ gọi cho ngày trong phạm vi.
  */
 export function isLogworkViolation(input: DayInput): boolean {
-  if (!mustLogWork(input.employee) || input.record?.logworkStatus !== 'Không') return false;
+  if (input.record?.logworkStatus !== 'Không') return false;
   return noLogworkRequest(input.requests)?.status === 'Từ chối';
 }

@@ -116,11 +116,15 @@ export class SiteSim {
     return this.press(personnelId, 'deleteLogwork', { personnelId: v.personnelId, workDate: v.workDate, lineId });
   }
 
-  /** Trang Logwork tháng `month` (`YYYY-MM`) người đó thấy vào giờ hiện tại của clock: `GET /api/logwork/:month` qua API thật. */
-  async logworkPage(personnelId: string, month: string): Promise<LogworkMonthDto> {
+  /**
+   * Trang Logwork tháng `month` (`YYYY-MM`) của người đó vào giờ hiện tại của clock: `GET /api/logwork/:month` qua API thật.
+   * Mặc định chính người đó xem; `viewer` là người khác xem qua `?person=`.
+   */
+  async logworkPage(personnelId: string, month: string, viewer = personnelId): Promise<LogworkMonthDto> {
     const deps = this.h.siteDeps;
-    const cookie = await sessionCookie(deps, (await this.actor(personnelId)).email);
-    const res = await createApi(deps).request(`/api/logwork/${month}`, { headers: { Cookie: cookie } });
+    const cookie = await sessionCookie(deps, (await this.actor(viewer)).email);
+    const query = viewer === personnelId ? '' : `?person=${personnelId}`;
+    const res = await createApi(deps).request(`/api/logwork/${month}${query}`, { headers: { Cookie: cookie } });
     if (res.status !== 200) throw new Error(`GET /api/logwork/${month}: ${res.status} ${await res.text()}`);
     return (await res.json()) as LogworkMonthDto;
   }

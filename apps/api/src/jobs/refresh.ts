@@ -3,7 +3,7 @@ import { MAX_RECOMPUTE_PASSES } from '../bot/day-write.js';
 import { emptyRecord } from '../bot/punches.js';
 import { formatLogworkLines } from '../bot/handlers/logwork.js';
 import { recordIdOf, type AttendanceRecord, type LogworkStatus } from '../shared/model/attendance.js';
-import { mustLogWork, type Employee } from '../shared/model/employee.js';
+import { mustLogwork, type Employee } from '../shared/model/employee.js';
 import type { Leave } from '../shared/model/leave.js';
 import type { HrRequest } from '../shared/model/request.js';
 import type { DayInput, DayResult } from '../shared/ports/attendance-rules.js';
@@ -224,7 +224,7 @@ export async function refreshLogwork(ctx: RefreshContext, date: LocalDate, now: 
   const data = await loadDays(ctx, date, date);
   if (!ctx.rules.isWorkingDay(date, data.holidays)) return;
   const candidates = data.employees.filter((e) => {
-    if (!isScheduled(e, date, ctx.config.goLiveDate) || !mustLogWork(e)) return false;
+    if (!isScheduled(e, date, ctx.config.goLiveDate) || !mustLogwork(e)) return false;
     return REREAD.includes(data.records.get(recordIdOf(date, e.personnelId))?.logworkStatus ?? null);
   });
   const reads = await Promise.all(candidates.map(async (e) => ({ e, daily: await ctx.logwork.getDailyLogwork(e, date) })));

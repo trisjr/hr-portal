@@ -14,10 +14,11 @@ ADR 0003 dùng `LogworkRequired` để quyết cả ai được ghi logwork lẫ
 
 ## Consequences
 
+- Người phải logwork là người có `LogworkRequired` và có chấm công. Người có `LogworkRequired` mà không chấm công (`AttendanceRequired = Không`) chỉ ghi tự nguyện: trang Logwork, màn Check-out và agent đều coi là không bắt buộc.
 - Người ghi tự nguyện không có ngày thiếu logwork, không có thẻ trong Nhóm Admin, không bao giờ vi phạm; `LogworkStatus` vẫn là `Không áp dụng` dù có dòng.
 - Ngày nhập logwork của mọi người là ngày làm việc, không phải ngày lễ, từ `GoLiveDate` và `StartDate` tới hôm nay, không quá `EndDate`; không còn đòi `AttendanceRequired`.
 - Người không chấm công không bao giờ có mốc In, nên mọi lượt ghi của agent đều thành bản nháp. Đây là chủ ý, không phải lỗi.
 - Trang Logwork và form logwork trên màn Check-out chiều như người phải logwork, chỉ không có cảnh báo chưa có logwork. Head, Admin, CEO xem được logwork của họ theo quyền đọc cũ.
 - Dòng tự nguyện vẫn đếm vào số dòng logwork của báo cáo tuần và đi theo Sync ClickUp như mọi dòng.
 - `ClickUpTasks` của bản ghi chấm công liệt kê dòng khi ngày có dòng, theo dòng chứ không theo `LogworkStatus`. Người không chấm công không có bản ghi nên logwork của họ không lên bảng công.
-- Đổi `LogworkRequired` không sửa quá khứ: logwork và token giữ nguyên, ngày thiếu logwork đã tạo vẫn để Admin xử lý.
+- Đổi `LogworkRequired` không sửa quá khứ: logwork và token giữ nguyên, ngày thiếu logwork đã tạo vẫn để Admin xử lý; Admin Reject thì vẫn là vi phạm.

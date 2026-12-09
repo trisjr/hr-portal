@@ -3,7 +3,7 @@ import { logworkDayBlock } from '../bot/handlers/logwork.js';
 import { isFullDayLeave } from '../jobs/recipients.js';
 import { firstDayOf, lastDayOf, monthClosesAt } from '../jobs/schedule.js';
 import type { MonthRef } from '../jobs/types.js';
-import { mayLogWork, mustLogWork, type Employee } from '../shared/model/employee.js';
+import { mayLogwork, mustLogwork, type Employee } from '../shared/model/employee.js';
 import { sameUnit } from '../shared/model/unit.js';
 import { activeCategoryNames, type LogworkEntry } from '../shared/model/logwork.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
@@ -34,7 +34,7 @@ export async function logworkPeople(deps: SiteDeps, viewer: Employee): Promise<L
   return (await deps.employees.list())
     .filter(
       (e) =>
-        e.personnelId === viewer.personnelId || (mayLogWork(e) && canReadLogwork(viewer, e)),
+        e.personnelId === viewer.personnelId || (mayLogwork(e) && canReadLogwork(viewer, e)),
     )
     .sort((a, b) => (a.personnelId < b.personnelId ? -1 : a.personnelId > b.personnelId ? 1 : 0))
     .map((e) => ({ personnelId: e.personnelId, label: proxyLabel(e) }));
@@ -59,7 +59,7 @@ export async function logworkMonth(
     closesAt: closesAt.toISOString(),
     closed: now >= closesAt,
   };
-  if (!mayLogWork(employee)) return { ...base, required: false, categories: [], days: [], drafts: [] };
+  if (!mayLogwork(employee)) return { ...base, required: mustLogwork(employee), categories: [], days: [], drafts: [] };
 
   const today = localDateOf(now);
   const from = firstDayOf(month);
@@ -91,7 +91,7 @@ export async function logworkMonth(
   }
   return {
     ...base,
-    required: mustLogWork(employee),
+    required: mustLogwork(employee),
     categories: activeCategoryNames(categories),
     days: days.reverse(),
     drafts: drafts.map(logworkDraftDto),

@@ -112,12 +112,15 @@ describe('Trang Logwork của người ghi tự nguyện', () => {
     ]);
   });
 
-  it('người không còn Active: ghi bị từ chối, không có dòng', async () => {
+  it('người không còn Active: ghi bị từ chối, không có dòng; trang vẫn theo nghĩa vụ của người đó', async () => {
     const { h, sim } = await setup();
     await updateEmployee(h, 'TNM002', { active: false, endDate: d('2026-12-31') });
+    await updateEmployee(h, 'TNM001', { active: false, endDate: d('2026-12-31') });
     sim.at(DAY, '10:00');
-    expect(messageIn(await sim.addLogworkOn('TNM002', DAY, LINE))).toBe('You do not need to log work.');
+    expect(messageIn(await sim.addLogworkOn('TNM002', DAY, LINE))).toBe('Your account is no longer active.');
     expect(await h.repos.logworkEntries.listDay('TNM002', d(DAY))).toEqual([]);
+    expect((await sim.logworkPage('TNM001', '2026-12', 'TNM020')).required).toBe(true);
+    expect((await sim.logworkPage('TNM002', '2026-12', 'TNM020')).required).toBe(false);
   });
 });
 
@@ -165,6 +168,19 @@ describe('Nghĩa vụ không đổi', () => {
 
     await sim.pressDecision('TNM020', request!.requestId, 'reject');
     expect((await h.repos.requests.get(request!.requestId))?.status).toBe('Từ chối');
+    const employee = (await h.repos.employees.list()).find((e) => e.personnelId === 'TNM001')!;
+    const day = h.rules.describeDay({
+      employee,
+      workDate: d(DAY),
+      record: await sim.record('TNM001', DAY),
+      leaves: [],
+      holidays: [],
+      requests: (await h.repos.requests.listInRange(d(DAY), d(DAY))).filter((r) => r.personnelId === 'TNM001'),
+      shifts: h.config.shifts,
+      goLiveDate: h.config.goLiveDate,
+      now: h.clock.now(),
+    });
+    expect(day.dayViolations).toEqual(['NO_LOGWORK']);
   });
 });
 
