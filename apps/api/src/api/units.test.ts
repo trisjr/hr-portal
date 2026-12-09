@@ -404,7 +404,7 @@ describe('sau khi đổi tên', () => {
     expect((await s.rename(ocean.id, { name: RENAMED })).status).toBe(200);
     for (const [path, upn] of [
       [`/api/reports/ngay/${day}`, 'tnm010@tenomad.test'],
-      [`/api/reports/tuan/${day}`, 'tnm030@tenomad.test'],
+      [`/api/reports/tuan/${day}`, 'tnm010@tenomad.test'],
     ] as const) {
       const res = await get(s, path, upn);
       expect(res.status, path).toBe(200);

@@ -638,24 +638,14 @@ describe('GET /api/reports/:period/:date', () => {
       }
     });
 
-    test('CEO: báo cáo điều hành toàn công ty, không có mục Admin hay Unit riêng lẻ', async () => {
+    test('CEO: xem báo cáo vai Admin như Admin (ADR 0012)', async () => {
       const { get } = setup('18:05');
       const daily = await load(get, 'ngay', CEO);
-      expect(daily.title).toBe(LABELS.ceoDaily.title(date));
-      expect(headings(daily)).toEqual(expect.arrayContaining([LABELS.ceoDaily.headings.kpi]));
-      expect(headings(daily)).not.toContain(LABELS.adminDaily.headings.notifications);
-      expect(headings(daily)).not.toContain(LABELS.headDaily.headings.members);
+      expect(daily.title).toBe(LABELS.adminDaily.title(date));
+      expect(headings(daily)).toContain(LABELS.adminDaily.headings.notifications);
       const weekly = await load(get, 'tuan', CEO);
-      expect(weekly.title).toContain('Executive');
-      expect(headings(weekly)).toEqual(expect.arrayContaining([LABELS.ceoWeekly.headings.kpi, LABELS.ceoWeekly.headings.ranking]));
-      expect(headings(weekly)).not.toContain(LABELS.adminWeekly.headings.personnel);
-      // CEO chỉ có tỷ lệ (metrics) và xếp hạng Unit (table).
-      expect(kinds(daily)).toEqual(new Set(['metrics']));
-      expect(kinds(weekly)).toEqual(new Set(['metrics', 'table']));
-      // phạm vi toàn công ty: xếp hạng có cả hai Unit
-      const text = JSON.stringify(weekly);
-      expect(text).toContain('Ocean');
-      expect(text).toContain('Pixel');
+      expect(weekly.title).toContain('(Admin)');
+      expect(headings(weekly)).toContain(LABELS.adminWeekly.headings.personnel);
     });
   });
 

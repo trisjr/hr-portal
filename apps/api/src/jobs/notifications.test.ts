@@ -15,7 +15,7 @@ const FRIDAY = parseLocalDate('2026-12-11');
 const THURSDAY = parseLocalDate('2026-12-10');
 const person = (personnelId: string): CardTarget => ({ kind: 'person', personnelId });
 const OWNER: CardTarget = { kind: 'email', email: HARNESS_OWNER_EMAIL };
-const ADMIN_TARGETS = ['TNM020', 'TNM021', HARNESS_OWNER_EMAIL];
+const ADMIN_TARGETS = ['TNM020', 'TNM021', 'TNM030', HARNESS_OWNER_EMAIL];
 
 /** `HH:MM:SS người-nhận` của mọi thông báo có nhãn `label`, đã sắp xếp. */
 const reports = (h: ReturnType<typeof createHarness>, label: string) =>
@@ -46,7 +46,6 @@ describe('báo cáo 18:00 tới Admin, owner, Head và CEO', () => {
     `${time} TNM010 ${period} Head Ocean`,
     `${time} TNM011 ${period} Head Pixel`,
     `${time} TNM012 ${period} Head Pixel`,
-    `${time} TNM030 ${period} CEO`,
   ];
 
   test('Thứ 2: 18:00 gửi báo cáo ngày tới mỗi Admin, owner, mỗi Head theo Unit và CEO; 18:15 không gửi gì', async () => {
@@ -87,11 +86,11 @@ describe('báo cáo 18:00 tới Admin, owner, Head và CEO', () => {
     expect(heads).toEqual(['18:00:00 TNM012 Ngày Head Pixel']);
   });
 
-  test('owner trùng email với một Admin: chỉ 2 thông báo Admin (không gửi hai lần cho cùng một người)', async () => {
+  test('owner trùng email với một Admin: chỉ 3 thông báo Admin (không gửi hai lần cho cùng một người)', async () => {
     const h = createHarness({ now: vn(FRIDAY, '17:55'), goLiveDate: FRIDAY, ownerEmail: 'TNM021@tenomad.test' });
     await h.jobs.bootstrap();
     await runClock(h, vn(FRIDAY, '18:01'));
-    expect(reports(h, 'REPORT Ngày Admin')).toEqual(at('18:00:00', ['TNM020', 'TNM021']));
+    expect(reports(h, 'REPORT Ngày Admin')).toEqual(at('18:00:00', ['TNM020', 'TNM021', 'TNM030']));
   });
 });
 

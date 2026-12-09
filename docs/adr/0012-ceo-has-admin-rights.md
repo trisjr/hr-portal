@@ -17,5 +17,5 @@ CEO giờ làm được mọi việc Admin làm: quyết đơn và xử lý ca v
 ## Consequences
 
 - Trường người duyệt của đơn vẫn ghi Admin đang hoạt động có mã nhân viên nhỏ nhất; chỉ khi không còn Admin nào khác người nộp mới ghi CEO. Admin hay CEO nào cũng quyết được đơn. Báo cáo Admin đếm đơn chờ CEO như đơn chờ Admin.
-- Trang Báo cáo và Tổng quan của CEO vẫn theo vai CEO, và báo cáo ngày, tuần chỉ gửi CEO thẻ vai CEO, không gửi thêm thẻ vai Admin.
+- Ngày 09/12 quyết thêm: CEO là cấp cao nhất nên phải xem được mọi thông tin Admin xem. Trang Báo cáo của CEO theo vai Admin, và báo cáo ngày, tuần gửi CEO thẻ vai Admin thay cho thẻ vai CEO. Báo cáo vai CEO (chỉ tỷ lệ, không tên nhân viên, issue #39) không còn ai nhận.
 - Câu báo không đủ quyền đổi từ "Only Admin …" thành "Only Admin and CEO …".

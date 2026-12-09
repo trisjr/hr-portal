@@ -87,23 +87,17 @@ export function adminTargets(employees: Employee[], ownerEmail: string): CardTar
 }
 
 /**
- * Người nhận thông báo báo cáo và vai xem báo cáo của từng người (issue #39): `adminTargets` trừ CEO với vai Admin, rồi mỗi
- * Head `Active` có Unit với Unit của mình, rồi mỗi CEO `Active` với vai CEO, mỗi nhóm theo `personnelId` tăng dần. CEO chỉ
- * nhận báo cáo vai CEO (ADR 0012).
+ * Người nhận thông báo báo cáo và vai xem báo cáo của từng người (issue #39): `adminTargets` (kể cả CEO) với vai Admin, rồi
+ * mỗi Head `Active` có Unit với Unit của mình theo `personnelId` tăng dần (ADR 0012).
  */
 export function reportTargets(employees: Employee[], ownerEmail: string): { target: CardTarget; audience: ReportAudience }[] {
-  const others = employees
+  const heads = employees
     .filter((e) => e.active)
     .sort((a, b) => a.personnelId.localeCompare(b.personnelId))
-    .flatMap((e): { target: CardTarget; audience: ReportAudience }[] => {
-      const target: CardTarget = { kind: 'person', personnelId: e.personnelId };
-      if (e.role === 'Head' && e.unit !== null) return [{ target, audience: { role: 'Head', unit: e.unit } }];
-      if (e.role === 'CEO') return [{ target, audience: { role: 'CEO' } }];
-      return [];
-    });
-  return [
-    ...adminTargets(employees.filter((e) => e.role !== 'CEO'), ownerEmail).map((target) => ({ target, audience: { role: 'Admin' } as const })),
-    ...others.filter((r) => r.audience.role === 'Head'),
-    ...others.filter((r) => r.audience.role === 'CEO'),
-  ];
+    .flatMap((e): { target: CardTarget; audience: ReportAudience }[] =>
+      e.role === 'Head' && e.unit !== null
+        ? [{ target: { kind: 'person', personnelId: e.personnelId }, audience: { role: 'Head', unit: e.unit } }]
+        : [],
+    );
+  return [...adminTargets(employees, ownerEmail).map((target) => ({ target, audience: { role: 'Admin' } as const })), ...heads];
 }
