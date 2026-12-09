@@ -102,10 +102,10 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     await h.jobs.bootstrap();
     const at = (label: string) => [...new Set(sentCards(h).filter(([, , l]) => l === label).map(([t]) => t))];
     expect(at('REPORT Ngày Admin')).toEqual(['20:00:00']);
-    expect(receivers(h, 'REPORT Ngày Admin').sort()).toEqual(['TNM020', 'TNM021', HARNESS_OWNER_EMAIL].sort());
+    expect(receivers(h, 'REPORT Ngày Admin').sort()).toEqual(['TNM020', 'TNM021', 'TNM030', HARNESS_OWNER_EMAIL].sort());
     expect(at('REPORT Ngày Head')).toEqual(['20:00:00']);
     expect(receivers(h, 'REPORT Ngày Head').sort()).toEqual(['TNM010', 'TNM011', 'TNM012']);
-    expect(at('REPORT Ngày CEO')).toEqual(['20:00:00']);
+    expect(at('REPORT Ngày CEO')).toEqual([]);
     expect(at('CHECK_OUT Chiều')).toEqual(['20:00:00']);
     expect(alerts(h)).toHaveLength(1);
     expect(alerts(h)[0]).not.toContain('báo cáo');
@@ -166,11 +166,11 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     expect(resent.map((s) => s.target)).toEqual([
       person('TNM020'),
       person('TNM021'),
+      person('TNM030'),
       target,
       person('TNM010'),
       person('TNM011'),
       person('TNM012'),
-      person('TNM030'),
     ]);
     expect((await h.repos.botState.getCard(cardKey(target, intent)))?.status).toBe('Đã gửi');
   });

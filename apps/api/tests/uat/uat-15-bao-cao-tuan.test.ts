@@ -36,13 +36,14 @@ beforeAll(async () => {
 }, 30_000);
 
 describe('UAT #15: Thứ 6 báo cáo tuần', () => {
-  it('chỉ Thứ 6 có báo cáo tuần: link lúc 18:00 tới mỗi Admin Active và owner, mỗi Head theo Unit và CEO', () => {
+  it('chỉ Thứ 6 có báo cáo tuần: link lúc 18:00 tới mỗi Admin Active, CEO Active và owner, mỗi Head theo Unit', () => {
     const all = h.recorder.sent.filter((s) => s.intent.kind === 'REPORT' && s.intent.period === 'Tuần');
     expect(all.every((s) => s.intent.workDate === FRIDAY)).toBe(true);
     const at = vn(FRIDAY, '18:00');
     expect(weekly('Admin').map((r) => [r.to, r.at])).toEqual([
       ['TNM020', at],
       ['TNM021', at],
+      ['TNM030', at],
       [HARNESS_OWNER_EMAIL, at],
     ]);
     expect(weekly('Head').map((r) => [r.to, r.audience, r.at])).toEqual([
@@ -50,7 +51,7 @@ describe('UAT #15: Thứ 6 báo cáo tuần', () => {
       ['TNM011', { role: 'Head', unit: unitOf('Pixel') }, at],
       ['TNM012', { role: 'Head', unit: unitOf('Pixel') }, at],
     ]);
-    expect(weekly('CEO').map((r) => [r.to, r.at])).toEqual([['TNM030', at]]);
+    expect(weekly('CEO')).toEqual([]);
   });
 
   it('Admin: đối soát toàn công ty, đi muộn và phút thiếu hụt lũy kế, người cần theo dõi tuần sau', async () => {

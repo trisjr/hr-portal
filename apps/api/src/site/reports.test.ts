@@ -12,7 +12,7 @@ const viewer = (id: string, isOwner = false) => ({
 test('audienceFor theo vai', () => {
   expect(audienceFor(viewer('TNM020'))).toEqual({ role: 'Admin' });
   expect(audienceFor(viewer('TNM010'))).toEqual({ role: 'Head', unit: { id: 'UNIT-Ocean', name: 'Ocean' } });
-  expect(audienceFor(viewer('TNM030'))).toEqual({ role: 'CEO' });
+  expect(audienceFor(viewer('TNM030'))).toEqual({ role: 'Admin' });
   expect(audienceFor(viewer('TNM001'))).toBeNull();
   expect(audienceFor({ upn: 'x', employee: null, isOwner: false })).toBeNull();
   expect(audienceFor({ ...viewer('TNM001'), isOwner: true })).toEqual({ role: 'Admin' });

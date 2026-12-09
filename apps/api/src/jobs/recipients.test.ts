@@ -114,11 +114,10 @@ describe('adminTargets', () => {
 });
 
 describe('reportTargets', () => {
-  test('CEO Active nhận đúng một báo cáo với vai CEO, không nhận thêm báo cáo của Admin (ADR 0012)', () => {
+  test('CEO Active nhận đúng một báo cáo, với vai Admin (ADR 0012)', () => {
     const targets = reportTargets(fixtureEmployees(), 'owner@tenomad.com');
     const ceo = targets.filter((t) => t.target.kind === 'person' && t.target.personnelId === 'TNM030');
-    expect(ceo).toEqual([{ target: { kind: 'person', personnelId: 'TNM030' }, audience: { role: 'CEO' } }]);
-    expect(targets.some((t) => t.audience.role === 'Admin' && t.target.kind === 'person' && t.target.personnelId === 'TNM030')).toBe(false);
+    expect(ceo).toEqual([{ target: { kind: 'person', personnelId: 'TNM030' }, audience: { role: 'Admin' } }]);
   });
 });
 
