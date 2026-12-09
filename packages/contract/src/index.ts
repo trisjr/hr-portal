@@ -525,13 +525,6 @@ export interface AdminEmployeeOptionDto {
   label: string;
 }
 
-/** Một người có bản ghi chấm công trong ngày, trong bộ chọn người của trang Attendance detail (`GET /api/attendance-detail/:date`). */
-export interface AttendanceDetailPersonDto {
-  personnelId: string;
-  /** `Mã - Tên (Unit)`, Unit ghi trên bản ghi chấm công ngày đó. */
-  label: string;
-}
-
 export type PunchSlotDto = 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon';
 
 /** Nguồn của một mốc: tự bấm, chấm hộ, hay `unknown` khi mốc ghi trước khi có Thiết bị bấm. */
@@ -564,4 +557,53 @@ export interface AttendanceDetailDto {
   person: { personnelId: string; fullName: string };
   date: LocalDateStr;
   slots: AttendanceSlotDto[];
+}
+
+/** Trạng thái một ca, đúng giá trị lưu trên bản ghi chấm công. */
+export type ShiftStatusDto =
+  | 'Đúng giờ'
+  | 'Muộn'
+  | 'Nghỉ phép (P)'
+  | 'Nghỉ ốm (Ô)'
+  | 'Nghỉ không lương (KL)'
+  | 'Nghỉ lễ (L)'
+  | 'Vắng (Ro)';
+
+/** Một mốc trong bảng Attendance detail: giờ (`null` khi chưa có), có phải chấm hộ, có ghi chú mốc. Không có Thiết bị bấm. */
+export interface AttendanceOverviewPunchDto {
+  time: IsoDateTime | null;
+  proxyPunch: boolean;
+  hasPunchNote: boolean;
+}
+
+/**
+ * Một người, một ngày trong bảng Attendance detail. `outOfScope`: ngày đó người xem không được xem (Head, khác Unit),
+ * không kèm mốc. Người không có bản ghi ngày đó có 4 mốc trống và trạng thái `null`; trạng thái cũng `null` khi ca đang mở.
+ */
+export type AttendanceOverviewDayDto =
+  | { date: LocalDateStr; outOfScope: true }
+  | {
+      date: LocalDateStr;
+      outOfScope: false;
+      punches: Record<PunchSlotDto, AttendanceOverviewPunchDto>;
+      shiftStatus: Record<ShiftName, ShiftStatusDto | null>;
+    };
+
+/** Một người trong bảng Attendance detail; `days` theo đúng thứ tự `AttendanceOverviewDto.days`. */
+export interface AttendanceOverviewRowDto {
+  personnelId: string;
+  /** `Mã - Tên (Unit)`: Unit của bản ghi gần nhất trong khoảng, không có bản ghi thì Unit hiện tại. */
+  label: string;
+  fullName: string;
+  shortName: string | null;
+  days: AttendanceOverviewDayDto[];
+}
+
+/**
+ * Bảng Attendance detail (`GET /api/attendance-detail?from=&to=`, tối đa 7 ngày): mọi người trong phạm vi người xem,
+ * sắp theo mã nhân viên. `holiday`: ngày đó là Ngày lễ.
+ */
+export interface AttendanceOverviewDto {
+  days: { date: LocalDateStr; holiday: boolean }[];
+  rows: AttendanceOverviewRowDto[];
 }

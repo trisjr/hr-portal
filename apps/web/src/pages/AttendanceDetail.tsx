@@ -1,5 +1,14 @@
-import type { AttendanceDetailDto, AttendanceDetailPersonDto, AttendanceSlotDto, PunchTriggerDto } from '@hr-portal/contract';
-import { FingerprintIcon, UserSearchIcon } from 'lucide-react';
+import type {
+  AttendanceDetailDto,
+  AttendanceOverviewDto,
+  AttendanceOverviewPunchDto,
+  AttendanceOverviewRowDto,
+  AttendanceSlotDto,
+  PunchSlotDto,
+  PunchTriggerDto,
+  ShiftName,
+} from '@hr-portal/contract';
+import { MessageSquareTextIcon, UserCogIcon, UserSearchIcon } from 'lucide-react';
 import { useId } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -7,15 +16,19 @@ import { ApiHttpError } from '@/api';
 import { Badge } from '@/components/ui/badge';
 import { DatePicker } from '@/components/ui/date-picker';
 import { PageHeader } from '@/components/ui/page-header';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatLongDate, formatTime, todayVn } from '@/lib/format';
-import { SLOT_LABELS } from '@/lib/labels';
+import { SHIFT_LABELS, SHIFT_STATUS_BADGES, SLOT_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
 import { Forbidden } from './Forbidden';
 import { NotFoundPage } from './NotFound';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+const SLOTS: PunchSlotDto[] = ['inMorning', 'outMorning', 'inAfternoon', 'outAfternoon'];
+const SHIFTS: ShiftName[] = ['Sáng', 'Chiều'];
 
 const SOURCE: Record<PunchTriggerDto, { label: string; variant: 'info' | 'warning' | 'secondary' }> = {
   self: { label: 'Self-punched', variant: 'info' },
@@ -88,73 +101,139 @@ function DayDetail({ date, person }: { date: string; person: string }) {
   );
 }
 
-/** Bộ chọn ngày rồi người; lựa chọn nằm trên URL (`?date=&person=`) để chia sẻ link được. */
-function DayPeople({ date, person }: { date: string; person: string | null }) {
-  const [, setParams] = useSearchParams();
-  const { state, retry } = useApi<AttendanceDetailPersonDto[]>(`/api/attendance-detail/${date}`);
-  const dateId = useId();
-  const personId = useId();
+/** Dấu nhỏ cạnh giờ mốc: chấm hộ, có ghi chú mốc. */
+function Marker({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <span role="img" aria-label={label} title={label} className="inline-flex text-muted-foreground [&>svg]:size-3.5">
+      {children}
+    </span>
+  );
+}
 
-  if (state.status === 'error' && state.error instanceof ApiHttpError) {
-    if (state.error.status === 403) return <Forbidden message={state.error.message} />;
-    if (state.error.status === 404) return <NotFoundPage />;
+function PunchCell({ punch }: { punch: AttendanceOverviewPunchDto }) {
+  return (
+    <TableCell>
+      {punch.time !== null && (
+        <span className="inline-flex items-center gap-1 font-mono">
+          {formatTime(punch.time)}
+          {punch.proxyPunch && (
+            <Marker label="Proxy punch">
+              <UserCogIcon aria-hidden="true" />
+            </Marker>
+          )}
+          {punch.hasPunchNote && (
+            <Marker label="Has punch note">
+              <MessageSquareTextIcon aria-hidden="true" />
+            </Marker>
+          )}
+        </span>
+      )}
+    </TableCell>
+  );
+}
+
+/** Bảng một ngày: mỗi người một dòng, bấm dòng để mở panel chi tiết. Cột tên dính bên trái khi cuộn ngang. */
+function DayTable({ rows, onOpen }: { rows: AttendanceOverviewRowDto[]; onOpen: (personnelId: string) => void }) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="sticky left-0 z-10 bg-background">Person</TableHead>
+          {SLOTS.map((s) => (
+            <TableHead key={s}>{SLOT_LABELS[s]}</TableHead>
+          ))}
+          {SHIFTS.map((s) => (
+            <TableHead key={s}>{SHIFT_LABELS[s]}</TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row) => {
+          const day = row.days[0];
+          return (
+            <TableRow key={row.personnelId} className="cursor-pointer" onClick={() => onOpen(row.personnelId)}>
+              <TableCell className="sticky left-0 z-10 bg-background">
+                <button type="button" aria-label={row.label} className="text-left font-medium outline-none focus-visible:underline">
+                  <span className="flex flex-col whitespace-normal sm:hidden">
+                    <span className="font-mono text-xs text-muted-foreground">{row.personnelId}</span>
+                    <span>{row.shortName ?? row.fullName}</span>
+                  </span>
+                  <span className="hidden sm:inline">{row.label}</span>
+                </button>
+              </TableCell>
+              {day !== undefined && !day.outOfScope && (
+                <>
+                  {SLOTS.map((s) => (
+                    <PunchCell key={s} punch={day.punches[s]} />
+                  ))}
+                  {SHIFTS.map((s) => {
+                    const status = day.shiftStatus[s];
+                    return (
+                      <TableCell key={s}>{status !== null && <Badge variant={SHIFT_STATUS_BADGES[status].variant}>{SHIFT_STATUS_BADGES[status].text}</Badge>}</TableCell>
+                    );
+                  })}
+                </>
+              )}
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+}
+
+/**
+ * Bảng mọi người trong phạm vi người xem cho ngày `date`, panel 4 mốc bên phải cho `person`. Lựa chọn nằm trên URL
+ * (`?date=&person=`) để chia sẻ link được.
+ */
+function DayOverview({ date, person }: { date: string; person: string | null }) {
+  const [, setParams] = useSearchParams();
+  const { state, retry } = useApi<AttendanceOverviewDto>(`/api/attendance-detail?from=${date}&to=${date}`);
+  const dateId = useId();
+
+  if (state.status === 'error' && state.error instanceof ApiHttpError && state.error.status === 403) {
+    return <Forbidden message={state.error.message} />;
   }
-  const people = state.status === 'ready' ? state.data : null;
+  const rows = state.status === 'ready' ? state.data.rows : null;
+  const label = rows?.find((r) => r.personnelId === person)?.label ?? person;
 
   return (
     <section>
-      <PageHeader title="Attendance detail" description="Each punch of a day: its time, its source and the device that sent it." />
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
-        <div className="flex items-center gap-3">
-          <label htmlFor={dateId} className="shrink-0 text-sm font-medium">
-            Date
-          </label>
-          <DatePicker id={dateId} value={date} onChange={(d) => d !== '' && setParams({ date: d })} />
-        </div>
-        {people !== null && people.length > 0 && (
-          <div className="flex items-center gap-3">
-            <label htmlFor={personId} className="shrink-0 text-sm font-medium">
-              Person
-            </label>
-            <Select value={person ?? ''} onValueChange={(p) => setParams({ date, person: p })}>
-              <SelectTrigger id={personId} className="w-full sm:w-80">
-                <SelectValue placeholder="Select a person" />
-              </SelectTrigger>
-              <SelectContent>
-                {people.map((p) => (
-                  <SelectItem key={p.personnelId} value={p.personnelId}>
-                    {p.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
+      <PageHeader title="Attendance detail" description="Everyone's punches for the day. Select a person to see the source, note and device of each punch." />
+      <div className="mb-6 flex items-center gap-3">
+        <label htmlFor={dateId} className="shrink-0 text-sm font-medium">
+          Date
+        </label>
+        <DatePicker id={dateId} value={date} onChange={(d) => d !== '' && setParams({ date: d })} />
       </div>
       {state.status === 'loading' && <LoadingState />}
       {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
-      {people !== null && people.length === 0 && (
-        <EmptyState title="No attendance records on this day" icon={<UserSearchIcon className="size-5" aria-hidden="true" />}>
-          Nobody has an attendance record on {formatLongDate(date)}. Pick another date.
+      {rows !== null && rows.length === 0 && (
+        <EmptyState title="No one to show on this day" icon={<UserSearchIcon className="size-5" aria-hidden="true" />}>
+          Nobody in your scope had to punch or punched on {formatLongDate(date)}. Pick another date.
         </EmptyState>
       )}
-      {people !== null && people.length > 0 && person === null && (
-        <EmptyState title="Select a person" icon={<FingerprintIcon className="size-5" aria-hidden="true" />}>
-          Pick a person to see their punches on {formatLongDate(date)}.
-        </EmptyState>
-      )}
-      {people !== null && people.length > 0 && person !== null && <DayDetail key={person} date={date} person={person} />}
+      {rows !== null && rows.length > 0 && <DayTable rows={rows} onOpen={(p) => setParams({ date, person: p })} />}
+      <Sheet open={person !== null} onOpenChange={(open) => !open && setParams({ date })}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+          <SheetHeader>
+            <SheetTitle>{label}</SheetTitle>
+            <SheetDescription>{formatLongDate(date)}</SheetDescription>
+          </SheetHeader>
+          <div className="px-4 pb-4">{person !== null && <DayDetail key={person} date={date} person={person} />}</div>
+        </SheetContent>
+      </Sheet>
     </section>
   );
 }
 
 /**
- * `/chi-tiet-cham-cong`: 4 mốc của một người một ngày kèm Thiết bị bấm, chỉ xem (ADR 0007). Ngày mặc định là hôm nay.
- * Người không có quyền nhận 403 từ API và thấy trang Forbidden.
+ * `/chi-tiet-cham-cong`: bảng chấm công một ngày của mọi người trong phạm vi người xem, bấm một người để xem 4 mốc kèm
+ * Thiết bị bấm, chỉ xem (ADR 0007). Ngày mặc định là hôm nay. Người không có quyền nhận 403 từ API và thấy trang Forbidden.
  */
 export function AttendanceDetailPage() {
   const [params] = useSearchParams();
   const date = params.get('date') ?? todayVn();
   if (!DATE.test(date)) return <NotFoundPage />;
-  return <DayPeople key={date} date={date} person={params.get('person')} />;
+  return <DayOverview key={date} date={date} person={params.get('person')} />;
 }
