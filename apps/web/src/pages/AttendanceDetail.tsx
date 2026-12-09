@@ -122,22 +122,36 @@ function Marker({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
+/** Dấu Chấm hộ và Ghi chú mốc của một mốc, dùng chung cho bảng ngày và bảng tuần. */
+function PunchMarkers({ punch }: { punch: AttendanceTablePunchDto }) {
+  return (
+    <>
+      {punch.proxyPunch && (
+        <Marker label="Proxy punch">
+          <UserCogIcon aria-hidden="true" />
+        </Marker>
+      )}
+      {punch.hasPunchNote && (
+        <Marker label="Has punch note">
+          <MessageSquareTextIcon aria-hidden="true" />
+        </Marker>
+      )}
+    </>
+  );
+}
+
+/** Badge trạng thái một ca (Đúng giờ, Muộn, P, Ô, KL, L, Ro). */
+function ShiftStatusBadge({ status }: { status: ShiftStatusDto }) {
+  return <Badge variant={SHIFT_STATUS_BADGES[status].variant}>{SHIFT_STATUS_BADGES[status].text}</Badge>;
+}
+
 function PunchCell({ punch }: { punch: AttendanceTablePunchDto }) {
   return (
     <TableCell>
       {punch.time !== null && (
         <span className="inline-flex items-center gap-1 font-mono">
           {formatTime(punch.time)}
-          {punch.proxyPunch && (
-            <Marker label="Proxy punch">
-              <UserCogIcon aria-hidden="true" />
-            </Marker>
-          )}
-          {punch.hasPunchNote && (
-            <Marker label="Has punch note">
-              <MessageSquareTextIcon aria-hidden="true" />
-            </Marker>
-          )}
+          <PunchMarkers punch={punch} />
         </span>
       )}
     </TableCell>
@@ -190,7 +204,7 @@ function DayTable({ rows, onOpen }: { rows: AttendanceTableRowDto[]; onOpen: (pe
                   {SHIFTS.map((s) => {
                     const status = day.shiftStatus[s];
                     return (
-                      <TableCell key={s}>{status !== null && <Badge variant={SHIFT_STATUS_BADGES[status].variant}>{SHIFT_STATUS_BADGES[status].text}</Badge>}</TableCell>
+                      <TableCell key={s}>{status !== null && <ShiftStatusBadge status={status} />}</TableCell>
                     );
                   })}
                 </>
@@ -215,16 +229,7 @@ function WeekPunch({ punch }: { punch: AttendanceTablePunchDto }) {
   return (
     <span className="inline-flex items-center gap-0.5">
       {formatTime(punch.time)}
-      {punch.proxyPunch && (
-        <Marker label="Proxy punch">
-          <UserCogIcon aria-hidden="true" />
-        </Marker>
-      )}
-      {punch.hasPunchNote && (
-        <Marker label="Has punch note">
-          <MessageSquareTextIcon aria-hidden="true" />
-        </Marker>
-      )}
+      <PunchMarkers punch={punch} />
     </span>
   );
 }
@@ -236,7 +241,7 @@ function WeekPunch({ punch }: { punch: AttendanceTablePunchDto }) {
 function WeekShift({ punchIn, punchOut, status }: { punchIn: AttendanceTablePunchDto; punchOut: AttendanceTablePunchDto; status: ShiftStatusDto | null }) {
   if (punchIn.time === null && punchOut.time === null) {
     const code = status !== null && status !== 'Đúng giờ' && status !== 'Muộn';
-    return <span className="block min-h-5">{code && <Badge variant={SHIFT_STATUS_BADGES[status].variant}>{SHIFT_STATUS_BADGES[status].text}</Badge>}</span>;
+    return <span className="block min-h-5">{code && <ShiftStatusBadge status={status} />}</span>;
   }
   const late = status === 'Muộn';
   return (
