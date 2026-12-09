@@ -1,9 +1,9 @@
 import type {
   AttendanceDetailDto,
-  AttendanceOverviewDayDto,
-  AttendanceOverviewDto,
-  AttendanceOverviewPunchDto,
-  AttendanceOverviewRowDto,
+  AttendanceTableDayDto,
+  AttendanceTableDto,
+  AttendanceTablePunchDto,
+  AttendanceTableRowDto,
   AttendanceSlotDto,
   PunchSlotDto,
   PunchTriggerDto,
@@ -116,7 +116,7 @@ function Marker({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
-function PunchCell({ punch }: { punch: AttendanceOverviewPunchDto }) {
+function PunchCell({ punch }: { punch: AttendanceTablePunchDto }) {
   return (
     <TableCell>
       {punch.time !== null && (
@@ -139,7 +139,7 @@ function PunchCell({ punch }: { punch: AttendanceOverviewPunchDto }) {
 }
 
 /** Tên trong cột người: màn hình hẹp hiện mã và Tên ngắn (không có thì họ tên), màn hình rộng hiện nhãn đầy đủ. */
-function PersonName({ row }: { row: AttendanceOverviewRowDto }) {
+function PersonName({ row }: { row: AttendanceTableRowDto }) {
   return (
     <>
       <span className="flex flex-col whitespace-normal sm:hidden">
@@ -152,7 +152,7 @@ function PersonName({ row }: { row: AttendanceOverviewRowDto }) {
 }
 
 /** Bảng một ngày: mỗi người một dòng, bấm dòng để mở panel chi tiết. Cột tên dính bên trái khi cuộn ngang. */
-function DayTable({ rows, onOpen }: { rows: AttendanceOverviewRowDto[]; onOpen: (personnelId: string) => void }) {
+function DayTable({ rows, onOpen }: { rows: AttendanceTableRowDto[]; onOpen: (personnelId: string) => void }) {
   return (
     <Table>
       <TableHeader>
@@ -205,7 +205,7 @@ function weekdayLabel(date: string): string {
 }
 
 /** Giờ một mốc trong ô tuần, kèm dấu chấm hộ và ghi chú mốc; mốc trống là "—". */
-function WeekPunch({ punch }: { punch: AttendanceOverviewPunchDto }) {
+function WeekPunch({ punch }: { punch: AttendanceTablePunchDto }) {
   return (
     <span className="inline-flex items-center gap-0.5">
       {formatTime(punch.time)}
@@ -227,7 +227,7 @@ function WeekPunch({ punch }: { punch: AttendanceOverviewPunchDto }) {
  * Một ca trong ô tuần: `in – out`; ca không có mốc nào mà có mã P, Ô, KL, L, Ro thì hiện mã thay cho giờ. Ca Muộn tô màu
  * cảnh báo, kèm chữ "Late" ẩn cho trình đọc màn hình.
  */
-function WeekShift({ punchIn, punchOut, status }: { punchIn: AttendanceOverviewPunchDto; punchOut: AttendanceOverviewPunchDto; status: ShiftStatusDto | null }) {
+function WeekShift({ punchIn, punchOut, status }: { punchIn: AttendanceTablePunchDto; punchOut: AttendanceTablePunchDto; status: ShiftStatusDto | null }) {
   if (punchIn.time === null && punchOut.time === null) {
     const code = status !== null && status !== 'Đúng giờ' && status !== 'Muộn';
     return <span className="block min-h-5">{code && <Badge variant={SHIFT_STATUS_BADGES[status].variant}>{SHIFT_STATUS_BADGES[status].text}</Badge>}</span>;
@@ -251,8 +251,8 @@ function WeekCell({
   holiday,
   onOpen,
 }: {
-  row: AttendanceOverviewRowDto;
-  day: Extract<AttendanceOverviewDayDto, { outOfScope: false }>;
+  row: AttendanceTableRowDto;
+  day: Extract<AttendanceTableDayDto, { outOfScope: false }>;
   holiday: boolean;
   onOpen: (date: string, personnelId: string) => void;
 }) {
@@ -280,14 +280,14 @@ function WeekCell({
  * Bảng một tuần: mỗi người một dòng, mỗi ngày một ô hai dòng (ca sáng, ca chiều). Ngày lễ chưa có mã ca hiện L. Ngày
  * ngoài phạm vi của Head hiện "Other Unit" và không bấm được; bấm ô khác để mở panel ngày đó của người đó.
  */
-function WeekTable({ overview, onOpen }: { overview: AttendanceOverviewDto; onOpen: (date: string, personnelId: string) => void }) {
+function WeekTable({ table, onOpen }: { table: AttendanceTableDto; onOpen: (date: string, personnelId: string) => void }) {
   const today = todayVn();
   return (
     <Table>
       <TableHeader>
         <TableRow>
           <TableHead className="sticky left-0 z-10 bg-background">Person</TableHead>
-          {overview.days.map((d) => (
+          {table.days.map((d) => (
             <TableHead key={d.date} aria-current={d.date === today ? 'date' : undefined} className={cn(d.date === today && 'text-primary')}>
               {weekdayLabel(d.date)}
               {d.holiday && <span className="block text-[10px] normal-case">Holiday</span>}
@@ -296,7 +296,7 @@ function WeekTable({ overview, onOpen }: { overview: AttendanceOverviewDto; onOp
         </TableRow>
       </TableHeader>
       <TableBody>
-        {overview.rows.map((row) => (
+        {table.rows.map((row) => (
           <TableRow key={row.personnelId}>
             <TableCell className="sticky left-0 z-10 bg-background font-medium">
               <PersonName row={row} />
@@ -309,7 +309,7 @@ function WeekTable({ overview, onOpen }: { overview: AttendanceOverviewDto; onOp
                   </TableCell>
                 );
               }
-              return <WeekCell key={day.date} row={row} day={day} holiday={overview.days[i]?.holiday === true} onOpen={onOpen} />;
+              return <WeekCell key={day.date} row={row} day={day} holiday={table.days[i]?.holiday === true} onOpen={onOpen} />;
             })}
           </TableRow>
         ))}
@@ -349,12 +349,12 @@ function LiveReload({ reload }: { reload: () => void }) {
  * Bảng mọi người trong phạm vi người xem, một ngày (Day) hoặc Thứ 2 đến Thứ 6 (Week), panel 4 mốc bên phải cho
  * `person`. Lựa chọn nằm trên URL (`?view=&date=&person=`) để chia sẻ link được.
  */
-function Overview({ view, date, person }: { view: View; date: string; person: string | null }) {
+function AttendanceTable({ view, date, person }: { view: View; date: string; person: string | null }) {
   const [, setParams] = useSearchParams();
   const { from, to } = rangeOf(view, date);
   // ‹ › lùi, tiến một ngày ở Day, một tuần ở Week.
   const step = view === 'day' ? 1 : 7;
-  const { state, retry, refresh } = useApi<AttendanceOverviewDto>(`/api/attendance-detail?from=${from}&to=${to}`);
+  const { state, retry, refresh } = useApi<AttendanceTableDto>(`/api/attendance-detail?from=${from}&to=${to}`);
   const today = todayVn();
   const live = from <= today && today <= to;
   const dateId = useId();
@@ -373,8 +373,8 @@ function Overview({ view, date, person }: { view: View; date: string; person: st
   if (state.status === 'error' && state.error instanceof ApiHttpError && state.error.status === 403) {
     return <Forbidden message={state.error.message} />;
   }
-  const overview = state.status === 'ready' ? state.data : null;
-  const label = overview?.rows.find((r) => r.personnelId === person)?.label ?? person;
+  const table = state.status === 'ready' ? state.data : null;
+  const label = table?.rows.find((r) => r.personnelId === person)?.label ?? person;
 
   return (
     <section>
@@ -413,7 +413,7 @@ function Overview({ view, date, person }: { view: View; date: string; person: st
       </div>
       {state.status === 'loading' && <LoadingState />}
       {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
-      {overview !== null && overview.rows.length === 0 && (
+      {table !== null && table.rows.length === 0 && (
         <EmptyState title={view === 'day' ? 'No one to show on this day' : 'No one to show this week'} icon={<UserSearchIcon className="size-5" aria-hidden="true" />}>
           {view === 'day'
             ? `Nobody in your scope had to punch or punched on ${formatLongDate(date)}.`
@@ -421,11 +421,11 @@ function Overview({ view, date, person }: { view: View; date: string; person: st
           Pick another date.
         </EmptyState>
       )}
-      {overview !== null && overview.rows.length > 0 && view === 'day' && (
-        <DayTable rows={overview.rows} onOpen={(p) => update({ date, person: p })} />
+      {table !== null && table.rows.length > 0 && view === 'day' && (
+        <DayTable rows={table.rows} onOpen={(p) => update({ date, person: p })} />
       )}
-      {overview !== null && overview.rows.length > 0 && view === 'week' && (
-        <WeekTable overview={overview} onOpen={(d, p) => update({ date: d, person: p })} />
+      {table !== null && table.rows.length > 0 && view === 'week' && (
+        <WeekTable table={table} onOpen={(d, p) => update({ date: d, person: p })} />
       )}
       <Sheet open={person !== null} onOpenChange={(open) => !open && update({ person: null })}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
@@ -451,5 +451,5 @@ export function AttendanceDetailPage() {
   const date = params.get('date') ?? todayVn();
   if (!DATE.test(date)) return <NotFoundPage />;
   // Week giữ một lượt tải cho cả tuần: bấm ô đổi `date` trong tuần không tải lại bảng.
-  return <Overview key={`${view}:${rangeOf(view, date).from}`} view={view} date={date} person={params.get('person')} />;
+  return <AttendanceTable key={`${view}:${rangeOf(view, date).from}`} view={view} date={date} person={params.get('person')} />;
 }

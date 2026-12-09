@@ -1,8 +1,8 @@
 import type {
   AttendanceDetailDto,
-  AttendanceOverviewDayDto,
-  AttendanceOverviewDto,
-  AttendanceOverviewRowDto,
+  AttendanceTableDayDto,
+  AttendanceTableDto,
+  AttendanceTableRowDto,
   PunchSlotDto,
 } from '@hr-portal/contract';
 import { isScheduled } from '../jobs/recipients.js';
@@ -52,7 +52,7 @@ export function parseRange(from: string | undefined, to: string | undefined): { 
 const EMPTY_PUNCH = { time: null, proxyPunch: false, hasPunchNote: false };
 
 /** Ô của một ngày trong phạm vi: 4 mốc (giờ, chấm hộ, có ghi chú mốc) và trạng thái 2 ca; không có bản ghi thì trống. */
-function dayCell(date: LocalDate, r: AttendanceRecord | undefined): AttendanceOverviewDayDto {
+function dayCell(date: LocalDate, r: AttendanceRecord | undefined): AttendanceTableDayDto {
   const punch = (slot: PunchSlotDto) => {
     const time = r?.[slot] ?? null;
     if (time === null) return EMPTY_PUNCH;
@@ -71,11 +71,11 @@ function dayCell(date: LocalDate, r: AttendanceRecord | undefined): AttendanceOv
  * job làm mới bản ghi, kể cả ngày go-live) cộng người đã có bản ghi ngày đó; ngày cuối tuần, Ngày lễ chỉ người có bản ghi.
  * Người không có ngày nào vừa có dòng vừa trong phạm vi thì không có dòng. Không trả Thiết bị bấm.
  */
-export async function attendanceOverview(
+export async function attendanceTable(
   deps: SiteDeps,
   range: { from: LocalDate; to: LocalDate },
   inScope: (unit: Unit | null) => boolean,
-): Promise<AttendanceOverviewDto> {
+): Promise<AttendanceTableDto> {
   const [employees, records, holidays] = await Promise.all([
     deps.employees.list(),
     deps.attendance.listInRange(range.from, range.to),
@@ -89,12 +89,12 @@ export async function attendanceOverview(
   const byPerson = new Map<string, Employee>(employees.map((e) => [e.personnelId, e]));
   const ids = [...new Set([...employees.map((e) => e.personnelId), ...records.map((r) => r.personnelId)])];
 
-  const rows: AttendanceOverviewRowDto[] = [];
+  const rows: AttendanceTableRowDto[] = [];
   for (const personnelId of ids) {
     const employee = byPerson.get(personnelId);
     let listed = false;
     let latest: AttendanceRecord | undefined;
-    const days = dates.map((date): AttendanceOverviewDayDto => {
+    const days = dates.map((date): AttendanceTableDayDto => {
       const record = byRecordId.get(recordIdOf(date, personnelId));
       if (record !== undefined) latest = record;
       const scheduled = employee !== undefined && working.get(date)! && isScheduled(employee, date, deps.config.goLiveDate);

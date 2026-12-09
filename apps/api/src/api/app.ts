@@ -2,7 +2,7 @@ import type {
   AdminEmployeeOptionDto,
   ApiError,
   AttendanceDetailDto,
-  AttendanceOverviewDto,
+  AttendanceTableDto,
   ApprovalListDto,
   ApprovalListItemDto,
   ClickUpSyncWeekDto,
@@ -33,7 +33,7 @@ import { approvalDetailView } from './approvals.js';
 import {
   ATTENDANCE_DETAIL_FORBIDDEN,
   attendanceDetailDto,
-  attendanceOverview,
+  attendanceTable,
   attendanceScope,
   BAD_RANGE,
   parseRange,
@@ -246,8 +246,8 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     if (inScope === null) return c.json({ error: ATTENDANCE_DETAIL_FORBIDDEN } satisfies ApiError, 403);
     const range = parseRange(c.req.query('from'), c.req.query('to'));
     if (range === null) return c.json({ error: BAD_RANGE } satisfies ApiError, 400);
-    const overview: AttendanceOverviewDto = await attendanceOverview(deps, range, inScope);
-    return c.json(overview);
+    const table: AttendanceTableDto = await attendanceTable(deps, range, inScope);
+    return c.json(table);
   });
 
   app.get('/api/attendance-detail/:date/:personnelId', async (c) => {

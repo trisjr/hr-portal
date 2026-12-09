@@ -1,4 +1,4 @@
-import type { AttendanceDetailDto, AttendanceOverviewDto, AttendanceOverviewPunchDto, MeDto } from '@hr-portal/contract';
+import type { AttendanceDetailDto, AttendanceTableDto, AttendanceTablePunchDto, MeDto } from '@hr-portal/contract';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -21,11 +21,11 @@ const adminMe: MeDto = {
   employee: { personnelId: 'TNM020', fullName: 'Trần Admin', role: 'Admin', unit: null },
 };
 
-const NONE: AttendanceOverviewPunchDto = { time: null, proxyPunch: false, hasPunchNote: false };
-const punch = (time: string, flags: Partial<AttendanceOverviewPunchDto> = {}) => ({ ...NONE, time, ...flags });
+const NONE: AttendanceTablePunchDto = { time: null, proxyPunch: false, hasPunchNote: false };
+const punch = (time: string, flags: Partial<AttendanceTablePunchDto> = {}) => ({ ...NONE, time, ...flags });
 
 /** TNM001 có mốc (Out sáng chấm hộ, In chiều có ghi chú mốc), ca sáng Muộn, ca chiều đang mở; TNM003 chưa có bản ghi. */
-const OVERVIEW: AttendanceOverviewDto = {
+const DAY_TABLE: AttendanceTableDto = {
   days: [{ date: DAY, holiday: false }],
   rows: [
     {
@@ -63,14 +63,14 @@ const OVERVIEW: AttendanceOverviewDto = {
     },
   ],
 };
-const EMPTY: AttendanceOverviewDto = { days: [{ date: DAY, holiday: false }], rows: [] };
+const EMPTY: AttendanceTableDto = { days: [{ date: DAY, holiday: false }], rows: [] };
 const range = (date: string) => `GET /api/attendance-detail?from=${date}&to=${date}`;
 
 const MON = '2026-12-07';
 const FRI = '2026-12-11';
 const WEEK_RANGE = `GET /api/attendance-detail?from=${MON}&to=${FRI}`;
 const WEEK_DAYS = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'];
-const EMPTY_WEEK: AttendanceOverviewDto = { days: WEEK_DAYS.map((date) => ({ date, holiday: false })), rows: [] };
+const EMPTY_WEEK: AttendanceTableDto = { days: WEEK_DAYS.map((date) => ({ date, holiday: false })), rows: [] };
 
 const DETAIL: AttendanceDetailDto = {
   person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn A' },
@@ -101,7 +101,7 @@ const slot = (name: string) => within(screen.getByRole('dialog')).getByRole('reg
 test('bảng ngày: mỗi người một dòng với 4 mốc, trạng thái hai ca và dấu chấm hộ, ghi chú mốc; ca đang mở để trống', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-07T05:00:00.000Z'));
-  mockApi({ 'GET /api/me': () => json(adminMe), [range(DAY)]: () => json(OVERVIEW) });
+  mockApi({ 'GET /api/me': () => json(adminMe), [range(DAY)]: () => json(DAY_TABLE) });
   renderAt(PATH);
   expect(await screen.findByRole('button', { name: 'Date' })).toHaveTextContent('07/12/2026');
 
@@ -134,7 +134,7 @@ test('bảng ngày: mỗi người một dòng với 4 mốc, trạng thái hai 
 test('bấm một dòng mở panel 4 mốc và ghi person lên URL; đóng panel thì bỏ person, giữ ngày', async () => {
   const mock = mockApi({
     'GET /api/me': () => json(adminMe),
-    [range(DAY)]: () => json(OVERVIEW),
+    [range(DAY)]: () => json(DAY_TABLE),
     [`GET /api/attendance-detail/${DAY}/TNM001`]: () => json(DETAIL),
   });
   const router = renderAt(`${PATH}?date=${DAY}`);
@@ -152,7 +152,7 @@ test('bấm một dòng mở panel 4 mốc và ghi person lên URL; đóng panel
 test('link chia sẻ có date và person mở sẵn panel; người không có bản ghi ngày đó thấy trạng thái không tìm thấy', async () => {
   mockApi({
     'GET /api/me': () => json(adminMe),
-    [range(DAY)]: () => json(OVERVIEW),
+    [range(DAY)]: () => json(DAY_TABLE),
     [`GET /api/attendance-detail/${DAY}/TNM003`]: () => json({ error: 'Not found.' }, 404),
   });
   renderAt(`${PATH}?date=${DAY}&person=TNM003`);
@@ -163,7 +163,7 @@ test('link chia sẻ có date và person mở sẵn panel; người không có b
 test('đổi ngày: tải bảng ngày mới và bỏ person', async () => {
   mockApi({
     'GET /api/me': () => json(adminMe),
-    [range(DAY)]: () => json(OVERVIEW),
+    [range(DAY)]: () => json(DAY_TABLE),
     [range('2026-12-15')]: () => json({ ...EMPTY, days: [{ date: '2026-12-15', holiday: false }] }),
   });
   const router = renderAt(`${PATH}?date=${DAY}`);
@@ -177,7 +177,7 @@ test('đổi ngày: tải bảng ngày mới và bỏ person', async () => {
 test('‹ và › ở Day lùi, tiến một ngày và bỏ person', async () => {
   mockApi({
     'GET /api/me': () => json(adminMe),
-    [range(DAY)]: () => json(OVERVIEW),
+    [range(DAY)]: () => json(DAY_TABLE),
     [range('2026-12-08')]: () => json(EMPTY),
     [range('2026-12-06')]: () => json(EMPTY),
   });
@@ -223,7 +223,7 @@ test('khoảng đang xem có hôm nay: tín hiệu today tải lại bảng ng�
   vi.setSystemTime(new Date('2026-12-07T05:00:00.000Z'));
   let loads = 0;
   // Lần tải lại: TNM003 không còn trong bảng.
-  const mock = mockApi({ 'GET /api/me': () => json(adminMe), [range(DAY)]: () => json(loads++ === 0 ? OVERVIEW : { ...OVERVIEW, rows: OVERVIEW.rows.slice(0, 1) }) });
+  const mock = mockApi({ 'GET /api/me': () => json(adminMe), [range(DAY)]: () => json(loads++ === 0 ? DAY_TABLE : { ...DAY_TABLE, rows: DAY_TABLE.rows.slice(0, 1) }) });
   renderAt(`${PATH}?date=${DAY}`);
   expect(await screen.findByRole('button', { name: 'TNM003 - Lê Văn C (Sky)' })).toBeInTheDocument();
   act(() => {
@@ -239,7 +239,7 @@ test('khoảng đã qua: không nghe tín hiệu, tab hiện lại cũng không 
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-07T05:00:00.000Z'));
   const past = '2026-12-01';
-  const mock = mockApi({ 'GET /api/me': () => json(adminMe), [range(past)]: () => json(OVERVIEW) });
+  const mock = mockApi({ 'GET /api/me': () => json(adminMe), [range(past)]: () => json(DAY_TABLE) });
   renderAt(`${PATH}?date=${past}`);
   await screen.findByRole('table');
   expect(() => liveEvents()).toThrow();
@@ -253,7 +253,7 @@ test('khoảng đã qua: không nghe tín hiệu, tab hiện lại cũng không 
 test('mốc tự bấm hiện IP và User-Agent; mốc chấm hộ không có thiết bị; mốc cũ ghi trước khi có Thiết bị bấm', async () => {
   mockApi({
     'GET /api/me': () => json(adminMe),
-    [range(DAY)]: () => json(OVERVIEW),
+    [range(DAY)]: () => json(DAY_TABLE),
     [`GET /api/attendance-detail/${DAY}/TNM001`]: () => json(DETAIL),
   });
   renderAt(`${PATH}?date=${DAY}&person=TNM001`);
@@ -291,7 +291,7 @@ test('mốc tự bấm đã quá 3 tháng: ghi thiết bị bấm không còn l�
   };
   mockApi({
     'GET /api/me': () => json(adminMe),
-    [range(DAY)]: () => json(OVERVIEW),
+    [range(DAY)]: () => json(DAY_TABLE),
     [`GET /api/attendance-detail/${DAY}/TNM001`]: () => json(expired),
   });
   renderAt(`${PATH}?date=${DAY}&person=TNM001`);
@@ -310,7 +310,7 @@ test('ghi chú mốc hiện cạnh mốc của nó; mốc không có ghi chú hi
   };
   mockApi({
     'GET /api/me': () => json(adminMe),
-    [range(DAY)]: () => json(OVERVIEW),
+    [range(DAY)]: () => json(DAY_TABLE),
     [`GET /api/attendance-detail/${DAY}/TNM001`]: () => json(withNotes),
   });
   renderAt(`${PATH}?date=${DAY}&person=TNM001`);
@@ -381,7 +381,7 @@ const blankDay = (date: string) => ({
  * Tuần 07–11/12, Thứ 4 là Ngày lễ. TNM001: Thứ 2 có đủ 4 mốc (In sáng Muộn, Out sáng chấm hộ, In chiều có ghi chú mốc),
  * Thứ 3 nghỉ P sáng và Ro chiều, Thứ 4 chưa có bản ghi, Thứ 5 thuộc Unit khác, Thứ 6 chưa tới.
  */
-const WEEK: AttendanceOverviewDto = {
+const WEEK: AttendanceTableDto = {
   days: WEEK_DAYS.map((date) => ({ date, holiday: date === '2026-12-09' })),
   rows: [
     {
