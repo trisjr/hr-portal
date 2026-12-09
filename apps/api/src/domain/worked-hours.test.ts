@@ -10,8 +10,8 @@ const punches = (inMorning: string | null, outMorning: string | null, inAfternoo
 });
 
 describe('workedHours', () => {
-  it('Giờ làm theo mốc thật, không cắt theo khung ca, mỗi ca tối đa 4 giờ: 08:10–12:00 + 13:25–18:00 là 7.83', () => {
-    expect(workedHours(punches('08:10', '12:00', '13:25', '18:00'))).toBe(7.83);
+  it('Giờ làm theo mốc thật, không cắt theo khung ca: 07:50–11:40 + 13:25–17:00 (mốc ngoài khung, mỗi ca dưới 4 giờ) là 7.42', () => {
+    expect(workedHours(punches('07:50', '11:40', '13:25', '17:00'))).toBe(7.42);
   });
 
   it('ca sáng Out muộn bị giới hạn 4 giờ: 08:01–13:18 + 13:31–17:31 là 8', () => {
@@ -28,6 +28,10 @@ describe('workedHours', () => {
 
   it('ca thiếu Out tính 0 giờ cho ca đó', () => {
     expect(workedHours(punches('08:00', '12:00', '13:30', null))).toBe(4);
+  });
+
+  it('ca thiếu In mà có Out tính 0 giờ cho ca đó', () => {
+    expect(workedHours(punches(null, '12:00', '13:30', '17:30'))).toBe(4);
   });
 
   it('ngày không có mốc nào, hoặc không có bản ghi, là 0 giờ', () => {
