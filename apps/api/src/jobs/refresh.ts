@@ -8,7 +8,7 @@ import type { Leave } from '../shared/model/leave.js';
 import type { HrRequest } from '../shared/model/request.js';
 import type { DayInput, DayResult } from '../shared/ports/attendance-rules.js';
 import { addDays, instantAt, localDateOf, type LocalDate } from '../shared/time.js';
-import { isScheduled } from './recipients.js';
+import { isScheduled, mustPunch } from './recipients.js';
 import type { JobContext } from './types.js';
 
 /** Làm mới bản ghi không cần Bảng giờ, nên trang Ngày lễ gọi được với deps của site. */
@@ -142,7 +142,7 @@ export async function refreshRecords(ctx: RefreshContext, scope: RefreshScope, n
       if (scope.only && !scope.only(e.personnelId, date)) continue;
       const existing = data.records.get(recordIdOf(date, e.personnelId));
       if (existing === undefined) {
-        if (!working || !started || !isScheduled(e, date, ctx.config.goLiveDate)) continue;
+        if (!started || !mustPunch(e, date, ctx.config.goLiveDate, working)) continue;
       } else {
         const result = ctx.rules.computeDay(dayInputOf(ctx, data, e, date, now)(existing));
         if (COMPUTED.every((f) => existing[f] === result[f])) continue;

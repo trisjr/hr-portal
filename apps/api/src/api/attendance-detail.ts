@@ -5,7 +5,7 @@ import type {
   AttendanceTableRowDto,
   PunchSlotDto,
 } from '@hr-portal/contract';
-import { isScheduled } from '../jobs/recipients.js';
+import { mustPunch } from '../jobs/recipients.js';
 import { punchNoteOf, recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import { sameUnit, type Unit } from '../shared/model/unit.js';
@@ -102,7 +102,7 @@ export async function attendanceTable(
     let latest: AttendanceRecord | undefined;
     const days = dates.map((date): AttendanceTableDayDto => {
       const record = byRecordId.get(recordIdOf(date, personnelId));
-      const scheduled = employee !== undefined && working.get(date)! && isScheduled(employee, date, deps.config.goLiveDate);
+      const scheduled = employee !== undefined && mustPunch(employee, date, deps.config.goLiveDate, working.get(date)!);
       if (!inScope(record !== undefined ? record.unit : (employee?.unit ?? null))) return { date, outOfScope: true };
       if (record !== undefined) latest = record;
       if (record !== undefined || scheduled) listed = true;
