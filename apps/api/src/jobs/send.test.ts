@@ -27,7 +27,7 @@ async function morning(h: Harness, until = '08:01') {
 }
 
 describe('D4: gửi thẻ lỗi thì Admin được báo', () => {
-  test('một người lỗi: người khác vẫn nhận thẻ, nhật ký ghi Lỗi, Admin nhận 1 cảnh báo nêu người đó', async () => {
+  test('một người lỗi: người khác vẫn nhận thẻ, nhật ký ghi Lỗi, Admin và CEO nhận 1 cảnh báo nêu người đó', async () => {
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
     h.faults.failFor(person('TNM003'), 'không gửi được');
     await morning(h);
@@ -38,7 +38,7 @@ describe('D4: gửi thẻ lỗi thì Admin được báo', () => {
     expect(alerts(h)).toHaveLength(1);
     expect(alerts(h)[0]).toContain('TNM003: CHECK_IN');
     expect(alerts(h)[0]).toContain('Failed to send');
-    expect(alertTargets(h)).toEqual([person('TNM020'), person('TNM021'), OWNER]);
+    expect(alertTargets(h)).toEqual([person('TNM020'), person('TNM021'), person('TNM030'), OWNER]);
   });
 
   test('nhiều người lỗi trong một lượt: một cảnh báo gộp (Q8)', async () => {
@@ -59,14 +59,14 @@ describe('D4: gửi thẻ lỗi thì Admin được báo', () => {
     expect(alerts(h)[1]).toContain('TNM003: CHECK_OUT');
   });
 
-  test('gửi cảnh báo tới owner cũng lỗi: chỉ ghi log, Admin còn lại vẫn nhận, slot vẫn xong, không thử lại', async () => {
+  test('gửi cảnh báo tới owner cũng lỗi: chỉ ghi log, Admin và CEO còn lại vẫn nhận, slot vẫn xong, không thử lại', async () => {
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
     h.faults.failFor(person('TNM003'));
     h.faults.failFor(OWNER, 'owner lỗi');
     await morning(h, '08:10');
 
     expect(alerts(h)).toEqual([]);
-    expect(alertTargets(h)).toEqual([person('TNM020'), person('TNM021')]);
+    expect(alertTargets(h)).toEqual([person('TNM020'), person('TNM021'), person('TNM030')]);
     expect(h.logger.lines.filter((l) => l.startsWith('ERROR Không gửi được ADMIN_ALERT'))).toHaveLength(1);
     expect(h.logger.lines.some((l) => l.includes('Slot lỗi'))).toBe(false);
     expect(h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_IN')).toHaveLength(7);

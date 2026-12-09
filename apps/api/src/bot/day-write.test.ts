@@ -142,7 +142,7 @@ describe('writeDay', () => {
     expect(logs[0]!.oldValue).toBe(at('08:40').toISOString());
   });
 
-  test('append lỗi: writeDay vẫn resolve và gửi ADMIN_ALERT tới từng Admin Active rồi owner', async () => {
+  test('append lỗi: writeDay vẫn resolve và gửi ADMIN_ALERT tới từng Admin và CEO Active rồi owner', async () => {
     const t = makeTestDeps(at('15:00'));
     t.deps.logs = failingLogs();
     const { record } = await writeDay(t.deps, proxyWrite(t, '08:00'));
@@ -150,13 +150,14 @@ describe('writeDay', () => {
     expect(t.cards.sent.map((s) => s.target)).toEqual([
       { kind: 'person', personnelId: 'TNM020' },
       { kind: 'person', personnelId: 'TNM021' },
+      { kind: 'person', personnelId: 'TNM030' },
       { kind: 'email', email: OWNER_EMAIL },
     ]);
     expect(t.cards.sent.every((s) => s.intent.kind === 'ADMIN_ALERT')).toBe(true);
     expect(t.logger.lines.filter((l) => l.startsWith('ERROR'))).toHaveLength(1);
   });
 
-  test('append lỗi và gửi cảnh báo tới owner cũng lỗi: writeDay vẫn resolve, Admin còn lại vẫn nhận, logger có 2 dòng lỗi', async () => {
+  test('append lỗi và gửi cảnh báo tới owner cũng lỗi: writeDay vẫn resolve, Admin và CEO còn lại vẫn nhận, logger có 2 dòng lỗi', async () => {
     const t = makeTestDeps(at('15:00'));
     t.deps.logs = failingLogs();
     t.cards.failFor({ kind: 'email', email: OWNER_EMAIL });
@@ -164,6 +165,7 @@ describe('writeDay', () => {
     expect(t.cards.sent.map((s) => s.target)).toEqual([
       { kind: 'person', personnelId: 'TNM020' },
       { kind: 'person', personnelId: 'TNM021' },
+      { kind: 'person', personnelId: 'TNM030' },
     ]);
     expect(t.logger.lines.filter((l) => l.startsWith('ERROR'))).toHaveLength(2);
   });

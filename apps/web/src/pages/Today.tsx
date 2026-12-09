@@ -19,6 +19,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { PunchHead } from '@/components/view-cards/PunchCards';
 import { formatDate, formatLongDate, formatTime, todayVn } from '@/lib/format';
 import { REQUEST_TITLE, SHIFT_LABELS } from '@/lib/labels';
+import { hasAdminRights } from '@/lib/roles';
 import { useApi } from '@/lib/use-api';
 import { useLiveReload } from '@/lib/use-live-reload';
 import { cn } from '@/lib/utils';
@@ -158,12 +159,12 @@ function RowChevron() {
 }
 
 /**
- * Mọi việc người xem phải xử lý, luôn hiện: đơn còn mở chờ Admin quyết (chỉ Admin, tối đa 5 đơn chờ lâu nhất kèm
+ * Mọi việc người xem phải xử lý, luôn hiện: đơn còn mở chờ Admin quyết (chỉ Admin và CEO, tối đa 5 đơn chờ lâu nhất kèm
  * "View all (n)"). Không có gì thì một dòng "Nothing to handle".
  */
 function NeedsActionPanel({ pending }: { pending: TodayDto['pending'] }) {
   const me = useMe();
-  const approvals = me.employee?.role === 'Admin' ? pending : [];
+  const approvals = hasAdminRights(me.employee?.role) ? pending : [];
   const total = approvals.length;
   return (
     <section aria-label="Needs action" className="rounded-md border bg-card">
@@ -316,7 +317,7 @@ function useTodayAutoRefresh(data: TodayDto | null, refresh: () => void) {
     return () => window.clearTimeout(id);
   }, [nextChangeAt, serverNow, refresh]);
 
-  useLiveReload(me.employee?.role === 'Admin' ? ['today', 'approvals'] : ['today'], refresh);
+  useLiveReload(hasAdminRights(me.employee?.role) ? ['today', 'approvals'] : ['today'], refresh);
 }
 
 function PersonalToday() {

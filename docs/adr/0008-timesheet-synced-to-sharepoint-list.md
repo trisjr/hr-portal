@@ -16,6 +16,7 @@ HR cần xem giờ 4 mốc và giờ làm của từng người, từng ngày tr
 
 - Mỗi dòng có khóa là mã bản ghi chấm công (`ATT-YYYYMMDD-<PersonnelID>`) ở cột Title của List; flow tìm theo khóa đó, có thì sửa, chưa có thì tạo, nên gửi lặp không sinh trùng.
 - Job chạy 23:00 mỗi ngày, tính lại các dòng từ đầu tháng trước đến hôm nay và chỉ gửi dòng có dấu băm khác lần gửi thành công trước. Dấu băm chỉ được lưu khi flow trả 200, nên dòng lỗi tự gửi lại ở lần sau; lần chạy có lỗi gửi một cảnh báo vào Nhóm Admin. Chấm hộ hay đổi tên quá cửa sổ thì dòng cũ trên List không được sửa.
+- Admin bấm sync tay trên trang Xuất bảng công để chạy ngay cùng cửa sổ, không chờ 23:00. Lượt tay chạy nền, kết quả (kể cả thành công) báo vào Nhóm Admin; đang có lượt sync chạy thì từ chối, lượt 23:00 trùng lúc thì chờ lượt tay xong.
 - HR Portal không bao giờ xóa dòng trên List. Người thôi phải chấm công hay đổi ngày vào làm thì dòng thừa do HR xóa tay.
 - Site và List đích cấu hình trong flow. Tài khoản đứng tên connection SharePoint của flow cần quyền Edit trên List; nên là tài khoản dịch vụ.
 - Không đặt URL flow thì job chỉ ghi log, kể cả ở production, để deploy được trước khi HR dựng xong flow.

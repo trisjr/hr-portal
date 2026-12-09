@@ -110,7 +110,7 @@ describe('routeAction: người không có quyền', () => {
       time: '08:00',
       reason: 'x',
     });
-    expect(messageOf(res)).toBe('Only Admin can access the Proxy punch page.');
+    expect(messageOf(res)).toBe('Only Admin and CEO can access the Proxy punch page.');
     expect(await recordsOn(t)).toEqual([]);
   });
 });

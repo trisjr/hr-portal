@@ -2,7 +2,7 @@ import type { ApiError } from '@hr-portal/contract';
 import type { Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { employeeByUpn } from '../bot/identity.js';
-import type { Employee } from '../shared/model/employee.js';
+import { hasAdminRights, type Employee } from '../shared/model/employee.js';
 import { APPROVALS_TOPIC, ATTENDANCE_TOPIC, todayTopic, type Topic } from '../shared/ports/events.js';
 import type { SiteDeps } from '../site/deps.js';
 import { readSession } from '../site/session.js';
@@ -18,13 +18,13 @@ const RETRY_MS = 3000;
 const EVICTED_RETRY_MS = 5 * 60_000;
 
 /**
- * Chủ đề của người xem: server gán, client không chọn (ADR 0006). Chỉ Admin nghe `approvals`; Admin, CEO và Head nghe
- * `attendance` (những vai xem được Attendance detail của người khác).
+ * Chủ đề của người xem: server gán, client không chọn (ADR 0006). Chỉ Admin và CEO nghe `approvals`; Admin, CEO và Head
+ * nghe `attendance` (những vai xem được Attendance detail của người khác).
  */
 function topicsFor(employee: Employee): Topic[] {
   const own = todayTopic(employee.personnelId);
-  if (employee.role === 'Admin') return [own, APPROVALS_TOPIC, ATTENDANCE_TOPIC];
-  if (employee.role === 'CEO' || employee.role === 'Head') return [own, ATTENDANCE_TOPIC];
+  if (hasAdminRights(employee.role)) return [own, APPROVALS_TOPIC, ATTENDANCE_TOPIC];
+  if (employee.role === 'Head') return [own, ATTENDANCE_TOPIC];
   return [own];
 }
 

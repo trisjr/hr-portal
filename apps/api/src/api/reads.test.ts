@@ -231,11 +231,12 @@ describe('GET /api/today', () => {
   const pendingOf = async (get: ReturnType<typeof setup>['get'], upn?: string) =>
     ((await (await get('/api/today', upn)).json()) as TodayDto).pending;
 
-  test('Head, CEO và Member: pending luôn rỗng, kể cả đơn cũ còn giao cho họ', async () => {
+  test('Head và Member: pending luôn rỗng, kể cả đơn cũ còn giao cho họ; CEO thấy mọi đơn còn mở như Admin', async () => {
     const { get, newRequest } = setup();
-    await newRequest();
+    await newRequest({ approver: 'TNM011' });
     await newRequest({ personnelId: 'TNM020', type: 'NO_LOGWORK', shift: null, approver: 'TNM030' });
-    for (const upn of [HEAD, CEO, MEMBER]) expect(await pendingOf(get, upn)).toEqual([]);
+    for (const upn of [HEAD, MEMBER]) expect(await pendingOf(get, upn)).toEqual([]);
+    expect((await pendingOf(get, CEO)).map((p) => p.requesterName).sort()).toEqual(['Hoàng Admin 1', 'Nguyễn Văn A']);
   });
 
   test('pending xếp đơn chờ lâu nhất trước', async () => {
@@ -456,13 +457,15 @@ describe('GET /api/approvals', () => {
     expect(JSON.stringify(body)).not.toContain('@');
   });
 
-  test('Admin thấy mọi đơn; Head, CEO và Member rỗng', async () => {
+  test('Admin và CEO thấy mọi đơn; Head và Member rỗng', async () => {
     const { get, newRequest } = setup();
     await newRequest();
     await newRequest({ personnelId: 'TNM003', approver: 'TNM011' });
-    for (const upn of [HEAD, CEO]) expect(await (await get('/api/approvals', upn)).json()).toEqual({ items: [] });
-    const admin = (await (await get('/api/approvals', ADMIN)).json()) as ApprovalListDto;
-    expect(admin.items.map((i) => i.requesterName).sort()).toEqual(['Lê Văn C', 'Nguyễn Văn A']);
+    expect(await (await get('/api/approvals', HEAD)).json()).toEqual({ items: [] });
+    for (const upn of [ADMIN, CEO]) {
+      const list = (await (await get('/api/approvals', upn)).json()) as ApprovalListDto;
+      expect(list.items.map((i) => i.requesterName).sort()).toEqual(['Lê Văn C', 'Nguyễn Văn A']);
+    }
     expect(await (await get('/api/approvals')).json()).toEqual({ items: [] });
   });
 
@@ -507,14 +510,14 @@ describe('GET /api/approvals/:id', () => {
     expect(await res.json()).toEqual({ error: expect.any(String) as string });
   });
 
-  test('người không phải Admin lẫn người nộp, hoặc không nhận ra: 404 (kể cả Head của Unit và CEO)', async () => {
+  test('người không phải Admin, CEO lẫn người nộp, hoặc không nhận ra: 404 (kể cả Head của Unit)', async () => {
     const { get, newRequest } = setup();
     const request = await newRequest();
     const path = `/api/approvals/${encodeURIComponent(request.requestId)}`;
     expect((await get(path, MEMBER_C)).status).toBe(404);
     expect((await get(path, STRANGER)).status).toBe(404);
     expect((await get(path, HEAD)).status).toBe(404);
-    expect((await get(path, CEO)).status).toBe(404);
+    expect((await get(path, CEO)).status).toBe(200);
   });
 
   test('GET không ghi dữ liệu: đơn vẫn Chờ duyệt', async () => {
@@ -735,9 +738,16 @@ describe('GET /api/admin/employees', () => {
     expect(JSON.stringify(list)).not.toContain('@');
   });
 
-  test('Member, Head, CEO, owner, người lạ: 403 JSON', async () => {
+  test('CEO: cùng danh sách chấm hộ như Admin', async () => {
     const { get } = setup();
-    for (const upn of [MEMBER, HEAD, CEO, OWNER_EMAIL, STRANGER]) {
+    const ceo = await get('/api/admin/employees', CEO);
+    expect(ceo.status).toBe(200);
+    expect(await ceo.json()).toEqual(await (await get('/api/admin/employees', ADMIN)).json());
+  });
+
+  test('Member, Head, owner, người lạ: 403 JSON', async () => {
+    const { get } = setup();
+    for (const upn of [MEMBER, HEAD, OWNER_EMAIL, STRANGER]) {
       const res = await get('/api/admin/employees', upn);
       expect(res.status, upn).toBe(403);
       expect(await res.json()).toEqual({ error: expect.any(String) as string });

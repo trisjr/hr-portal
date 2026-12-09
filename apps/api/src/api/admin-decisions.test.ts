@@ -55,20 +55,17 @@ function setup() {
 
 const message = (r: ActionResultDto) => (r.kind === 'message' ? r.text : r.view.kind === 'notice' ? r.view.lines.join(' ') : null);
 
-describe('Admin quyết mọi đơn ân hạn', () => {
-  test('đơn của Head: cả hai Admin quyết được, chính Head và CEO thì không', async () => {
+describe('Admin và CEO quyết mọi đơn ân hạn', () => {
+  test('đơn của Head: cả hai Admin và CEO quyết được, chính Head thì không', async () => {
     const { lateGrace, detail, decide, statusOf } = setup();
     const id = await lateGrace(HEAD, 'TNM010');
 
-    for (const upn of [ADMIN_1, ADMIN_2]) {
+    for (const upn of [ADMIN_1, ADMIN_2, CEO]) {
       expect(await detail(id, upn)).toMatchObject({ kind: 'approval', view: { state: { kind: 'pending' } } });
     }
     expect(await detail(id, HEAD)).toMatchObject({ kind: 'approval', view: { state: { kind: 'forbidden' } } });
-    expect(await detail(id, CEO)).toBeNull();
 
-    for (const upn of [HEAD, CEO]) {
-      expect(message(await decide(upn, id, 'approve'))).toBe('You do not have permission to decide on this request.');
-    }
+    expect(message(await decide(HEAD, id, 'approve'))).toBe('You do not have permission to decide on this request.');
     expect(await statusOf(id)).toBe('Chờ duyệt');
 
     const res = await decide(ADMIN_2, id, 'approve');
@@ -76,14 +73,21 @@ describe('Admin quyết mọi đơn ân hạn', () => {
     expect(await statusOf(id)).toBe('Đã duyệt');
   });
 
-  test('đơn của Admin: chính Admin đó không quyết được, Admin kia thì được', async () => {
+  test('CEO duyệt được đơn của Member', async () => {
+    const { lateGrace, decide, statusOf } = setup();
+    const id = await lateGrace(MEMBER, 'TNM001');
+    const res = await decide(CEO, id, 'approve');
+    expect(res).toMatchObject({ kind: 'view', view: { kind: 'approval', view: { state: { kind: 'decided', status: 'Đã duyệt' } } } });
+    expect(await statusOf(id)).toBe('Đã duyệt');
+  });
+
+  test('đơn của Admin: chính Admin đó không quyết được, Admin kia và CEO thì được', async () => {
     const { lateGrace, detail, decide, statusOf } = setup();
     const id = await lateGrace(ADMIN_1, 'TNM020');
 
     expect(await detail(id, ADMIN_1)).toMatchObject({ kind: 'approval', view: { state: { kind: 'forbidden' } } });
-    expect(await detail(id, CEO)).toBeNull();
+    expect(await detail(id, CEO)).toMatchObject({ kind: 'approval', view: { state: { kind: 'pending' } } });
     expect(message(await decide(ADMIN_1, id, 'approve'))).toBe('You do not have permission to decide on this request.');
-    expect(message(await decide(CEO, id, 'approve'))).toBe('You do not have permission to decide on this request.');
     expect(await statusOf(id)).toBe('Chờ duyệt');
 
     await decide(ADMIN_2, id, 'reject');
@@ -159,16 +163,16 @@ describe('mở lại đơn đã quyết', () => {
     ]);
   });
 
-  test('không ai mở lại được đơn của chính mình; Head và CEO không mở lại được', async () => {
+  test('không ai mở lại được đơn của chính mình; Head không mở lại được, CEO thì được', async () => {
     const { lateGrace, decide, reopen, statusOf, act, versionSeenBy } = setup();
     const id = await lateGrace(ADMIN_1, 'TNM020');
     await decide(ADMIN_2, id, 'reject');
     const version = await versionSeenBy(id, ADMIN_2);
-    for (const upn of [ADMIN_1, HEAD, CEO]) {
+    for (const upn of [ADMIN_1, HEAD]) {
       expect(message(await act(upn, { verb: 'reopen', requestId: id, reason: 'xem lại', version }))).toBe('You do not have permission to decide on this request.');
     }
     expect(await statusOf(id)).toBe('Từ chối');
-    expect(message(await reopen(ADMIN_2, id, 'xem lại'))).toBeNull();
+    expect(message(await reopen(CEO, id, 'xem lại'))).toBeNull();
     expect(await statusOf(id)).toBe('Chờ duyệt');
   });
 
@@ -291,7 +295,7 @@ describe('luật ân hạn không đổi', () => {
 });
 
 describe('Today: Needs action', () => {
-  test('Admin thấy việc còn mở (trừ việc của mình); Head và CEO không có danh sách duyệt', async () => {
+  test('Admin và CEO thấy việc còn mở (trừ việc của mình); Head không có danh sách duyệt', async () => {
     const { lateGrace, json } = setup();
     const member = await lateGrace(MEMBER, 'TNM001');
     const head = await lateGrace(HEAD, 'TNM010');
@@ -300,6 +304,6 @@ describe('Today: Needs action', () => {
     expect(await pendingOf(ADMIN_1)).toEqual([member, head].sort());
     expect(await pendingOf(ADMIN_2)).toEqual([member, head, admin].sort());
     expect(await pendingOf(HEAD)).toEqual([]);
-    expect(await pendingOf(CEO)).toEqual([]);
+    expect(await pendingOf(CEO)).toEqual([member, head, admin].sort());
   });
 });

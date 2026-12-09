@@ -61,6 +61,7 @@ test('GET /api/me với owner không có trong HR_Employees: isOwner true, emplo
     isOwner: true,
     clickUpArchiveEnabled: false,
     logworkMcpEnabled: false,
+    timesheetSyncEnabled: false,
     employee: null,
   });
 });
@@ -116,6 +117,7 @@ test('GET /api/me với UPN không khớp ai và không phải owner: employee n
     isOwner: false,
     clickUpArchiveEnabled: false,
     logworkMcpEnabled: false,
+    timesheetSyncEnabled: false,
     employee: null,
   });
 });

@@ -175,10 +175,10 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     expect((await h.repos.botState.getCard(cardKey(target, intent)))?.status).toBe('Đã gửi');
   });
 
-  test('cảnh báo đã lỡ gửi tới mọi Admin và owner', async () => {
+  test('cảnh báo đã lỡ gửi tới mọi Admin, CEO và owner', async () => {
     const h = createHarness({ now: vn(D, '12:10'), goLiveDate: D });
     await h.jobs.bootstrap();
     const targets = h.recorder.sent.flatMap((s) => (s.intent.kind === 'ADMIN_ALERT' ? [s.target] : []));
-    expect(targets).toEqual([person('TNM020'), person('TNM021'), { kind: 'email', email: HARNESS_OWNER_EMAIL }]);
+    expect(targets).toEqual([person('TNM020'), person('TNM021'), person('TNM030'), { kind: 'email', email: HARNESS_OWNER_EMAIL }]);
   });
 });

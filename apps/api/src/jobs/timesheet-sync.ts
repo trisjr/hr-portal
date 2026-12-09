@@ -9,6 +9,9 @@ import { firstDayOf, previousMonthOf } from './schedule.js';
 import { clip, sendAdminAlert, type SendRun } from './send.js';
 import type { JobContext } from './types.js';
 
+/** Lượt sync theo lịch 23:00, hoặc Admin bấm sync tay. */
+export type TimesheetSyncTrigger = { kind: 'scheduled' } | { kind: 'manual'; requestedBy: string };
+
 /** Số dòng tối đa mỗi lần gọi flow. */
 export const TIMESHEET_BATCH_SIZE = 100;
 
@@ -101,10 +104,12 @@ const hashOf = (row: TimesheetRow) => createHash('sha256').update(JSON.stringify
  *
  * `budgetMs` là hạn của lượt, tính từ `run.now`: thời gian còn lại ít hơn hạn một lô thì không gửi lô mới, để lượt
  * này không chạy chồng với lượt chạy lại sau khi quá hạn. Dòng chưa gửi tính là chưa đẩy và gửi ở lượt sau.
+ *
+ * Lượt tay (`trigger.kind === 'manual'`) báo kết quả vào Nhóm Admin cả khi thành công.
  */
 export async function syncTimesheet(
   ctx: JobContext,
-  run: Pick<SendRun, 'workDate' | 'mode' | 'now'> & { budgetMs: number },
+  run: Pick<SendRun, 'workDate' | 'mode' | 'now'> & { budgetMs: number; trigger: TimesheetSyncTrigger },
 ): Promise<void> {
   const { timesheet } = ctx;
   if (timesheet === null) {
@@ -143,7 +148,24 @@ export async function syncTimesheet(
     failed,
     unsent,
   });
-  if (failed + unsent === 0) return;
+  const manual = run.trigger.kind === 'manual';
+  // Lượt tay có khóa cảnh báo riêng: không chặn cảnh báo lỗi của lượt 23:00 cùng ngày, và mỗi lần bấm đều có kết quả.
+  const alertId = manual ? `TIMESHEET-SYNC-MANUAL-${run.now.getTime()}` : `TIMESHEET-SYNC-${run.workDate}`;
+  const label =
+    run.trigger.kind === 'manual'
+      ? `The manual timesheet sync started by ${run.trigger.requestedBy}`
+      : `The 23:00 timesheet sync for ${run.workDate}`;
+  if (failed + unsent === 0) {
+    if (manual) {
+      await sendAdminAlert(
+        ctx,
+        run,
+        alertId,
+        `${label} pushed ${changed.length} changed rows to SharePoint (${windowRows.length} rows checked).`,
+      );
+    }
+    return;
+  }
   const reasons = [
     ...(firstError === null ? [] : [`First error: ${clip(firstError, 500)}`]),
     ...(unsent === 0 ? [] : [`Stopped at the ${run.budgetMs / 60_000}-minute time limit; the rest is sent at the next run.`]),
@@ -151,7 +173,7 @@ export async function syncTimesheet(
   await sendAdminAlert(
     ctx,
     run,
-    `TIMESHEET-SYNC-${run.workDate}`,
-    `The 23:00 timesheet sync for ${run.workDate} could not push ${failed + unsent} of ${changed.length} rows to SharePoint. ${reasons.join(' ')}`,
+    alertId,
+    `${label} could not push ${failed + unsent} of ${changed.length} rows to SharePoint. ${reasons.join(' ')}`,
   );
 }

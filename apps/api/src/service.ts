@@ -150,6 +150,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     logworkDrafts: repos.logworkDrafts,
     events,
     personalAccessTokens: config.mcp.enabled ? (ports.personalAccessTokens ?? null) : null,
+    syncTimesheetNow: config.timesheet === null ? null : (requestedBy) => jobs.syncTimesheetNow(requestedBy),
   };
   const login = createLoginService({
     store: ports.loginStore,

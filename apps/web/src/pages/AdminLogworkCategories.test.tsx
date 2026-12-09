@@ -34,11 +34,18 @@ test('hiện hạng mục theo thứ tự với trạng thái', async () => {
   expect(within(rows[2]!).getByText('Inactive')).toBeInTheDocument();
 });
 
-test('Member và owner không phải Admin nhận 403, không gọi API danh sách', async () => {
+test('CEO thấy danh sách hạng mục như Admin', async () => {
+  const ceoMe: MeDto = { ...adminMe, employee: { ...adminMe.employee!, role: 'CEO' } };
+  setup([cat('1', 'HR Portal')], ceoMe);
+  renderRoute(PATH);
+  expect(within(await table()).getByText('HR Portal')).toBeInTheDocument();
+});
+
+test('Member và owner không phải Admin hay CEO nhận 403, không gọi API danh sách', async () => {
   for (const me of [memberMe, ownerMe]) {
     const { mock } = setup([], me);
     const view = renderRoute(PATH);
-    expect(await screen.findByText('Only Admin can access this page.')).toBeInTheDocument();
+    expect(await screen.findByText('Only Admin and CEO can access this page.')).toBeInTheDocument();
     expect(callsTo(mock, `GET ${API}`)).toHaveLength(0);
     view.unmount();
   }

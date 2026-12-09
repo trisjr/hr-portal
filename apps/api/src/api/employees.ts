@@ -2,12 +2,12 @@ import type { EmployeeDto, EmployeeImportResultDto } from '@hr-portal/contract';
 import ExcelJS from 'exceljs';
 import { parseCsv } from '../data/import/csv.js';
 import { parseEmployeeRows } from '../data/import/hr-csv.js';
-import type { Employee } from '../shared/model/employee.js';
+import { hasAdminRights, type Employee } from '../shared/model/employee.js';
 import type { CatalogUnit, Unit } from '../shared/model/unit.js';
 import type { SiteDeps } from '../site/deps.js';
 import type { Viewer } from '../site/viewer.js';
 
-export const EMPLOYEES_FORBIDDEN = 'Only owner and Admin can access this page.';
+export const EMPLOYEES_FORBIDDEN = 'Only owner, Admin and CEO can access this page.';
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 const UNIT_NOT_FOUND = 'Unit not found.';
 const unitInactive = (name: string) => `Unit "${name}" is inactive.`;
@@ -43,7 +43,7 @@ const OPTIONAL_FIELDS = {
 /** Kết quả đọc và kiểm tra: `errors` khác rỗng thì không ghi gì. */
 export type EmployeeWrite<T> = { kind: 'invalid'; errors: string[] } | { kind: 'ok'; value: T };
 
-export const canManageEmployees = (v: Viewer) => v.isOwner || v.employee?.role === 'Admin';
+export const canManageEmployees = (v: Viewer) => v.isOwner || (v.employee !== null && hasAdminRights(v.employee.role));
 
 export const byPersonnelId = (a: Pick<Employee, 'personnelId'>, b: Pick<Employee, 'personnelId'>) => (a.personnelId < b.personnelId ? -1 : a.personnelId > b.personnelId ? 1 : 0);
 

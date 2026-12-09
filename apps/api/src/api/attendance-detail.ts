@@ -7,7 +7,7 @@ import type {
 } from '@hr-portal/contract';
 import { mustPunch } from '../jobs/recipients.js';
 import { punchNoteOf, recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
-import type { Employee } from '../shared/model/employee.js';
+import { hasAdminRights, type Employee } from '../shared/model/employee.js';
 import { sameUnit, type Unit } from '../shared/model/unit.js';
 import { addDays, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
@@ -30,7 +30,7 @@ const MAX_RANGE_DAYS = 7;
  * lại các ngày cũ cho Head cũ); ngày chưa có bản ghi thì xét Unit hiện tại của người. Không dùng `canReadLogwork`.
  */
 export function attendanceScope(viewer: Employee | null): ((unit: Unit | null) => boolean) | null {
-  if (viewer?.role === 'Admin' || viewer?.role === 'CEO') return () => true;
+  if (viewer !== null && hasAdminRights(viewer.role)) return () => true;
   if (viewer?.role === 'Head') {
     const own = viewer.unit;
     // Head không có Unit không tra được gì: danh sách rỗng, không phải 403.

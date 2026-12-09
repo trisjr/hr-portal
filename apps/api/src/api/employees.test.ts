@@ -76,20 +76,21 @@ const HEADER = 'PersonnelID,FullName,Email,Unit,Role,AttendanceRequired,LogworkR
 const csv = (...lines: string[]) => new File([[HEADER, ...lines].join('\n')], 'nv.csv', { type: 'text/csv' });
 
 describe('quyền', () => {
-  test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test', 'tnm030@tenomad.test', 'la@tenomad.test'])(
+  test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test', 'la@tenomad.test'])(
     '%s nhận 403 ở mọi route',
     async (upn) => {
       const { get, add, edit, upload } = await setup();
       for (const res of [await get(upn), await add({}, upn), await edit('TNM001', {}, upn), await upload(csv(), upn)]) {
         expect(res.status).toBe(403);
-        expect(await res.json()).toEqual({ error: 'Only owner and Admin can access this page.' });
+        expect(await res.json()).toEqual({ error: 'Only owner, Admin and CEO can access this page.' });
       }
     },
   );
 
-  test('Admin và owner không có hồ sơ đều xem được', async () => {
+  test('Admin, CEO và owner không có hồ sơ đều xem được', async () => {
     const { get } = await setup();
     expect((await get(ADMIN)).status).toBe(200);
+    expect((await get('tnm030@tenomad.test')).status).toBe(200);
     expect((await get(OWNER_EMAIL)).status).toBe(200);
   });
 });

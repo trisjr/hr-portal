@@ -35,6 +35,8 @@ export interface MeDto {
    * Tính năng bản lưu ClickUp đang bật (server có `CLICKUP_ARCHIVE_TOKEN`, ADR 0005). API luôn gửi; thiếu thì coi như tắt.
    */
   clickUpArchiveEnabled?: boolean;
+  /** Sync Bảng giờ sang SharePoint đang bật (server có `TIMESHEET_FLOW_URL`, ADR 0008). API luôn gửi; thiếu thì coi như tắt. */
+  timesheetSyncEnabled?: boolean;
   /** Agent AI ghi logwork qua MCP đang bật (server có `MCP_ENABLED=true`, ADR 0010). API luôn gửi; thiếu thì coi như tắt. */
   logworkMcpEnabled?: boolean;
   /** `unit` là tên Unit. */
@@ -208,6 +210,11 @@ export interface AdminClickUpSyncDto {
     error: string | null;
     tasks: { category: string; url: string }[];
   }[];
+}
+
+/** Admin bấm sync Bảng giờ (`POST /api/admin/timesheet-sync`, trả 202): lượt sync đã bắt đầu chạy nền, kết quả báo vào Nhóm Admin. */
+export interface AdminTimesheetSyncDto {
+  status: 'started';
 }
 
 /** Bốn mốc bấm của `AttendanceRecord` mà thẻ duyệt đơn hiển thị. */

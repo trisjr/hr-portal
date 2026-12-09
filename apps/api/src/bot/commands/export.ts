@@ -1,5 +1,5 @@
 import { KeyedQueue } from '../../shared/keyed-queue.js';
-import type { Employee } from '../../shared/model/employee.js';
+import { hasAdminRights, type Employee } from '../../shared/model/employee.js';
 import { localDateOf } from '../../shared/time.js';
 import { notice, type BotDeps } from '../deps.js';
 import { viewResult, type ActionResult } from '../view.js';
@@ -23,9 +23,9 @@ export function parseMonthArg(args: string, now: Date): { year: number; month: n
   return month >= 1 && month <= 12 ? { year, month } : null;
 }
 
-/** Xuất bảng công tháng (Admin). `monthText`: `''` là tháng hiện tại, còn lại `MM/YYYY`. */
+/** Xuất bảng công tháng (Admin, CEO). `monthText`: `''` là tháng hiện tại, còn lại `MM/YYYY`. */
 export async function exportMonth(deps: BotDeps, actor: Employee, monthText: string): Promise<ActionResult> {
-  if (actor.role !== 'Admin') return notice('Only Admin can access the Export page.');
+  if (!hasAdminRights(actor.role)) return notice('Only Admin and CEO can access the Export page.');
   const month = parseMonthArg(monthText, deps.clock.now());
   if (month === null) return notice('Month must be in MM/YYYY format, e.g. 11/2026.');
   const label = `${pad(month.month)}/${month.year}`;

@@ -1,6 +1,6 @@
 // Ai nhận thẻ nào (Q10, Q19, plan P2 mục 3 "Báo cáo: ai nhận"). Toàn hàm thuần.
 import type { ShiftName } from '../shared/model/attendance.js';
-import type { Employee } from '../shared/model/employee.js';
+import { hasAdminRights, type Employee } from '../shared/model/employee.js';
 import type { Leave, LeaveHalf, LeaveType } from '../shared/model/leave.js';
 import { isFullDayAbsence, type HrRequest } from '../shared/model/request.js';
 import type { CardTarget } from '../shared/ports/card-sender.js';
@@ -81,12 +81,12 @@ export function punchCardRecipients(
 }
 
 /**
- * Người nhận thông báo của Admin (báo cáo, `EXPORT_READY`, `ADMIN_ALERT`): mọi Admin `Active` theo `personnelId`
- * tăng dần, rồi owner. Owner trùng email với một Admin (không phân biệt hoa thường) thì không thêm lần nữa.
+ * Người nhận thông báo của Admin (`EXPORT_READY`, `ADMIN_ALERT`, đóng tháng): mọi Admin và CEO `Active` theo
+ * `personnelId` tăng dần, rồi owner. Owner trùng email với một người trong đó (không phân biệt hoa thường) thì không thêm lần nữa.
  */
 export function adminTargets(employees: Employee[], ownerEmail: string): CardTarget[] {
   const admins = employees
-    .filter((e) => e.active && e.role === 'Admin')
+    .filter((e) => e.active && hasAdminRights(e.role))
     .sort((a, b) => a.personnelId.localeCompare(b.personnelId));
   const owner = ownerEmail.trim().toLowerCase();
   const targets = admins.map((e): CardTarget => ({ kind: 'person', personnelId: e.personnelId }));
@@ -95,8 +95,9 @@ export function adminTargets(employees: Employee[], ownerEmail: string): CardTar
 }
 
 /**
- * Người nhận thông báo báo cáo và vai xem báo cáo của từng người (issue #39): `adminTargets` với vai Admin, rồi mỗi Head
- * `Active` có Unit với Unit của mình, rồi mỗi CEO `Active`, mỗi nhóm theo `personnelId` tăng dần.
+ * Người nhận thông báo báo cáo và vai xem báo cáo của từng người (issue #39): `adminTargets` trừ CEO với vai Admin, rồi mỗi
+ * Head `Active` có Unit với Unit của mình, rồi mỗi CEO `Active` với vai CEO, mỗi nhóm theo `personnelId` tăng dần. CEO chỉ
+ * nhận báo cáo vai CEO (ADR 0012).
  */
 export function reportTargets(employees: Employee[], ownerEmail: string): { target: CardTarget; audience: ReportAudience }[] {
   const others = employees
@@ -109,7 +110,7 @@ export function reportTargets(employees: Employee[], ownerEmail: string): { targ
       return [];
     });
   return [
-    ...adminTargets(employees, ownerEmail).map((target) => ({ target, audience: { role: 'Admin' } as const })),
+    ...adminTargets(employees.filter((e) => e.role !== 'CEO'), ownerEmail).map((target) => ({ target, audience: { role: 'Admin' } as const })),
     ...others.filter((r) => r.audience.role === 'Head'),
     ...others.filter((r) => r.audience.role === 'CEO'),
   ];

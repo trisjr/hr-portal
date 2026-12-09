@@ -18,11 +18,11 @@ export interface PendingItem {
 }
 
 /**
- * Đơn Admin phải xử lý: `Approver` là Admin, hoặc không có người duyệt (để trống hoặc không tìm thấy
+ * Đơn Admin phải xử lý: `Approver` là Admin hoặc CEO (ADR 0012), hoặc không có người duyệt (để trống hoặc không tìm thấy
  * trong `HR_Employees`). Design 9: "Không có ai phù hợp thì báo Admin".
  */
 export const waitsForAdmin = (i: PendingItem): boolean =>
-  i.approverRole === 'Admin' || i.approverRole === null;
+  i.approverRole === 'Admin' || i.approverRole === 'CEO' || i.approverRole === null;
 
 /** Ngày VN của `createdAt` (không theo UTC). */
 export function createdOnDate(request: HrRequest): LocalDate {
@@ -49,8 +49,7 @@ export function pendingApprovals(dataset: ReportDataset): PendingItem[] {
 }
 
 /**
- * Admin: đơn chờ Admin (kể cả đơn không có người duyệt) và đơn chờ Head (Admin duyệt thay, design 9);
- * không có đơn chờ CEO.
+ * Admin: đơn chờ Admin (kể cả đơn chờ CEO và đơn không có người duyệt) và đơn chờ Head (Admin duyệt thay, design 9).
  * Head: chỉ đơn có `Approver` là Head của đúng Unit đó. CEO: tất cả (chỉ để đếm).
  */
 export function pendingFor(audience: ReportAudience, items: PendingItem[]): PendingItem[] {

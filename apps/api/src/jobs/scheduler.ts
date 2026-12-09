@@ -11,10 +11,10 @@ import { refreshLogwork, refreshRecords } from './refresh.js';
 import { reportItems } from './reports.js';
 import { Rescanner } from './rescan.js';
 import { syncClickUpArchives } from './clickup-sync.js';
-import { syncTimesheet } from './timesheet-sync.js';
+import { syncTimesheet, type TimesheetSyncTrigger } from './timesheet-sync.js';
 import { candidateSlots, holidayWindow, isDue, isLastWorkingDayOfWeek, LOOKBACK_DAYS } from './schedule.js';
 import { clip, loadCardLog, sendAdminAlert, sendOnce, shortHash, type SendItem } from './send.js';
-import type { JobContext, JobDeps, Jobs, RunMode, Slot, SlotKind } from './types.js';
+import type { JobContext, JobDeps, Jobs, RunMode, Slot, SlotKind, TimesheetSyncStart } from './types.js';
 
 export interface SchedulerOptions {
   /** Nhịp `tick` của `start()`; ≤ 30 giây là cơ sở của "đúng giờ" (Q2). */
@@ -39,6 +39,7 @@ export const DEFAULT_SCHEDULER_OPTIONS: SchedulerOptions = {
 
 const QUEUE_KEY = 'jobs';
 const RESCAN_QUEUE_KEY = 'rescan';
+const TIMESHEET_QUEUE_KEY = 'timesheet';
 
 const SLOT_NAMES: Record<SlotKind, string> = {
   CHECK_IN_AM: 'morning check-in cards',
@@ -73,11 +74,29 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
   let lastRoundAt: Date | null = null;
   let pendingTick: Promise<void> | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
+  /** Số lượt sync Bảng giờ (23:00 hoặc tay) đang chờ hay đang chạy. */
+  let timesheetRuns = 0;
 
   const ctx: JobContext = { ...deps, rescanLeaves: () => jobs.rescanLeaves() };
   const rescanner = new Rescanner(ctx);
   const runRescan = (full: boolean) => queue.run(RESCAN_QUEUE_KEY, () => rescanner.rescan({ full }));
   const { goLiveDate } = deps.config;
+
+  /**
+   * Mọi lượt sync Bảng giờ đi qua một hàng đợi riêng nên không bao giờ chạy chồng. `now` đọc lúc lượt bắt đầu chạy, để
+   * lượt 23:00 phải chờ lượt tay không bị tính hết hạn từ lúc xếp hàng.
+   */
+  function queueTimesheetSync(workDate: LocalDate, mode: RunMode, trigger: TimesheetSyncTrigger): Promise<void> {
+    timesheetRuns++;
+    return queue
+      .run(TIMESHEET_QUEUE_KEY, async () => {
+        await refreshCacheSafe();
+        await syncTimesheet(ctx, { workDate, mode, now: deps.clock.now(), budgetMs: options.timesheetSlotTimeoutMs, trigger });
+      })
+      .finally(() => {
+        timesheetRuns--;
+      });
+  }
 
   /** Cache lỗi thì vẫn chạy tiếp trên cache cũ: thẻ đúng giờ quan trọng hơn dữ liệu mới vài phút. */
   async function refreshCacheSafe(): Promise<void> {
@@ -172,8 +191,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
         await eraseExpiredDevices(ctx, now);
         break;
       case 'TIMESHEET_SYNC':
-        await refreshCacheSafe();
-        await syncTimesheet(ctx, { ...run, budgetMs: options.timesheetSlotTimeoutMs });
+        await queueTimesheetSync(d, mode, { kind: 'scheduled' });
         break;
       case 'MONTH_CLOSE':
         return closeMonth(ctx, slot, mode, () => runRescan(false));
@@ -300,6 +318,14 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
       });
     },
     rescanLeaves: () => runRescan(false),
+    syncTimesheetNow(requestedBy: string): TimesheetSyncStart {
+      if (deps.timesheet === null) return { kind: 'off' };
+      if (timesheetRuns > 0) return { kind: 'busy' };
+      const done = queueTimesheetSync(localDateOf(deps.clock.now()), 'tick', { kind: 'manual', requestedBy }).catch((e: unknown) => {
+        deps.logger.error('Sync Bảng giờ tay lỗi', { error: String(e) });
+      });
+      return { kind: 'started', done };
+    },
     start() {
       if (timer !== null) return;
       timer = setInterval(() => {
@@ -312,6 +338,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
       await Promise.all([
         queue.run(QUEUE_KEY, () => Promise.resolve()),
         queue.run(RESCAN_QUEUE_KEY, () => Promise.resolve()),
+        queue.run(TIMESHEET_QUEUE_KEY, () => Promise.resolve()),
       ]);
     },
   };

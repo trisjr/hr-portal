@@ -100,22 +100,22 @@ describe('sendAdminAlert', () => {
   const sentTo = (h: ReturnType<typeof createHarness>) =>
     h.recorder.sent.flatMap((s) => (s.intent.kind === 'ADMIN_ALERT' ? [s.target] : []));
 
-  test('gửi tới từng Admin Active rồi owner, mỗi người một lần theo nhật ký riêng', async () => {
+  test('gửi tới từng Admin và CEO Active rồi owner, mỗi người một lần theo nhật ký riêng', async () => {
     const h = createHarness({ now: vn(FRIDAY, '10:00'), goLiveDate: FRIDAY });
     await sendAdminAlert(h.jobDeps, run(h), 'A1', 'Có chuyện');
     await sendAdminAlert(h.jobDeps, run(h), 'A1', 'Có chuyện');
-    expect(sentTo(h)).toEqual([person('TNM020'), person('TNM021'), OWNER]);
+    expect(sentTo(h)).toEqual([person('TNM020'), person('TNM021'), person('TNM030'), OWNER]);
   });
 
   test('một người nhận lỗi không chặn người còn lại; lần sau chỉ gửi tiếp cho người còn thiếu', async () => {
     const h = createHarness({ now: vn(FRIDAY, '10:00'), goLiveDate: FRIDAY });
     h.faults.failFor(person('TNM020'));
     await sendAdminAlert(h.jobDeps, run(h), 'A1', 'Có chuyện');
-    expect(sentTo(h)).toEqual([person('TNM021'), OWNER]);
+    expect(sentTo(h)).toEqual([person('TNM021'), person('TNM030'), OWNER]);
 
     h.faults.heal(person('TNM020'));
     await sendAdminAlert(h.jobDeps, run(h), 'A1', 'Có chuyện');
-    expect(sentTo(h)).toEqual([person('TNM021'), OWNER, person('TNM020')]);
+    expect(sentTo(h)).toEqual([person('TNM021'), person('TNM030'), OWNER, person('TNM020')]);
   });
 });
 
@@ -142,7 +142,7 @@ describe('qua NotificationSender thật', () => {
     expect(checkIns.every((i) => i.status === 'Chờ gửi' && i.recipient.includes('@'))).toBe(true);
 
     const alerts = items.filter((i) => i.kind === 'ADMIN_ALERT');
-    expect(alerts.map((i) => i.recipient).sort()).toEqual([HARNESS_OWNER_EMAIL, 'tnm020@tenomad.test', 'tnm021@tenomad.test'].sort());
+    expect(alerts.map((i) => i.recipient).sort()).toEqual([HARNESS_OWNER_EMAIL, 'tnm020@tenomad.test', 'tnm021@tenomad.test', 'tnm030@tenomad.test'].sort());
     expect(alerts.every((i) => i.key.includes('SEND-FAILED-'))).toBe(true);
     expect(JSON.stringify(alerts.find((i) => i.recipient === HARNESS_OWNER_EMAIL)?.card)).toContain('TNM003: CHECK_IN');
   });

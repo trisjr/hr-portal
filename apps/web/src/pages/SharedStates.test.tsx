@@ -56,16 +56,16 @@ test('403 của trang admin và của báo cáo dùng cùng một Forbidden', as
   mockApi({ 'GET /api/me': () => json(memberMe) });
   const first = renderRoute('/admin/xuat-cong');
   await screen.findByRole('heading', { level: 1, name: 'Access denied' });
-  expectForbidden('Only Admin can access this page.');
+  expectForbidden('Only Admin and CEO can access this page.');
   first.unmount();
 
   mockApi({
     'GET /api/me': () => json(memberMe),
-    'GET /api/admin/employees': () => json({ error: 'Only Admin can access this page.' }, 403),
+    'GET /api/admin/employees': () => json({ error: 'Only Admin and CEO can access this page.' }, 403),
   });
   const second = renderRoute('/admin/cham-ho');
   await screen.findByRole('heading', { level: 1, name: 'Access denied' });
-  expectForbidden('Only Admin can access this page.');
+  expectForbidden('Only Admin and CEO can access this page.');
   second.unmount();
 
   mockApi({
