@@ -929,7 +929,7 @@ function LogworkLoader({ month, person, people }: { month: string; person: strin
 
   const myId = me.employee?.personnelId ?? '';
   const own = state.status === 'ready' && state.data.person.personnelId === myId;
-  // Link thẳng tới người không có trong bộ chọn (đã nghỉ, không phải logwork): thêm người đó để ô chọn không trống.
+  // Link thẳng tới người không có trong bộ chọn (đã nghỉ): thêm người đó để ô chọn không trống.
   const shown = state.status === 'ready' ? state.data.person : null;
   const options =
     people !== null && shown !== null && !people.some((p) => p.personnelId === shown.personnelId)
