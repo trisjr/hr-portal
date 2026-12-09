@@ -538,6 +538,24 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
     expect((await row('tnm011@tenomad.test')).days.map((d) => d.outOfScope)).toEqual([true, true, false, false, false]);
   });
 
+  test('nhãn dòng theo bản ghi mới nhất trong phạm vi người xem: Head cũ thấy Unit cũ, Head mới thấy Unit mới', async () => {
+    // TNM001 sang Pixel từ Thứ 4 (hồ sơ hiện tại là Pixel): bản ghi Thứ 2 mang Ocean, Thứ 4 mang Pixel.
+    const employees = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM001' ? { ...e, unit: unitOf('Pixel') } : e));
+    const s = setup('15:00', { employees });
+    s.h.clock.set(vn('2026-12-09', '15:00'));
+    for (const [date, unit] of [[DAY, 'Ocean'], ['2026-12-09', 'Pixel']] as const) {
+      const r = emptyRecord(s.h.people.find((p) => p.personnelId === 'TNM001')!, parseLocalDate(date));
+      await s.h.repos.attendance.mutate(r.recordId, () => ({ ...r, unit: unitOf(unit), inMorning: vn(date, '08:00') }));
+    }
+    const label = async (upn: string, from = DAY, to = '2026-12-11') =>
+      (await table(s, from, to, upn)).rows.find((x) => x.personnelId === 'TNM001')?.label;
+    expect(await label(HEAD)).toBe('TNM001 - Nguyễn Văn A (Ocean)');
+    expect(await label('tnm011@tenomad.test')).toBe('TNM001 - Nguyễn Văn A (Pixel)');
+    expect(await label(ADMIN)).toBe('TNM001 - Nguyễn Văn A (Pixel)');
+    // Không có bản ghi nào trong phạm vi (Thứ 5, Thứ 6 chưa có bản ghi): theo hồ sơ hiện tại.
+    expect(await label('tnm011@tenomad.test', '2026-12-10', '2026-12-11')).toBe('TNM001 - Nguyễn Văn A (Pixel)');
+  });
+
   test('Head không có Unit: bảng rỗng, không phải 403', async () => {
     const employees = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM010' ? { ...e, unit: null } : e));
     const s = setup('15:00', { employees });

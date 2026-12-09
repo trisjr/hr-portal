@@ -93,12 +93,13 @@ export async function attendanceTable(
   for (const personnelId of ids) {
     const employee = byPerson.get(personnelId);
     let listed = false;
+    // Bản ghi mới nhất trong phạm vi người xem: Head cũ của người chuyển Unit không thấy tên Unit mới.
     let latest: AttendanceRecord | undefined;
     const days = dates.map((date): AttendanceTableDayDto => {
       const record = byRecordId.get(recordIdOf(date, personnelId));
-      if (record !== undefined) latest = record;
       const scheduled = employee !== undefined && working.get(date)! && isScheduled(employee, date, deps.config.goLiveDate);
       if (!inScope(record !== undefined ? record.unit : (employee?.unit ?? null))) return { date, outOfScope: true };
+      if (record !== undefined) latest = record;
       if (record !== undefined || scheduled) listed = true;
       return dayCell(date, record);
     });

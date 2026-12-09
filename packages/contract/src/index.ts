@@ -592,7 +592,7 @@ export type AttendanceTableDayDto =
 /** Một người trong bảng Attendance detail; `days` theo đúng thứ tự `AttendanceTableDto.days`. */
 export interface AttendanceTableRowDto {
   personnelId: string;
-  /** `Mã - Tên (Unit)`: Unit của bản ghi gần nhất trong khoảng, không có bản ghi thì Unit hiện tại. */
+  /** `Mã - Tên (Unit)`: Unit của bản ghi gần nhất trong khoảng mà người xem được xem, không có thì Unit hiện tại. */
   label: string;
   fullName: string;
   shortName: string | null;
