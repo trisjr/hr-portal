@@ -7,6 +7,7 @@ import { audienceFor } from '../site/reports.js';
 import type { Viewer } from '../site/viewer.js';
 import type { OverviewContext } from './context.js';
 import { rightNowBlock } from './right-now.js';
+import { unitComparisonBlock } from './unit-comparison.js';
 
 /**
  * Trang Overview của hôm nay theo giờ VN; `null` khi người xem không được xem báo cáo (cùng quy tắc `audienceFor`).
@@ -31,5 +32,6 @@ export async function loadOverview(deps: SiteDeps, viewer: Viewer): Promise<Over
     generatedAt: now.toISOString(),
     unit: audience.role === 'Head' ? audience.unit.name : null,
     rightNow: rightNowBlock(c),
+    unitComparison: unitComparisonBlock(c),
   };
 }

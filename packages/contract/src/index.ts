@@ -678,6 +678,14 @@ export type OverviewRightNowDto =
     };
 
 /**
+ * Khối "Unit comparison" của Overview: Attendance Rate và On-time Rate từng Unit từ Thứ 2 tới hôm nay, theo thứ tự xếp
+ * hạng Unit của báo cáo tuần. Tỷ lệ từ 0 tới 1; `null` khi Unit không có ca nào để tính (hiện `—`, không hiện 0%).
+ */
+export interface OverviewUnitComparisonDto {
+  units: { unit: string; attendance: number | null; onTime: number | null }[];
+}
+
+/**
  * Trang Overview (`GET /api/overview`): hôm nay theo giờ VN, không chọn ngày. Mỗi khối là một trường; khối vai người
  * xem không được thấy thì không có trường đó. `unit`: `null` là toàn công ty (Admin, CEO, owner), tên Unit là Head xem
  * Unit mình. `generatedAt`: lúc server dựng dữ liệu ("Updated HH:MM").
@@ -687,4 +695,6 @@ export interface OverviewDto {
   generatedAt: IsoDateTime;
   unit: string | null;
   rightNow: OverviewRightNowDto;
+  /** Chỉ Admin, CEO, owner; Head không có. */
+  unitComparison?: OverviewUnitComparisonDto;
 }

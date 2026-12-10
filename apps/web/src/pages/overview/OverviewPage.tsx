@@ -9,6 +9,7 @@ import { useLiveReload } from '@/lib/use-live-reload';
 import { useMe } from '@/session';
 import { Forbidden } from '../Forbidden';
 import { RightNowBlock } from './RightNow';
+import { UnitComparisonBlock } from './UnitComparison';
 
 const TITLE = 'Overview';
 
@@ -17,6 +18,7 @@ function OverviewBody({ data }: { data: OverviewDto }) {
   return (
     <div className="flex flex-col gap-6">
       <RightNowBlock block={data.rightNow} />
+      {data.unitComparison !== undefined && <UnitComparisonBlock block={data.unitComparison} />}
     </div>
   );
 }
