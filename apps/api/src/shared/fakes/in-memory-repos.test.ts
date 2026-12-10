@@ -45,7 +45,7 @@ function request(patch: Partial<NewHrRequest> = {}): NewHrRequest {
     shift: null,
     reason: 'Release',
     note: null,
-    status: 'Chờ duyệt',
+    status: 'OPEN',
     approver: 'TNM010',
     decidedBy: null,
     decidedAt: null,
@@ -241,7 +241,7 @@ describe('requests', () => {
     expect(await repos.requests.get('REQ-khong-co')).toBeNull();
 
     clock.advance(60_000);
-    const decided = { ...expected, status: 'Đã duyệt' as const, decidedBy: 'TNM010', decidedAt: clock.now() };
+    const decided = { ...expected, status: 'ACCEPTED' as const, decidedBy: 'TNM010', decidedAt: clock.now() };
     expect(await repos.requests.mutate(expected.requestId, () => decided)).toEqual(decided);
     expect(await repos.requests.get(expected.requestId)).toEqual(decided);
   });
@@ -258,7 +258,7 @@ describe('requests', () => {
     const created = await repos.requests.create(request());
     const rejected = await repos.requests.mutate(created.requestId, (r) => ({
       ...r,
-      status: 'Từ chối',
+      status: 'REJECTED',
       decidedBy: 'TNM010',
       decidedAt: clock.now(),
     }));
@@ -267,9 +267,9 @@ describe('requests', () => {
 
   test('đơn NO_LOGWORK bị từ chối thì create lại vẫn trả đơn cũ', async () => {
     const created = await repos.requests.create(request({ type: 'NO_LOGWORK' }));
-    await repos.requests.mutate(created.requestId, (r) => ({ ...r, status: 'Từ chối' }));
+    await repos.requests.mutate(created.requestId, (r) => ({ ...r, status: 'REJECTED' }));
     const again = await repos.requests.create(request({ type: 'NO_LOGWORK' }));
-    expect(again.status).toBe('Từ chối');
+    expect(again.status).toBe('REJECTED');
   });
 
   test('mutate đơn không tồn tại thì reject', async () => {

@@ -139,7 +139,7 @@ export function newRequest(patch: Partial<NewHrRequest> & Pick<NewHrRequest, 'ty
     shift: null,
     reason: 'lý do',
     note: null,
-    status: 'Chờ duyệt',
+    status: 'OPEN',
     approver: null,
     decidedBy: null,
     decidedAt: null,

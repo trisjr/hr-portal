@@ -351,7 +351,7 @@ describe('POST /api/actions: chấm công', () => {
     const sent = await post({ verb: 'lateReason', personnelId: 'TNM001', workDate: DAY, shift: SANG, reason: 'Kẹt xe' });
     expect(sent.status).toBe(200);
     expect(await requests()).toHaveLength(1);
-    expect((await requests())[0]).toMatchObject({ type: 'LATE_GRACE', status: 'Chờ duyệt', personnelId: 'TNM001' });
+    expect((await requests())[0]).toMatchObject({ type: 'LATE_GRACE', status: 'OPEN', personnelId: 'TNM001' });
     expect(h.recorder.sent.length).toBeGreaterThan(0);
   });
 
@@ -406,7 +406,7 @@ describe('POST /api/actions: duyệt đơn', () => {
     const { h, as } = setupVerbs('09:00');
     const decided = await h.repos.requests.create({
       type: 'LATE_GRACE', personnelId: 'TNM001', workDate: D, shift: 'Sáng', reason: 'Lý do riêng tư XYZ', note: 'Ghi chú kín ABC',
-      status: 'Đã duyệt', approver: 'TNM020', decidedBy: 'TNM020', decidedAt: vn(DAY, '09:00'),
+      status: 'ACCEPTED', approver: 'TNM020', decidedBy: 'TNM020', decidedAt: vn(DAY, '09:00'),
       submitDeadline: null,
     });
     const res = await as(MEMBER_C)({ verb: 'decide', requestId: decided.requestId, decision: 'approve', from: 'approval', note: '', version: '0' });
@@ -420,21 +420,21 @@ describe('POST /api/actions: duyệt đơn', () => {
 
   test('tuần đã dùng ân hạn: duyệt LATE_GRACE bị từ chối, đơn vẫn Chờ duyệt', async () => {
     const { h, as } = setupVerbs('09:00');
-    const make = (workDate: string, status: 'Đã duyệt' | 'Chờ duyệt') =>
+    const make = (workDate: string, status: 'ACCEPTED' | 'OPEN') =>
       h.repos.requests.create({
         type: 'LATE_GRACE', personnelId: 'TNM001', workDate: parseLocalDate(workDate), shift: 'Sáng', reason: 'x', note: null,
-        status, approver: 'TNM020', decidedBy: status === 'Đã duyệt' ? 'TNM020' : null,
-        decidedAt: status === 'Đã duyệt' ? vn(workDate, '09:00') : null, submitDeadline: null,
+        status, approver: 'TNM020', decidedBy: status === 'ACCEPTED' ? 'TNM020' : null,
+        decidedAt: status === 'ACCEPTED' ? vn(workDate, '09:00') : null, submitDeadline: null,
       });
-    await make('2026-12-08', 'Đã duyệt');
-    const pending = await make(DAY, 'Chờ duyệt');
+    await make('2026-12-08', 'ACCEPTED');
+    const pending = await make(DAY, 'OPEN');
     const res = await as(ADMIN)({ verb: 'decide', requestId: pending.requestId, decision: 'approve', from: 'approval', note: '', version: '0' });
     // Từ chối bằng cách trả lại view còn chờ, nút Duyệt bị khóa; FE dựng cảnh báo từ `approveBlocked`.
     expect(viewOf(await res.json() as ActionResultDto)).toMatchObject({
       kind: 'approval',
       view: { state: { kind: 'pending', approveBlocked: 'WEEK_USED' } },
     });
-    expect((await h.repos.requests.get(pending.requestId))?.status).toBe('Chờ duyệt');
+    expect((await h.repos.requests.get(pending.requestId))?.status).toBe('OPEN');
   });
 });
 
@@ -645,7 +645,7 @@ describe('POST /api/actions: Ghi chú mốc cho In muộn không được ân h�
     const { h, post, recordOf, requests, json } = setupVerbs('08:20');
     await h.repos.requests.create({
       type: 'LATE_GRACE', personnelId: 'TNM001', workDate: parseLocalDate('2026-12-08'), shift: 'Sáng', reason: 'x', note: null,
-      status: 'Đã duyệt', approver: 'TNM020', decidedBy: 'TNM020', decidedAt: vn('2026-12-08', '09:00'), submitDeadline: null,
+      status: 'ACCEPTED', approver: 'TNM020', decidedBy: 'TNM020', decidedAt: vn('2026-12-08', '09:00'), submitDeadline: null,
     });
     const punch = viewOf(await json(await post(PUNCH)));
     expect(punch).toMatchObject({ view: { state: { late: { kind: 'ineligible', why: 'WEEK_USED' } } } });

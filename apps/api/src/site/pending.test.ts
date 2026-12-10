@@ -14,15 +14,15 @@ test('pendingForViewer: Admin và CEO thấy mọi đơn còn mở trừ đơn c
   const make = async (personnelId: string, status: RequestStatus) => {
     const r = await h.repos.requests.create({
       type: 'LATE_GRACE', personnelId, workDate: D, shift: 'Sáng', reason: 'x', note: null,
-      status: 'Chờ duyệt', approver: 'TNM010', decidedBy: null, decidedAt: null, submitDeadline: null,
+      status: 'OPEN', approver: 'TNM010', decidedBy: null, decidedAt: null, submitDeadline: null,
     });
     await h.repos.requests.mutate(r.requestId, (c) => ({ ...c, status }));
     return r.requestId;
   };
-  const open = await make('TNM001', 'Chờ duyệt');
-  const held = await make('TNM010', 'Tạm hoãn');
-  await make('TNM002', 'Đã duyệt');
-  const own = await make('TNM020', 'Chờ duyệt');
+  const open = await make('TNM001', 'OPEN');
+  const held = await make('TNM010', 'PENDING');
+  await make('TNM002', 'ACCEPTED');
+  const own = await make('TNM020', 'OPEN');
   const ids = async (id: string) => (await pendingForViewer(h.siteDeps, employee(id), D)).map((p) => p.request.requestId).sort();
   expect(await ids('TNM020')).toEqual([open, held].sort());
   expect(await ids('TNM021')).toEqual([open, held, own].sort());

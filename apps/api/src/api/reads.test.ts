@@ -49,7 +49,7 @@ function setup(at = '09:00', employees = FIXTURE_EMPLOYEES, ownerEmail = OWNER_E
       shift: 'Sáng',
       reason: 'Quên bấm',
       note: null,
-      status: 'Chờ duyệt',
+      status: 'OPEN',
       approver: 'TNM010',
       decidedBy: null,
       decidedAt: null,
@@ -424,7 +424,7 @@ describe('GET /api/today', () => {
     const head = await newRequest({ personnelId: 'TNM010', approver: 'TNM021' });
     const otherAdmin = await newRequest({ personnelId: 'TNM021', approver: 'TNM030' });
     await newRequest({ personnelId: 'TNM020', type: 'NO_LOGWORK', shift: null });
-    await h.repos.requests.mutate(head.requestId, (r) => ({ ...r, status: 'Tạm hoãn', decidedBy: 'TNM021', decidedAt: vn(DAY, '09:00') }));
+    await h.repos.requests.mutate(head.requestId, (r) => ({ ...r, status: 'PENDING', decidedBy: 'TNM021', decidedAt: vn(DAY, '09:00') }));
     expect((await pendingOf(get, ADMIN)).map((p) => [p.requestId, p.requesterName])).toEqual([
       [grace.requestId, 'Nguyễn Văn A'],
       [head.requestId, 'Phạm Head Ocean'],
@@ -526,12 +526,12 @@ describe('GET /api/approvals/:id', () => {
     const before = await stored(h);
     expect((await get(`/api/approvals/${encodeURIComponent(request.requestId)}`, ADMIN)).status).toBe(200);
     expect(await stored(h)).toEqual(before);
-    expect((await h.repos.requests.get(request.requestId))?.status).toBe('Chờ duyệt');
+    expect((await h.repos.requests.get(request.requestId))?.status).toBe('OPEN');
   });
 
   test('tuần đã dùng ân hạn: LATE_GRACE đang chờ có approveBlocked WEEK_USED', async () => {
     const { get, newRequest } = setup();
-    await newRequest({ type: 'LATE_GRACE', approver: 'TNM020', workDate: parseLocalDate('2026-12-08'), status: 'Đã duyệt', decidedBy: 'TNM020', decidedAt: vn(DAY, '09:00') });
+    await newRequest({ type: 'LATE_GRACE', approver: 'TNM020', workDate: parseLocalDate('2026-12-08'), status: 'ACCEPTED', decidedBy: 'TNM020', decidedAt: vn(DAY, '09:00') });
     const pending = await newRequest({ type: 'LATE_GRACE', approver: 'TNM020' });
     const dto = (await (await get(`/api/approvals/${encodeURIComponent(pending.requestId)}`, ADMIN)).json()) as ViewDto;
     expect(dto.kind === 'approval' && dto.view.state).toEqual({ kind: 'pending', approveBlocked: 'WEEK_USED', heldBy: null });

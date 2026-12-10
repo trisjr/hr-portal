@@ -125,7 +125,7 @@ export function makeRequest(over: Partial<HrRequest> & { personnelId: string }):
     shift,
     reason: 'Lý do thử',
     note: null,
-    status: 'Chờ duyệt',
+    status: 'OPEN',
     approver: null,
     decidedBy: null,
     decidedAt: null,

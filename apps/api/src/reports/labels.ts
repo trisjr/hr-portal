@@ -70,8 +70,8 @@ export const LABELS = {
     actionPending: (name: string, type: string) => `${name}: ${type} pending Admin approval`,
     pendingLine: (name: string, type: string, workDate: string, reason: string) =>
       `${name}: ${type} on ${workDate}${reason === '' ? '' : ` (${reason})`}`,
-    /** Việc còn mở trong Nhóm Admin: `Chờ duyệt` là chưa ai quyết, `Tạm hoãn` là Admin chọn Pending. */
-    openStatus: { 'Chờ duyệt': 'undecided', 'Tạm hoãn': 'Pending' },
+    /** Việc còn mở trong Nhóm Admin: `OPEN` là chưa ai quyết, `PENDING` là Admin chọn Pending. */
+    openStatus: { OPEN: 'undecided', PENDING: 'Pending' },
     absentLine: (name: string, shift: string, workDate: string, status: string) =>
       `${name}: ${shift} shift on ${workDate}, ${status}`,
     missingLogworkLine: (name: string, workDate: string, status: string) => `${name}: ${workDate}, ${status}`,

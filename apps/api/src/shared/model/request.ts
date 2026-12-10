@@ -5,14 +5,14 @@ import type { REQUEST_STATUSES } from './enums.js';
 export type RequestType = 'LATE_GRACE' | 'MISSING_PUNCH' | 'NO_LOGWORK' | 'ABSENT_SHIFT';
 
 /**
- * `Chờ duyệt`: đang mở, chưa ai xử lý. `Tạm hoãn`: Admin chọn Pending, đơn vẫn mở.
- * `Đã hủy`: ca vắng mà người đó đã bấm In sau khi thẻ được gửi (mốc In luôn thắng).
- * `Đã có logwork`: ngày thiếu logwork mà người đó thêm dòng logwork trước khi Admin quyết.
+ * `OPEN`: đang mở, chưa ai xử lý. `PENDING`: Admin chọn Pending, đơn vẫn mở.
+ * `CANCELLED`: ca vắng mà người đó đã bấm In sau khi thẻ được gửi (mốc In luôn thắng).
+ * `HAS_LOGWORK`: ngày thiếu logwork mà người đó thêm dòng logwork trước khi Admin quyết.
  */
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 
 /** Đơn còn mở: chưa có kết quả cuối, Admin còn quyết được. */
-export const isOpenRequest = (status: RequestStatus): boolean => status === 'Chờ duyệt' || status === 'Tạm hoãn';
+export const isOpenRequest = (status: RequestStatus): boolean => status === 'OPEN' || status === 'PENDING';
 
 /** Một item của `HR_Requests`, khóa là `requestId`. */
 export interface HrRequest {
@@ -35,7 +35,7 @@ export interface HrRequest {
   createdAt: Date;
   /** Tăng sau mỗi lần xử lý hoặc mở lại; lượt xử lý mang phiên bản cũ thì bị từ chối (ai ghi trước thắng). */
   version: number;
-  /** Quyết định của Admin cho ca vắng (`ABSENT_SHIFT` ở `Đã duyệt`); `null` với mọi trường hợp khác. */
+  /** Quyết định của Admin cho ca vắng (`ABSENT_SHIFT` ở `ACCEPTED`); `null` với mọi trường hợp khác. */
   absence: AbsenceDecision | null;
 }
 
@@ -51,7 +51,7 @@ export interface AbsenceDecision {
 
 /** Ca vắng ca sáng đã quyết "Full day" của người đó: ca chiều không còn là ca vắng, không cần thẻ chấm công. */
 export const isFullDayAbsence = (r: HrRequest): boolean =>
-  r.type === 'ABSENT_SHIFT' && r.shift === 'Sáng' && r.status === 'Đã duyệt' && r.absence?.fullDay === true;
+  r.type === 'ABSENT_SHIFT' && r.shift === 'Sáng' && r.status === 'ACCEPTED' && r.absence?.fullDay === true;
 
 /** `absence` bỏ trống là `null`: chỉ ca vắng đã quyết mới có. */
 export type NewHrRequest = Omit<HrRequest, 'requestId' | 'createdAt' | 'version' | 'absence'> & { absence?: AbsenceDecision | null };

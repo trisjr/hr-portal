@@ -72,7 +72,7 @@ describe('routeAction', () => {
       const t = makeTestDeps(at('19:00'));
       const req = await t.repos.requests.create(newRequest({ type: 'NO_LOGWORK', personnelId: 'TNM001', approver: 'TNM010' }));
       await route(t, 'TNM020', 'decide', { requestId: req.requestId, decision: 'reject', from: 'approval', version: '0' });
-      expect((await t.repos.requests.get(req.requestId))?.status).toBe('Từ chối');
+      expect((await t.repos.requests.get(req.requestId))?.status).toBe('REJECTED');
     });
 
     test('proxy: personnelId là người được chấm hộ, không phải người bấm', async () => {
@@ -97,7 +97,7 @@ describe('routeAction: người không có quyền', () => {
     const data = { requestId: req.requestId, decision: 'approve', from: 'approval', version: '0' };
     const member = await route(t, 'TNM002', 'decide', data);
     expect(messageOf(member)).toBe('You do not have permission to decide on this request.');
-    expect((await t.repos.requests.get(req.requestId))?.status).toBe('Chờ duyệt');
+    expect((await t.repos.requests.get(req.requestId))?.status).toBe('OPEN');
   });
 
   test('Member bấm /chamcongho: kết quả message, không ghi', async () => {

@@ -55,7 +55,7 @@ export function leaveFor(
       r.type === 'ABSENT_SHIFT' &&
       r.personnelId === personnelId &&
       r.workDate === date &&
-      r.status === 'Đã duyệt' &&
+      r.status === 'ACCEPTED' &&
       (r.shift === shift || (shift === 'Chiều' && isFullDayAbsence(r))),
   );
   const code = absence?.absence?.code;

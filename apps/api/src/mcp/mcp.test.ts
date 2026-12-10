@@ -300,7 +300,7 @@ describe('add_logwork_entry', () => {
     const { t, deps, api, add } = await writer();
     const missing = await t.repos.requests.create({
       type: 'NO_LOGWORK', personnelId: 'TNM001', workDate: parseLocalDate('2026-12-07'), shift: null, reason: '', note: null,
-      status: 'Chờ duyệt', approver: 'TNM020', decidedBy: null, decidedAt: null, submitDeadline: null,
+      status: 'OPEN', approver: 'TNM020', decidedBy: null, decidedAt: null, submitDeadline: null,
     });
     const signals: string[] = [];
     deps.events.connect('TNM001', [todayTopic('TNM001')], { send: (s) => signals.push(s), close: () => undefined });
@@ -323,7 +323,7 @@ describe('add_logwork_entry', () => {
     expect(page.days.find((d) => d.date === '2026-12-07')!.entries).toEqual([
       expect.objectContaining({ lineId: out.line.lineId, content: 'Sửa lỗi đăng nhập' }),
     ]);
-    expect((await t.repos.requests.get(missing.requestId))?.status).toBe('Đã có logwork');
+    expect((await t.repos.requests.get(missing.requestId))?.status).toBe('HAS_LOGWORK');
     expect(signals).toContain('today');
   });
 
@@ -455,7 +455,7 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
     const { t, deps, api, add, token } = await writer({ punchedIn: false });
     const missing = await t.repos.requests.create({
       type: 'NO_LOGWORK', personnelId: 'TNM001', workDate: parseLocalDate('2026-12-07'), shift: null, reason: '', note: null,
-      status: 'Chờ duyệt', approver: 'TNM020', decidedBy: null, decidedAt: null, submitDeadline: null,
+      status: 'OPEN', approver: 'TNM020', decidedBy: null, decidedAt: null, submitDeadline: null,
     });
     const signals: string[] = [];
     deps.events.connect('TNM001', [todayTopic('TNM001')], { send: (s) => signals.push(s), close: () => undefined });
@@ -482,7 +482,7 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
     expect(today.entries).toEqual([]);
     expect(page.drafts).toEqual([expect.objectContaining({ draftId: out.draft!.draftId, content: 'Sửa lỗi đăng nhập' })]);
     expect(page.days).not.toContainEqual(expect.objectContaining({ drafts: expect.anything() as unknown }));
-    expect((await t.repos.requests.get(missing.requestId))?.status).toBe('Chờ duyệt');
+    expect((await t.repos.requests.get(missing.requestId))?.status).toBe('OPEN');
     // Nguồn logwork của ngày thiếu logwork, báo cáo và Sync ClickUp không thấy bản nháp.
     expect(await deps.logwork.getDailyLogwork(t.employee('TNM001'), parseLocalDate('2026-12-07'))).toEqual({ status: 'MISSING', lines: [] });
     expect(signals).toContain('today');
@@ -652,7 +652,7 @@ type ActionOut = { kind: string; text?: string };
 const noLogwork = (t: { repos: { requests: { create: (r: never) => Promise<{ requestId: string }> } } }, workDate: string) =>
   t.repos.requests.create({
     type: 'NO_LOGWORK', personnelId: 'TNM001', workDate: parseLocalDate(workDate), shift: null, reason: '', note: null,
-    status: 'Chờ duyệt', approver: 'TNM020', decidedBy: null, decidedAt: null, submitDeadline: null,
+    status: 'OPEN', approver: 'TNM020', decidedBy: null, decidedAt: null, submitDeadline: null,
   } as never);
 
 describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () => {
@@ -710,8 +710,8 @@ describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () =>
       expect.objectContaining({ addedAt: '2026-12-08T02:00:00.000Z', content: 'Việc tối thứ 2' }),
     ]);
     expect(await drafts()).toEqual([]);
-    expect((await t.repos.requests.get(monday.requestId))?.status).toBe('Chờ duyệt');
-    expect((await t.repos.requests.get(tuesday.requestId))?.status).toBe('Đã có logwork');
+    expect((await t.repos.requests.get(monday.requestId))?.status).toBe('OPEN');
+    expect((await t.repos.requests.get(tuesday.requestId))?.status).toBe('HAS_LOGWORK');
   });
 
   test('xác nhận tất cả: mọi bản nháp thành dòng của hôm nay cùng giờ xác nhận, theo thứ tự tạo, bất kể workDate agent gửi', async () => {

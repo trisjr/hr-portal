@@ -88,7 +88,7 @@ export function punchesOf(input: DayInput, shift: ShiftName): { punchIn: Date | 
 /** Tin đơn `LATE_GRACE` đã duyệt, không xét lại ngưỡng 30 phút (design mục 7). */
 function graceOf(input: DayInput, shift: ShiftName): ShiftEval['grace'] {
   const r = input.requests.find((q) => q.type === 'LATE_GRACE' && q.shift === shift);
-  if (r?.status === 'Đã duyệt') return 'approved';
+  if (r?.status === 'ACCEPTED') return 'approved';
   if (r !== undefined && isOpenRequest(r.status)) return 'pending';
   return 'none';
 }
@@ -117,7 +117,7 @@ function evalWorkShift(input: DayInput, shift: ShiftName): ShiftEval {
  * không tính.
  */
 function absenceFor(input: DayInput, shift: ShiftName): HrRequest | null {
-  const absences = input.requests.filter((r) => r.type === 'ABSENT_SHIFT' && (isOpenRequest(r.status) || r.status === 'Đã duyệt'));
+  const absences = input.requests.filter((r) => r.type === 'ABSENT_SHIFT' && (isOpenRequest(r.status) || r.status === 'ACCEPTED'));
   return (
     absences.find((r) => r.shift === shift) ??
     absences.find((r) => shift === 'Chiều' && isFullDayAbsence(r)) ??
@@ -134,7 +134,7 @@ function evalAbsentShift(input: DayInput, shift: ShiftName): ShiftEval | null {
   const absence = absenceFor(input, shift);
   if (absence === null || punchesOf(input, shift).punchIn !== null) return null;
   const decision = absence.absence;
-  if (absence.status !== 'Đã duyệt' || decision === null) {
+  if (absence.status !== 'ACCEPTED' || decision === null) {
     const work = evalWorkShift(input, shift);
     return { ...work, absencePending: work.status === 'Ro', absenceCovered: true };
   }

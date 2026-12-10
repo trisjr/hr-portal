@@ -18,12 +18,12 @@ describe('logworkStatusOf', () => {
   });
 
   it('R38 Đã giải trình', () => {
-    expect(status({ daily: daily('MISSING'), requests: [request('NO_LOGWORK', 'Đã duyệt')] })).toBe('EXPLAINED');
-    expect(status({ daily: daily('MISSING'), requests: [request('NO_LOGWORK', 'Từ chối')] })).toBe('MISSING');
+    expect(status({ daily: daily('MISSING'), requests: [request('NO_LOGWORK', 'ACCEPTED')] })).toBe('EXPLAINED');
+    expect(status({ daily: daily('MISSING'), requests: [request('NO_LOGWORK', 'REJECTED')] })).toBe('MISSING');
   });
 
   it('ngày thiếu logwork bị Reject giữ Không dù sau đó có dòng (#61)', () => {
-    expect(status({ daily: daily('LOGGED'), requests: [request('NO_LOGWORK', 'Từ chối')] })).toBe('MISSING');
+    expect(status({ daily: daily('LOGGED'), requests: [request('NO_LOGWORK', 'REJECTED')] })).toBe('MISSING');
   });
 
   it('R38 theo dòng logwork', () => {

@@ -1,7 +1,7 @@
 import { REQUEST_STATUS_LABELS, SHIFT_LABELS } from '../bot/labels.js';
 import type { AdjustmentLog, AdjustmentSource } from '../shared/model/adjustment-log.js';
 import type { ShiftName } from '../shared/model/attendance.js';
-import type { HrRequest } from '../shared/model/request.js';
+import type { HrRequest, RequestStatus } from '../shared/model/request.js';
 import type { LocalDate } from '../shared/time.js';
 import { formatDate, formatDateTime } from '../reports/format.js';
 
@@ -12,6 +12,21 @@ const SOURCE_LABELS: Record<AdjustmentSource, string> = {
   ABSENCE_CANCELLED: 'Absent shift closed',
   HAS_LOGWORK: 'Logwork changed',
 };
+
+const ABSENCE_PART_LABELS: Record<string, string> = { FULL_DAY: 'full day', RULE_BREACH: 'time-rule breach' };
+
+/**
+ * Giá trị log `Status` (trạng thái đơn, ca vắng kèm quyết định như `ACCEPTED (P, FULL_DAY, RULE_BREACH)`) thành nhãn
+ * tiếng Anh: "Accepted (P, full day, time-rule breach)". Field khác giữ nguyên giá trị.
+ */
+function logValueLabel(field: string, value: string | null): string | null {
+  if (field !== 'Status' || value === null) return value;
+  const match = /^([A-Z_]+)(?: \((.*)\))?$/.exec(value);
+  const label = match ? REQUEST_STATUS_LABELS[match[1] as RequestStatus] : undefined;
+  if (label === undefined) return value;
+  if (match![2] === undefined) return label;
+  return `${label} (${match![2].split(', ').map((p) => ABSENCE_PART_LABELS[p] ?? p).join(', ')})`;
+}
 
 /**
  * Tên sheet, tên cột và thứ tự cột của file Excel nằm hết ở đây (design 12, 14). Khi có file bảng
@@ -140,8 +155,8 @@ export const LOG_COLUMNS: ColumnDef<AdjustmentLog>[] = [
   { key: 'source', header: 'Source', width: 20, value: (r) => SOURCE_LABELS[r.source] ?? r.source },
   { key: 'recordId', header: 'Record ID', width: 26, value: (r) => r.recordId },
   { key: 'field', header: 'Field', width: 16, value: (r) => r.field },
-  { key: 'oldValue', header: 'Old Value', width: 22, value: (r) => r.oldValue },
-  { key: 'newValue', header: 'New Value', width: 22, value: (r) => r.newValue },
+  { key: 'oldValue', header: 'Old Value', width: 22, value: (r) => logValueLabel(r.field, r.oldValue) },
+  { key: 'newValue', header: 'New Value', width: 22, value: (r) => logValueLabel(r.field, r.newValue) },
   { key: 'reason', header: 'Reason', width: 30, value: (r) => r.reason },
 ];
 

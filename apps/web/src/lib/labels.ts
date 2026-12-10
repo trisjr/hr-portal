@@ -48,13 +48,13 @@ export const SHIFT_STATUS_BADGES: Record<
 };
 
 export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
-  'Chờ duyệt': 'Open',
-  'Tạm hoãn': 'Pending',
-  'Đã duyệt': 'Accepted',
-  'Từ chối': 'Rejected',
-  'Quá hạn': 'Expired',
-  'Đã hủy': 'Checked in',
-  'Đã có logwork': 'Has logwork',
+  OPEN: 'Open',
+  PENDING: 'Pending',
+  ACCEPTED: 'Accepted',
+  REJECTED: 'Rejected',
+  EXPIRED: 'Expired',
+  CANCELLED: 'Checked in',
+  HAS_LOGWORK: 'Has logwork',
 };
 
 /** Ca vắng đã quyết: "Leave (P), full day, time-rule breach", như `absenceLabel` của API. */

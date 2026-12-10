@@ -20,7 +20,7 @@ const request: HrRequest = {
   shift: null,
   reason: 'deadline',
   note: null,
-  status: 'Đã duyệt',
+  status: 'ACCEPTED',
   approver: 'TNM002',
   decidedBy: 'TNM002',
   decidedAt: AT,
@@ -113,9 +113,9 @@ test('approval: request, punches (có null và null cả khối) và mọi state
   expect(
     toDto({
       kind: 'approval',
-      view: { request, requester, punches: null, state: { kind: 'decided', status: 'Đã duyệt', decidedByName: 'B', decidedAt: AT, retry: true, canReopen: false } },
+      view: { request, requester, punches: null, state: { kind: 'decided', status: 'ACCEPTED', decidedByName: 'B', decidedAt: AT, retry: true, canReopen: false } },
     }),
-  ).toMatchObject({ view: { state: { kind: 'decided', status: 'Đã duyệt', decidedByName: 'B', decidedAt: AT_ISO, retry: true } } });
+  ).toMatchObject({ view: { state: { kind: 'decided', status: 'ACCEPTED', decidedByName: 'B', decidedAt: AT_ISO, retry: true } } });
 });
 
 test('approval: requester là Employee đầy đủ (handler đưa nguyên object vào) thì DTO chỉ còn 3 trường, không lộ PII', () => {

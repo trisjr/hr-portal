@@ -354,7 +354,7 @@ describe('Bảng giờ: hạn của một lượt chạy', () => {
 });
 
 describe('Bảng giờ: cột Notes (Ghi chú mốc và lý do đơn ân hạn, issue #157)', () => {
-  const graceRequest = (h: Harness, status: 'Chờ duyệt' | 'Từ chối', reason: string) =>
+  const graceRequest = (h: Harness, status: 'OPEN' | 'REJECTED', reason: string) =>
     h.repos.requests.create({
       type: 'LATE_GRACE',
       personnelId: 'TNM001',
@@ -378,7 +378,7 @@ describe('Bảng giờ: cột Notes (Ghi chú mốc và lý do đơn ân hạn, 
       outAfternoon: vn('2026-12-07', '15:00'),
       punchNotes: { outAfternoon: 'đi khám bệnh' },
     });
-    await graceRequest(h, 'Chờ duyệt', 'Kẹt xe');
+    await graceRequest(h, 'OPEN', 'Kẹt xe');
 
     await syncAt(h, '2026-12-08');
 
@@ -398,7 +398,7 @@ describe('Bảng giờ: cột Notes (Ghi chú mốc và lý do đơn ân hạn, 
   test('đơn ân hạn bị từ chối vẫn đưa lý do vào Notes', async () => {
     const h = await setup('2026-12-08');
     await seedRecord(h, 'TNM001', '2026-12-07', { inMorning: vn('2026-12-07', '08:40') });
-    await graceRequest(h, 'Từ chối', 'Mưa to');
+    await graceRequest(h, 'REJECTED', 'Mưa to');
 
     await syncAt(h, '2026-12-08');
 
@@ -412,7 +412,7 @@ describe('Bảng giờ: cột Notes (Ghi chú mốc và lý do đơn ân hạn, 
       outMorning: vn('2026-12-07', '10:00'),
       punchNotes: { outMorning: 'đi khám bệnh \r\n\n  ở bệnh viện\nBạch Mai' },
     });
-    await graceRequest(h, 'Chờ duyệt', 'Kẹt xe\n  ở cầu');
+    await graceRequest(h, 'OPEN', 'Kẹt xe\n  ở cầu');
 
     await syncAt(h, '2026-12-08');
 

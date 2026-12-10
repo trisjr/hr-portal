@@ -61,7 +61,7 @@ export interface ApprovalView {
   requester: Pick<Employee, 'personnelId' | 'fullName' | 'unit'>;
   punches: ApprovalPunches | null;
   state:
-    /** Đơn còn mở. `heldBy`: Admin đã chọn Pending (đơn `Tạm hoãn`), `null` khi chưa ai xử lý. */
+    /** Đơn còn mở. `heldBy`: Admin đã chọn Pending (đơn `PENDING`), `null` khi chưa ai xử lý. */
     | { kind: 'pending'; approveBlocked: 'WEEK_USED' | null; heldBy: { name: string; at: Date } | null }
     /**
      * `retry`: đơn đã duyệt nhưng chưa cập nhật được bản ghi; bấm lại để thử.

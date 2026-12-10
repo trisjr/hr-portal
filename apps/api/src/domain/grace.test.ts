@@ -35,31 +35,31 @@ describe('isGraceEligible', () => {
   });
 
   it('R14 tuần đã có đơn Đã duyệt hoặc Chờ duyệt', () => {
-    expect(check({ weekRequests: [grace('2026-12-08', 'Đã duyệt')] })).toBe(false);
-    expect(check({ weekRequests: [grace('2026-12-08', 'Chờ duyệt')] })).toBe(false);
+    expect(check({ weekRequests: [grace('2026-12-08', 'ACCEPTED')] })).toBe(false);
+    expect(check({ weekRequests: [grace('2026-12-08', 'OPEN')] })).toBe(false);
   });
 
   it('R14 đơn Từ chối không tính', () => {
-    expect(check({ weekRequests: [grace('2026-12-08', 'Từ chối')] })).toBe(true);
+    expect(check({ weekRequests: [grace('2026-12-08', 'REJECTED')] })).toBe(true);
   });
 
   it('R14 loại khác và tuần khác không tính', () => {
-    const other = request('MISSING_PUNCH', 'Đã duyệt', { workDate: d('2026-12-08'), shift: 'Sáng' });
-    expect(check({ weekRequests: [other, grace('2026-12-04', 'Đã duyệt')] })).toBe(true);
+    const other = request('MISSING_PUNCH', 'ACCEPTED', { workDate: d('2026-12-08'), shift: 'Sáng' });
+    expect(check({ weekRequests: [other, grace('2026-12-04', 'ACCEPTED')] })).toBe(true);
   });
 
   it('R14 CN sang Thứ 2', () => {
-    const sunday = grace('2026-12-13', 'Đã duyệt');
+    const sunday = grace('2026-12-13', 'ACCEPTED');
     expect(check({ workDate: d('2026-12-14'), weekRequests: [sunday] })).toBe(true);
     expect(check({ workDate: d('2026-12-12'), weekRequests: [sunday] })).toBe(false);
   });
 
   it('R14 duyệt đồng thời', () => {
-    const a = request('LATE_GRACE', 'Chờ duyệt', {
+    const a = request('LATE_GRACE', 'OPEN', {
       workDate: d('2026-12-08'),
       createdAt: at('2026-12-08', '08:20'),
     });
-    const b = request('LATE_GRACE', 'Chờ duyệt', {
+    const b = request('LATE_GRACE', 'OPEN', {
       workDate: W,
       createdAt: at('2026-12-08', '08:21'),
     });
@@ -71,15 +71,15 @@ describe('isGraceEligible', () => {
 
   it('R14 createdAt bằng nhau thì so requestId', () => {
     const same = at('2026-12-08', '08:20');
-    const a = request('LATE_GRACE', 'Chờ duyệt', { workDate: d('2026-12-08'), createdAt: same });
-    const b = request('LATE_GRACE', 'Chờ duyệt', { workDate: W, createdAt: same });
+    const a = request('LATE_GRACE', 'OPEN', { workDate: d('2026-12-08'), createdAt: same });
+    const b = request('LATE_GRACE', 'OPEN', { workDate: W, createdAt: same });
     expect(a.requestId < b.requestId).toBe(true);
     expect(check({ weekRequests: [a, b], excludeRequestId: a.requestId })).toBe(true);
     expect(check({ weekRequests: [a, b], excludeRequestId: b.requestId })).toBe(false);
   });
 
   it('R14 đơn bị loại không có trong danh sách thì mọi đơn chờ đều tính', () => {
-    expect(check({ weekRequests: [grace('2026-12-08', 'Chờ duyệt')], excludeRequestId: 'REQ-khác' })).toBe(
+    expect(check({ weekRequests: [grace('2026-12-08', 'OPEN')], excludeRequestId: 'REQ-khác' })).toBe(
       false,
     );
   });

@@ -17,8 +17,8 @@ function dataset(requests = [
 test('pendingApprovals: chỉ Chờ duyệt', () => {
   const ds = dataset([
     makeRequest({ personnelId: id('an'), type: 'NO_LOGWORK', shift: null, approver: id('chi') }),
-    makeRequest({ personnelId: id('an'), type: 'MISSING_PUNCH', approver: id('chi'), status: 'Đã duyệt' }),
-    makeRequest({ personnelId: id('an'), type: 'LATE_GRACE', approver: id('chi'), status: 'Từ chối' }),
+    makeRequest({ personnelId: id('an'), type: 'MISSING_PUNCH', approver: id('chi'), status: 'ACCEPTED' }),
+    makeRequest({ personnelId: id('an'), type: 'LATE_GRACE', approver: id('chi'), status: 'REJECTED' }),
   ]);
   const items = pendingApprovals(ds);
   expect(items.map((i) => i.request.type)).toEqual(['NO_LOGWORK']);

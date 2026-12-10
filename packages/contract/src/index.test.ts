@@ -89,7 +89,7 @@ describe('contract DTO types', () => {
       shift: 'Sáng',
       reason: 'r',
       note: null,
-      status: 'Chờ duyệt',
+      status: 'OPEN',
       approver: 'E2',
       decidedBy: null,
       decidedAt: null,
@@ -105,7 +105,7 @@ describe('contract DTO types', () => {
       { kind: 'approval', view: { request, requester, punches, state: { kind: 'pending', approveBlocked: 'WEEK_USED', heldBy: { name: 'B', at: ISO } } } },
       {
         kind: 'approval',
-        view: { request, requester, punches, state: { kind: 'decided', status: 'Đã duyệt', decidedByName: 'B', decidedAt: ISO, retry: true, canReopen: true } },
+        view: { request, requester, punches, state: { kind: 'decided', status: 'ACCEPTED', decidedByName: 'B', decidedAt: ISO, retry: true, canReopen: true } },
       },
       { kind: 'approval', view: { request, requester, punches, state: { kind: 'forbidden' } } },
     ];

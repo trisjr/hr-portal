@@ -24,6 +24,6 @@ export function isGraceEligible(input: GraceCheckInput): boolean {
 
   return !others.some(
     (r) =>
-      r.status === 'Đã duyệt' || (isOpenRequest(r.status) && (excluded === null || createdBefore(r, excluded))),
+      r.status === 'ACCEPTED' || (isOpenRequest(r.status) && (excluded === null || createdBefore(r, excluded))),
   );
 }

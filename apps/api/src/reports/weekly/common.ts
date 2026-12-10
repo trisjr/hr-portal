@@ -63,8 +63,8 @@ export interface AuditCounts {
 export function auditCounts(requests: HrRequest[]): AuditCounts {
   const explanations = requests.filter((r) => EXPLANATION_TYPES.includes(r.type));
   return {
-    approved: explanations.filter((r) => r.status === 'Đã duyệt').length,
-    rejected: explanations.filter((r) => r.status === 'Từ chối').length,
+    approved: explanations.filter((r) => r.status === 'ACCEPTED').length,
+    rejected: explanations.filter((r) => r.status === 'REJECTED').length,
     pending: explanations.filter((r) => isOpenRequest(r.status)).length,
   };
 }

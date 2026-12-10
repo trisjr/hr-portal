@@ -15,7 +15,7 @@ export type ShiftName = 'Sáng' | 'Chiều';
 /** Loại nghỉ phép, như `LeaveType` của domain. */
 export type LeaveType = 'P' | 'Ô' | 'KL';
 export type RequestType = 'LATE_GRACE' | 'MISSING_PUNCH' | 'NO_LOGWORK' | 'ABSENT_SHIFT';
-export type RequestStatus = 'Chờ duyệt' | 'Tạm hoãn' | 'Đã duyệt' | 'Từ chối' | 'Quá hạn' | 'Đã hủy' | 'Đã có logwork';
+export type RequestStatus = 'OPEN' | 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED' | 'CANCELLED' | 'HAS_LOGWORK';
 
 /** Tín hiệu server đẩy qua `/api/events`, không kèm dữ liệu (ADR 0006). Thêm tín hiệu thì thêm tên vào đây. */
 export const LIVE_SIGNALS = ['today', 'approvals', 'attendance'] as const;
@@ -701,7 +701,7 @@ export interface OverviewPendingCountDto {
 }
 
 /**
- * Khối "Awaiting decision" của Overview (Admin, CEO, owner; Head không có): việc còn mở (`Chờ duyệt`, `Tạm hoãn`) đếm
+ * Khối "Awaiting decision" của Overview (Admin, CEO, owner; Head không có): việc còn mở (`OPEN`, `PENDING`) đếm
  * như trang Approvals, không gồm việc của chính người xem. `monthClose` chỉ có từ ngày làm việc cuối tháng tới giờ chốt
  * công (10:30 ngày 1 tháng sau) và khi còn ca vắng hoặc ngày thiếu logwork của tháng đó chưa quyết; dòng này đếm cả
  * công ty, kể cả việc của chính người xem.

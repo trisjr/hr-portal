@@ -153,7 +153,7 @@ describe('Nghĩa vụ không đổi', () => {
     h.clock.set(vn(DAY, '23:59'));
     await h.jobs.tick();
     const [request] = await noLogworkRequests(h, DAY);
-    expect(request?.status).toBe('Chờ duyệt');
+    expect(request?.status).toBe('OPEN');
 
     sim.at('2026-12-08', '10:00');
     viewIn(await sim.addLogworkOn('TNM001', '2026-12-08', LINE));
@@ -164,10 +164,10 @@ describe('Nghĩa vụ không đổi', () => {
     const page = await sim.logworkPage('TNM001', '2026-12');
     expect(page.required).toBe(false);
     expect(page.days.find((x) => x.date === '2026-12-08')?.entries.map((e) => e.content)).toEqual([LINE.content, 'Họp']);
-    expect((await h.repos.requests.get(request!.requestId))?.status).toBe('Chờ duyệt');
+    expect((await h.repos.requests.get(request!.requestId))?.status).toBe('OPEN');
 
     await sim.pressDecision('TNM020', request!.requestId, 'reject');
-    expect((await h.repos.requests.get(request!.requestId))?.status).toBe('Từ chối');
+    expect((await h.repos.requests.get(request!.requestId))?.status).toBe('REJECTED');
     const employee = (await h.repos.employees.list()).find((e) => e.personnelId === 'TNM001')!;
     const day = h.rules.describeDay({
       employee,

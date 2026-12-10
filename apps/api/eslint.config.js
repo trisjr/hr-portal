@@ -14,8 +14,8 @@ const realTimeBan = [
 ];
 
 const openStatusBan = {
-  selector: "BinaryExpression[operator=/^[!=]==$/] > Literal[value='Chờ duyệt']",
-  message: "Đơn còn mở gồm cả 'Tạm hoãn': dùng isOpenRequest thay vì so với 'Chờ duyệt'.",
+  selector: "BinaryExpression[operator=/^[!=]==$/] > Literal[value='OPEN']",
+  message: "Đơn còn mở gồm cả 'PENDING': dùng isOpenRequest thay vì so với 'OPEN'.",
 };
 
 // Domain là hàm thuần: chỉ import trong domain và shared, không I/O, không thư viện ngoài.

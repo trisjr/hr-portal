@@ -348,6 +348,33 @@ export const MIGRATIONS: readonly string[] = [
   UPDATE attendance_records SET logwork_status = CASE logwork_status
     WHEN 'Có' THEN 'LOGGED' WHEN 'Không' THEN 'MISSING' WHEN 'Đã giải trình' THEN 'EXPLAINED'
     WHEN 'Lỗi đọc' THEN 'READ_ERROR' WHEN 'Không áp dụng' THEN 'NOT_REQUIRED' ELSE logwork_status END;
+  -- Trạng thái đơn (#222).
+  UPDATE requests SET status = CASE status
+    WHEN 'Chờ duyệt' THEN 'OPEN'
+    WHEN 'Tạm hoãn' THEN 'PENDING'
+    WHEN 'Đã duyệt' THEN 'ACCEPTED'
+    WHEN 'Từ chối' THEN 'REJECTED'
+    WHEN 'Quá hạn' THEN 'EXPIRED'
+    WHEN 'Đã hủy' THEN 'CANCELLED'
+    WHEN 'Đã có logwork' THEN 'HAS_LOGWORK'
+    ELSE status
+  END;
+  -- Giá trị cũ/mới của log Status (#222): trạng thái đơn, có thể kèm quyết định ca vắng trong ngoặc,
+  -- vd. 'Đã duyệt (P, Cả ngày, Vi phạm nội quy)' thành 'ACCEPTED (P, FULL_DAY, RULE_BREACH)'.
+  UPDATE adjustment_logs SET
+    old_value = (
+      SELECT replace(replace(regexp_replace(old_value, '^' || o, n), 'Cả ngày', 'FULL_DAY'), 'Vi phạm nội quy', 'RULE_BREACH')
+      FROM (VALUES ('Chờ duyệt', 'OPEN'), ('Tạm hoãn', 'PENDING'), ('Đã duyệt', 'ACCEPTED'), ('Từ chối', 'REJECTED'),
+        ('Quá hạn', 'EXPIRED'), ('Đã hủy', 'CANCELLED'), ('Đã có logwork', 'HAS_LOGWORK'), ('', '')) AS m(o, n)
+      WHERE old_value LIKE o || '%' ORDER BY length(o) DESC LIMIT 1
+    ),
+    new_value = (
+      SELECT replace(replace(regexp_replace(new_value, '^' || o, n), 'Cả ngày', 'FULL_DAY'), 'Vi phạm nội quy', 'RULE_BREACH')
+      FROM (VALUES ('Chờ duyệt', 'OPEN'), ('Tạm hoãn', 'PENDING'), ('Đã duyệt', 'ACCEPTED'), ('Từ chối', 'REJECTED'),
+        ('Quá hạn', 'EXPIRED'), ('Đã hủy', 'CANCELLED'), ('Đã có logwork', 'HAS_LOGWORK'), ('', '')) AS m(o, n)
+      WHERE new_value LIKE o || '%' ORDER BY length(o) DESC LIMIT 1
+    )
+  WHERE field = 'Status';
   `,
 ];
 

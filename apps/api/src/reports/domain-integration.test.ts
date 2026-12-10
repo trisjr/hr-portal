@@ -84,8 +84,8 @@ describe('attendanceRules thật', () => {
         return r;
       }),
       requests: [
-        makeRequest({ personnelId: noLogwork, workDate: d('2026-12-07'), type: 'NO_LOGWORK', shift: null, status: 'Từ chối' }),
-        makeRequest({ personnelId: readError, workDate: d('2026-12-07'), type: 'NO_LOGWORK', shift: null, status: 'Từ chối' }),
+        makeRequest({ personnelId: noLogwork, workDate: d('2026-12-07'), type: 'NO_LOGWORK', shift: null, status: 'REJECTED' }),
+        makeRequest({ personnelId: readError, workDate: d('2026-12-07'), type: 'NO_LOGWORK', shift: null, status: 'REJECTED' }),
       ],
     });
     // Thứ 5 20:00 giờ VN: ca sáng thứ 2 và thứ 5 thiếu mốc đều đã đóng nên là Ro, không phải vi phạm (ADR 0001).
@@ -130,7 +130,7 @@ describe('attendanceRules thật', () => {
           workDate: d('2026-12-08'),
           type: 'NO_LOGWORK',
           shift: null,
-          status: 'Từ chối',
+          status: 'REJECTED',
         }),
       ],
     });
@@ -163,10 +163,10 @@ describe('attendanceRules thật', () => {
           workDate: d(day),
           type: 'ABSENT_SHIFT',
           shift: 'Sáng',
-          status: 'Đã duyệt',
+          status: 'ACCEPTED',
           absence: { code: 'Ro', fullDay: true, ruleBreach: false },
         }),
-        makeRequest({ personnelId: pending.personnelId, workDate: d(day), type: 'ABSENT_SHIFT', shift: 'Sáng', status: 'Tạm hoãn' }),
+        makeRequest({ personnelId: pending.personnelId, workDate: d(day), type: 'ABSENT_SHIFT', shift: 'Sáng', status: 'PENDING' }),
       ],
     });
     // 24:00: mọi ca đã đóng.
@@ -190,7 +190,7 @@ describe('attendanceRules thật', () => {
           type: 'LATE_GRACE',
           shift: 'Chiều',
           workDate: d('2026-12-08'),
-          status: 'Chờ duyệt',
+          status: 'OPEN',
           approver: 'TNM900',
         }),
       ],
