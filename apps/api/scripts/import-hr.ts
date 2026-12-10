@@ -1,8 +1,10 @@
 /**
  * Nạp nhân viên, nghỉ phép, ngày lễ từ CSV vào DB; xóa nghỉ phép, ngày lễ theo CSV.
- * Không có `--apply` thì chỉ kiểm file và in tóm tắt, không mở DB, nên chưa kiểm cột Unit.
+ * Không có `--apply` thì chỉ kiểm file và in tóm tắt, chưa kiểm cột Unit. Có `--holidays` và đã đặt `DATABASE_URL` thì
+ * đọc thêm Ngày làm thay trong DB (chỉ đọc, không chạy migration) để báo Ngày lễ trùng Ngày làm thay ngay khi chạy thử.
  * Có `--apply` thì kết nối `DATABASE_URL`, chạy migration (tạo schema nếu chưa có), rồi kiểm cột Unit theo danh mục Unit
- * trong DB trước khi ghi: tên Unit lạ hoặc ngừng dùng thì không ghi gì, không tự tạo Unit.
+ * và Ngày lễ trùng Ngày làm thay trước khi ghi: tên Unit lạ hoặc ngừng dùng, hay có Ngày lễ trùng, thì không ghi gì, không tự
+ * tạo Unit.
  *
  *   pnpm --filter @hr-portal/api import:hr --employees nv.csv --leaves nghi.csv --holidays le.csv --apply
  */
@@ -17,8 +19,10 @@ import {
   parseLeaves,
   type ParseResult,
 } from '../src/data/import/hr-csv.js';
+import { applyHrImport, swapWorkdayClash } from '../src/data/import/hr-import.js';
 import { connectPostgres } from '../src/data/postgres/db.js';
 import { createPgRepos } from '../src/data/postgres/index.js';
+import { PgSwapWorkdayRepo } from '../src/data/postgres/reference-repos.js';
 import { systemClock } from '../src/shared/clock.js';
 import { loadConfig } from '../src/shared/config.js';
 
@@ -82,8 +86,23 @@ if (failed) {
   process.exit(1);
 }
 if (!opts.apply) {
+  const url = process.env.DATABASE_URL;
+  if (holidays.length > 0 && (url === undefined || url === '')) {
+    console.warn('Chưa đặt DATABASE_URL nên chưa kiểm Ngày lễ trùng Ngày làm thay; --apply sẽ kiểm trước khi ghi.');
+  } else if (holidays.length > 0) {
+    const db = connectPostgres(url!);
+    try {
+      const clash = await swapWorkdayClash(holidays, new PgSwapWorkdayRepo(db));
+      if (clash !== null) {
+        console.error(clash);
+        process.exitCode = 1;
+      }
+    } finally {
+      await db.close();
+    }
+  }
   console.log('Chưa ghi gì (chạy thử). Thêm --apply để ghi vào DB.');
-  process.exit(0);
+  process.exit();
 }
 
 const config = loadConfig(process.env);
@@ -101,22 +120,22 @@ try {
   if (failed) throw new Error('cột Unit có tên không dùng được, không ghi gì. Tạo Unit trên trang Units rồi chạy lại.');
   // Người đã có giữ Sync ClickUp, và giữ tên ngắn khi file không có cột ShortName.
   const text = opts.employees === undefined ? '' : readFileSync(opts.employees, 'utf8');
-  for (const e of keepExistingFields(text, withUnits, await repos.employees.list())) await w.upsertEmployee(e);
-  for (const l of leaves) await w.addLeave(l);
-  for (const h of holidays) await w.addHoliday(h);
-  let leavesRemoved = 0;
-  for (const l of deleteLeaves) {
-    if (await w.removeLeave(l)) leavesRemoved++;
-    else console.warn(`Cảnh báo: không có nghỉ phép ${l.personnelId} ${l.date} ${l.type} ${l.half} để xóa`);
+  const result = await applyHrImport(w, repos.swapWorkdays, {
+    employees: keepExistingFields(text, withUnits, await repos.employees.list()),
+    leaves,
+    holidays,
+    deleteLeaves,
+    deleteHolidays,
+  });
+  if ('refused' in result) {
+    console.error(`${result.refused} Chưa ghi gì.`);
+    process.exitCode = 1;
+  } else {
+    for (const warning of result.warnings) console.warn(warning);
+    console.log('Đã ghi vào cơ sở dữ liệu:');
+    console.log(`  nhân viên: ${employees.length}, nghỉ phép: ${leaves.length}, ngày lễ: ${holidays.length}`);
+    console.log(`  đã xóa nghỉ phép: ${result.leavesRemoved}, đã xóa ngày lễ: ${result.holidaysRemoved}`);
   }
-  let holidaysRemoved = 0;
-  for (const date of deleteHolidays) {
-    if (await w.removeHoliday(date)) holidaysRemoved++;
-    else console.warn(`Cảnh báo: không có ngày lễ ${date} để xóa`);
-  }
-  console.log('Đã ghi vào cơ sở dữ liệu:');
-  console.log(`  nhân viên: ${employees.length}, nghỉ phép: ${leaves.length}, ngày lễ: ${holidays.length}`);
-  console.log(`  đã xóa nghỉ phép: ${leavesRemoved}, đã xóa ngày lễ: ${holidaysRemoved}`);
 } catch (e) {
   // Ví dụ email đã thuộc nhân viên khác trong DB. Các dòng trước đó đã ghi; sửa file rồi chạy lại không nhân đôi.
   console.error(`Lỗi khi ghi: ${e instanceof Error ? e.message : String(e)}`);
