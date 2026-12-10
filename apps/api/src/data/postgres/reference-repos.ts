@@ -9,6 +9,7 @@ import type {
   SwapWorkdayRepo,
   SwapWorkdayWriter,
 } from '../../shared/ports/repos.js';
+import { formatDate } from '../../shared/format.js';
 import type { LocalDate } from '../../shared/time.js';
 import { unitIdColumn } from './codec.js';
 import type { Database, Queryable } from './db.js';
@@ -283,12 +284,19 @@ export class PgHrDataWriter implements HrDataWriter {
     return toLeave(rows[0]!);
   }
 
-  async addHoliday(h: Omit<Holiday, 'id'>): Promise<Holiday> {
-    const { rows } = await this.db.query<HolidayRow>(
-      'INSERT INTO holidays (date, name) VALUES ($1, $2) ON CONFLICT (date) DO UPDATE SET name = EXCLUDED.name RETURNING *',
-      [h.date, h.name],
-    );
-    return toHoliday(rows[0]!);
+  addHoliday(h: Omit<Holiday, 'id'>): Promise<Holiday> {
+    return this.db.transaction(async (tx) => {
+      // Cùng khóa với trang Ngày lễ: một ngày không được vừa là Ngày lễ vừa là Ngày làm thay (ADR 0015).
+      await tx.query('SELECT pg_advisory_xact_lock($1)', [CALENDAR_LOCK]);
+      if ((await tx.query('SELECT 1 FROM swap_workdays WHERE date = $1', [h.date])).rows.length > 0) {
+        throw new Error(`Ngày ${formatDate(h.date)} đã là Ngày làm thay`);
+      }
+      const { rows } = await tx.query<HolidayRow>(
+        'INSERT INTO holidays (date, name) VALUES ($1, $2) ON CONFLICT (date) DO UPDATE SET name = EXCLUDED.name RETURNING *',
+        [h.date, h.name],
+      );
+      return toHoliday(rows[0]!);
+    });
   }
 
   async removeLeave(k: Omit<Leave, 'id'>): Promise<boolean> {

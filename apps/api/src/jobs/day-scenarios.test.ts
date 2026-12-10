@@ -5,9 +5,11 @@ import { SHIFTS, vn } from '../bot/testing/fixtures.js';
 import { attendanceRules } from '../domain/index.js';
 import { workCalendar } from '../shared/calendar.js';
 import { recordIdOf } from '../shared/model/attendance.js';
+import { targetLabel } from '../shared/ports/card-sender.js';
+import { loadReport } from '../site/reports.js';
 import { parseLocalDate, parseLocalTime, type LocalDate } from '../shared/time.js';
 import { daySlots } from './schedule.js';
-import { punch, runClock, sentCards, type ClockEvent } from './testing/day.js';
+import { cardLabel, punch, runClock, sentCards, vnClock, type ClockEvent } from './testing/day.js';
 import { createHarness, HARNESS_OWNER_EMAIL, type Harness } from './testing/harness.js';
 
 /** Báo cáo vai Admin gửi tới Admin `Active`, CEO `Active` và owner. */
@@ -150,6 +152,42 @@ describe('D1: kịch bản ngày', () => {
     );
     expect(h.recorder.sent.every((s) => s.intent.workDate === thu)).toBe(true);
     await expectNoMoreCards(h, vn('2026-12-12', '07:55'));
+  });
+
+  describe('Thứ 7 12/12 (nhảy giờ tới 18:00 Thứ 6 rồi 18:00 Thứ 7, không tua)', () => {
+    const fri = parseLocalDate('2026-12-11');
+    const sat = parseLocalDate('2026-12-12');
+
+    /** Báo cáo đã gửi: `[ngày công giờ VN, người nhận, loại]`. Tuần không có Ngày làm thay xem test Thứ 6 ở trên. */
+    async function reportsAround(swap: boolean): Promise<{ h: Harness; sent: Row[] }> {
+      const h = createHarness({ now: vn(fri, '17:58'), goLiveDate: fri });
+      if (swap) h.repos.swapWorkdays.seed([{ date: sat, name: 'Làm bù' }]);
+      await h.jobs.bootstrap();
+      for (const date of [fri, sat]) {
+        h.clock.set(vn(date, '18:00'));
+        await h.jobs.tick();
+      }
+      const sent = sorted(
+        h.recorder.sent
+          .filter((s) => s.intent.kind === 'REPORT')
+          .map((s): Row => [`${s.intent.workDate} ${vnClock(s.at)}`, targetLabel(s.target), cardLabel(s.intent)]),
+      );
+      return { h, sent };
+    }
+    const on = (date: LocalDate, period: 'DAILY' | 'WEEKLY'): Row[] =>
+      reports('18:00', period).map(([time, who, label]) => [`${date} ${time}`, who, label]);
+
+    test('Ngày làm thay: báo cáo ngày 18:00 Thứ 7 cho Admin, Head, CEO; báo cáo tuần chuyển từ Thứ 6 sang 18:00 Thứ 7', async () => {
+      const { h, sent } = await reportsAround(true);
+      expect(sent).toEqual(sorted([...on(fri, 'DAILY'), ...on(sat, 'DAILY'), ...on(sat, 'WEEKLY')]));
+      // Báo cáo ngày của Thứ 7 tính 2 ca cho mỗi người phải chấm công (8 người, không ai bấm), như một ngày làm việc.
+      const daily = await loadReport(h.siteDeps, { period: 'DAILY', audience: { role: 'Admin' }, date: sat });
+      expect(daily.sections.find((s) => s.heading === 'Shift Status')).toMatchObject({ summary: '16 scheduled shifts: 16 missing.' });
+    });
+
+    test('Thứ 7 thường: không báo cáo nào, báo cáo tuần vẫn 18:00 Thứ 6', async () => {
+      expect((await reportsAround(false)).sent).toEqual(sorted([...on(fri, 'DAILY'), ...on(fri, 'WEEKLY')]));
+    });
   });
 
   test('ngày thường, Out chiều lúc 19:30: không thẻ OT, không slot OT, bản ghi không có giờ OT', async () => {
