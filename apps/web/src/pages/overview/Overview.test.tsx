@@ -22,8 +22,9 @@ function setup(me: MeDto, ...pages: OverviewDto[]) {
 test('/tong-quan là trang Overview, không chuyển sang báo cáo; header ghi ngày và giờ cập nhật', async () => {
   const mock = setup(adminMe, overviewDto());
   renderRoute('/tong-quan');
-  expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
-  expect(screen.getByText('Wednesday, 09/12/2026 · Updated 09:10')).toBeInTheDocument();
+  // Tiêu đề có ngay khi còn đang tải: chờ dòng ngày và giờ cập nhật, chỉ có khi dữ liệu đã về.
+  expect(await screen.findByText('Wednesday, 09/12/2026 · Updated 09:10')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
   // Chỉ /api/me và /api/overview: không gọi báo cáo.
   expect(mock.mock.calls).toHaveLength(2);
   expect(callsTo(mock, 'GET /api/overview')).toHaveLength(1);
