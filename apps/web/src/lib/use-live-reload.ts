@@ -65,19 +65,20 @@ function subscribe(s: Subscriber): () => void {
 /**
  * Tải lại ngầm (`reload`, như `refresh` của `useApi`) khi server đẩy một trong `signals`, khi kết nối SSE nối lại,
  * khi tab hiện lại và khi trình duyệt có mạng lại. Điện thoại khóa màn hình là mất SSE, nên ba trường hợp sau là cần
- * để đúng, không chỉ cho đẹp. Không có chỉ báo trạng thái kết nối.
+ * để đúng, không chỉ cho đẹp. Không có chỉ báo trạng thái kết nối. `signals` rỗng (người xem không có SSE, như owner không
+ * có hồ sơ) thì không mở kết nối, chỉ còn tải lại khi tab hiện lại và khi có mạng lại.
  */
 export function useLiveReload(signals: readonly LiveSignal[], reload: () => void): void {
   const key = signals.join(',');
   useEffect(() => {
-    const unsubscribe = subscribe({ signals: key.split(',') as LiveSignal[], reload });
+    const unsubscribe = key === '' ? null : subscribe({ signals: key.split(',') as LiveSignal[], reload });
     const onVisible = () => {
       if (document.visibilityState === 'visible') reload();
     };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('online', reload);
     return () => {
-      unsubscribe();
+      unsubscribe?.();
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', reload);
     };

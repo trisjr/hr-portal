@@ -229,14 +229,13 @@ test('employee null hiện lời nhắn liên hệ HR', async () => {
   expect(callsTo(mock, 'GET /api/today')).toHaveLength(0);
 });
 
-test('owner không có hồ sơ vào / thì tới báo cáo ngày hôm nay, không còn màn hai nút', async () => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date('2026-12-01T05:00:00.000Z'));
+test('owner không có hồ sơ vào / thì tới Overview, không còn màn hai nút', async () => {
   const mock = setup(today(), { upn: 'o@x.vn', isOwner: true, employee: null }, {
-    'GET /api/reports/ngay/2026-12-01': () => json({ title: 'Báo cáo hôm nay', sections: [] }),
+    'GET /api/overview': () =>
+      json({ date: '2026-12-01', generatedAt: '2026-12-01T05:00:00.000Z', unit: null, rightNow: { kind: 'nonWorking', reason: 'weekend', holidayName: null } }),
   });
   renderRoute('/');
-  expect(await screen.findByRole('heading', { name: 'Báo cáo hôm nay' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: "Today's report" })).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: "This week's report" })).not.toBeInTheDocument();
   expect(callsTo(mock, 'GET /api/today')).toHaveLength(0);

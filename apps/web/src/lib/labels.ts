@@ -1,4 +1,4 @@
-import type { AbsenceDecisionDto, RequestStatus, RequestType, Role, ShiftName, ShiftStatusDto } from '@hr-portal/contract';
+import type { AbsenceDecisionDto, LeaveType, RequestStatus, RequestType, Role, ShiftName, ShiftStatusDto } from '@hr-portal/contract';
 
 /** Display labels matching `apps/api/src/bot/labels.ts`. */
 
@@ -46,6 +46,9 @@ export const SHIFT_STATUS_BADGES: Record<
   'Nghỉ lễ (L)': { text: 'L', variant: 'secondary' },
   'Vắng (Ro)': { text: 'Ro', variant: 'destructive' },
 };
+
+/** Mã nghỉ và vắng như trên bảng công, giữ nguyên không dịch (Ro: Vắng không phép). */
+export const ABSENCE_CODES: Record<LeaveType | 'Ro', string> = { P: 'P', Ô: 'Ô', KL: 'KL', Ro: 'Ro' };
 
 export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
   'Chờ duyệt': 'Open',

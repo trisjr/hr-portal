@@ -623,3 +623,68 @@ export interface AttendanceTableDto {
   rows: AttendanceTableRowDto[];
   shifts: TodayDto['shifts'];
 }
+
+/**
+ * Ô "chưa vào ca" của khối Right now, đổi nghĩa theo giờ (server quyết để web không tự tính giờ ca). Ca sáng và ca chiều
+ * mỗi ca có pha của mình: trước khi khung In ca sáng mở là `beforeWindow`; từ lúc khung In của một ca mở tới giờ thành ca
+ * vắng (08:30 sáng, 14:00 chiều) là `notCheckedIn` (Chưa check-in, danh sách như mục "Not Checked In" của báo cáo ngày);
+ * còn lại là `absent` (ca vắng hôm nay còn chờ quyết, kể cả Pending).
+ * `people` tối đa 8 dòng, `total` là tổng thật (Chưa check-in đếm theo người, ca vắng đếm theo ca).
+ */
+export type OverviewNotInDto =
+  | { phase: 'beforeWindow'; opensAt: IsoDateTime }
+  | {
+      phase: 'notCheckedIn';
+      /** Giờ ô này thành ca vắng. */
+      until: IsoDateTime;
+      total: number;
+      people: { personnelId: string; fullName: string }[];
+    }
+  | {
+      phase: 'absent';
+      total: number;
+      people: { personnelId: string; fullName: string; shift: ShiftName }[];
+    };
+
+/**
+ * Khối "Right now" của Overview. Ngày không làm việc (cuối tuần, Ngày lễ) chỉ có lý do. Số liệu lấy từ đúng các hàm của
+ * báo cáo ngày, nên bằng số báo cáo ngày hôm nay hiện cùng lúc.
+ */
+export type OverviewRightNowDto =
+  | { kind: 'nonWorking'; reason: 'weekend' | 'holiday'; holidayName: string | null }
+  | {
+      kind: 'working';
+      /** Người có ít nhất một ca phải chấm công (sau nghỉ phép, Ngày lễ, người không phải chấm công). */
+      mustPunch: number;
+      /** Người đã có mốc In ở ít nhất một ca phải chấm công. */
+      checkedIn: number;
+      /** Chưa check-out, đếm theo người. */
+      notCheckedOut: number;
+      /** Đi muộn đếm theo ca có mốc In muộn; `graced`: số ca trong đó được Ân hạn. */
+      late: { total: number; graced: number };
+      /**
+       * Nghỉ và vắng, đếm theo người mỗi loại: P, Ô, KL là nghỉ phép hoặc ca vắng đã quyết loại đó; Ro là Vắng không phép
+       * (ca vắng Admin quyết Ro).
+       */
+      absence: Record<LeaveType | 'Ro', number>;
+      /**
+       * Ca thiếu mốc như mục "Missing Data" của báo cáo ngày: một mục mỗi người mỗi ngày, gồm Out chiều còn thiếu của ngày
+       * làm việc trước.
+       */
+      missingEntries: number;
+      /** Ca đang mở, đếm theo ca. */
+      openShifts: number;
+      notIn: OverviewNotInDto;
+    };
+
+/**
+ * Trang Overview (`GET /api/overview`): hôm nay theo giờ VN, không chọn ngày. Mỗi khối là một trường; khối vai người
+ * xem không được thấy thì không có trường đó. `unit`: `null` là toàn công ty (Admin, CEO, owner), tên Unit là Head xem
+ * Unit mình. `generatedAt`: lúc server dựng dữ liệu ("Updated HH:MM").
+ */
+export interface OverviewDto {
+  date: LocalDateStr;
+  generatedAt: IsoDateTime;
+  unit: string | null;
+  rightNow: OverviewRightNowDto;
+}

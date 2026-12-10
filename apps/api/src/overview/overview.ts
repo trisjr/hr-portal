@@ -1,0 +1,35 @@
+import type { OverviewDto } from '@hr-portal/contract';
+import { dailyWindow } from '../reports/index.js';
+import type { ReportInput } from '../reports/input.js';
+import { localDateOf } from '../shared/time.js';
+import type { SiteDeps } from '../site/deps.js';
+import { audienceFor } from '../site/reports.js';
+import type { Viewer } from '../site/viewer.js';
+import type { OverviewContext } from './context.js';
+import { rightNowBlock } from './right-now.js';
+
+/**
+ * Trang Overview của hôm nay theo giờ VN; `null` khi người xem không được xem báo cáo (cùng quy tắc `audienceFor`).
+ * Mỗi khối dựng ở module riêng từ cùng một `OverviewContext`; thêm khối là thêm một trường ở đây.
+ */
+export async function loadOverview(deps: SiteDeps, viewer: Viewer): Promise<OverviewDto | null> {
+  const audience = audienceFor(viewer);
+  if (audience === null) return null;
+  const now = deps.clock.now();
+  const today = localDateOf(now);
+  const window = dailyWindow(today);
+  const input: ReportInput = {
+    audience,
+    dataset: await deps.loader.load(window.from, window.to),
+    ctx: { now, goLiveDate: deps.config.goLiveDate },
+    rules: deps.rules,
+    shifts: deps.config.shifts,
+  };
+  const c: OverviewContext = { deps, viewer, audience, input, today, now };
+  return {
+    date: today,
+    generatedAt: now.toISOString(),
+    unit: audience.role === 'Head' ? audience.unit.name : null,
+    rightNow: rightNowBlock(c),
+  };
+}
