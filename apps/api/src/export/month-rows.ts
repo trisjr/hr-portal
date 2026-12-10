@@ -1,6 +1,8 @@
 import type { AttendanceRules, ShiftConfig } from '../shared/ports/attendance-rules.js';
 import type { ReportDataset } from '../shared/ports/reports.js';
-import { dayOfWeek, localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
+import { datasetCalendar } from '../reports/dataset-loader.js';
+import { isWeekend, type WorkCalendar } from '../shared/calendar.js';
+import { localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import { buildFacts, type DayFact } from '../reports/facts.js';
 import { isCounted } from '../shared/model/employee.js';
 import { daysOfMonth, firstDayOf, lastDayOf, type MonthRef } from '../reports/weeks.js';
@@ -38,8 +40,8 @@ function dateOfRecordId(recordId: string): LocalDate | null {
  * kể cả cuối tuần. Từ `GoLiveDate` trở đi: cuối tuần trống; ngày chưa tới (sau hôm nay giờ VN) trống;
  * ca đang mở của hôm nay (hoặc ngày trước mà vẫn chưa có mã) là `PENDING`.
  */
-function excelCell(fact: DayFact, shiftIndex: 0 | 1, today: LocalDate, goLiveDate: LocalDate): ExcelCell {
-  const weekend = dayOfWeek(fact.date) >= 6;
+function excelCell(fact: DayFact, shiftIndex: 0 | 1, today: LocalDate, goLiveDate: LocalDate, calendar: WorkCalendar): ExcelCell {
+  const weekend = isWeekend(fact.date, calendar);
   if (fact.date < goLiveDate) return { code: '—', weekend };
   if (weekend || fact.date > today) return { code: null, weekend };
   const cell = fact.shifts[shiftIndex].cell;
@@ -52,6 +54,7 @@ export function buildMonthRows(input: MonthRowsInput): MonthRows {
   const last = lastDayOf(month);
   const dates = daysOfMonth(month);
   const today = localDateOf(now);
+  const calendar = datasetCalendar(dataset);
 
   // Người có dòng: phải chấm công, không phải `Active = Không` thiếu EndDate, còn hạn ít nhất một ngày.
   const people = dataset.employees
@@ -92,7 +95,7 @@ export function buildMonthRows(input: MonthRowsInput): MonthRows {
       const day = Number(fact.date.slice(8));
       for (const index of [0, 1] as const) {
         const shift = fact.shifts[index];
-        const cell = excelCell(fact, index, today, goLiveDate);
+        const cell = excelCell(fact, index, today, goLiveDate, calendar);
         cells[cellKey(day, shift.shift)] = cell;
         if (cell.code === 'Pending') pendingShifts.push({ person: e.fullName, date: fact.date, shift: shift.shift });
         if (cell.code !== null && cell.code !== 'Pending' && cell.code !== '—') shiftsOf[cell.code] += 1;

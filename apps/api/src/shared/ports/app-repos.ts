@@ -13,6 +13,8 @@ import type {
   LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
+  SwapWorkdayRepo,
+  SwapWorkdayWriter,
   TimesheetHashRepo,
   UnitRepo,
 } from './repos.js';
@@ -22,6 +24,7 @@ export interface AppRepos {
   employees: EmployeeRepo;
   leaves: LeaveRepo;
   holidays: HolidayRepo & HolidayWriter;
+  swapWorkdays: SwapWorkdayRepo & SwapWorkdayWriter;
   attendance: AttendanceRepo;
   requests: RequestRepo;
   logs: AdjustmentLogRepo;

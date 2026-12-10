@@ -1,12 +1,27 @@
 import type { Employee, Role } from '../../shared/model/employee.js';
-import type { Holiday, Leave, LeaveHalf, LeaveType } from '../../shared/model/leave.js';
+import type { Holiday, Leave, LeaveHalf, LeaveType, SwapWorkday } from '../../shared/model/leave.js';
 import type { HrDataWriter } from '../../shared/ports/hr-writer.js';
-import type { EmployeeRepo, HolidayRepo, HolidayWriter, LeaveRepo } from '../../shared/ports/repos.js';
+import type {
+  CalendarClash,
+  EmployeeRepo,
+  HolidayRepo,
+  HolidayWriter,
+  LeaveRepo,
+  SwapWorkdayRepo,
+  SwapWorkdayWriter,
+} from '../../shared/ports/repos.js';
+import { formatDate } from '../../shared/format.js';
 import type { LocalDate } from '../../shared/time.js';
 import { unitIdColumn } from './codec.js';
 import type { Database, Queryable } from './db.js';
 
 const UNIQUE_VIOLATION = '23505';
+
+/**
+ * Khóa advisory khi thêm Ngày lễ hoặc Ngày làm thay: một ngày không được là cả hai, mà chỉ mục không trùng chỉ chặn
+ * trong một bảng, nên hai lượt thêm khác bảng cùng ngày phải chạy lần lượt.
+ */
+const CALENDAR_LOCK = 4_801_002;
 
 interface EmployeeRow {
   id: number;
@@ -35,6 +50,12 @@ interface LeaveRow {
 }
 
 interface HolidayRow {
+  id: number;
+  date: string;
+  name: string;
+}
+
+interface SwapWorkdayRow {
   id: number;
   date: string;
   name: string;
@@ -81,6 +102,8 @@ function toHoliday(r: HolidayRow): Holiday {
   return { id: String(r.id), date: r.date as LocalDate, name: r.name };
 }
 
+const toSwapWorkday = (r: SwapWorkdayRow): SwapWorkday => ({ id: String(r.id), date: r.date as LocalDate, name: r.name });
+
 export class PgEmployeeRepo implements EmployeeRepo {
   constructor(private readonly db: Database) {}
 
@@ -118,12 +141,15 @@ export class PgHolidayRepo implements HolidayRepo, HolidayWriter {
    * Một câu `INSERT` nhiều dòng nên tất cả hoặc không. Lượt khác vừa thêm cùng ngày sau bước kiểm tra thì chỉ mục
    * `holidays_date` chặn lại; chạy lại để bước kiểm tra thấy dòng đó và báo ngày trùng.
    */
-  addDates(dates: LocalDate[], name: string): Promise<{ added: Holiday[] } | { clash: LocalDate[] }> {
+  addDates(dates: LocalDate[], name: string): Promise<{ added: Holiday[] } | CalendarClash> {
     const sorted = [...dates].sort();
     const slots = sorted.map((_, i) => `$${i + 1}`).join(', ');
     return this.db.transaction(async (tx) => {
+      await tx.query('SELECT pg_advisory_xact_lock($1)', [CALENDAR_LOCK]);
       const taken = await tx.query<{ date: string }>(`SELECT date FROM holidays WHERE date IN (${slots}) ORDER BY date`, sorted);
-      if (taken.rows.length > 0) return { clash: taken.rows.map((r) => r.date as LocalDate) };
+      if (taken.rows.length > 0) return { clash: 'holiday' as const, dates: taken.rows.map((r) => r.date as LocalDate) };
+      const swaps = await tx.query<{ date: string }>(`SELECT date FROM swap_workdays WHERE date IN (${slots}) ORDER BY date`, sorted);
+      if (swaps.rows.length > 0) return { clash: 'swapWorkday' as const, dates: swaps.rows.map((r) => r.date as LocalDate) };
       const values = sorted.map((_, i) => `($${i + 1}, $${sorted.length + 1})`).join(', ');
       const { rows } = await tx.query<HolidayRow>(
         `INSERT INTO holidays (date, name) VALUES ${values} RETURNING *`,
@@ -155,6 +181,38 @@ export class PgHolidayRepo implements HolidayRepo, HolidayWriter {
       await tx.query(`DELETE FROM holidays WHERE date = ANY($1::date[])`, [found.dates]);
       return { deleted: found.dates };
     });
+  }
+}
+
+export class PgSwapWorkdayRepo implements SwapWorkdayRepo, SwapWorkdayWriter {
+  constructor(private readonly db: Database) {}
+
+  async listInRange(from: LocalDate, to: LocalDate): Promise<SwapWorkday[]> {
+    const { rows } = await this.db.query<SwapWorkdayRow>('SELECT * FROM swap_workdays WHERE date BETWEEN $1 AND $2 ORDER BY id', [
+      from,
+      to,
+    ]);
+    return rows.map(toSwapWorkday);
+  }
+
+  addDate(date: LocalDate, name: string): Promise<{ added: SwapWorkday } | CalendarClash> {
+    return this.db.transaction(async (tx) => {
+      await tx.query('SELECT pg_advisory_xact_lock($1)', [CALENDAR_LOCK]);
+      if ((await tx.query('SELECT 1 FROM holidays WHERE date = $1', [date])).rows.length > 0) return { clash: 'holiday' as const, dates: [date] };
+      if ((await tx.query('SELECT 1 FROM swap_workdays WHERE date = $1', [date])).rows.length > 0) return { clash: 'swapWorkday' as const, dates: [date] };
+      const { rows } = await tx.query<SwapWorkdayRow>('INSERT INTO swap_workdays (date, name) VALUES ($1, $2) RETURNING *', [date, name]);
+      return { added: toSwapWorkday(rows[0]!) };
+    });
+  }
+
+  async renameDate(date: LocalDate, name: string): Promise<SwapWorkday | null> {
+    const { rows } = await this.db.query<SwapWorkdayRow>('UPDATE swap_workdays SET name = $1 WHERE date = $2 RETURNING *', [name, date]);
+    return rows[0] === undefined ? null : toSwapWorkday(rows[0]);
+  }
+
+  async deleteDate(date: LocalDate): Promise<boolean> {
+    const { rowCount } = await this.db.query('DELETE FROM swap_workdays WHERE date = $1', [date]);
+    return rowCount > 0;
   }
 }
 
@@ -230,12 +288,19 @@ export class PgHrDataWriter implements HrDataWriter {
     return toLeave(rows[0]!);
   }
 
-  async addHoliday(h: Omit<Holiday, 'id'>): Promise<Holiday> {
-    const { rows } = await this.db.query<HolidayRow>(
-      'INSERT INTO holidays (date, name) VALUES ($1, $2) ON CONFLICT (date) DO UPDATE SET name = EXCLUDED.name RETURNING *',
-      [h.date, h.name],
-    );
-    return toHoliday(rows[0]!);
+  addHoliday(h: Omit<Holiday, 'id'>): Promise<Holiday> {
+    return this.db.transaction(async (tx) => {
+      // Cùng khóa với trang Ngày lễ: một ngày không được vừa là Ngày lễ vừa là Ngày làm thay (ADR 0015).
+      await tx.query('SELECT pg_advisory_xact_lock($1)', [CALENDAR_LOCK]);
+      if ((await tx.query('SELECT 1 FROM swap_workdays WHERE date = $1', [h.date])).rows.length > 0) {
+        throw new Error(`Ngày ${formatDate(h.date)} đã là Ngày làm thay`);
+      }
+      const { rows } = await tx.query<HolidayRow>(
+        'INSERT INTO holidays (date, name) VALUES ($1, $2) ON CONFLICT (date) DO UPDATE SET name = EXCLUDED.name RETURNING *',
+        [h.date, h.name],
+      );
+      return toHoliday(rows[0]!);
+    });
   }
 
   async removeLeave(k: Omit<Leave, 'id'>): Promise<boolean> {

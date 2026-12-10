@@ -6,6 +6,7 @@ import { emptyRecord } from '../../src/bot/punches.js';
 import { SHIFTS, vn } from '../../src/bot/testing/fixtures.js';
 import { unitOf } from '../../src/reports/testing/fixtures.js';
 import { attendanceRules } from '../../src/domain/index.js';
+import { calendarWithin, workCalendar } from '../../src/shared/calendar.js';
 import type { AdjustmentLog } from '../../src/shared/model/adjustment-log.js';
 import type { AttendanceRecord } from '../../src/shared/model/attendance.js';
 import type { Employee, Role } from '../../src/shared/model/employee.js';
@@ -148,7 +149,7 @@ function punchesOf(p: Person, date: string, i: number): Punches | null {
 /** Bản ghi chấm công của cả tháng như jobs sẽ ghi, kể cả bản ghi Thứ 7 (Admin chấm hộ) của TNM202. */
 export function sampleRecords(employees: Employee[]): AttendanceRecord[] {
   const out: AttendanceRecord[] = [];
-  const holidayDates = SAMPLE_HOLIDAYS.map((h) => h.date);
+  const calendar = workCalendar(SAMPLE_HOLIDAYS.map((h) => h.date));
   const push = (e: Employee, date: LocalDate, punches: Punches, extra: Partial<AttendanceRecord> = {}) => {
     const base: AttendanceRecord = { ...emptyRecord(e, date), ...punches, sourceAudit: ['SELF'], ...extra };
     const result = attendanceRules.computeDay({
@@ -158,7 +159,7 @@ export function sampleRecords(employees: Employee[]): AttendanceRecord[] {
       employee: e,
       record: base,
       leaves: SAMPLE_LEAVES.filter((l) => l.personnelId === e.personnelId && l.date === date).map((l, k) => ({ ...l, id: `L${k}` })),
-      holidays: holidayDates.filter((h) => h >= date && h <= addDays(date, 31)),
+      calendar: calendarWithin(calendar, date, addDays(date, 31)),
       requests: SAMPLE_REQUESTS.filter((r) => r.personnelId === e.personnelId && r.workDate === date),
       shifts: SHIFTS,
     });
@@ -168,7 +169,7 @@ export function sampleRecords(employees: Employee[]): AttendanceRecord[] {
     if (!e.attendanceRequired || (!e.active && e.endDate === null)) return;
     for (let date = GO_LIVE; date <= d('2026-12-31'); date = addDays(date, 1)) {
       if (date < e.startDate || (e.endDate !== null && date > e.endDate)) continue;
-      if (!attendanceRules.isWorkingDay(date, holidayDates)) continue;
+      if (!attendanceRules.isWorkingDay(date, calendar)) continue;
       const punches = punchesOf(e, date, i);
       if (punches === null) continue;
       push(e, date, punches, e.personnelId === 'TNM303' && date === d('2026-12-21') ? { sourceAudit: ['ADMIN_PROXY'] } : {});

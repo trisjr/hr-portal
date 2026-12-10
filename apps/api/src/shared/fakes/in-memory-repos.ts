@@ -4,7 +4,7 @@ import type { AttendanceRecord } from '../model/attendance.js';
 import type { CardLogEntry } from '../model/bot-state.js';
 import { isoWeekLabel, type ClickUpArchive, type ClickUpSyncStatus } from '../model/clickup-archive.js';
 import type { Employee } from '../model/employee.js';
-import type { Holiday, Leave } from '../model/leave.js';
+import type { Holiday, Leave, SwapWorkday } from '../model/leave.js';
 import {
   DRAFT_ID_PREFIX,
   SITE_ORIGIN,
@@ -25,6 +25,7 @@ import type {
   AdjustmentLogRepo,
   AttendanceRepo,
   BotStateRepo,
+  CalendarClash,
   ClickUpArchiveRepo,
   EmployeeRepo,
   HolidayRepo,
@@ -35,6 +36,8 @@ import type {
   LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
+  SwapWorkdayRepo,
+  SwapWorkdayWriter,
   TimesheetHash,
   TimesheetHashRepo,
   UnitRepo,
@@ -109,19 +112,28 @@ export class InMemoryLeaveRepo extends HrEditableList<Leave> implements LeaveRep
 }
 
 export class InMemoryHolidayRepo extends HrEditableList<Holiday> implements HolidayRepo, HolidayWriter {
-  constructor() {
+  /** `swapWorkdayDates`: ngày của mọi Ngày làm thay, để kiểm tra trùng như Postgres. */
+  constructor(private readonly swapWorkdayDates: () => LocalDate[]) {
     super('HOLIDAY');
+  }
+
+  /** Ngày của mọi Ngày lễ. */
+  dates(): LocalDate[] {
+    return this.all().map((h) => h.date);
   }
 
   listInRange(from: LocalDate, to: LocalDate): Promise<Holiday[]> {
     return Promise.resolve(this.all().filter((h) => inRange(h.date, from, to)));
   }
 
-  addDates(dates: LocalDate[], name: string): Promise<{ added: Holiday[] } | { clash: LocalDate[] }> {
+  addDates(dates: LocalDate[], name: string): Promise<{ added: Holiday[] } | CalendarClash> {
     const sorted = [...dates].sort();
-    const taken = new Set(this.all().map((h) => h.date));
-    const clash = sorted.filter((date) => taken.has(date));
-    if (clash.length > 0) return Promise.resolve({ clash });
+    const taken = new Set(this.dates());
+    const holidayClash = sorted.filter((date) => taken.has(date));
+    if (holidayClash.length > 0) return Promise.resolve({ clash: 'holiday', dates: holidayClash });
+    const swaps = new Set(this.swapWorkdayDates());
+    const swapClash = sorted.filter((date) => swaps.has(date));
+    if (swapClash.length > 0) return Promise.resolve({ clash: 'swapWorkday', dates: swapClash });
     return Promise.resolve({ added: this.seed(sorted.map((date) => ({ date, name }))) });
   }
 
@@ -145,6 +157,40 @@ export class InMemoryHolidayRepo extends HrEditableList<Holiday> implements Holi
     const sorted = [...new Set(dates)].sort();
     const missing = sorted.filter((date) => !byDate.has(date));
     return missing.length > 0 ? { missing } : { holidays: sorted.map((date) => byDate.get(date)!) };
+  }
+}
+
+export class InMemorySwapWorkdayRepo extends HrEditableList<SwapWorkday> implements SwapWorkdayRepo, SwapWorkdayWriter {
+  constructor(private readonly holidays: InMemoryHolidayRepo) {
+    super('SWAP');
+  }
+
+  /** Ngày của mọi Ngày làm thay. */
+  dates(): LocalDate[] {
+    return this.all().map((s) => s.date);
+  }
+
+  listInRange(from: LocalDate, to: LocalDate): Promise<SwapWorkday[]> {
+    return Promise.resolve(this.all().filter((s) => inRange(s.date, from, to)));
+  }
+
+  addDate(date: LocalDate, name: string): Promise<{ added: SwapWorkday } | CalendarClash> {
+    if (this.holidays.dates().includes(date)) return Promise.resolve({ clash: 'holiday', dates: [date] });
+    if (this.dates().includes(date)) return Promise.resolve({ clash: 'swapWorkday', dates: [date] });
+    return Promise.resolve({ added: this.seed([{ date, name }])[0]! });
+  }
+
+  renameDate(date: LocalDate, name: string): Promise<SwapWorkday | null> {
+    const found = this.all().find((s) => s.date === date);
+    if (found === undefined) return Promise.resolve(null);
+    this.update(found.id, { name });
+    return Promise.resolve({ ...found, name });
+  }
+
+  deleteDate(date: LocalDate): Promise<boolean> {
+    const found = this.all().find((s) => s.date === date);
+    if (found !== undefined) this.remove(found.id);
+    return Promise.resolve(found !== undefined);
   }
 }
 
@@ -593,10 +639,14 @@ export function createInMemoryRepos(clock: Clock) {
   const employees = new InMemoryEmployeeRepo(units);
   const attendance = new InMemoryAttendanceRepo(units);
   units.linkReferences(() => [...employees.unitReferences(), ...attendance.unitReferences()]);
+  // Hai repo kiểm tra trùng ngày của nhau; closure chỉ đọc `swapWorkdays` khi được gọi, lúc đó đã tạo xong.
+  const holidays = new InMemoryHolidayRepo((): LocalDate[] => swapWorkdays.dates());
+  const swapWorkdays = new InMemorySwapWorkdayRepo(holidays);
   return {
     employees,
     leaves: new InMemoryLeaveRepo(),
-    holidays: new InMemoryHolidayRepo(),
+    holidays,
+    swapWorkdays,
     attendance,
     requests: new InMemoryRequestRepo(clock),
     logs: new InMemoryAdjustmentLogRepo(),

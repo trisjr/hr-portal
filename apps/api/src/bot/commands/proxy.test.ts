@@ -170,6 +170,18 @@ describe('/chamcongho', () => {
     expect(await recordsOn(t, sat)).toEqual([]);
   });
 
+  test('toàn bộ công ty Ngày làm thay Thứ 7: ghi như ngày thường', async () => {
+    const t = makeTestDeps(vn('2026-12-13', '10:00'));
+    onlyThreeMembers(t);
+    const sat = parseLocalDate('2026-12-12');
+    t.repos.swapWorkdays.seed([{ date: sat, name: 'Làm bù' }]);
+    const text = noticeText(await submit(t, proxy({ mode: 'all', personnelId: null, workDate: sat })));
+    expect(text).toContain('Recorded: 3 people.');
+    expect((await recordsOn(t, sat)).map((r) => [r.personnelId, r.inMorning])).toEqual(
+      ['TNM001', 'TNM002', 'TNM003'].map((pid) => [pid, vn('2026-12-12', '08:00')]),
+    );
+  });
+
   test('toàn bộ công ty ngày lễ: từ chối', async () => {
     const t = makeTestDeps(NOW);
     t.repos.holidays.seed([{ date: D, name: 'lễ' }]);

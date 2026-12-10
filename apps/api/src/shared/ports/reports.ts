@@ -1,7 +1,7 @@
 import type { AdjustmentLog } from '../model/adjustment-log.js';
 import type { AttendanceRecord } from '../model/attendance.js';
 import type { Employee } from '../model/employee.js';
-import type { Holiday, Leave } from '../model/leave.js';
+import type { Holiday, Leave, SwapWorkday } from '../model/leave.js';
 import type { LogworkEntry } from '../model/logwork.js';
 import type { NotificationEntry } from '../model/notification.js';
 import type { HrRequest } from '../model/request.js';
@@ -90,6 +90,7 @@ export interface ReportDataset {
   records: AttendanceRecord[];
   leaves: Leave[];
   holidays: Holiday[];
+  swapWorkdays: SwapWorkday[];
   requests: HrRequest[];
   logs: AdjustmentLog[];
   notifications: NotificationEntry[];

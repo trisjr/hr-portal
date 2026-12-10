@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { isWorkingDay, weekRangeOf } from './calendar.js';
+import { isWorkingDay, workCalendar } from '../shared/calendar.js';
+import { weekRangeOf } from './calendar.js';
 import { d } from './fixtures.js';
 
 describe('isWorkingDay', () => {
   it('R24 Thứ 7 và ngày lễ không phải ngày làm việc', () => {
-    expect(isWorkingDay(d('2026-12-12'), [])).toBe(false);
-    expect(isWorkingDay(d('2027-01-01'), [d('2027-01-01')])).toBe(false);
-    expect(isWorkingDay(d('2026-12-08'), [])).toBe(true);
+    expect(isWorkingDay(d('2026-12-12'), workCalendar([]))).toBe(false);
+    expect(isWorkingDay(d('2027-01-01'), workCalendar([d('2027-01-01')]))).toBe(false);
+    expect(isWorkingDay(d('2026-12-08'), workCalendar([]))).toBe(true);
   });
 });
 

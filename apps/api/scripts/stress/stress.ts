@@ -10,6 +10,7 @@ import { attendanceRules } from '../../src/domain/index.js';
 import { createLogworkSource } from '../../src/data/logwork-source.js';
 import { InMemoryBotStateRepo, InMemoryEmployeeRepo, InMemoryLogworkDraftRepo } from '../../src/shared/fakes/in-memory-repos.js';
 import { RecordingCardSender } from '../../src/shared/fakes/recording-card-sender.js';
+import { loadCalendar } from '../../src/shared/calendar.js';
 import type { Clock } from '../../src/shared/ports/clock.js';
 import { recordIdOf, type AttendanceRecord } from '../../src/shared/model/attendance.js';
 import type { Employee } from '../../src/shared/model/employee.js';
@@ -22,6 +23,7 @@ import type {
   LogworkCategoryRepo,
   LogworkEntryRepo,
   RequestRepo,
+  SwapWorkdayRepo,
   UnitRepo,
 } from '../../src/shared/ports/repos.js';
 import { addDays, instantAt, parseLocalTime, type LocalDate } from '../../src/shared/time.js';
@@ -66,6 +68,7 @@ export interface StressStores {
   logs: AdjustmentLogRepo;
   leaves: LeaveRepo;
   holidays: HolidayRepo;
+  swapWorkdays: SwapWorkdayRepo;
   logworkEntries: LogworkEntryRepo;
   logworkCategories: LogworkCategoryRepo;
 }
@@ -96,6 +99,7 @@ export function stressDeps(
     logs: stores.logs,
     leaves: stores.leaves,
     holidays: stores.holidays,
+    swapWorkdays: stores.swapWorkdays,
     logworkEntries: stores.logworkEntries,
     logworkCategories: stores.logworkCategories,
   };
@@ -117,13 +121,13 @@ export function stressIdentities(clock: Clock, startDate: LocalDate, unit: Unit)
 
 /**
  * Ngày làm việc đầu tiên từ `from` mà chưa có bản ghi STRESS nào, để mỗi lần chạy tạo bản ghi mới.
- * Bỏ Thứ 7, CN và ngày lễ (đọc `HR_Holidays`).
+ * Bỏ ngày không làm việc theo lịch (Ngày lễ, Ngày làm thay).
  */
 export async function findFreshWorkDate(deps: BotDeps, from: LocalDate, maxTries = 60): Promise<LocalDate> {
   for (let i = 0; i < maxTries; i++) {
     const date = addDays(from, i);
-    const holidays = (await deps.holidays.listInRange(date, addDays(date, 31))).map((h) => h.date);
-    if (!deps.rules.isWorkingDay(date, holidays)) continue;
+    const calendar = await loadCalendar(deps, date, addDays(date, 31));
+    if (!deps.rules.isWorkingDay(date, calendar)) continue;
     const records = await deps.attendance.listInRange(date, date);
     if (!records.some((r) => STRESS_IDS.includes(r.personnelId))) return date;
   }
@@ -384,7 +388,7 @@ async function checkComputed(deps: BotDeps, r: AttendanceRecord, now: Date): Pro
     employee,
     record: r,
     leaves: ctx.leaves,
-    holidays: ctx.holidays,
+    calendar: ctx.calendar,
     requests: ctx.requests,
     shifts: deps.config.shifts,
   });

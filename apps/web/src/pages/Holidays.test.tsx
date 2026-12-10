@@ -1,4 +1,15 @@
-import type { HolidayAddDto, HolidayDeleteDto, HolidayDto, HolidayErrorDto, HolidayRenameDto, MeDto } from '@hr-portal/contract';
+import type {
+  HolidayAddDto,
+  HolidayDeleteDto,
+  HolidayDto,
+  HolidayErrorDto,
+  HolidayRenameDto,
+  MeDto,
+  SwapWorkdayAddDto,
+  SwapWorkdayDeleteDto,
+  SwapWorkdayDto,
+  SwapWorkdayRenameDto,
+} from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
@@ -8,6 +19,14 @@ const adminMe: MeDto = { upn: 'a@x.vn', isOwner: false, employee: { personnelId:
 const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, employee: null };
 
 const day = (date: string, name: string, editable = true): HolidayDto => ({ date, name, editable });
+const swap = (date: string, name: string, editable = true): SwapWorkdayDto => ({ date, name, editable });
+
+/** Ngày làm thay theo năm và câu trả lời thay cho `POST`, `PUT` (ví dụ lỗi); không khai báo năm nào thì danh sách rỗng. */
+interface SwapSetup {
+  lists?: Record<string, SwapWorkdayDto[]>;
+  post?: (body: SwapWorkdayAddDto) => Response;
+  put?: (body: SwapWorkdayRenameDto) => Response;
+}
 
 beforeEach(() => {
   // 09/12/2026 12:00 giờ VN.
@@ -29,12 +48,40 @@ function setup(
   me: MeDto = adminMe,
   post?: (body: HolidayAddDto) => Response,
   put?: (body: HolidayRenameDto) => Response,
+  swaps: SwapSetup = {},
 ) {
   const lists = new Map(Object.entries(years));
   const handlers = Object.fromEntries([...lists.keys()].map((y) => [`GET /api/holidays?year=${y}`, () => json(lists.get(y))]));
+  const swapLists = new Map(Object.entries(swaps.lists ?? {}));
+  const swapYears = new Set([...lists.keys(), ...swapLists.keys()]);
+  const swapHandlers = Object.fromEntries(
+    [...swapYears].map((y) => [`GET /api/swap-workdays?year=${y}`, () => json(swapLists.get(y) ?? [])]),
+  );
   return mockApi({
     'GET /api/me': () => json(me),
     ...handlers,
+    ...swapHandlers,
+    'POST /api/swap-workdays': (init) => {
+      const body = JSON.parse(init?.body as string) as SwapWorkdayAddDto;
+      if (swaps.post !== undefined) return swaps.post(body);
+      const added = swap(body.date, body.name.trim());
+      const y = body.date.slice(0, 4);
+      swapLists.set(y, [...(swapLists.get(y) ?? []), added].sort((a, b) => (a.date < b.date ? -1 : 1)));
+      return json(added);
+    },
+    'PUT /api/swap-workdays': (init) => {
+      const body = JSON.parse(init?.body as string) as SwapWorkdayRenameDto;
+      if (swaps.put !== undefined) return swaps.put(body);
+      const y = body.date.slice(0, 4);
+      swapLists.set(y, (swapLists.get(y) ?? []).map((s) => (s.date === body.date ? { ...s, name: body.name.trim() } : s)));
+      return json(swap(body.date, body.name.trim()));
+    },
+    'DELETE /api/swap-workdays': (init) => {
+      const body = JSON.parse(init?.body as string) as SwapWorkdayDeleteDto;
+      const y = body.date.slice(0, 4);
+      swapLists.set(y, (swapLists.get(y) ?? []).filter((s) => s.date !== body.date));
+      return json(body);
+    },
     'POST /api/holidays': (init) => {
       const body = JSON.parse(init?.body as string) as HolidayAddDto;
       if (post !== undefined) return post(body);
@@ -371,5 +418,175 @@ describe('xóa Ngày lễ', () => {
     expect(within(confirm).getByText('The 11/2026 timesheet is already closed. After saving, export it again on the Export page.')).toBeInTheDocument();
     fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
     expect(callsTo(mock, 'DELETE /api/holidays')).toHaveLength(0);
+  });
+});
+
+describe('Ngày làm thay', () => {
+  const swapTable = () => screen.findByRole('region', { name: 'Swap workday list' });
+  const swapRow = async (text: string) => within(await swapTable()).getByText(text).closest('tr') as HTMLElement;
+  const openAddSwap = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Add swap workday' }));
+    return screen.findByRole('dialog', { name: 'Add swap workday' });
+  };
+  /** Chọn ngày (`back` tháng lùi lại từ tháng hiện tại), gõ tên rồi bấm lưu. */
+  const fillSwap = (dialog: HTMLElement, dayName: RegExp, name: string, back = 0) => {
+    fireEvent.click(within(dialog).getByLabelText('Date'));
+    for (let i = 0; i < back; i++) fireEvent.click(screen.getByRole('button', { name: /previous month/i }));
+    fireEvent.click(screen.getByRole('button', { name: dayName }));
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: name } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add swap workday' }));
+  };
+
+  test('liệt kê Ngày làm thay của năm đang xem; ngày đã khóa chỉ xem, không có nút đổi tên, xóa', async () => {
+    setup({ '2026': [] }, adminMe, undefined, undefined, {
+      lists: { '2026': [swap('2026-10-10', 'Làm bù Quốc khánh', false), swap('2026-12-19', 'Làm bù Tết')] },
+    });
+    renderRoute(PATH);
+    expect(await screen.findByRole('heading', { name: 'Swap workdays' })).toBeInTheDocument();
+    const rows = within(await swapTable()).getAllByRole('row');
+    expect(rows).toHaveLength(3);
+    const locked = await swapRow('Làm bù Quốc khánh');
+    expect(within(locked).getByText('Saturday, 10/10/2026')).toBeInTheDocument();
+    expect(within(locked).getByText('Read-only')).toBeInTheDocument();
+    expect(within(locked).queryByRole('button', { name: /Rename|Delete/ })).not.toBeInTheDocument();
+    const open = await swapRow('Làm bù Tết');
+    expect(within(open).getByText('Saturday, 19/12/2026')).toBeInTheDocument();
+    expect(within(open).getByRole('button', { name: 'Rename Làm bù Tết' })).toBeInTheDocument();
+  });
+
+  test('năm không có Ngày làm thay: EmptyState', async () => {
+    setup({ '2026': [] });
+    renderRoute(PATH);
+    expect(await screen.findByText('No swap workdays in 2026')).toBeInTheDocument();
+  });
+
+  test('thêm ngày tương lai: không hỏi lại, gửi { date, name }, dialog đóng, danh sách có dòng mới', async () => {
+    const mock = setup({ '2026': [] });
+    renderRoute(PATH);
+    const dialog = await openAddSwap();
+    fillSwap(dialog, /December 19th, 2026/, 'Làm bù Tết');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(bodyOf(callsTo(mock, 'POST /api/swap-workdays')[0]!)).toEqual({ date: '2026-12-19', name: 'Làm bù Tết' });
+    expect(await within(await swapTable()).findByText('Làm bù Tết')).toBeInTheDocument();
+  });
+
+  test.each([
+    [{ error: 'A swap workday must be a Saturday or Sunday.', field: 'dates' }, 'Date'],
+    [{ error: 'Already a holiday: 19/12/2026.', field: 'dates' }, 'Date'],
+    [{ error: 'Enter a swap workday name.', field: 'name' }, 'Name'],
+  ] satisfies [HolidayErrorDto, string][])('lỗi của API (%j) hiện dưới ô %s, dialog vẫn mở', async (error, label) => {
+    setup({ '2026': [] }, adminMe, undefined, undefined, { post: () => json(error, 400) });
+    renderRoute(PATH);
+    const dialog = await openAddSwap();
+    fillSwap(dialog, /December 19th, 2026/, 'Làm bù');
+    expect(await within(dialog).findByText(error.error)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(label)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('dialog', { name: 'Add swap workday' })).toBeInTheDocument();
+  });
+
+  test('thêm hôm nay hoặc ngày đã qua: hỏi lại trước khi lưu, nói rõ hệ quả; hủy thì không gửi', async () => {
+    const mock = setup({ '2026': [] });
+    renderRoute(PATH);
+    const dialog = await openAddSwap();
+    fillSwap(dialog, /December 5th, 2026/, 'Làm bù');
+    const confirm = await screen.findByRole('alertdialog', { name: 'Add a swap workday on today or a past day?' });
+    expect(within(confirm).getByText(/becomes a working day for every employee/)).toBeInTheDocument();
+    expect(within(confirm).getByText(/Notifications already sent and Admin decisions already recorded are not withdrawn/)).toBeInTheDocument();
+    expect(within(confirm).queryByText(/timesheet is already closed/)).not.toBeInTheDocument();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    expect(callsTo(mock, 'POST /api/swap-workdays')).toHaveLength(0);
+    expect(screen.getByRole('dialog', { name: 'Add swap workday' })).toBeInTheDocument();
+  });
+
+  test('thêm ngày thuộc tháng đã chốt: hộp xác nhận nhắc xuất lại bảng công; xác nhận thì lưu', async () => {
+    const mock = setup({ '2026': [] });
+    renderRoute(PATH);
+    const dialog = await openAddSwap();
+    fillSwap(dialog, /November 28th, 2026/, 'Làm bù', 1);
+    const confirm = await screen.findByRole('alertdialog');
+    expect(within(confirm).getByText('The 11/2026 timesheet is already closed. After saving, export it again on the Export page.')).toBeInTheDocument();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Add swap workday' }));
+    await waitFor(() => expect(callsTo(mock, 'POST /api/swap-workdays')).toHaveLength(1));
+    expect(bodyOf(callsTo(mock, 'POST /api/swap-workdays')[0]!)).toEqual({ date: '2026-11-28', name: 'Làm bù' });
+    expect(await within(await swapTable()).findByText('Làm bù')).toBeInTheDocument();
+  });
+
+  test('xác nhận rồi API báo lỗi: lỗi hiện dưới ô ngày và ô ngày nhận focus', async () => {
+    const error: HolidayErrorDto = { error: 'Already a holiday: 05/12/2026.', field: 'dates' };
+    setup({ '2026': [] }, adminMe, undefined, undefined, { post: () => json(error, 400) });
+    renderRoute(PATH);
+    const dialog = await openAddSwap();
+    fillSwap(dialog, /December 5th, 2026/, 'Làm bù');
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Add swap workday' }));
+    expect(await within(dialog).findByText('Already a holiday: 05/12/2026.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(dialog).getByLabelText('Date')).toHaveFocus();
+  });
+
+  test('đổi tên: dialog điền sẵn tên, gửi { date, name }, danh sách có tên mới', async () => {
+    const mock = setup({ '2026': [] }, adminMe, undefined, undefined, { lists: { '2026': [swap('2026-12-19', 'Lam bu')] } });
+    renderRoute(PATH);
+    fireEvent.click(within(await swapRow('Lam bu')).getByRole('button', { name: 'Rename Lam bu' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rename swap workday' });
+    const input = within(dialog).getByLabelText('Name');
+    expect(input).toHaveValue('Lam bu');
+    fireEvent.change(input, { target: { value: 'Làm bù' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(bodyOf(callsTo(mock, 'PUT /api/swap-workdays')[0]!)).toEqual({ date: '2026-12-19', name: 'Làm bù' });
+    expect(await within(await swapTable()).findByText('Làm bù')).toBeInTheDocument();
+  });
+
+  test('đổi tên lỗi tên: hiện dưới ô tên, dialog vẫn mở', async () => {
+    const error: HolidayErrorDto = { error: 'Enter a swap workday name.', field: 'name' };
+    setup({ '2026': [] }, adminMe, undefined, undefined, {
+      lists: { '2026': [swap('2026-12-19', 'Làm bù')] },
+      put: () => json(error, 400),
+    });
+    renderRoute(PATH);
+    fireEvent.click(within(await swapRow('Làm bù')).getByRole('button', { name: 'Rename Làm bù' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rename swap workday' });
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: ' ' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText('Enter a swap workday name.')).toBeInTheDocument();
+  });
+
+  test('xóa: hỏi lại, gửi { date }, dòng biến mất', async () => {
+    const mock = setup({ '2026': [] }, adminMe, undefined, undefined, {
+      lists: { '2026': [swap('2026-12-19', 'Làm bù'), swap('2026-12-26', 'Làm bù 2')] },
+    });
+    renderRoute(PATH);
+    fireEvent.click(within(await swapRow('Làm bù')).getByRole('button', { name: 'Delete Làm bù' }));
+    const confirm = await screen.findByRole('alertdialog', { name: 'Delete Làm bù on 19/12/2026?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(callsTo(mock, 'DELETE /api/swap-workdays')).toHaveLength(1));
+    expect(bodyOf(callsTo(mock, 'DELETE /api/swap-workdays')[0]!)).toEqual({ date: '2026-12-19' });
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Swap workday list' })).getAllByRole('row')).toHaveLength(2));
+    expect(within(await swapTable()).getByText('Làm bù 2')).toBeInTheDocument();
+  });
+
+  test('xóa ngày đã qua của tháng đã chốt: hộp xác nhận nói rõ hệ quả và nhắc xuất lại; hủy thì không gửi', async () => {
+    const mock = setup({ '2026': [] }, adminMe, undefined, undefined, { lists: { '2026': [swap('2026-11-28', 'Làm bù')] } });
+    renderRoute(PATH);
+    fireEvent.click(within(await swapRow('Làm bù')).getByRole('button', { name: 'Delete Làm bù' }));
+    const confirm = await screen.findByRole('alertdialog', { name: 'Delete a swap workday on today or a past day?' });
+    expect(within(confirm).getByText(/Deleting Làm bù on 28\/11\/2026: the day becomes a weekend again/)).toBeInTheDocument();
+    expect(within(confirm).getByText(/Notifications already sent and Admin decisions already recorded are not withdrawn/)).toBeInTheDocument();
+    expect(within(confirm).getByText('The 11/2026 timesheet is already closed. After saving, export it again on the Export page.')).toBeInTheDocument();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    expect(callsTo(mock, 'DELETE /api/swap-workdays')).toHaveLength(0);
+  });
+
+  test('xóa ngày đã qua của tháng này: hỏi lại không nhắc xuất lại; xác nhận thì gửi', async () => {
+    const mock = setup({ '2026': [] }, adminMe, undefined, undefined, { lists: { '2026': [swap('2026-12-05', 'Làm bù')] } });
+    renderRoute(PATH);
+    fireEvent.click(within(await swapRow('Làm bù')).getByRole('button', { name: 'Delete Làm bù' }));
+    const confirm = await screen.findByRole('alertdialog', { name: 'Delete a swap workday on today or a past day?' });
+    expect(within(confirm).queryByText(/timesheet is already closed/)).not.toBeInTheDocument();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(callsTo(mock, 'DELETE /api/swap-workdays')).toHaveLength(1));
+    expect(bodyOf(callsTo(mock, 'DELETE /api/swap-workdays')[0]!)).toEqual({ date: '2026-12-05' });
   });
 });

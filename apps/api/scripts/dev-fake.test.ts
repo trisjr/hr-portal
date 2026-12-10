@@ -3,7 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import type { ActionResultDto, HolidayDto, MeDto, UnitDto } from '@hr-portal/contract';
+import type { ActionResultDto, HolidayDto, MeDto, SwapWorkdayDto, UnitDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
 import { createEventHub } from '../src/realtime/hub.js';
@@ -172,6 +172,16 @@ describe('/dev-login', () => {
     ]);
   });
 
+  test('mục Ngày làm thay có sẵn một Thứ 7 đã khóa và một Thứ 7 còn sửa được', async () => {
+    const { app } = createDevFakeApp(DEV_ENV);
+    const cookie = sessionOf(await app.request('/dev-login?as=admin'));
+    const res = await app.request('/api/swap-workdays?year=2026', { headers: { Cookie: cookie } });
+    expect((await res.json()) as SwapWorkdayDto[]).toEqual([
+      { date: '2026-10-10', name: 'Làm bù Quốc khánh', editable: false },
+      { date: '2026-12-19', name: 'Làm bù Tết Dương lịch', editable: true },
+    ]);
+  });
+
   test('SITE_BASE_URL đặt sẵn thì dùng; DEV_CLOCK_START đặt giờ', () => {
     const { baseUrl, deps } = createDevFakeApp({ ...DEV_ENV, SITE_BASE_URL: 'http://localhost:4000/', DEV_CLOCK_START: '2026-12-07T13:40:00+07:00' });
     expect(baseUrl).toBe('http://localhost:4000');
@@ -217,6 +227,7 @@ describe('production không có /dev-login', () => {
       hrWriter: new InMemoryEmployeeWriter(t.repos.employees),
       units: t.repos.units,
       holidayWriter: t.repos.holidays,
+      swapWorkdayWriter: t.repos.swapWorkdays,
       employeeRepo: t.repos.employees,
       refreshCache: () => Promise.resolve(),
       clickUp: null,

@@ -4,6 +4,8 @@ import { buildMonthRows } from '../export/month-rows.js';
 import type { AdjustmentLog } from '../shared/model/adjustment-log.js';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
+import { calendarWithin } from '../shared/calendar.js';
+import { datasetCalendar } from './dataset-loader.js';
 import type { DayInput } from '../shared/ports/attendance-rules.js';
 import type { ReportDataset } from '../shared/ports/reports.js';
 import { addDays, isoWeekOf, localDateOf, parseLocalDate as d, type LocalDate } from '../shared/time.js';
@@ -275,7 +277,7 @@ describe('attendanceRules thật', () => {
       employee: e,
       record: dataset.records.find((r) => r.personnelId === e.personnelId && r.workDate === date) ?? null,
       leaves: dataset.leaves.filter((l) => l.personnelId === e.personnelId && l.date === date),
-      holidays: dataset.holidays.map((h) => h.date).filter((h) => h >= date && h <= addDays(date, 31)),
+      calendar: calendarWithin(datasetCalendar(dataset), date, addDays(date, 31)),
       requests: dataset.requests.filter((r) => r.personnelId === e.personnelId && r.workDate === date),
       shifts: SHIFTS,
     });

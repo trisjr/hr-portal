@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import { submitProxy } from '../bot/commands/proxy.js';
 import { vn } from '../bot/testing/fixtures.js';
+import { workCalendar } from '../shared/calendar.js';
 import { recordIdOf } from '../shared/model/attendance.js';
 import { parseLocalDate, parseLocalTime } from '../shared/time.js';
 import { punch, runClock, sentCards } from './testing/day.js';
@@ -17,7 +18,7 @@ const morningOf = async (h: Harness) => {
     workDate: D,
     record: r,
     leaves: [],
-    holidays: [],
+    calendar: workCalendar([]),
     requests: [],
     shifts: h.config.shifts,
     goLiveDate: h.config.goLiveDate,

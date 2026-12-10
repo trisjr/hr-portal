@@ -6,6 +6,7 @@ import { recordIdOf, type AttendanceRecord, type LogworkStatus } from '../shared
 import { mustLogwork, type Employee } from '../shared/model/employee.js';
 import type { Leave } from '../shared/model/leave.js';
 import type { HrRequest } from '../shared/model/request.js';
+import { calendarWithin, loadCalendar, type WorkCalendar } from '../shared/calendar.js';
 import type { DayInput, DayResult } from '../shared/ports/attendance-rules.js';
 import { addDays, instantAt, localDateOf, type LocalDate } from '../shared/time.js';
 import { isScheduled, mustPunch } from './recipients.js';
@@ -61,21 +62,21 @@ export interface DayData {
   records: Map<string, AttendanceRecord>;
   leaves: Map<string, Leave[]>;
   requests: Map<string, HrRequest[]>;
-  /** Ngày lễ phủ [`from`, `to + 31`]. */
-  holidays: LocalDate[];
+  /** Lịch phủ [`from`, `to + 31`]. */
+  calendar: WorkCalendar;
 }
 
 /** Nghỉ phép, đơn, ngày lễ của [`from`, `to`]: phần đầu vào của `computeDay` ngoài bản ghi. */
 async function loadContext(ctx: RefreshContext, from: LocalDate, to: LocalDate) {
-  const [leaves, requests, holidays] = await Promise.all([
+  const [leaves, requests, calendar] = await Promise.all([
     ctx.leaves.listInRange(from, to),
     ctx.requests.listInRange(from, to),
-    ctx.holidays.listInRange(from, addDays(to, 31)),
+    loadCalendar(ctx, from, addDays(to, 31)),
   ]);
   return {
     leaves: groupByDay(leaves, (l) => byDay(l.personnelId, l.date)),
     requests: groupByDay(requests, (r) => byDay(r.personnelId, r.workDate)),
-    holidays: holidays.map((h) => h.date).sort(),
+    calendar,
   };
 }
 
@@ -91,10 +92,10 @@ export async function loadDays(ctx: RefreshContext, from: LocalDate, to: LocalDa
 /** Khóa so sánh ngữ cảnh của một người một ngày; thứ tự phần tử không quan trọng. */
 function contextKey(ctx: RefreshContext, data: DayData, e: Employee, date: LocalDate): string {
   const i = dayInputOf(ctx, data, e, date, new Date(0))(null);
-  return JSON.stringify([i.leaves, i.requests, i.holidays].map((xs) => xs.map((x) => JSON.stringify(x)).sort()));
+  return JSON.stringify([[i.leaves, i.requests].map((xs) => xs.map((x) => JSON.stringify(x)).sort()), i.calendar]);
 }
 
-/** `DayInput` của một người một ngày; ngày lễ cắt theo [`workDate`, `workDate + 31`] (G5). */
+/** `DayInput` của một người một ngày; lịch cắt theo [`workDate`, `workDate + 31`] (G5). */
 export function dayInputOf(ctx: RefreshContext, data: DayData, e: Employee, date: LocalDate, now: Date) {
   const end = addDays(date, 31);
   return (record: AttendanceRecord | null): DayInput => ({
@@ -104,7 +105,7 @@ export function dayInputOf(ctx: RefreshContext, data: DayData, e: Employee, date
     employee: e,
     record,
     leaves: data.leaves.get(byDay(e.personnelId, date)) ?? [],
-    holidays: data.holidays.filter((h) => h >= date && h <= end),
+    calendar: calendarWithin(data.calendar, date, end),
     requests: data.requests.get(byDay(e.personnelId, date)) ?? [],
     shifts: ctx.config.shifts,
   });
@@ -136,7 +137,7 @@ export async function refreshRecords(ctx: RefreshContext, scope: RefreshScope, n
   const pairs: { e: Employee; date: LocalDate }[] = [];
 
   for (let date = from; date <= to; date = addDays(date, 1)) {
-    const working = ctx.rules.isWorkingDay(date, data.holidays);
+    const working = ctx.rules.isWorkingDay(date, data.calendar);
     const started = now.getTime() >= instantAt(date, ctx.config.shifts.morning.start).getTime();
     for (const e of data.employees) {
       if (scope.only && !scope.only(e.personnelId, date)) continue;
@@ -222,7 +223,7 @@ const REREAD: (LogworkStatus | null)[] = [null, 'MISSING'];
  */
 export async function refreshLogwork(ctx: RefreshContext, date: LocalDate, now: Date): Promise<void> {
   const data = await loadDays(ctx, date, date);
-  if (!ctx.rules.isWorkingDay(date, data.holidays)) return;
+  if (!ctx.rules.isWorkingDay(date, data.calendar)) return;
   const candidates = data.employees.filter((e) => {
     if (!isScheduled(e, date, ctx.config.goLiveDate) || !mustLogwork(e)) return false;
     return REREAD.includes(data.records.get(recordIdOf(date, e.personnelId))?.logworkStatus ?? null);

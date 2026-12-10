@@ -34,8 +34,9 @@ const log = (logId: string, recordId: string): AdjustmentLog => ({
   reason: 'Họp khách hàng',
 });
 
-function sampleRows(): MonthRows {
+function sampleRows(swapWorkdays: string[] = []): MonthRows {
   const dataset = world();
+  dataset.swapWorkdays = swapWorkdays.map((date, i) => ({ id: `SW-${i + 1}`, date: d(date), name: 'Làm bù' }));
   dataset.employees.push(makeEmployee({ personnelId: 'TNM902', fullName: 'Bùi Tiến Dũng', unit: unitOf('Ocean') }));
   dataset.logs = [
     log('a', 'ATT-20261209-TNM001'),
@@ -146,6 +147,24 @@ test('workbook: ô Pending có nền vàng, ô cuối tuần có nền xám', as
   expect(weekend.fill).toMatchObject({ type: 'pattern', fgColor: { argb: 'FFE7E6E6' } });
   const normal = sheet.getCell(anRow, columnOf(headers, '08 AM'));
   expect(normal.fill).toMatchObject({ type: 'pattern', pattern: 'none' });
+});
+
+test('workbook: Ngày làm thay Thứ 7 12/12 có mã ca, không tô xám, tính vào công; Chủ nhật 13/12 vẫn tô xám', async () => {
+  const rows = sampleRows(['2026-12-12']);
+  const workbook = await read(rows);
+  const sheet = workbook.getWorksheet(SHEET_NAMES.detail)!;
+  const headers = detailColumns(rows.daysInMonth).map((c) => c.header);
+  const anRow = 2 + rows.detail.findIndex((r) => r.personnelId === id('an'));
+  for (const header of ['12 AM', '12 PM']) {
+    expect(sheet.getCell(anRow, columnOf(headers, header)).value).toBe('X');
+    expect(sheet.getCell(anRow, columnOf(headers, header)).fill).toMatchObject({ type: 'pattern', pattern: 'none' });
+  }
+  expect(sheet.getCell(anRow, columnOf(headers, '13 AM')).value).toBeNull();
+  expect(sheet.getCell(anRow, columnOf(headers, '13 AM')).fill).toMatchObject({ type: 'pattern', fgColor: { argb: 'FFE7E6E6' } });
+  // Không có Ngày làm thay Bình được 18.5 công (test dưới); thêm Thứ 7 làm đủ hai ca là 19.5.
+  const summary = workbook.getWorksheet(SHEET_NAMES.summary)!;
+  const binhRow = 2 + rows.summary.findIndex((r) => r.personnelId === id('binh'));
+  expect(summary.getCell(binhRow, columnOf(SUMMARY_COLUMNS.map((c) => c.header), 'Total Actual Work')).value).toBe(19.5);
 });
 
 test('workbook: ô mẫu Attendance_Summary', async () => {

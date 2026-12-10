@@ -3,6 +3,7 @@ import type { Employee } from '../model/employee.js';
 import type { Leave } from '../model/leave.js';
 import type { HrRequest } from '../model/request.js';
 import type { LocalDate, LocalTime } from '../time.js';
+import type { WorkCalendar } from '../calendar.js';
 import type { DailyLogwork } from './logwork.js';
 
 export interface ShiftConfig {
@@ -21,8 +22,8 @@ export interface DayInput {
   record: AttendanceRecord | null;
   /** Chỉ của người đó, ngày đó. */
   leaves: Leave[];
-  /** Các ngày lễ quanh `workDate`, ít nhất có `workDate` nếu đó là ngày lễ. */
-  holidays: LocalDate[];
+  /** Lịch quanh `workDate`, ít nhất phủ `workDate`. */
+  calendar: WorkCalendar;
   /** Chỉ của người đó, ngày đó. */
   requests: HrRequest[];
   shifts: ShiftConfig;
@@ -104,9 +105,10 @@ export interface AttendanceRules {
   /** Số công bị trừ (bội số của 0.25) từ tổng phút thiếu hụt lũy kế của tháng. */
   monthlyDeduction(totalShortfallMinutes: number): number;
   isGraceEligible(input: GraceCheckInput): boolean;
-  isWorkingDay(date: LocalDate, holidays: LocalDate[]): boolean;
-  /** Thứ 7 hoặc CN. */
-  isWeekend(date: LocalDate): boolean;
+  /** Ngày làm việc theo lịch (ADR 0015). */
+  isWorkingDay(date: LocalDate, calendar: WorkCalendar): boolean;
+  /** Thứ 7 hoặc CN mà công ty nghỉ, theo lịch; không xét Ngày lễ. */
+  isWeekend(date: LocalDate, calendar: WorkCalendar): boolean;
   /** Giờ làm: tổng giờ hai ca, In sớm tính từ đầu ca, cả ngày tối đa 8 giờ, ca thiếu In hoặc Out tính 0; giờ thập phân làm tròn 2 chữ số. */
   workedHours(workDate: LocalDate, record: WorkedPunches | null, shifts: ShiftConfig): number;
   /** Đang trong ca lúc `now` theo bản ghi ngày của `now` (ADR 0011): agent ghi logwork thẳng, không thành bản nháp. */

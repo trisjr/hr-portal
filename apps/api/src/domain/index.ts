@@ -1,5 +1,5 @@
 import type { AttendanceRules } from '../shared/ports/attendance-rules.js';
-import { isWeekend, isWorkingDay } from './calendar.js';
+import { isWeekend, isWorkingDay } from '../shared/calendar.js';
 import { monthlyDeduction } from './deduction.js';
 import { computeDay, describeDay } from './evaluate-day.js';
 import { isGraceEligible } from './grace.js';

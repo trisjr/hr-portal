@@ -93,7 +93,7 @@ test('buildFacts: rules nhận đúng đơn, nghỉ phép của người đó ng
   });
   buildFacts(input({ dataset, rules, dates: [d('2026-12-07')] }));
   const first = seen[0]!;
-  expect(first.holidays).toEqual([d('2027-01-07')]);
+  expect(first.calendar.holidays).toEqual([d('2027-01-07')]);
   expect(first.leaves.map((l) => l.id)).toEqual(['l1']);
   expect(first.requests).toEqual([]);
 
@@ -103,7 +103,7 @@ test('buildFacts: rules nhận đúng đơn, nghỉ phép của người đó ng
   expect(seen[0]!.requests.map((r) => r.personnelId)).toEqual([an]);
   expect(seen[0]!.requests[0]!.workDate).toBe(d('2026-12-08'));
   // Ngày 08/12 + 31 = 08/01: ngày lễ 08/01 giờ vào cửa sổ.
-  expect(seen[0]!.holidays).toEqual([d('2027-01-07'), d('2027-01-08')]);
+  expect(seen[0]!.calendar.holidays).toEqual([d('2027-01-07'), d('2027-01-08')]);
 });
 
 test('buildFacts: lateMinutes là shiftLateMinutes của mốc In, 0 khi chưa có In', () => {

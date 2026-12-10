@@ -1,4 +1,5 @@
 import { monthClosesAt, monthOf } from '../../jobs/schedule.js';
+import { loadCalendar, type WorkCalendar } from '../../shared/calendar.js';
 import { KeyedQueue } from '../../shared/keyed-queue.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import { mayLogwork, type Employee } from '../../shared/model/employee.js';
@@ -68,8 +69,8 @@ export function logworkDayBlock(
   workDate: LocalDate,
   c: {
     today: LocalDate;
-    /** Ngày lễ phủ `workDate`. */
-    holidays: LocalDate[];
+    /** Lịch phủ `workDate`. */
+    calendar: WorkCalendar;
     config: Pick<BotDeps['config'], 'goLiveDate'>;
     rules: Pick<AttendanceRules, 'isWorkingDay'>;
   },
@@ -80,7 +81,7 @@ export function logworkDayBlock(
     workDate >= c.config.goLiveDate &&
     workDate >= employee.startDate &&
     (employee.endDate === null || workDate <= employee.endDate);
-  if (!inTenure || !c.rules.isWorkingDay(workDate, c.holidays)) {
+  if (!inTenure || !c.rules.isWorkingDay(workDate, c.calendar)) {
     return 'notWorkingDay';
   }
   return null;
@@ -210,8 +211,8 @@ const sameAdd = (existing: LogworkEntry, a: LogworkAdd) => existing.workDate ===
  */
 export async function dayRejection(deps: BotDeps, actor: Employee, workDate: LocalDate, now: Date): Promise<string | null> {
   if (!mayLogwork(actor)) return 'Your account is no longer active.';
-  const holidays = (await deps.holidays.listInRange(workDate, workDate)).map((h) => h.date);
-  const blocked = logworkDayBlock(actor, workDate, { today: localDateOf(now), holidays, config: deps.config, rules: deps.rules });
+  const calendar = await loadCalendar(deps, workDate, workDate);
+  const blocked = logworkDayBlock(actor, workDate, { today: localDateOf(now), calendar, config: deps.config, rules: deps.rules });
   if (blocked !== null) return DAY_BLOCKED[blocked];
   if (now >= monthClosesAt(monthOf(workDate))) return 'This month is closed. Logwork can no longer be changed.';
   return null;

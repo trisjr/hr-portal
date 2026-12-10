@@ -1,4 +1,5 @@
 // `tick`, `bootstrap`, thử lại, hạn mỗi slot, hàng đợi riêng cho `rescan` (Q2, Q5–Q7, Q9, Q13, quyết định 4A).
+import { loadCalendar, type WorkCalendar } from '../shared/calendar.js';
 import { KeyedQueue } from '../shared/keyed-queue.js';
 import { cardKey, targetLabel } from '../shared/ports/card-sender.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
@@ -12,7 +13,7 @@ import { reportItems } from './reports.js';
 import { Rescanner } from './rescan.js';
 import { syncClickUpArchives } from './clickup-sync.js';
 import { syncTimesheet, type TimesheetSyncTrigger } from './timesheet-sync.js';
-import { candidateSlots, holidayWindow, isDue, isLastWorkingDayOfWeek, LOOKBACK_DAYS } from './schedule.js';
+import { candidateSlots, calendarWindow, isDue, isLastWorkingDayOfWeek, LOOKBACK_DAYS } from './schedule.js';
 import { clip, loadCardLog, sendAdminAlert, sendOnce, shortHash, type SendItem } from './send.js';
 import type { JobContext, JobDeps, Jobs, RunMode, Slot, SlotKind, TimesheetSyncStart } from './types.js';
 
@@ -107,20 +108,20 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     }
   }
 
-  async function holidaysAround(now: Date): Promise<LocalDate[]> {
-    const w = holidayWindow(now);
-    return (await deps.holidays.listInRange(w.from, w.to)).map((h) => h.date);
+  async function calendarAround(now: Date): Promise<WorkCalendar> {
+    const w = calendarWindow(now);
+    return loadCalendar(deps, w.from, w.to);
   }
 
   async function loadSchedule(now: Date): Promise<Slot[]> {
-    const holidays = await holidaysAround(now);
-    return candidateSlots({ now, holidays, shifts: deps.config.shifts, goLiveDate, rules: deps.rules });
+    const calendar = await calendarAround(now);
+    return candidateSlots({ now, calendar, shifts: deps.config.shifts, goLiveDate, rules: deps.rules });
   }
 
   /** 18:00: báo cáo ngày, cộng báo cáo tuần ở ngày làm việc cuối tuần. */
   async function reportPlans(slot: Slot): Promise<('DAILY' | 'WEEKLY')[]> {
-    const holidays = (await deps.holidays.listInRange(slot.workDate, addDays(slot.workDate, 7))).map((h) => h.date);
-    return isLastWorkingDayOfWeek(slot.workDate, holidays, deps.rules) ? ['DAILY', 'WEEKLY'] : ['DAILY'];
+    const calendar = await loadCalendar(deps, slot.workDate, addDays(slot.workDate, 7));
+    return isLastWorkingDayOfWeek(slot.workDate, calendar, deps.rules) ? ['DAILY', 'WEEKLY'] : ['DAILY'];
   }
 
   /** Thẻ của slot, tính được mà không dựng báo cáo; dùng cho cả gửi lẫn phát hiện lỡ khung. */
@@ -233,10 +234,10 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
   }
 
   /** Ngày làm việc gần nhất trước `date`, trong `LOOKBACK_DAYS` ngày. */
-  function previousWorkingDay(date: LocalDate, holidays: LocalDate[]): LocalDate | null {
+  function previousWorkingDay(date: LocalDate, calendar: WorkCalendar): LocalDate | null {
     for (let back = 1; back <= LOOKBACK_DAYS; back++) {
       const d = addDays(date, -back);
-      if (deps.rules.isWorkingDay(d, holidays)) return d;
+      if (deps.rules.isWorkingDay(d, calendar)) return d;
     }
     return null;
   }
@@ -248,7 +249,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
    */
   async function alertMissedWindows(now: Date): Promise<void> {
     const today = localDateOf(now);
-    const previous = previousWorkingDay(today, await holidaysAround(now));
+    const previous = previousWorkingDay(today, await calendarAround(now));
     const days = new Set<LocalDate>(previous === null ? [today] : [today, previous]);
     const past = (await loadSchedule(now)).filter((s) => days.has(s.workDate) && s.until.getTime() <= now.getTime());
     const planned = (await Promise.all(past.map(async (slot) => (await plannedItems(slot)).map((item) => ({ slot, item }))))).flat();

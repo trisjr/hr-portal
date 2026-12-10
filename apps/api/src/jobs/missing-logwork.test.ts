@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { createApi } from '../api/app.js';
 import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
 import { FIXTURE_EMPLOYEES, vn } from '../bot/testing/fixtures.js';
+import { workCalendar } from '../shared/calendar.js';
 import { parseLocalDate } from '../shared/time.js';
 import { SiteSim } from '../../tests/uat/support.js';
 import { punch, runClock, vnClock, type ClockEvent } from './testing/day.js';
@@ -138,7 +139,7 @@ async function dayViolations(h: Harness, personnelId: string) {
     workDate: D,
     record: await sim.record(personnelId, DAY),
     leaves: [],
-    holidays: [],
+    calendar: workCalendar([]),
     requests: (await h.repos.requests.listInRange(D, D)).filter((r) => r.personnelId === personnelId),
     shifts: h.config.shifts,
     goLiveDate: h.config.goLiveDate,

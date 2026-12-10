@@ -1,3 +1,4 @@
+import { isWeekend, type WorkCalendar } from '../shared/calendar.js';
 import {
   addDays,
   dayOfWeek,
@@ -16,21 +17,21 @@ export function mondayOf(week: IsoWeek): LocalDate {
   return addDays(mondayWeek1, 7 * (week.week - 1));
 }
 
-/** Thứ 2 đến thứ 6 của tuần. */
-export function isoWeekDates(week: IsoWeek): LocalDate[] {
+/** Thứ 2 đến thứ 6 của tuần, cộng Ngày làm thay trong tuần theo `calendar` (Ngày lễ vẫn giữ). */
+export function isoWeekDates(week: IsoWeek, calendar: WorkCalendar): LocalDate[] {
   const monday = mondayOf(week);
-  return [0, 1, 2, 3, 4].map((n) => addDays(monday, n));
+  return workdaysBetween(monday, addDays(monday, 6), calendar);
 }
 
 export function previousWeek(week: IsoWeek): IsoWeek {
   return isoWeekOf(addDays(mondayOf(week), -7));
 }
 
-/** Các ngày thứ 2 đến thứ 6 trong khoảng, lấy cả hai đầu. */
-export function weekdaysBetween(from: LocalDate, to: LocalDate): LocalDate[] {
+/** Các ngày không phải cuối tuần theo `calendar` trong khoảng, lấy cả hai đầu. */
+export function workdaysBetween(from: LocalDate, to: LocalDate, calendar: WorkCalendar): LocalDate[] {
   const out: LocalDate[] = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    if (dayOfWeek(d) <= 5) out.push(d);
+    if (!isWeekend(d, calendar)) out.push(d);
   }
   return out;
 }

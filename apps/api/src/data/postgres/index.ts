@@ -19,7 +19,7 @@ import { PgLogworkEntryRepo } from './logwork-entry-repo.js';
 import { migrate } from './migrations.js';
 import { PgNotificationRepo } from './notification-repo.js';
 import { PgPersonalAccessTokenStore } from './personal-access-token-store.js';
-import { PgEmployeeRepo, PgHolidayRepo, PgHrDataWriter, PgLeaveRepo } from './reference-repos.js';
+import { PgEmployeeRepo, PgHolidayRepo, PgHrDataWriter, PgLeaveRepo, PgSwapWorkdayRepo } from './reference-repos.js';
 import { PgRequestRepo } from './request-repo.js';
 import { PgTimesheetHashRepo } from './timesheet-hash-repo.js';
 import { PgUnitRepo } from './unit-repo.js';
@@ -53,6 +53,7 @@ export async function createPgRepos(o: {
       employees: new PgEmployeeRepo(db),
       leaves: new PgLeaveRepo(db),
       holidays: new PgHolidayRepo(db),
+      swapWorkdays: new PgSwapWorkdayRepo(db),
       attendance: new PgAttendanceRepo(db),
       requests: new PgRequestRepo(db, o.clock),
       logs: new PgAdjustmentLogRepo(db),

@@ -55,7 +55,7 @@ export function headWeeklyData(input: WeeklyInput): HeadWeeklyData {
   const unit = headUnitOf(audience);
   const periods = weekPeriods(input, week);
   const facts = periods[periods.length - 1]!.facts;
-  const dateList = reportDates(week, ctx.now);
+  const dateList = reportDates(dataset, week, ctx.now);
   const dates = new Set(dateList);
 
   // Chỉ tính đơn của người đó vào đúng ngày họ thuộc Unit này.
@@ -93,7 +93,7 @@ export function headWeeklyData(input: WeeklyInput): HeadWeeklyData {
     attendanceTrend: ratePeriods(periods, attendanceRate),
     onTimeTrend: ratePeriods(periods, onTimeRate),
     byDay: dateList.map((date) => ({ date, mix: shiftMix(facts.filter((f) => f.date === date)) })),
-    grid: attendanceGrid(facts, dateList, upcomingDates(week, ctx.now)),
+    grid: attendanceGrid(facts, dateList, upcomingDates(dataset, week, ctx.now)),
     perMember,
     leaves: leaveDays(facts),
     audit: auditCounts(requests),

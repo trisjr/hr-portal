@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { workCalendar } from '../../shared/calendar.js';
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
 import { parseLocalDate as d } from '../../shared/time.js';
 import { LABELS } from '../labels.js';
@@ -10,7 +11,7 @@ import { ceoWeeklyData, renderCeoWeekly } from './ceo.js';
 import { createReportBuilder } from '../report-builder.js';
 
 const ceo = { role: 'CEO' } as const;
-const dates = (week: { year: number; week: number }) => isoWeekDates(week).map(String);
+const dates = (week: { year: number; week: number }) => isoWeekDates(week, workCalendar([])).map(String);
 const W51 = { year: 2026, week: 51 };
 
 function cell(doc: ReturnType<typeof renderCeoWeekly>, heading: string, label: string): string | undefined {

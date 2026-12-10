@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { employee } from '../testing/repo-contract.js';
 import { parseLocalDate } from '../../shared/time.js';
 import { openTestDatabase } from '../testing/pglite.js';
-import { PgEmployeeRepo, PgHolidayRepo, PgHrDataWriter, PgLeaveRepo } from './reference-repos.js';
+import { PgEmployeeRepo, PgHolidayRepo, PgHrDataWriter, PgLeaveRepo, PgSwapWorkdayRepo } from './reference-repos.js';
 
 const d = parseLocalDate;
 
@@ -13,6 +13,7 @@ async function setup() {
     employees: new PgEmployeeRepo(db),
     leaves: new PgLeaveRepo(db),
     holidays: new PgHolidayRepo(db),
+    swapWorkdays: new PgSwapWorkdayRepo(db),
   };
 }
 
@@ -59,6 +60,15 @@ test('addHoliday trùng ngày thì đổi tên', async () => {
   const b = await writer.addHoliday({ date: d('2027-01-01'), name: 'Tết Dương lịch' });
   expect(b).toEqual({ ...a, name: 'Tết Dương lịch' });
   expect(await holidays.listInRange(d('2027-01-01'), d('2027-01-01'))).toEqual([b]);
+});
+
+test('addHoliday vào ngày đã là Ngày làm thay thì ném lỗi, không ghi (như API Ngày lễ)', async () => {
+  const { writer, holidays, swapWorkdays } = await setup();
+  await swapWorkdays.addDate(d('2027-01-09'), 'Làm bù');
+  await expect(writer.addHoliday({ date: d('2027-01-09'), name: 'Nghỉ bù' })).rejects.toThrow(
+    'Ngày 09/01/2027 đã là Ngày làm thay',
+  );
+  expect(await holidays.listInRange(d('2027-01-09'), d('2027-01-09'))).toEqual([]);
 });
 
 test('removeLeave và removeHoliday xóa đúng dòng, lần hai trả false', async () => {

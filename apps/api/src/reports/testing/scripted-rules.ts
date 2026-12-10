@@ -1,3 +1,4 @@
+import { isHoliday, isWeekend, isWorkingDay } from '../../shared/calendar.js';
 import type { ShiftName, ShiftStatus } from '../../shared/model/attendance.js';
 import type {
   AttendanceRules,
@@ -9,7 +10,7 @@ import type {
   ShiftDetail,
   Violation,
 } from '../../shared/ports/attendance-rules.js';
-import { dayOfWeek, instantAt, type LocalDate } from '../../shared/time.js';
+import { instantAt, type LocalDate } from '../../shared/time.js';
 
 /**
  * Bản `AttendanceRules` giả chỉ dùng trong test của `reports-export`, để cô lập báo cáo khỏi
@@ -62,8 +63,8 @@ function defaultDay(input: DayInput): ScriptedDay {
     workDate < employee.startDate ||
     (employee.endDate !== null && workDate > employee.endDate);
   if (outOfScope) return scriptedDay(SHIFT.outOfScope);
-  if (dayOfWeek(workDate) >= 6) return scriptedDay(SHIFT.open);
-  if (input.holidays.includes(workDate)) return scriptedDay(SHIFT.holiday);
+  if (isWeekend(workDate, input.calendar)) return scriptedDay(SHIFT.open);
+  if (isHoliday(workDate, input.calendar)) return scriptedDay(SHIFT.holiday);
   return scriptedDay(SHIFT.onTime);
 }
 
@@ -113,9 +114,8 @@ export function scriptedRules(
     logworkStatusOf: () => 'NOT_REQUIRED',
     monthlyDeduction: (total: number) => Math.floor(total / 120 + 0.5) * 0.25,
     isGraceEligible: () => true,
-    isWorkingDay: (date: LocalDate, holidays: LocalDate[]) =>
-      dayOfWeek(date) <= 5 && !holidays.includes(date),
-    isWeekend: (date: LocalDate) => dayOfWeek(date) >= 6,
+    isWorkingDay,
+    isWeekend,
     workedHours: () => 0,
     isOnShift: () => false,
   };

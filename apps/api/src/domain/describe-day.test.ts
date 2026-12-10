@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { LogworkStatus } from '../shared/model/attendance.js';
 import type { RequestStatus } from '../shared/model/request.js';
+import { workCalendar, type WorkCalendar } from '../shared/calendar.js';
 import type { DayInput } from '../shared/ports/attendance-rules.js';
+import type { LocalDate } from '../shared/time.js';
 import { computeDay, describeDay } from './evaluate-day.js';
 import { D, SCENARIOS, at, d, dayInput, employee, fullDay, leave, record, request } from './fixtures.js';
 
@@ -49,6 +51,22 @@ describe('describeDay: logwork', () => {
     expect(describeDay(logworkDay('MISSING', 'OPEN', AFTER_DEADLINE)).dayViolations).toEqual([]);
   });
 
+  it('R30 chỉ vi phạm vào ngày làm việc: Thứ 7 là Ngày làm thay thì vi phạm; Thứ 7 thường hay Ngày lễ thì không (ADR 0015)', () => {
+    const sat = d('2026-12-12');
+    const rejectedOn = (workDate: LocalDate, calendar: WorkCalendar) =>
+      describeDay(
+        dayInput({
+          workDate,
+          calendar,
+          record: fullDay({ date: workDate }, { logworkStatus: 'MISSING' }),
+          requests: [request('NO_LOGWORK', 'REJECTED')],
+        }),
+      ).dayViolations;
+    expect(rejectedOn(sat, workCalendar([], [sat]))).toEqual(['NO_LOGWORK']);
+    expect(rejectedOn(sat, workCalendar([]))).toEqual([]);
+    expect(rejectedOn(D, workCalendar([D]))).toEqual([]);
+  });
+
   it('R30 ngày thiếu logwork bị từ chối vẫn vi phạm dù người đó đã thôi phải logwork (ADR 0013)', () => {
     const input = { ...logworkDay('MISSING', 'REJECTED'), employee: employee({ logworkRequired: false }) };
     expect(describeDay(input).dayViolations).toEqual(['NO_LOGWORK']);
@@ -81,7 +99,7 @@ describe('describeDay: ô và vi phạm từng ca', () => {
 
   it('R33 ô từng ca', () => {
     expect(cells(dayInput({ workDate: d('2026-12-12') }))).toEqual([null, null]);
-    expect(cells(dayInput({ workDate: d('2026-12-12'), holidays: [d('2026-12-12')] }))).toEqual(['L', 'L']);
+    expect(cells(dayInput({ workDate: d('2026-12-12'), calendar: workCalendar([d('2026-12-12')]) }))).toEqual(['L', 'L']);
     expect(
       cells(dayInput({ record: record({ in1: '08:00', out1: '12:00' }), leaves: [leave('AFTERNOON', 'P')] })),
     ).toEqual(['X', 'P']);
@@ -95,7 +113,7 @@ describe('describeDay: ô và vi phạm từng ca', () => {
     ).toEqual(['PENDING', 'X']);
     expect(cells(dayInput())).toEqual(['Ro', 'Ro']);
     expect(cells(dayInput({ record: record({ in1: '08:05' }), now: at(D, '10:00') }))).toEqual([null, null]);
-    expect(cells(dayInput({ holidays: [D] }))).toEqual(['L', 'L']);
+    expect(cells(dayInput({ calendar: workCalendar([D]) }))).toEqual(['L', 'L']);
     expect(cells(dayInput({ leaves: [leave('MORNING', 'KL'), leave('AFTERNOON', 'Ô')] }))).toEqual(['KL', 'Ô']);
   });
 

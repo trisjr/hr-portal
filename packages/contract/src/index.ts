@@ -531,6 +531,36 @@ export interface HolidayErrorDto {
   field: 'name' | 'dates';
 }
 
+/**
+ * Một Ngày làm thay của `GET /api/swap-workdays?year=YYYY` (owner, Admin, CEO), theo ngày: Thứ 7 hoặc CN cả công ty đi
+ * làm như ngày thường (ADR 0015). `editable` như `HolidayDto`.
+ */
+export interface SwapWorkdayDto {
+  date: string;
+  name: string;
+  editable: boolean;
+}
+
+/**
+ * Body của `POST /api/swap-workdays`: `date` (`YYYY-MM-DD`, Thứ 7 hoặc CN, chưa là Ngày lễ) thành Ngày làm thay `name`,
+ * rồi tính lại công ngay. Lỗi trả `HolidayErrorDto`.
+ */
+export interface SwapWorkdayAddDto {
+  date: string;
+  name: string;
+}
+
+/** Body của `PUT /api/swap-workdays`: đặt tên `name` cho Ngày làm thay `date`. Không tính lại công. */
+export interface SwapWorkdayRenameDto {
+  date: string;
+  name: string;
+}
+
+/** Body và kết quả của `DELETE /api/swap-workdays`: xóa Ngày làm thay `date`, rồi tính lại công ngay. */
+export interface SwapWorkdayDeleteDto {
+  date: string;
+}
+
 /** Một lựa chọn trong form chấm hộ của Admin (`GET /api/admin/employees`). */
 export interface AdminEmployeeOptionDto {
   personnelId: string;
@@ -618,11 +648,12 @@ export interface AttendanceTableRowDto {
 
 /**
  * Bảng Attendance detail (`GET /api/attendance-detail?from=&to=`, tối đa 7 ngày): mọi người trong phạm vi người xem,
- * sắp theo mã nhân viên. `holiday`: ngày đó là Ngày lễ. `shifts`: giờ ca theo cấu hình như `TodayDto.shifts`, để web biết
+ * sắp theo mã nhân viên. `holiday`: ngày đó là Ngày lễ. `weekend`: chỉ có (luôn `true`) khi ngày đó là Thứ 7, CN mà công ty
+ * nghỉ theo lịch chung (ADR 0015). `shifts`: giờ ca theo cấu hình như `TodayDto.shifts`, để web biết
  * ca hôm nay đã bắt đầu chưa.
  */
 export interface AttendanceTableDto {
-  days: { date: LocalDateStr; holiday: boolean }[];
+  days: { date: LocalDateStr; holiday: boolean; weekend?: true }[];
   rows: AttendanceTableRowDto[];
   shifts: TodayDto['shifts'];
 }

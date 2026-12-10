@@ -1,3 +1,4 @@
+import { datasetCalendar } from '../dataset-loader.js';
 import type { AttendanceRecord } from '../../shared/model/attendance.js';
 import { sameUnit, unitNeedsHead } from '../../shared/model/unit.js';
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
@@ -37,8 +38,7 @@ function punchPairs(
 /** Lỗi dữ liệu của báo cáo Admin ngày `date` (design 11). */
 export function dataErrors(dataset: ReportDataset, date: LocalDate, rules: AttendanceRules): DataError[] {
   const errors: DataError[] = [];
-  const holidays = dataset.holidays.map((h) => h.date);
-  const workingDay = rules.isWorkingDay(date, holidays);
+  const workingDay = rules.isWorkingDay(date, datasetCalendar(dataset));
 
   for (const r of dataset.records) {
     if (r.workDate !== date) continue;

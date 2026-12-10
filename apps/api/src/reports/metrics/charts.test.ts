@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { workCalendar } from '../../shared/calendar.js';
 import { parseLocalDate as d } from '../../shared/time.js';
 import type { ShiftFact } from '../facts.js';
 import { formatDate, formatPercent } from '../format.js';
@@ -56,13 +57,17 @@ describe('ngày và kỳ', () => {
   });
 
   test('recentWorkdays: 5 ngày làm việc kết thúc ở date, bỏ cuối tuần', () => {
-    expect(recentWorkdays(d('2026-12-08'))).toEqual(['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08']);
+    expect(recentWorkdays(d('2026-12-08'), workCalendar([]))).toEqual(['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08']);
     // Thứ 2: lùi qua chủ nhật và thứ 7.
-    expect(recentWorkdays(d('2026-12-07'))).toEqual(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07']);
+    expect(recentWorkdays(d('2026-12-07'), workCalendar([]))).toEqual(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07']);
+  });
+
+  test('recentWorkdays: Ngày làm thay Thứ 7 là một điểm của xu hướng, CN vẫn bỏ', () => {
+    expect(recentWorkdays(d('2026-12-08'), workCalendar([], [d('2026-12-05')]))).toEqual(['2026-12-03', '2026-12-04', '2026-12-05', '2026-12-07', '2026-12-08']);
   });
 
   test('recentWorkdays: date là cuối tuần thì vẫn là điểm cuối, 4 điểm trước là ngày làm việc', () => {
-    expect(recentWorkdays(d('2026-12-12'))).toEqual(['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12']);
+    expect(recentWorkdays(d('2026-12-12'), workCalendar([]))).toEqual(['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12']);
   });
 
   test('periodsByDate: nhóm fact theo ngày, đúng thứ tự dates', () => {
@@ -387,6 +392,16 @@ describe('lưới người × ngày × ca', () => {
       { code: 'Ro', label: 'Missing data', tone: 'critical' },
       { code: 'Pending', label: 'Pending decision', tone: 'neutral' },
     ]);
+  });
+
+  test('Ngày làm thay Thứ 7 trong danh sách ngày: cột Sat sau Thứ 6, ô mang mã của ngày đó', () => {
+    const FRI = d('2026-12-04');
+    const SAT = d('2026-12-05');
+    const facts = [row('An', FRI, A, A), row('An', SAT, { ...LATE, lateMinutes: 7 }, A)];
+    const section = gridSection('Grid', attendanceGrid(facts, [FRI, SAT]), 'Empty');
+    expect(section.columns.map((c) => c.group)).toEqual(['Fri 04/12', 'Fri 04/12', 'Sat 05/12', 'Sat 05/12']);
+    expect(section.rows[0]!.cells[2]).toEqual({ code: '7', tone: 'warning', title: 'Sat 05/12, morning: late 7 min' });
+    expect(section.summary).toBe(C.gridSummary(1, 2, 0, 1));
   });
 
   test('ngày chưa tới thành cột upcoming ở cuối, ô null; summary chỉ đếm ngày đã qua', () => {

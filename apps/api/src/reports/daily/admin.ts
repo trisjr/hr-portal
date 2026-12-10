@@ -1,3 +1,4 @@
+import { datasetCalendar } from '../dataset-loader.js';
 import type { LeaveHalf, LeaveType } from '../../shared/model/leave.js';
 import type { RequestType } from '../../shared/model/request.js';
 import type { ReportDocument } from '../../shared/ports/reports.js';
@@ -75,7 +76,7 @@ const countDistinct = (ids: string[]) => new Set(ids).size;
 
 export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyData {
   const { dataset, ctx, rules, shifts } = input;
-  const dates = recentWorkdays(date);
+  const dates = recentWorkdays(date, datasetCalendar(dataset));
   const periods = periodsByDate(buildFacts({ dataset, dates, ctx, rules, shifts }).filter((f) => f.eligible), dates);
   const eligible = periods[periods.length - 1]!.facts;
   const attendance = attendanceRate(eligible);
@@ -88,8 +89,8 @@ export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyD
       .filter((p) => p.request.type === type)
       .sort((a, b) => a.request.workDate.localeCompare(b.request.workDate) || a.requesterName.localeCompare(b.requesterName));
   const pending = open.filter((p) => !OWN_SECTION.includes(p.request.type));
-  const holidays = dataset.holidays.map((h) => h.date);
-  const missing = dailyMissingEntries(periods, (d) => rules.isWorkingDay(d, holidays));
+  const calendar = datasetCalendar(dataset);
+  const missing = dailyMissingEntries(periods, (d) => rules.isWorkingDay(d, calendar));
 
   const actionItems = [
     ...missing.map((m) => L.actionMissing(m.person.fullName, m.missingPunches)),
