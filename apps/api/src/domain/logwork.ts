@@ -31,7 +31,7 @@ export function logworkStatusOf(input: LogworkStatusInput): LogworkStatus {
 }
 
 /**
- * Ngày thiếu logwork là vi phạm khi `LogworkStatus = Không` và đơn `NO_LOGWORK` bị từ chối (ADR 0001: không còn hạn
+ * Ngày thiếu logwork là vi phạm khi `LogworkStatus = MISSING` và đơn `NO_LOGWORK` bị từ chối (ADR 0001: không còn hạn
  * giải trình), dù sau đó người đó thôi phải logwork (ADR 0013). `READ_ERROR` không bao giờ là vi phạm.
  * Nơi gọi chỉ gọi cho ngày trong phạm vi.
  */

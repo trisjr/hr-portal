@@ -14,7 +14,7 @@ const hasWorkedShift = (r: AttendanceRecord) => WORKED.includes(r.shift1Status) 
 
 /**
  * Tạo ngày thiếu logwork ngày `date` cho mỗi người phải logwork có ít nhất một ca X mà chưa có dòng logwork nào
- * (`LogworkStatus = Không`); trả thẻ cho Nhóm Admin. Nghỉ cả ngày thì không có ca X. Chạy sau khi đã làm mới bản ghi và `LogworkStatus`. Chạy lại an toàn: đơn trùng mã được
+ * (`LogworkStatus = MISSING`); trả thẻ cho Nhóm Admin. Nghỉ cả ngày thì không có ca X. Chạy sau khi đã làm mới bản ghi và `LogworkStatus`. Chạy lại an toàn: đơn trùng mã được
  * dùng lại, nhật ký thẻ chặn gửi trùng.
  */
 export async function missingLogworkItems(ctx: JobContext, date: LocalDate): Promise<SendItem[]> {
