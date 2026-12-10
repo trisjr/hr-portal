@@ -48,7 +48,7 @@ export function statusLogEntry(i: {
   actor: string;
   subject: string;
   itemId: string;
-  source: 'Admin xử lý' | 'Mở lại';
+  source: 'ADMIN_DECISION' | 'REOPENED';
   from: string;
   to: string;
   reason: string | null;

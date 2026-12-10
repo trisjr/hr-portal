@@ -33,7 +33,7 @@ export interface PunchChange {
 }
 
 const AUDIT: Record<PunchTrigger, SourceAudit> = {
-  self: 'Tự bấm Teams',
+  self: 'SELF',
   proxy: 'ADMIN_PROXY',
 };
 
