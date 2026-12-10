@@ -17,8 +17,9 @@ const d = parseLocalDate;
  * Harness lúc 22:58 ngày `date`, đã chạy bù các slot còn mở của hôm trước (kể cả Bảng giờ hôm trước), rồi xóa List giả
  * và các dòng đã ghi nhận là đã gửi, để lượt 23:00 của `date` là lần sync đầu tiên.
  */
-async function setup(date: string, o: Omit<HarnessOptions, 'now'> = {}) {
+async function setup(date: string, o: Omit<HarnessOptions, 'now'> = {}, swapWorkdays: string[] = []) {
   const h = createHarness({ ...o, now: vn(date, '22:58') });
+  h.repos.swapWorkdays.seed(swapWorkdays.map((s) => ({ date: d(s), name: 'Làm bù' })));
   await h.jobs.tick();
   h.timesheet.clear();
   h.repos.timesheetHashes.clear();
@@ -135,6 +136,19 @@ describe('Bảng giờ: sync 23:00', () => {
       ['2026-12-07', 0],
       ['2026-12-08', 0],
     ]);
+  });
+
+  test.each([
+    { swap: true, saturday: 'như Thứ 6' },
+    { swap: false, saturday: 'không có dòng' },
+  ])('Thứ 7 12/12, Ngày làm thay $swap: người phải chấm công $saturday', async ({ swap }) => {
+    const h = await setup('2026-12-12', {}, swap ? ['2026-12-12'] : []);
+
+    await syncAt(h, '2026-12-12');
+
+    const idsOn = (date: string) => [...h.timesheet.rows.values()].filter((r) => r.date === date).map((r) => r.employeeId).sort();
+    expect(idsOn('2026-12-11')).toEqual(['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021']);
+    expect(idsOn('2026-12-12')).toEqual(swap ? idsOn('2026-12-11') : []);
   });
 
   test('Giờ làm: In sớm tính từ đầu ca, Out muộn vẫn tính, cả ngày tối đa 8 giờ; ca thiếu Out tính 0; giờ là HH:mm giờ VN', async () => {

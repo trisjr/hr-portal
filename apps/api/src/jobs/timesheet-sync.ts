@@ -71,7 +71,8 @@ function rowOf(
 }
 
 /**
- * Dòng Bảng giờ từ max(đầu tháng trước, GoLiveDate) tới `workDate`: mỗi ngày Thứ 2–6 (kể cả ngày lễ) một dòng cho mỗi
+ * Dòng Bảng giờ từ max(đầu tháng trước, GoLiveDate) tới `workDate`: mỗi ngày không phải cuối tuần theo lịch (Thứ 2–6 và
+ * Ngày làm thay, kể cả ngày lễ) một dòng cho mỗi
  * người được tính như bảng công và còn trong hạn. Ngày không có bản ghi chấm công vẫn có dòng, giờ trống.
  */
 async function timesheetRows(ctx: JobContext, workDate: LocalDate): Promise<TimesheetRow[]> {
