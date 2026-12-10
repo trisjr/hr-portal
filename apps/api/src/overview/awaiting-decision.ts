@@ -9,14 +9,15 @@ import type { OverviewContext } from './context.js';
 
 /**
  * Việc còn mở người xem thấy ở trang Approvals (`pendingForViewer`). Owner không có quyền Admin thì không quyết được gì
- * nên trang Approvals của họ rỗng; Overview vẫn cho họ thấy cả hàng chờ: mọi việc còn mở trong cùng khoảng ngày.
+ * nên trang Approvals của họ rỗng; Overview vẫn cho họ thấy hàng chờ: mọi việc còn mở trong cùng khoảng ngày, trừ việc
+ * của chính họ khi có hồ sơ (owner không có hồ sơ thấy hết).
  */
 async function openItems(c: OverviewContext): Promise<HrRequest[]> {
   const { deps, viewer, today } = c;
   const e = viewer.employee;
   if (e !== null && hasAdminRights(e.role)) return (await pendingForViewer(deps, e, today)).map((p) => p.request);
   const all = await deps.requests.listInRange(deps.config.goLiveDate, today);
-  return all.filter((r) => isOpenRequest(r.status));
+  return all.filter((r) => isOpenRequest(r.status) && r.personnelId !== e?.personnelId);
 }
 
 function countOf(items: HrRequest[], type: RequestType): OverviewPendingCountDto {

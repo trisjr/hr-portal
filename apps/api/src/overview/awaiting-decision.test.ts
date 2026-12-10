@@ -2,7 +2,7 @@
 import type { ApprovalListDto, OverviewDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import type { RequestStatus, RequestType } from '../shared/model/request.js';
-import { vn } from '../bot/testing/fixtures.js';
+import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { parseLocalDate } from '../shared/time.js';
 import { ADMIN, CEO, HEAD, OWNER, overviewSetup, type OverviewSetup } from './testing.js';
 
@@ -73,6 +73,20 @@ describe('Awaiting decision: đếm như trang Approvals', () => {
       lateGrace: { count: 0 },
       absentShifts: { count: 2, oldestWorkDate: '2026-12-08' },
       missingLogwork: { count: 1, oldestWorkDate: '2026-12-07' },
+    });
+  });
+
+  test('owner có hồ sơ vai Member: không đếm việc của chính mình', async () => {
+    // TNM001 (Member) là owner.
+    const employees = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM001' ? { ...e, email: OWNER_EMAIL } : e));
+    const s = overviewSetup('09:00', { date: '2026-12-09', employees });
+    await seed(s, 'ABSENT_SHIFT', 'TNM001', '2026-12-08');
+    await seed(s, 'ABSENT_SHIFT', 'TNM002', '2026-12-09');
+    await seed(s, 'NO_LOGWORK', 'TNM001', '2026-12-07');
+    expect(block(await s.overview(OWNER))).toEqual({
+      lateGrace: { count: 0 },
+      absentShifts: { count: 1, oldestWorkDate: '2026-12-09' },
+      missingLogwork: { count: 0 },
     });
   });
 
