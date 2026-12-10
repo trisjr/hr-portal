@@ -49,7 +49,7 @@ export async function absentShiftItems(ctx: JobContext, date: LocalDate, shift: 
       shift,
       reason: '',
       note: null,
-      status: 'Chờ duyệt',
+      status: 'OPEN',
       approver: resolveApprover(e, employees)?.personnelId ?? null,
       decidedBy: null,
       decidedAt: null,

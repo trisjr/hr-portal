@@ -97,7 +97,7 @@ export function request(patch: Partial<NewHrRequest> = {}): NewHrRequest {
     shift: null,
     reason: 'Release',
     note: null,
-    status: 'Chờ duyệt',
+    status: 'OPEN',
     approver: 'TNM010',
     decidedBy: null,
     decidedAt: null,
@@ -361,9 +361,9 @@ export function describeRepoContract(
     test('đơn NO_LOGWORK bị từ chối thì create lại vẫn trả đơn cũ', async () => {
       const { requests } = await make();
       const created = await requests.create(request({ type: 'NO_LOGWORK' }));
-      await requests.mutate(created.requestId, (r) => ({ ...r, status: 'Từ chối' }));
+      await requests.mutate(created.requestId, (r) => ({ ...r, status: 'REJECTED' }));
       const again = await requests.create(request({ type: 'NO_LOGWORK' }));
-      expect(again.status).toBe('Từ chối');
+      expect(again.status).toBe('REJECTED');
     });
 
     test('lý do để trống đọc lại là chuỗi rỗng', async () => {
@@ -378,7 +378,7 @@ export function describeRepoContract(
       const created = await requests.create(request({ type: 'ABSENT_SHIFT', shift: 'Sáng' }));
       expect(created.absence).toBeNull();
       const absence = { code: 'KL' as const, fullDay: true, ruleBreach: true };
-      await requests.mutate(created.requestId, (r) => ({ ...r, status: 'Đã duyệt', absence }));
+      await requests.mutate(created.requestId, (r) => ({ ...r, status: 'ACCEPTED', absence }));
       expect((await requests.get(created.requestId))!.absence).toEqual(absence);
     });
 

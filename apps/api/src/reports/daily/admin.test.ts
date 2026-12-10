@@ -411,13 +411,13 @@ test('adminDaily: Absent Shifts liệt kê ca vắng chưa quyết và Pending, 
   const dataset = matrixDataset();
   const absent = (personnelId: string, workDate: string, shift: 'Sáng' | 'Chiều', over: Parameters<typeof makeRequest>[0] extends infer R ? Partial<R> : never = {}) =>
     makeRequest({ personnelId, type: 'ABSENT_SHIFT', workDate: d(workDate), shift, createdAt: new Date(`${workDate}T01:30:00Z`), ...over });
-  const older = absent(id('an'), '2026-12-07', 'Chiều', { status: 'Tạm hoãn' });
+  const older = absent(id('an'), '2026-12-07', 'Chiều', { status: 'PENDING' });
   const today = absent(id('em'), '2026-12-08', 'Sáng');
   dataset.requests.push(
     today,
     older,
-    absent(id('binh'), '2026-12-08', 'Chiều', { status: 'Đã duyệt', absence: { code: 'P', fullDay: false, ruleBreach: false } }),
-    absent(id('dung'), '2026-12-08', 'Sáng', { status: 'Đã hủy' }),
+    absent(id('binh'), '2026-12-08', 'Chiều', { status: 'ACCEPTED', absence: { code: 'P', fullDay: false, ruleBreach: false } }),
+    absent(id('dung'), '2026-12-08', 'Sáng', { status: 'CANCELLED' }),
   );
   const data = adminDailyData(matrixInput({ dataset }), MATRIX_DATE);
   const section = sectionOf(data, L.headings.absentShifts);
@@ -425,8 +425,8 @@ test('adminDaily: Absent Shifts liệt kê ca vắng chưa quyết và Pending, 
     kind: 'list',
     emptyText: L.emptyText.absentShifts,
     items: [
-      { text: L.absentLine(PEOPLE.an.fullName, LABELS.common.afternoon, '07/12/2026', L.openStatus['Tạm hoãn']), approvalRequestId: older.requestId },
-      { text: L.absentLine(PEOPLE.em.fullName, LABELS.common.morning, '08/12/2026', L.openStatus['Chờ duyệt']), approvalRequestId: today.requestId },
+      { text: L.absentLine(PEOPLE.an.fullName, LABELS.common.afternoon, '07/12/2026', L.openStatus.PENDING), approvalRequestId: older.requestId },
+      { text: L.absentLine(PEOPLE.em.fullName, LABELS.common.morning, '08/12/2026', L.openStatus.OPEN), approvalRequestId: today.requestId },
     ],
   });
   expect(L.absentLine('A', 'morning', '08/12/2026', 'undecided')).toBe('A: morning shift on 08/12/2026, undecided');
@@ -441,13 +441,13 @@ test('adminDaily: Missing Logwork liệt kê ngày thiếu logwork chưa quyết
   const day = (personnelId: string, workDate: string, over: Partial<Parameters<typeof makeRequest>[0]> = {}) =>
     makeRequest({ personnelId, type: 'NO_LOGWORK', shift: null, workDate: d(workDate), createdAt: new Date(`${workDate}T16:59:00Z`), ...over });
   const open = day(id('an'), '2026-12-07');
-  const paused = day(id('binh'), '2026-12-07', { status: 'Tạm hoãn' });
+  const paused = day(id('binh'), '2026-12-07', { status: 'PENDING' });
   dataset.requests = [
     open,
     paused,
-    day(id('chi'), '2026-12-07', { status: 'Từ chối' }),
-    day(id('dung'), '2026-12-07', { status: 'Đã duyệt' }),
-    day(id('em'), '2026-12-07', { status: 'Đã có logwork' }),
+    day(id('chi'), '2026-12-07', { status: 'REJECTED' }),
+    day(id('dung'), '2026-12-07', { status: 'ACCEPTED' }),
+    day(id('em'), '2026-12-07', { status: 'HAS_LOGWORK' }),
   ];
   const data = adminDailyData(
     { audience: { role: 'Admin' }, dataset, ctx: ctxAt('2026-12-08T11:00:00Z'), rules: scriptedRules(), shifts: SHIFTS },
@@ -457,8 +457,8 @@ test('adminDaily: Missing Logwork liệt kê ngày thiếu logwork chưa quyết
     kind: 'list',
     emptyText: L.emptyText.missingLogwork,
     items: [
-      { text: L.missingLogworkLine(PEOPLE.an.fullName, '07/12/2026', L.openStatus['Chờ duyệt']), approvalRequestId: open.requestId },
-      { text: L.missingLogworkLine(PEOPLE.binh.fullName, '07/12/2026', L.openStatus['Tạm hoãn']), approvalRequestId: paused.requestId },
+      { text: L.missingLogworkLine(PEOPLE.an.fullName, '07/12/2026', L.openStatus.OPEN), approvalRequestId: open.requestId },
+      { text: L.missingLogworkLine(PEOPLE.binh.fullName, '07/12/2026', L.openStatus.PENDING), approvalRequestId: paused.requestId },
     ],
   });
   expect(L.missingLogworkLine('A', '07/12/2026', 'Pending')).toBe('A: 07/12/2026, Pending');

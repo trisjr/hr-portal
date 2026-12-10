@@ -124,7 +124,7 @@ export function request(type: RequestType, status: RequestStatus, o: RequestOpti
     note: null,
     status,
     approver: 'TNM900',
-    decidedBy: status === 'Đã duyệt' || status === 'Từ chối' ? 'TNM900' : null,
+    decidedBy: status === 'ACCEPTED' || status === 'REJECTED' ? 'TNM900' : null,
     decidedAt: o.decidedAt ?? null,
     submitDeadline: null,
     createdAt: o.createdAt ?? at(workDate, '08:30'),
@@ -150,7 +150,7 @@ export function dayInput(overrides: Partial<DayInput> = {}): DayInput {
   };
 }
 
-const graced = (shift: ShiftName, status: RequestStatus = 'Đã duyệt') => request('LATE_GRACE', status, { shift });
+const graced = (shift: ShiftName, status: RequestStatus = 'ACCEPTED') => request('LATE_GRACE', status, { shift });
 
 /**
  * Bảng kịch bản dùng chung cho các test bất biến (R11, R33). Mỗi kịch bản là một `DayInput`
@@ -178,11 +178,11 @@ export const SCENARIOS: Array<[string, DayInput]> = [
   ],
   [
     'ân hạn đang chờ',
-    dayInput({ record: fullDay({ in1: '08:20', out2: '17:50' }), requests: [graced('Sáng', 'Chờ duyệt')] }),
+    dayInput({ record: fullDay({ in1: '08:20', out2: '17:50' }), requests: [graced('Sáng', 'OPEN')] }),
   ],
   [
     'ân hạn bị từ chối',
-    dayInput({ record: fullDay({ in1: '08:25', out2: '18:30' }), requests: [graced('Sáng', 'Từ chối')] }),
+    dayInput({ record: fullDay({ in1: '08:25', out2: '18:30' }), requests: [graced('Sáng', 'REJECTED')] }),
   ],
   ['muộn 40 không đơn', dayInput({ record: fullDay({ in1: '08:40', out2: '18:30' }) })],
   [

@@ -115,7 +115,7 @@ export function matrixDataset(): ReportDataset {
         personnelId: id('chi'),
         type: 'MISSING_PUNCH',
         shift: 'Sáng',
-        status: 'Từ chối',
+        status: 'REJECTED',
         approver: id('giang'),
         decidedBy: id('giang'),
         decidedAt: new Date('2026-12-08T09:00:00Z'),

@@ -48,7 +48,7 @@ describe('UAT #8: muộn dưới 30 phút, có lý do, Admin duyệt ân hạn, 
     expect(await h.repos.requests.get(GRACE)).toMatchObject({
       type: 'LATE_GRACE',
       shift: 'Sáng',
-      status: 'Chờ duyệt',
+      status: 'OPEN',
       approver: 'TNM020',
       reason: 'Kẹt xe trên cầu Sài Gòn',
     });
@@ -61,7 +61,7 @@ describe('UAT #8: muộn dưới 30 phút, có lý do, Admin duyệt ân hạn, 
     const decided = await adminApproves(sim, '14:00');
     expect(expectView(decided, 'approval').view.state).toEqual({
       kind: 'decided',
-      status: 'Đã duyệt',
+      status: 'ACCEPTED',
       decidedByName: 'Hoàng Admin 1',
       decidedAt: vn(MON, '14:00'),
       retry: false,
@@ -77,7 +77,7 @@ describe('UAT #8: muộn dưới 30 phút, có lý do, Admin duyệt ân hạn, 
       shortfallMinutes: 0,
       isCompensated: true,
     });
-    expect(await h.repos.requests.get(GRACE)).toMatchObject({ status: 'Đã duyệt', decidedBy: 'TNM020' });
+    expect(await h.repos.requests.get(GRACE)).toMatchObject({ status: 'ACCEPTED', decidedBy: 'TNM020' });
   });
 
   it('Admin duyệt sau khi đã check-out (20:00): trước duyệt thiếu hụt 20, sau duyệt tính lại thành 0 và IsCompensated = Yes', async () => {

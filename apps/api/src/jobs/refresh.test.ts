@@ -108,7 +108,7 @@ describe('refreshRecords: dữ liệu đổi giữa lượt đọc hàng loạt 
       shift: 'Sáng',
       reason: 'Kẹt xe',
       note: null,
-      status: 'Chờ duyệt',
+      status: 'OPEN',
       approver: 'TNM020',
       decidedBy: null,
       decidedAt: null,
@@ -129,7 +129,7 @@ describe('refreshRecords: dữ liệu đổi giữa lượt đọc hàng loạt 
           approved = true;
           await h.repos.requests.mutate(request.requestId, (r) => ({
             ...r,
-            status: 'Đã duyệt',
+            status: 'ACCEPTED',
             decidedBy: 'TNM020',
             decidedAt: vn(D, '17:59'),
           }));

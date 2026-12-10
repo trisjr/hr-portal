@@ -52,12 +52,12 @@ describe('UAT #9: muộn bị Admin từ chối ân hạn, thời gian muộn tr
 
     expect(expectView(decided, 'approval').view.state).toMatchObject({
       kind: 'decided',
-      status: 'Từ chối',
+      status: 'REJECTED',
       decidedByName: 'Hoàng Admin 1',
       decidedAt: vn(MON, '18:30'),
     });
     expect(await h.repos.requests.get(requestIdOf('LATE_GRACE', d(MON), 'TNM001', 'Sáng'))).toMatchObject({
-      status: 'Từ chối',
+      status: 'REJECTED',
       decidedBy: 'TNM020',
       note: 'Rejection note: Không chấp nhận lý do',
     });

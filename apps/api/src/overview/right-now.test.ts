@@ -272,7 +272,7 @@ describe('Right now: cùng số với báo cáo ngày hôm nay', () => {
       shift: 'Sáng',
       reason: 'Kẹt xe',
       note: null,
-      status: 'Đã duyệt',
+      status: 'ACCEPTED',
       approver: 'TNM020',
       decidedBy: 'TNM020',
       decidedAt: vn(TUE, '09:00'),

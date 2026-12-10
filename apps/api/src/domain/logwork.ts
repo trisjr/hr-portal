@@ -23,9 +23,9 @@ export function logworkStatusOf(input: LogworkStatusInput): LogworkStatus {
   if (isFullDayLeave(leaves)) return 'Không áp dụng';
   // Ngày thiếu logwork đã quyết giữ như lúc quyết, kể cả khi người đó đã thôi phải logwork (ADR 0013).
   const decided = noLogworkRequest(requests)?.status;
-  if (decided === 'Đã duyệt') return 'Đã giải trình';
+  if (decided === 'ACCEPTED') return 'Đã giải trình';
   // Đã Reject thì giữ như lúc quyết: dòng thêm sau không xóa vi phạm (#61).
-  if (decided === 'Từ chối') return 'Không';
+  if (decided === 'REJECTED') return 'Không';
   if (!mustLogwork(employee)) return 'Không áp dụng';
   return daily.status;
 }
@@ -37,5 +37,5 @@ export function logworkStatusOf(input: LogworkStatusInput): LogworkStatus {
  */
 export function isLogworkViolation(input: DayInput): boolean {
   if (input.record?.logworkStatus !== 'Không') return false;
-  return noLogworkRequest(input.requests)?.status === 'Từ chối';
+  return noLogworkRequest(input.requests)?.status === 'REJECTED';
 }

@@ -86,12 +86,12 @@ describe('viewOfIntent', () => {
   test('viewOfIntent APPROVAL đã quyết: hiện người quyết', async () => {
     const t = makeTestDeps(at('19:00'));
     const req = await t.repos.requests.create(
-      newRequest({ type: 'MISSING_PUNCH', personnelId: 'TNM001', shift: 'Chiều', status: 'Đã duyệt', approver: 'TNM010', decidedBy: 'TNM021', decidedAt: at('18:50') }),
+      newRequest({ type: 'MISSING_PUNCH', personnelId: 'TNM001', shift: 'Chiều', status: 'ACCEPTED', approver: 'TNM010', decidedBy: 'TNM021', decidedAt: at('18:50') }),
     );
     const v = await viewOfIntent(t.deps, 'TNM010', { kind: 'APPROVAL', workDate: D, requestId: req.requestId, outcome: null }, at('19:00'));
     expect(expectView(v, 'approval').view.state).toMatchObject({
       kind: 'decided',
-      status: 'Đã duyệt',
+      status: 'ACCEPTED',
       decidedByName: 'Bùi Admin 2',
       decidedAt: at('18:50'),
     });

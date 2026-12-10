@@ -151,7 +151,7 @@ async function categoryAllowed(deps: BotDeps, actor: Employee, a: LogworkWrite):
  */
 async function syncMissingLogwork(deps: BotDeps, person: Employee, workDate: LocalDate, hasLines: boolean, now: Date): Promise<void> {
   const requestId = requestIdOf('NO_LOGWORK', workDate, person.personnelId, null);
-  const affected = (s: RequestStatus) => (hasLines ? isOpenRequest(s) : s === 'Đã có logwork');
+  const affected = (s: RequestStatus) => (hasLines ? isOpenRequest(s) : s === 'HAS_LOGWORK');
   try {
     const request = await deps.requests.get(requestId);
     if (request === null || !affected(request.status)) return;
@@ -163,8 +163,8 @@ async function syncMissingLogwork(deps: BotDeps, person: Employee, workDate: Loc
       previous = current.status;
       changed = true;
       return hasLines
-        ? { ...current, status: 'Đã có logwork', decidedBy: person.personnelId, decidedAt: now, version: current.version + 1 }
-        : { ...current, status: 'Chờ duyệt', decidedBy: null, decidedAt: null, version: current.version + 1 };
+        ? { ...current, status: 'HAS_LOGWORK', decidedBy: person.personnelId, decidedAt: now, version: current.version + 1 }
+        : { ...current, status: 'OPEN', decidedBy: null, decidedAt: null, version: current.version + 1 };
     });
     if (!changed) return;
     await appendStatusLog(deps, {

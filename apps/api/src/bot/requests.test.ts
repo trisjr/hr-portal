@@ -20,7 +20,7 @@ describe('submitRequest', () => {
     const t = makeTestDeps(NOW);
     const { request, created } = await submitRequest(t.deps, { requester: t.employee('TNM001'), draft: draft(), now: NOW });
     expect(created).toBe(true);
-    expect(request).toMatchObject({ status: 'Chờ duyệt', approver: 'TNM020', personnelId: 'TNM001', version: 0 });
+    expect(request).toMatchObject({ status: 'OPEN', approver: 'TNM020', personnelId: 'TNM001', version: 0 });
     expect(t.cards.sent).toHaveLength(1);
     expect(t.cards.sent[0]!.target).toEqual({ kind: 'adminChat' });
     expect(t.cards.sent[0]!.intent).toEqual({ kind: 'APPROVAL', workDate: D, requestId: request.requestId, outcome: null });

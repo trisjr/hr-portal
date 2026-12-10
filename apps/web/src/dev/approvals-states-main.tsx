@@ -56,7 +56,7 @@ const request = (over: Partial<HrRequestDto> = {}): HrRequestDto => ({
   shift: 'Sáng',
   reason: 'Kẹt xe trên cầu Sài Gòn, đã nhắn trưởng nhóm lúc 08:20.',
   note: null,
-  status: 'Chờ duyệt',
+  status: 'OPEN',
   approver: 'TNM002',
   decidedBy: null,
   decidedAt: null,
@@ -76,7 +76,7 @@ const PUNCHES: NonNullable<ApprovalViewDto['punches']> = {
 
 const PENDING: ApprovalViewDto['state'] = { kind: 'pending', approveBlocked: null, heldBy: null };
 const decided = (
-  status: 'Đã duyệt' | 'Từ chối',
+  status: 'ACCEPTED' | 'REJECTED',
   over: Partial<Extract<ApprovalViewDto['state'], { kind: 'decided' }>> = {},
 ): ApprovalViewDto['state'] => ({
   kind: 'decided',
@@ -110,7 +110,7 @@ const LONG_REASON =
 const DETAIL: Record<string, { view: ViewDto; auto?: string; postFails?: boolean }> = {
   pending: { view: approval() },
   held: {
-    view: approval({ kind: 'pending', approveBlocked: null, heldBy: { name: 'Trần Thị Admin', at: at(DAY, '09:12') } }, { status: 'Tạm hoãn' }),
+    view: approval({ kind: 'pending', approveBlocked: null, heldBy: { name: 'Trần Thị Admin', at: at(DAY, '09:12') } }, { status: 'PENDING' }),
   },
   'week-used': { view: approval({ kind: 'pending', approveBlocked: 'WEEK_USED', heldBy: null }) },
   'missing-punch': {
@@ -123,24 +123,24 @@ const DETAIL: Record<string, { view: ViewDto; auto?: string; postFails?: boolean
       requester: { personnelId: 'TNM105', fullName: 'Nguyễn Hoàng Bảo Khánh Uyên', unit: 'Moon Nomad' },
     }),
   },
-  accepted: { view: approval(decided('Đã duyệt', { canReopen: true }), { status: 'Đã duyệt' }) },
-  rejected: { view: approval(decided('Từ chối'), { status: 'Từ chối', note: 'Thiếu minh chứng.' }) },
-  retry: { view: approval(decided('Đã duyệt', { retry: true }), { status: 'Đã duyệt' }) },
+  accepted: { view: approval(decided('ACCEPTED', { canReopen: true }), { status: 'ACCEPTED' }) },
+  rejected: { view: approval(decided('REJECTED'), { status: 'REJECTED', note: 'Thiếu minh chứng.' }) },
+  retry: { view: approval(decided('ACCEPTED', { retry: true }), { status: 'ACCEPTED' }) },
   forbidden: { view: approval({ kind: 'forbidden' }) },
   'absent-morning': { view: approval(PENDING, { type: 'ABSENT_SHIFT', reason: '' }, { punches: ABSENT_PUNCHES }) },
   'absent-afternoon': {
     view: approval(PENDING, { type: 'ABSENT_SHIFT', shift: 'Chiều', reason: '' }, { punches: { ...PUNCHES, inAfternoon: null, outAfternoon: null } }),
   },
   'absent-decided': {
-    view: approval(decided('Đã duyệt', { canReopen: true }), {
+    view: approval(decided('ACCEPTED', { canReopen: true }), {
       type: 'ABSENT_SHIFT',
       reason: '',
-      status: 'Đã duyệt',
+      status: 'ACCEPTED',
       absence: { code: 'KL', fullDay: true, ruleBreach: true },
     }, { punches: ABSENT_PUNCHES }),
   },
   'reject-dialog': { view: approval(), auto: 'Reject' },
-  'reopen-dialog': { view: approval(decided('Đã duyệt', { canReopen: true }), { status: 'Đã duyệt' }), auto: 'Reopen' },
+  'reopen-dialog': { view: approval(decided('ACCEPTED', { canReopen: true }), { status: 'ACCEPTED' }), auto: 'Reopen' },
   'action-error': { view: approval(), auto: 'Accept', postFails: true },
 };
 
@@ -230,20 +230,20 @@ function act(fields: Record<string, string>): ActionResultDto {
     kind: 'approval',
     view: { ...base, request: { ...req, ...over }, state: s },
   });
-  if (fields.verb === 'reopen') shown = next(PENDING, { status: 'Chờ duyệt', absence: null });
+  if (fields.verb === 'reopen') shown = next(PENDING, { status: 'OPEN', absence: null });
   else if (fields.verb === 'decideAbsence') {
     const code = fields.decision as 'P' | 'KL' | 'Ro' | 'pending';
     shown =
       code === 'pending'
         ? next({ kind: 'pending', approveBlocked: null, heldBy: { name: 'Trần Thị Admin', at: new Date().toISOString() } })
-        : next(decided('Đã duyệt', { decidedAt: new Date().toISOString(), canReopen: true }), {
-            status: 'Đã duyệt',
+        : next(decided('ACCEPTED', { decidedAt: new Date().toISOString(), canReopen: true }), {
+            status: 'ACCEPTED',
             absence: { code, fullDay: fields.fullDay === 'true', ruleBreach: fields.ruleBreach === 'true' },
           });
   } else if (fields.decision === 'pending') {
-    shown = next({ kind: 'pending', approveBlocked: null, heldBy: { name: 'Trần Thị Admin', at: new Date().toISOString() } }, { status: 'Tạm hoãn' });
+    shown = next({ kind: 'pending', approveBlocked: null, heldBy: { name: 'Trần Thị Admin', at: new Date().toISOString() } }, { status: 'PENDING' });
   } else {
-    const status = fields.decision === 'reject' ? 'Từ chối' : 'Đã duyệt';
+    const status = fields.decision === 'reject' ? 'REJECTED' : 'ACCEPTED';
     shown = next(decided(status, { decidedAt: new Date().toISOString(), canReopen: true }), { status });
   }
   return { kind: 'view', view: shown };

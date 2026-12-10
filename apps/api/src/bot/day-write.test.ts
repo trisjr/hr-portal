@@ -90,7 +90,7 @@ describe('writeDay', () => {
     const base = {
       reason: 'x',
       note: null,
-      status: 'Chờ duyệt' as const,
+      status: 'OPEN' as const,
       approver: 'TNM010',
       decidedBy: null,
       decidedAt: null,
@@ -189,14 +189,14 @@ describe('writeDay', () => {
       shift: 'Sáng',
       reason: 'Kẹt xe',
       note: null,
-      status: 'Chờ duyệt',
+      status: 'OPEN',
       approver: 'TNM020',
       decidedBy: null,
       decidedAt: null,
       submitDeadline: null,
     });
     const counting = new CountingAttendanceRepo(t.repos.attendance, async (n) => {
-      if (n === 1) await t.repos.requests.mutate(req.requestId, (r) => ({ ...r, status: 'Đã duyệt' }));
+      if (n === 1) await t.repos.requests.mutate(req.requestId, (r) => ({ ...r, status: 'ACCEPTED' }));
     });
     t.deps.attendance = counting;
     let applied = 0;
@@ -206,7 +206,7 @@ describe('writeDay', () => {
     expect(counting.count).toBe(2);
     expect(applied).toBe(1);
     const inputs = t.rules.callsOf('computeDay') as DayInput[];
-    expect(inputs.map((i) => i.requests[0]!.status)).toEqual(['Chờ duyệt', 'Đã duyệt']);
+    expect(inputs.map((i) => i.requests[0]!.status)).toEqual(['OPEN', 'ACCEPTED']);
     expect(inputs[1]!.record?.inMorning).toEqual(at('08:00'));
     expect(record.inMorning).toEqual(at('08:00'));
     expect(changes).toHaveLength(1);
@@ -235,7 +235,7 @@ describe('writeDay', () => {
       shift: 'Sáng',
       reason: 'gốc',
       note: null,
-      status: 'Chờ duyệt',
+      status: 'OPEN',
       approver: 'TNM020',
       decidedBy: null,
       decidedAt: null,
@@ -258,14 +258,14 @@ describe('writeDay', () => {
       shift: 'Sáng',
       reason: 'Kẹt xe',
       note: null,
-      status: 'Chờ duyệt',
+      status: 'OPEN',
       approver: 'TNM020',
       decidedBy: null,
       decidedAt: null,
       submitDeadline: null,
     });
     t.deps.attendance = new CountingAttendanceRepo(t.repos.attendance, async (n) => {
-      if (n === 1) await t.repos.requests.mutate(req.requestId, (r) => ({ ...r, status: 'Đã duyệt' }));
+      if (n === 1) await t.repos.requests.mutate(req.requestId, (r) => ({ ...r, status: 'ACCEPTED' }));
       if (n === 2) throw new Error('503');
     });
     const { record } = await writeDay(t.deps, proxyWrite(t, '08:00'));

@@ -23,7 +23,7 @@ export interface PendingItem {
 export const waitsForAdmin = (i: PendingItem): boolean =>
   i.approverRole === 'Admin' || i.approverRole === 'CEO' || i.approverRole === null;
 
-/** Đơn còn mở (`Chờ duyệt` hoặc `Tạm hoãn`), cũ trước. Đơn có `workDate` ngày trước vẫn có mặt. */
+/** Đơn còn mở (`OPEN` hoặc `PENDING`), cũ trước. Đơn có `workDate` ngày trước vẫn có mặt. */
 export function pendingApprovals(dataset: ReportDataset): PendingItem[] {
   const byId = new Map(dataset.employees.map((e) => [e.personnelId, e]));
   return dataset.requests

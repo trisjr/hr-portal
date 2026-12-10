@@ -188,7 +188,7 @@ describe('GET /api/events: tín hiệu approvals (chỉ Admin)', () => {
     expect((await act('TNM021', decide)).status).toBe(200);
     await admin.waitForSignal('approvals');
     expect(admin.signals.filter((s) => s !== 'attendance')).toEqual(['approvals']);
-    expect((await service.deps.requests.get(request!.requestId))?.status).toBe('Đã duyệt');
+    expect((await service.deps.requests.get(request!.requestId))?.status).toBe('ACCEPTED');
     await admin.close();
   });
 

@@ -28,7 +28,7 @@ async function seedAllLists(repos: InMemoryRepos): Promise<void> {
       shift: null,
       reason: 'x',
       note: null,
-      status: 'Chờ duyệt',
+      status: 'OPEN',
       approver: null,
       decidedBy: null,
       decidedAt: null,

@@ -10,7 +10,7 @@ const absent = (status: RequestStatus, absence: AbsenceDecision | null, shift: '
   absence,
 });
 const decided = (code: AbsenceDecision['code'], o: Partial<AbsenceDecision> = {}) =>
-  absent('Đã duyệt', { code, fullDay: false, ruleBreach: false, ...o });
+  absent('ACCEPTED', { code, fullDay: false, ruleBreach: false, ...o });
 
 /** Không có mốc sáng; ca chiều đủ mốc đúng giờ. */
 const afternoonOnly = record({ in2: '13:30', out2: '17:30' });
@@ -62,7 +62,7 @@ describe('ca vắng đã quyết', () => {
 
 describe('ca vắng chưa quyết', () => {
   it('chưa quyết hoặc Pending: không có công, ô là Chờ', () => {
-    for (const status of ['Chờ duyệt', 'Tạm hoãn'] as const) {
+    for (const status of ['OPEN', 'PENDING'] as const) {
       const input = dayInput({ record: afternoonOnly, requests: [absent(status, null)] });
       expect(cells(describeDay(input))).toEqual(['Chờ', 'X']);
       expect(violations(describeDay(input))).toEqual([]);
@@ -71,7 +71,7 @@ describe('ca vắng chưa quyết', () => {
   });
 
   it('ca vắng đã hủy vì bấm In không ảnh hưởng gì', () => {
-    const input = dayInput({ record: afternoonOnly, requests: [absent('Đã hủy', null)] });
+    const input = dayInput({ record: afternoonOnly, requests: [absent('CANCELLED', null)] });
     expect(cells(describeDay(input))).toEqual(['Ro', 'X']);
   });
 });
@@ -85,7 +85,7 @@ describe('ca vắng phủ ca (absenceCovered)', () => {
   });
 
   it('chưa quyết hoặc Pending: chỉ phủ ca của đơn', () => {
-    for (const status of ['Chờ duyệt', 'Tạm hoãn'] as const) {
+    for (const status of ['OPEN', 'PENDING'] as const) {
       const d = describeDay(dayInput({ record: afternoonOnly, requests: [absent(status, null)] }));
       expect(covered(d)).toEqual([true, false]);
     }

@@ -334,7 +334,7 @@ describe('Check-out', () => {
     );
     // Domain giả: muộn 20 phút được làm bù khi đơn đã duyệt và Out chiều từ 17:50 (design mục 7).
     t.rules.computeDay = (i: DayInput) => {
-      const approved = i.requests.some((r) => r.type === 'LATE_GRACE' && r.status === 'Đã duyệt');
+      const approved = i.requests.some((r) => r.type === 'LATE_GRACE' && r.status === 'ACCEPTED');
       const madeUp = i.record?.outAfternoon != null && i.record.outAfternoon >= at('17:50');
       return { ...t.rules.dayResult, lateMinutes: 20, shortfallMinutes: approved && madeUp ? 0 : 20, isCompensated: approved && madeUp };
     };

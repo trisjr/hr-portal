@@ -42,7 +42,7 @@ export async function missingLogworkItems(ctx: JobContext, date: LocalDate): Pro
       shift: null,
       reason: '',
       note: null,
-      status: 'Chờ duyệt',
+      status: 'OPEN',
       approver: resolveApprover(e, employees)?.personnelId ?? null,
       decidedBy: null,
       decidedAt: null,

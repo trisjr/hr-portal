@@ -7,11 +7,11 @@ import { parseLocalDate } from '../shared/time.js';
 import { ADMIN, CEO, HEAD, OWNER, overviewSetup, type OverviewSetup } from './testing.js';
 
 /** Đơn `type` của `personnelId` ở ngày công `date`, đặt thẳng vào repo rồi đưa về `status`. */
-async function seed(s: OverviewSetup, type: RequestType, personnelId: string, date: string, status: RequestStatus = 'Chờ duyệt') {
+async function seed(s: OverviewSetup, type: RequestType, personnelId: string, date: string, status: RequestStatus = 'OPEN') {
   const shift = type === 'NO_LOGWORK' ? null : 'Sáng';
   const r = await s.h.repos.requests.create({
     type, personnelId, workDate: parseLocalDate(date), shift, reason: 'x', note: null,
-    status: 'Chờ duyệt', approver: 'TNM020', decidedBy: null, decidedAt: null, submitDeadline: null,
+    status: 'OPEN', approver: 'TNM020', decidedBy: null, decidedAt: null, submitDeadline: null,
   });
   await s.h.repos.requests.mutate(r.requestId, (c) => ({ ...c, status }));
 }
@@ -33,8 +33,8 @@ describe('Awaiting decision: đếm như trang Approvals', () => {
   test('Admin và CEO: bằng số dòng mỗi loại của /api/approvals, kể cả Pending, trừ việc của chính mình', async () => {
     const s = overviewSetup('09:00', { date: '2026-12-09' });
     await seed(s, 'LATE_GRACE', 'TNM001', '2026-12-08');
-    await seed(s, 'LATE_GRACE', 'TNM002', '2026-12-07', 'Tạm hoãn');
-    await seed(s, 'LATE_GRACE', 'TNM003', '2026-12-07', 'Đã duyệt');
+    await seed(s, 'LATE_GRACE', 'TNM002', '2026-12-07', 'PENDING');
+    await seed(s, 'LATE_GRACE', 'TNM003', '2026-12-07', 'ACCEPTED');
     await seed(s, 'ABSENT_SHIFT', 'TNM020', '2026-12-08');
     await seed(s, 'ABSENT_SHIFT', 'TNM011', '2026-12-09');
     await seed(s, 'NO_LOGWORK', 'TNM030', '2026-12-07');
@@ -59,7 +59,7 @@ describe('Awaiting decision: đếm như trang Approvals', () => {
 
   test('hàng chờ rỗng: ba số 0, không có ngày công cũ nhất', async () => {
     const s = overviewSetup('09:00');
-    await seed(s, 'LATE_GRACE', 'TNM001', '2026-12-07', 'Từ chối');
+    await seed(s, 'LATE_GRACE', 'TNM001', '2026-12-07', 'REJECTED');
     expect(block(await s.overview(ADMIN))).toEqual({ lateGrace: { count: 0 }, absentShifts: { count: 0 }, missingLogwork: { count: 0 } });
     expect(await approvalCounts(s, ADMIN)).toEqual({ lateGrace: 0, absentShifts: 0, missingLogwork: 0 });
   });
@@ -67,7 +67,7 @@ describe('Awaiting decision: đếm như trang Approvals', () => {
   test('owner không có hồ sơ: thấy mọi việc còn mở (không có việc của mình để loại)', async () => {
     const s = overviewSetup('09:00', { date: '2026-12-09' });
     await seed(s, 'ABSENT_SHIFT', 'TNM020', '2026-12-08');
-    await seed(s, 'ABSENT_SHIFT', 'TNM001', '2026-12-09', 'Tạm hoãn');
+    await seed(s, 'ABSENT_SHIFT', 'TNM001', '2026-12-09', 'PENDING');
     await seed(s, 'NO_LOGWORK', 'TNM030', '2026-12-07');
     expect(block(await s.overview(OWNER))).toEqual({
       lateGrace: { count: 0 },
@@ -102,7 +102,7 @@ describe('Awaiting decision: dòng chốt công tháng', () => {
   async function december(date: string, time: string) {
     const s = overviewSetup(time, { date });
     await seed(s, 'ABSENT_SHIFT', 'TNM001', '2026-12-30');
-    await seed(s, 'ABSENT_SHIFT', 'TNM002', '2026-12-31', 'Tạm hoãn');
+    await seed(s, 'ABSENT_SHIFT', 'TNM002', '2026-12-31', 'PENDING');
     await seed(s, 'NO_LOGWORK', 'TNM003', '2026-12-29');
     // Đơn ân hạn không thành "Chờ" trong bảng công nên không vào dòng chốt công.
     await seed(s, 'LATE_GRACE', 'TNM011', '2026-12-30');
@@ -143,8 +143,8 @@ describe('Awaiting decision: dòng chốt công tháng', () => {
 
   test('trong khung mà không còn gì của tháng chốt chưa quyết: không có dòng', async () => {
     const s = overviewSetup('09:00', { date: '2026-12-31' });
-    await seed(s, 'ABSENT_SHIFT', 'TNM001', '2026-12-30', 'Đã duyệt');
-    await seed(s, 'NO_LOGWORK', 'TNM003', '2026-12-29', 'Đã có logwork');
+    await seed(s, 'ABSENT_SHIFT', 'TNM001', '2026-12-30', 'ACCEPTED');
+    await seed(s, 'NO_LOGWORK', 'TNM003', '2026-12-29', 'HAS_LOGWORK');
     await seed(s, 'LATE_GRACE', 'TNM011', '2026-12-30');
     expect(block(await s.overview())).not.toHaveProperty('monthClose');
   });

@@ -86,7 +86,7 @@ export const SAMPLE_REQUESTS: HrRequest[] = [
     shift: 'Sáng',
     reason: 'Kẹt xe',
     note: null,
-    status: 'Chờ duyệt',
+    status: 'OPEN',
     approver: ADMIN,
     decidedBy: null,
     decidedAt: null,

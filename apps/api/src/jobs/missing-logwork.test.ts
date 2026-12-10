@@ -119,14 +119,14 @@ describe('dòng logwork trước khi Admin quyết', () => {
     sim.at(NEXT, '09:10');
     await sim.addLogworkOn('TNM003', DAY, LINE);
 
-    expect((await h.repos.requests.get(id))?.status).toBe('Đã có logwork');
+    expect((await h.repos.requests.get(id))?.status).toBe('HAS_LOGWORK');
     expect(outcomesOf(h, id)).toEqual([{ status: 'Has logwork', by: null, at: vn(NEXT, '09:10') }]);
     expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('Có');
     const logs = (await h.repos.logs.listInRange(D, parseLocalDate(NEXT))).filter((l) => l.recordId === id);
-    expect(logs.map((l) => [l.actor, l.source, l.oldValue, l.newValue])).toEqual([['TNM003', 'HAS_LOGWORK', 'Chờ duyệt', 'Đã có logwork']]);
+    expect(logs.map((l) => [l.actor, l.source, l.oldValue, l.newValue])).toEqual([['TNM003', 'HAS_LOGWORK', 'OPEN', 'HAS_LOGWORK']]);
     const late = await sim.pressDecision('TNM020', id, 'reject');
     expect(late).toMatchObject({ kind: 'message' });
-    expect((await h.repos.requests.get(id))?.status).toBe('Đã có logwork');
+    expect((await h.repos.requests.get(id))?.status).toBe('HAS_LOGWORK');
   });
 });
 
@@ -158,7 +158,7 @@ describe('Admin quyết', () => {
     await sim.addLogworkOn('TNM003', DAY, LINE);
     await runClock(h, vn('2026-12-09', '00:05'));
     expect((await h.repos.logworkEntries.listDay('TNM003', D)).map((e) => e.content)).toEqual([LINE.content]);
-    expect((await h.repos.requests.get(id))?.status).toBe('Từ chối');
+    expect((await h.repos.requests.get(id))?.status).toBe('REJECTED');
     expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('Không');
     expect(await dayViolations(h, 'TNM003')).toEqual(['NO_LOGWORK']);
   });
@@ -169,7 +169,7 @@ describe('Admin quyết', () => {
     sim.at(NEXT, '09:00');
     await sim.pressDecision('TNM020', id, 'approve');
     await sim.addLogworkOn('TNM003', DAY, LINE);
-    expect((await h.repos.requests.get(id))?.status).toBe('Đã duyệt');
+    expect((await h.repos.requests.get(id))?.status).toBe('ACCEPTED');
     expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('Đã giải trình');
     expect(await dayViolations(h, 'TNM003')).toEqual([]);
   });
@@ -188,9 +188,9 @@ describe('HTTP', () => {
       return (await (await app.request('/api/actions', { method: 'POST', headers, body })).json()) as ActionResultDto;
     };
     expect(await decide('tnm020@tenomad.test')).toMatchObject({ kind: 'message', text: 'You do not have permission to decide on this request.' });
-    expect((await h.repos.requests.get(id))?.status).toBe('Chờ duyệt');
+    expect((await h.repos.requests.get(id))?.status).toBe('OPEN');
     expect(await decide('tnm021@tenomad.test')).toMatchObject({ kind: 'view' });
-    expect((await h.repos.requests.get(id))?.status).toBe('Từ chối');
+    expect((await h.repos.requests.get(id))?.status).toBe('REJECTED');
   });
 });
 
@@ -204,11 +204,11 @@ describe('mở lại', () => {
     const version = String((await h.repos.requests.get(id))!.version);
     await sim.press('TNM021', 'reopen', { requestId: id, reason: 'Đã có logwork', version });
 
-    expect((await h.repos.requests.get(id))?.status).toBe('Chờ duyệt');
+    expect((await h.repos.requests.get(id))?.status).toBe('OPEN');
     expect(outcomesOf(h, id).map((o) => o?.status)).toEqual(['Rejected', 'Reopened']);
     expect((await h.repos.logs.listInRange(D, parseLocalDate(NEXT))).filter((l) => l.recordId === id).map((l) => [l.source, l.newValue])).toEqual([
-      ['ADMIN_DECISION', 'Từ chối'],
-      ['REOPENED', 'Chờ duyệt'],
+      ['ADMIN_DECISION', 'REJECTED'],
+      ['REOPENED', 'OPEN'],
     ]);
     expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('Có');
     expect(await dayViolations(h, 'TNM003')).toEqual([]);
@@ -225,7 +225,7 @@ describe('sau khi việc đã xong vì có dòng', () => {
     sim.at(NEXT, '09:20');
     await sim.deleteLogworkOn('TNM003', DAY, lineId);
 
-    expect((await h.repos.requests.get(id))?.status).toBe('Chờ duyệt');
+    expect((await h.repos.requests.get(id))?.status).toBe('OPEN');
     expect(outcomesOf(h, id)).toEqual([
       { status: 'Has logwork', by: null, at: vn(NEXT, '09:10') },
       { status: 'Reopened', by: null, at: vn(NEXT, '09:20') },

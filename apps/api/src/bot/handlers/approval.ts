@@ -33,8 +33,8 @@ export const asItem = (r: HrRequest): AdminItem => ({ subject: r.personnelId, op
  * nên không mở lại, ca vắng đã hủy vì người đó bấm In hay ngày thiếu logwork đã có dòng thì không còn gì để quyết.
  */
 const reopenable = (r: HrRequest) =>
-  ((r.type === 'LATE_GRACE' || r.type === 'NO_LOGWORK') && (r.status === 'Đã duyệt' || r.status === 'Từ chối')) ||
-  (r.type === 'ABSENT_SHIFT' && r.status === 'Đã duyệt');
+  ((r.type === 'LATE_GRACE' || r.type === 'NO_LOGWORK') && (r.status === 'ACCEPTED' || r.status === 'REJECTED')) ||
+  (r.type === 'ABSENT_SHIFT' && r.status === 'ACCEPTED');
 
 const nameOf = (employees: Employee[], personnelId: string | null) =>
   employees.find((e) => e.personnelId === personnelId)?.fullName ?? personnelId ?? '—';
@@ -88,7 +88,7 @@ export async function approvalStateOf(
   retry = false,
 ): Promise<ApprovalView['state']> {
   if (isOpenRequest(request.status)) {
-    const held = request.status === 'Tạm hoãn' && request.decidedBy !== null && request.decidedAt !== null;
+    const held = request.status === 'PENDING' && request.decidedBy !== null && request.decidedAt !== null;
     return {
       kind: 'pending',
       approveBlocked: await approveBlockedOf(deps, request),
@@ -107,10 +107,10 @@ export async function approvalStateOf(
 
 /** Báo cho người bấm trễ: đơn đã đổi từ lúc người đó mở trang. */
 export function staleMessage(r: HrRequest, employees: Employee[]): string {
-  if (r.status === 'Đã hủy' && r.decidedAt !== null) {
+  if (r.status === 'CANCELLED' && r.decidedAt !== null) {
     return `${nameOf(employees, r.personnelId)} checked in at ${formatTime(r.decidedAt)}; this absent shift is closed.`;
   }
-  if (r.status === 'Đã có logwork' && r.decidedAt !== null) {
+  if (r.status === 'HAS_LOGWORK' && r.decidedAt !== null) {
     return `${nameOf(employees, r.personnelId)} added logwork at ${formatTime(r.decidedAt)}; nothing to decide.`;
   }
   if (r.decidedBy !== null && r.decidedAt !== null) {
@@ -227,9 +227,9 @@ const DECISION_OUTCOME: Record<Extract<ActionData, { verb: 'decide' }>['decision
 };
 
 const DECISION_STATUS: Record<Extract<ActionData, { verb: 'decide' }>['decision'], RequestStatus> = {
-  approve: 'Đã duyệt',
-  pending: 'Tạm hoãn',
-  reject: 'Từ chối',
+  approve: 'ACCEPTED',
+  pending: 'PENDING',
+  reject: 'REJECTED',
 };
 
 /** Accept, Pending hoặc Reject một đơn còn mở. Ai ghi trước thắng; lượt mang phiên bản cũ nhận "Already decided by X". */
@@ -317,7 +317,7 @@ export async function handleDecision(
   return respond(decided, decidedMessage(decided), !ok);
 }
 
-/** Mở lại một đơn ân hạn đã quyết: bắt buộc lý do, đơn về `Chờ duyệt`, ghi một dòng log và tính lại công ngày đó. */
+/** Mở lại một đơn ân hạn đã quyết: bắt buộc lý do, đơn về `OPEN`, ghi một dòng log và tính lại công ngày đó. */
 export async function handleReopen(
   deps: BotDeps,
   actor: Employee,
@@ -338,7 +338,7 @@ export async function handleReopen(
       const refusal = refuseReopen(asItem(current), actor, a.version, a.reason);
       if (refusal !== null) throw new RefusedError(refusal);
       previous = current.status;
-      return { ...current, status: 'Chờ duyệt', decidedBy: null, decidedAt: null, absence: null, version: current.version + 1 };
+      return { ...current, status: 'OPEN', decidedBy: null, decidedAt: null, absence: null, version: current.version + 1 };
     });
   } catch (e) {
     if (!(e instanceof RefusedError)) throw e;
