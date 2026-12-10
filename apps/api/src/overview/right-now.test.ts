@@ -20,7 +20,7 @@ describe('Right now: ô chưa vào ca đổi nghĩa theo giờ', () => {
   test('trước khi khung In sáng mở (07:30): chưa có danh sách, kèm giờ mở', async () => {
     const s = overviewSetup('07:30');
     const r = working(await s.overview());
-    expect(r.notIn).toEqual({ phase: 'beforeWindow', opensAt: vn('2026-12-07', '07:45').toISOString() });
+    expect(r.notYetIn).toEqual({ phase: 'beforeWindow', opensAt: vn('2026-12-07', '07:45').toISOString() });
     expect(r).toMatchObject({ mustPunch: 8, checkedIn: 0, openShifts: 16, missingEntries: 0 });
     expect(r.absence).toEqual({ P: 0, Ô: 0, KL: 0, Ro: 0 });
   });
@@ -40,8 +40,8 @@ describe('Right now: Chưa check-in rồi ca vắng', () => {
     await punchIn(s, '07:50', 'Sáng', ['TNM001', 'TNM010']);
     const r = working(await s.overview());
     expect(r).toMatchObject({ mustPunch: 8, checkedIn: 2 });
-    expect(r.notIn).toMatchObject({ phase: 'notCheckedIn', until: vn(DAY, '08:30').toISOString(), total: 6 });
-    expect(r.notIn.phase === 'notCheckedIn' && r.notIn.people.map((p) => p.personnelId).sort()).toEqual(except('TNM001', 'TNM010'));
+    expect(r.notYetIn).toMatchObject({ phase: 'notCheckedIn', until: vn(DAY, '08:30').toISOString(), total: 6 });
+    expect(r.notYetIn.phase === 'notCheckedIn' && r.notYetIn.people.map((p) => p.personnelId).sort()).toEqual(except('TNM001', 'TNM010'));
     // Trước 08:30 chỉ ca sáng có khung In mở: cùng danh sách với mục "Not Checked In" của báo cáo ngày.
     const report = await s.report();
     expect(report.sections.find((x) => x.heading === 'Not Checked In')).toMatchObject({ items: { length: 6 } });
@@ -52,7 +52,7 @@ describe('Right now: Chưa check-in rồi ca vắng', () => {
     await punchIn(s, '08:00', 'Sáng', except('TNM001', 'TNM002', 'TNM003', 'TNM021'));
     await s.at('08:30');
     let r = working(await s.overview());
-    expect(r.notIn).toEqual({
+    expect(r.notYetIn).toEqual({
       phase: 'absent',
       total: 4,
       people: [
@@ -70,7 +70,7 @@ describe('Right now: Chưa check-in rồi ca vắng', () => {
     await s.decideAbsence('TNM002', 'Sáng', 'KL');
     await s.decideAbsence('TNM003', 'Sáng', 'Ro');
     r = working(await s.overview());
-    expect(r.notIn).toEqual({ phase: 'absent', total: 1, people: [{ personnelId: 'TNM021', fullName: 'Bùi Admin 2', shift: 'Sáng' }] });
+    expect(r.notYetIn).toEqual({ phase: 'absent', total: 1, people: [{ personnelId: 'TNM021', fullName: 'Bùi Admin 2', shift: 'Sáng' }] });
     expect(r.absence).toEqual({ P: 1, Ô: 0, KL: 1, Ro: 1 });
     // Nghỉ cả ca sáng mà ca chiều vẫn phải làm: vẫn là người phải chấm công.
     expect(r.mustPunch).toBe(8);
@@ -80,10 +80,10 @@ describe('Right now: Chưa check-in rồi ca vắng', () => {
     const s = overviewSetup('07:55');
     await punchIn(s, '08:00', 'Sáng', except('TNM003'));
     await s.at('08:30');
-    expect(working(await s.overview()).notIn).toMatchObject({ phase: 'absent', total: 1 });
+    expect(working(await s.overview()).notYetIn).toMatchObject({ phase: 'absent', total: 1 });
     await s.punchAt('08:45', 'TNM003', 'CHECK_IN', 'Sáng');
     const r = working(await s.overview());
-    expect(r.notIn).toEqual({ phase: 'absent', total: 0, people: [] });
+    expect(r.notYetIn).toEqual({ phase: 'absent', total: 0, people: [] });
     expect(r.checkedIn).toBe(8);
   });
 
@@ -93,14 +93,14 @@ describe('Right now: Chưa check-in rồi ca vắng', () => {
     await s.at('08:30');
     // Giữa hai ca: vẫn là ca vắng sáng chờ quyết.
     s.h.clock.set(vn(DAY, '13:00'));
-    expect(working(await s.overview()).notIn).toMatchObject({ phase: 'absent', total: 1 });
+    expect(working(await s.overview()).notYetIn).toMatchObject({ phase: 'absent', total: 1 });
 
     await punchIn(s, '13:16', 'Chiều', ['TNM001']);
     s.h.clock.set(vn(DAY, '13:20'));
     let r = working(await s.overview());
     // Theo GLOSSARY: chưa có In ca chiều là Chưa check-in, dù đã làm ca sáng (TNM010...); TNM001 đã In chiều.
-    expect(r.notIn).toMatchObject({ phase: 'notCheckedIn', until: vn(DAY, '14:00').toISOString(), total: 7 });
-    expect(r.notIn.phase === 'notCheckedIn' && r.notIn.people.map((p) => p.personnelId).sort()).toEqual(except('TNM001'));
+    expect(r.notYetIn).toMatchObject({ phase: 'notCheckedIn', until: vn(DAY, '14:00').toISOString(), total: 7 });
+    expect(r.notYetIn.phase === 'notCheckedIn' && r.notYetIn.people.map((p) => p.personnelId).sort()).toEqual(except('TNM001'));
     // "Checked in x/y" vẫn đếm như báo cáo: có In ở bất kỳ ca nào.
     expect(r).toMatchObject({ mustPunch: 8, checkedIn: 7 });
     // Báo cáo ngày chỉ liệt kê người chưa có In cả ngày: chênh lệch này đã được chấp nhận.
@@ -109,9 +109,9 @@ describe('Right now: Chưa check-in rồi ca vắng', () => {
     await punchIn(s, '13:35', 'Chiều', ['TNM010']);
     await s.at('14:00');
     r = working(await s.overview());
-    expect(r.notIn.phase).toBe('absent');
-    expect(r.notIn.phase === 'absent' && r.notIn.total).toBe(7);
-    expect(r.notIn.phase === 'absent' && r.notIn.people.map((p) => `${p.personnelId} ${p.shift}`)).toEqual([
+    expect(r.notYetIn.phase).toBe('absent');
+    expect(r.notYetIn.phase === 'absent' && r.notYetIn.total).toBe(7);
+    expect(r.notYetIn.phase === 'absent' && r.notYetIn.people.map((p) => `${p.personnelId} ${p.shift}`)).toEqual([
       'TNM003 Sáng',
       'TNM021 Chiều',
       'TNM012 Chiều',
@@ -131,12 +131,12 @@ describe('Right now: Chưa check-in rồi ca vắng', () => {
     }));
     const s = overviewSetup('08:00', { employees: [...FIXTURE_EMPLOYEES, ...extra] });
     let r = working(await s.overview());
-    expect(r.notIn).toMatchObject({ phase: 'notCheckedIn', total: 12 });
-    expect(r.notIn.phase === 'notCheckedIn' && r.notIn.people).toHaveLength(8);
+    expect(r.notYetIn).toMatchObject({ phase: 'notCheckedIn', total: 12 });
+    expect(r.notYetIn.phase === 'notCheckedIn' && r.notYetIn.people).toHaveLength(8);
 
     await punchIn(s, '08:05', 'Sáng', [...ALL, ...extra.map((e) => e.personnelId)]);
     r = working(await s.overview());
-    expect(r.notIn).toMatchObject({ phase: 'notCheckedIn', total: 0, people: [] });
+    expect(r.notYetIn).toMatchObject({ phase: 'notCheckedIn', total: 0, people: [] });
   });
 });
 
@@ -152,7 +152,7 @@ describe('Right now: Ca thiếu mốc tách khỏi Vắng không phép', () => {
     const r = working(await s.overview());
     expect(r.missingEntries).toBe(1);
     expect(r.absence).toEqual({ P: 0, Ô: 0, KL: 0, Ro: 1 });
-    expect(r.notIn.phase === 'absent' && r.notIn.people.map((p) => `${p.personnelId} ${p.shift}`)).toEqual([
+    expect(r.notYetIn.phase === 'absent' && r.notYetIn.people.map((p) => `${p.personnelId} ${p.shift}`)).toEqual([
       'TNM002 Sáng',
       'TNM003 Chiều',
       'TNM002 Chiều',
@@ -168,7 +168,7 @@ describe('Right now: Ca thiếu mốc', () => {
     await s.at('18:00');
     const r = working(await s.overview());
     expect(r.missingEntries).toBe(0);
-    expect(r.notIn).toMatchObject({ phase: 'absent', total: 16 });
+    expect(r.notYetIn).toMatchObject({ phase: 'absent', total: 16 });
     expect((await s.report()).sections.find((x) => x.heading === 'Missing Data')).toMatchObject({ items: { length: 0 } });
   });
 
@@ -183,7 +183,7 @@ describe('Right now: Ca thiếu mốc', () => {
     await s.at('23:59');
     const r = working(await s.overview());
     expect(r.missingEntries).toBe(2);
-    expect(r.notIn).toMatchObject({ phase: 'absent', total: 2 });
+    expect(r.notYetIn).toMatchObject({ phase: 'absent', total: 2 });
     expect((await s.report()).sections.find((x) => x.heading === 'Missing Data')).toMatchObject({ items: { length: 1 } });
   });
 });

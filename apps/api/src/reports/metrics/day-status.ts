@@ -1,8 +1,8 @@
 import type { ShiftName, ShiftStatus } from '../../shared/model/attendance.js';
 import type { LeaveHalf, LeaveType } from '../../shared/model/leave.js';
 import type { ShiftConfig } from '../../shared/ports/attendance-rules.js';
-import { instantAt, type LocalDate, type LocalTime } from '../../shared/time.js';
-import { ABSENT_AM_AT, ABSENT_PM_AT } from '../../jobs/schedule.js';
+import { absentAt, checkInOpensAt } from '../../shared/shift-times.js';
+import type { LocalDate } from '../../shared/time.js';
 import type { DayFact, PersonRef, ShiftFact } from '../facts.js';
 import type { Period } from './charts.js';
 import { LABELS } from '../labels.js';
@@ -136,20 +136,14 @@ export function unexcusedAbsences(facts: DayFact[]): PersonRef[] {
     .map(personOf);
 }
 
-const MINUTE_MS = 60_000;
-
 /**
- * Chưa check-in (GLOSSARY, `checkIn.notYet`): người có ít nhất một ca phải làm mà khung In đã mở lúc `now`, ca đó chưa
+ * Chưa check-in (GLOSSARY, `notCheckedIn`): người có ít nhất một ca phải làm mà khung In đã mở lúc `now`, ca đó chưa
  * có mốc In, chưa có ca vắng phủ, và chưa tới giờ ca đó thành ca vắng (08:30 sáng, 14:00 chiều). Đếm theo người.
  * Khác danh sách "Not Checked In" của báo cáo ngày (`checkInStatus`, người chưa có In ở ca nào): từ khi khung In chiều
  * mở tới 14:00, người đã làm ca sáng mà chưa In chiều cũng có ở đây.
  */
 export function notCheckedIn(facts: DayFact[], now: Date, shifts: ShiftConfig): PersonRef[] {
-  const pending = (f: DayFact, s: ShiftFact) => {
-    const start: LocalTime = s.shift === 'Sáng' ? shifts.morning.start : shifts.afternoon.start;
-    const opens = instantAt(f.date, start).getTime() - shifts.checkInOpensBeforeMinutes * MINUTE_MS;
-    const absentAt = instantAt(f.date, s.shift === 'Sáng' ? ABSENT_AM_AT : ABSENT_PM_AT).getTime();
-    return !s.hasIn && !s.absenceCovered && opens <= now.getTime() && now.getTime() < absentAt;
-  };
+  const pending = (f: DayFact, s: ShiftFact) =>
+    !s.hasIn && !s.absenceCovered && checkInOpensAt(f.date, s.shift, shifts) <= now && now < absentAt(f.date, s.shift);
   return facts.filter((f) => f.eligible && requiredShifts(f).some((s) => pending(f, s))).map(personOf);
 }

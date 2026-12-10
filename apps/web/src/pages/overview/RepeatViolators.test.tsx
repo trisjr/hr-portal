@@ -36,10 +36,3 @@ test('không có ai: một dòng chữ', async () => {
   expect(within(block).getByText('No repeat violators this week')).toBeInTheDocument();
   expect(within(block).queryByRole('list')).not.toBeInTheDocument();
 });
-
-test('không có trường thì không có khối', async () => {
-  mockApi({ 'GET /api/me': () => json(adminMe), 'GET /api/overview': () => json(overviewDto()) });
-  renderRoute('/tong-quan');
-  await screen.findByRole('region', { name: 'Right now' });
-  expect(screen.queryByRole('region', { name: HEADING })).not.toBeInTheDocument();
-});

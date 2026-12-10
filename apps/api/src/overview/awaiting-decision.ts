@@ -8,16 +8,15 @@ import { pendingForViewer } from '../site/pending.js';
 import type { OverviewContext } from './context.js';
 
 /**
- * Việc còn mở người xem thấy ở trang Approvals (`pendingForViewer`). Owner không có hồ sơ không quyết được gì nên trang
- * Approvals của họ rỗng; Overview vẫn cho họ thấy hàng chờ: mọi việc còn mở trong cùng khoảng ngày, không có việc nào
- * của chính họ để loại.
+ * Việc còn mở người xem thấy ở trang Approvals (`pendingForViewer`). Owner không có quyền Admin thì không quyết được gì
+ * nên trang Approvals của họ rỗng; Overview vẫn cho họ thấy cả hàng chờ: mọi việc còn mở trong cùng khoảng ngày.
  */
 async function openItems(c: OverviewContext): Promise<HrRequest[]> {
   const { deps, viewer, today } = c;
   const e = viewer.employee;
   if (e !== null && hasAdminRights(e.role)) return (await pendingForViewer(deps, e, today)).map((p) => p.request);
   const all = await deps.requests.listInRange(deps.config.goLiveDate, today);
-  return all.filter((r) => isOpenRequest(r.status) && r.personnelId !== e?.personnelId);
+  return all.filter((r) => isOpenRequest(r.status));
 }
 
 function countOf(items: HrRequest[], type: RequestType): OverviewPendingCountDto {
@@ -30,12 +29,11 @@ function countOf(items: HrRequest[], type: RequestType): OverviewPendingCountDto
  * từ ngày làm việc cuối tháng (theo lịch ngày làm việc của job: cuối tuần, Ngày lễ); `null` ngoài khung đó.
  */
 function closingMonth(c: OverviewContext): MonthRef | null {
-  const { deps, input, today, now } = c;
-  if (openRange(now, deps.config.goLiveDate).from < firstOfMonth(today)) return previousMonthOf(today);
+  const { deps, input, today } = c;
+  if (openRange(input.ctx.now, deps.config.goLiveDate).from < firstOfMonth(today)) return previousMonthOf(today);
   const month = monthOf(today);
-  const holidays = input.dataset.holidays.map((h) => h.date);
   let lastWorkingDay = lastDayOf(month);
-  while (!input.rules.isWorkingDay(lastWorkingDay, holidays)) lastWorkingDay = addDays(lastWorkingDay, -1);
+  while (!c.isWorkingDay(lastWorkingDay)) lastWorkingDay = addDays(lastWorkingDay, -1);
   return today >= lastWorkingDay ? month : null;
 }
 
@@ -56,7 +54,7 @@ async function monthCloseLine(c: OverviewContext): Promise<OverviewAwaitingDecis
 
 /** Khối "Awaiting decision": chỉ vai Admin (Admin, CEO, owner); Head không có. */
 export async function awaitingDecisionBlock(c: OverviewContext): Promise<OverviewAwaitingDecisionDto | undefined> {
-  if (c.audience.role !== 'Admin') return undefined;
+  if (c.input.audience.role === 'Head') return undefined;
   const items = await openItems(c);
   return {
     lateGrace: countOf(items, 'LATE_GRACE'),

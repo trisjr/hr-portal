@@ -1,6 +1,5 @@
 import type { OverviewTrendDto } from '@hr-portal/contract';
 import { adminDailyData } from '../reports/daily/admin.js';
-import { headDailyData } from '../reports/daily/head.js';
 import { LABELS } from '../reports/labels.js';
 import { rateFigure, type RatePeriod } from '../reports/metrics/charts.js';
 import { formatDate } from '../shared/format.js';
@@ -15,7 +14,7 @@ const figure = (trend: RatePeriod<LocalDate>[]) => rateFigure(trend, formatDate,
  * đếm riêng. Head chỉ có On-time của Unit mình, như báo cáo ngày Head.
  */
 export function trendBlock(c: OverviewContext): OverviewTrendDto {
-  if (c.audience.role === 'Head') return { onTime: figure(headDailyData(c.input, c.today).onTimeTrend) };
+  if (c.input.audience.role === 'Head') return { onTime: figure(c.headDaily().onTimeTrend) };
   const d = adminDailyData(c.input, c.today);
   return {
     onTime: figure(d.onTimeTrend),

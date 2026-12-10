@@ -11,9 +11,9 @@ afterEach(() => {
 
 const comparison: OverviewDto['unitComparison'] = {
   units: [
-    { unit: 'Ocean', attendance: 1, onTime: 0.9 },
-    { unit: 'Pixel', attendance: 8 / 13, onTime: 0.875 },
-    { unit: 'Mountain', attendance: null, onTime: null },
+    { unit: 'Ocean', attendance: { value: 1, display: '100.0%' }, onTime: { value: 0.9, display: '90.0%' } },
+    { unit: 'Pixel', attendance: { value: 8 / 13, display: '61.5%' }, onTime: { value: 0.875, display: '87.5%' } },
+    { unit: 'Mountain', attendance: { value: null, display: '—' }, onTime: { value: null, display: '—' } },
   ],
 };
 

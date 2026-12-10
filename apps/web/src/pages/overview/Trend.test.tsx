@@ -69,10 +69,3 @@ test('hôm nay chưa có số (mẫu số 0) thì hiện —', async () => {
   const block = await show(adminMe, overviewDto({ trend: { ...companyTrend(), onTime: rate(['75.0%', '75.0%', '100.0%', '75.0%', '—']) } }));
   expect(within(cell(block, 'On-time')).getByText('—')).toBeInTheDocument();
 });
-
-test('không có trường trend thì không có khối', async () => {
-  mockApi({ 'GET /api/me': () => json(adminMe), 'GET /api/overview': () => json(overviewDto()) });
-  renderRoute('/tong-quan');
-  await screen.findByRole('region', { name: 'Right now' });
-  expect(screen.queryByRole('region', { name: '5-day trend' })).not.toBeInTheDocument();
-});

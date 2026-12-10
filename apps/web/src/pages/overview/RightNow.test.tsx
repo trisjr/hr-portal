@@ -24,8 +24,8 @@ test('Admin thấy các số của hôm nay', async () => {
   expect(cell(block, 'Checked in')).toHaveTextContent('19/24');
   expect(cell(block, 'Absent shifts awaiting decision')).toHaveTextContent('2');
   expect(cell(block, 'Not checked out')).toHaveTextContent('17');
-  expect(cell(block, 'Late shifts')).toHaveTextContent('2(1 graced shift)');
-  expect(cell(block, 'Leave and absence')).toHaveTextContent('4(P 2 · KL 1 · Ro 1)');
+  expect(cell(block, 'Late shifts')).toHaveTextContent('2 (1 graced shift)');
+  expect(cell(block, 'Leave and absence')).toHaveTextContent('4 (P 2 · KL 1 · Ro 1)');
   expect(cell(block, 'Missing punches')).toHaveTextContent('3');
   expect(cell(block, 'Open shifts')).toHaveTextContent('30');
 });
@@ -41,7 +41,7 @@ test('trước 08:30: ô và danh sách là Chưa check-in, ghi giờ thành ca 
   const people = Array.from({ length: 8 }, (_, i) => ({ personnelId: `P${i}`, fullName: `Người ${i + 1}` }));
   const block = await show(
     adminMe,
-    overviewDto({ rightNow: workingRightNow({ notIn: { phase: 'notCheckedIn', until: '2026-12-09T01:30:00.000Z', total: 11, people } }) }),
+    overviewDto({ rightNow: workingRightNow({ notYetIn: { phase: 'notCheckedIn', until: '2026-12-09T01:30:00.000Z', total: 11, people } }) }),
   );
   expect(cell(block, 'Not checked in')).toHaveTextContent('11');
   expect(within(block).getByText('Becomes an absent shift at 08:30')).toBeInTheDocument();
@@ -50,13 +50,13 @@ test('trước 08:30: ô và danh sách là Chưa check-in, ghi giờ thành ca 
 });
 
 test('trước khi khung In mở: một dòng ghi giờ mở, chưa có danh sách', async () => {
-  const block = await show(adminMe, overviewDto({ rightNow: workingRightNow({ notIn: { phase: 'beforeWindow', opensAt: '2026-12-09T00:45:00.000Z' } }) }));
+  const block = await show(adminMe, overviewDto({ rightNow: workingRightNow({ notYetIn: { phase: 'beforeWindow', opensAt: '2026-12-09T00:45:00.000Z' } }) }));
   expect(within(block).getByText('Check-in opens at 07:45')).toBeInTheDocument();
   expect(within(block).queryByRole('list')).not.toBeInTheDocument();
 });
 
 test('danh sách rỗng là một dòng chữ', async () => {
-  const block = await show(adminMe, overviewDto({ rightNow: workingRightNow({ notIn: { phase: 'absent', total: 0, people: [] } }) }));
+  const block = await show(adminMe, overviewDto({ rightNow: workingRightNow({ notYetIn: { phase: 'absent', total: 0, people: [] } }) }));
   expect(within(block).getByText('No absent shifts awaiting decision')).toBeInTheDocument();
   expect(within(block).queryByRole('link', { name: 'See all' })).not.toBeInTheDocument();
 });
