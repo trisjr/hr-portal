@@ -253,4 +253,30 @@ describe('migration mã tiếng Anh (#219): DB dữ liệu cũ', () => {
     expect(await vietnameseIn(db, 'bot_state', "intent->>'kind'")).toEqual([]);
     expect(await vietnameseIn(db, 'notifications', 'kind')).toEqual([]);
   });
+
+  test('Nguồn mốc và nguồn log điều chỉnh là mã (#224)', async () => {
+    const audits = await db.query<{ record_id: string; source_audit: unknown }>(
+      'SELECT record_id, source_audit FROM attendance_records ORDER BY record_id',
+    );
+    expect(Object.fromEntries(audits.rows.map((r) => [r.record_id, r.source_audit]))).toEqual({
+      'ATT-20261202-TNM008': ['SELF'],
+      'ATT-20261203-TNM008': [],
+      'ATT-20261204-TNM008': [],
+      'ATT-20261207-TNM008': ['SELF'],
+      'ATT-20261207-TNM009': ['SELF', 'ADMIN_PROXY'],
+    });
+    const sources = await db.query<{ source: string }>('SELECT source FROM adjustment_logs ORDER BY id');
+    expect(sources.rows.map((r) => r.source)).toEqual([
+      'ADMIN_DECISION',
+      'ADMIN_DECISION',
+      'REOPENED',
+      'ADMIN_DECISION',
+      'ABSENCE_CANCELLED',
+      'HAS_LOGWORK',
+      'ADMIN_DECISION',
+      'ADMIN_PROXY',
+    ]);
+    expect(await vietnameseIn(db, 'attendance_records', 'jsonb_array_elements_text(source_audit)')).toEqual([]);
+    expect(await vietnameseIn(db, 'adjustment_logs', 'source')).toEqual([]);
+  });
 });
