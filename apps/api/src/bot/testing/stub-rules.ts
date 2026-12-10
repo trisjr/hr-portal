@@ -79,8 +79,8 @@ export class StubRules implements AttendanceRules {
   }
 
   /** Quy tắc thật: `pnpm dev` dùng bản này cho sync Bảng giờ. */
-  workedHours(record: WorkedPunches | null): number {
-    return workedHours(record);
+  workedHours(workDate: LocalDate, record: WorkedPunches | null, shifts: ShiftConfig): number {
+    return workedHours(workDate, record, shifts);
   }
 
   /** Quy tắc thật: test MCP xét đang trong ca theo mốc thật. */

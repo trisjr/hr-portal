@@ -107,8 +107,8 @@ export interface AttendanceRules {
   isWorkingDay(date: LocalDate, holidays: LocalDate[]): boolean;
   /** Thứ 7 hoặc CN. */
   isWeekend(date: LocalDate): boolean;
-  /** Giờ làm: tổng giờ hai ca theo mốc thật, ca thiếu In hoặc Out tính 0; giờ thập phân làm tròn 2 chữ số. */
-  workedHours(record: WorkedPunches | null): number;
+  /** Giờ làm: tổng giờ hai ca, In sớm tính từ đầu ca, cả ngày tối đa 8 giờ, ca thiếu In hoặc Out tính 0; giờ thập phân làm tròn 2 chữ số. */
+  workedHours(workDate: LocalDate, record: WorkedPunches | null, shifts: ShiftConfig): number;
   /** Đang trong ca lúc `now` theo bản ghi ngày của `now` (ADR 0011): agent ghi logwork thẳng, không thành bản nháp. */
   isOnShift(record: OnShiftPunches | null, now: Date, shifts: ShiftConfig): boolean;
 }
