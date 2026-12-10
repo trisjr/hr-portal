@@ -16,6 +16,12 @@ export function reportDates(week: IsoWeek, now: Date): LocalDate[] {
   return isoWeekDates(week).filter((d) => d <= today);
 }
 
+/** Thứ 2 đến thứ 6 của tuần sau ngày VN của `now`: chỉ để giữ chỗ cột, không tính gì. */
+export function upcomingDates(week: IsoWeek, now: Date): LocalDate[] {
+  const today = localDateOf(now);
+  return isoWeekDates(week).filter((d) => d > today);
+}
+
 /** Fact của mọi người chấm công cho các ngày đã tới của một tuần. */
 export function weekFacts(input: ReportInput, week: IsoWeek): DayFact[] {
   const { dataset, ctx, rules, shifts } = input;

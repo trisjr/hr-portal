@@ -389,6 +389,19 @@ describe('lưới người × ngày × ca', () => {
     ]);
   });
 
+  test('ngày chưa tới thành cột upcoming ở cuối, ô null; summary chỉ đếm ngày đã qua', () => {
+    const facts = [row('An', MON, RO, LATE)];
+    const section = gridSection('Grid', attendanceGrid(facts, [MON], [TUE]), 'Empty');
+    expect(section.columns).toEqual([
+      { group: 'Mon 30/11', label: 'AM' },
+      { group: 'Mon 30/11', label: 'PM' },
+      { group: 'Tue 01/12', label: 'AM', upcoming: true },
+      { group: 'Tue 01/12', label: 'PM', upcoming: true },
+    ]);
+    expect(section.rows[0]!.cells.map((c) => c?.code ?? null)).toEqual(['Ro', '20', null, null]);
+    expect(section.summary).toBe('1 member, 1 day: 1 missing-data shift, 1 late shift.');
+  });
+
   test('hàng sắp theo số ô Ro giảm dần, rồi số ca muộn, rồi tên', () => {
     const facts = [
       row('An', MON, A, A),

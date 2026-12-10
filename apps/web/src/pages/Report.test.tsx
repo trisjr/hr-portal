@@ -308,6 +308,8 @@ const chartReport: ReportDto = {
       columns: [
         { group: 'Mon 30/11', label: 'AM' },
         { group: 'Mon 30/11', label: 'PM' },
+        { group: 'Tue 01/12', label: 'AM', upcoming: true },
+        { group: 'Tue 01/12', label: 'PM', upcoming: true },
       ],
       rows: [
         {
@@ -315,9 +317,11 @@ const chartReport: ReportDto = {
           cells: [
             { code: '12', tone: 'warning', title: 'Mon 30/11, morning: late 12 min' },
             { code: 'Ro', tone: 'critical', title: 'Mon 30/11, afternoon: missing data' },
+            null,
+            null,
           ],
         },
-        { label: 'Trần Thị B', cells: [{ code: 'X', tone: 'good', title: 'Mon 30/11, morning: on time' }, null] },
+        { label: 'Trần Thị B', cells: [{ code: 'X', tone: 'good', title: 'Mon 30/11, morning: on time' }, null, null, null] },
       ],
       legend: [
         { code: 'X', label: 'On time', tone: 'good' },
@@ -377,6 +381,10 @@ test('ranking: mỗi dòng có tên, ghi chú và số; matrix là bảng có ti
   expect(within(grid).getAllByRole('rowheader').map((h) => h.textContent)).toEqual(['Lê Văn C', 'Trần Thị B']);
   expect(within(grid).getByText('Mon 30/11, afternoon: missing data')).toBeInTheDocument();
   expect(within(grid).getByRole('columnheader', { name: 'Mon 30/11' })).toHaveAttribute('colspan', '2');
+  // Ngày chưa tới: đầu cột mờ, ô trống hẳn; ô null của ngày đã qua vẫn là dấu chấm.
+  expect(within(grid).getByRole('columnheader', { name: 'Tue 01/12' })).toHaveClass('text-muted-foreground/60');
+  const cellsOf = (name: string) => within(grid).getByRole('rowheader', { name }).parentElement!.querySelectorAll('td');
+  expect([...cellsOf('Trần Thị B')].map((td) => td.textContent)).toEqual(['X' + 'Mon 30/11, morning: on time', '·', '', '']);
 });
 
 test('section kind lạ (server mới hơn trang) bị bỏ qua, các section khác vẫn hiện', async () => {

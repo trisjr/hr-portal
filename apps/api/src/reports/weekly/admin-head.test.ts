@@ -151,14 +151,18 @@ test('adminWeekly: Shifts by Day mỗi ngày đã tới một hàng, tổng bằ
   expect(total).toBe(74);
 });
 
-test('adminWeekly: giữa tuần chỉ có các hàng của ngày đã tới', () => {
+test('adminWeekly: giữa tuần Shifts by Day chỉ có ngày đã tới, Attendance Grid đủ 5 ngày với ngày chưa tới là cột upcoming', () => {
   const doc = renderAdminWeekly(adminWeeklyData(weeklyInput({ ctx: ctxAt('2026-12-08T11:00:00Z') })));
   const s = section(doc, LABELS.adminWeekly.headings.byDay);
   expect(s.kind === 'breakdown' && s.rows.map((r) => r.label)).toEqual(['Mon 07/12', 'Tue 08/12']);
   const grid = section(doc, LABELS.adminWeekly.headings.grid);
-  expect(grid.kind === 'matrix' && grid.columns.map((c) => c.group)).toEqual([
-    'Mon 07/12', 'Mon 07/12', 'Tue 08/12', 'Tue 08/12',
+  if (grid.kind !== 'matrix') throw new Error('Không phải matrix');
+  expect(grid.columns.map((c) => [c.group, c.upcoming === true])).toEqual([
+    ['Mon 07/12', false], ['Mon 07/12', false], ['Tue 08/12', false], ['Tue 08/12', false],
+    ['Wed 09/12', true], ['Wed 09/12', true], ['Thu 10/12', true], ['Thu 10/12', true], ['Fri 11/12', true], ['Fri 11/12', true],
   ]);
+  for (const row of grid.rows) expect(row.cells.slice(4)).toEqual([null, null, null, null, null, null]);
+  expect(grid.summary).toMatch(/, 2 days:/);
 });
 
 test('adminWeekly: Follow-up Next Week là ranking, số vi phạm giảm dần rồi theo tên', () => {

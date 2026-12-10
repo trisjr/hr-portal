@@ -53,6 +53,8 @@ const WORKDAYS = (() => {
 })();
 /** Thứ 2 tới hôm nay (tối đa thứ 6) của tuần đang xem. */
 const WEEK_DAYS = Array.from({ length: Math.min(weekdayOf(DAY), 4) + 1 }, (_, i) => daysAgo(weekdayOf(DAY) - i));
+/** Các ngày còn lại tới thứ 6: cột `upcoming` của lưới tuần, như `upcomingDates` của API. */
+const UPCOMING_DAYS = Array.from({ length: Math.max(4 - weekdayOf(DAY), 0) }, (_, i) => daysAgo(-(i + 1)));
 const WEEKS = [isoWeek(daysAgo(14)), isoWeek(daysAgo(7)), W];
 
 function rate(values: (number | null)[], labels: string[], prevLabel: string): ReportFigureDto {
@@ -107,7 +109,13 @@ function weekOf(people: [string, string][], gridHeading: string, emptyText: stri
     heading: gridHeading,
     summary: `${plural(rows.length, 'member')}, ${plural(WEEK_DAYS.length, 'day')}: ${missing} missing-data ${missing === 1 ? 'shift' : 'shifts'}, ${late} late ${late === 1 ? 'shift' : 'shifts'}.`,
     emptyText,
-    columns: WEEK_DAYS.flatMap((d) => [{ group: dayLabel(d), label: 'AM' }, { group: dayLabel(d), label: 'PM' }]),
+    columns: [
+      ...WEEK_DAYS.flatMap((d) => [{ group: dayLabel(d), label: 'AM' }, { group: dayLabel(d), label: 'PM' }]),
+      ...UPCOMING_DAYS.flatMap((d) => [
+        { group: dayLabel(d), label: 'AM', upcoming: true },
+        { group: dayLabel(d), label: 'PM', upcoming: true },
+      ]),
+    ],
     rows: rows.map((r) => ({
       label: r.name,
       cells: r.cells.map((c, i) => {
@@ -116,7 +124,7 @@ function weekOf(people: [string, string][], gridHeading: string, emptyText: stri
         if (isLate(c)) return { code: c, tone: 'warning' as const, title: `${title}late ${c} min` };
         const tone: Tone = c === 'X' ? 'good' : c === 'Ro' ? 'critical' : 'neutral';
         return { code: c, tone, title: title + MEANING[c] };
-      }),
+      }).concat(UPCOMING_DAYS.flatMap(() => [null, null])),
     })),
     legend: LEGEND,
   };

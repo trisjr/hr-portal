@@ -390,11 +390,11 @@ function MatrixCell({ cell }: { cell: MatrixDto['rows'][number]['cells'][number]
  * Legend và `summary` ở chân panel.
  */
 function MatrixSection({ section }: { section: MatrixDto }) {
-  const groups: { label: string; span: number }[] = [];
+  const groups: { label: string; span: number; upcoming: boolean }[] = [];
   for (const column of section.columns) {
     const last = groups.at(-1);
     if (last?.label === column.group) last.span += 1;
-    else groups.push({ label: column.group, span: 1 });
+    else groups.push({ label: column.group, span: 1, upcoming: column.upcoming === true });
   }
   const groupStart = new Set(groups.map((_, i) => sum(groups.slice(0, i).map((g) => g.span))));
   const rows = section.rows.length;
@@ -416,7 +416,11 @@ function MatrixSection({ section }: { section: MatrixDto }) {
                       key={i}
                       colSpan={group.span}
                       scope="colgroup"
-                      className={cn('label-caps px-1.5 pt-2.5 pb-1 text-center font-normal whitespace-nowrap text-label', i > 0 && 'border-l')}
+                      className={cn(
+                        'label-caps px-1.5 pt-2.5 pb-1 text-center font-normal whitespace-nowrap text-label',
+                        i > 0 && 'border-l',
+                        group.upcoming && 'text-muted-foreground/60',
+                      )}
                     >
                       {group.label}
                     </th>
@@ -430,6 +434,7 @@ function MatrixSection({ section }: { section: MatrixDto }) {
                       className={cn(
                         'px-0.5 pb-1.5 text-center font-mono text-[10px] font-normal text-muted-foreground',
                         i > 0 && groupStart.has(i) && 'border-l',
+                        column.upcoming && 'text-muted-foreground/60',
                       )}
                     >
                       {column.label}
@@ -448,7 +453,7 @@ function MatrixSection({ section }: { section: MatrixDto }) {
                     </th>
                     {row.cells.map((cell, i) => (
                       <td key={i} className={cn('px-0.5 py-1 text-center', i > 0 && groupStart.has(i) && 'border-l')}>
-                        <MatrixCell cell={cell} />
+                        {section.columns[i]?.upcoming !== true && <MatrixCell cell={cell} />}
                       </td>
                     ))}
                   </tr>
