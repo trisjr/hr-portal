@@ -755,6 +755,11 @@ export interface OverviewDto {
    * vi phạm trở lên, nhiều vi phạm trước rồi theo tên. Mọi vai xem được Overview đều có khối này.
    */
   repeatViolators?: OverviewRepeatViolatorDto[];
+  /**
+   * Chỉ Head, từ 15:00: thành viên phải logwork, có ca phải làm hôm nay mà chưa có dòng logwork nào, như mục "Without
+   * Logwork" của báo cáo ngày Head. Không có trường này với vai khác, ngày không làm việc và trước 15:00.
+   */
+  noLogwork?: { personnelId: string; fullName: string }[];
 }
 
 export interface OverviewRepeatViolatorDto {

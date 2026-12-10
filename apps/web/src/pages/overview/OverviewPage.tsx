@@ -10,6 +10,7 @@ import { useMe } from '@/session';
 import { Forbidden } from '../Forbidden';
 import { AwaitingDecisionBlock } from './AwaitingDecision';
 import { HealthBlock } from './Health';
+import { NoLogworkBlock } from './NoLogwork';
 import { RepeatViolatorsBlock } from './RepeatViolators';
 import { RightNowBlock } from './RightNow';
 import { TrendBlock } from './Trend';
@@ -27,6 +28,7 @@ function OverviewBody({ data }: { data: OverviewDto }) {
       {data.trend !== undefined && <TrendBlock block={data.trend} />}
       {data.unitComparison !== undefined && <UnitComparisonBlock block={data.unitComparison} />}
       {data.repeatViolators !== undefined && <RepeatViolatorsBlock people={data.repeatViolators} />}
+      {data.noLogwork !== undefined && <NoLogworkBlock people={data.noLogwork} />}
     </div>
   );
 }

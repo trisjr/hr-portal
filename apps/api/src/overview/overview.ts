@@ -8,6 +8,7 @@ import type { Viewer } from '../site/viewer.js';
 import { awaitingDecisionBlock } from './awaiting-decision.js';
 import type { OverviewContext } from './context.js';
 import { healthBlock } from './health.js';
+import { noLogworkBlock } from './no-logwork.js';
 import { repeatViolatorsBlock } from './repeat-violators.js';
 import { rightNowBlock } from './right-now.js';
 import { trendBlock } from './trend.js';
@@ -41,5 +42,6 @@ export async function loadOverview(deps: SiteDeps, viewer: Viewer): Promise<Over
     trend: trendBlock(c),
     unitComparison: unitComparisonBlock(c),
     repeatViolators: repeatViolatorsBlock(c),
+    noLogwork: noLogworkBlock(c),
   };
 }
