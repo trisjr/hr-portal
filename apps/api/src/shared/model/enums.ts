@@ -14,7 +14,6 @@ export const LOGWORK_STATUSES = ['LOGGED', 'MISSING', 'EXPLAINED', 'READ_ERROR',
 export const ATTENDANCE_FLAGS = ['AUTO_OUT_MORNING'] as const;
 export const ROLES = ['Member', 'Head', 'Admin', 'CEO'] as const;
 export const LEAVE_TYPES = ['P', 'Ô', 'KL'] as const;
-export const LEAVE_HALVES = ['FULL_DAY', 'MORNING', 'AFTERNOON'] as const;
 export const SHIFTS = ['MORNING', 'AFTERNOON'] as const;
 export const REQUEST_TYPES = ['LATE_GRACE', 'MISSING_PUNCH', 'NO_LOGWORK', 'ABSENT_SHIFT'] as const;
 export const REQUEST_STATUSES = ['OPEN', 'PENDING', 'ACCEPTED', 'REJECTED', 'EXPIRED', 'CANCELLED', 'HAS_LOGWORK'] as const;

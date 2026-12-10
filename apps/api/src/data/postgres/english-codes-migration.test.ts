@@ -478,6 +478,37 @@ describe('migration mã tiếng Anh (#219): DB dữ liệu cũ', () => {
     expect(await vietnameseIn(db, 'attendance_records', 'logwork_status')).toEqual([]);
   });
 
+  test('không còn chữ tiếng Việt trong mọi cột, mọi khóa #219 đổi, trên toàn bộ seed (trừ mã HR)', async () => {
+    const columns: [table: string, expr: string, where?: string][] = [
+      ['requests', 'request_id'],
+      ['requests', 'shift'],
+      ['requests', 'status'],
+      ['adjustment_logs', 'record_id'],
+      ['adjustment_logs', 'source'],
+      ['adjustment_logs', 'old_value', "field = 'Status'"],
+      ['adjustment_logs', 'new_value', "field = 'Status'"],
+      ['attendance_records', 'shift1_status'],
+      ['attendance_records', 'shift2_status'],
+      ['attendance_records', 'logwork_status'],
+      ['attendance_records', 'jsonb_array_elements_text(source_audit)'],
+      ['leaves', 'half'],
+      ['bot_state', 'key'],
+      ['bot_state', 'status'],
+      ['bot_state', "intent->>'shift'"],
+      ['bot_state', "intent->>'period'"],
+      ['bot_state', "intent->>'requestId'"],
+      ['bot_state', "intent->>'alertId'"],
+      ['notifications', 'key'],
+      ['notifications', 'status'],
+    ];
+    const left: Record<string, string[]> = {};
+    for (const [table, expr, where] of columns) {
+      const values = await vietnameseIn(db, table, expr, where);
+      if (values.length > 0) left[`${table}.${expr}`] = values;
+    }
+    expect(left).toEqual({});
+  });
+
   test('trạng thái đơn và giá trị log Status là mã, kể cả giá trị ghép của quyết định ca vắng (#222)', async () => {
     const statuses = await db.query<{ status: string }>('SELECT status FROM requests ORDER BY status');
     expect(statuses.rows.map((r) => r.status)).toEqual([

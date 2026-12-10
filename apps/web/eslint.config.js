@@ -17,7 +17,7 @@ export default tseslint.config(
     ...tseslint.configs.disableTypeChecked,
   },
   {
-    // Chữ hiện trên UI viết tiếng Anh; giá trị domain tiếng Việt ('Sáng', 'Đã duyệt') chỉ dùng để so sánh và tra nhãn.
+    // Chữ hiện trên UI viết tiếng Anh; giá trị domain là mã (`MORNING`, `ACCEPTED`, mã HR như `Ô`), chỉ dùng để so sánh và tra nhãn.
     files: ['src/**/*.tsx', 'src/**/*.ts'],
     ignores: ['**/*.test.ts', '**/*.test.tsx', 'src/dev/**'],
     rules: {
