@@ -25,10 +25,10 @@ let doc: ReportDocument;
 
 beforeAll(async () => {
   const { h } = await reportDay();
-  sent = reportsSent(h, 'Ngày', 'Admin').filter((r) => r.workDate === DAY2);
+  sent = reportsSent(h, 'DAILY', 'Admin').filter((r) => r.workDate === DAY2);
   // Jobs chỉ gửi link; nội dung dựng như trang báo cáo trên site, ở đúng giờ gửi.
   h.clock.set(vn(DAY2, '18:00'));
-  doc = await loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'Admin' }, date: d(DAY2) });
+  doc = await loadReport(h.siteDeps, { period: 'DAILY', audience: { role: 'Admin' }, date: d(DAY2) });
 });
 
 describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {

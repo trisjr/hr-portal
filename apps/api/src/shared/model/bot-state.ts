@@ -1,7 +1,7 @@
 import type { CardIntent, CardTarget } from '../ports/card-sender.js';
 import type { LocalDate } from '../time.js';
 
-export type CardStatus = 'Đang gửi' | 'Đã gửi' | 'Lỗi';
+export type CardStatus = 'SENDING' | 'SENT' | 'FAILED';
 
 /** Item `Kind = CARD` của `HR_Portal_State`, `Title = key`. */
 export interface CardLogEntry {

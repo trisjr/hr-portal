@@ -11,6 +11,10 @@ import type { Database } from './db.js';
 import { MIGRATIONS, migrate } from './migrations.js';
 import { PgNotificationRepo } from './notification-repo.js';
 import { PgEmployeeRepo } from './reference-repos.js';
+import { FakeClock } from '../../shared/fakes/fake-clock.js';
+import { createDispatcher } from '../../notify/dispatcher.js';
+import type { FlowClient } from '../../notify/flow-client.js';
+import { shouldSend } from '../../jobs/send.js';
 
 /** Migration đổi giá trị lưu trữ sang mã tiếng Anh. */
 const ENGLISH_CODES_VERSION = 21;
@@ -306,7 +310,7 @@ describe('migration mã tiếng Anh (#219): DB dữ liệu cũ', () => {
   });
 
   test('Ca (#221): khóa thẻ, Ca và mã đơn trong intent là mã mới; thẻ và thông báo vẫn cùng khóa, intent trỏ đơn có thật', async () => {
-    // Khóa thẻ báo cáo mang kỳ báo cáo (`Ngày` / `Tuần`), thuộc ticket khác.
+    // Khóa thẻ báo cáo (kỳ báo cáo) do test của #225 kiểm.
     const notReport = "card_kind <> 'REPORT'";
     const { rows } = await db.query<{ key: string; shift: string | null; request_id: string | null }>(
       `SELECT key, intent->>'shift' AS shift, intent->>'requestId' AS request_id FROM bot_state WHERE ${notReport}
@@ -368,6 +372,67 @@ describe('migration mã tiếng Anh (#219): DB dữ liệu cũ', () => {
       `SELECT key, message_id, revision FROM notifications WHERE kind = 'ABSENT_SHIFT'`,
     );
     expect(rows).toEqual([{ key: cardKey(target, intent), message_id: 'M1', revision: 1 }]);
+  });
+
+  test('trạng thái gửi thẻ và thông báo thành mã (#225)', async () => {
+    const statuses = async (table: string) =>
+      (await db.query<{ kind: string; status: string }>(`SELECT ${table === 'bot_state' ? 'card_kind' : 'kind'} AS kind, status FROM ${table}`)).rows
+        .map((r) => `${r.kind}:${r.status}`)
+        .sort();
+    expect(await statuses('bot_state')).toEqual([
+      'ABSENT_DIGEST:FAILED',
+      'ABSENT_SHIFT:SENT',
+      'ADMIN_ALERT:SENT',
+      'APPROVAL:SENT',
+      'CHECK_IN:SENDING',
+      'REPORT:SENT',
+      'REPORT:SENT',
+    ]);
+    expect(await statuses('notifications')).toEqual([
+      'ABSENT_DIGEST:FAILED',
+      'ABSENT_SHIFT:SENT',
+      'ADMIN_ALERT:SENT',
+      'APPROVAL:QUEUED',
+      'CHECK_IN:QUEUED',
+      'REPORT:SENT',
+      'REPORT:SENT',
+    ]);
+  });
+
+  test('thông báo đang chờ gửi vẫn được dispatcher gửi sau migration (#225)', async () => {
+    const clock = new FakeClock(new Date('2026-12-07T03:00:00Z'));
+    const outbox = new PgNotificationRepo(db, clock);
+    const sent: string[] = [];
+    const flow: FlowClient = {
+      post(n) {
+        sent.push(n.kind);
+        return Promise.resolve({ ok: true, messageId: null });
+      },
+      update(n) {
+        sent.push(n.kind);
+        return Promise.resolve({ ok: true });
+      },
+    };
+    const dispatcher = createDispatcher({ outbox, flows: [flow], clock, logger: { info: () => {}, error: () => {} } });
+    expect(await dispatcher.drain()).toMatchObject({ sent: 2, failed: 0 });
+    expect(sent.sort()).toEqual(['APPROVAL', 'CHECK_IN']);
+    expect(await outbox.listPending(10, clock.now())).toEqual([]);
+  });
+
+  test('báo cáo ngày, tuần đã gửi trước migration không gửi lại: khóa thẻ khớp (#225)', async () => {
+    const clock = new FakeClock(new Date('2026-12-07T11:00:00Z'));
+    const botState = new PgBotStateRepo(db, clock);
+    const workDate = parseLocalDate('2026-12-07');
+    const reports: [string, CardIntent][] = [
+      ['TNM001', { kind: 'REPORT', workDate, period: 'DAILY', audience: { role: 'Admin' } }],
+      ['TNM002', { kind: 'REPORT', workDate, period: 'WEEKLY', audience: { role: 'Head', unit: { id: '3', name: 'Dev' } } }],
+    ];
+    for (const [personnelId, intent] of reports) {
+      const entry = await botState.getCard(cardKey({ kind: 'person', personnelId }, intent));
+      expect(entry).toMatchObject({ status: 'SENT', intent: { period: (intent as { period: string }).period } });
+      expect(shouldSend(entry!, { mode: 'bootstrap', now: clock.now() })).toBe(false);
+    }
+    expect(await vietnameseIn(db, 'notifications', 'key', "kind = 'REPORT'")).toEqual([]);
   });
 
   test('Nguồn mốc và nguồn log điều chỉnh là mã (#224)', async () => {

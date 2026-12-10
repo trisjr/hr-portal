@@ -13,7 +13,7 @@ test('createHarness: gửi qua cards ghi cả recorder lẫn nhật ký CARD, kh
 
   expect(h.recorder.sent.map((s) => s.target)).toEqual([target]);
   const logged = await h.repos.botState.getCard(cardKey(target, intent));
-  expect(logged?.status).toBe('Đã gửi');
+  expect(logged?.status).toBe('SENT');
 });
 
 test('createHarness: botDeps dùng cùng repo với jobDeps', () => {

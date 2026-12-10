@@ -10,8 +10,8 @@ const intents: Record<string, CardIntent> = {
   checkIn: { kind: 'CHECK_IN', workDate, shift: 'MORNING' },
   checkOut: { kind: 'CHECK_OUT', workDate, shift: 'AFTERNOON' },
   approval: { kind: 'APPROVAL', workDate, requestId: 'MISSING_PUNCH-2026-12-07-TNM001-MORNING', outcome: null },
-  reportDay: { kind: 'REPORT', workDate, period: 'Ngày', audience: { role: 'Admin' } },
-  reportWeek: { kind: 'REPORT', workDate: parseLocalDate('2026-12-11'), period: 'Tuần', audience: { role: 'Admin' } },
+  reportDay: { kind: 'REPORT', workDate, period: 'DAILY', audience: { role: 'Admin' } },
+  reportWeek: { kind: 'REPORT', workDate: parseLocalDate('2026-12-11'), period: 'WEEKLY', audience: { role: 'Admin' } },
   exportReady: { kind: 'EXPORT_READY', workDate, month: '11/2026', url: 'https://tenant.sharepoint.com/HR_Exports/a b.xlsx' },
   alert: { kind: 'ADMIN_ALERT', workDate, alertId: 'A1', message: 'Bot gặp lỗi <b>lạ</b>' },
 };

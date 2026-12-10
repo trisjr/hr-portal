@@ -136,7 +136,7 @@ describe('notificationFailures (ngày D, now = D 18:00)', () => {
     kind: 'CHECK_IN',
     workDate: DAY,
     card: {},
-    status: 'Chờ gửi',
+    status: 'QUEUED',
     error: null,
     createdAt: now,
     updatedAt: now,
@@ -146,7 +146,7 @@ describe('notificationFailures (ngày D, now = D 18:00)', () => {
   const createdAt = (time: string) => instantAt(DAY, parseLocalTime(time));
 
   test('Lỗi của ngày D có trong danh sách, kèm lỗi', () => {
-    expect(failures(entry({ status: 'Lỗi', error: 'Teams 502' }))).toEqual([
+    expect(failures(entry({ status: 'FAILED', error: 'Teams 502' }))).toEqual([
       { recipient: 'an@example.test', kind: 'CHECK_IN', error: 'Teams 502' },
     ]);
   });
@@ -162,10 +162,10 @@ describe('notificationFailures (ngày D, now = D 18:00)', () => {
   });
 
   test('Đã gửi không có, dù tạo từ lâu', () => {
-    expect(failures(entry({ status: 'Đã gửi', createdAt: createdAt('08:00') }))).toEqual([]);
+    expect(failures(entry({ status: 'SENT', createdAt: createdAt('08:00') }))).toEqual([]);
   });
 
   test('Lỗi của ngày khác không có', () => {
-    expect(failures(entry({ status: 'Lỗi', error: 'x', workDate: d('2026-12-07') }))).toEqual([]);
+    expect(failures(entry({ status: 'FAILED', error: 'x', workDate: d('2026-12-07') }))).toEqual([]);
   });
 });

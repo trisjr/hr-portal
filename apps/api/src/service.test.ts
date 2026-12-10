@@ -47,7 +47,7 @@ const PEOPLE: (Partial<Omit<Employee, 'id' | 'unit'>> & { unit?: string })[] = [
   { personnelId: 'TNM030', fullName: 'Ngô CEO', role: 'CEO', attendanceRequired: false, logworkRequired: false },
 ];
 
-/** Flow giả ghi lại `key` của mỗi lời gọi; chưa `open()` thì chưa trả lời, nên dòng còn `Chờ gửi`. */
+/** Flow giả ghi lại `key` của mỗi lời gọi; chưa `open()` thì chưa trả lời, nên dòng còn `QUEUED`. */
 function heldFlow() {
   const calls: string[] = [];
   let open!: () => void;
@@ -126,7 +126,7 @@ test('slot CHECK_IN_AM: notifications có đúng một dòng cho mỗi người 
   expect(items.map((i) => i.recipient).sort()).toEqual(
     ['tnm001@tenomad.test', 'tnm002@tenomad.test', 'tnm010@tenomad.test', 'tnm020@tenomad.test'],
   );
-  expect(items.every((i) => i.status === 'Chờ gửi')).toBe(true);
+  expect(items.every((i) => i.status === 'QUEUED')).toBe(true);
 });
 
 test('sau slot CHECK_IN_AM, dispatcher.drain() POST đúng một lần mỗi dòng và dòng thành Đã gửi', async () => {
@@ -147,7 +147,7 @@ test('sau slot CHECK_IN_AM, dispatcher.drain() POST đúng một lần mỗi dò
   const items = await pg.repos.notifications.listInRange(D, D);
   expect(items).toHaveLength(4);
   expect([...flow.calls].sort()).toEqual(items.map((i) => i.key).sort());
-  expect(items.every((i) => i.status === 'Đã gửi')).toBe(true);
+  expect(items.every((i) => i.status === 'SENT')).toBe(true);
 });
 
 test('buildService chạy trọn một ngày trên Postgres: thông báo đúng giờ, nhật ký CARD, notifications và bản ghi chấm công đọc lại được', async () => {
@@ -206,13 +206,13 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
   expect(byRecipient('tnm020@tenomad.test')).toBe(5);
   expect(byRecipient('tnm030@tenomad.test')).toBe(1);
   expect(byRecipient(OWNER)).toBe(1);
-  expect(items.every((i) => i.status === 'Chờ gửi')).toBe(true);
+  expect(items.every((i) => i.status === 'QUEUED')).toBe(true);
   const ownerReport = items.find((i) => i.recipient === OWNER);
-  expect(ownerReport).toMatchObject({ kind: 'REPORT', key: `CARD-${D}-REPORT-Ngày-Admin-${OWNER}` });
+  expect(ownerReport).toMatchObject({ kind: 'REPORT', key: `CARD-${D}-REPORT-DAILY-Admin-${OWNER}` });
   expect(JSON.stringify(ownerReport?.card)).toContain(`${BASE_URL}/bao-cao/ngay/${D}`);
 
   const log = await fresh.botState.listCards(D);
-  expect(log.every((e) => e.status === 'Đã gửi')).toBe(true);
+  expect(log.every((e) => e.status === 'SENT')).toBe(true);
   expect(
     log
       .map((e) => `${vnClock(e.updatedAt).slice(0, 5)} ${targetLabel(e.target)} ${cardLabel(e.intent)}`)
@@ -225,10 +225,10 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
         `13:30 ${p} CHECK_IN AFTERNOON`,
         `17:30 ${p} CHECK_OUT AFTERNOON`,
       ]),
-      '18:00 TNM020 REPORT Ngày Admin',
-      '18:00 TNM030 REPORT Ngày Admin',
-      `18:00 ${OWNER} REPORT Ngày Admin`,
-      '18:00 TNM010 REPORT Ngày Head',
+      '18:00 TNM020 REPORT DAILY Admin',
+      '18:00 TNM030 REPORT DAILY Admin',
+      `18:00 ${OWNER} REPORT DAILY Admin`,
+      '18:00 TNM010 REPORT DAILY Head',
     ].sort(),
   );
 

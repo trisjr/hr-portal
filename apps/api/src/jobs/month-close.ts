@@ -8,9 +8,9 @@ import type { JobContext, RunMode, Slot } from './types.js';
 
 /**
  * Xuất bảng công tháng `slot.month` rồi gửi `EXPORT_READY` tới mọi Admin `Active` và owner. `workDate` của thẻ
- * ghim bằng ngày chốt. Tra nhật ký trước khi xuất: mọi người nhận đã `Đã gửi` thì bỏ qua; đã có dòng nhật ký của
+ * ghim bằng ngày chốt. Tra nhật ký trước khi xuất: mọi người nhận đã `SENT` thì bỏ qua; đã có dòng nhật ký của
  * bất kỳ người nhận nào mang link (gửi dở) thì gửi tiếp link đó, không xuất file mới. Trùng tên file thì báo Admin
- * và không thử lại ngay. Lỗi khác ném ra để slot thử lại. Trả `false` khi còn thẻ `Đang gửi` mới (slot chạy lại sau).
+ * và không thử lại ngay. Lỗi khác ném ra để slot thử lại. Trả `false` khi còn thẻ `SENDING` mới (slot chạy lại sau).
  */
 export async function closeMonth(
   ctx: JobContext,
@@ -24,7 +24,7 @@ export async function closeMonth(
   const targets = adminTargets(await ctx.employees.list(), ctx.config.ownerEmail);
   const keyIntent: CardIntent = { kind: 'EXPORT_READY', workDate: slot.workDate, month: label, url: '' };
   const existing = await Promise.all(targets.map((t) => ctx.botState.getCard(cardKey(t, keyIntent))));
-  if (existing.every((e) => e?.status === 'Đã gửi')) return true;
+  if (existing.every((e) => e?.status === 'SENT')) return true;
 
   let url: string | null = null;
   for (const e of existing) {

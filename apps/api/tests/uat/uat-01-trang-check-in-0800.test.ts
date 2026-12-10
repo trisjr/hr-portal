@@ -52,7 +52,7 @@ describe('UAT #1: 08:00 mọi người phải chấm công nhận thông báo tr
     await runClock(h, vnAt(DAY, '08:00:30'));
     const log = (await h.repos.botState.listCards(d(DAY))).filter((c) => c.cardKind === 'CHECK_IN');
     expect(log.map((c) => c.key).sort()).toEqual(REQUIRED.map((p) => `CARD-2026-12-07-CHECK_IN-MORNING-${p}`));
-    expect(log.every((c) => c.status === 'Đã gửi')).toBe(true);
+    expect(log.every((c) => c.status === 'SENT')).toBe(true);
   });
 
   it('trang người nhận thấy cho bấm Check-in; chạy tiếp tới 11:59 không gửi thông báo Check-in sáng lần hai', async () => {
@@ -72,7 +72,7 @@ describe('UAT #1: 08:00 mọi người phải chấm công nhận thông báo tr
     await runClock(h, vnAt(DAY, '08:00:30'));
 
     expect(checkIns(h).map((s) => who(s.target)).sort()).toEqual(REQUIRED.filter((p) => p !== 'TNM003'));
-    expect((await h.repos.botState.getCard('CARD-2026-12-07-CHECK_IN-MORNING-TNM003'))?.status).toBe('Lỗi');
+    expect((await h.repos.botState.getCard('CARD-2026-12-07-CHECK_IN-MORNING-TNM003'))?.status).toBe('FAILED');
     const alerts = h.recorder.sent.filter((s) => s.intent.kind === 'ADMIN_ALERT');
     // Một cảnh báo tới từng Admin và CEO Active, rồi owner.
     expect(alerts.map((a) => a.target)).toEqual([

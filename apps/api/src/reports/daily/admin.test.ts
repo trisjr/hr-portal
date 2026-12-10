@@ -488,10 +488,10 @@ test('adminDaily: mục Thông báo gửi lỗi liệt kê thông báo Lỗi và
   const dataset = matrixDataset();
   const base = { workDate: MATRIX_DATE, card: {}, updatedAt: MATRIX_CTX.now, target: 'user' as const };
   dataset.notifications.push(
-    { ...base, key: 'k1', recipient: 'an@example.test', kind: 'CHECK_IN', status: 'Lỗi', error: 'Teams 502', createdAt: MATRIX_CTX.now },
-    { ...base, key: 'k2', recipient: 'binh@example.test', kind: 'APPROVAL', status: 'Chờ gửi', error: null, createdAt: new Date('2026-12-08T10:45:00Z') },
-    { ...base, key: 'k3', recipient: 'chi@example.test', kind: 'CHECK_OUT', status: 'Chờ gửi', error: null, createdAt: new Date('2026-12-08T10:46:00Z') },
-    { ...base, key: 'k4', recipient: 'dung@example.test', kind: 'CHECK_OUT', status: 'Đã gửi', error: null, createdAt: new Date('2026-12-08T01:00:00Z') },
+    { ...base, key: 'k1', recipient: 'an@example.test', kind: 'CHECK_IN', status: 'FAILED', error: 'Teams 502', createdAt: MATRIX_CTX.now },
+    { ...base, key: 'k2', recipient: 'binh@example.test', kind: 'APPROVAL', status: 'QUEUED', error: null, createdAt: new Date('2026-12-08T10:45:00Z') },
+    { ...base, key: 'k3', recipient: 'chi@example.test', kind: 'CHECK_OUT', status: 'QUEUED', error: null, createdAt: new Date('2026-12-08T10:46:00Z') },
+    { ...base, key: 'k4', recipient: 'dung@example.test', kind: 'CHECK_OUT', status: 'SENT', error: null, createdAt: new Date('2026-12-08T01:00:00Z') },
   );
   const doc = renderAdminDaily(adminDailyData(matrixInput({ dataset }), MATRIX_DATE));
   const section = doc.sections.find((s) => s.heading === 'Failed Notifications');

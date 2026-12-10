@@ -36,7 +36,7 @@ test('In sáng muộn 20 phút, không xin ân hạn: không thẻ nào về ng�
   expect((await h.repos.requests.listInRange(D, D)).filter((r) => r.personnelId === 'TNM001')).toEqual([]);
 
   h.clock.set(vn(DAY, '18:00'));
-  const doc = await loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'Admin' }, date: D });
+  const doc = await loadReport(h.siteDeps, { period: 'DAILY', audience: { role: 'Admin' }, date: D });
   expect(rankingOf(doc, LABELS.adminDaily.headings.late)).toEqual([
     expect.objectContaining({ label: 'Nguyễn Văn A', value: 20, note: LABELS.charts.shiftNote('morning', false) }),
   ]);

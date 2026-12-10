@@ -725,7 +725,7 @@ export interface OverviewAwaitingDecisionDto {
  */
 export interface OverviewHealthDto {
   /**
-   * Thông báo hôm nay gửi `Lỗi`, hoặc còn `Chờ gửi` từ 15 phút. `type`: tên loại thông báo đã dịch như báo cáo;
+   * Thông báo hôm nay gửi `FAILED`, hoặc còn `QUEUED` từ 15 phút. `type`: tên loại thông báo đã dịch như báo cáo;
    * `error`: `null` khi flow chưa ghi lỗi (chưa gửi được sau 15 phút).
    */
   notificationFailures: { recipient: string; type: string; error: string | null }[];

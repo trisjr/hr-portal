@@ -18,10 +18,10 @@ export function audienceFor(viewer: Viewer): ReportAudience | null {
 /** Dựng báo cáo tại thời điểm gọi. Logwork đọc từ dữ liệu của bot, không gọi ClickUp. */
 export async function loadReport(
   deps: SiteDeps,
-  r: { period: 'Ngày' | 'Tuần'; audience: ReportAudience; date: LocalDate },
+  r: { period: 'DAILY' | 'WEEKLY'; audience: ReportAudience; date: LocalDate },
 ): Promise<ReportDocument> {
   const ctx = { now: deps.clock.now(), goLiveDate: deps.config.goLiveDate };
-  if (r.period === 'Ngày') {
+  if (r.period === 'DAILY') {
     const w = dailyWindow(r.date);
     return deps.reports.daily(r.audience, await deps.loader.load(w.from, w.to), r.date, ctx);
   }

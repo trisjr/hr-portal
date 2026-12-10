@@ -21,10 +21,10 @@ const statuses = async (h: Harness, personnelId: string, date: LocalDate = D) =>
 /** Báo cáo ngày Admin sau khi jobs đã gửi link (nội dung dựng lại từ dữ liệu hiện tại, như trang trên site). */
 function adminDaily(h: Harness): Promise<ReportDocument> {
   const sent = h.recorder.sent.find(
-    (s) => s.intent.kind === 'REPORT' && s.intent.period === 'Ngày' && s.intent.audience.role === 'Admin',
+    (s) => s.intent.kind === 'REPORT' && s.intent.period === 'DAILY' && s.intent.audience.role === 'Admin',
   );
   if (sent?.intent.kind !== 'REPORT') throw new Error('Chưa có báo cáo ngày Admin');
-  return loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'Admin' }, date: sent.intent.workDate });
+  return loadReport(h.siteDeps, { period: 'DAILY', audience: { role: 'Admin' }, date: sent.intent.workDate });
 }
 
 const listItems = (doc: ReportDocument, heading: string) => {

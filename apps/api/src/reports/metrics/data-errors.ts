@@ -101,20 +101,20 @@ export function dataErrors(dataset: ReportDataset, date: LocalDate, rules: Atten
 export interface NotificationFailure {
   recipient: string;
   kind: CardIntent['kind'];
-  /** `null` khi thông báo vẫn `Chờ gửi` quá 15 phút, flow chưa ghi lỗi. */
+  /** `null` khi thông báo vẫn `QUEUED` quá 15 phút, flow chưa ghi lỗi. */
   error: string | null;
 }
 
-/** Thông báo còn `Chờ gửi` từ chừng này trở đi thì coi như chưa gửi được (design Power Automate mục 7). */
+/** Thông báo còn `QUEUED` từ chừng này trở đi thì coi như chưa gửi được (design Power Automate mục 7). */
 const PENDING_STALE_MS = 15 * 60_000;
 
-/** Thông báo của ngày `date` gửi lỗi, hoặc `Chờ gửi` từ 15 phút trở lên tính tới `now`. */
+/** Thông báo của ngày `date` gửi lỗi, hoặc `QUEUED` từ 15 phút trở lên tính tới `now`. */
 export function notificationFailures(dataset: ReportDataset, date: LocalDate, now: Date): NotificationFailure[] {
   return dataset.notifications
     .filter(
       (n) =>
         n.workDate === date &&
-        (n.status === 'Lỗi' || (n.status === 'Chờ gửi' && now.getTime() - n.createdAt.getTime() >= PENDING_STALE_MS)),
+        (n.status === 'FAILED' || (n.status === 'QUEUED' && now.getTime() - n.createdAt.getTime() >= PENDING_STALE_MS)),
     )
     .map((n) => ({ recipient: n.recipient, kind: n.kind, error: n.error }));
 }

@@ -21,7 +21,7 @@ const rows = (time: string, label: string, who: string[]): Row[] => who.map((w) 
 const sorted = (list: Row[]) => [...list].sort((a, b) => a.join('|').localeCompare(b.join('|')));
 const except = (list: string[], ...out: string[]) => list.filter((p) => !out.includes(p));
 /** Báo cáo kỳ `period` tới Admin, CEO và owner, mỗi Head. */
-const reports = (time: string, period: 'Ngày' | 'Tuần'): Row[] => [
+const reports = (time: string, period: 'DAILY' | 'WEEKLY'): Row[] => [
   ...rows(time, `REPORT ${period} Admin`, ADMIN_TARGETS),
   ...rows(time, `REPORT ${period} Head`, HEADS),
 ];
@@ -94,7 +94,7 @@ describe('D1: kịch bản ngày', () => {
         ...rows('14:00', 'ABSENT_SHIFT AFTERNOON TNM003', ['ADMIN_CHAT']),
         ...rows('14:00', 'ABSENT_DIGEST AFTERNOON 1', ['TNM011', 'TNM012']),
         ...rows('17:30', 'CHECK_OUT AFTERNOON', afternoon),
-        ...reports('18:00', 'Ngày'),
+        ...reports('18:00', 'DAILY'),
         ...rows('23:59', 'APPROVAL', MISSING_LOGWORK.map(() => 'ADMIN_CHAT')),
       ]),
     );
@@ -119,8 +119,8 @@ describe('D1: kịch bản ngày', () => {
         ...rows('12:00', 'CHECK_OUT MORNING', REQUIRED),
         ...rows('13:30', 'CHECK_IN AFTERNOON', REQUIRED),
         ...rows('17:30', 'CHECK_OUT AFTERNOON', REQUIRED),
-        ...reports('18:00', 'Ngày'),
-        ...reports('18:00', 'Tuần'),
+        ...reports('18:00', 'DAILY'),
+        ...reports('18:00', 'WEEKLY'),
       ]),
     );
     await expectNoMoreCards(h, vn('2026-12-12', '07:55'));
@@ -137,15 +137,15 @@ describe('D1: kịch bản ngày', () => {
 
     const cards = sentCards(h);
     // 2 Admin Active, CEO, owner và 3 Head.
-    expect(cards.filter(([, , label]) => label.includes('Tuần')).length).toBe(7);
+    expect(cards.filter(([, , label]) => label.includes('WEEKLY')).length).toBe(7);
     expect(cards).toEqual(
       sorted([
         ...rows('08:00', 'CHECK_IN MORNING', REQUIRED),
         ...rows('12:00', 'CHECK_OUT MORNING', REQUIRED),
         ...rows('13:30', 'CHECK_IN AFTERNOON', REQUIRED),
         ...rows('17:30', 'CHECK_OUT AFTERNOON', REQUIRED),
-        ...reports('18:00', 'Ngày'),
-        ...reports('18:00', 'Tuần'),
+        ...reports('18:00', 'DAILY'),
+        ...reports('18:00', 'WEEKLY'),
       ]),
     );
     expect(h.recorder.sent.every((s) => s.intent.workDate === thu)).toBe(true);
@@ -170,7 +170,7 @@ describe('D1: kịch bản ngày', () => {
         ...rows('12:00', 'CHECK_OUT MORNING', REQUIRED),
         ...rows('13:30', 'CHECK_IN AFTERNOON', REQUIRED),
         ...rows('17:30', 'CHECK_OUT AFTERNOON', REQUIRED),
-        ...reports('18:00', 'Ngày'),
+        ...reports('18:00', 'DAILY'),
       ]),
     );
     expect(new Set(h.recorder.sent.map((s) => s.intent.kind))).toEqual(new Set(['CHECK_IN', 'CHECK_OUT', 'REPORT']));
@@ -203,7 +203,7 @@ describe('D1: kịch bản ngày', () => {
         ...rows('11:30', 'CHECK_OUT MORNING', REQUIRED),
         ...rows('13:00', 'CHECK_IN AFTERNOON', REQUIRED),
         ...rows('17:00', 'CHECK_OUT AFTERNOON', REQUIRED),
-        ...reports('18:00', 'Ngày'),
+        ...reports('18:00', 'DAILY'),
       ]),
     );
     await expectNoMoreCards(h, vn('2026-12-09', '07:25'));

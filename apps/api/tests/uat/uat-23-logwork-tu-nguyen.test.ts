@@ -206,9 +206,9 @@ describe('Báo cáo tuần đếm dòng tự nguyện', () => {
     viewIn(await sim.addLogworkOn('TNM003', DAY, { ...LINE, content: 'Họp' }));
 
     h.clock.set(vn('2026-12-11', '18:15'));
-    const pixel = await loadReport(h.siteDeps, { period: 'Tuần', audience: { role: 'Head', unit: unitOf('Pixel') }, date: d('2026-12-11') });
+    const pixel = await loadReport(h.siteDeps, { period: 'WEEKLY', audience: { role: 'Head', unit: unitOf('Pixel') }, date: d('2026-12-11') });
     expect(metricsOf(pixel, 'Logwork')).toEqual({ 'Logwork Lines': '2' });
-    const ceo = await loadReport(h.siteDeps, { period: 'Tuần', audience: { role: 'CEO' }, date: d('2026-12-11') });
+    const ceo = await loadReport(h.siteDeps, { period: 'WEEKLY', audience: { role: 'CEO' }, date: d('2026-12-11') });
     const ranking = sectionOf(ceo, 'Unit Ranking');
     expect(ranking.kind === 'table' && ranking.rows.map((r) => [r[1], r[4]])).toEqual(
       expect.arrayContaining([
@@ -217,7 +217,7 @@ describe('Báo cáo tuần đếm dòng tự nguyện', () => {
       ]),
     );
 
-    const before = await loadReport(h.siteDeps, { period: 'Tuần', audience: { role: 'Head', unit: unitOf('Pixel') }, date: d('2026-12-04') });
+    const before = await loadReport(h.siteDeps, { period: 'WEEKLY', audience: { role: 'Head', unit: unitOf('Pixel') }, date: d('2026-12-04') });
     expect(metricsOf(before, 'Logwork')).toEqual({ 'Logwork Lines': '0' });
   });
 });
