@@ -28,6 +28,12 @@ describe('lịch ngày làm việc (ADR 0015)', () => {
     expect(isHoliday(d('2026-12-09'), cal)).toBe(false);
   });
 
+  test('cùng các ngày theo thứ tự khác: hai lịch bằng nhau', () => {
+    const a = workCalendar([d('2026-12-31'), d('2026-12-08')], [d('2026-12-26'), d('2026-12-19')]);
+    const b = workCalendar([d('2026-12-08'), d('2026-12-31')], [d('2026-12-19'), d('2026-12-26')]);
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+  });
+
   test('calendarWithin giữ Ngày lễ trong khoảng, lấy cả hai đầu', () => {
     const wide = workCalendar([d('2026-12-01'), d('2026-12-08'), d('2026-12-31'), d('2027-01-01')]);
     expect(calendarWithin(wide, d('2026-12-08'), d('2026-12-31')).holidays).toEqual([d('2026-12-08'), d('2026-12-31')]);

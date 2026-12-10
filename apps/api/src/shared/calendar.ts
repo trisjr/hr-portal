@@ -6,6 +6,7 @@ import { dayOfWeek, type LocalDate } from './time.js';
 /**
  * Lịch của một khoảng ngày. Dữ liệu thuần (clone, so sánh, JSON được) để nằm trong `DayInput`; chỉ đọc qua các hàm
  * dưới, không đọc thẳng các trường. Ngày ngoài khoảng đã nạp coi như không có Ngày lễ, Ngày làm thay.
+ * `workCalendar` sắp các ngày tăng dần, nên hai lịch cùng các ngày so JSON bằng nhau dù repo trả theo thứ tự nào.
  */
 export interface WorkCalendar {
   readonly holidays: readonly LocalDate[];
@@ -13,7 +14,7 @@ export interface WorkCalendar {
 }
 
 export function workCalendar(holidays: readonly LocalDate[], swapWorkdays: readonly LocalDate[] = []): WorkCalendar {
-  return { holidays: [...holidays], swapWorkdays: [...swapWorkdays] };
+  return { holidays: [...holidays].sort(), swapWorkdays: [...swapWorkdays].sort() };
 }
 
 export function isHoliday(date: LocalDate, calendar: WorkCalendar): boolean {
