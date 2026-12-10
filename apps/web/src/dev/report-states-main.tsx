@@ -81,10 +81,10 @@ const LEGEND: { code: string; label: string; tone: Tone }[] = [
   { code: 'KL', label: 'Unpaid leave', tone: 'neutral' },
   { code: 'L', label: 'Holiday', tone: 'neutral' },
   { code: 'Ro', label: 'Missing data', tone: 'critical' },
-  { code: 'Chờ', label: 'Pending decision', tone: 'neutral' },
+  { code: 'Pending', label: 'Pending decision', tone: 'neutral' },
 ];
 const MEANING: Record<string, string> = {
-  X: 'on time', P: 'annual leave', 'Ô': 'sick leave', KL: 'unpaid leave', L: 'holiday', Ro: 'missing data', 'Chờ': 'pending decision',
+  X: 'on time', P: 'annual leave', 'Ô': 'sick leave', KL: 'unpaid leave', L: 'holiday', Ro: 'missing data', Pending: 'pending decision',
 };
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -134,7 +134,7 @@ function weekOf(people: [string, string][], gridHeading: string, emptyText: stri
     return {
       label: dayLabel(d),
       values: [count((c) => c === 'X'), count(isLate), count((c) => ['P', 'Ô', 'KL'].includes(c)), count((c) => c === 'Ro')],
-      open: count((c) => c === '.' || c === 'Chờ'),
+      open: count((c) => c === '.' || c === 'Pending'),
     };
   });
   const totals = SHIFT_PARTS.map((_, i) => byDay.reduce((n, r) => n + r.values[i]!, 0));
@@ -169,7 +169,7 @@ const COMPANY: [string, string][] = [
   ['Đỗ Quang Huy', 'X X|X X|Ro Ro|X X|X X'],
   ['Bùi Thu Lan', 'Ô Ô|X X|X X|X X|X X'],
   ['Ngô Thanh Tùng', 'X X|19 X|X X|X 22|X X'],
-  ['Phan Gia Khánh', 'X X|X X|X X|Chờ X|X X'],
+  ['Phan Gia Khánh', 'X X|X X|X X|Pending X|X X'],
   ['Lý Hải Yến', 'X X|X X|X X|X X|X X'],
   ['Hồ Quang Nam', 'X X|X X|X X|X X|X X'],
   ['Đặng Minh Chương', 'X 15|X X|X X|X X|X X'],

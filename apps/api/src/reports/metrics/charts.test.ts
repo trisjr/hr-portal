@@ -342,7 +342,7 @@ describe('lưới người × ngày × ca', () => {
     expect(byName('An')[0]).toEqual({ code: '12', tone: 'warning', title: 'Mon 30/11, morning: late 12 min' });
     expect(byName('An')[1]).toEqual({ code: 'X', tone: 'good', title: 'Mon 30/11, afternoon: on time' });
     expect(byName('An')[2]).toEqual({ code: 'P', tone: 'neutral', title: 'Tue 01/12, morning: annual leave' });
-    expect(byName('An')[3]).toEqual({ code: 'Chờ', tone: 'neutral', title: 'Tue 01/12, afternoon: pending decision' });
+    expect(byName('An')[3]).toEqual({ code: 'Pending', tone: 'neutral', title: 'Tue 01/12, afternoon: pending decision' });
     expect(byName('Bình').map((c) => [c?.code, c?.tone])).toEqual([
       ['KL', 'neutral'],
       ['L', 'neutral'],
@@ -385,7 +385,7 @@ describe('lưới người × ngày × ca', () => {
       { code: 'KL', label: 'Unpaid leave', tone: 'neutral' },
       { code: 'L', label: 'Holiday', tone: 'neutral' },
       { code: 'Ro', label: 'Missing data', tone: 'critical' },
-      { code: 'Chờ', label: 'Pending decision', tone: 'neutral' },
+      { code: 'Pending', label: 'Pending decision', tone: 'neutral' },
     ]);
   });
 

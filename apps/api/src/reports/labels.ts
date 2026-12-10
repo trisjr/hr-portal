@@ -262,7 +262,7 @@ export const LABELS = {
       PENDING: 'pending decision',
     },
     /** Chữ hiện trong ô của ca chờ quyết (mã `PENDING`). */
-    pendingCode: 'Chờ',
+    pendingCode: 'Pending',
     cellTitle: (day: string, shift: string, meaning: string) => `${day}, ${shift}: ${meaning}`,
     legend: [
       { code: 'X', label: 'On time', tone: 'good' },
@@ -272,7 +272,7 @@ export const LABELS = {
       { code: 'KL', label: 'Unpaid leave', tone: 'neutral' },
       { code: 'L', label: 'Holiday', tone: 'neutral' },
       { code: 'Ro', label: 'Missing data', tone: 'critical' },
-      { code: 'Chờ', label: 'Pending decision', tone: 'neutral' },
+      { code: 'Pending', label: 'Pending decision', tone: 'neutral' },
     ],
     gridSummary: (members: number, days: number, missing: number, late: number) =>
       `${members} ${plural(members, 'member')}, ${days} ${plural(days, 'day')}: ${missing} missing-data ${plural(missing, 'shift')}, ${late} late ${plural(late, 'shift')}.`,
