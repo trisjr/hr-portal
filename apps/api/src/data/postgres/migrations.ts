@@ -308,6 +308,10 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE logwork_drafts ALTER COLUMN work_date DROP NOT NULL;
   `,
+  // Giá trị lưu trữ là mã tiếng Anh (ADR 0014, issue #219): đổi tại chỗ giá trị enum, mã đơn và khóa thẻ của dữ liệu cũ.
+  // Test: english-codes-migration.test.ts.
+  `
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

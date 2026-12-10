@@ -80,7 +80,8 @@ test('transaction ném lỗi giữa chừng thì rollback và ném lại', async
 test('bản nháp logwork thôi mang ngày (#179): DB đã có bản nháp kèm ngày vẫn migrate được, bản nháp cũ còn, bản nháp mới không cần ngày', async () => {
   const db = await openMemoryDatabase();
   try {
-    const previous = MIGRATIONS.length - 1;
+    // Phiên bản ngay trước migration của #179.
+    const previous = 19;
     await db.exec('CREATE TABLE schema_version (version integer PRIMARY KEY, applied_at timestamptz NOT NULL)');
     for (let version = 1; version <= previous; version++) {
       await db.exec(MIGRATIONS[version - 1]!);

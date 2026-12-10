@@ -1,0 +1,256 @@
+// Migration mã tiếng Anh (ADR 0014, issue #219): DB dữ liệu cũ (giá trị enum là nhãn tiếng Việt) migrate sang mã.
+// Các ticket con thêm SQL vào migration `ENGLISH_CODES_VERSION` và thêm assert vào file này; seed đã phủ mọi bảng.
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { openMemoryDatabase } from '../testing/pglite-database.js';
+import type { Database } from './db.js';
+import { MIGRATIONS, migrate } from './migrations.js';
+
+/** Migration đổi giá trị lưu trữ sang mã tiếng Anh. */
+const ENGLISH_CODES_VERSION = 21;
+
+const OPEN_ABSENT = 'REQ-20261207-TNM008-ABSENT_SHIFT-Chiều';
+const OPEN_ABSENT_CARD = `CARD-2026-12-07-ABSENT_SHIFT-${OPEN_ABSENT}-ADMIN_CHAT`;
+const DECIDED_ABSENT = 'REQ-20261207-TNM008-ABSENT_SHIFT-Sáng';
+const PENDING_GRACE = 'REQ-20261207-TNM009-LATE_GRACE-Sáng';
+const CANCELLED_ABSENT = 'REQ-20261204-TNM009-ABSENT_SHIFT-Sáng';
+const HAS_LOGWORK = 'REQ-20261204-TNM008-NO_LOGWORK';
+const REJECTED_PUNCH = 'REQ-20261203-TNM009-MISSING_PUNCH-Chiều';
+const EXPIRED_GRACE = 'REQ-20261202-TNM010-LATE_GRACE-Sáng';
+
+/** Mã HR giữ nguyên dù có dấu (ADR 0014). */
+const HR_CODES = new Set(['Ô']);
+
+/** Chạy các migration tới hết `version`, như DB production trước khi deploy bản mới. */
+async function migrateTo(db: Database, version: number): Promise<void> {
+  await db.exec('CREATE TABLE schema_version (version integer PRIMARY KEY, applied_at timestamptz NOT NULL)');
+  for (let v = 1; v <= version; v++) {
+    await db.exec(MIGRATIONS[v - 1]!);
+    await db.query('INSERT INTO schema_version (version, applied_at) VALUES ($1, now())', [v]);
+  }
+}
+
+/** Dữ liệu dạng cũ ở mọi bảng #219 đổi, có tham chiếu chéo đơn ↔ log ↔ thẻ (`bot_state`, `notifications`). */
+async function seedOldFormat(db: Database): Promise<void> {
+  const requests: [string, string, string, string, string | null, string, string | null][] = [
+    // [request_id, type, personnel_id, work_date, shift, status, absence]
+    [OPEN_ABSENT, 'ABSENT_SHIFT', 'TNM008', '2026-12-07', 'Chiều', 'Chờ duyệt', null],
+    [DECIDED_ABSENT, 'ABSENT_SHIFT', 'TNM008', '2026-12-07', 'Sáng', 'Đã duyệt', '{"code":"P","fullDay":false,"ruleBreach":false}'],
+    [PENDING_GRACE, 'LATE_GRACE', 'TNM009', '2026-12-07', 'Sáng', 'Tạm hoãn', null],
+    [CANCELLED_ABSENT, 'ABSENT_SHIFT', 'TNM009', '2026-12-04', 'Sáng', 'Đã hủy', null],
+    [HAS_LOGWORK, 'NO_LOGWORK', 'TNM008', '2026-12-04', null, 'Đã có logwork', null],
+    [REJECTED_PUNCH, 'MISSING_PUNCH', 'TNM009', '2026-12-03', 'Chiều', 'Từ chối', null],
+    [EXPIRED_GRACE, 'LATE_GRACE', 'TNM010', '2026-12-02', 'Sáng', 'Quá hạn', null],
+  ];
+  for (const [id, type, person, date, shift, status, absence] of requests) {
+    await db.query(
+      `INSERT INTO requests (request_id, type, personnel_id, work_date, shift, reason, status, created_at, absence)
+       VALUES ($1, $2, $3, $4, $5, 'Lý do', $6, '2026-12-07T01:00:00Z', $7)`,
+      [id, type, person, date, shift, status, absence],
+    );
+  }
+
+  const logs: [string, string, string, string | null, string | null][] = [
+    // [source, record_id, field, old_value, new_value]
+    ['Admin xử lý', DECIDED_ABSENT, 'Status', 'Chờ duyệt', 'Đã duyệt'],
+    ['Admin xử lý', OPEN_ABSENT, 'Status', 'Chờ duyệt', 'Đã duyệt'],
+    ['Mở lại', OPEN_ABSENT, 'Status', 'Đã duyệt', 'Chờ duyệt'],
+    ['Admin xử lý', PENDING_GRACE, 'Status', 'Chờ duyệt', 'Tạm hoãn'],
+    ['Hủy ca vắng', CANCELLED_ABSENT, 'Status', 'Chờ duyệt', 'Đã hủy'],
+    ['Có logwork', HAS_LOGWORK, 'Status', 'Chờ duyệt', 'Đã có logwork'],
+    ['Admin xử lý', REJECTED_PUNCH, 'Status', 'Chờ duyệt', 'Từ chối'],
+    ['ADMIN_PROXY', 'ATT-20261207-TNM009', 'InMorning', null, '2026-12-07T01:05:00.000Z'],
+  ];
+  for (const [source, recordId, field, oldValue, newValue] of logs) {
+    await db.query(
+      `INSERT INTO adjustment_logs (at, actor, subject, source, record_id, field, old_value, new_value, reason)
+       VALUES ('2026-12-07T02:00:00Z', 'TNM001', 'TNM008', $1, $2, $3, $4, $5, NULL)`,
+      [source, recordId, field, oldValue, newValue],
+    );
+  }
+
+  const records: [string, string, string | null, string | null, string | null, string][] = [
+    // [record_id, work_date, shift1_status, shift2_status, logwork_status, source_audit]
+    ['ATT-20261207-TNM008', '2026-12-07', 'Nghỉ phép (P)', 'Vắng (Ro)', 'Không', '["Tự bấm Teams"]'],
+    ['ATT-20261207-TNM009', '2026-12-07', 'Muộn', 'Đúng giờ', 'Có', '["Tự bấm Teams","ADMIN_PROXY"]'],
+    ['ATT-20261204-TNM008', '2026-12-04', 'Nghỉ ốm (Ô)', 'Nghỉ không lương (KL)', 'Đã giải trình', '[]'],
+    ['ATT-20261203-TNM008', '2026-12-03', 'Nghỉ lễ (L)', 'Nghỉ lễ (L)', 'Không áp dụng', '[]'],
+    ['ATT-20261202-TNM008', '2026-12-02', 'Đúng giờ', null, 'Lỗi đọc', '["Tự bấm Teams"]'],
+  ];
+  for (const [id, date, shift1, shift2, logwork, audit] of records) {
+    await db.query(
+      `INSERT INTO attendance_records (record_id, work_date, personnel_id, full_name, shift1_status, shift2_status,
+         late_minutes, early_minutes, shortfall_minutes, is_compensated, logwork_status, source_audit, flags)
+       VALUES ($1, $2, $3, 'Nguyễn Văn A', $4, $5, 0, 0, 0, false, $6, $7, '[]')`,
+      [id, date, id.slice(-6), shift1, shift2, logwork, audit],
+    );
+  }
+
+  const leaves: [string, string, string, string][] = [
+    ['TNM008', '2026-12-07', 'P', 'Sáng'],
+    ['TNM010', '2026-12-08', 'KL', 'Cả ngày'],
+    ['TNM011', '2026-12-09', 'Ô', 'Chiều'],
+  ];
+  for (const [person, date, type, half] of leaves) {
+    await db.query('INSERT INTO leaves (personnel_id, date, type, half) VALUES ($1, $2, $3, $4)', [person, date, type, half]);
+  }
+
+  const cards: { key: string; kind: string; cardStatus: string; notificationStatus: string; target: unknown; intent: object }[] = [
+    {
+      key: OPEN_ABSENT_CARD,
+      kind: 'ABSENT_SHIFT',
+      cardStatus: 'Đã gửi',
+      notificationStatus: 'Đã gửi',
+      target: { kind: 'adminChat' },
+      intent: { requestId: OPEN_ABSENT, personnelId: 'TNM008', name: 'Nguyễn Văn A', shift: 'Chiều', outcome: null },
+    },
+    {
+      key: `CARD-2026-12-07-APPROVAL-${PENDING_GRACE}-ADMIN_CHAT`,
+      kind: 'APPROVAL',
+      cardStatus: 'Đã gửi',
+      notificationStatus: 'Chờ gửi',
+      target: { kind: 'adminChat' },
+      intent: { requestId: PENDING_GRACE, outcome: { status: 'Pending', by: 'Ngọc', at: '2026-12-07T02:00:00.000Z' } },
+    },
+    {
+      key: 'CARD-2026-12-07-CHECK_IN-Sáng-TNM008',
+      kind: 'CHECK_IN',
+      cardStatus: 'Đang gửi',
+      notificationStatus: 'Chờ gửi',
+      target: { kind: 'person', personnelId: 'TNM008' },
+      intent: { shift: 'Sáng' },
+    },
+    {
+      key: 'CARD-2026-12-07-ABSENT_DIGEST-Chiều-TNM002',
+      kind: 'ABSENT_DIGEST',
+      cardStatus: 'Lỗi',
+      notificationStatus: 'Lỗi',
+      target: { kind: 'person', personnelId: 'TNM002' },
+      intent: { shift: 'Chiều', unit: 'Dev', names: ['Nguyễn Văn A'] },
+    },
+    {
+      key: 'CARD-2026-12-07-REPORT-Ngày-Admin-TNM001',
+      kind: 'REPORT',
+      cardStatus: 'Đã gửi',
+      notificationStatus: 'Đã gửi',
+      target: { kind: 'person', personnelId: 'TNM001' },
+      intent: { period: 'Ngày', audience: { role: 'Admin' } },
+    },
+    {
+      key: 'CARD-2026-12-07-REPORT-Tuần-Head-3-TNM002',
+      kind: 'REPORT',
+      cardStatus: 'Đã gửi',
+      notificationStatus: 'Đã gửi',
+      target: { kind: 'person', personnelId: 'TNM002' },
+      intent: { period: 'Tuần', audience: { role: 'Head', unit: { id: 3, name: 'Dev', active: true } } },
+    },
+    {
+      key: `CARD-2026-12-07-ADMIN_ALERT-CARD-UPDATE-${PENDING_GRACE}-1765072800000-TNM001`,
+      kind: 'ADMIN_ALERT',
+      cardStatus: 'Đã gửi',
+      notificationStatus: 'Đã gửi',
+      target: { kind: 'person', personnelId: 'TNM001' },
+      intent: { alertId: `CARD-UPDATE-${PENDING_GRACE}-1765072800000`, message: `Request ${PENDING_GRACE} is pending` },
+    },
+  ];
+  for (const c of cards) {
+    const intent = { kind: c.kind, workDate: '2026-12-07', ...c.intent };
+    const group = (c.target as { kind: string }).kind === 'adminChat';
+    await db.query(
+      `INSERT INTO bot_state (key, work_date, card_kind, status, target, intent, updated_at)
+       VALUES ($1, '2026-12-07', $2, $3, $4, $5, '2026-12-07T02:00:00Z')`,
+      [c.key, c.kind, c.cardStatus, JSON.stringify(c.target), JSON.stringify(intent)],
+    );
+    await db.query(
+      `INSERT INTO notifications (key, recipient, target, kind, work_date, card, status, message_id, next_attempt_at,
+         created_at, updated_at)
+       VALUES ($1, $2, $3, $4, '2026-12-07', $5, $6, $7, '2026-12-07T02:00:00Z', '2026-12-07T02:00:00Z',
+         '2026-12-07T02:00:00Z')`,
+      [
+        c.key,
+        group ? '19:admin@thread.v2' : 'a@tenomad.com',
+        group ? 'group' : 'user',
+        c.kind,
+        JSON.stringify({ type: 'AdaptiveCard', body: [{ type: 'TextBlock', text: 'Ca chiều vắng' }] }),
+        c.notificationStatus,
+        group ? 'M1' : null,
+      ],
+    );
+  }
+}
+
+/**
+ * Giá trị có chữ tiếng Việt (ký tự ngoài ASCII, trừ mã HR) của biểu thức `expr` trên `table`, vd. `status`,
+ * `key`, `intent->>'shift'`, `jsonb_array_elements_text(source_audit)`. `where` lọc dòng. Biểu thức không ra giá trị
+ * nào thì ném lỗi, để assert không đúng vì seed rỗng.
+ */
+async function vietnameseIn(db: Database, table: string, expr: string, where = 'true'): Promise<string[]> {
+  const { rows } = await db.query<{ v: string | null }>(`SELECT (${expr})::text AS v FROM ${table} WHERE ${where}`);
+  const values = rows.map((r) => r.v).filter((v): v is string => v !== null);
+  if (values.length === 0) throw new Error(`Seed không có giá trị nào cho ${table}.${expr}`);
+  return values.filter((v) => /[^\x20-\x7e]/.test(v) && !HR_CODES.has(v));
+}
+
+test('migration mã tiếng Anh (#219): DB rỗng migrate được tới phiên bản mới nhất', async () => {
+  const empty = await openMemoryDatabase();
+  try {
+    await migrate(empty);
+    const { rows } = await empty.query<{ v: number }>('SELECT MAX(version) AS v FROM schema_version');
+    expect(rows[0]!.v).toBe(MIGRATIONS.length);
+  } finally {
+    await empty.close();
+  }
+});
+
+describe('migration mã tiếng Anh (#219): DB dữ liệu cũ', () => {
+  let db: Database;
+
+  beforeEach(async () => {
+    db = await openMemoryDatabase();
+    await migrateTo(db, ENGLISH_CODES_VERSION - 1);
+    await seedOldFormat(db);
+    await migrate(db);
+  });
+
+  afterEach(async () => {
+    await db.close();
+  });
+
+  test('migrate được qua migration mã tiếng Anh, không mất dòng nào', async () => {
+    const { rows } = await db.query<{ v: number }>('SELECT MAX(version) AS v FROM schema_version');
+    expect(rows[0]!.v).toBeGreaterThanOrEqual(ENGLISH_CODES_VERSION);
+    const count = async (table: string) => (await db.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM ${table}`)).rows[0]!.n;
+    expect({
+      requests: await count('requests'),
+      adjustment_logs: await count('adjustment_logs'),
+      attendance_records: await count('attendance_records'),
+      leaves: await count('leaves'),
+      bot_state: await count('bot_state'),
+      notifications: await count('notifications'),
+    }).toEqual({ requests: 7, adjustment_logs: 8, attendance_records: 5, leaves: 3, bot_state: 7, notifications: 7 });
+  });
+
+  test('ca vắng đang mở vẫn khớp log, thẻ Nhóm Admin và thông báo của nó', async () => {
+    const { rows } = await db.query<{ request_id: string; logs: number; card: string; notification: string }>(
+      `SELECT r.request_id,
+         (SELECT COUNT(*)::int FROM adjustment_logs l WHERE l.record_id = r.request_id) AS logs,
+         b.key AS card, n.key AS notification
+       FROM requests r
+       JOIN bot_state b ON b.intent->>'requestId' = r.request_id AND b.card_kind = 'ABSENT_SHIFT'
+       JOIN notifications n ON n.key = b.key
+       WHERE r.type = 'ABSENT_SHIFT' AND r.work_date = '2026-12-07' AND r.personnel_id = 'TNM008'`,
+    );
+    expect(rows).toHaveLength(1);
+    const [row] = rows;
+    expect(row!.logs).toBe(2);
+    expect(row!.card).toBe(`CARD-2026-12-07-ABSENT_SHIFT-${row!.request_id}-ADMIN_CHAT`);
+    expect(row!.notification).toBe(row!.card);
+  });
+
+  test('cột vốn là mã tiếng Anh vẫn không có chữ tiếng Việt', async () => {
+    expect(await vietnameseIn(db, 'requests', 'type')).toEqual([]);
+    expect(await vietnameseIn(db, 'adjustment_logs', 'field')).toEqual([]);
+    expect(await vietnameseIn(db, 'bot_state', 'card_kind')).toEqual([]);
+    expect(await vietnameseIn(db, 'bot_state', "intent->>'kind'")).toEqual([]);
+    expect(await vietnameseIn(db, 'notifications', 'kind')).toEqual([]);
+  });
+});
