@@ -689,7 +689,7 @@ export interface OverviewDto {
   rightNow: OverviewRightNowDto;
   /**
    * Chỉ Head, từ 15:00: thành viên phải logwork, có ca phải làm hôm nay mà chưa có dòng logwork nào, như mục "Without
-   * Logwork" của báo cáo ngày Head. Không có trường này với vai khác và trước 15:00.
+   * Logwork" của báo cáo ngày Head. Không có trường này với vai khác, ngày không làm việc và trước 15:00.
    */
   noLogwork?: { personnelId: string; fullName: string }[];
 }

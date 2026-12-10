@@ -52,6 +52,11 @@ describe('No logwork yet: chỉ Head, từ 15:00', () => {
     expect(ids((await s.overview(HEAD)).noLogwork)).toEqual(['TNM010']);
   });
 
+  test('ngày không làm việc (Thứ 7): không có khối', async () => {
+    const s = overviewSetup('15:00', { date: '2026-12-12' });
+    expect(await s.overview(HEAD)).not.toHaveProperty('noLogwork');
+  });
+
   test('Admin, CEO và owner không nhận khối này', async () => {
     const s = overviewSetup('16:00');
     for (const upn of [ADMIN, CEO, OWNER]) {
