@@ -10,6 +10,7 @@ import { EmployeesPage } from './pages/Employees';
 import { HolidaysPage } from './pages/Holidays';
 import { LogworkPage, LogworkRedirect } from './pages/Logwork';
 import { NotFoundPage } from './pages/NotFound';
+import { OverviewPage } from './pages/overview/OverviewPage';
 import { DayReportPage, ReportRedirect, WeekReportPage } from './pages/Report';
 import { TodayPage } from './pages/Today';
 import { UnitsPage } from './pages/Units';
@@ -34,7 +35,7 @@ export const routes: RouteObject[] = [
       { path: '/bao-cao/ngay/:date', element: <DayReportPage /> },
       { path: '/bao-cao/tuan/:date', element: <WeekReportPage /> },
       { path: '/bao-cao', element: <ReportRedirect /> },
-      { path: '/tong-quan', element: <ReportRedirect /> },
+      { path: '/tong-quan', element: <OverviewPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

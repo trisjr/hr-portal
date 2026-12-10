@@ -135,6 +135,7 @@ interface Crumb {
 function breadcrumbsFor(pathname: string): Crumb[] {
   if (pathname === '/') return [{ label: 'Today' }];
   if (pathname === '/logwork' || pathname.startsWith('/logwork/')) return [{ label: 'Logwork' }];
+  if (pathname === '/tong-quan') return [{ label: 'Overview' }];
   if (pathname === '/duyet') return [{ label: 'Approvals' }];
   if (pathname.startsWith('/duyet/')) return [{ label: 'Approvals', to: '/duyet' }, { label: 'Request details' }];
   if (pathname === '/chi-tiet-cham-cong') return [{ label: 'Attendance detail' }];

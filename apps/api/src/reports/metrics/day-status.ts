@@ -2,6 +2,7 @@ import type { ShiftName, ShiftStatus } from '../../shared/model/attendance.js';
 import type { LeaveHalf, LeaveType } from '../../shared/model/leave.js';
 import type { LocalDate } from '../../shared/time.js';
 import type { DayFact, PersonRef, ShiftFact } from '../facts.js';
+import type { Period } from './charts.js';
 import { LABELS } from '../labels.js';
 import { isOpenShift } from './rates.js';
 
@@ -108,4 +109,22 @@ export function missingEntries(facts: DayFact[], include: (s: ShiftFact) => bool
     if (missingPunches.length > 0) entries.push({ person: personOf(f), date: f.date, missingPunches });
   }
   return entries;
+}
+
+/**
+ * Ca thiếu mốc của báo cáo ngày, với kỳ cuối của `periods` là ngày đang xem: của ngày đó, cộng Out chiều còn thiếu của
+ * ngày làm việc liền trước. Ca chiều thành Ro lúc 23:59, sau báo cáo 18:00 của ngày đó, nên báo ở ngày làm việc kế tiếp.
+ */
+export function dailyMissingEntries(periods: Period<LocalDate>[], isWorkingDay: (date: LocalDate) => boolean): MissingEntry[] {
+  const day = periods[periods.length - 1]?.facts ?? [];
+  // Ngày làm việc trước gần nhất: bỏ ngày lễ (`recentWorkdays` chỉ bỏ cuối tuần).
+  const previous = periods.slice(0, -1).findLast((p) => isWorkingDay(p.at))?.facts ?? [];
+  return [...missingEntries(previous, (s) => s.shift === 'Chiều' && s.hasIn), ...missingEntries(day)];
+}
+
+/** Người có ca Vắng không phép (ca vắng Admin đã quyết Ro); ca vắng còn chờ quyết hoặc Pending không thuộc đây. */
+export function unexcusedAbsences(facts: DayFact[]): PersonRef[] {
+  return facts
+    .filter((f) => f.eligible && f.shifts.some((s) => s.status === 'Vắng (Ro)' && s.absenceCovered && s.cell === 'Ro'))
+    .map(personOf);
 }
