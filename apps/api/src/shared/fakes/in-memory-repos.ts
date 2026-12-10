@@ -111,15 +111,9 @@ export class InMemoryLeaveRepo extends HrEditableList<Leave> implements LeaveRep
 }
 
 export class InMemoryHolidayRepo extends HrEditableList<Holiday> implements HolidayRepo, HolidayWriter {
-  /** Ngày của mọi Ngày làm thay, để kiểm tra trùng như Postgres; `createInMemoryRepos` nối. */
-  private swapWorkdayDates: () => LocalDate[] = () => [];
-
-  constructor() {
+  /** `swapWorkdayDates`: ngày của mọi Ngày làm thay, để kiểm tra trùng như Postgres. */
+  constructor(private readonly swapWorkdayDates: () => LocalDate[]) {
     super('HOLIDAY');
-  }
-
-  linkSwapWorkdays(dates: () => LocalDate[]): void {
-    this.swapWorkdayDates = dates;
   }
 
   /** Ngày của mọi Ngày lễ. */
@@ -647,9 +641,9 @@ export function createInMemoryRepos(clock: Clock) {
   const employees = new InMemoryEmployeeRepo(units);
   const attendance = new InMemoryAttendanceRepo(units);
   units.linkReferences(() => [...employees.unitReferences(), ...attendance.unitReferences()]);
-  const holidays = new InMemoryHolidayRepo();
+  // Hai repo kiểm tra trùng ngày của nhau; closure chỉ đọc `swapWorkdays` khi được gọi, lúc đó đã tạo xong.
+  const holidays = new InMemoryHolidayRepo((): LocalDate[] => swapWorkdays.dates());
   const swapWorkdays = new InMemorySwapWorkdayRepo(holidays);
-  holidays.linkSwapWorkdays(() => swapWorkdays.dates());
   return {
     employees,
     leaves: new InMemoryLeaveRepo(),
