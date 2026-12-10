@@ -13,7 +13,7 @@ test('pendingForViewer: Admin và CEO thấy mọi đơn còn mở trừ đơn c
   const employee = (id: string) => h.people.find((p) => p.personnelId === id)!;
   const make = async (personnelId: string, status: RequestStatus) => {
     const r = await h.repos.requests.create({
-      type: 'LATE_GRACE', personnelId, workDate: D, shift: 'Sáng', reason: 'x', note: null,
+      type: 'LATE_GRACE', personnelId, workDate: D, shift: 'MORNING', reason: 'x', note: null,
       status: 'Chờ duyệt', approver: 'TNM010', decidedBy: null, decidedAt: null, submitDeadline: null,
     });
     await h.repos.requests.mutate(r.requestId, (c) => ({ ...c, status }));

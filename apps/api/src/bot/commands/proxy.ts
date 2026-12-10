@@ -76,7 +76,7 @@ export async function submitProxy(deps: BotDeps, actor: Employee, a: Proxy): Pro
   const shift = shiftOf(a.slot);
   const leaves = await deps.leaves.listInRange(a.workDate, a.workDate);
   const onLeave = new Set(
-    leaves.filter((l) => l.half === 'Cả ngày' || l.half === shift).map((l) => l.personnelId),
+    leaves.filter((l) => l.half === 'FULL_DAY' || l.half === shift).map((l) => l.personnelId),
   );
   const targets = employees.filter((e) => inScope(e, a.workDate));
   const toWrite = targets.filter((e) => !onLeave.has(e.personnelId));

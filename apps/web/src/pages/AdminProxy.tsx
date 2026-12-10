@@ -54,8 +54,8 @@ type Outcome = { kind: 'done'; slot: Slot; lines: string[] } | { kind: 'problem'
 
 /** Hai ca theo thứ tự trong ngày, mỗi ca một mốc In rồi một mốc Out. */
 const SHIFTS: { name: ShiftName; hours: keyof Hours; slots: [Slot, Slot] }[] = [
-  { name: 'Sáng', hours: 'morning', slots: ['inMorning', 'outMorning'] },
-  { name: 'Chiều', hours: 'afternoon', slots: ['inAfternoon', 'outAfternoon'] },
+  { name: 'MORNING', hours: 'morning', slots: ['inMorning', 'outMorning'] },
+  { name: 'AFTERNOON', hours: 'afternoon', slots: ['inAfternoon', 'outAfternoon'] },
 ];
 
 /** Ca nghỉ (P, Ô, KL, L): chấm hộ cho mọi người bỏ qua người nghỉ, nên họ không tính là thiếu mốc. */

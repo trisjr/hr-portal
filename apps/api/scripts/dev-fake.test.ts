@@ -145,7 +145,7 @@ describe('/dev-login', () => {
       app.request('/api/actions', {
         method: 'POST',
         headers: { Origin: origin, 'Content-Type': 'application/json', Cookie: cookie },
-        body: JSON.stringify({ verb: 'punch', personnelId: 'TNM001', workDate: day, card: 'CHECK_IN', shift: 'Sáng', choice: 'confirm' }),
+        body: JSON.stringify({ verb: 'punch', personnelId: 'TNM001', workDate: day, card: 'CHECK_IN', shift: 'MORNING', choice: 'confirm' }),
       });
     expect((await post('https://evil.example.com')).status).toBe(403);
     const ok = await post(ORIGIN);
@@ -198,7 +198,7 @@ describe('/dev-timesheet', () => {
     const punch = await app.request('/api/actions', {
       method: 'POST',
       headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Cookie: cookie },
-      body: JSON.stringify({ verb: 'punch', personnelId: 'TNM001', workDate: '2026-12-07', card: 'CHECK_IN', shift: 'Sáng', choice: 'confirm' }),
+      body: JSON.stringify({ verb: 'punch', personnelId: 'TNM001', workDate: '2026-12-07', card: 'CHECK_IN', shift: 'MORNING', choice: 'confirm' }),
     });
     expect(punch.status).toBe(200);
 

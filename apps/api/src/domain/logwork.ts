@@ -6,7 +6,7 @@ import type { DayInput, LogworkStatusInput } from '../shared/ports/attendance-ru
 
 function isFullDayLeave(leaves: Leave[]): boolean {
   const halves = new Set(leaves.map((l) => l.half));
-  return halves.has('Cả ngày') || (halves.has('Sáng') && halves.has('Chiều'));
+  return halves.has('FULL_DAY') || (halves.has('MORNING') && halves.has('AFTERNOON'));
 }
 
 function noLogworkRequest(requests: HrRequest[]): HrRequest | undefined {

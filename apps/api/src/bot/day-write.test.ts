@@ -77,9 +77,9 @@ describe('writeDay', () => {
   test('computeDay nhận nghỉ phép và đơn của đúng người, đúng ngày, holidays tới workDate + 31', async () => {
     const t = makeTestDeps(at('15:00'));
     t.repos.leaves.seed([
-      { personnelId: 'TNM001', date: D, type: 'P', half: 'Chiều' },
-      { personnelId: 'TNM002', date: D, type: 'P', half: 'Cả ngày' },
-      { personnelId: 'TNM001', date: parseLocalDate('2026-12-08'), type: 'P', half: 'Cả ngày' },
+      { personnelId: 'TNM001', date: D, type: 'P', half: 'AFTERNOON' },
+      { personnelId: 'TNM002', date: D, type: 'P', half: 'FULL_DAY' },
+      { personnelId: 'TNM001', date: parseLocalDate('2026-12-08'), type: 'P', half: 'FULL_DAY' },
     ]);
     t.repos.holidays.seed([
       { date: parseLocalDate('2026-12-31'), name: 'trong cửa sổ' },
@@ -95,7 +95,7 @@ describe('writeDay', () => {
       decidedBy: null,
       decidedAt: null,
       submitDeadline: null,
-      shift: 'Chiều' as const,
+      shift: 'AFTERNOON' as const,
       type: 'MISSING_PUNCH' as const,
     };
     await t.repos.requests.create({ ...base, personnelId: 'TNM001', workDate: D });
@@ -186,7 +186,7 @@ describe('writeDay', () => {
       type: 'LATE_GRACE',
       personnelId: 'TNM001',
       workDate: D,
-      shift: 'Sáng',
+      shift: 'MORNING',
       reason: 'Kẹt xe',
       note: null,
       status: 'Chờ duyệt',
@@ -232,7 +232,7 @@ describe('writeDay', () => {
       type: 'LATE_GRACE',
       personnelId: 'TNM001',
       workDate: D,
-      shift: 'Sáng',
+      shift: 'MORNING',
       reason: 'gốc',
       note: null,
       status: 'Chờ duyệt',
@@ -255,7 +255,7 @@ describe('writeDay', () => {
       type: 'LATE_GRACE',
       personnelId: 'TNM001',
       workDate: D,
-      shift: 'Sáng',
+      shift: 'MORNING',
       reason: 'Kẹt xe',
       note: null,
       status: 'Chờ duyệt',

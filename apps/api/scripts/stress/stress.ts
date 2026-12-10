@@ -174,7 +174,7 @@ const punchData = (
   personnelId: string,
   workDate: LocalDate,
   card: 'CHECK_IN' | 'CHECK_OUT',
-  shift: 'Sáng' | 'Chiều',
+  shift: 'MORNING' | 'AFTERNOON',
 ) => ({
   verb: 'punch',
   personnelId,
@@ -241,7 +241,7 @@ export async function runCrowd(instances: BotDeps[], workDate: LocalDate): Promi
       personnelId: p,
       at: expected.get(p)!,
       verb: 'punch',
-      data: punchData(p, workDate, 'CHECK_IN', 'Sáng'),
+      data: punchData(p, workDate, 'CHECK_IN', 'MORNING'),
     })),
   );
 
@@ -280,7 +280,7 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
 
   // Chuẩn bị, tuần tự.
   const setup = await burst([deps], [
-    { label: 'Chuẩn bị: Check-in sáng', personnelId: owner, at: at(workDate, '08:10'), verb: 'punch', data: punchData(owner, workDate, 'CHECK_IN', 'Sáng') },
+    { label: 'Chuẩn bị: Check-in sáng', personnelId: owner, at: at(workDate, '08:10'), verb: 'punch', data: punchData(owner, workDate, 'CHECK_IN', 'MORNING') },
   ]);
   const prepared = await deps.attendance.get(recordId);
   if (setup.some((o) => o.status !== 'view') || prepared?.inMorning == null) {
@@ -299,7 +299,7 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
     return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
   };
   const turns: Turn[] = [
-    { label: 'Check-out chiều', personnelId: owner, at: burstAt, verb: 'punch', data: punchData(owner, workDate, 'CHECK_OUT', 'Chiều') },
+    { label: 'Check-out chiều', personnelId: owner, at: burstAt, verb: 'punch', data: punchData(owner, workDate, 'CHECK_OUT', 'AFTERNOON') },
     {
       label: 'Chấm hộ Out sáng 12:00',
       personnelId: STRESS_ADMIN,

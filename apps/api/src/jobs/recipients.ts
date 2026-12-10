@@ -31,13 +31,13 @@ export function mustPunch(e: Employee, date: LocalDate, goLiveDate: LocalDate, w
 
 /** Người đó nghỉ cả hai ca ngày `date` (nghỉ cả ngày, hoặc nghỉ từng ca đủ hai ca). */
 export const isFullDayLeave = (leaves: Leave[], requests: HrRequest[], personnelId: string, date: LocalDate): boolean =>
-  leaveFor(leaves, requests, personnelId, date, 'Sáng') !== undefined &&
-  leaveFor(leaves, requests, personnelId, date, 'Chiều') !== undefined;
+  leaveFor(leaves, requests, personnelId, date, 'MORNING') !== undefined &&
+  leaveFor(leaves, requests, personnelId, date, 'AFTERNOON') !== undefined;
 
 /**
  * Nghỉ phép phủ ca `shift` ngày `date` của người đó, `undefined` nếu không nghỉ. Hai nguồn, theo thứ tự: dòng nghỉ phép
- * (`Cả ngày` hoặc đúng ca), rồi ca vắng Admin đã quyết P hoặc KL (ca đó, hoặc ca sáng quyết "Full day"). Mọi nơi cần
- * biết ai nghỉ đọc qua hàm này. `half` là `Cả ngày` khi nghỉ phủ cả ngày.
+ * (`FULL_DAY` hoặc đúng ca), rồi ca vắng Admin đã quyết P hoặc KL (ca đó, hoặc ca sáng quyết "Full day"). Mọi nơi cần
+ * biết ai nghỉ đọc qua hàm này. `half` là `FULL_DAY` khi nghỉ phủ cả ngày.
  */
 export function leaveFor(
   leaves: Leave[],
@@ -47,7 +47,7 @@ export function leaveFor(
   shift: ShiftName,
 ): { type: LeaveType; half: LeaveHalf } | undefined {
   const row = leaves.find(
-    (l) => l.personnelId === personnelId && l.date === date && (l.half === 'Cả ngày' || l.half === shift),
+    (l) => l.personnelId === personnelId && l.date === date && (l.half === 'FULL_DAY' || l.half === shift),
   );
   if (row) return { type: row.type, half: row.half };
   const absence = requests.find(
@@ -56,11 +56,11 @@ export function leaveFor(
       r.personnelId === personnelId &&
       r.workDate === date &&
       r.status === 'Đã duyệt' &&
-      (r.shift === shift || (shift === 'Chiều' && isFullDayAbsence(r))),
+      (r.shift === shift || (shift === 'AFTERNOON' && isFullDayAbsence(r))),
   );
   const code = absence?.absence?.code;
   if (code !== 'P' && code !== 'KL') return undefined;
-  return { type: code, half: isFullDayAbsence(absence!) ? 'Cả ngày' : shift };
+  return { type: code, half: isFullDayAbsence(absence!) ? 'FULL_DAY' : shift };
 }
 
 /**

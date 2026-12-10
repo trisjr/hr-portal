@@ -117,13 +117,13 @@ test('dataErrors: Active = Không mà EndDate = null', () => {
 test('dataErrors: hai dòng nghỉ trùng ca', () => {
   const ds = world();
   ds.leaves = [
-    { id: 'a', personnelId: an.personnelId, date: DAY, type: 'P', half: 'Cả ngày' },
-    { id: 'b', personnelId: an.personnelId, date: DAY, type: 'KL', half: 'Sáng' },
-    { id: 'c', personnelId: PEOPLE.binh.personnelId, date: DAY, type: 'P', half: 'Sáng' },
-    { id: 'd', personnelId: PEOPLE.binh.personnelId, date: DAY, type: 'P', half: 'Chiều' },
+    { id: 'a', personnelId: an.personnelId, date: DAY, type: 'P', half: 'FULL_DAY' },
+    { id: 'b', personnelId: an.personnelId, date: DAY, type: 'KL', half: 'MORNING' },
+    { id: 'c', personnelId: PEOPLE.binh.personnelId, date: DAY, type: 'P', half: 'MORNING' },
+    { id: 'd', personnelId: PEOPLE.binh.personnelId, date: DAY, type: 'P', half: 'AFTERNOON' },
   ];
   expect(dataErrors(ds, DAY, rules)).toEqual([
-    { kind: 'LEAVE_OVERLAP', text: L.leaveOverlap(an.fullName, 'Sáng') },
+    { kind: 'LEAVE_OVERLAP', text: L.leaveOverlap(an.fullName, 'MORNING') },
   ]);
 });
 

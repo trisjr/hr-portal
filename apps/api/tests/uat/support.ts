@@ -20,8 +20,8 @@ import { sessionCookie } from '../../src/site/testing.js';
 
 /** Giờ bot gửi từng thông báo chấm công (design mục 8, theo `SHIFTS` của fixture). */
 const SENT_AT: Record<'CHECK_IN' | 'CHECK_OUT', Record<ShiftName, string>> = {
-  CHECK_IN: { Sáng: '08:00', Chiều: '13:30' },
-  CHECK_OUT: { Sáng: '12:00', Chiều: '17:30' },
+  CHECK_IN: { MORNING: '08:00', AFTERNOON: '13:30' },
+  CHECK_OUT: { MORNING: '12:00', AFTERNOON: '17:30' },
 };
 
 /** Các ô của một dòng logwork trên form Check-out. */
@@ -196,10 +196,10 @@ export class SiteSim {
     date: string,
     times: { inMorning: string; outMorning: string; inAfternoon: string; outAfternoon: string },
   ): Promise<void> {
-    await this.punch(personnelId, date, 'CHECK_IN', 'Sáng', times.inMorning);
-    await this.punch(personnelId, date, 'CHECK_OUT', 'Sáng', times.outMorning);
-    await this.punch(personnelId, date, 'CHECK_IN', 'Chiều', times.inAfternoon);
-    await this.punch(personnelId, date, 'CHECK_OUT', 'Chiều', times.outAfternoon);
+    await this.punch(personnelId, date, 'CHECK_IN', 'MORNING', times.inMorning);
+    await this.punch(personnelId, date, 'CHECK_OUT', 'MORNING', times.outMorning);
+    await this.punch(personnelId, date, 'CHECK_IN', 'AFTERNOON', times.inAfternoon);
+    await this.punch(personnelId, date, 'CHECK_OUT', 'AFTERNOON', times.outAfternoon);
   }
 
   /** Admin bấm xuất công tháng `monthText` (`''` là tháng hiện tại, còn lại `MM/YYYY`). */

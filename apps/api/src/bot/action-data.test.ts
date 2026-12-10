@@ -4,10 +4,10 @@ import { parseActionData } from './action-data.js';
 /** `parsed`: trường mà parse đổi kiểu (vd `version` thành số). */
 const samples: Record<string, { data: Record<string, unknown>; required: string; parsed?: Record<string, unknown> }> = {
   punch: {
-    data: { personnelId: 'TNM001', workDate: '2026-12-07', card: 'CHECK_IN', shift: 'Sáng', choice: 'confirm' },
+    data: { personnelId: 'TNM001', workDate: '2026-12-07', card: 'CHECK_IN', shift: 'MORNING', choice: 'confirm' },
     required: 'choice',
   },
-  lateReason: { data: { personnelId: 'TNM001', workDate: '2026-12-07', shift: 'Sáng', reason: 'kẹt xe' }, required: 'shift' },
+  lateReason: { data: { personnelId: 'TNM001', workDate: '2026-12-07', shift: 'MORNING', reason: 'kẹt xe' }, required: 'shift' },
   decide: {
     data: { requestId: 'REQ-1', decision: 'pending', note: '', from: 'approval', version: '0' },
     required: 'version',
@@ -48,7 +48,7 @@ describe('parseActionData', () => {
   });
 
   test('ô nhập thiếu thì coi là chuỗi rỗng', () => {
-    const a = parseActionData('lateReason', { personnelId: 'TNM001', workDate: '2026-12-07', shift: 'Sáng' });
+    const a = parseActionData('lateReason', { personnelId: 'TNM001', workDate: '2026-12-07', shift: 'MORNING' });
     expect(a).toMatchObject({ reason: '' });
   });
 

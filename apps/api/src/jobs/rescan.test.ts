@@ -37,20 +37,20 @@ describe('D3: HR sửa nghỉ phép sau khi thẻ đã gửi', () => {
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
     await h.jobs.bootstrap();
     await runClock(h, vn(D, '10:00'));
-    expect(sentCards(h).filter(([, who]) => who === 'TNM003').map(([, , l]) => l)).toEqual(['CHECK_IN Sáng']);
+    expect(sentCards(h).filter(([, who]) => who === 'TNM003').map(([, , l]) => l)).toEqual(['CHECK_IN MORNING']);
 
-    h.repos.leaves.seed([{ personnelId: 'TNM003', date: D, type: 'P', half: 'Cả ngày' }]);
+    h.repos.leaves.seed([{ personnelId: 'TNM003', date: D, type: 'P', half: 'FULL_DAY' }]);
     await runClock(h, vn(D, '10:05'));
     expect(await statuses(h, 'TNM003')).toEqual(['Nghỉ phép (P)', 'Nghỉ phép (P)']);
 
     await runClock(h, vn(D, '18:01'));
-    expect(sentCards(h).filter(([, who]) => who === 'TNM003').map(([, , l]) => l)).toEqual(['CHECK_IN Sáng']);
+    expect(sentCards(h).filter(([, who]) => who === 'TNM003').map(([, , l]) => l)).toEqual(['CHECK_IN MORNING']);
     expect(listItems(await adminDaily(h), 'Leave').some((t) => t.includes('Lê Văn C'))).toBe(true);
   });
 
   test('đổi loại nghỉ rồi xóa nghỉ: bản ghi theo dòng hiện tại của HR_Leaves', async () => {
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
-    const [leave] = h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type: 'P', half: 'Sáng' }]);
+    const [leave] = h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type: 'P', half: 'MORNING' }]);
     await h.jobs.bootstrap();
     // Người chưa bấm có bản ghi từ lần làm mới 12:00 (Q12).
     await runClock(h, vn(D, '12:01'));
@@ -72,7 +72,7 @@ describe('D3: HR sửa nghỉ phép sau khi thẻ đã gửi', () => {
     await runClock(h, vn(D, '18:01'), [
       {
         at: new Date(vn(D, '17:59').getTime() + 30_000),
-        run: () => Promise.resolve(h.repos.leaves.seed([{ personnelId: 'TNM002', date: D, type: 'KL', half: 'Chiều' }])),
+        run: () => Promise.resolve(h.repos.leaves.seed([{ personnelId: 'TNM002', date: D, type: 'KL', half: 'AFTERNOON' }])),
       },
     ]);
     expect((await statuses(h, 'TNM002'))[1]).toBe('Nghỉ không lương (KL)');
@@ -101,7 +101,7 @@ describe('D3: ngày lễ đổi, quét lỗi', () => {
     await h.jobs.bootstrap();
     const original = h.repos.leaves.listInRange.bind(h.repos.leaves);
     h.repos.leaves.listInRange = () => Promise.reject(new Error('Graph 503'));
-    h.repos.leaves.seed([{ personnelId: 'TNM010', date: D, type: 'P', half: 'Cả ngày' }]);
+    h.repos.leaves.seed([{ personnelId: 'TNM010', date: D, type: 'P', half: 'FULL_DAY' }]);
 
     await expect(h.jobs.rescanLeaves()).rejects.toThrow('Graph 503');
     expect(await statuses(h, 'TNM010')).toEqual([null, null]);

@@ -14,7 +14,7 @@ const at = (t: string) => vn('2026-12-07', t);
 async function setup(patch: Partial<NewHrRequest> = {}, now = NOW) {
   const t = makeTestDeps(now);
   const request = await t.repos.requests.create(
-    newRequest({ type: 'MISSING_PUNCH', personnelId: 'TNM001', shift: 'Chiều', approver: 'TNM010', reason: 'Quên bấm', ...patch }),
+    newRequest({ type: 'MISSING_PUNCH', personnelId: 'TNM001', shift: 'AFTERNOON', approver: 'TNM010', reason: 'Quên bấm', ...patch }),
   );
   return { t, requestId: request.requestId };
 }
@@ -147,7 +147,7 @@ describe('duyệt NO_LOGWORK', () => {
 });
 
 describe('duyệt LATE_GRACE', () => {
-  const grace = { type: 'LATE_GRACE' as const, shift: 'Sáng' as const, approver: 'TNM020' };
+  const grace = { type: 'LATE_GRACE' as const, shift: 'MORNING' as const, approver: 'TNM020' };
 
   test('duyệt LATE_GRACE: isGraceEligible nhận lateMinutes 1 và excludeRequestId là đơn đang duyệt', async () => {
     const { t, requestId } = await setup(grace);

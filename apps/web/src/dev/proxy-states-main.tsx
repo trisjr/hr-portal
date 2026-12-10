@@ -48,22 +48,22 @@ const me: MeDto = {
 };
 
 type Times = Partial<Record<PunchSlotDto, string>>;
-type Status = { Sáng?: ShiftStatusDto; Chiều?: ShiftStatusDto };
-const P: Status = { Sáng: 'Nghỉ phép (P)', Chiều: 'Nghỉ phép (P)' };
-const OK: Status = { Sáng: 'Đúng giờ', Chiều: 'Đúng giờ' };
+type Status = { MORNING?: ShiftStatusDto; AFTERNOON?: ShiftStatusDto };
+const P: Status = { MORNING: 'Nghỉ phép (P)', AFTERNOON: 'Nghỉ phép (P)' };
+const OK: Status = { MORNING: 'Đúng giờ', AFTERNOON: 'Đúng giờ' };
 const FULL: Times = { inMorning: '07:58', outMorning: '12:02', inAfternoon: '13:26', outAfternoon: '17:34' };
 
 type Person = [id: string, name: string, unit: string | null, times: Times, status: Status];
 
 /** Mã, tên, Unit, mốc và trạng thái ca ngày WORK_DAY. */
 const PEOPLE: Person[] = [
-  ['TNM001', 'Nguyễn Văn An', 'Ocean', { inMorning: '08:47', inAfternoon: '13:28', outAfternoon: '17:35' }, { Sáng: 'Muộn', Chiều: 'Đúng giờ' }],
+  ['TNM001', 'Nguyễn Văn An', 'Ocean', { inMorning: '08:47', inAfternoon: '13:28', outAfternoon: '17:35' }, { MORNING: 'Muộn', AFTERNOON: 'Đúng giờ' }],
   ['TNM002', 'Trần Thị Bích Ngọc', 'Ocean', {}, {}],
   ['TNM003', 'Lê Văn Cường', 'Mountain', FULL, OK],
   ['TNM004', 'Phạm Minh Đức', 'Pixel', { ...FULL, inMorning: '08:02' }, OK],
   ['TNM005', 'Võ Thị Hà', 'Pixel', {}, P],
-  ['TNM006', 'Đỗ Quang Huy', 'Mountain', { inAfternoon: '13:31', outAfternoon: '17:33' }, { Sáng: 'Vắng (Ro)', Chiều: 'Đúng giờ' }],
-  ['TNM007', 'Bùi Thu Lan', 'Ocean', { inMorning: '08:10', outMorning: '12:01' }, { Sáng: 'Muộn', Chiều: 'Vắng (Ro)' }],
+  ['TNM006', 'Đỗ Quang Huy', 'Mountain', { inAfternoon: '13:31', outAfternoon: '17:33' }, { MORNING: 'Vắng (Ro)', AFTERNOON: 'Đúng giờ' }],
+  ['TNM007', 'Bùi Thu Lan', 'Ocean', { inMorning: '08:10', outMorning: '12:01' }, { MORNING: 'Muộn', AFTERNOON: 'Vắng (Ro)' }],
   ['TNM008', 'Nguyễn Hoàng Bảo Khánh Uyên', 'Moon Nomad', { ...FULL, inMorning: '07:55' }, OK],
 ];
 /** Thêm người cho trạng thái danh sách dài (quá 10 người thiếu thì gập). */
@@ -108,7 +108,7 @@ function tableFor(date: string): AttendanceTableDto {
               outOfScope: false,
               employed: true,
               punches: { inMorning: punch('inMorning'), outMorning: punch('outMorning'), inAfternoon: punch('inAfternoon'), outAfternoon: punch('outAfternoon') },
-              shiftStatus: { Sáng: s.Sáng ?? null, Chiều: s.Chiều ?? null },
+              shiftStatus: { MORNING: s.MORNING ?? null, AFTERNOON: s.AFTERNOON ?? null },
             },
           ],
         };
@@ -163,7 +163,7 @@ function act(body: { mode: string; personnelId: string; slot: PunchSlotDto; work
   let leave = 0;
   for (const [id] of roster) {
     const t = times.get(id) ?? {};
-    if (statuses.get(id)?.Sáng === 'Nghỉ phép (P)') leave++;
+    if (statuses.get(id)?.MORNING === 'Nghỉ phép (P)') leave++;
     else if (t[body.slot] !== undefined) kept++;
     else {
       times.set(id, { ...t, [body.slot]: body.time });

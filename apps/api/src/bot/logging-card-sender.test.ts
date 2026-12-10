@@ -6,7 +6,7 @@ import { LoggingCardSender } from './logging-card-sender.js';
 import { D, makeTestDeps, vn } from './testing/fixtures.js';
 
 const TARGET: CardTarget = { kind: 'person', personnelId: 'TNM001' };
-const INTENT: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'Sáng' };
+const INTENT: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'MORNING' };
 const KEY = cardKey(TARGET, INTENT);
 
 /** Ghi lại mọi `putCard`; `failOn` chọn lần thứ mấy bị lỗi (đếm từ 1). */

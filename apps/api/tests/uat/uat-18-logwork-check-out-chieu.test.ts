@@ -18,7 +18,7 @@ const CATEGORIES = ['HR Portal', 'Internal'];
 
 const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
 
-const CHECK_OUT_PM = (date: string) => ({ kind: 'CHECK_OUT', workDate: d(date), shift: 'Chiều' }) as const;
+const CHECK_OUT_PM = (date: string) => ({ kind: 'CHECK_OUT', workDate: d(date), shift: 'AFTERNOON' }) as const;
 
 /** Hạng mục `categories` do Admin thêm sẵn trong DB (#67). */
 async function setup(date = DAY, categories = CATEGORIES) {
@@ -35,10 +35,10 @@ async function deactivate(h: Awaited<ReturnType<typeof setup>>['h'], name: strin
 
 /** Sáng đủ, vào ca chiều đúng giờ; trả màn Check-out chiều nhận lúc 17:30. */
 async function untilCheckOut(sim: SiteSim, personnelId = 'TNM001', date = DAY) {
-  await sim.punch(personnelId, date, 'CHECK_IN', 'Sáng', '08:00');
-  await sim.punch(personnelId, date, 'CHECK_OUT', 'Sáng', '12:00');
-  await sim.punch(personnelId, date, 'CHECK_IN', 'Chiều', '13:30');
-  return sim.punchView(personnelId, date, 'CHECK_OUT', 'Chiều');
+  await sim.punch(personnelId, date, 'CHECK_IN', 'MORNING', '08:00');
+  await sim.punch(personnelId, date, 'CHECK_OUT', 'MORNING', '12:00');
+  await sim.punch(personnelId, date, 'CHECK_IN', 'AFTERNOON', '13:30');
+  return sim.punchView(personnelId, date, 'CHECK_OUT', 'AFTERNOON');
 }
 
 /** Chạy các job theo lịch tới `time` của ngày `date` (23:59 đọc lại logwork). */
@@ -223,10 +223,10 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     const { h, sim } = await setup(READ_ERROR_DAY);
     await h.jobs.bootstrap();
     await runClock(h, vn(READ_ERROR_DAY, '17:40'), [
-      { at: vn(READ_ERROR_DAY, '08:00'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'Sáng') },
-      { at: vn(READ_ERROR_DAY, '12:00'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'Sáng') },
-      { at: vn(READ_ERROR_DAY, '13:30'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'Chiều') },
-      { at: vn(READ_ERROR_DAY, '17:35'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'Chiều') },
+      { at: vn(READ_ERROR_DAY, '08:00'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'MORNING') },
+      { at: vn(READ_ERROR_DAY, '12:00'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'MORNING') },
+      { at: vn(READ_ERROR_DAY, '13:30'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'AFTERNOON') },
+      { at: vn(READ_ERROR_DAY, '17:35'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'AFTERNOON') },
     ]);
     // Giá trị đã lưu (thời còn đọc ClickUp), sau lần tự bấm Out chiều; từ đó không còn lần tự bấm Out chiều hay ghi dòng
     // logwork nào, và job cuối ngày chỉ đọc lại null, Không.

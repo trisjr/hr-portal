@@ -164,12 +164,12 @@ export function describeRepoContract(
           personnelId: 'TNM001',
           date: d(date),
           type: 'Ô' as const,
-          half: 'Chiều' as const,
+          half: 'AFTERNOON' as const,
         })),
       );
       const leaves = await h.leaves.listInRange(d('2026-12-01'), d('2026-12-31'));
       expect(leaves.map((l) => l.date).sort()).toEqual(['2026-12-01', '2026-12-31']);
-      expect(leaves[0]).toMatchObject({ personnelId: 'TNM001', type: 'Ô', half: 'Chiều' });
+      expect(leaves[0]).toMatchObject({ personnelId: 'TNM001', type: 'Ô', half: 'AFTERNOON' });
 
       await h.seedHolidays([
         { date: d('2026-12-31'), name: 'Cuối năm' },
@@ -375,7 +375,7 @@ export function describeRepoContract(
 
     test('quyết định ca vắng ghi rồi đọc lại đúng; đơn mới chưa có quyết định', async () => {
       const { requests } = await make();
-      const created = await requests.create(request({ type: 'ABSENT_SHIFT', shift: 'Sáng' }));
+      const created = await requests.create(request({ type: 'ABSENT_SHIFT', shift: 'MORNING' }));
       expect(created.absence).toBeNull();
       const absence = { code: 'KL' as const, fullDay: true, ruleBreach: true };
       await requests.mutate(created.requestId, (r) => ({ ...r, status: 'Đã duyệt', absence }));
@@ -427,12 +427,12 @@ export function describeRepoContract(
 
   group('botState', `${label}: bot state`, () => {
     const card: Omit<CardLogEntry, 'updatedAt'> = {
-      key: 'CARD-2026-12-07-CHECK_IN-Sáng-TNM001',
+      key: 'CARD-2026-12-07-CHECK_IN-MORNING-TNM001',
       workDate: d('2026-12-07'),
       cardKind: 'CHECK_IN',
       status: 'Đang gửi',
       target: { kind: 'person', personnelId: 'TNM001' },
-      intent: { kind: 'CHECK_IN', workDate: d('2026-12-07'), shift: 'Sáng' },
+      intent: { kind: 'CHECK_IN', workDate: d('2026-12-07'), shift: 'MORNING' },
       conversationId: null,
       activityId: null,
       error: null,
@@ -461,13 +461,13 @@ export function describeRepoContract(
       for (const day of ['2026-12-06', '2026-12-07', '2026-12-08']) {
         await botState.putCard({
           ...card,
-          key: `CARD-${day}-CHECK_IN-Sáng-TNM001`,
+          key: `CARD-${day}-CHECK_IN-MORNING-TNM001`,
           workDate: d(day),
-          intent: { kind: 'CHECK_IN', workDate: d(day), shift: 'Sáng' },
+          intent: { kind: 'CHECK_IN', workDate: d(day), shift: 'MORNING' },
         });
       }
       const cards = await botState.listCards(d('2026-12-07'));
-      expect(cards.map((c) => c.key)).toEqual(['CARD-2026-12-07-CHECK_IN-Sáng-TNM001']);
+      expect(cards.map((c) => c.key)).toEqual(['CARD-2026-12-07-CHECK_IN-MORNING-TNM001']);
     });
 
   });
@@ -475,7 +475,7 @@ export function describeRepoContract(
   group('notifications', `${label}: notifications`, () => {
     const card = { type: 'AdaptiveCard', version: '1.5', body: [{ type: 'TextBlock', text: 'Chấm công ca sáng' }] };
     const notification = (day: string) => ({
-      key: `CARD-${day}-CHECK_IN-Sáng-TNM001`,
+      key: `CARD-${day}-CHECK_IN-MORNING-TNM001`,
       recipient: 'a@tenomad.com',
       kind: 'CHECK_IN' as const,
       target: 'user' as const,

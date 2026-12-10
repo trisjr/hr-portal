@@ -166,16 +166,16 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
   await service.cache.refresh();
 
   const employees = await service.deps.employees.list();
-  const press = (pid: string, card: 'CHECK_IN' | 'CHECK_OUT', shift: 'Sáng' | 'Chiều') => async () => {
+  const press = (pid: string, card: 'CHECK_IN' | 'CHECK_OUT', shift: 'MORNING' | 'AFTERNOON') => async () => {
     const actor = employees.find((e) => e.personnelId === pid)!;
     await handlePunch(service.deps, actor, { verb: 'punch', personnelId: pid, workDate: D, card, shift, choice: 'confirm' });
   };
   const events = ['TNM001', 'TNM002', 'TNM010', 'TNM020'].flatMap((p) => [
-    { at: vn(D, '08:05'), run: press(p, 'CHECK_IN', 'Sáng') },
-    { at: vn(D, '12:01'), run: press(p, 'CHECK_OUT', 'Sáng') },
-    { at: vn(D, '13:31'), run: press(p, 'CHECK_IN', 'Chiều') },
+    { at: vn(D, '08:05'), run: press(p, 'CHECK_IN', 'MORNING') },
+    { at: vn(D, '12:01'), run: press(p, 'CHECK_OUT', 'MORNING') },
+    { at: vn(D, '13:31'), run: press(p, 'CHECK_IN', 'AFTERNOON') },
     // TNM002 quên check-out chiều.
-    ...(p === 'TNM002' ? [] : [{ at: vn(D, '17:40'), run: press(p, 'CHECK_OUT', 'Chiều') }]),
+    ...(p === 'TNM002' ? [] : [{ at: vn(D, '17:40'), run: press(p, 'CHECK_OUT', 'AFTERNOON') }]),
   ]);
 
   await service.jobs.bootstrap();
@@ -220,10 +220,10 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
   ).toEqual(
     [
       ...['TNM001', 'TNM002', 'TNM010', 'TNM020'].flatMap((p) => [
-        `08:00 ${p} CHECK_IN Sáng`,
-        `12:00 ${p} CHECK_OUT Sáng`,
-        `13:30 ${p} CHECK_IN Chiều`,
-        `17:30 ${p} CHECK_OUT Chiều`,
+        `08:00 ${p} CHECK_IN MORNING`,
+        `12:00 ${p} CHECK_OUT MORNING`,
+        `13:30 ${p} CHECK_IN AFTERNOON`,
+        `17:30 ${p} CHECK_OUT AFTERNOON`,
       ]),
       '18:00 TNM020 REPORT Ngày Admin',
       '18:00 TNM030 REPORT Ngày Admin',

@@ -5,7 +5,7 @@ import { computeDay, describeDay } from './evaluate-day.js';
 import { dayInput, record, request } from './fixtures.js';
 
 /** Ca vắng ca sáng ở trạng thái `status`, kèm quyết định `absence`. */
-const absent = (status: RequestStatus, absence: AbsenceDecision | null, shift: 'Sáng' | 'Chiều' = 'Sáng') => ({
+const absent = (status: RequestStatus, absence: AbsenceDecision | null, shift: 'MORNING' | 'AFTERNOON' = 'MORNING') => ({
   ...request('ABSENT_SHIFT', status, { shift }),
   absence,
 });

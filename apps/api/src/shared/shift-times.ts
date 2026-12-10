@@ -10,10 +10,10 @@ export const ABSENT_PM_AT = parseLocalTime('14:00');
 const MINUTE_MS = 60_000;
 
 /** Lúc ca `shift` của `date` thành ca vắng nếu chưa có mốc In (08:30 sáng, 14:00 chiều). */
-export const absentAt = (date: LocalDate, shift: ShiftName): Date => instantAt(date, shift === 'Sáng' ? ABSENT_AM_AT : ABSENT_PM_AT);
+export const absentAt = (date: LocalDate, shift: ShiftName): Date => instantAt(date, shift === 'MORNING' ? ABSENT_AM_AT : ABSENT_PM_AT);
 
 /** Lúc khung In của ca `shift` ngày `date` mở: trước giờ bắt đầu ca `checkInOpensBeforeMinutes` phút. */
 export function checkInOpensAt(date: LocalDate, shift: ShiftName, shifts: ShiftConfig): Date {
-  const start = shift === 'Sáng' ? shifts.morning.start : shifts.afternoon.start;
+  const start = shift === 'MORNING' ? shifts.morning.start : shifts.afternoon.start;
   return new Date(instantAt(date, start).getTime() - shifts.checkInOpensBeforeMinutes * MINUTE_MS);
 }

@@ -34,7 +34,7 @@ describe('ca thiếu Out thành Ro', () => {
   test('In 08:02, không Out sáng: 13:30 thành Ro, không thẻ, không vi phạm; hôm sau không có thẻ giải trình hay hạn 10:00', async () => {
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
     await h.jobs.bootstrap();
-    await runClock(h, vn(D, '13:29'), [{ at: vn(D, '08:02'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'Sáng') }]);
+    await runClock(h, vn(D, '13:29'), [{ at: vn(D, '08:02'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'MORNING') }]);
     expect((await record(h))?.shift1Status ?? null).toBeNull();
 
     await runClock(h, vn(D, '13:31'));
@@ -50,7 +50,7 @@ describe('ca thiếu Out thành Ro', () => {
   test('Admin chấm hộ Out sáng 12:00 cho ca Ro: ca tính lại thành X', async () => {
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
     await h.jobs.bootstrap();
-    await runClock(h, vn(D, '14:00'), [{ at: vn(D, '08:02'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'Sáng') }]);
+    await runClock(h, vn(D, '14:00'), [{ at: vn(D, '08:02'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'MORNING') }]);
     expect((await record(h))?.shift1Status).toBe('Vắng (Ro)');
 
     const admin = h.people.find((p) => p.personnelId === 'TNM020')!;

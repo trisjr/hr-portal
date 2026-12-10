@@ -5,7 +5,7 @@ import { linkFor } from './notification-card.js';
 import { NotificationSender } from './notification-sender.js';
 
 const BASE = 'https://hr.example.com';
-const INTENT: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'Sáng' };
+const INTENT: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'MORNING' };
 const CHAT = '19:admins@thread.v2';
 const APPROVAL: CardIntent = { kind: 'APPROVAL', workDate: D, requestId: 'REQ-1', outcome: null };
 

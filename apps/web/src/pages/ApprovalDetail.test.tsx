@@ -21,7 +21,7 @@ const request = (over: Partial<HrRequestDto> = {}): HrRequestDto => ({
   type: 'LATE_GRACE',
   personnelId: 'P1',
   workDate: '2026-11-30',
-  shift: 'Sáng',
+  shift: 'MORNING',
   reason: 'Kẹt xe',
   note: null,
   status: 'Chờ duyệt',
@@ -63,7 +63,7 @@ const decided = (status: 'Đã duyệt' | 'Từ chối', over: Partial<Extract<A
   approval({ kind: 'decided', status, decidedByName: 'Trần Thị Admin', decidedAt: '2026-11-30T03:30:00.000Z', canReopen: false, ...over });
 
 test('hiện tóm tắt đơn', async () => {
-  setup(approval(undefined, {}, { shift: 'Sáng' }));
+  setup(approval(undefined, {}, { shift: 'MORNING' }));
   renderRoute(PATH);
   expect(await screen.findByText('Late grace request')).toBeInTheDocument();
   const main = within(screen.getByRole('main'));

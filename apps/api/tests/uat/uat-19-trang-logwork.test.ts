@@ -129,8 +129,8 @@ describe('Trang Logwork: các ngày làm việc của một tháng (#59)', () =>
   it('nghỉ phép cả ngày: ngày vẫn hiện và đánh dấu nghỉ; nghỉ nửa ngày thì không', async () => {
     const { h, sim } = await setup('2026-12-10');
     h.repos.leaves.seed([
-      { personnelId: 'TNM001', date: d('2026-12-08'), type: 'P', half: 'Cả ngày' },
-      { personnelId: 'TNM001', date: d('2026-12-09'), type: 'P', half: 'Sáng' },
+      { personnelId: 'TNM001', date: d('2026-12-08'), type: 'P', half: 'FULL_DAY' },
+      { personnelId: 'TNM001', date: d('2026-12-09'), type: 'P', half: 'MORNING' },
     ]);
     await h.cache.refresh();
     const page = await sim.logworkPage('TNM001', '2026-12');

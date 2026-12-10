@@ -12,9 +12,9 @@ const status = (overrides: Partial<LogworkStatusInput> = {}) =>
 describe('logworkStatusOf', () => {
   it('R38 Không áp dụng', () => {
     expect(status({ employee: employee({ logworkRequired: false }) })).toBe('Không áp dụng');
-    expect(status({ leaves: [leave('Cả ngày', 'P')] })).toBe('Không áp dụng');
-    expect(status({ leaves: [leave('Sáng', 'P'), leave('Chiều', 'Ô')] })).toBe('Không áp dụng');
-    expect(status({ leaves: [leave('Sáng', 'P')] })).toBe('Có');
+    expect(status({ leaves: [leave('FULL_DAY', 'P')] })).toBe('Không áp dụng');
+    expect(status({ leaves: [leave('MORNING', 'P'), leave('AFTERNOON', 'Ô')] })).toBe('Không áp dụng');
+    expect(status({ leaves: [leave('MORNING', 'P')] })).toBe('Có');
   });
 
   it('R38 Đã giải trình', () => {

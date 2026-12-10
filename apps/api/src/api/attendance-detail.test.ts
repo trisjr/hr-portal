@@ -31,7 +31,7 @@ function setup(at = '08:05', opts: { trustPrivateProxy?: boolean; employees?: ty
   /** Tự bấm như trình duyệt: từ `remote` (`null`: không có thông tin kết nối), kèm `User-Agent` (`null`: không có header). */
   const punch = async (
     card: 'CHECK_IN' | 'CHECK_OUT',
-    shift: 'Sáng' | 'Chiều',
+    shift: 'MORNING' | 'AFTERNOON',
     {
       upn = MEMBER,
       personnelId = 'TNM001',
@@ -84,9 +84,9 @@ function setup(at = '08:05', opts: { trustPrivateProxy?: boolean; employees?: ty
 describe('Thiết bị bấm: ghi IP và User-Agent khi tự bấm', () => {
   test('tự bấm In và Out sáng: mỗi mốc giữ IP và User-Agent của lượt bấm ghi nó', async () => {
     const { h, punch, detail } = setup('08:05');
-    await punch('CHECK_IN', 'Sáng', { remote: '198.51.100.4', userAgent: IPHONE });
+    await punch('CHECK_IN', 'MORNING', { remote: '198.51.100.4', userAgent: IPHONE });
     h.clock.set(vn(DAY, '12:02'));
-    await punch('CHECK_OUT', 'Sáng', { remote: '203.0.113.7', userAgent: WINDOWS });
+    await punch('CHECK_OUT', 'MORNING', { remote: '203.0.113.7', userAgent: WINDOWS });
 
     expect(await detail()).toEqual({
       person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn A' },
@@ -102,11 +102,11 @@ describe('Thiết bị bấm: ghi IP và User-Agent khi tự bấm', () => {
 
   test('bấm lại Check-out khi đã có Out: giữ thiết bị bấm của lượt đầu', async () => {
     const { h, punch, slot } = setup('08:05');
-    await punch('CHECK_IN', 'Sáng');
+    await punch('CHECK_IN', 'MORNING');
     h.clock.set(vn(DAY, '12:02'));
-    await punch('CHECK_OUT', 'Sáng', { remote: '203.0.113.7', userAgent: WINDOWS });
+    await punch('CHECK_OUT', 'MORNING', { remote: '203.0.113.7', userAgent: WINDOWS });
     h.clock.set(vn(DAY, '12:20'));
-    await punch('CHECK_OUT', 'Sáng', { remote: '192.0.2.99', userAgent: IPHONE });
+    await punch('CHECK_OUT', 'MORNING', { remote: '192.0.2.99', userAgent: IPHONE });
     expect(await slot('outMorning')).toEqual({
       slot: 'outMorning',
       time: vn(DAY, '12:02').toISOString(),
@@ -119,21 +119,21 @@ describe('Thiết bị bấm: ghi IP và User-Agent khi tự bấm', () => {
   test('X-Forwarded-For chỉ được tin khi kết nối tới từ proxy tin cậy', async () => {
     const xff = { 'X-Forwarded-For': '1.2.3.4, 203.0.113.9' };
     const trusting = setup('08:05', { trustPrivateProxy: true });
-    await trusting.punch('CHECK_IN', 'Sáng', { remote: '10.0.1.5', headers: xff });
+    await trusting.punch('CHECK_IN', 'MORNING', { remote: '10.0.1.5', headers: xff });
     expect((await trusting.slot('inMorning')).device).toMatchObject({ ip: '203.0.113.9' });
 
     const strict = setup('08:05');
-    await strict.punch('CHECK_IN', 'Sáng', { remote: '10.0.1.5', headers: xff });
+    await strict.punch('CHECK_IN', 'MORNING', { remote: '10.0.1.5', headers: xff });
     expect((await strict.slot('inMorning')).device).toMatchObject({ ip: '10.0.1.5' });
 
     const outside = setup('08:05', { trustPrivateProxy: true });
-    await outside.punch('CHECK_IN', 'Sáng', { remote: '198.51.100.4', headers: xff });
+    await outside.punch('CHECK_IN', 'MORNING', { remote: '198.51.100.4', headers: xff });
     expect((await outside.slot('inMorning')).device).toMatchObject({ ip: '198.51.100.4' });
   });
 
   test('không có User-Agent và không biết IP: vẫn bấm được, lưu đúng như vậy', async () => {
     const { punch, slot } = setup('08:05');
-    await punch('CHECK_IN', 'Sáng', { remote: null, userAgent: null });
+    await punch('CHECK_IN', 'MORNING', { remote: null, userAgent: null });
     expect(await slot('inMorning')).toEqual({
       slot: 'inMorning',
       time: vn(DAY, '08:05').toISOString(),
@@ -176,7 +176,7 @@ describe('Thiết bị bấm: nhãn dễ đọc', () => {
 
   test.each(CASES)('User-Agent thật %s: nhãn %s', async (userAgent, label) => {
     const { punch, slot } = setup('08:05');
-    await punch('CHECK_IN', 'Sáng', { userAgent: userAgent || null });
+    await punch('CHECK_IN', 'MORNING', { userAgent: userAgent || null });
     const s = await slot('inMorning');
     expect(s.device).toMatchObject({ label, userAgent: userAgent || null });
   });
@@ -192,7 +192,7 @@ describe('Thiết bị bấm: chấm hộ và mốc cũ', () => {
 
   test('chấm hộ đè mốc tự bấm: thiết bị bấm cũ mất, log điều chỉnh không giữ thiết bị', async () => {
     const { h, punch, proxy, slot } = setup('08:40');
-    await punch('CHECK_IN', 'Sáng', { remote: '198.51.100.4', userAgent: IPHONE });
+    await punch('CHECK_IN', 'MORNING', { remote: '198.51.100.4', userAgent: IPHONE });
     h.clock.set(vn(DAY, '15:00'));
     await proxy('inMorning', '08:00');
     expect(await slot('inMorning')).toEqual({ slot: 'inMorning', time: vn(DAY, '08:00').toISOString(), source: 'proxy', device: null, note: null });
@@ -218,12 +218,12 @@ describe('Ghi chú mốc trên Attendance detail (ADR 0009)', () => {
   /** Out sáng 10:00 tự bấm sớm kèm ghi chú, In chiều 13:45 kèm ghi chú (ghi thẳng vào bản ghi). */
   async function dayWithNotes(s: ReturnType<typeof setup>) {
     const { h, app, deps } = s;
-    await s.punch('CHECK_IN', 'Sáng');
+    await s.punch('CHECK_IN', 'MORNING');
     h.clock.set(vn(DAY, '10:00'));
     const res = await app.request('/api/actions', {
       method: 'POST',
       headers: { Origin: TEST_ORIGIN, 'Content-Type': 'application/json', Cookie: await sessionCookie(deps, MEMBER) },
-      body: JSON.stringify({ verb: 'punch', personnelId: 'TNM001', workDate: DAY, card: 'CHECK_OUT', shift: 'Sáng', choice: 'confirm', note: 'Đi khám bệnh' }),
+      body: JSON.stringify({ verb: 'punch', personnelId: 'TNM001', workDate: DAY, card: 'CHECK_OUT', shift: 'MORNING', choice: 'confirm', note: 'Đi khám bệnh' }),
     });
     expect(res.status).toBe(200);
     const id = recordIdOf(D, 'TNM001');
@@ -305,7 +305,7 @@ describe('Thiết bị bấm: xóa sau 3 tháng (ADR 0007)', () => {
 
   test('quá 3 tháng: mốc tự bấm thành expired, giờ, nguồn và trạng thái ngày giữ nguyên; mốc chấm hộ vẫn không có thiết bị', async () => {
     const { h, punch, proxy, slot } = setup('08:05');
-    await punch('CHECK_IN', 'Sáng');
+    await punch('CHECK_IN', 'MORNING');
     h.clock.set(vn(DAY, '15:00'));
     await proxy('outMorning', '12:00');
     await runEndOfDay(h, DAY);
@@ -322,7 +322,7 @@ describe('Thiết bị bấm: xóa sau 3 tháng (ADR 0007)', () => {
 
   test('vừa đúng 3 tháng: còn giữ thiết bị bấm', async () => {
     const { h, punch, detail } = setup('08:05');
-    await punch('CHECK_IN', 'Sáng');
+    await punch('CHECK_IN', 'MORNING');
     const inside = emptyRecord(h.people.find((p) => p.personnelId === 'TNM001')!, parseLocalDate('2026-12-08'));
     await h.repos.attendance.mutate(inside.recordId, () => ({
       ...inside,
@@ -339,7 +339,7 @@ describe('Thiết bị bấm: xóa sau 3 tháng (ADR 0007)', () => {
 
   test('chạy lần hai (sau khi khởi động lại) không đổi gì', async () => {
     const { h, punch } = setup('08:05');
-    await punch('CHECK_IN', 'Sáng');
+    await punch('CHECK_IN', 'MORNING');
     await runEndOfDay(h, '2027-03-08');
     const id = recordIdOf(D, 'TNM001');
     const once = await h.repos.attendance.get(id);
@@ -445,7 +445,7 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
 
   test('Admin thấy mọi người phải chấm công, sắp theo mã; người chưa có bản ghi lúc 08:05 có dòng trống', async () => {
     const s = setup('08:05');
-    await s.punch('CHECK_IN', 'Sáng');
+    await s.punch('CHECK_IN', 'MORNING');
     const o = await table(s, DAY);
 
     expect(o.days).toEqual([{ date: DAY, holiday: false }]);
@@ -467,7 +467,7 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
           outOfScope: false,
           employed: true,
           punches: { inMorning: EMPTY_PUNCH, outMorning: EMPTY_PUNCH, inAfternoon: EMPTY_PUNCH, outAfternoon: EMPTY_PUNCH },
-          shiftStatus: { Sáng: null, Chiều: null },
+          shiftStatus: { MORNING: null, AFTERNOON: null },
         },
       ],
     });
@@ -569,7 +569,7 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
       await s.h.repos.attendance.mutate(r.recordId, () => ({ ...r, inMorning: vn(date, '08:00'), shift1Status: 'Đúng giờ' }));
     }
     const row = (await table(s, DAY, '2026-12-11')).rows.find((x) => x.personnelId === 'TNM001')!;
-    expect(row.days.map((d) => !d.outOfScope && [d.punches.inMorning.time !== null, d.shiftStatus.Sáng, d.employed])).toEqual([
+    expect(row.days.map((d) => !d.outOfScope && [d.punches.inMorning.time !== null, d.shiftStatus.MORNING, d.employed])).toEqual([
       [true, 'Đúng giờ', true],
       [true, 'Đúng giờ', true],
       [true, 'Đúng giờ', true],
@@ -581,7 +581,7 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
       outOfScope: false,
       employed: false,
       punches: { inMorning: EMPTY_PUNCH, outMorning: EMPTY_PUNCH, inAfternoon: EMPTY_PUNCH, outAfternoon: EMPTY_PUNCH },
-      shiftStatus: { Sáng: null, Chiều: null },
+      shiftStatus: { MORNING: null, AFTERNOON: null },
     });
   });
 
@@ -610,7 +610,7 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
 
   test('cờ chấm hộ, ghi chú mốc và trạng thái hai ca đi qua; không trả Thiết bị bấm', async () => {
     const s = setup('08:05');
-    await s.punch('CHECK_IN', 'Sáng');
+    await s.punch('CHECK_IN', 'MORNING');
     s.h.clock.set(vn(DAY, '15:00'));
     await s.proxy('outMorning', '12:00');
     await s.h.repos.attendance.mutate(recordIdOf(D, 'TNM001'), (r) => ({
@@ -633,7 +633,7 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
         inAfternoon: EMPTY_PUNCH,
         outAfternoon: EMPTY_PUNCH,
       },
-      shiftStatus: { Sáng: 'Muộn', Chiều: 'Nghỉ phép (P)' },
+      shiftStatus: { MORNING: 'Muộn', AFTERNOON: 'Nghỉ phép (P)' },
     });
   });
 });

@@ -88,7 +88,7 @@ describe('D4: gửi thẻ lỗi thì Admin được báo', () => {
 
 describe('shouldSend (Q5)', () => {
   const now = vn(D, '08:00');
-  const intent: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'Sáng' };
+  const intent: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'MORNING' };
   const entry = (status: CardLogEntry['status'], updatedAt: Date, target = person('TNM001')): CardLogEntry => ({
     key: 'k',
     workDate: D,
@@ -125,9 +125,9 @@ describe('shouldSend (Q5)', () => {
 test('Đang gửi mới do lượt gửi khác để lại: slot hoãn thẻ đó, gửi lại khi đã quá 2 phút, không trùng', async () => {
   const h = createHarness({ now: vnAt(D, '07:59:50'), goLiveDate: D });
   const target = person('TNM001');
-  const intent: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'Sáng' };
+  const intent: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'MORNING' };
   await h.repos.botState.putCard({
-    key: `CARD-${D}-CHECK_IN-Sáng-TNM001`,
+    key: `CARD-${D}-CHECK_IN-MORNING-TNM001`,
     workDate: D,
     cardKind: 'CHECK_IN',
     status: 'Đang gửi',
@@ -140,6 +140,6 @@ test('Đang gửi mới do lượt gửi khác để lại: slot hoãn thẻ đ�
   // Tick theo nhịp 30 giây từ 07:59:50: 08:00:20 gửi cho người khác, 08:01:50 đủ 2 phút thì gửi TNM001.
   await runClock(h, vn(D, '08:05'));
 
-  expect(cardsOf(h, 'TNM001')).toEqual(['08:01:50 CHECK_IN Sáng']);
+  expect(cardsOf(h, 'TNM001')).toEqual(['08:01:50 CHECK_IN MORNING']);
   expect(h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_IN')).toHaveLength(8);
 });

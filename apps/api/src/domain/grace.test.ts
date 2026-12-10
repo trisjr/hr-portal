@@ -44,7 +44,7 @@ describe('isGraceEligible', () => {
   });
 
   it('R14 loại khác và tuần khác không tính', () => {
-    const other = request('MISSING_PUNCH', 'Đã duyệt', { workDate: d('2026-12-08'), shift: 'Sáng' });
+    const other = request('MISSING_PUNCH', 'Đã duyệt', { workDate: d('2026-12-08'), shift: 'MORNING' });
     expect(check({ weekRequests: [other, grace('2026-12-04', 'Đã duyệt')] })).toBe(true);
   });
 

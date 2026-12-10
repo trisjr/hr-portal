@@ -369,7 +369,7 @@ export async function writeLogwork(
 
 /** Màn Check-out chiều của ngày `workDate` lúc `now`: màn trả về sau lượt ghi dòng logwork hay bản nháp từ site. */
 export async function checkOutView(deps: BotDeps, personnelId: string, workDate: LocalDate, now: Date): Promise<ActionResult> {
-  return viewResult(await viewOfIntent(deps, personnelId, { kind: 'CHECK_OUT', workDate, shift: 'Chiều' }, now));
+  return viewResult(await viewOfIntent(deps, personnelId, { kind: 'CHECK_OUT', workDate, shift: 'AFTERNOON' }, now));
 }
 
 /** Lượt thêm, sửa, xóa dòng logwork từ màn Check-out chiều hay trang Logwork: ghi qua `writeLogwork`, trả màn Check-out chiều của ngày đó. */

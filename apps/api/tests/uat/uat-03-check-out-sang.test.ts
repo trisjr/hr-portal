@@ -20,14 +20,14 @@ async function morning() {
   const h = createHarness({ now: vn(DAY, '07:55'), goLiveDate: d(DAY) });
   const sim = new SiteSim(h);
   await h.jobs.bootstrap();
-  await runClock(h, vn(DAY, '08:10'), [{ at: vn(DAY, '08:02'), run: () => sim.pressSent('TNM001', 'CHECK_IN', 'Sáng') }]);
+  await runClock(h, vn(DAY, '08:10'), [{ at: vn(DAY, '08:02'), run: () => sim.pressSent('TNM001', 'CHECK_IN', 'MORNING') }]);
   return { h, sim };
 }
 
 describe('UAT #3: 12:00 trang Check-out sáng, bấm ghi Out sáng', () => {
   it('đúng 12:00:00 mọi người phải chấm công nhận thông báo Check-out sáng (kể cả người chưa check-in), trước đó thì chưa', async () => {
     const { h } = await morning();
-    const outs = () => h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_OUT' && s.intent.shift === 'Sáng');
+    const outs = () => h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_OUT' && s.intent.shift === 'MORNING');
     await runClock(h, vnAt(DAY, '11:59:30'));
     expect(outs()).toEqual([]);
     await runClock(h, vnAt(DAY, '12:00:30'));
@@ -37,7 +37,7 @@ describe('UAT #3: 12:00 trang Check-out sáng, bấm ghi Out sáng', () => {
 
   it('bấm xác nhận lúc 12:03: ghi Out sáng 12:03, ca sáng Đúng giờ, ngày tạm 0.5X; màn hiện đã check-out', async () => {
     const { h, sim } = await morning();
-    await runClock(h, vn(DAY, '12:05'), [{ at: vn(DAY, '12:03'), run: () => sim.pressSent('TNM001', 'CHECK_OUT', 'Sáng') }]);
+    await runClock(h, vn(DAY, '12:05'), [{ at: vn(DAY, '12:03'), run: () => sim.pressSent('TNM001', 'CHECK_OUT', 'MORNING') }]);
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       inMorning: vn(DAY, '08:02'),
       outMorning: vn(DAY, '12:03'),
@@ -45,14 +45,14 @@ describe('UAT #3: 12:00 trang Check-out sáng, bấm ghi Out sáng', () => {
       shift2Status: null,
       dailyCode: '0.5X',
     });
-    const view = await sim.sentView('TNM001', (i) => i.kind === 'CHECK_OUT' && i.shift === 'Sáng');
+    const view = await sim.sentView('TNM001', (i) => i.kind === 'CHECK_OUT' && i.shift === 'MORNING');
     expect(checkOutOf(view).state).toEqual({ kind: 'done', outAt: vn(DAY, '12:03'), note: null });
   });
 
   it('bấm lúc 13:30 (khung 12:00–13:30 đã đóng): màn Đã hết hạn, không ghi Out sáng', async () => {
     const { h, sim } = await morning();
     await runClock(h, vn(DAY, '13:29'));
-    const shown = await sim.sentView('TNM001', (i) => i.kind === 'CHECK_OUT' && i.shift === 'Sáng');
+    const shown = await sim.sentView('TNM001', (i) => i.kind === 'CHECK_OUT' && i.shift === 'MORNING');
     sim.at(DAY, '13:30');
     const after = checkOutOf(await sim.pressPunch('TNM001', shown));
     expect(after.state).toEqual({ kind: 'expired', outAt: null });
@@ -61,7 +61,7 @@ describe('UAT #3: 12:00 trang Check-out sáng, bấm ghi Out sáng', () => {
 
   it('quên Check-out sáng nhưng tự Check-in chiều 13:35: không tự điền Out sáng, ca sáng Ro, không log (ADR 0001)', async () => {
     const { h, sim } = await morning();
-    await runClock(h, vn(DAY, '13:40'), [{ at: vn(DAY, '13:35'), run: () => sim.pressSent('TNM001', 'CHECK_IN', 'Chiều') }]);
+    await runClock(h, vn(DAY, '13:40'), [{ at: vn(DAY, '13:35'), run: () => sim.pressSent('TNM001', 'CHECK_IN', 'AFTERNOON') }]);
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       outMorning: null,
       inAfternoon: vn(DAY, '13:35'),

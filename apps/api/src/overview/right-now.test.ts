@@ -27,7 +27,7 @@ describe('Right now: ô chưa vào ca đổi nghĩa theo giờ', () => {
 });
 
 /** Những người này tự bấm In ca `shift` lúc `t`. */
-async function punchIn(s: OverviewSetup, t: string, shift: 'Sáng' | 'Chiều', ids: string[]) {
+async function punchIn(s: OverviewSetup, t: string, shift: 'MORNING' | 'AFTERNOON', ids: string[]) {
   for (const id of ids) await s.punchAt(t, id, 'CHECK_IN', shift);
 }
 
@@ -37,7 +37,7 @@ const except = (...ids: string[]) => ALL.filter((id) => !ids.includes(id));
 describe('Right now: Chưa check-in rồi ca vắng', () => {
   test('khung In sáng đã mở, trước 08:30: Chưa check-in là người chưa có mốc In', async () => {
     const s = overviewSetup('07:45');
-    await punchIn(s, '07:50', 'Sáng', ['TNM001', 'TNM010']);
+    await punchIn(s, '07:50', 'MORNING', ['TNM001', 'TNM010']);
     const r = working(await s.overview());
     expect(r).toMatchObject({ mustPunch: 8, checkedIn: 2 });
     expect(r.notYetIn).toMatchObject({ phase: 'notCheckedIn', until: vn(DAY, '08:30').toISOString(), total: 6 });
@@ -49,28 +49,28 @@ describe('Right now: Chưa check-in rồi ca vắng', () => {
 
   test('từ 08:30: ô là ca vắng chờ quyết, kể cả Pending; quyết P, KL rời danh sách sang nghỉ, quyết Ro sang Ro', async () => {
     const s = overviewSetup('07:55');
-    await punchIn(s, '08:00', 'Sáng', except('TNM001', 'TNM002', 'TNM003', 'TNM021'));
+    await punchIn(s, '08:00', 'MORNING', except('TNM001', 'TNM002', 'TNM003', 'TNM021'));
     await s.at('08:30');
     let r = working(await s.overview());
     expect(r.notYetIn).toEqual({
       phase: 'absent',
       total: 4,
       people: [
-        { personnelId: 'TNM021', fullName: 'Bùi Admin 2', shift: 'Sáng' },
-        { personnelId: 'TNM003', fullName: 'Lê Văn C', shift: 'Sáng' },
-        { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', shift: 'Sáng' },
-        { personnelId: 'TNM002', fullName: 'Trần Thị B', shift: 'Sáng' },
+        { personnelId: 'TNM021', fullName: 'Bùi Admin 2', shift: 'MORNING' },
+        { personnelId: 'TNM003', fullName: 'Lê Văn C', shift: 'MORNING' },
+        { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', shift: 'MORNING' },
+        { personnelId: 'TNM002', fullName: 'Trần Thị B', shift: 'MORNING' },
       ],
     });
     expect(r.absence).toEqual({ P: 0, Ô: 0, KL: 0, Ro: 0 });
 
     s.h.clock.set(vn(DAY, '09:00'));
-    await s.decideAbsence('TNM021', 'Sáng', 'pending');
-    await s.decideAbsence('TNM001', 'Sáng', 'P');
-    await s.decideAbsence('TNM002', 'Sáng', 'KL');
-    await s.decideAbsence('TNM003', 'Sáng', 'Ro');
+    await s.decideAbsence('TNM021', 'MORNING', 'pending');
+    await s.decideAbsence('TNM001', 'MORNING', 'P');
+    await s.decideAbsence('TNM002', 'MORNING', 'KL');
+    await s.decideAbsence('TNM003', 'MORNING', 'Ro');
     r = working(await s.overview());
-    expect(r.notYetIn).toEqual({ phase: 'absent', total: 1, people: [{ personnelId: 'TNM021', fullName: 'Bùi Admin 2', shift: 'Sáng' }] });
+    expect(r.notYetIn).toEqual({ phase: 'absent', total: 1, people: [{ personnelId: 'TNM021', fullName: 'Bùi Admin 2', shift: 'MORNING' }] });
     expect(r.absence).toEqual({ P: 1, Ô: 0, KL: 1, Ro: 1 });
     // Nghỉ cả ca sáng mà ca chiều vẫn phải làm: vẫn là người phải chấm công.
     expect(r.mustPunch).toBe(8);
@@ -78,10 +78,10 @@ describe('Right now: Chưa check-in rồi ca vắng', () => {
 
   test('bấm In sau thẻ ca vắng: rời danh sách và thành đã check-in', async () => {
     const s = overviewSetup('07:55');
-    await punchIn(s, '08:00', 'Sáng', except('TNM003'));
+    await punchIn(s, '08:00', 'MORNING', except('TNM003'));
     await s.at('08:30');
     expect(working(await s.overview()).notYetIn).toMatchObject({ phase: 'absent', total: 1 });
-    await s.punchAt('08:45', 'TNM003', 'CHECK_IN', 'Sáng');
+    await s.punchAt('08:45', 'TNM003', 'CHECK_IN', 'MORNING');
     const r = working(await s.overview());
     expect(r.notYetIn).toEqual({ phase: 'absent', total: 0, people: [] });
     expect(r.checkedIn).toBe(8);
@@ -89,13 +89,13 @@ describe('Right now: Chưa check-in rồi ca vắng', () => {
 
   test('ca chiều: Chưa check-in từ khi khung In chiều mở tới 14:00 (kể cả người đã làm ca sáng), rồi ca vắng của cả hai ca', async () => {
     const s = overviewSetup('07:55');
-    await punchIn(s, '08:00', 'Sáng', except('TNM003'));
+    await punchIn(s, '08:00', 'MORNING', except('TNM003'));
     await s.at('08:30');
     // Giữa hai ca: vẫn là ca vắng sáng chờ quyết.
     s.h.clock.set(vn(DAY, '13:00'));
     expect(working(await s.overview()).notYetIn).toMatchObject({ phase: 'absent', total: 1 });
 
-    await punchIn(s, '13:16', 'Chiều', ['TNM001']);
+    await punchIn(s, '13:16', 'AFTERNOON', ['TNM001']);
     s.h.clock.set(vn(DAY, '13:20'));
     let r = working(await s.overview());
     // Theo GLOSSARY: chưa có In ca chiều là Chưa check-in, dù đã làm ca sáng (TNM010...); TNM001 đã In chiều.
@@ -106,19 +106,19 @@ describe('Right now: Chưa check-in rồi ca vắng', () => {
     // Báo cáo ngày chỉ liệt kê người chưa có In cả ngày: chênh lệch này đã được chấp nhận.
     expect((await s.report()).sections.find((x) => x.heading === 'Not Checked In')).toMatchObject({ items: { length: 1 } });
 
-    await punchIn(s, '13:35', 'Chiều', ['TNM010']);
+    await punchIn(s, '13:35', 'AFTERNOON', ['TNM010']);
     await s.at('14:00');
     r = working(await s.overview());
     expect(r.notYetIn.phase).toBe('absent');
     expect(r.notYetIn.phase === 'absent' && r.notYetIn.total).toBe(7);
     expect(r.notYetIn.phase === 'absent' && r.notYetIn.people.map((p) => `${p.personnelId} ${p.shift}`)).toEqual([
-      'TNM003 Sáng',
-      'TNM021 Chiều',
-      'TNM012 Chiều',
-      'TNM020 Chiều',
-      'TNM003 Chiều',
-      'TNM002 Chiều',
-      'TNM011 Chiều',
+      'TNM003 MORNING',
+      'TNM021 AFTERNOON',
+      'TNM012 AFTERNOON',
+      'TNM020 AFTERNOON',
+      'TNM003 AFTERNOON',
+      'TNM002 AFTERNOON',
+      'TNM011 AFTERNOON',
     ]);
   });
 
@@ -134,7 +134,7 @@ describe('Right now: Chưa check-in rồi ca vắng', () => {
     expect(r.notYetIn).toMatchObject({ phase: 'notCheckedIn', total: 12 });
     expect(r.notYetIn.phase === 'notCheckedIn' && r.notYetIn.people).toHaveLength(8);
 
-    await punchIn(s, '08:05', 'Sáng', [...ALL, ...extra.map((e) => e.personnelId)]);
+    await punchIn(s, '08:05', 'MORNING', [...ALL, ...extra.map((e) => e.personnelId)]);
     r = working(await s.overview());
     expect(r.notYetIn).toMatchObject({ phase: 'notCheckedIn', total: 0, people: [] });
   });
@@ -144,13 +144,13 @@ describe('Right now: ca vắng sáng chờ quyết trong khung Chưa check-in ch
   /** Sáng vắng: TNM001, TNM002, TNM003, TNM011, TNM021; quyết TNM021 Pending, TNM002 P, TNM003 KL, TNM011 Ro. */
   async function morningAbsences() {
     const s = overviewSetup('07:55');
-    await punchIn(s, '08:00', 'Sáng', except('TNM001', 'TNM002', 'TNM003', 'TNM011', 'TNM021'));
+    await punchIn(s, '08:00', 'MORNING', except('TNM001', 'TNM002', 'TNM003', 'TNM011', 'TNM021'));
     await s.at('08:30');
     s.h.clock.set(vn(DAY, '09:00'));
-    await s.decideAbsence('TNM021', 'Sáng', 'pending');
-    await s.decideAbsence('TNM002', 'Sáng', 'P');
-    await s.decideAbsence('TNM003', 'Sáng', 'KL');
-    await s.decideAbsence('TNM011', 'Sáng', 'Ro');
+    await s.decideAbsence('TNM021', 'MORNING', 'pending');
+    await s.decideAbsence('TNM002', 'MORNING', 'P');
+    await s.decideAbsence('TNM003', 'MORNING', 'KL');
+    await s.decideAbsence('TNM011', 'MORNING', 'Ro');
     return s;
   }
 
@@ -162,8 +162,8 @@ describe('Right now: ca vắng sáng chờ quyết trong khung Chưa check-in ch
     expect(r.morningAbsences).toEqual({
       total: 2,
       people: [
-        { personnelId: 'TNM021', fullName: 'Bùi Admin 2', shift: 'Sáng' },
-        { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', shift: 'Sáng' },
+        { personnelId: 'TNM021', fullName: 'Bùi Admin 2', shift: 'MORNING' },
+        { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', shift: 'MORNING' },
       ],
     });
   });
@@ -172,7 +172,7 @@ describe('Right now: ca vắng sáng chờ quyết trong khung Chưa check-in ch
     const s = await morningAbsences();
     s.h.clock.set(vn(DAY, '13:20'));
     const r = working(await s.overview(HEAD));
-    expect(r.morningAbsences).toEqual({ total: 1, people: [{ personnelId: 'TNM001', fullName: 'Nguyễn Văn A', shift: 'Sáng' }] });
+    expect(r.morningAbsences).toEqual({ total: 1, people: [{ personnelId: 'TNM001', fullName: 'Nguyễn Văn A', shift: 'MORNING' }] });
   });
 
   test('ngoài khung 13:15 tới 14:00 (13:14, 14:00): không có ô này', async () => {
@@ -187,19 +187,19 @@ describe('Right now: ca vắng sáng chờ quyết trong khung Chưa check-in ch
 describe('Right now: Ca thiếu mốc tách khỏi Vắng không phép', () => {
   test('15:00: ca có In thiếu Out đã đóng là Ca thiếu mốc; ca vắng quyết Ro là Ro; ca vắng còn chờ không thuộc cả hai', async () => {
     const s = overviewSetup('07:55');
-    await punchIn(s, '08:00', 'Sáng', except('TNM002', 'TNM003'));
+    await punchIn(s, '08:00', 'MORNING', except('TNM002', 'TNM003'));
     await s.at('08:30');
-    for (const id of except('TNM001', 'TNM002', 'TNM003')) await s.punchAt('12:00', id, 'CHECK_OUT', 'Sáng');
-    await s.decideAbsence('TNM003', 'Sáng', 'Ro');
-    await punchIn(s, '13:30', 'Chiều', except('TNM002', 'TNM003'));
+    for (const id of except('TNM001', 'TNM002', 'TNM003')) await s.punchAt('12:00', id, 'CHECK_OUT', 'MORNING');
+    await s.decideAbsence('TNM003', 'MORNING', 'Ro');
+    await punchIn(s, '13:30', 'AFTERNOON', except('TNM002', 'TNM003'));
     await s.at('15:00');
     const r = working(await s.overview());
     expect(r.missingEntries).toBe(1);
     expect(r.absence).toEqual({ P: 0, Ô: 0, KL: 0, Ro: 1 });
     expect(r.notYetIn.phase === 'absent' && r.notYetIn.people.map((p) => `${p.personnelId} ${p.shift}`)).toEqual([
-      'TNM002 Sáng',
-      'TNM003 Chiều',
-      'TNM002 Chiều',
+      'TNM002 MORNING',
+      'TNM003 AFTERNOON',
+      'TNM002 AFTERNOON',
     ]);
   });
 });
@@ -218,12 +218,12 @@ describe('Right now: Ca thiếu mốc', () => {
 
   test('23:59: In cả hai ca mà không Out ca nào là 2 Ca thiếu mốc, báo cáo một mục; người có ca vắng không thuộc đây', async () => {
     const s = overviewSetup('07:55');
-    await punchIn(s, '08:00', 'Sáng', except('TNM003'));
+    await punchIn(s, '08:00', 'MORNING', except('TNM003'));
     await s.at('08:30');
-    for (const id of except('TNM001', 'TNM003')) await s.punchAt('12:00', id, 'CHECK_OUT', 'Sáng');
-    await punchIn(s, '13:30', 'Chiều', except('TNM003'));
+    for (const id of except('TNM001', 'TNM003')) await s.punchAt('12:00', id, 'CHECK_OUT', 'MORNING');
+    await punchIn(s, '13:30', 'AFTERNOON', except('TNM003'));
     await s.at('14:00');
-    for (const id of except('TNM001', 'TNM003')) await s.punchAt('17:30', id, 'CHECK_OUT', 'Chiều');
+    for (const id of except('TNM001', 'TNM003')) await s.punchAt('17:30', id, 'CHECK_OUT', 'AFTERNOON');
     await s.at('23:59');
     const r = working(await s.overview());
     expect(r.missingEntries).toBe(2);
@@ -269,7 +269,7 @@ describe('Right now: cùng số với báo cáo ngày hôm nay', () => {
       type: 'LATE_GRACE',
       personnelId: 'TNM010',
       workDate: parseLocalDate(TUE),
-      shift: 'Sáng',
+      shift: 'MORNING',
       reason: 'Kẹt xe',
       note: null,
       status: 'Đã duyệt',
@@ -279,8 +279,8 @@ describe('Right now: cùng số với báo cáo ngày hôm nay', () => {
       submitDeadline: null,
     });
     s.h.repos.leaves.seed([
-      { personnelId: 'TNM011', date: parseLocalDate(TUE), type: 'P', half: 'Cả ngày' },
-      { personnelId: 'TNM012', date: parseLocalDate(TUE), type: 'KL', half: 'Sáng' },
+      { personnelId: 'TNM011', date: parseLocalDate(TUE), type: 'P', half: 'FULL_DAY' },
+      { personnelId: 'TNM012', date: parseLocalDate(TUE), type: 'KL', half: 'MORNING' },
     ]);
     await s.h.cache.refresh();
     return s;

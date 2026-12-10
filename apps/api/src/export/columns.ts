@@ -110,7 +110,7 @@ export const SUMMARY_COLUMNS: ColumnDef<SummaryRow>[] = [
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Khóa ô của `DetailRow.cells`. */
-export const cellKey = (day: number, shift: ShiftName): string => `${pad(day)}-${shift === 'Sáng' ? 'S' : 'C'}`;
+export const cellKey = (day: number, shift: ShiftName): string => `${pad(day)}-${shift === 'MORNING' ? 'S' : 'C'}`;
 
 /** 3 cột định danh, rồi 2 cột Sáng/Chiều cho mỗi ngày của tháng. */
 export function detailColumns(daysInMonth: number): ColumnDef<DetailRow>[] {
@@ -120,11 +120,11 @@ export function detailColumns(daysInMonth: number): ColumnDef<DetailRow>[] {
     { key: 'unit', header: 'Unit', width: 14, value: (r) => r.unit },
   ];
   for (let day = 1; day <= daysInMonth; day++) {
-    for (const shift of ['Sáng', 'Chiều'] as const) {
+    for (const shift of ['MORNING', 'AFTERNOON'] as const) {
       const key = cellKey(day, shift);
       columns.push({
         key,
-        header: `${pad(day)} ${shift === 'Sáng' ? 'AM' : 'PM'}`,
+        header: `${pad(day)} ${shift === 'MORNING' ? 'AM' : 'PM'}`,
         width: 8,
         value: (r) => r.cells[key]?.code ?? null,
       });

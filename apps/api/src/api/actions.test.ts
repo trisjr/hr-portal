@@ -17,7 +17,7 @@ const MEMBER = 'tnm001@tenomad.test';
 const ADMIN = 'tnm020@tenomad.test';
 const STRANGER = 'la@tenomad.test';
 
-const PUNCH = { verb: 'punch', personnelId: 'TNM001', workDate: DAY, card: 'CHECK_IN', shift: 'Sáng', choice: 'confirm' };
+const PUNCH = { verb: 'punch', personnelId: 'TNM001', workDate: DAY, card: 'CHECK_IN', shift: 'MORNING', choice: 'confirm' };
 
 function setup(at = '08:05') {
   const h = createHarness({ now: vn(DAY, at), employees: FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL });
@@ -122,10 +122,10 @@ describe('POST /api/actions', () => {
   test('verb OT, báo trước đi muộn, giải trình và Kiểm tra lại logwork đã gỡ: 400 báo không hỗ trợ, không tạo đơn, không ghi', async () => {
     const { h, post, recordOf } = setup();
     const bodies: unknown[] = [
-      { verb: 'lateNotice', workDate: DAY, shift: 'Sáng', reason: 'Kẹt xe' },
+      { verb: 'lateNotice', workDate: DAY, shift: 'MORNING', reason: 'Kẹt xe' },
       { verb: 'otRequest', workDate: DAY, start: '18:00', end: '20:00', reason: 'Làm thêm' },
       { verb: 'otPunch', personnelId: 'TNM001', requestId: 'REQ-1', punch: 'In' },
-      { verb: 'explain', personnelId: 'TNM001', workDate: DAY, requestType: 'MISSING_PUNCH', shift: 'Sáng', reasonChoice: 'Quên bấm', note: '' },
+      { verb: 'explain', personnelId: 'TNM001', workDate: DAY, requestType: 'MISSING_PUNCH', shift: 'MORNING', reasonChoice: 'Quên bấm', note: '' },
       { verb: 'recheckLogwork', personnelId: 'TNM001', workDate: DAY },
     ];
     for (const body of bodies) {
@@ -218,7 +218,7 @@ describe('POST /api/actions: logwork (#58)', () => {
       view: {
         personnelId: 'TNM001',
         workDate: DAY,
-        shift: 'Chiều',
+        shift: 'AFTERNOON',
         logworkEditor: {
           required: true,
           categories: ['HR Portal', 'Internal'],
@@ -317,7 +317,7 @@ describe('POST /api/admin/export', () => {
   });
 });
 
-const SANG = 'Sáng';
+const SANG = 'MORNING';
 const MEMBER_C = 'tnm003@tenomad.test';
 
 /** Setup như trên, kèm seed bản ghi chấm công và hàm gửi action bằng tên người dùng. */
@@ -356,14 +356,14 @@ describe('POST /api/actions: chấm công', () => {
   });
 
   for (const [shift, time, opens] of [
-    ['Sáng', '11:59', '12:00'],
-    ['Chiều', '17:29', '17:30'],
+    ['MORNING', '11:59', '12:00'],
+    ['AFTERNOON', '17:29', '17:30'],
   ] as const) {
     test(`Check-out ${shift} lúc ${time} không ghi chú: bị từ chối, cần ghi chú để Out trước ${opens}, không ghi Out`, async () => {
       const { post, seed, recordOf } = setupVerbs(time);
       await seed(
         'TNM001',
-        shift === 'Sáng'
+        shift === 'MORNING'
           ? { inMorning: vn(DAY, '08:00') }
           : { inMorning: vn(DAY, '08:00'), outMorning: vn(DAY, '12:00'), inAfternoon: vn(DAY, '13:30') },
       );
@@ -395,7 +395,7 @@ describe('POST /api/actions: chấm công', () => {
     const { h, post, recordOf } = setupVerbs('08:02');
     await post(PUNCH);
     h.clock.set(vn(DAY, '13:35'));
-    expect((await post({ ...PUNCH, shift: 'Chiều' })).status).toBe(200);
+    expect((await post({ ...PUNCH, shift: 'AFTERNOON' })).status).toBe(200);
     expect(await recordOf('TNM001')).toMatchObject({ outMorning: null, inAfternoon: vn(DAY, '13:35'), flags: [] });
     expect(await h.repos.logs.listInRange(D, D)).toEqual([]);
   });
@@ -405,7 +405,7 @@ describe('POST /api/actions: duyệt đơn', () => {
   test('Member decide đơn đã quyết của đồng nghiệp: chỉ nhận từ chối, không lộ chi tiết đơn', async () => {
     const { h, as } = setupVerbs('09:00');
     const decided = await h.repos.requests.create({
-      type: 'LATE_GRACE', personnelId: 'TNM001', workDate: D, shift: 'Sáng', reason: 'Lý do riêng tư XYZ', note: 'Ghi chú kín ABC',
+      type: 'LATE_GRACE', personnelId: 'TNM001', workDate: D, shift: 'MORNING', reason: 'Lý do riêng tư XYZ', note: 'Ghi chú kín ABC',
       status: 'Đã duyệt', approver: 'TNM020', decidedBy: 'TNM020', decidedAt: vn(DAY, '09:00'),
       submitDeadline: null,
     });
@@ -422,7 +422,7 @@ describe('POST /api/actions: duyệt đơn', () => {
     const { h, as } = setupVerbs('09:00');
     const make = (workDate: string, status: 'Đã duyệt' | 'Chờ duyệt') =>
       h.repos.requests.create({
-        type: 'LATE_GRACE', personnelId: 'TNM001', workDate: parseLocalDate(workDate), shift: 'Sáng', reason: 'x', note: null,
+        type: 'LATE_GRACE', personnelId: 'TNM001', workDate: parseLocalDate(workDate), shift: 'MORNING', reason: 'x', note: null,
         status, approver: 'TNM020', decidedBy: status === 'Đã duyệt' ? 'TNM020' : null,
         decidedAt: status === 'Đã duyệt' ? vn(workDate, '09:00') : null, submitDeadline: null,
       });
@@ -587,9 +587,9 @@ describe('POST /api/actions: Out trước giờ hết ca kèm Ghi chú mốc', (
   test('In chiều 13:30, Out 16:00 kèm ghi chú: đặt LogworkStatus như Out chiều thường; dòng logwork thêm sau vẫn tính lại', async () => {
     const { h, post, recordOf, json } = setupVerbs('13:30');
     await h.repos.logworkCategories.add('HR Portal');
-    await post({ ...PUNCH, shift: 'Chiều' });
+    await post({ ...PUNCH, shift: 'AFTERNOON' });
     h.clock.set(vn(DAY, '16:00'));
-    const view = viewOf(await json(await post({ ...OUT, shift: 'Chiều', note: 'đón con' })));
+    const view = viewOf(await json(await post({ ...OUT, shift: 'AFTERNOON', note: 'đón con' })));
     expect(view).toMatchObject({ kind: 'checkOut', view: { state: { kind: 'done', note: 'đón con' }, logworkEditor: { entries: [] } } });
     expect(await recordOf('TNM001')).toMatchObject({
       outAfternoon: vn(DAY, '16:00'),
@@ -644,7 +644,7 @@ describe('POST /api/actions: Ghi chú mốc cho In muộn không được ân h�
   test('tuần đã dùng ân hạn (WEEK_USED), In 08:20: lý do lưu thành ghi chú của In, không tạo thêm đơn', async () => {
     const { h, post, recordOf, requests, json } = setupVerbs('08:20');
     await h.repos.requests.create({
-      type: 'LATE_GRACE', personnelId: 'TNM001', workDate: parseLocalDate('2026-12-08'), shift: 'Sáng', reason: 'x', note: null,
+      type: 'LATE_GRACE', personnelId: 'TNM001', workDate: parseLocalDate('2026-12-08'), shift: 'MORNING', reason: 'x', note: null,
       status: 'Đã duyệt', approver: 'TNM020', decidedBy: 'TNM020', decidedAt: vn('2026-12-08', '09:00'), submitDeadline: null,
     });
     const punch = viewOf(await json(await post(PUNCH)));

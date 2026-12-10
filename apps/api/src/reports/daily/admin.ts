@@ -211,7 +211,7 @@ export function renderAdminDaily(data: AdminDailyData): ReportDocument {
         items: data.absentShifts.map((p) => ({
           text: L.absentLine(
             p.requesterName,
-            shiftWord(p.request.shift ?? 'Sáng'),
+            shiftWord(p.request.shift ?? 'MORNING'),
             formatDate(p.request.workDate),
             statusOf(p),
           ),

@@ -36,8 +36,8 @@ export function workingRightNow(over: Partial<Working> = {}): Working {
       phase: 'absent',
       total: 2,
       people: [
-        { personnelId: 'TNM003', fullName: 'Lê Văn C', shift: 'Sáng' },
-        { personnelId: 'TNM002', fullName: 'Trần Thị B', shift: 'Sáng' },
+        { personnelId: 'TNM003', fullName: 'Lê Văn C', shift: 'MORNING' },
+        { personnelId: 'TNM002', fullName: 'Trần Thị B', shift: 'MORNING' },
       ],
     },
     ...over,

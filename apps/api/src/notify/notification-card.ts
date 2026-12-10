@@ -38,7 +38,7 @@ interface Copy {
   button: string;
 }
 
-const shiftWord = (shift: string) => (shift === 'Sáng' ? 'morning' : shift === 'Chiều' ? 'afternoon' : shift.toLowerCase());
+const shiftWord = (shift: string) => (shift === 'MORNING' ? 'morning' : shift === 'AFTERNOON' ? 'afternoon' : shift.toLowerCase());
 
 function copyOf(intent: CardIntent): Copy {
   const date = formatDate(intent.workDate);

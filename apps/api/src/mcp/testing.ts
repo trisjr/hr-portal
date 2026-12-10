@@ -81,7 +81,7 @@ export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?:
       verb: 'punch', personnelId: me.personnelId, workDate: '2026-12-07', card, shift, choice: 'confirm',
     });
     const record = await siteDeps.attendance.get(recordIdOf(parseLocalDate('2026-12-07'), me.personnelId));
-    const slot = card === 'CHECK_IN' ? (shift === 'Sáng' ? 'inMorning' : 'inAfternoon') : shift === 'Sáng' ? 'outMorning' : 'outAfternoon';
+    const slot = card === 'CHECK_IN' ? (shift === 'MORNING' ? 'inMorning' : 'inAfternoon') : shift === 'MORNING' ? 'outMorning' : 'outAfternoon';
     if (res.status !== 200 || !record?.[slot]) throw new Error(`Bấm ${slot} lỗi ${res.status}: ${await res.text()}`);
   };
 

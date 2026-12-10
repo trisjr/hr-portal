@@ -18,7 +18,7 @@ function setup(): InMemoryRepos {
 
 async function seedAllLists(repos: InMemoryRepos): Promise<void> {
   for (const date of DAYS) {
-    repos.leaves.seed([{ personnelId: 'TNM001', date, type: 'P', half: 'Cả ngày' }]);
+    repos.leaves.seed([{ personnelId: 'TNM001', date, type: 'P', half: 'FULL_DAY' }]);
     repos.holidays.seed([{ date, name: `Lễ ${date}` }]);
     await repos.attendance.mutate(recordIdOf(date, 'TNM001'), () => makeRecord('TNM001', date));
     await repos.requests.create({

@@ -11,7 +11,7 @@ export type IsoDateTime = string;
 export type LocalDateStr = string;
 
 export type Role = 'Member' | 'Head' | 'Admin' | 'CEO';
-export type ShiftName = 'Sáng' | 'Chiều';
+export type ShiftName = 'MORNING' | 'AFTERNOON';
 /** Loại nghỉ phép, như `LeaveType` của domain. */
 export type LeaveType = 'P' | 'Ô' | 'KL';
 export type RequestType = 'LATE_GRACE' | 'MISSING_PUNCH' | 'NO_LOGWORK' | 'ABSENT_SHIFT';

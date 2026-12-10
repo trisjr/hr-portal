@@ -18,17 +18,17 @@ import { expectView } from '../../src/bot/testing/views.js';
 
 const MON = '2026-12-07';
 const TUE = '2026-12-08';
-const GRACE = requestIdOf('LATE_GRACE', d(MON), 'TNM001', 'Sáng');
+const GRACE = requestIdOf('LATE_GRACE', d(MON), 'TNM001', 'MORNING');
 
 /** TNM001 vào 08:20 (muộn 20 phút), gửi lý do, rồi Out sáng 12:00 và In chiều `inAfternoon`. */
 async function lateWithReason(inAfternoon = '13:30') {
   const h = createHarness({ now: vn(MON, '07:55') });
   const sim = new SiteSim(h);
-  const lateCard = await sim.punch('TNM001', MON, 'CHECK_IN', 'Sáng', '08:20');
+  const lateCard = await sim.punch('TNM001', MON, 'CHECK_IN', 'MORNING', '08:20');
   sim.at(MON, '08:21');
   const afterReason = await sim.pressLateReason('TNM001', lateCard, 'Kẹt xe trên cầu Sài Gòn');
-  await sim.punch('TNM001', MON, 'CHECK_OUT', 'Sáng', '12:00');
-  await sim.punch('TNM001', MON, 'CHECK_IN', 'Chiều', inAfternoon);
+  await sim.punch('TNM001', MON, 'CHECK_OUT', 'MORNING', '12:00');
+  await sim.punch('TNM001', MON, 'CHECK_IN', 'AFTERNOON', inAfternoon);
   return { h, sim, lateCard, afterReason };
 }
 
@@ -47,7 +47,7 @@ describe('UAT #8: muộn dưới 30 phút, có lý do, Admin duyệt ân hạn, 
 
     expect(await h.repos.requests.get(GRACE)).toMatchObject({
       type: 'LATE_GRACE',
-      shift: 'Sáng',
+      shift: 'MORNING',
       status: 'Chờ duyệt',
       approver: 'TNM020',
       reason: 'Kẹt xe trên cầu Sài Gòn',
@@ -68,7 +68,7 @@ describe('UAT #8: muộn dưới 30 phút, có lý do, Admin duyệt ân hạn, 
       canReopen: true,
     });
 
-    await sim.punch('TNM001', MON, 'CHECK_OUT', 'Chiều', '17:50');
+    await sim.punch('TNM001', MON, 'CHECK_OUT', 'AFTERNOON', '17:50');
     expect(await sim.record('TNM001', MON)).toMatchObject({
       shift1Status: 'Muộn',
       shift2Status: 'Đúng giờ',
@@ -82,7 +82,7 @@ describe('UAT #8: muộn dưới 30 phút, có lý do, Admin duyệt ân hạn, 
 
   it('Admin duyệt sau khi đã check-out (20:00): trước duyệt thiếu hụt 20, sau duyệt tính lại thành 0 và IsCompensated = Yes', async () => {
     const { sim } = await lateWithReason();
-    await sim.punch('TNM001', MON, 'CHECK_OUT', 'Chiều', '17:50');
+    await sim.punch('TNM001', MON, 'CHECK_OUT', 'AFTERNOON', '17:50');
     expect(await sim.record('TNM001', MON)).toMatchObject({ shortfallMinutes: 20, isCompensated: false, dailyCode: 'X' });
 
     await adminApproves(sim, '20:00');
@@ -92,38 +92,38 @@ describe('UAT #8: muộn dưới 30 phút, có lý do, Admin duyệt ân hạn, 
   it('làm bù thiếu (Out 17:40, bù 10/20 phút): phần còn thiếu 10 phút vào lũy kế, IsCompensated = No, công vẫn X', async () => {
     const { sim } = await lateWithReason();
     await adminApproves(sim, '14:00');
-    await sim.punch('TNM001', MON, 'CHECK_OUT', 'Chiều', '17:40');
+    await sim.punch('TNM001', MON, 'CHECK_OUT', 'AFTERNOON', '17:40');
     expect(await sim.record('TNM001', MON)).toMatchObject({ shortfallMinutes: 10, isCompensated: false, dailyCode: 'X' });
   });
 
   it('ví dụ design mục 7: sáng muộn 20 có ân hạn, chiều In 13:46 (muộn 16, không ân hạn vì tuần đã dùng), Out 17:50: lũy kế 16', async () => {
     const h = createHarness({ now: vn(MON, '07:55') });
     const sim = new SiteSim(h);
-    const lateCard = await sim.punch('TNM001', MON, 'CHECK_IN', 'Sáng', '08:20');
+    const lateCard = await sim.punch('TNM001', MON, 'CHECK_IN', 'MORNING', '08:20');
     sim.at(MON, '08:21');
     await sim.pressLateReason('TNM001', lateCard, 'Kẹt xe');
-    await sim.punch('TNM001', MON, 'CHECK_OUT', 'Sáng', '12:00');
-    const pm = await sim.punch('TNM001', MON, 'CHECK_IN', 'Chiều', '13:46');
+    await sim.punch('TNM001', MON, 'CHECK_OUT', 'MORNING', '12:00');
+    const pm = await sim.punch('TNM001', MON, 'CHECK_IN', 'AFTERNOON', '13:46');
     expect(checkInOf(pm).state).toMatchObject({ kind: 'done', late: { kind: 'ineligible', lateMinutes: 16, why: 'WEEK_USED' } });
     await adminApproves(sim, '14:00');
-    await sim.punch('TNM001', MON, 'CHECK_OUT', 'Chiều', '17:50');
+    await sim.punch('TNM001', MON, 'CHECK_OUT', 'AFTERNOON', '17:50');
     expect(await sim.record('TNM001', MON)).toMatchObject({ lateMinutes: 36, shortfallMinutes: 16, dailyCode: 'X' });
   });
 
   it('ân hạn 1 lần/tuần: Thứ 3 vào 08:18 không còn ô lý do, màn nói đã dùng ân hạn, cả 18 phút vào lũy kế', async () => {
     const { sim } = await lateWithReason();
     await adminApproves(sim, '14:00');
-    await sim.punch('TNM001', MON, 'CHECK_OUT', 'Chiều', '17:50');
+    await sim.punch('TNM001', MON, 'CHECK_OUT', 'AFTERNOON', '17:50');
 
-    const tue = await sim.punch('TNM001', TUE, 'CHECK_IN', 'Sáng', '08:18');
+    const tue = await sim.punch('TNM001', TUE, 'CHECK_IN', 'MORNING', '08:18');
     expect(checkInOf(tue).state).toMatchObject({
       kind: 'done',
       inAt: vn(TUE, '08:18'),
       late: { kind: 'ineligible', lateMinutes: 18, why: 'WEEK_USED' },
     });
-    await sim.punch('TNM001', TUE, 'CHECK_OUT', 'Sáng', '12:00');
-    await sim.punch('TNM001', TUE, 'CHECK_IN', 'Chiều', '13:30');
-    await sim.punch('TNM001', TUE, 'CHECK_OUT', 'Chiều', '17:50');
+    await sim.punch('TNM001', TUE, 'CHECK_OUT', 'MORNING', '12:00');
+    await sim.punch('TNM001', TUE, 'CHECK_IN', 'AFTERNOON', '13:30');
+    await sim.punch('TNM001', TUE, 'CHECK_OUT', 'AFTERNOON', '17:50');
     expect(await sim.record('TNM001', TUE)).toMatchObject({ shortfallMinutes: 18, isCompensated: false, dailyCode: 'X' });
   });
 });

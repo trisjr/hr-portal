@@ -16,7 +16,7 @@ describe('UAT', () => {
     const r = computeDay(
       dayInput({
         record: fullDay({ in1: '08:20', out1: '12:00', in2: '13:30', out2: '17:50' }),
-        requests: [request('LATE_GRACE', 'Đã duyệt', { shift: 'Sáng' })],
+        requests: [request('LATE_GRACE', 'Đã duyệt', { shift: 'MORNING' })],
       }),
     );
     expect(r).toMatchObject({ dailyCode: 'X', isCompensated: true, shortfallMinutes: 0, lateMinutes: 20 });
@@ -26,7 +26,7 @@ describe('UAT', () => {
     const day1 = computeDay(
       dayInput({
         record: fullDay({ in1: '08:25' }),
-        requests: [request('LATE_GRACE', 'Từ chối', { shift: 'Sáng', reason: 'Xe hỏng' })],
+        requests: [request('LATE_GRACE', 'Từ chối', { shift: 'MORNING', reason: 'Xe hỏng' })],
       }),
     );
     const D2 = d('2026-12-09');
@@ -43,7 +43,7 @@ describe('UAT', () => {
 
 describe('Tình huống DoD', () => {
   it('DoD tính lại 5 lần, tổng tháng không đổi', () => {
-    const graced = (date: string) => [request('LATE_GRACE', 'Đã duyệt', { shift: 'Sáng', workDate: d(date) })];
+    const graced = (date: string) => [request('LATE_GRACE', 'Đã duyệt', { shift: 'MORNING', workDate: d(date) })];
     const day = (date: string, punches: Parameters<typeof fullDay>[0], extra: Partial<DayInput> = {}) => {
       const workDate = d(date);
       return dayInput({ workDate, record: fullDay({ ...punches, date: workDate }), ...extra });
@@ -69,11 +69,11 @@ describe('Tình huống DoD', () => {
   it('DoD thêm nghỉ phép cùng bản ghi → đổi theo nghỉ phép', () => {
     const base = { record: record({ in1: '08:30', out1: '12:00' }), now: at('2026-12-11', '09:00') };
     expect(computeDay(dayInput(base))).toMatchObject({ dailyCode: '0.5X+0.5Ro', shortfallMinutes: 30 });
-    expect(computeDay(dayInput({ ...base, leaves: [leave('Chiều', 'P')] }))).toMatchObject({
+    expect(computeDay(dayInput({ ...base, leaves: [leave('AFTERNOON', 'P')] }))).toMatchObject({
       dailyCode: '0.5X+0.5P',
       shortfallMinutes: 30,
     });
-    expect(computeDay(dayInput({ ...base, leaves: [leave('Cả ngày', 'P')] }))).toMatchObject({
+    expect(computeDay(dayInput({ ...base, leaves: [leave('FULL_DAY', 'P')] }))).toMatchObject({
       dailyCode: 'P',
       shortfallMinutes: 0,
       lateMinutes: 0,

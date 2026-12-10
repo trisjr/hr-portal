@@ -17,7 +17,7 @@ export function busyProps(act: Act, key: string) {
 /** Trạng thái hiển thị của một mốc chấm công, dùng chung cho dòng mốc trong panel ca và điểm track trên vòng ngày. */
 export type PunchTone = 'recorded' | 'open' | 'upcoming' | 'expired';
 
-export const shiftLabel = (shift: ShiftName) => (shift === 'Sáng' ? 'morning' : 'afternoon');
+export const shiftLabel = (shift: ShiftName) => (shift === 'MORNING' ? 'morning' : 'afternoon');
 
 /** Line "Date dd/mm/yyyy" below punch card title. */
 export const dateLine = (workDate: string) => `Date ${formatDate(workDate)}`;

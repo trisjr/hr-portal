@@ -66,7 +66,7 @@ function dayCell(date: LocalDate, r: AttendanceRecord | undefined, employed: boo
     outOfScope: false,
     employed,
     punches: { inMorning: punch('inMorning'), outMorning: punch('outMorning'), inAfternoon: punch('inAfternoon'), outAfternoon: punch('outAfternoon') },
-    shiftStatus: { Sáng: r?.shift1Status ?? null, Chiều: r?.shift2Status ?? null },
+    shiftStatus: { MORNING: r?.shift1Status ?? null, AFTERNOON: r?.shift2Status ?? null },
   };
 }
 

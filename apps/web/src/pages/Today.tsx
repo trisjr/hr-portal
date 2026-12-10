@@ -30,8 +30,8 @@ type PunchView = Extract<ViewDto, { kind: 'checkIn' | 'checkOut' }>;
 const isPunch = (view: ViewDto): view is PunchView => view.kind === 'checkIn' || view.kind === 'checkOut';
 
 const SHIFTS = [
-  { shift: 'Sáng', key: 'morning', label: 'Morning shift' },
-  { shift: 'Chiều', key: 'afternoon', label: 'Afternoon shift' },
+  { shift: 'MORNING', key: 'morning', label: 'Morning shift' },
+  { shift: 'AFTERNOON', key: 'afternoon', label: 'Afternoon shift' },
 ] as const;
 
 /** Giờ server chạy từng giây; độ lệch giữa máy và server lấy từ `now` của lần tải gần nhất. */

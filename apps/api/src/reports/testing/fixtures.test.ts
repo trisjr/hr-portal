@@ -21,7 +21,7 @@ test('world: 7 người, CEO không phải chấm công, mỗi Unit có đúng 1
 
 test('makeRecord và makeRequest: mã khóa theo quy ước của src/shared', () => {
   expect(makeRecord('TNM001', '2026-12-08').recordId).toBe('ATT-20261208-TNM001');
-  expect(makeRequest({ personnelId: 'TNM001', type: 'MISSING_PUNCH', shift: 'Chiều' }).requestId).toBe(
-    'REQ-20261208-TNM001-MISSING_PUNCH-Chiều',
+  expect(makeRequest({ personnelId: 'TNM001', type: 'MISSING_PUNCH', shift: 'AFTERNOON' }).requestId).toBe(
+    'REQ-20261208-TNM001-MISSING_PUNCH-AFTERNOON',
   );
 });

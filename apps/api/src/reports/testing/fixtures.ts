@@ -117,7 +117,7 @@ export function makeRecord(
 export function makeRequest(over: Partial<HrRequest> & { personnelId: string }): HrRequest {
   const type = over.type ?? 'LATE_GRACE';
   const workDate = over.workDate ?? parseLocalDate('2026-12-08');
-  const shift = over.shift === undefined ? 'Sáng' : over.shift;
+  const shift = over.shift === undefined ? 'MORNING' : over.shift;
   return {
     requestId: requestIdOf(type, workDate, over.personnelId, shift),
     type,
@@ -198,7 +198,7 @@ export function makeFact(
     unit: unitOf('Mountain'),
     date: parseLocalDate('2026-12-08'),
     eligible: true,
-    shifts: [makeShiftFact('Sáng', shifts?.[0]), makeShiftFact('Chiều', shifts?.[1])],
+    shifts: [makeShiftFact('MORNING', shifts?.[0]), makeShiftFact('AFTERNOON', shifts?.[1])],
     dayViolations: [],
     shortfallMinutes: 0,
     isCompensated: false,

@@ -23,9 +23,9 @@ async function setup() {
 }
 
 async function untilAfternoonIn(sim: SiteSim) {
-  await sim.punch('TNM002', DAY, 'CHECK_IN', 'Sáng', '08:00');
-  await sim.punch('TNM002', DAY, 'CHECK_OUT', 'Sáng', '12:00');
-  await sim.punch('TNM002', DAY, 'CHECK_IN', 'Chiều', '13:30');
+  await sim.punch('TNM002', DAY, 'CHECK_IN', 'MORNING', '08:00');
+  await sim.punch('TNM002', DAY, 'CHECK_OUT', 'MORNING', '12:00');
+  await sim.punch('TNM002', DAY, 'CHECK_IN', 'AFTERNOON', '13:30');
 }
 
 describe('ClickUpTasks của người ghi tự nguyện', () => {
@@ -45,7 +45,7 @@ describe('ClickUpTasks của người ghi tự nguyện', () => {
     const { h, sim } = await setup();
     await h.repos.logworkEntries.add({ personnelId: 'TNM002', workDate: d(DAY), addedAt: vn(DAY, '17:32'), links: [], ...LINE });
     await untilAfternoonIn(sim);
-    await sim.punch('TNM002', DAY, 'CHECK_OUT', 'Chiều', '17:35');
+    await sim.punch('TNM002', DAY, 'CHECK_OUT', 'AFTERNOON', '17:35');
     expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'Không áp dụng', clickUpTasks: TASKS });
   });
 
@@ -53,7 +53,7 @@ describe('ClickUpTasks của người ghi tự nguyện', () => {
     const { h, sim } = await setup();
     await h.jobs.bootstrap();
     await untilAfternoonIn(sim);
-    await sim.punch('TNM002', DAY, 'CHECK_OUT', 'Chiều', '17:35');
+    await sim.punch('TNM002', DAY, 'CHECK_OUT', 'AFTERNOON', '17:35');
     h.clock.set(vn(DAY, '23:59'));
     await h.jobs.tick();
     expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'Không áp dụng', clickUpTasks: null });

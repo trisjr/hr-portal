@@ -213,7 +213,7 @@ export const LABELS = {
     morning: 'morning',
     afternoon: 'afternoon',
     leaveType: { P: 'Annual leave (P)', 'Ô': 'Sick leave (Ô)', KL: 'Unpaid leave (KL)' },
-    leaveHalf: { 'Cả ngày': 'full day', 'Sáng': 'morning shift', 'Chiều': 'afternoon shift' },
+    leaveHalf: { 'FULL_DAY': 'full day', 'MORNING': 'morning shift', 'AFTERNOON': 'afternoon shift' },
     requestType: {
       LATE_GRACE: 'Late grace request',
       MISSING_PUNCH: 'Missing punch explanation',

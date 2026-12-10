@@ -35,37 +35,37 @@ const receivers = (h: Harness, kind: 'CHECK_IN' | 'CHECK_OUT', shift: ShiftName)
 describe('UAT #22: thông báo Check-in bỏ qua người đã có mốc In của ca', () => {
   it('08:00: người In lúc 07:50 không nhận thông báo Check-in sáng; mọi người phải chấm công khác nhận đúng 1 thông báo', async () => {
     const { h, sim } = await setup('07:40');
-    await runClock(h, vnAt(DAY, '08:00:30'), [pressIn(sim, 'TNM001', 'Sáng', '07:50')]);
-    expect(receivers(h, 'CHECK_IN', 'Sáng').sort()).toEqual(REQUIRED.filter((p) => p !== 'TNM001'));
+    await runClock(h, vnAt(DAY, '08:00:30'), [pressIn(sim, 'TNM001', 'MORNING', '07:50')]);
+    expect(receivers(h, 'CHECK_IN', 'MORNING').sort()).toEqual(REQUIRED.filter((p) => p !== 'TNM001'));
   });
 
   it('08:00: không ai In trước 08:00 thì người nhận thông báo Check-in sáng vẫn đủ mọi người phải chấm công', async () => {
     const { h } = await setup('07:40');
     await runClock(h, vnAt(DAY, '08:00:30'));
-    expect(receivers(h, 'CHECK_IN', 'Sáng').sort()).toEqual(REQUIRED);
+    expect(receivers(h, 'CHECK_IN', 'MORNING').sort()).toEqual(REQUIRED);
   });
 
   it('13:30: người In chiều lúc 13:20 không nhận thông báo Check-in chiều; mọi người phải chấm công khác nhận đúng 1 thông báo', async () => {
     const { h, sim } = await setup('13:10');
-    await runClock(h, vnAt(DAY, '13:30:30'), [pressIn(sim, 'TNM002', 'Chiều', '13:20')]);
-    expect(receivers(h, 'CHECK_IN', 'Chiều').sort()).toEqual(REQUIRED.filter((p) => p !== 'TNM002'));
+    await runClock(h, vnAt(DAY, '13:30:30'), [pressIn(sim, 'TNM002', 'AFTERNOON', '13:20')]);
+    expect(receivers(h, 'CHECK_IN', 'AFTERNOON').sort()).toEqual(REQUIRED.filter((p) => p !== 'TNM002'));
   });
 
   it('chết từ 07:55 tới 08:20 nên lỡ 08:00: lượt gửi bù sau khởi động lại vẫn bỏ qua người In lúc 07:50', async () => {
     const { h, sim } = await setup('07:40');
-    await runClock(h, vn(DAY, '07:55'), [pressIn(sim, 'TNM001', 'Sáng', '07:50')]);
-    expect(receivers(h, 'CHECK_IN', 'Sáng')).toEqual([]);
+    await runClock(h, vn(DAY, '07:55'), [pressIn(sim, 'TNM001', 'MORNING', '07:50')]);
+    expect(receivers(h, 'CHECK_IN', 'MORNING')).toEqual([]);
 
     h.clock.set(vn(DAY, '08:20'));
     h.restart();
     await h.jobs.bootstrap();
     await runClock(h, vn(DAY, '08:25'));
-    expect(receivers(h, 'CHECK_IN', 'Sáng').sort()).toEqual(REQUIRED.filter((p) => p !== 'TNM001'));
+    expect(receivers(h, 'CHECK_IN', 'MORNING').sort()).toEqual(REQUIRED.filter((p) => p !== 'TNM001'));
   });
 
   it('12:00: người nhận thông báo Check-out sáng không đổi, gồm cả người In lúc 07:50 và người chưa In', async () => {
     const { h, sim } = await setup('07:40');
-    await runClock(h, vnAt(DAY, '12:00:30'), [pressIn(sim, 'TNM001', 'Sáng', '07:50')]);
-    expect(receivers(h, 'CHECK_OUT', 'Sáng').sort()).toEqual(REQUIRED);
+    await runClock(h, vnAt(DAY, '12:00:30'), [pressIn(sim, 'TNM001', 'MORNING', '07:50')]);
+    expect(receivers(h, 'CHECK_OUT', 'MORNING').sort()).toEqual(REQUIRED);
   });
 });
