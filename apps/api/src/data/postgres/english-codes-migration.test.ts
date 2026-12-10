@@ -2,8 +2,15 @@
 // Các ticket con thêm SQL vào migration `ENGLISH_CODES_VERSION` và thêm assert vào file này; seed đã phủ mọi bảng.
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { openMemoryDatabase } from '../testing/pglite-database.js';
+import { NotificationSender } from '../../notify/notification-sender.js';
+import { requestIdOf } from '../../shared/model/request.js';
+import { cardKey, type CardIntent } from '../../shared/ports/card-sender.js';
+import { parseLocalDate } from '../../shared/time.js';
+import { PgBotStateRepo } from './bot-state-repo.js';
 import type { Database } from './db.js';
 import { MIGRATIONS, migrate } from './migrations.js';
+import { PgNotificationRepo } from './notification-repo.js';
+import { PgEmployeeRepo } from './reference-repos.js';
 
 /** Migration đổi giá trị lưu trữ sang mã tiếng Anh. */
 const ENGLISH_CODES_VERSION = 21;
@@ -252,5 +259,114 @@ describe('migration mã tiếng Anh (#219): DB dữ liệu cũ', () => {
     expect(await vietnameseIn(db, 'bot_state', 'card_kind')).toEqual([]);
     expect(await vietnameseIn(db, 'bot_state', "intent->>'kind'")).toEqual([]);
     expect(await vietnameseIn(db, 'notifications', 'kind')).toEqual([]);
+  });
+
+  test('Ca và nửa ngày nghỉ phép (#221): mã đơn, ca của đơn và nửa ngày nghỉ là MORNING / AFTERNOON / FULL_DAY', async () => {
+    const requests = await db.query<{ request_id: string; shift: string | null }>(
+      'SELECT request_id, shift FROM requests ORDER BY request_id COLLATE "C"',
+    );
+    expect(requests.rows.map((r) => [r.request_id, r.shift])).toEqual([
+      ['REQ-20261202-TNM010-LATE_GRACE-MORNING', 'MORNING'],
+      ['REQ-20261203-TNM009-MISSING_PUNCH-AFTERNOON', 'AFTERNOON'],
+      ['REQ-20261204-TNM008-NO_LOGWORK', null],
+      ['REQ-20261204-TNM009-ABSENT_SHIFT-MORNING', 'MORNING'],
+      ['REQ-20261207-TNM008-ABSENT_SHIFT-AFTERNOON', 'AFTERNOON'],
+      ['REQ-20261207-TNM008-ABSENT_SHIFT-MORNING', 'MORNING'],
+      ['REQ-20261207-TNM009-LATE_GRACE-MORNING', 'MORNING'],
+    ]);
+    const leaves = await db.query<{ personnel_id: string; half: string }>('SELECT personnel_id, half FROM leaves ORDER BY personnel_id');
+    expect(leaves.rows.map((r) => [r.personnel_id, r.half])).toEqual([
+      ['TNM008', 'MORNING'],
+      ['TNM010', 'FULL_DAY'],
+      ['TNM011', 'AFTERNOON'],
+    ]);
+    expect(await vietnameseIn(db, 'requests', 'request_id')).toEqual([]);
+    expect(await vietnameseIn(db, 'requests', 'shift')).toEqual([]);
+    expect(await vietnameseIn(db, 'leaves', 'half')).toEqual([]);
+  });
+
+  test('Ca (#221): log điều chỉnh của đơn vẫn trỏ đúng đơn, mã ghi không còn chữ tiếng Việt', async () => {
+    const orphans = await db.query<{ record_id: string }>(
+      `SELECT record_id FROM adjustment_logs WHERE record_id LIKE 'REQ-%' AND record_id NOT IN (SELECT request_id FROM requests)`,
+    );
+    expect(orphans.rows).toEqual([]);
+    const { rows } = await db.query<{ record_id: string; n: number }>(
+      'SELECT record_id, COUNT(*)::int AS n FROM adjustment_logs GROUP BY record_id ORDER BY record_id COLLATE "C"',
+    );
+    expect(rows.map((r) => [r.record_id, r.n])).toEqual([
+      ['ATT-20261207-TNM009', 1],
+      ['REQ-20261203-TNM009-MISSING_PUNCH-AFTERNOON', 1],
+      ['REQ-20261204-TNM008-NO_LOGWORK', 1],
+      ['REQ-20261204-TNM009-ABSENT_SHIFT-MORNING', 1],
+      ['REQ-20261207-TNM008-ABSENT_SHIFT-AFTERNOON', 2],
+      ['REQ-20261207-TNM008-ABSENT_SHIFT-MORNING', 1],
+      ['REQ-20261207-TNM009-LATE_GRACE-MORNING', 1],
+    ]);
+    expect(await vietnameseIn(db, 'adjustment_logs', 'record_id')).toEqual([]);
+  });
+
+  test('Ca (#221): khóa thẻ, Ca và mã đơn trong intent là mã mới; thẻ và thông báo vẫn cùng khóa, intent trỏ đơn có thật', async () => {
+    // Khóa thẻ báo cáo mang kỳ báo cáo (`Ngày` / `Tuần`), thuộc ticket khác.
+    const notReport = "card_kind <> 'REPORT'";
+    const { rows } = await db.query<{ key: string; shift: string | null; request_id: string | null }>(
+      `SELECT key, intent->>'shift' AS shift, intent->>'requestId' AS request_id FROM bot_state WHERE ${notReport}
+       ORDER BY key COLLATE "C"`,
+    );
+    expect(rows.map((r) => [r.key, r.shift, r.request_id])).toEqual([
+      ['CARD-2026-12-07-ABSENT_DIGEST-AFTERNOON-TNM002', 'AFTERNOON', null],
+      [
+        'CARD-2026-12-07-ABSENT_SHIFT-REQ-20261207-TNM008-ABSENT_SHIFT-AFTERNOON-ADMIN_CHAT',
+        'AFTERNOON',
+        'REQ-20261207-TNM008-ABSENT_SHIFT-AFTERNOON',
+      ],
+      ['CARD-2026-12-07-ADMIN_ALERT-CARD-UPDATE-REQ-20261207-TNM009-LATE_GRACE-MORNING-1765072800000-TNM001', null, null],
+      [
+        'CARD-2026-12-07-APPROVAL-REQ-20261207-TNM009-LATE_GRACE-MORNING-ADMIN_CHAT',
+        null,
+        'REQ-20261207-TNM009-LATE_GRACE-MORNING',
+      ],
+      ['CARD-2026-12-07-CHECK_IN-MORNING-TNM008', 'MORNING', null],
+    ]);
+    const unmatched = await db.query<{ key: string }>(
+      `SELECT key FROM bot_state WHERE key NOT IN (SELECT key FROM notifications)
+       UNION ALL SELECT key FROM bot_state WHERE intent ? 'requestId' AND intent->>'requestId' NOT IN (SELECT request_id FROM requests)`,
+    );
+    expect(unmatched.rows).toEqual([]);
+    expect(await vietnameseIn(db, 'bot_state', 'key', notReport)).toEqual([]);
+    expect(await vietnameseIn(db, 'notifications', 'key', "kind <> 'REPORT'")).toEqual([]);
+    expect(await vietnameseIn(db, 'bot_state', "intent->>'shift'")).toEqual([]);
+    expect(await vietnameseIn(db, 'bot_state', "intent->>'requestId'")).toEqual([]);
+    expect(await vietnameseIn(db, 'bot_state', "intent->>'alertId'", "card_kind = 'ADMIN_ALERT'")).toEqual([]);
+  });
+
+  test('Ca (#221): thẻ ca vắng gửi trước migration được cập nhật, không gửi trùng, ở lần gửi sau cho cùng đơn', async () => {
+    const clock = { now: () => new Date('2026-12-07T03:00:00Z') };
+    const notifications = new PgNotificationRepo(db, clock);
+    const sender = new NotificationSender({
+      employees: new PgEmployeeRepo(db),
+      notifications,
+      baseUrl: 'https://hr.example.com',
+      adminChatId: '19:admin@thread.v2',
+    });
+    const workDate = parseLocalDate('2026-12-07');
+    const target = { kind: 'adminChat' } as const;
+    const intent: CardIntent = {
+      kind: 'ABSENT_SHIFT',
+      workDate,
+      requestId: requestIdOf('ABSENT_SHIFT', workDate, 'TNM008', 'AFTERNOON'),
+      personnelId: 'TNM008',
+      name: 'Nguyễn Văn A',
+      shift: 'AFTERNOON',
+      outcome: null,
+    };
+
+    expect(await new PgBotStateRepo(db, clock).getCard(cardKey(target, intent))).not.toBeNull();
+    await sender.send(target, intent);
+    await sender.update(target, { ...intent, outcome: { status: 'Checked in', by: null, at: clock.now() } });
+
+    const { rows } = await db.query<{ key: string; message_id: string | null; revision: number }>(
+      `SELECT key, message_id, revision FROM notifications WHERE kind = 'ABSENT_SHIFT'`,
+    );
+    expect(rows).toEqual([{ key: cardKey(target, intent), message_id: 'M1', revision: 1 }]);
   });
 });

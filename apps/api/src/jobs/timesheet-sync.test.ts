@@ -385,6 +385,18 @@ describe('Bảng giờ: cột Notes (Ghi chú mốc và lý do đơn ân hạn, 
     expect(rowOf(h, 'TNM001', '2026-12-07')?.notes).toBe('In sáng 08:20: Kẹt xe\nOut chiều 15:00: đi khám bệnh');
   });
 
+  test('dấu băm của dòng có lý do đơn ân hạn không đổi khi Ca đổi sang mã tiếng Anh (#221): không phải gửi lại', async () => {
+    const h = await setup('2026-12-08');
+    await seedRecord(h, 'TNM001', '2026-12-07', { inMorning: vn('2026-12-07', '08:20'), outMorning: vn('2026-12-07', '12:00') });
+    await graceRequest(h, 'Chờ duyệt', 'Kẹt xe');
+
+    await syncAt(h, '2026-12-08');
+
+    const key = recordIdOf(d('2026-12-07'), 'TNM001');
+    // Dấu băm do bản trước #221 tính cho cùng dữ liệu.
+    expect((await h.repos.timesheetHashes.get([key])).get(key)).toBe('695f66dbddd680e4309590a28c8b15e039700f705108b8f8659e058d561f28a7');
+  });
+
   test('ngày không có ghi chú mốc và không có đơn ân hạn: notes là null', async () => {
     const h = await setup('2026-12-08');
     await seedRecord(h, 'TNM001', '2026-12-07', { inMorning: vn('2026-12-07', '08:00'), outMorning: vn('2026-12-07', '12:00') });

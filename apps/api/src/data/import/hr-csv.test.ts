@@ -162,12 +162,13 @@ describe('parseEmployees', () => {
 });
 
 describe('parseLeaves', () => {
-  test('hợp lệ', () => {
-    const r = parseLeaves('PersonnelID,Date,Type,Half\nTNM001,2026-12-08,P,Cả ngày\nTNM001,2026-12-09,Ô,Sáng');
+  test('hợp lệ: Half trong sổ nghỉ phép vẫn là Cả ngày / Sáng / Chiều, đọc thành FULL_DAY / MORNING / AFTERNOON', () => {
+    const r = parseLeaves('PersonnelID,Date,Type,Half\nTNM001,2026-12-08,P,Cả ngày\nTNM001,2026-12-09,Ô,Sáng\nTNM001,2026-12-10,KL,Chiều');
     expect(r).toEqual({
       rows: [
-        { personnelId: 'TNM001', date: '2026-12-08', type: 'P', half: 'Cả ngày' },
-        { personnelId: 'TNM001', date: '2026-12-09', type: 'Ô', half: 'Sáng' },
+        { personnelId: 'TNM001', date: '2026-12-08', type: 'P', half: 'FULL_DAY' },
+        { personnelId: 'TNM001', date: '2026-12-09', type: 'Ô', half: 'MORNING' },
+        { personnelId: 'TNM001', date: '2026-12-10', type: 'KL', half: 'AFTERNOON' },
       ],
       errors: [],
     });
