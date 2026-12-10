@@ -11,7 +11,7 @@ export interface HrDataWriter {
   upsertEmployee(e: Omit<Employee, 'id'>): Promise<Employee>;
   /** Trùng `(personnelId, date, type, half)` thì trả bản đã có. */
   addLeave(l: Omit<Leave, 'id'>): Promise<Leave>;
-  /** Trùng `date` thì cập nhật `name`. */
+  /** Trùng `date` thì cập nhật `name`. Ngày đã là Ngày làm thay thì ném `Error('Ngày <dd/mm/yyyy> đã là Ngày làm thay')`, không ghi. */
   addHoliday(h: Omit<Holiday, 'id'>): Promise<Holiday>;
   /** Xóa dòng khớp đủ `(personnelId, date, type, half)`; không có dòng nào thì trả `false`. */
   removeLeave(k: Omit<Leave, 'id'>): Promise<boolean>;
