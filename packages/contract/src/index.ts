@@ -678,6 +678,16 @@ export type OverviewRightNowDto =
     };
 
 /**
+ * Khối "5-day trend" của Overview: On-time và Attendance hôm nay kèm sparkline 5 ngày làm việc kết thúc hôm nay, đúng
+ * figure của báo cáo ngày (Admin, Head) cùng lúc. Head chỉ có On-time của Unit mình (báo cáo Head không có Attendance).
+ * `openShifts`: Ca đang mở hôm nay, Attendance bỏ khỏi mẫu số; 0 khi ngày đã đóng.
+ */
+export interface OverviewTrendDto {
+  onTime: ReportFigureDto;
+  attendance?: { figure: ReportFigureDto; openShifts: number };
+}
+
+/**
  * Trang Overview (`GET /api/overview`): hôm nay theo giờ VN, không chọn ngày. Mỗi khối là một trường; khối vai người
  * xem không được thấy thì không có trường đó. `unit`: `null` là toàn công ty (Admin, CEO, owner), tên Unit là Head xem
  * Unit mình. `generatedAt`: lúc server dựng dữ liệu ("Updated HH:MM").
@@ -687,4 +697,5 @@ export interface OverviewDto {
   generatedAt: IsoDateTime;
   unit: string | null;
   rightNow: OverviewRightNowDto;
+  trend?: OverviewTrendDto;
 }
