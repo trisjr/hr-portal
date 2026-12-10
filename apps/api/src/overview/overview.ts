@@ -11,6 +11,7 @@ import { healthBlock } from './health.js';
 import { repeatViolatorsBlock } from './repeat-violators.js';
 import { rightNowBlock } from './right-now.js';
 import { trendBlock } from './trend.js';
+import { unitComparisonBlock } from './unit-comparison.js';
 
 /**
  * Trang Overview của hôm nay theo giờ VN; `null` khi người xem không được xem báo cáo (cùng quy tắc `audienceFor`).
@@ -38,6 +39,7 @@ export async function loadOverview(deps: SiteDeps, viewer: Viewer): Promise<Over
     awaitingDecision: await awaitingDecisionBlock(c),
     health: healthBlock(c),
     trend: trendBlock(c),
+    unitComparison: unitComparisonBlock(c),
     repeatViolators: repeatViolatorsBlock(c),
   };
 }

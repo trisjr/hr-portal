@@ -13,6 +13,7 @@ import { HealthBlock } from './Health';
 import { RepeatViolatorsBlock } from './RepeatViolators';
 import { RightNowBlock } from './RightNow';
 import { TrendBlock } from './Trend';
+import { UnitComparisonBlock } from './UnitComparison';
 
 const TITLE = 'Overview';
 
@@ -24,6 +25,7 @@ function OverviewBody({ data }: { data: OverviewDto }) {
       {data.awaitingDecision !== undefined && <AwaitingDecisionBlock block={data.awaitingDecision} />}
       {data.health !== undefined && <HealthBlock block={data.health} date={data.date} />}
       {data.trend !== undefined && <TrendBlock block={data.trend} />}
+      {data.unitComparison !== undefined && <UnitComparisonBlock block={data.unitComparison} />}
       {data.repeatViolators !== undefined && <RepeatViolatorsBlock people={data.repeatViolators} />}
     </div>
   );
