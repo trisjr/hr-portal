@@ -34,11 +34,11 @@ describe('ClickUpTasks của người ghi tự nguyện', () => {
     await untilAfternoonIn(sim);
     sim.at(DAY, '17:32');
     const added = viewIn(await sim.addLogworkOn('TNM002', DAY, LINE));
-    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'Không áp dụng', clickUpTasks: TASKS });
+    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'NOT_REQUIRED', clickUpTasks: TASKS });
 
     const lineId = checkOutOf(added).logworkEditor!.entries[0]!.lineId;
     viewIn(await sim.deleteLogworkOn('TNM002', DAY, lineId));
-    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'Không áp dụng', clickUpTasks: null });
+    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'NOT_REQUIRED', clickUpTasks: null });
   });
 
   it('Check-out chiều đọc dòng của ngày vào cột', async () => {
@@ -46,7 +46,7 @@ describe('ClickUpTasks của người ghi tự nguyện', () => {
     await h.repos.logworkEntries.add({ personnelId: 'TNM002', workDate: d(DAY), addedAt: vn(DAY, '17:32'), links: [], ...LINE });
     await untilAfternoonIn(sim);
     await sim.punch('TNM002', DAY, 'CHECK_OUT', 'Chiều', '17:35');
-    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'Không áp dụng', clickUpTasks: TASKS });
+    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'NOT_REQUIRED', clickUpTasks: TASKS });
   });
 
   it('ngày không có dòng: Check-out chiều và job cuối ngày để cột trống', async () => {
@@ -56,7 +56,7 @@ describe('ClickUpTasks của người ghi tự nguyện', () => {
     await sim.punch('TNM002', DAY, 'CHECK_OUT', 'Chiều', '17:35');
     h.clock.set(vn(DAY, '23:59'));
     await h.jobs.tick();
-    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'Không áp dụng', clickUpTasks: null });
+    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'NOT_REQUIRED', clickUpTasks: null });
   });
 
   it('job cuối ngày giữ các dòng trong cột', async () => {
@@ -67,6 +67,6 @@ describe('ClickUpTasks của người ghi tự nguyện', () => {
     viewIn(await sim.addLogworkOn('TNM002', DAY, LINE));
     h.clock.set(vn(DAY, '23:59'));
     await h.jobs.tick();
-    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'Không áp dụng', clickUpTasks: TASKS });
+    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'NOT_REQUIRED', clickUpTasks: TASKS });
   });
 });

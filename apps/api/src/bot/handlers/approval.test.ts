@@ -127,20 +127,20 @@ describe('duyệt MISSING_PUNCH', () => {
 describe('duyệt NO_LOGWORK', () => {
   test('duyệt NO_LOGWORK: LogworkStatus lấy từ logworkStatusOf, requests truyền vào có đơn Đã duyệt', async () => {
     const { t, requestId } = await setup({ type: 'NO_LOGWORK', shift: null });
-    await seedRecord(t, 'TNM001', { logworkStatus: 'Không' });
-    t.rules.logworkStatus = 'Đã giải trình';
+    await seedRecord(t, 'TNM001', { logworkStatus: 'MISSING' });
+    t.rules.logworkStatus = 'EXPLAINED';
     await decide(t, 'TNM020', requestId);
-    expect((await recordOf(t, 'TNM001'))?.logworkStatus).toBe('Đã giải trình');
+    expect((await recordOf(t, 'TNM001'))?.logworkStatus).toBe('EXPLAINED');
     const input = t.rules.callsOf('logworkStatusOf')[0] as LogworkStatusInput;
     expect(input.requests.find((r) => r.requestId === requestId)?.status).toBe('Đã duyệt');
   });
 
   test('từ chối NO_LOGWORK: LogworkStatus lấy từ logworkStatusOf, requests truyền vào có đơn Từ chối (#61)', async () => {
     const { t, requestId } = await setup({ type: 'NO_LOGWORK', shift: null });
-    await seedRecord(t, 'TNM001', { logworkStatus: 'Có' });
-    t.rules.logworkStatus = 'Không';
+    await seedRecord(t, 'TNM001', { logworkStatus: 'LOGGED' });
+    t.rules.logworkStatus = 'MISSING';
     await decide(t, 'TNM020', requestId, { decision: 'reject' });
-    expect((await recordOf(t, 'TNM001'))?.logworkStatus).toBe('Không');
+    expect((await recordOf(t, 'TNM001'))?.logworkStatus).toBe('MISSING');
     const input = t.rules.callsOf('logworkStatusOf')[0] as LogworkStatusInput;
     expect(input.requests.find((r) => r.requestId === requestId)?.status).toBe('Từ chối');
   });

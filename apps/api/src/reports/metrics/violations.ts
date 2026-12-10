@@ -38,7 +38,7 @@ export function roShiftsOf(facts: DayFact[]): RoShiftItem[] {
   const items: RoShiftItem[] = [];
   for (const f of facts) {
     for (const s of f.shifts) {
-      if (s.status !== 'Vắng (Ro)') continue;
+      if (s.status !== 'Ro') continue;
       items.push({ personnelId: f.personnelId, fullName: f.fullName, unit: f.unit, date: f.date, shift: s.shift });
     }
   }

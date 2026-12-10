@@ -20,7 +20,7 @@ test('violationsOf: gom vi phạm của từng ca và của ngày, mỗi vi ph�
     makeFact({
       personnelId: PEOPLE.em.personnelId,
       fullName: PEOPLE.em.fullName,
-      shifts: [{ status: 'Vắng (Ro)', cell: 'Ro', violations: [] }, {}],
+      shifts: [{ status: 'Ro', cell: 'Ro', violations: [] }, {}],
     }),
   ];
   const items = violationsOf(facts);
@@ -48,7 +48,7 @@ test('repeatViolators: 2 vi phạm là Repeat Violator, 1 thì không', () => {
     makeFact({
       personnelId: PEOPLE.binh.personnelId,
       fullName: PEOPLE.binh.fullName,
-      shifts: [{ status: 'Vắng (Ro)', cell: 'Ro', violations: [] }, {}],
+      shifts: [{ status: 'Ro', cell: 'Ro', violations: [] }, {}],
     }),
   ];
   const result = repeatViolators(facts);
@@ -61,12 +61,12 @@ test('lateItems: kèm số phút và graced', () => {
   const facts = [
     makeFact({
       personnelId: an,
-      shifts: [{ lateMinutes: 20, status: 'Muộn' }, {}],
+      shifts: [{ lateMinutes: 20, status: 'LATE' }, {}],
     }),
     makeFact({
       personnelId: PEOPLE.dung.personnelId,
       fullName: PEOPLE.dung.fullName,
-      shifts: [{}, { lateMinutes: 35, status: 'Muộn', graced: true }],
+      shifts: [{}, { lateMinutes: 35, status: 'LATE', graced: true }],
     }),
     makeFact({ personnelId: PEOPLE.binh.personnelId }),
   ];

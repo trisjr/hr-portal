@@ -131,7 +131,7 @@ describe('Nghĩa vụ không đổi', () => {
     for (const p of ['TNM001', 'TNM002', 'TNM003']) await sim.fullDay(p, DAY, FULL_DAY);
     sim.at(DAY, '17:40');
     viewIn(await sim.addLogworkOn('TNM003', DAY, LINE));
-    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('Không áp dụng');
+    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('NOT_REQUIRED');
 
     h.clock.set(vn(DAY, '23:59'));
     await h.jobs.tick();
@@ -141,9 +141,9 @@ describe('Nghĩa vụ không đổi', () => {
     expect((await noLogworkRequests(h, DAY)).map((r) => r.personnelId)).toEqual(['TNM001']);
     const cards = h.recorder.sent.filter((s) => s.intent.kind === 'APPROVAL');
     expect(cards).toHaveLength(1);
-    expect((await sim.record('TNM002', DAY))?.logworkStatus).toBe('Không áp dụng');
-    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('Không áp dụng');
-    expect((await sim.record('TNM001', DAY))?.logworkStatus).toBe('Không');
+    expect((await sim.record('TNM002', DAY))?.logworkStatus).toBe('NOT_REQUIRED');
+    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('NOT_REQUIRED');
+    expect((await sim.record('TNM001', DAY))?.logworkStatus).toBe('MISSING');
   });
 
   it('thôi phải logwork: dòng cũ còn, vẫn ghi được, ngày thiếu logwork đã tạo vẫn mở và Admin quyết được', async () => {

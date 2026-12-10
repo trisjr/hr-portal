@@ -83,7 +83,7 @@ export function headDailyData(input: ReportInput, date: LocalDate): HeadDailyDat
   for (const f of facts) {
     if (f.isCompensated) exceptions.push(L.compensated(f.fullName));
     for (const s of f.shifts) {
-      if (s.cell === 'Chờ') {
+      if (s.cell === 'PENDING') {
         exceptions.push(L.waiting(f.fullName, s.shift === 'Sáng' ? LABELS.common.morning : LABELS.common.afternoon));
       }
     }
@@ -93,7 +93,7 @@ export function headDailyData(input: ReportInput, date: LocalDate): HeadDailyDat
     date,
     unit,
     members: new Set(facts.map((f) => f.personnelId)).size,
-    present: facts.filter((f) => f.shifts.some((s) => s.status === 'Đúng giờ' || s.status === 'Muộn')).length,
+    present: facts.filter((f) => f.shifts.some((s) => s.status === 'ON_TIME' || s.status === 'LATE')).length,
     checkIn,
     checkOut: checkOutStatus(facts),
     noLogwork,

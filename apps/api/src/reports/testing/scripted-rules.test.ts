@@ -41,10 +41,10 @@ test('scriptedRules: computeDay và describeDay cùng đọc một kịch bản'
   );
   const result = rules.computeDay(input('2026-12-08'));
   const detail = rules.describeDay(input('2026-12-08'));
-  expect(result.shift1Status).toBe('Muộn');
-  expect(result.shift2Status).toBe('Nghỉ phép (P)');
+  expect(result.shift1Status).toBe('LATE');
+  expect(result.shift2Status).toBe('P');
   expect(result.shortfallMinutes).toBe(20);
-  expect(detail.morning.cell).toBe('Chờ');
+  expect(detail.morning.cell).toBe('PENDING');
   expect(detail.afternoon.cell).toBe('P');
 });
 

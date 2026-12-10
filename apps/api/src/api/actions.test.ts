@@ -594,12 +594,12 @@ describe('POST /api/actions: Out trước giờ hết ca kèm Ghi chú mốc', (
     expect(await recordOf('TNM001')).toMatchObject({
       outAfternoon: vn(DAY, '16:00'),
       earlyMinutes: 90,
-      logworkStatus: 'Không',
+      logworkStatus: 'MISSING',
       punchNotes: { outAfternoon: 'đón con' },
     });
     h.clock.set(vn(DAY, '16:05'));
     await post({ verb: 'addLogwork', personnelId: 'TNM001', workDate: DAY, category: 'HR Portal', content: 'Viết API' });
-    expect(await recordOf('TNM001')).toMatchObject({ logworkStatus: 'Có', clickUpTasks: '[16:05] HR Portal — Viết API' });
+    expect(await recordOf('TNM001')).toMatchObject({ logworkStatus: 'LOGGED', clickUpTasks: '[16:05] HR Portal — Viết API' });
   });
 
   test('Out từ 12:00 không cần ghi chú, như trước; ghi chú gửi kèm không được lưu', async () => {
@@ -620,8 +620,8 @@ describe('POST /api/actions: Out trước giờ hết ca kèm Ghi chú mốc', (
     await post({ ...OUT, note: 'đi khám bệnh' });
     await h.jobs.bootstrap();
     await runClock(h, vn(DAY, '23:59'));
-    expect((await recordOf('TNM001'))?.shift1Status).toBe('Đúng giờ');
-    expect((await dayFact(h)).shifts[0]).toMatchObject({ status: 'Đúng giờ', violations: ['EARLY_LEAVE'] });
+    expect((await recordOf('TNM001'))?.shift1Status).toBe('ON_TIME');
+    expect((await dayFact(h)).shifts[0]).toMatchObject({ status: 'ON_TIME', violations: ['EARLY_LEAVE'] });
   });
 });
 

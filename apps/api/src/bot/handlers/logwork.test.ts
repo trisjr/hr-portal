@@ -100,7 +100,7 @@ describe('writeLogwork', () => {
     expect(await write('TNM001', { verb: 'deleteLogwork', workDate: D, lineId: first!.lineId })).toEqual({ ok: true, lines: [second] });
     expect(await write('TNM001', { verb: 'deleteLogwork', workDate: D, lineId: second!.lineId })).toEqual({ ok: true, lines: [] });
     expect((await h.repos.requests.get(missing.requestId))?.status).toBe('Chờ duyệt');
-    expect(await h.repos.attendance.get(recordIdOf(D, 'TNM001'))).toMatchObject({ logworkStatus: 'Không', clickUpTasks: null });
+    expect(await h.repos.attendance.get(recordIdOf(D, 'TNM001'))).toMatchObject({ logworkStatus: 'MISSING', clickUpTasks: null });
   });
 
   test('hai lượt thêm qua MCP cùng requestId chạy đồng thời: cùng nội dung thì cùng một bản nháp hay dòng, bản nháp bỏ qua ngày gửi; dòng khác ngày thì lượt sau báo requestId đã dùng, không ném lỗi', async () => {

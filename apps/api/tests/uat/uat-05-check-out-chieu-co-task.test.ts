@@ -51,13 +51,13 @@ describe('UAT #5: màn Check-out chiều 17:30 khi có logwork', () => {
       outMorning: vn(DAY, '12:00'),
       inAfternoon: vn(DAY, '13:30'),
       outAfternoon: vn(DAY, '17:35'),
-      shift1Status: 'Đúng giờ',
-      shift2Status: 'Đúng giờ',
+      shift1Status: 'ON_TIME',
+      shift2Status: 'ON_TIME',
       dailyCode: 'X',
       lateMinutes: 0,
       earlyMinutes: 0,
       shortfallMinutes: 0,
-      logworkStatus: 'Có',
+      logworkStatus: 'LOGGED',
       clickUpTasks: '[16:05] HR Portal — Viết test UAT\n  https://github.com/tenomad/hr-portal/pull/1118\n[17:10] HR Portal — Soát design',
     });
   });

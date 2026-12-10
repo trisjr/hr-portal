@@ -259,8 +259,10 @@ export const LABELS = {
       KL: 'unpaid leave',
       L: 'holiday',
       Ro: 'missing data',
-      'Chờ': 'pending decision',
+      PENDING: 'pending decision',
     },
+    /** Chữ hiện trong ô của ca chờ quyết (mã `PENDING`). */
+    pendingCode: 'Chờ',
     cellTitle: (day: string, shift: string, meaning: string) => `${day}, ${shift}: ${meaning}`,
     legend: [
       { code: 'X', label: 'On time', tone: 'good' },

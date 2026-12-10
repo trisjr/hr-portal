@@ -484,7 +484,7 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
     expect(page.days).not.toContainEqual(expect.objectContaining({ drafts: expect.anything() as unknown }));
     expect((await t.repos.requests.get(missing.requestId))?.status).toBe('Chờ duyệt');
     // Nguồn logwork của ngày thiếu logwork, báo cáo và Sync ClickUp không thấy bản nháp.
-    expect(await deps.logwork.getDailyLogwork(t.employee('TNM001'), parseLocalDate('2026-12-07'))).toEqual({ status: 'Không', lines: [] });
+    expect(await deps.logwork.getDailyLogwork(t.employee('TNM001'), parseLocalDate('2026-12-07'))).toEqual({ status: 'MISSING', lines: [] });
     expect(signals).toContain('today');
     expect(t.logger.lines.slice(before).filter((l) => l.includes('MCP'))).toEqual([
       `INFO Ghi bản nháp logwork qua MCP ${JSON.stringify({ personnelId: 'TNM001', draftId: out.draft!.draftId, verb: 'addLogwork', tokenId: token.id })}`,
@@ -1086,8 +1086,8 @@ describe('trang Logwork: chủ sửa, bỏ bản nháp qua /api/actions (ADR 001
     const draftId = await s.drafted();
     const target = { personnelId: 'TNM001', draftId };
     s.t.clock.set(new Date('2027-01-02T02:00:00Z'));
-    expect((await act(s, MEMBER, { verb: 'editDraft', ...target, category: 'Dev', content: 'Muộn' })).kind).not.toBe('message');
-    expect(await draftsOf(s)).toEqual([expect.objectContaining({ draftId, content: 'Muộn' })]);
+    expect((await act(s, MEMBER, { verb: 'editDraft', ...target, category: 'Dev', content: 'LATE' })).kind).not.toBe('message');
+    expect(await draftsOf(s)).toEqual([expect.objectContaining({ draftId, content: 'LATE' })]);
     expect((await act(s, MEMBER, { verb: 'discardDraft', ...target })).kind).not.toBe('message');
     expect(await draftsOf(s)).toEqual([]);
   });

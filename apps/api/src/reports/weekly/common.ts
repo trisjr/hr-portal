@@ -46,9 +46,9 @@ export function leaveDays(facts: DayFact[]): Record<LeaveType, number> {
   for (const f of facts) {
     if (!f.eligible) continue;
     for (const s of f.shifts) {
-      if (s.status === 'Nghỉ phép (P)') shifts.P += 1;
-      else if (s.status === 'Nghỉ ốm (Ô)') shifts['Ô'] += 1;
-      else if (s.status === 'Nghỉ không lương (KL)') shifts.KL += 1;
+      if (s.status === 'P') shifts.P += 1;
+      else if (s.status === 'Ô') shifts['Ô'] += 1;
+      else if (s.status === 'KL') shifts.KL += 1;
     }
   }
   return { P: shifts.P * 0.5, 'Ô': shifts['Ô'] * 0.5, KL: shifts.KL * 0.5 };

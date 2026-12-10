@@ -28,14 +28,14 @@ import { onTimeRate } from './rates.js';
 const C = LABELS.charts;
 
 type Shift = Partial<ShiftFact>;
-const A: Shift = { status: 'Đúng giờ', cell: 'X', hasIn: true };
-const LEAVE_P: Shift = { status: 'Nghỉ phép (P)', cell: 'P', hasIn: false, hasOut: false };
-const LEAVE_KL: Shift = { status: 'Nghỉ không lương (KL)', cell: 'KL', hasIn: false, hasOut: false };
-const HOLIDAY: Shift = { status: 'Nghỉ lễ (L)', cell: 'L', hasIn: false, hasOut: false };
-const RO: Shift = { status: 'Vắng (Ro)', cell: 'Ro', hasIn: false, hasOut: false };
+const A: Shift = { status: 'ON_TIME', cell: 'X', hasIn: true };
+const LEAVE_P: Shift = { status: 'P', cell: 'P', hasIn: false, hasOut: false };
+const LEAVE_KL: Shift = { status: 'KL', cell: 'KL', hasIn: false, hasOut: false };
+const HOLIDAY: Shift = { status: 'L', cell: 'L', hasIn: false, hasOut: false };
+const RO: Shift = { status: 'Ro', cell: 'Ro', hasIn: false, hasOut: false };
 const OPEN: Shift = { status: null, cell: null, hasIn: false, hasOut: false };
 const OUT: Shift = { status: null, cell: '—', hasIn: false, hasOut: false };
-const LATE: Shift = { status: 'Muộn', cell: 'X', hasIn: true, lateMinutes: 20 };
+const LATE: Shift = { status: 'LATE', cell: 'X', hasIn: true, lateMinutes: 20 };
 
 const day = (a: Shift, b: Shift = a, over: Parameters<typeof makeFact>[0] = {}) => makeFact({ ...over, shifts: [a, b] });
 
@@ -160,11 +160,11 @@ describe('cơ cấu ca', () => {
     const facts = [
       day(A, LATE),
       day(LEAVE_P, LEAVE_KL),
-      day({ ...LEAVE_P, status: 'Nghỉ ốm (Ô)', cell: 'Ô' }, HOLIDAY),
+      day({ ...LEAVE_P, status: 'Ô', cell: 'Ô' }, HOLIDAY),
       day(RO, OPEN),
       day(OUT, OUT),
       // Muộn đang chờ ân hạn: status vẫn là Muộn, ô là Chờ.
-      day({ ...LATE, cell: 'Chờ' }, OUT),
+      day({ ...LATE, cell: 'PENDING' }, OUT),
     ];
     expect(shiftMix(facts)).toEqual({ onTime: 1, late: 2, leave: 3, holiday: 1, missing: 1, open: 1 });
   });
@@ -323,15 +323,15 @@ describe('lưới người × ngày × ca', () => {
   test('mã ô: X muộn là số phút, X đúng giờ là X, nghỉ là chính mã, Ro, Chờ; —, null và người không eligible là null', () => {
     const facts = [
       row('An', MON, { ...LATE, lateMinutes: 12 }, A),
-      row('An', TUE, LEAVE_P, { ...LATE, cell: 'Chờ' }),
+      row('An', TUE, LEAVE_P, { ...LATE, cell: 'PENDING' }),
       row('Bình', MON, { ...LEAVE_KL, cell: 'KL' }, { ...HOLIDAY }),
-      row('Bình', TUE, { ...LEAVE_P, status: 'Nghỉ ốm (Ô)', cell: 'Ô' }, RO),
+      row('Bình', TUE, { ...LEAVE_P, status: 'Ô', cell: 'Ô' }, RO),
       row('Cúc', MON, OUT, OPEN),
       row('Cúc', TUE, A, A, { eligible: false }),
     ];
     const grid = attendanceGrid(facts, [MON, TUE]);
     const cells = (name: string) => grid.rows.find((r) => r.person.fullName === name)?.cells.map((c) => c?.code ?? null);
-    expect(cells('An')).toEqual(['X', 'X', 'P', 'Chờ']);
+    expect(cells('An')).toEqual(['X', 'X', 'P', 'PENDING']);
     expect(cells('Bình')).toEqual(['KL', 'L', 'Ô', 'Ro']);
     // Cúc: thứ 2 ngoài phạm vi và ca mở; thứ 3 không còn trong hạn nên không có fact nào.
     expect(cells('Cúc')).toEqual([null, null, null, null]);

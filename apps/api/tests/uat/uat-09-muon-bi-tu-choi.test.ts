@@ -63,7 +63,7 @@ describe('UAT #9: muộn bị Admin từ chối ân hạn, thời gian muộn tr
     });
     // Không được ân hạn thì không có làm bù: 25 phút giữ nguyên (design mục 7).
     expect(await sim.record('TNM001', MON)).toMatchObject({
-      shift1Status: 'Muộn',
+      shift1Status: 'LATE',
       dailyCode: 'X',
       lateMinutes: 25,
       shortfallMinutes: 25,

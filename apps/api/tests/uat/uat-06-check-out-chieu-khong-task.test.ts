@@ -37,7 +37,7 @@ describe('UAT #6: màn Check-out chiều 17:30 khi chưa có logwork', () => {
     await sim.pressPunch('TNM001', sent);
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       outAfternoon: vn(DAY, '17:45'),
-      logworkStatus: 'Không',
+      logworkStatus: 'MISSING',
       dailyCode: 'X',
       shortfallMinutes: 0,
     });

@@ -261,11 +261,11 @@ export function describeRepoContract(
       const r = record(date, 'TNM001', {
         unit: { id: ocean!.id, name: 'Ocean' },
         inMorning: new Date('2026-12-07T01:03:00Z'),
-        shift1Status: 'Muộn',
+        shift1Status: 'LATE',
         dailyCode: '0.5X',
         lateMinutes: 3,
         isCompensated: true,
-        logworkStatus: 'Có',
+        logworkStatus: 'LOGGED',
         clickUpTasks: '09:00 Dev\n10:00 Test',
         sourceAudit: ['Tự bấm Teams', 'ADMIN_PROXY'],
         flags: ['AUTO_OUT_MORNING'],
@@ -676,7 +676,7 @@ export function describeRepoContract(
       const line = await logworkEntries.add({
         personnelId: 'TNM001', workDate: day, addedAt: new Date('2026-12-07T03:00:00Z'), category: 'HR Portal', content: 'Dòng', links: [],
       });
-      const input = draft({ createdAt: new Date('2026-12-07T15:00:00Z'), content: 'Muộn' });
+      const input = draft({ createdAt: new Date('2026-12-07T15:00:00Z'), content: 'LATE' });
       const late = await logworkDrafts.add(input);
       expect(late).toEqual({ ...input, draftId: expect.any(String) as string });
       expect(late.draftId).not.toBe(line.lineId);

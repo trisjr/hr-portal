@@ -149,15 +149,15 @@ test('buildFacts: mốc ở ngày không làm việc không tính là check-in c
 test('buildFacts: status từ computeDay, cell và vi phạm từ describeDay', () => {
   const rules = scriptedRules(() => ({
     shifts: [
-      { status: 'Muộn', cell: 'Chờ', graced: true },
-      { status: 'Vắng (Ro)', cell: 'Ro', violations: ['EARLY_LEAVE'] },
+      { status: 'LATE', cell: 'PENDING', graced: true },
+      { status: 'Ro', cell: 'Ro', violations: ['EARLY_LEAVE'] },
     ],
     shortfall: 15,
     dayViolations: ['NO_LOGWORK'],
   }));
   const fact = buildFacts(input({ rules, dataset: makeDataset({ employees: [makeEmployee()] }) }))[0]!;
-  expect(fact.shifts[0].status).toBe('Muộn');
-  expect(fact.shifts[0].cell).toBe('Chờ');
+  expect(fact.shifts[0].status).toBe('LATE');
+  expect(fact.shifts[0].cell).toBe('PENDING');
   expect(fact.shifts[0].graced).toBe(true);
   expect(fact.shifts[1].violations).toEqual(['EARLY_LEAVE']);
   expect(fact.dayViolations).toEqual(['NO_LOGWORK']);

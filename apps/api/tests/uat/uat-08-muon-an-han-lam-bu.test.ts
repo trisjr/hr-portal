@@ -70,8 +70,8 @@ describe('UAT #8: muộn dưới 30 phút, có lý do, Admin duyệt ân hạn, 
 
     await sim.punch('TNM001', MON, 'CHECK_OUT', 'Chiều', '17:50');
     expect(await sim.record('TNM001', MON)).toMatchObject({
-      shift1Status: 'Muộn',
-      shift2Status: 'Đúng giờ',
+      shift1Status: 'LATE',
+      shift2Status: 'ON_TIME',
       dailyCode: 'X',
       lateMinutes: 20,
       shortfallMinutes: 0,

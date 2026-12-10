@@ -88,7 +88,7 @@ describe('refreshRecords', () => {
     await refreshRecords(ctxOf(h, racing), { from: D, to: D, only: (p) => p === 'TNM001' }, vn(D, '13:30'));
     const r = await h.repos.attendance.get(recordIdOf(D, 'TNM001'));
     expect(r?.inMorning).toEqual(vn(D, '08:05'));
-    expect(r?.shift1Status).toBe('Đúng giờ');
+    expect(r?.shift1Status).toBe('ON_TIME');
   });
 });
 
@@ -186,9 +186,9 @@ describe('refreshLogwork (Q17)', () => {
         clickUpSyncEnabled: false,
       })),
     });
-    await seed(h, 'TNM001', D, { logworkStatus: 'Không' });
-    await seed(h, 'TNM002', D, { logworkStatus: 'Có', clickUpTasks: 'cũ' });
-    await seed(h, 'TNM003', D, { logworkStatus: 'Đã giải trình' });
+    await seed(h, 'TNM001', D, { logworkStatus: 'MISSING' });
+    await seed(h, 'TNM002', D, { logworkStatus: 'LOGGED', clickUpTasks: 'cũ' });
+    await seed(h, 'TNM003', D, { logworkStatus: 'EXPLAINED' });
     // TNM010 chưa có trạng thái.
     for (const personnelId of ['TNM001', 'TNM002', 'TNM003', 'TNM010']) {
       await h.repos.logworkEntries.add({ personnelId, workDate: D, addedAt: vn(D, '17:00'), category: 'Dev', content: 'Viết job', links: [] });
@@ -196,20 +196,20 @@ describe('refreshLogwork (Q17)', () => {
 
     await refreshLogwork(ctxOf(h), D, vn(D, '18:00'));
     const status = async (p: string) => (await h.repos.attendance.get(recordIdOf(D, p)))?.logworkStatus;
-    expect(await status('TNM001')).toBe('Có');
-    expect(await status('TNM002')).toBe('Có');
+    expect(await status('TNM001')).toBe('LOGGED');
+    expect(await status('TNM002')).toBe('LOGGED');
     expect((await h.repos.attendance.get(recordIdOf(D, 'TNM002')))?.clickUpTasks).toBe('cũ');
-    expect(await status('TNM003')).toBe('Đã giải trình');
-    expect(await status('TNM010')).toBe('Có');
+    expect(await status('TNM003')).toBe('EXPLAINED');
+    expect(await status('TNM010')).toBe('LOGGED');
     expect((await h.repos.attendance.get(recordIdOf(D, 'TNM001')))?.clickUpTasks).toBe('[17:00] Dev — Viết job');
   });
 
   test('không có dòng: Không; giữ Lỗi đọc đã lưu; ngày không làm việc không tạo bản ghi', async () => {
     const h = createHarness({ now: vn(D, '18:00'), goLiveDate: d('2026-12-01') });
-    await seed(h, 'TNM001', D, { logworkStatus: 'Lỗi đọc' });
+    await seed(h, 'TNM001', D, { logworkStatus: 'READ_ERROR' });
     await refreshLogwork(ctxOf(h), D, vn(D, '18:00'));
-    expect((await h.repos.attendance.get(recordIdOf(D, 'TNM001')))?.logworkStatus).toBe('Lỗi đọc');
-    expect((await h.repos.attendance.get(recordIdOf(D, 'TNM003')))?.logworkStatus).toBe('Không');
+    expect((await h.repos.attendance.get(recordIdOf(D, 'TNM001')))?.logworkStatus).toBe('READ_ERROR');
+    expect((await h.repos.attendance.get(recordIdOf(D, 'TNM003')))?.logworkStatus).toBe('MISSING');
 
     const sat = d('2026-12-12');
     await refreshLogwork(ctxOf(h), sat, vn(sat, '18:00'));

@@ -122,6 +122,6 @@ describe('ClickUpTasks của ngày nhập trên site (#70)', () => {
     const ids = (await sim.logworkPage('TNM001', '2026-12')).days.find((x) => x.date === MONDAY)!.entries.map((e) => e.lineId);
     expect(ids[0]).toBe(checkOutOf(first).logworkEditor!.entries[0]!.lineId);
     for (const id of ids) viewIn(await sim.deleteLogworkOn('TNM001', MONDAY, id));
-    expect(await sim.record('TNM001', MONDAY)).toMatchObject({ logworkStatus: 'Không', clickUpTasks: null });
+    expect(await sim.record('TNM001', MONDAY)).toMatchObject({ logworkStatus: 'MISSING', clickUpTasks: null });
   });
 });

@@ -41,7 +41,7 @@ describe('UAT #3: 12:00 trang Check-out sáng, bấm ghi Out sáng', () => {
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       inMorning: vn(DAY, '08:02'),
       outMorning: vn(DAY, '12:03'),
-      shift1Status: 'Đúng giờ',
+      shift1Status: 'ON_TIME',
       shift2Status: null,
       dailyCode: '0.5X',
     });
@@ -65,7 +65,7 @@ describe('UAT #3: 12:00 trang Check-out sáng, bấm ghi Out sáng', () => {
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       outMorning: null,
       inAfternoon: vn(DAY, '13:35'),
-      shift1Status: 'Vắng (Ro)',
+      shift1Status: 'Ro',
       flags: [],
     });
     expect(await h.repos.logs.listInRange(d(DAY), d(DAY))).toEqual([]);

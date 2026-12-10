@@ -41,7 +41,7 @@ describe('D3: HR sửa nghỉ phép sau khi thẻ đã gửi', () => {
 
     h.repos.leaves.seed([{ personnelId: 'TNM003', date: D, type: 'P', half: 'Cả ngày' }]);
     await runClock(h, vn(D, '10:05'));
-    expect(await statuses(h, 'TNM003')).toEqual(['Nghỉ phép (P)', 'Nghỉ phép (P)']);
+    expect(await statuses(h, 'TNM003')).toEqual(['P', 'P']);
 
     await runClock(h, vn(D, '18:01'));
     expect(sentCards(h).filter(([, who]) => who === 'TNM003').map(([, , l]) => l)).toEqual(['CHECK_IN Sáng']);
@@ -54,16 +54,16 @@ describe('D3: HR sửa nghỉ phép sau khi thẻ đã gửi', () => {
     await h.jobs.bootstrap();
     // Người chưa bấm có bản ghi từ lần làm mới 12:00 (Q12).
     await runClock(h, vn(D, '12:01'));
-    expect((await statuses(h, 'TNM001'))[0]).toBe('Nghỉ phép (P)');
+    expect((await statuses(h, 'TNM001'))[0]).toBe('P');
 
     h.repos.leaves.update(leave!.id, { type: 'Ô' });
     await runClock(h, vn(D, '12:06'));
-    expect((await statuses(h, 'TNM001'))[0]).toBe('Nghỉ ốm (Ô)');
+    expect((await statuses(h, 'TNM001'))[0]).toBe('Ô');
 
     h.repos.leaves.remove(leave!.id);
     await runClock(h, vn(D, '14:06'));
     // Không có mốc In sáng, khung In sáng đã đóng lúc 12:00: Ro (ADR 0001).
-    expect((await statuses(h, 'TNM001'))[0]).toBe('Vắng (Ro)');
+    expect((await statuses(h, 'TNM001'))[0]).toBe('Ro');
   });
 
   test('HR thêm nghỉ lúc 17:59:30, sau vòng quét cuối: chuỗi 18:00 tự quét trước khi gửi link báo cáo', async () => {
@@ -75,7 +75,7 @@ describe('D3: HR sửa nghỉ phép sau khi thẻ đã gửi', () => {
         run: () => Promise.resolve(h.repos.leaves.seed([{ personnelId: 'TNM002', date: D, type: 'KL', half: 'Chiều' }])),
       },
     ]);
-    expect((await statuses(h, 'TNM002'))[1]).toBe('Nghỉ không lương (KL)');
+    expect((await statuses(h, 'TNM002'))[1]).toBe('KL');
     expect(listItems(await adminDaily(h), 'Leave').some((t) => t.includes('Trần Thị B'))).toBe(true);
   });
 });
@@ -87,12 +87,12 @@ describe('D3: ngày lễ đổi, quét lỗi', () => {
     const h = createHarness({ now: vn(mon, '10:30'), goLiveDate: d('2026-12-01') });
     const [holiday] = h.repos.holidays.seed([{ date: fri, name: 'Lễ thử' }]);
     await h.jobs.bootstrap();
-    expect(await statuses(h, 'TNM001', fri)).not.toContain('Vắng (Ro)');
+    expect(await statuses(h, 'TNM001', fri)).not.toContain('Ro');
 
     h.repos.holidays.remove(holiday!.id);
     await h.jobs.rescanLeaves();
     for (const p of ['TNM001', 'TNM003', 'TNM020']) {
-      expect(await statuses(h, p, fri)).toEqual(['Vắng (Ro)', 'Vắng (Ro)']);
+      expect(await statuses(h, p, fri)).toEqual(['Ro', 'Ro']);
     }
   });
 
@@ -108,7 +108,7 @@ describe('D3: ngày lễ đổi, quét lỗi', () => {
 
     h.repos.leaves.listInRange = original;
     await h.jobs.rescanLeaves();
-    expect(await statuses(h, 'TNM010')).toEqual(['Nghỉ phép (P)', 'Nghỉ phép (P)']);
+    expect(await statuses(h, 'TNM010')).toEqual(['P', 'P']);
   });
 
   test('vòng quét lỗi trong tick chỉ ghi log, không làm hỏng các slot', async () => {

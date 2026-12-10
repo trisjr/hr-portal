@@ -83,7 +83,7 @@ export function record(p: Punches = {}, overrides: Partial<AttendanceRecord> = {
     earlyMinutes: 0,
     shortfallMinutes: 0,
     isCompensated: false,
-    logworkStatus: p.logworkStatus === undefined ? 'Có' : p.logworkStatus,
+    logworkStatus: p.logworkStatus === undefined ? 'LOGGED' : p.logworkStatus,
     clickUpTasks: null,
     sourceAudit: ['Tự bấm Teams'],
     flags: [],

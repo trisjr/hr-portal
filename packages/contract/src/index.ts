@@ -573,13 +573,13 @@ export interface AttendanceDetailDto {
 
 /** Trạng thái một ca, đúng giá trị lưu trên bản ghi chấm công. */
 export type ShiftStatusDto =
-  | 'Đúng giờ'
-  | 'Muộn'
-  | 'Nghỉ phép (P)'
-  | 'Nghỉ ốm (Ô)'
-  | 'Nghỉ không lương (KL)'
-  | 'Nghỉ lễ (L)'
-  | 'Vắng (Ro)';
+  | 'ON_TIME'
+  | 'LATE'
+  | 'P'
+  | 'Ô'
+  | 'KL'
+  | 'L'
+  | 'Ro';
 
 /** Một mốc trong bảng Attendance detail: giờ (`null` khi chưa có), có phải chấm hộ, có ghi chú mốc. Không có Thiết bị bấm. */
 export interface AttendanceTablePunchDto {
