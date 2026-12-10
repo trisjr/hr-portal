@@ -3,7 +3,7 @@ import {
   type PersonalAccessTokenCreatedDto,
   type PersonalAccessTokenDto,
 } from '@hr-portal/contract';
-import { BotIcon, CopyIcon, KeyRoundIcon, PlusIcon } from 'lucide-react';
+import { BotIcon, CopyIcon, KeyRoundIcon, PlusIcon, UnlinkIcon } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
@@ -20,12 +20,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Textarea } from '@/components/ui/textarea';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, formatDayMonthYear } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
 
 /** Tên server trong cấu hình agent. */
@@ -199,21 +200,53 @@ function CreateTokenDialog({ onClose, onCreated }: { onClose: () => void; onCrea
   );
 }
 
-function TokenRow({ token, busy, onRevoke }: { token: PersonalAccessTokenDto; busy: boolean; onRevoke: () => void }) {
+/**
+ * Một token: tên (kèm badge khi hết hạn), dòng ngày xếp theo việc cần biết trước (lần dùng gần nhất, hạn, ngày tạo), nút icon
+ * Revoke ở cột phải. Lưới hai cột giữ nút cùng một chỗ ở mọi dòng, dù dòng ngày dài hay ngắn.
+ */
+function TokenRow({
+  token,
+  busy,
+  revoking,
+  onRevoke,
+}: {
+  token: PersonalAccessTokenDto;
+  busy: boolean;
+  revoking: boolean;
+  onRevoke: () => void;
+}) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3.5 py-3">
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium">{token.name}</p>
-        <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
-          <span>Created {formatDateTime(token.createdAt)}</span>
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3.5 py-3">
+      <p className="col-start-1 row-start-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="text-sm font-medium [overflow-wrap:anywhere]">{token.name}</span>
+        {token.expired && <Badge variant="destructive">Expired</Badge>}
+      </p>
+      <p className="col-start-1 row-start-2 flex flex-col gap-x-4 gap-y-0.5 text-xs text-muted-foreground @xl:flex-row @xl:flex-wrap [&_time]:text-[0.93em]">
+        {token.lastUsedAt === null ? (
+          <span>Never used</span>
+        ) : (
           <span>
-            {token.expired ? 'Expired' : 'Expires'} {formatDateTime(token.expiresAt)}
+            Last used <time dateTime={token.lastUsedAt}>{formatDateTime(token.lastUsedAt)}</time>
           </span>
-          <span>Last used: {token.lastUsedAt === null ? 'Never' : formatDateTime(token.lastUsedAt)}</span>
-        </p>
-      </div>
-      <Button size="sm" variant="outline" className="h-11 md:h-8" disabled={busy} aria-label={`Revoke ${token.name}`} onClick={onRevoke}>
-        Revoke
+        )}
+        <span>
+          {token.expired ? 'Expired' : 'Expires'} <time dateTime={token.expiresAt}>{formatDayMonthYear(token.expiresAt)}</time>
+        </span>
+        <span>
+          Created <time dateTime={token.createdAt}>{formatDayMonthYear(token.createdAt)}</time>
+        </span>
+      </p>
+      <Button
+        size="icon"
+        variant="ghost"
+        className="col-start-2 row-span-2 row-start-1 size-11 md:size-9"
+        disabled={busy}
+        loading={revoking}
+        aria-label={`Revoke ${token.name}`}
+        title="Revoke"
+        onClick={onRevoke}
+      >
+        <UnlinkIcon aria-hidden="true" />
       </Button>
     </li>
   );
@@ -240,6 +273,7 @@ function AgentTokens() {
     api.delete(`/api/personal-tokens/${encodeURIComponent(token.id)}`).then(
       () => {
         setRevoking(null);
+        toast.success(`Revoked ${token.name}.`);
         refresh();
       },
       (e: unknown) => {
@@ -249,8 +283,9 @@ function AgentTokens() {
     );
   };
 
+  // Nút amber duy nhất của dialog: trạng thái trống và danh sách không bao giờ hiện cùng lúc.
   const createButton = (className: string) => (
-    <Button size="sm" variant="outline" className={className} onClick={() => setCreating(true)}>
+    <Button size="sm" className={className} onClick={() => setCreating(true)}>
       <PlusIcon aria-hidden="true" />
       Create token
     </Button>
@@ -266,20 +301,40 @@ function AgentTokens() {
       )}
       {state.status === 'ready' && state.data.length === 0 && (
         <EmptyState title="No tokens yet" icon={<KeyRoundIcon className="size-5" aria-hidden="true" />} action={createButton('h-11 md:h-8')}>
-          Create a token to connect your AI agent to your logwork.
+          Create a token, then paste the setup we show you into Claude Code or VS Code.
         </EmptyState>
       )}
       {state.status === 'ready' && state.data.length > 0 && (
         <>
-          <div className="flex justify-end">{createButton('h-11 w-full md:h-8 sm:w-auto')}</div>
-          <ul aria-label="Your tokens" className="divide-y rounded-md border">
-            {state.data.map((t) => (
-              <TokenRow key={t.id} token={t} busy={revoking !== null} onRevoke={() => {
-                  setConfirming(t);
-                  setConfirmOpen(true);
-                }} />
-            ))}
-          </ul>
+          <section className="@container rounded-md border bg-card">
+            <div className="flex flex-col gap-2 px-3.5 py-2.5 @xl:flex-row @xl:items-center @xl:justify-between @xl:gap-3">
+              <h3 className="label-caps text-label">
+                Your tokens{' '}
+                <span className="text-muted-foreground">
+                  <span aria-hidden="true">· </span>
+                  {state.data.length}
+                </span>
+              </h3>
+              {createButton('h-11 w-full md:h-8 @xl:w-auto')}
+            </div>
+            <ul aria-label="Your tokens" className="divide-y border-t">
+              {state.data.map((t) => (
+                <TokenRow
+                  key={t.id}
+                  token={t}
+                  busy={revoking !== null}
+                  revoking={revoking === t.id}
+                  onRevoke={() => {
+                    setConfirming(t);
+                    setConfirmOpen(true);
+                  }}
+                />
+              ))}
+            </ul>
+          </section>
+          <p className="text-xs text-muted-foreground">
+            Each token is shown only once, when you create it. To connect another agent or computer, create a new token.
+          </p>
         </>
       )}
       {failure !== null && (
@@ -328,7 +383,9 @@ export function AgentButton() {
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Connect an AI agent</DialogTitle>
-          <DialogDescription>Let your own AI agent, such as Claude Code or VS Code, read and add your logwork with a personal token.</DialogDescription>
+          <DialogDescription>
+            Let Claude Code or GitHub Copilot in VS Code read and add your logwork. Each agent connects with its own personal token.
+          </DialogDescription>
         </DialogHeader>
         <AgentTokens />
       </DialogContent>

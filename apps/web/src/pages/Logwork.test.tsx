@@ -810,16 +810,22 @@ describe('Connect an AI agent', () => {
     expect(callsTo(mock, TOKENS)).toHaveLength(0);
   });
 
-  test('liệt kê token: tên, ngày tạo, hạn và lần dùng gần nhất ("Never" khi chưa dùng)', async () => {
-    setupAgent([token(), token({ id: 'T2', name: 'VS Code', lastUsedAt: '2026-12-08T03:00:00.000Z' })]);
+  test('liệt kê token: tên, lần dùng gần nhất ("Never used" khi chưa dùng), hạn và ngày tạo theo ngày giờ VN', async () => {
+    setupAgent([
+      token(),
+      // 18:00 UTC đã sang ngày hôm sau ở VN.
+      token({ id: 'T2', name: 'VS Code', createdAt: '2026-11-30T18:00:00.000Z', lastUsedAt: '2026-12-08T03:00:00.000Z' }),
+    ]);
     renderRoute(`/logwork/${MONTH}`);
     const list = within(await within(await openAgent()).findByRole('list', { name: 'Your tokens' }));
-    const [first, second] = list.getAllByRole('listitem').map((l) => within(l));
-    expect(first!.getByText('Claude Code laptop')).toBeInTheDocument();
-    expect(first!.getByText('Created 01/12/2026 09:30')).toBeInTheDocument();
-    expect(first!.getByText('Expires 01/03/2027 09:30')).toBeInTheDocument();
-    expect(first!.getByText('Last used: Never')).toBeInTheDocument();
-    expect(second!.getByText('Last used: 08/12/2026 10:00')).toBeInTheDocument();
+    const [first, second] = list.getAllByRole('listitem');
+    expect(within(first!).getByText('Claude Code laptop')).toBeInTheDocument();
+    expect(first).toHaveTextContent('Never used');
+    expect(first).toHaveTextContent('Expires 01/03/2027');
+    expect(first).toHaveTextContent('Created 01/12/2026');
+    expect(within(first!).queryByText('Expired', { selector: '[data-slot="badge"]' })).not.toBeInTheDocument();
+    expect(second).toHaveTextContent('Last used 08/12/2026 10:00');
+    expect(second).toHaveTextContent('Created 01/12/2026');
     expect(within(panel()).queryByText('No tokens yet')).not.toBeInTheDocument();
   });
 
@@ -991,10 +997,12 @@ describe('Connect an AI agent', () => {
       await waitFor(() => expect(deletes).toBe(2));
     });
 
-    test('token API báo hết hạn vẫn hiện, ghi "Expired"', async () => {
+    test('token API báo hết hạn vẫn hiện, có badge "Expired" và ngày hết hạn', async () => {
       setupAgent([token({ expiresAt: '2026-12-01T02:30:00.000Z', expired: true })]);
       renderRoute(`/logwork/${MONTH}`);
-      expect(await within(await openAgent()).findByText('Expired 01/12/2026 09:30')).toBeInTheDocument();
+      const row = await within(await openAgent()).findByRole('listitem');
+      expect(within(row).getByText('Expired', { selector: '[data-slot="badge"]' })).toBeInTheDocument();
+      expect(row).toHaveTextContent('Expired 01/12/2026');
     });
   });
 });
