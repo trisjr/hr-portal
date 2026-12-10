@@ -21,8 +21,6 @@ const LOGWORK_SCENARIOS: Array<[string, DayInput]> = [
   ['Không, đơn chờ, qua hạn', logworkDay('MISSING', 'OPEN', AFTER_DEADLINE)],
   ['Không, không đơn, qua hạn', logworkDay('MISSING', null, AFTER_DEADLINE)],
   ['Không, không đơn, trước hạn', logworkDay('MISSING', null)],
-  ['Lỗi đọc, qua hạn', logworkDay('READ_ERROR', null, AFTER_DEADLINE)],
-  ['Lỗi đọc, đơn từ chối', logworkDay('READ_ERROR', 'REJECTED')],
   ['EXPLAINED', logworkDay('EXPLAINED', 'ACCEPTED', AFTER_DEADLINE)],
 ];
 
@@ -45,13 +43,6 @@ describe('describeDay: logwork', () => {
 
   it('R30 không nộp đơn thì không vi phạm, dù đã qua ngày hôm sau (ADR 0001: không còn hạn giải trình)', () => {
     expect(describeDay(logworkDay('MISSING', null, AFTER_DEADLINE)).dayViolations).toEqual([]);
-  });
-
-  it('R30 Lỗi đọc không vi phạm', () => {
-    for (const input of [logworkDay('READ_ERROR', null, AFTER_DEADLINE), logworkDay('READ_ERROR', 'REJECTED')]) {
-      expect(describeDay(input).dayViolations).toEqual([]);
-      expect(computeDay(input)).toEqual(computeDay(logworkDay('LOGGED', null)));
-    }
   });
 
   it('R30 đang chờ chưa vi phạm', () => {

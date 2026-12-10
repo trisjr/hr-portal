@@ -14,7 +14,7 @@ export type ShiftStatus =
 
 export type SourceAudit = 'SELF' | 'ADMIN_PROXY';
 
-export type LogworkStatus = 'LOGGED' | 'MISSING' | 'EXPLAINED' | 'READ_ERROR' | 'NOT_REQUIRED';
+export type LogworkStatus = 'LOGGED' | 'MISSING' | 'EXPLAINED' | 'NOT_REQUIRED';
 
 export type AttendanceFlag = 'AUTO_OUT_MORNING';
 

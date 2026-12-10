@@ -204,11 +204,9 @@ describe('refreshLogwork (Q17)', () => {
     expect((await h.repos.attendance.get(recordIdOf(D, 'TNM001')))?.clickUpTasks).toBe('[17:00] Dev — Viết job');
   });
 
-  test('không có dòng: Không; giữ Lỗi đọc đã lưu; ngày không làm việc không tạo bản ghi', async () => {
+  test('không có dòng: Không; ngày không làm việc không tạo bản ghi', async () => {
     const h = createHarness({ now: vn(D, '18:00'), goLiveDate: d('2026-12-01') });
-    await seed(h, 'TNM001', D, { logworkStatus: 'READ_ERROR' });
     await refreshLogwork(ctxOf(h), D, vn(D, '18:00'));
-    expect((await h.repos.attendance.get(recordIdOf(D, 'TNM001')))?.logworkStatus).toBe('READ_ERROR');
     expect((await h.repos.attendance.get(recordIdOf(D, 'TNM003')))?.logworkStatus).toBe('MISSING');
 
     const sat = d('2026-12-12');
