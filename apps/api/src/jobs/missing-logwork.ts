@@ -9,12 +9,12 @@ import type { SendItem } from './send.js';
 import type { JobContext } from './types.js';
 
 /** Ca có làm (mã X): đủ mốc, đúng giờ hoặc muộn. */
-const WORKED: (ShiftStatus | null)[] = ['Đúng giờ', 'Muộn'];
+const WORKED: (ShiftStatus | null)[] = ['ON_TIME', 'LATE'];
 const hasWorkedShift = (r: AttendanceRecord) => WORKED.includes(r.shift1Status) || WORKED.includes(r.shift2Status);
 
 /**
  * Tạo ngày thiếu logwork ngày `date` cho mỗi người phải logwork có ít nhất một ca X mà chưa có dòng logwork nào
- * (`LogworkStatus = Không`); trả thẻ cho Nhóm Admin. Nghỉ cả ngày thì không có ca X. Chạy sau khi đã làm mới bản ghi và `LogworkStatus`. Chạy lại an toàn: đơn trùng mã được
+ * (`LogworkStatus = MISSING`); trả thẻ cho Nhóm Admin. Nghỉ cả ngày thì không có ca X. Chạy sau khi đã làm mới bản ghi và `LogworkStatus`. Chạy lại an toàn: đơn trùng mã được
  * dùng lại, nhật ký thẻ chặn gửi trùng.
  */
 export async function missingLogworkItems(ctx: JobContext, date: LocalDate): Promise<SendItem[]> {
@@ -27,7 +27,7 @@ export async function missingLogworkItems(ctx: JobContext, date: LocalDate): Pro
         r !== undefined &&
         isScheduled(e, date, ctx.config.goLiveDate) &&
         mustLogwork(e) &&
-        r.logworkStatus === 'Không' &&
+        r.logworkStatus === 'MISSING' &&
         hasWorkedShift(r)
       );
     })
@@ -42,7 +42,7 @@ export async function missingLogworkItems(ctx: JobContext, date: LocalDate): Pro
       shift: null,
       reason: '',
       note: null,
-      status: 'Chờ duyệt',
+      status: 'OPEN',
       approver: resolveApprover(e, employees)?.personnelId ?? null,
       decidedBy: null,
       decidedAt: null,

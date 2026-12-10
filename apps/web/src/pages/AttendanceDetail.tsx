@@ -51,7 +51,7 @@ function isCalendarDate(date: string): boolean {
   return DATE.test(date) && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === date;
 }
 
-const SHIFTS: ShiftName[] = ['Sáng', 'Chiều'];
+const SHIFTS: ShiftName[] = ['MORNING', 'AFTERNOON'];
 
 const SOURCE: Record<PunchTriggerDto, { label: string; variant: 'info' | 'warning' | 'secondary' }> = {
   self: { label: 'Self-punched', variant: 'info' },
@@ -165,13 +165,13 @@ type InScopeDay = Extract<AttendanceTableDayDto, { outOfScope: false }>;
 
 /** Mốc In, Out của từng ca và khóa giờ ca trong `AttendanceTableDto.shifts`. */
 const SHIFT_PARTS: Record<ShiftName, { in: PunchSlotDto; out: PunchSlotDto; hours: keyof AttendanceTableDto['shifts'] }> = {
-  Sáng: { in: 'inMorning', out: 'outMorning', hours: 'morning' },
-  Chiều: { in: 'inAfternoon', out: 'outAfternoon', hours: 'afternoon' },
+  MORNING: { in: 'inMorning', out: 'outMorning', hours: 'morning' },
+  AFTERNOON: { in: 'inAfternoon', out: 'outAfternoon', hours: 'afternoon' },
 };
 
 /** Trạng thái một ca; Ngày lễ chưa có mã ca là L, trừ ngày người đó chưa vào làm hoặc đã nghỉ việc. */
 function statusOf(day: InScopeDay, shift: ShiftName, holiday: boolean): ShiftStatusDto | null {
-  return day.shiftStatus[shift] ?? (holiday && day.employed ? 'Nghỉ lễ (L)' : null);
+  return day.shiftStatus[shift] ?? (holiday && day.employed ? 'L' : null);
 }
 
 /** Hôm nay, phút hiện tại theo giờ VN và phút bắt đầu từng ca theo cấu hình. */
@@ -189,7 +189,7 @@ function nowFor(shifts: AttendanceTableDto['shifts']): Now {
   return {
     date: todayVn(),
     minutes: vnMinutes(new Date().toISOString()) ?? 0,
-    starts: { Sáng: minutesOf(shifts.morning.start), Chiều: minutesOf(shifts.afternoon.start) },
+    starts: { MORNING: minutesOf(shifts.morning.start), AFTERNOON: minutesOf(shifts.afternoon.start) },
   };
 }
 
@@ -255,11 +255,11 @@ const BAND_EXCEPTIONS = EXCEPTIONS.slice(0, 3);
 
 /** Trạng thái ca là ngoại lệ: Muộn, Ro, và Nghỉ phép (P, Ô, KL gộp làm Leave). Đúng giờ và L không phải ngoại lệ. */
 const STATUS_EXCEPTION: Partial<Record<ShiftStatusDto, Exception>> = {
-  Muộn: 'late',
-  'Vắng (Ro)': 'ro',
-  'Nghỉ phép (P)': 'leave',
-  'Nghỉ ốm (Ô)': 'leave',
-  'Nghỉ không lương (KL)': 'leave',
+  LATE: 'late',
+  Ro: 'ro',
+  P: 'leave',
+  'Ô': 'leave',
+  KL: 'leave',
 };
 
 /**
@@ -449,7 +449,7 @@ function PunchCell({ punch, stackLabel, className }: { punch: AttendanceTablePun
 
 const DAY_COLUMNS = ['In', 'Out', 'Status'];
 /** Nhãn ca ngắn đứng đầu dòng ca khi bảng ngày xếp chồng. */
-const SHIFT_SHORT: Record<ShiftName, string> = { Sáng: 'AM', Chiều: 'PM' };
+const SHIFT_SHORT: Record<ShiftName, string> = { MORNING: 'AM', AFTERNOON: 'PM' };
 
 /*
  * Bảng ngày xếp chồng khi vùng bảng hẹp dưới 36rem (điện thoại, tablet có sidebar), cùng DOM với bảng: tiêu đề cột ẩn, mỗi
@@ -579,8 +579,8 @@ function WeekShift({
   status: ShiftStatusDto | null;
   fact: OpenFact | null;
 }) {
-  const late = status === 'Muộn';
-  const code = status !== 'Đúng giờ' && !late ? status : null;
+  const late = status === 'LATE';
+  const code = status !== 'ON_TIME' && !late ? status : null;
   const punched = punchIn.time !== null || punchOut.time !== null;
   return (
     <span className="flex min-h-5 items-center gap-1.5">

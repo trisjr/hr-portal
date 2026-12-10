@@ -70,8 +70,8 @@ export const LABELS = {
     actionPending: (name: string, type: string) => `${name}: ${type} pending Admin approval`,
     pendingLine: (name: string, type: string, workDate: string, reason: string) =>
       `${name}: ${type} on ${workDate}${reason === '' ? '' : ` (${reason})`}`,
-    /** Việc còn mở trong Nhóm Admin: `Chờ duyệt` là chưa ai quyết, `Tạm hoãn` là Admin chọn Pending. */
-    openStatus: { 'Chờ duyệt': 'undecided', 'Tạm hoãn': 'Pending' },
+    /** Việc còn mở trong Nhóm Admin: `OPEN` là chưa ai quyết, `PENDING` là Admin chọn Pending. */
+    openStatus: { OPEN: 'undecided', PENDING: 'Pending' },
     absentLine: (name: string, shift: string, workDate: string, status: string) =>
       `${name}: ${shift} shift on ${workDate}, ${status}`,
     missingLogworkLine: (name: string, workDate: string, status: string) => `${name}: ${workDate}, ${status}`,
@@ -213,7 +213,7 @@ export const LABELS = {
     morning: 'morning',
     afternoon: 'afternoon',
     leaveType: { P: 'Annual leave (P)', 'Ô': 'Sick leave (Ô)', KL: 'Unpaid leave (KL)' },
-    leaveHalf: { 'Cả ngày': 'full day', 'Sáng': 'morning shift', 'Chiều': 'afternoon shift' },
+    leaveHalf: { 'FULL_DAY': 'full day', 'MORNING': 'morning shift', 'AFTERNOON': 'afternoon shift' },
     requestType: {
       LATE_GRACE: 'Late grace request',
       MISSING_PUNCH: 'Missing punch explanation',
@@ -259,8 +259,10 @@ export const LABELS = {
       KL: 'unpaid leave',
       L: 'holiday',
       Ro: 'missing data',
-      'Chờ': 'pending decision',
+      PENDING: 'pending decision',
     },
+    /** Chữ hiện trong ô của ca chờ quyết (mã `PENDING`). */
+    pendingCode: 'Pending',
     cellTitle: (day: string, shift: string, meaning: string) => `${day}, ${shift}: ${meaning}`,
     legend: [
       { code: 'X', label: 'On time', tone: 'good' },
@@ -270,7 +272,7 @@ export const LABELS = {
       { code: 'KL', label: 'Unpaid leave', tone: 'neutral' },
       { code: 'L', label: 'Holiday', tone: 'neutral' },
       { code: 'Ro', label: 'Missing data', tone: 'critical' },
-      { code: 'Chờ', label: 'Pending decision', tone: 'neutral' },
+      { code: 'Pending', label: 'Pending decision', tone: 'neutral' },
     ],
     gridSummary: (members: number, days: number, missing: number, late: number) =>
       `${members} ${plural(members, 'member')}, ${days} ${plural(days, 'day')}: ${missing} missing-data ${plural(missing, 'shift')}, ${late} late ${plural(late, 'shift')}.`,

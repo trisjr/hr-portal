@@ -6,7 +6,7 @@
  * từ chối ngày tương lai; SourceAudit = ADMIN_PROXY, mỗi mốc bị đổi một dòng log kèm giá trị cũ), mục 6 (cột của
  * HR_Adjustment_Logs).
  * Spec khác design: mỗi lần chấm hộ ghi 1 trong 4 mốc, thay cho ô "Check-in/Check-out" của spec mục 1.5 (design 13 #17);
- * SourceAudit là multi-choice nên bản ghi giữ cả "Tự bấm Teams" lẫn "ADMIN_PROXY" (design 13 #10).
+ * SourceAudit là multi-choice nên bản ghi giữ cả "SELF" lẫn "ADMIN_PROXY" (design 13 #10).
  */
 import { describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
@@ -49,7 +49,7 @@ describe('UAT #11: Admin chấm công hộ và lưu vết vào HR_Adjustment_Log
 
   it('chế độ 1 nhân viên: ghi đè In sáng 08:20 thành 08:00, SourceAudit thêm ADMIN_PROXY, 1 dòng log kèm giá trị cũ', async () => {
     const { h, sim } = setup();
-    await sim.punch('TNM001', MON, 'CHECK_IN', 'Sáng', '08:20');
+    await sim.punch('TNM001', MON, 'CHECK_IN', 'MORNING', '08:20');
     sim.at(MON, '10:00');
     const reason = 'Lỗi mạng lúc 08:00, Head xác nhận';
     const result = expectView(await sim.press('TNM020', 'proxy', proxyData({ reason })), 'notice');
@@ -58,7 +58,7 @@ describe('UAT #11: Admin chấm công hộ và lưu vết vào HR_Adjustment_Log
     expect(await sim.record('TNM001', MON)).toMatchObject({
       inMorning: vn(MON, '08:00'),
       lateMinutes: 0,
-      sourceAudit: ['Tự bấm Teams', 'ADMIN_PROXY'],
+      sourceAudit: ['SELF', 'ADMIN_PROXY'],
     });
     const logs = await h.repos.logs.listInRange(d(MON), d(MON));
     expect(logs).toEqual([
@@ -79,9 +79,9 @@ describe('UAT #11: Admin chấm công hộ và lưu vết vào HR_Adjustment_Log
 
   it('chế độ toàn bộ công ty: chỉ điền mốc trống cho người phải chấm công, bỏ người nghỉ, mỗi người 1 dòng log', async () => {
     const { h, sim } = setup();
-    h.repos.leaves.seed([{ personnelId: 'TNM003', date: d(MON), type: 'P', half: 'Cả ngày' }]);
-    await sim.punch('TNM001', MON, 'CHECK_IN', 'Sáng', '08:00');
-    await sim.punch('TNM001', MON, 'CHECK_OUT', 'Sáng', '12:05');
+    h.repos.leaves.seed([{ personnelId: 'TNM003', date: d(MON), type: 'P', half: 'FULL_DAY' }]);
+    await sim.punch('TNM001', MON, 'CHECK_IN', 'MORNING', '08:00');
+    await sim.punch('TNM001', MON, 'CHECK_OUT', 'MORNING', '12:05');
 
     sim.at(MON, '12:30');
     const reason = 'Mất điện toàn công ty';

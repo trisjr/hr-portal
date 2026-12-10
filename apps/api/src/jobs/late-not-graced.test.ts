@@ -15,10 +15,10 @@ test('In sáng muộn 20 phút, không xin ân hạn: không thẻ nào về ng�
   const h = createHarness({ now: vn(DAY, '07:55'), goLiveDate: D });
   await h.jobs.bootstrap();
   await runClock(h, vn(DAY, '18:01'), [
-    { at: vn(DAY, '08:20'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'Sáng') },
-    { at: vn(DAY, '12:00'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'Sáng') },
-    { at: vn(DAY, '13:30'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'Chiều') },
-    { at: vn(DAY, '17:30'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'Chiều') },
+    { at: vn(DAY, '08:20'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'MORNING') },
+    { at: vn(DAY, '12:00'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'MORNING') },
+    { at: vn(DAY, '13:30'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'AFTERNOON') },
+    { at: vn(DAY, '17:30'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'AFTERNOON') },
   ]);
 
   const subjects: string[] = [];
@@ -36,7 +36,7 @@ test('In sáng muộn 20 phút, không xin ân hạn: không thẻ nào về ng�
   expect((await h.repos.requests.listInRange(D, D)).filter((r) => r.personnelId === 'TNM001')).toEqual([]);
 
   h.clock.set(vn(DAY, '18:00'));
-  const doc = await loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'Admin' }, date: D });
+  const doc = await loadReport(h.siteDeps, { period: 'DAILY', audience: { role: 'Admin' }, date: D });
   expect(rankingOf(doc, LABELS.adminDaily.headings.late)).toEqual([
     expect.objectContaining({ label: 'Nguyễn Văn A', value: 20, note: LABELS.charts.shiftNote('morning', false) }),
   ]);

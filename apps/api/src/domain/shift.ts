@@ -7,10 +7,10 @@ const AFTERNOON_OUT_CLOSES_AT = parseLocalTime('23:59');
 
 const MINUTE_MS = 60_000;
 
-export type Punch = 'InSáng' | 'OutSáng' | 'InChiều' | 'OutChiều';
+export type Punch = 'IN_MORNING' | 'OUT_MORNING' | 'IN_AFTERNOON' | 'OUT_AFTERNOON';
 
 function shiftTimes(shift: ShiftName, shifts: ShiftConfig) {
-  return shift === 'Sáng' ? shifts.morning : shifts.afternoon;
+  return shift === 'MORNING' ? shifts.morning : shifts.afternoon;
 }
 
 export function shiftStart(workDate: LocalDate, shift: ShiftName, shifts: ShiftConfig): Date {
@@ -49,13 +49,13 @@ export function shiftEarlyMinutes(
 /** Khung bấm của mốc đóng lúc này: In sáng 12:00, Out sáng 13:30, In chiều 17:30, Out chiều 23:59. */
 export function punchClosesAt(workDate: LocalDate, punch: Punch, shifts: ShiftConfig): Date {
   switch (punch) {
-    case 'InSáng':
+    case 'IN_MORNING':
       return instantAt(workDate, shifts.morning.end);
-    case 'OutSáng':
+    case 'OUT_MORNING':
       return instantAt(workDate, shifts.afternoon.start);
-    case 'InChiều':
+    case 'IN_AFTERNOON':
       return instantAt(workDate, shifts.afternoon.end);
-    case 'OutChiều':
+    case 'OUT_AFTERNOON':
       return instantAt(workDate, AFTERNOON_OUT_CLOSES_AT);
   }
 }
@@ -69,7 +69,7 @@ export function isShiftClosed(
   now: Date,
   shifts: ShiftConfig,
 ): boolean {
-  const [inPunch, outPunch]: [Punch, Punch] = shift === 'Sáng' ? ['InSáng', 'OutSáng'] : ['InChiều', 'OutChiều'];
+  const [inPunch, outPunch]: [Punch, Punch] = shift === 'MORNING' ? ['IN_MORNING', 'OUT_MORNING'] : ['IN_AFTERNOON', 'OUT_AFTERNOON'];
   const closed = (p: Punch) => now.getTime() >= punchClosesAt(workDate, p, shifts).getTime();
   return (punchIn === null && closed(inPunch)) || (punchOut === null && closed(outPunch));
 }
@@ -83,5 +83,5 @@ export function isOnShift(record: OnShiftPunches | null, now: Date, shifts: Shif
   if (record === null) return false;
   const open = (shift: ShiftName, punchIn: Date | null, punchOut: Date | null) =>
     punchIn !== null && punchOut === null && !isShiftClosed(record.workDate, shift, punchIn, punchOut, now, shifts);
-  return open('Sáng', record.inMorning, record.outMorning) || open('Chiều', record.inAfternoon, record.outAfternoon);
+  return open('MORNING', record.inMorning, record.outMorning) || open('AFTERNOON', record.inAfternoon, record.outAfternoon);
 }

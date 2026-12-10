@@ -62,7 +62,7 @@ const saved: ActionResultDto = {
   kind: 'view',
   view: {
     kind: 'checkOut',
-    view: { personnelId: 'P1', workDate: '2026-12-07', shift: 'Chiều', logworkEditor: null, state: { kind: 'open' } },
+    view: { personnelId: 'P1', workDate: '2026-12-07', shift: 'AFTERNOON', logworkEditor: null, state: { kind: 'open' } },
   },
 };
 

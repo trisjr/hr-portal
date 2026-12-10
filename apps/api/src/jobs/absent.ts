@@ -36,7 +36,7 @@ export async function absentShiftItems(ctx: JobContext, date: LocalDate, shift: 
         isScheduled(e, date, ctx.config.goLiveDate) &&
         !leaveFor(leaves, requests, e.personnelId, date, shift) &&
         !hasIn(records, date, e.personnelId, shift) &&
-        !(shift === 'Chiều' && coveredByFullDay(requests, e.personnelId)),
+        !(shift === 'AFTERNOON' && coveredByFullDay(requests, e.personnelId)),
     )
     .sort((a, b) => a.personnelId.localeCompare(b.personnelId));
 
@@ -49,7 +49,7 @@ export async function absentShiftItems(ctx: JobContext, date: LocalDate, shift: 
       shift,
       reason: '',
       note: null,
-      status: 'Chờ duyệt',
+      status: 'OPEN',
       approver: resolveApprover(e, employees)?.personnelId ?? null,
       decidedBy: null,
       decidedAt: null,

@@ -64,7 +64,7 @@ describe('UAT #7: 25 người bấm đồng thời, store Postgres', () => {
             personnelId,
             workDate: FAKE_WORK_DATE,
             card: 'CHECK_IN',
-            shift: 'Sáng',
+            shift: 'MORNING',
             choice: 'confirm',
           }),
         });

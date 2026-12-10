@@ -155,7 +155,7 @@ describe('LoginService.requestLink', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]!.key).not.toBe(first!.key);
     expect((await s.db.query('SELECT status, error FROM notifications WHERE key = $1', [first!.key])).rows[0]).toEqual({
-      status: 'Lỗi',
+      status: 'FAILED',
       error: 'Đã thay bằng link mới',
     });
   });

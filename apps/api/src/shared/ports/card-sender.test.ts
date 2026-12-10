@@ -7,15 +7,15 @@ const person = (personnelId: string): CardTarget => ({ kind: 'person', personnel
 
 describe('cardKey', () => {
   test('định dạng khóa', () => {
-    expect(cardKey(person('TNM001'), { kind: 'CHECK_IN', workDate, shift: 'Sáng' })).toBe(
-      'CARD-2026-12-07-CHECK_IN-Sáng-TNM001',
+    expect(cardKey(person('TNM001'), { kind: 'CHECK_IN', workDate, shift: 'MORNING' })).toBe(
+      'CARD-2026-12-07-CHECK_IN-MORNING-TNM001',
     );
   });
 
   test('khác ca hoặc khác người thì khác khóa', () => {
-    const am = cardKey(person('TNM001'), { kind: 'CHECK_IN', workDate, shift: 'Sáng' });
-    const pm = cardKey(person('TNM001'), { kind: 'CHECK_IN', workDate, shift: 'Chiều' });
-    const other = cardKey(person('TNM002'), { kind: 'CHECK_IN', workDate, shift: 'Sáng' });
+    const am = cardKey(person('TNM001'), { kind: 'CHECK_IN', workDate, shift: 'MORNING' });
+    const pm = cardKey(person('TNM001'), { kind: 'CHECK_IN', workDate, shift: 'AFTERNOON' });
+    const other = cardKey(person('TNM002'), { kind: 'CHECK_IN', workDate, shift: 'MORNING' });
     expect(new Set([am, pm, other]).size).toBe(3);
   });
 
@@ -24,13 +24,13 @@ describe('cardKey', () => {
     const ocean = cardKey(target, {
       kind: 'REPORT',
       workDate,
-      period: 'Ngày',
+      period: 'DAILY',
       audience: { role: 'Head', unit: { id: 'UNIT-Ocean', name: 'Ocean' } },
     });
     const pixel = cardKey(target, {
       kind: 'REPORT',
       workDate,
-      period: 'Ngày',
+      period: 'DAILY',
       audience: { role: 'Head', unit: { id: 'UNIT-Pixel', name: 'Pixel' } },
     });
     expect(ocean).not.toBe(pixel);

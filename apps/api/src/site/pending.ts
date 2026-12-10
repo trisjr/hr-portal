@@ -5,7 +5,7 @@ import type { LocalDate } from '../shared/time.js';
 import type { SiteDeps } from './deps.js';
 
 /**
- * Đơn còn mở (`Chờ duyệt`, `Tạm hoãn`) người này quyết được (`canDecide`): chỉ Admin và CEO, mọi đơn trừ đơn của chính
+ * Đơn còn mở (`OPEN`, `PENDING`) người này quyết được (`canDecide`): chỉ Admin và CEO, mọi đơn trừ đơn của chính
  * mình. Head và Member luôn nhận danh sách rỗng. Kèm tên người nộp, rơi về mã nhân viên nếu không tìm thấy.
  */
 export async function pendingForViewer(

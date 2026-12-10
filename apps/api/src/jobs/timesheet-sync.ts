@@ -19,9 +19,9 @@ const timeOf = (t: Date | null) => (t === null ? null : localTimeOf(t));
 
 /** Thứ tự mốc trong cột Notes. `graceReasonShift`: ca có lý do đơn ân hạn đặt ở mốc này (mốc In của ca), `null` nếu không có. */
 const NOTE_SLOTS: { slot: PunchSlot; label: string; graceReasonShift: ShiftName | null }[] = [
-  { slot: 'inMorning', label: 'In sáng', graceReasonShift: 'Sáng' },
+  { slot: 'inMorning', label: 'In sáng', graceReasonShift: 'MORNING' },
   { slot: 'outMorning', label: 'Out sáng', graceReasonShift: null },
-  { slot: 'inAfternoon', label: 'In chiều', graceReasonShift: 'Chiều' },
+  { slot: 'inAfternoon', label: 'In chiều', graceReasonShift: 'AFTERNOON' },
   { slot: 'outAfternoon', label: 'Out chiều', graceReasonShift: null },
 ];
 

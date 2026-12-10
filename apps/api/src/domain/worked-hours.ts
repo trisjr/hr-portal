@@ -17,7 +17,7 @@ function shiftMs(workDate: LocalDate, shift: ShiftName, inAt: Date | null, outAt
 export function workedHours(workDate: LocalDate, r: WorkedPunches | null, shifts: ShiftConfig): number {
   if (r === null) return 0;
   const ms =
-    shiftMs(workDate, 'Sáng', r.inMorning, r.outMorning, shifts) +
-    shiftMs(workDate, 'Chiều', r.inAfternoon, r.outAfternoon, shifts);
+    shiftMs(workDate, 'MORNING', r.inMorning, r.outMorning, shifts) +
+    shiftMs(workDate, 'AFTERNOON', r.inAfternoon, r.outAfternoon, shifts);
   return Math.round(Math.min(ms, MAX_DAY_MS) / (HOUR_MS / 100)) / 100;
 }

@@ -139,7 +139,7 @@ test('monthRows: cuối tuần trống và đánh dấu weekend; ngày chưa t�
   expect(an['10-C']?.code).toBe('X');
   const dung = detailOf(rows, id('dung')).cells;
   expect([dung['10-S']?.code, dung['10-C']?.code]).toEqual(['X', 'Pending']);
-  expect(rows.pendingShifts).toEqual([{ person: PEOPLE.dung.fullName, date: d('2026-12-10'), shift: 'Chiều' }]);
+  expect(rows.pendingShifts).toEqual([{ person: PEOPLE.dung.fullName, date: d('2026-12-10'), shift: 'AFTERNOON' }]);
 });
 
 test('monthRows: ca LATE_GRACE chờ ghi Pending và liệt kê trong pendingShifts', () => {
@@ -149,7 +149,7 @@ test('monthRows: ca LATE_GRACE chờ ghi Pending và liệt kê trong pendingShi
       : undefined;
   const rows = buildMonthRows(input({}, rules));
   expect(detailOf(rows, id('an')).cells['09-S']?.code).toBe('Pending');
-  expect(rows.pendingShifts).toEqual([{ person: PEOPLE.an.fullName, date: d('2026-12-09'), shift: 'Sáng' }]);
+  expect(rows.pendingShifts).toEqual([{ person: PEOPLE.an.fullName, date: d('2026-12-09'), shift: 'MORNING' }]);
   // Ca Chờ không tính là X cũng không là Ro.
   const s = summaryOf(rows, id('an'));
   expect([s.x, s.ro]).toEqual([18.5, 0]);

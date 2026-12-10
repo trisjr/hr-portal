@@ -8,7 +8,7 @@ const NOW = vn('2026-12-08', '09:00');
 const draft = (patch: Partial<RequestDraft> = {}): RequestDraft => ({
   type: 'MISSING_PUNCH',
   workDate: D,
-  shift: 'Chiều',
+  shift: 'AFTERNOON',
   reason: 'Quên bấm',
   note: null,
   submitDeadline: null,
@@ -20,7 +20,7 @@ describe('submitRequest', () => {
     const t = makeTestDeps(NOW);
     const { request, created } = await submitRequest(t.deps, { requester: t.employee('TNM001'), draft: draft(), now: NOW });
     expect(created).toBe(true);
-    expect(request).toMatchObject({ status: 'Chờ duyệt', approver: 'TNM020', personnelId: 'TNM001', version: 0 });
+    expect(request).toMatchObject({ status: 'OPEN', approver: 'TNM020', personnelId: 'TNM001', version: 0 });
     expect(t.cards.sent).toHaveLength(1);
     expect(t.cards.sent[0]!.target).toEqual({ kind: 'adminChat' });
     expect(t.cards.sent[0]!.intent).toEqual({ kind: 'APPROVAL', workDate: D, requestId: request.requestId, outcome: null });
@@ -40,7 +40,7 @@ describe('submitRequest', () => {
     for (const id of ['TNM020', 'TNM021', 'TNM030']) t.repos.employees.update(t.employee(id).id, { active: false });
     const { request } = await submitRequest(t.deps, {
       requester: t.employee('TNM001'),
-      draft: draft({ type: 'LATE_GRACE', shift: 'Sáng' }),
+      draft: draft({ type: 'LATE_GRACE', shift: 'MORNING' }),
       now: NOW,
     });
     expect(request.approver).toBeNull();
@@ -56,7 +56,7 @@ describe('submitRequest', () => {
     const t = makeTestDeps(NOW);
     t.cards.failFor({ kind: 'adminChat' });
     const { request } = await submitRequest(t.deps, { requester: t.employee('TNM001'), draft: draft(), now: NOW });
-    expect(await t.repos.requests.get(requestIdOf('MISSING_PUNCH', D, 'TNM001', 'Chiều'))).not.toBeNull();
+    expect(await t.repos.requests.get(requestIdOf('MISSING_PUNCH', D, 'TNM001', 'AFTERNOON'))).not.toBeNull();
     expect(request.approver).toBe('TNM020');
     // Cảnh báo đi 1-1 cho hai Admin, CEO và owner.
     expect(t.cards.sent.map((s) => s.intent.kind)).toEqual(['ADMIN_ALERT', 'ADMIN_ALERT', 'ADMIN_ALERT', 'ADMIN_ALERT']);

@@ -28,7 +28,7 @@ export async function punchCardItems(
   // Ca vắng quyết "Full day" từ sáng là nghỉ cả ca chiều, như một dòng nghỉ phép (issue #36).
   const recipients = punchCardRecipients(employees, leaves, requests, date, shift, ctx.config.goLiveDate).filter(
     (e) =>
-      (shift === 'Sáng' || !coveredByFullDay(requests, e.personnelId)) &&
+      (shift === 'MORNING' || !coveredByFullDay(requests, e.personnelId)) &&
       !(card === 'CHECK_IN' && hasIn(records, date, e.personnelId, shift)),
   );
   return recipients.map((e): SendItem => {

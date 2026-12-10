@@ -1,17 +1,32 @@
 import { REQUEST_STATUS_LABELS, SHIFT_LABELS } from '../bot/labels.js';
 import type { AdjustmentLog, AdjustmentSource } from '../shared/model/adjustment-log.js';
 import type { ShiftName } from '../shared/model/attendance.js';
-import type { HrRequest } from '../shared/model/request.js';
+import type { HrRequest, RequestStatus } from '../shared/model/request.js';
 import type { LocalDate } from '../shared/time.js';
 import { formatDate, formatDateTime } from '../reports/format.js';
 
 const SOURCE_LABELS: Record<AdjustmentSource, string> = {
   ADMIN_PROXY: 'Admin proxy',
-  'Admin xử lý': 'Admin decision',
-  'Mở lại': 'Reopened',
-  'Hủy ca vắng': 'Absent shift closed',
-  'Có logwork': 'Logwork changed',
+  ADMIN_DECISION: 'Admin decision',
+  REOPENED: 'Reopened',
+  ABSENCE_CANCELLED: 'Absent shift closed',
+  HAS_LOGWORK: 'Logwork changed',
 };
+
+const ABSENCE_PART_LABELS: Record<string, string> = { FULL_DAY: 'full day', RULE_BREACH: 'time-rule breach' };
+
+/**
+ * Giá trị log `Status` (trạng thái đơn, ca vắng kèm quyết định như `ACCEPTED (P, FULL_DAY, RULE_BREACH)`) thành nhãn
+ * tiếng Anh: "Accepted (P, full day, time-rule breach)". Field khác giữ nguyên giá trị.
+ */
+function logValueLabel(field: string, value: string | null): string | null {
+  if (field !== 'Status' || value === null) return value;
+  const match = /^([A-Z_]+)(?: \((.*)\))?$/.exec(value);
+  const label = match ? REQUEST_STATUS_LABELS[match[1] as RequestStatus] : undefined;
+  if (label === undefined) return value;
+  if (match![2] === undefined) return label;
+  return `${label} (${match![2].split(', ').map((p) => ABSENCE_PART_LABELS[p] ?? p).join(', ')})`;
+}
 
 /**
  * Tên sheet, tên cột và thứ tự cột của file Excel nằm hết ở đây (design 12, 14). Khi có file bảng
@@ -110,7 +125,7 @@ export const SUMMARY_COLUMNS: ColumnDef<SummaryRow>[] = [
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Khóa ô của `DetailRow.cells`. */
-export const cellKey = (day: number, shift: ShiftName): string => `${pad(day)}-${shift === 'Sáng' ? 'S' : 'C'}`;
+export const cellKey = (day: number, shift: ShiftName): string => `${pad(day)}-${shift === 'MORNING' ? 'S' : 'C'}`;
 
 /** 3 cột định danh, rồi 2 cột Sáng/Chiều cho mỗi ngày của tháng. */
 export function detailColumns(daysInMonth: number): ColumnDef<DetailRow>[] {
@@ -120,11 +135,11 @@ export function detailColumns(daysInMonth: number): ColumnDef<DetailRow>[] {
     { key: 'unit', header: 'Unit', width: 14, value: (r) => r.unit },
   ];
   for (let day = 1; day <= daysInMonth; day++) {
-    for (const shift of ['Sáng', 'Chiều'] as const) {
+    for (const shift of ['MORNING', 'AFTERNOON'] as const) {
       const key = cellKey(day, shift);
       columns.push({
         key,
-        header: `${pad(day)} ${shift === 'Sáng' ? 'AM' : 'PM'}`,
+        header: `${pad(day)} ${shift === 'MORNING' ? 'AM' : 'PM'}`,
         width: 8,
         value: (r) => r.cells[key]?.code ?? null,
       });
@@ -140,8 +155,8 @@ export const LOG_COLUMNS: ColumnDef<AdjustmentLog>[] = [
   { key: 'source', header: 'Source', width: 20, value: (r) => SOURCE_LABELS[r.source] ?? r.source },
   { key: 'recordId', header: 'Record ID', width: 26, value: (r) => r.recordId },
   { key: 'field', header: 'Field', width: 16, value: (r) => r.field },
-  { key: 'oldValue', header: 'Old Value', width: 22, value: (r) => r.oldValue },
-  { key: 'newValue', header: 'New Value', width: 22, value: (r) => r.newValue },
+  { key: 'oldValue', header: 'Old Value', width: 22, value: (r) => logValueLabel(r.field, r.oldValue) },
+  { key: 'newValue', header: 'New Value', width: 22, value: (r) => logValueLabel(r.field, r.newValue) },
   { key: 'reason', header: 'Reason', width: 30, value: (r) => r.reason },
 ];
 

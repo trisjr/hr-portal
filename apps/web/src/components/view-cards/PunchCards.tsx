@@ -23,7 +23,7 @@ import { LogworkEditorBlock } from './LogworkEditor';
 import { busyProps, dateLine, Mark, shiftLabel, type Act, type PunchTone } from './shared';
 
 /** Tiêu đề thẻ chấm công, dùng chung với khối "chưa mở" của trang Hôm nay. */
-export const punchTitle = (kind: 'checkIn' | 'checkOut', shift: 'Sáng' | 'Chiều') =>
+export const punchTitle = (kind: 'checkIn' | 'checkOut', shift: 'MORNING' | 'AFTERNOON') =>
   `${shiftLabel(shift).charAt(0).toUpperCase() + shiftLabel(shift).slice(1)} ${kind === 'checkIn' ? 'Check-in' : 'Check-out'}`;
 
 const DOT: Record<PunchTone, string> = {
@@ -56,8 +56,8 @@ function ExpiredHead({ title }: { title: string }) {
   );
 }
 
-function ShiftIcon({ shift, active }: { shift: 'Sáng' | 'Chiều'; active?: boolean }) {
-  const Icon = shift === 'Sáng' ? SunriseIcon : SunsetIcon;
+function ShiftIcon({ shift, active }: { shift: 'MORNING' | 'AFTERNOON'; active?: boolean }) {
+  const Icon = shift === 'MORNING' ? SunriseIcon : SunsetIcon;
   return (
     <span
       aria-hidden="true"

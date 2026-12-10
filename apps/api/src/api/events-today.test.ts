@@ -12,7 +12,7 @@ const PUNCH = (personnelId: string) => ({
   personnelId,
   workDate: REALTIME_DAY,
   card: 'CHECK_IN',
-  shift: 'Sáng',
+  shift: 'MORNING',
   choice: 'confirm',
 });
 
@@ -22,7 +22,7 @@ async function setup(at = '08:20') {
   const cookie = (personnelId: string) => sessionCookie(s.service.siteDeps, upnOf(personnelId));
   /** X bấm In sáng muộn và gửi lý do: tạo đơn ân hạn, trả mã đơn. */
   const lateGrace = async (personnelId: string) => {
-    const common = { personnelId, workDate: REALTIME_DAY, shift: 'Sáng' };
+    const common = { personnelId, workDate: REALTIME_DAY, shift: 'MORNING' };
     await s.act(personnelId, { verb: 'punch', ...common, card: 'CHECK_IN', choice: 'confirm' });
     await s.act(personnelId, { verb: 'lateReason', ...common, reason: 'Kẹt xe' });
     const request = (await s.service.deps.requests.listInRange(REALTIME_DAY, REALTIME_DAY)).find((r) => r.personnelId === personnelId);
@@ -138,7 +138,7 @@ describe('GET /api/events: today khi Ngày lễ đổi, tới mọi kết nối'
 });
 
 describe('GET /api/events: today khi Nghỉ phép hôm nay đổi', () => {
-  const LEAVE: Omit<Leave, 'id'> = { personnelId: 'TNM001', date: REALTIME_DAY, type: 'P', half: 'Cả ngày' };
+  const LEAVE: Omit<Leave, 'id'> = { personnelId: 'TNM001', date: REALTIME_DAY, type: 'P', half: 'FULL_DAY' };
 
   // HR ghi Nghỉ phép bằng `import:hr` (tiến trình khác): service thấy ở lần làm mới cache kế tiếp (vòng 5 phút).
   test.each([

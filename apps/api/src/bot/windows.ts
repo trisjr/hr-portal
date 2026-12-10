@@ -27,10 +27,10 @@ export function punchWindow(
 ): PunchWindow {
   const at = (t: LocalTime) => instantAt(workDate, t);
   if (card === 'CHECK_IN') {
-    const s = shift === 'Sáng' ? shifts.morning : shifts.afternoon;
+    const s = shift === 'MORNING' ? shifts.morning : shifts.afternoon;
     return { start: checkInOpensAt(workDate, shift, shifts), end: at(s.end) };
   }
-  if (shift === 'Sáng') return { start: at(shifts.morning.end), end: at(shifts.afternoon.start) };
+  if (shift === 'MORNING') return { start: at(shifts.morning.end), end: at(shifts.afternoon.start) };
   return { start: at(shifts.afternoon.end), end: at(AFTERNOON_CHECKOUT_CLOSES_AT) };
 }
 

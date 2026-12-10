@@ -24,7 +24,7 @@ export function linkFor(intent: CardIntent, baseUrl: string): string {
     case 'ABSENT_DIGEST':
       return `${baseUrl}/bao-cao/ngay/${intent.workDate}`;
     case 'REPORT':
-      return `${baseUrl}/bao-cao/${intent.period === 'Ngày' ? 'ngay' : 'tuan'}/${intent.workDate}`;
+      return `${baseUrl}/bao-cao/${intent.period === 'DAILY' ? 'ngay' : 'tuan'}/${intent.workDate}`;
     case 'EXPORT_READY':
       return intent.url;
     case 'ADMIN_ALERT':
@@ -38,7 +38,7 @@ interface Copy {
   button: string;
 }
 
-const shiftWord = (shift: string) => (shift === 'Sáng' ? 'morning' : shift === 'Chiều' ? 'afternoon' : shift.toLowerCase());
+const shiftWord = (shift: string) => (shift === 'MORNING' ? 'morning' : shift === 'AFTERNOON' ? 'afternoon' : shift.toLowerCase());
 
 function copyOf(intent: CardIntent): Copy {
   const date = formatDate(intent.workDate);
@@ -68,7 +68,7 @@ function copyOf(intent: CardIntent): Copy {
     case 'REPORT': {
       const week = String(isoWeekOf(intent.workDate).week).padStart(2, '0');
       return {
-        title: intent.period === 'Ngày' ? `Daily report ${date}` : `Weekly report W${week}`,
+        title: intent.period === 'DAILY' ? `Daily report ${date}` : `Weekly report W${week}`,
         lines: ['The report is ready.'],
         button: 'View report',
       };

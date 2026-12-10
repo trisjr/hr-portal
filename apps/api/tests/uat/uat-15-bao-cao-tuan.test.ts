@@ -23,11 +23,11 @@ import { FRIDAY, reportWeek } from './report-week.js';
 import { d, metricsOf, rankingOf, reportsSent, sectionOf, textOf } from './support.js';
 
 let h: Harness;
-const weekly = (role: 'Admin' | 'Head' | 'CEO') => reportsSent(h, 'Tuần', role);
+const weekly = (role: 'Admin' | 'Head' | 'CEO') => reportsSent(h, 'WEEKLY', role);
 /** Báo cáo tuần dựng như trang báo cáo trên site, ở 18:15 Thứ 6. */
 const weeklyDoc = (audience: ReportAudience): Promise<ReportDocument> => {
   h.clock.set(vn(FRIDAY, '18:15'));
-  return loadReport(h.siteDeps, { period: 'Tuần', audience, date: d(FRIDAY) });
+  return loadReport(h.siteDeps, { period: 'WEEKLY', audience, date: d(FRIDAY) });
 };
 
 // Mô phỏng cả tuần mất ~5 giây khi chạy riêng; cả bộ test chạy song song (kèm các file dựng PGlite) thì quá 10 giây mặc định.
@@ -37,7 +37,7 @@ beforeAll(async () => {
 
 describe('UAT #15: Thứ 6 báo cáo tuần', () => {
   it('chỉ Thứ 6 có báo cáo tuần: link lúc 18:00 tới mỗi Admin Active, CEO Active và owner, mỗi Head theo Unit', () => {
-    const all = h.recorder.sent.filter((s) => s.intent.kind === 'REPORT' && s.intent.period === 'Tuần');
+    const all = h.recorder.sent.filter((s) => s.intent.kind === 'REPORT' && s.intent.period === 'WEEKLY');
     expect(all.every((s) => s.intent.workDate === FRIDAY)).toBe(true);
     const at = vn(FRIDAY, '18:00');
     expect(weekly('Admin').map((r) => [r.to, r.at])).toEqual([

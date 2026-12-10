@@ -87,7 +87,7 @@ describe('createDispatcher', () => {
     expect(await dispatcher.drain()).toEqual({ sent: 12, failed: 0, deferred: false });
     expect(f.calls).toHaveLength(12);
     expect(f.maxActive()).toBe(5);
-    expect((await row('N12')).status).toBe('Đã gửi');
+    expect((await row('N12')).status).toBe('SENT');
   });
 
   test('(b) LOGIN_LINK vào sau cùng được gọi đầu tiên', async () => {
@@ -105,7 +105,7 @@ describe('createDispatcher', () => {
     await add(1);
     expect(await dispatcher.drain()).toEqual({ sent: 0, failed: 1, deferred: false });
     expect(f.calls).toHaveLength(1);
-    expect(await row('N1')).toMatchObject({ status: 'Chờ gửi', attempts: 1 });
+    expect(await row('N1')).toMatchObject({ status: 'QUEUED', attempts: 1 });
     await dispatcher.drain();
     expect(f.calls).toHaveLength(1);
     for (const [i, m] of [2, 4, 8, 16].entries()) {
@@ -116,7 +116,7 @@ describe('createDispatcher', () => {
       await dispatcher.drain();
       expect(f.calls).toHaveLength(i + 2);
     }
-    expect(await row('N1')).toMatchObject({ status: 'Lỗi', attempts: MAX_ATTEMPTS, error: '502 lỗi' });
+    expect(await row('N1')).toMatchObject({ status: 'FAILED', attempts: MAX_ATTEMPTS, error: '502 lỗi' });
     clock.advance(60 * MIN);
     await dispatcher.drain();
     expect(f.calls).toHaveLength(5);
@@ -132,7 +132,7 @@ describe('createDispatcher', () => {
       clock.advance(m * MIN);
       await dispatcher.drain();
     }
-    expect(await row('N1')).toMatchObject({ status: 'Đã gửi', attempts: 3 });
+    expect(await row('N1')).toMatchObject({ status: 'SENT', attempts: 3 });
     expect(f.calls).toHaveLength(4);
   });
 
@@ -146,8 +146,8 @@ describe('createDispatcher', () => {
     clock.advance(1);
     await dispatcher.drain();
     expect(f.calls).toEqual(['L3']);
-    expect(await row('L1')).toMatchObject({ status: 'Lỗi', error: 'Hết hạn' });
-    expect((await row('L3')).status).toBe('Đã gửi');
+    expect(await row('L1')).toMatchObject({ status: 'FAILED', error: 'Hết hạn' });
+    expect((await row('L3')).status).toBe('SENT');
   });
 
   test('(d2) LOGIN_LINK đúng 10 phút vẫn được gửi', async () => {
@@ -156,7 +156,7 @@ describe('createDispatcher', () => {
     await repo.enqueueLoginLink({ key: 'L1', recipient: 'a@x.com', card });
     clock.advance(10 * MIN);
     await dispatcher.drain();
-    expect((await row('L1')).status).toBe('Đã gửi');
+    expect((await row('L1')).status).toBe('SENT');
   });
 
   test('(e) một bản flow trả 429: dừng tới Retry-After, dòng còn lại giữ nguyên', async () => {
@@ -168,8 +168,8 @@ describe('createDispatcher', () => {
     expect(r.deferred).toBe(true);
     expect(r.sent).toBe(4);
     expect(f.calls).toHaveLength(5);
-    expect(await row('N3')).toMatchObject({ status: 'Chờ gửi', attempts: 0 });
-    for (const k of ['N6', 'N7', 'N8']) expect(await row(k)).toMatchObject({ status: 'Chờ gửi', attempts: 0 });
+    expect(await row('N3')).toMatchObject({ status: 'QUEUED', attempts: 0 });
+    for (const k of ['N6', 'N7', 'N8']) expect(await row(k)).toMatchObject({ status: 'QUEUED', attempts: 0 });
 
     clock.advance(29_999);
     dispatcher.kick();
@@ -178,7 +178,7 @@ describe('createDispatcher', () => {
 
     clock.advance(1);
     expect(await dispatcher.drain()).toEqual({ sent: 4, failed: 0, deferred: false });
-    expect(await row('N3')).toMatchObject({ status: 'Đã gửi', attempts: 0 });
+    expect(await row('N3')).toMatchObject({ status: 'SENT', attempts: 0 });
   });
 
   test('(e) 429 không có Retry-After thì dừng 60 giây', async () => {
@@ -228,7 +228,7 @@ describe('createDispatcher', () => {
     const { dispatcher, add, row, clock } = await setup([a.flow, b.flow]);
     await add(10);
     expect(await dispatcher.drain()).toEqual({ sent: 10, failed: 0, deferred: false });
-    expect(await row('N1')).toMatchObject({ status: 'Đã gửi', attempts: 0 });
+    expect(await row('N1')).toMatchObject({ status: 'SENT', attempts: 0 });
     expect(b.calls).toContain('N1');
     const aCalls = a.calls.length;
 
@@ -250,7 +250,7 @@ describe('createDispatcher', () => {
     await add(3);
     const r = await dispatcher.drain();
     expect(r).toMatchObject({ sent: 0, failed: 0, deferred: true });
-    for (const k of ['N1', 'N2', 'N3']) expect(await row(k)).toMatchObject({ status: 'Chờ gửi', attempts: 0 });
+    for (const k of ['N1', 'N2', 'N3']) expect(await row(k)).toMatchObject({ status: 'QUEUED', attempts: 0 });
   });
 
   test('(e2) 202: Lỗi ngay với attempts 1, không gọi lại', async () => {
@@ -258,7 +258,7 @@ describe('createDispatcher', () => {
     const { dispatcher, add, row, clock } = await setup([f.flow]);
     await add(1);
     await dispatcher.drain();
-    expect(await row('N1')).toMatchObject({ status: 'Lỗi', attempts: 1 });
+    expect(await row('N1')).toMatchObject({ status: 'FAILED', attempts: 1 });
     clock.advance(60 * MIN);
     await dispatcher.drain();
     expect(f.calls).toHaveLength(1);
@@ -288,7 +288,7 @@ describe('createDispatcher', () => {
     dispatcher.kick();
     release();
     await running;
-    expect((await row('L1')).status).toBe('Đã gửi');
+    expect((await row('L1')).status).toBe('SENT');
   });
 
   test('(g) dispatcher mới trên cùng DB gửi dòng Chờ gửi còn sót', async () => {
@@ -314,7 +314,7 @@ describe('createDispatcher', () => {
       { action: 'post', key: 'G1', recipient: '19:abc@thread.v2', target: 'group', card },
       { action: 'update', key: 'G1', recipient: '19:abc@thread.v2', messageId: 'MSG-G1', card: updated },
     ]);
-    expect(await row('G1')).toMatchObject({ status: 'Đã gửi' });
+    expect(await row('G1')).toMatchObject({ status: 'SENT' });
   });
 
   test('post vào group mà flow không trả messageId: vẫn Đã gửi nhưng ghi lỗi', async () => {
@@ -323,7 +323,7 @@ describe('createDispatcher', () => {
     await repo.enqueue({ key: 'G1', recipient: 'chat', kind: 'APPROVAL', target: 'group', workDate: parseLocalDate('2026-12-07'), card });
     await repo.enqueue({ key: 'U1', recipient: 'a@x.com', kind: 'CHECK_IN', target: 'user', workDate: parseLocalDate('2026-12-07'), card });
     await dispatcher.drain();
-    expect(await row('G1')).toMatchObject({ status: 'Đã gửi' });
+    expect(await row('G1')).toMatchObject({ status: 'SENT' });
     expect(errors).toEqual([expect.objectContaining({ meta: { key: 'G1' } })]);
   });
 
@@ -335,11 +335,11 @@ describe('createDispatcher', () => {
     await dispatcher.drain();
     await repo.replaceCard('G1', card);
     expect((await dispatcher.drain()).deferred).toBe(true);
-    expect(await row('G1')).toMatchObject({ status: 'Chờ gửi', attempts: 0 });
+    expect(await row('G1')).toMatchObject({ status: 'QUEUED', attempts: 0 });
     clock.advance(10_000);
     await dispatcher.drain();
     expect(f.requests.map((r) => r.action)).toEqual(['post', 'update', 'update']);
-    expect(await row('G1')).toMatchObject({ status: 'Đã gửi' });
+    expect(await row('G1')).toMatchObject({ status: 'SENT' });
   });
 
   test('kick log lỗi khi drain ném', async () => {

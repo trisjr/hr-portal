@@ -90,17 +90,17 @@ describe('writeLogwork', () => {
     const { h, write } = await setup();
     const missing = await h.repos.requests.create({
       type: 'NO_LOGWORK', personnelId: 'TNM001', workDate: D, shift: null, reason: '', note: null,
-      status: 'Chờ duyệt', approver: 'TNM020', decidedBy: null, decidedAt: null, submitDeadline: null,
+      status: 'OPEN', approver: 'TNM020', decidedBy: null, decidedAt: null, submitDeadline: null,
     });
     await write('TNM001', { verb: 'addLogwork', workDate: D, ...LINE });
     await write('TNM001', { verb: 'addLogwork', workDate: D, ...LINE, content: 'Họp' });
-    expect((await h.repos.requests.get(missing.requestId))?.status).toBe('Đã có logwork');
+    expect((await h.repos.requests.get(missing.requestId))?.status).toBe('HAS_LOGWORK');
     const [first, second] = await h.repos.logworkEntries.listDay('TNM001', D);
 
     expect(await write('TNM001', { verb: 'deleteLogwork', workDate: D, lineId: first!.lineId })).toEqual({ ok: true, lines: [second] });
     expect(await write('TNM001', { verb: 'deleteLogwork', workDate: D, lineId: second!.lineId })).toEqual({ ok: true, lines: [] });
-    expect((await h.repos.requests.get(missing.requestId))?.status).toBe('Chờ duyệt');
-    expect(await h.repos.attendance.get(recordIdOf(D, 'TNM001'))).toMatchObject({ logworkStatus: 'Không', clickUpTasks: null });
+    expect((await h.repos.requests.get(missing.requestId))?.status).toBe('OPEN');
+    expect(await h.repos.attendance.get(recordIdOf(D, 'TNM001'))).toMatchObject({ logworkStatus: 'MISSING', clickUpTasks: null });
   });
 
   test('hai lượt thêm qua MCP cùng requestId chạy đồng thời: cùng nội dung thì cùng một bản nháp hay dòng, bản nháp bỏ qua ngày gửi; dòng khác ngày thì lượt sau báo requestId đã dùng, không ném lỗi', async () => {

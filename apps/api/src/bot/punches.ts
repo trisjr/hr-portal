@@ -33,7 +33,7 @@ export interface PunchChange {
 }
 
 const AUDIT: Record<PunchTrigger, SourceAudit> = {
-  self: 'Tự bấm Teams',
+  self: 'SELF',
   proxy: 'ADMIN_PROXY',
 };
 
@@ -43,8 +43,8 @@ const LOG_SOURCE: Record<PunchTrigger, AdjustmentSource | null> = {
 };
 
 const SHIFT_SLOTS: Record<ShiftName, [PunchSlot, PunchSlot]> = {
-  Sáng: ['inMorning', 'outMorning'],
-  Chiều: ['inAfternoon', 'outAfternoon'],
+  MORNING: ['inMorning', 'outMorning'],
+  AFTERNOON: ['inAfternoon', 'outAfternoon'],
 };
 
 export function emptyRecord(employee: Employee, workDate: LocalDate): AttendanceRecord {
@@ -79,7 +79,7 @@ export function slotOf(card: 'CHECK_IN' | 'CHECK_OUT', shift: ShiftName): PunchS
 }
 
 export function shiftOf(slot: PunchSlot): ShiftName {
-  return slot === 'inMorning' || slot === 'outMorning' ? 'Sáng' : 'Chiều';
+  return slot === 'inMorning' || slot === 'outMorning' ? 'MORNING' : 'AFTERNOON';
 }
 
 const withItem = <T>(list: T[], item: T): T[] => (list.includes(item) ? list : [...list, item]);

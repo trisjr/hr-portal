@@ -13,7 +13,7 @@ import {
   type MonthRows,
 } from './columns.js';
 
-/** Ô `Chờ`: vàng. Ô cuối tuần: xám. */
+/** Ô `PENDING` (chữ `Pending`): vàng. Ô cuối tuần: xám. */
 const FILL_PENDING = 'FFFFF2CC';
 const FILL_WEEKEND = 'FFE7E6E6';
 const FILL_HEADER = 'FFD9E1F2';
@@ -95,7 +95,7 @@ export async function writeWorkbook(rows: MonthRows, month: MonthRef): Promise<U
   });
   summary.views = [{ state: 'frozen', xSplit: 3, ySplit: 1 }];
 
-  // Sheet 2: mỗi ô đúng một mã. Ô `Chờ` nền vàng, ô cuối tuần nền xám, `—` giữ nguyên chữ.
+  // Sheet 2: mỗi ô đúng một mã. Ô `PENDING` nền vàng, ô cuối tuần nền xám, `—` giữ nguyên chữ.
   const detailCols = detailColumns(rows.daysInMonth);
   const detail = workbook.addWorksheet(SHEET_NAMES.detail);
   applyWidths(detail, [detailCols]);

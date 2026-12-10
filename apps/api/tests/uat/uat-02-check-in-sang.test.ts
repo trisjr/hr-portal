@@ -20,9 +20,9 @@ function setup() {
 }
 
 describe('UAT #2: bấm Check-in sáng lúc 08:05', () => {
-  it('màn 08:00 cho bấm Check-in; bấm lúc 08:05 tạo bản ghi mới với In sáng 08:05, đúng giờ, nguồn Tự bấm Teams', async () => {
+  it('màn 08:00 cho bấm Check-in; bấm lúc 08:05 tạo bản ghi mới với In sáng 08:05, đúng giờ, nguồn SELF', async () => {
     const { h, sim } = setup();
-    const sent = await sim.punchView('TNM001', DAY, 'CHECK_IN', 'Sáng');
+    const sent = await sim.punchView('TNM001', DAY, 'CHECK_IN', 'MORNING');
     expect(checkInOf(sent).state).toEqual({ kind: 'open' });
     expect(await h.repos.attendance.listInRange(d(DAY), d(DAY))).toEqual([]);
 
@@ -41,7 +41,7 @@ describe('UAT #2: bấm Check-in sáng lúc 08:05', () => {
       outAfternoon: null,
       lateMinutes: 0,
       shortfallMinutes: 0,
-      sourceAudit: ['Tự bấm Teams'],
+      sourceAudit: ['SELF'],
     });
     // Ca sáng còn mở (chưa có Out, khung chưa đóng) nên chưa có trạng thái (design mục 6).
     expect(records[0]!.shift1Status).toBeNull();
@@ -51,7 +51,7 @@ describe('UAT #2: bấm Check-in sáng lúc 08:05', () => {
 
   it('màn trả về chuyển sang đã check-in lúc 08:05, không còn nút Check-in, không muộn, không có lựa chọn Tan ca sớm', async () => {
     const { sim } = setup();
-    const sent = await sim.punchView('TNM001', DAY, 'CHECK_IN', 'Sáng');
+    const sent = await sim.punchView('TNM001', DAY, 'CHECK_IN', 'MORNING');
     sim.at(DAY, '08:05');
     const after = checkInOf(await sim.pressPunch('TNM001', sent));
 
@@ -60,7 +60,7 @@ describe('UAT #2: bấm Check-in sáng lúc 08:05', () => {
 
   it('bấm lại lúc 08:07 không tạo bản ghi thứ hai, giữ In sáng 08:05', async () => {
     const { h, sim } = setup();
-    const sent = await sim.punchView('TNM001', DAY, 'CHECK_IN', 'Sáng');
+    const sent = await sim.punchView('TNM001', DAY, 'CHECK_IN', 'MORNING');
     sim.at(DAY, '08:05');
     await sim.pressPunch('TNM001', sent);
     sim.at(DAY, '08:07');

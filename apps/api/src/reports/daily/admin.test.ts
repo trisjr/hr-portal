@@ -210,8 +210,8 @@ test('adminDaily: đúng giờ 6 trên 8 lượt In', () => {
 test('adminDaily: đi muộn kèm số phút và graced', () => {
   const data = adminDailyData(matrixInput(), MATRIX_DATE);
   expect(data.late).toEqual([
-    { personnelId: id('chi'), fullName: PEOPLE.chi.fullName, shift: 'Sáng', lateMinutes: 20, graced: false },
-    { personnelId: id('em'), fullName: PEOPLE.em.fullName, shift: 'Chiều', lateMinutes: 20, graced: false },
+    { personnelId: id('chi'), fullName: PEOPLE.chi.fullName, shift: 'MORNING', lateMinutes: 20, graced: false },
+    { personnelId: id('em'), fullName: PEOPLE.em.fullName, shift: 'AFTERNOON', lateMinutes: 20, graced: false },
   ]);
 });
 
@@ -219,8 +219,8 @@ test('adminDaily: người nghỉ cả ngày không có bản ghi vẫn vào m�
   const data = adminDailyData(matrixInput(), MATRIX_DATE);
   // Giang nghỉ KL cả ngày và không có `record`; Bích nghỉ P ca sáng.
   expect(data.leaves.map((l) => [l.person.personnelId, l.type, l.half])).toEqual([
-    [id('binh'), 'P', 'Sáng'],
-    [id('giang'), 'KL', 'Cả ngày'],
+    [id('binh'), 'P', 'MORNING'],
+    [id('giang'), 'KL', 'FULL_DAY'],
   ]);
 });
 
@@ -289,7 +289,7 @@ test('adminDaily: đơn không có người duyệt vào danh sách chờ và C�
     makeRequest({
       personnelId: id('binh'),
       type: 'LATE_GRACE',
-      shift: 'Chiều',
+      shift: 'AFTERNOON',
       approver: null,
       createdAt: new Date('2026-12-08T05:30:00Z'),
     }),
@@ -297,7 +297,7 @@ test('adminDaily: đơn không có người duyệt vào danh sách chờ và C�
     makeRequest({
       personnelId: id('an'),
       type: 'MISSING_PUNCH',
-      shift: 'Chiều',
+      shift: 'AFTERNOON',
       approver: 'TNM999',
       createdAt: new Date('2026-12-08T05:40:00Z'),
     }),
@@ -388,7 +388,7 @@ test('adminDaily: ngày làm việc trước là ngày lễ thì lấy ca chiề
 test('adminDaily: ca vắng và ngày thiếu logwork chờ Admin vẫn vào Cần xử lý ngay', () => {
   const dataset = matrixDataset();
   dataset.requests.push(
-    makeRequest({ personnelId: id('em'), type: 'ABSENT_SHIFT', shift: 'Sáng', createdAt: new Date('2026-12-08T01:30:00Z') }),
+    makeRequest({ personnelId: id('em'), type: 'ABSENT_SHIFT', shift: 'MORNING', createdAt: new Date('2026-12-08T01:30:00Z') }),
   );
   const data = adminDailyData(matrixInput({ dataset }), MATRIX_DATE);
   expect(data.actionItems).toContain(L.actionPending(PEOPLE.em.fullName, LABELS.common.requestType.ABSENT_SHIFT));
@@ -409,15 +409,15 @@ test('adminDaily: ca Ro mà domain báo có ca vắng phủ không vào Missing 
 
 test('adminDaily: Absent Shifts liệt kê ca vắng chưa quyết và Pending, kể cả ngày trước; bỏ ca vắng đã quyết hoặc đã hủy', () => {
   const dataset = matrixDataset();
-  const absent = (personnelId: string, workDate: string, shift: 'Sáng' | 'Chiều', over: Parameters<typeof makeRequest>[0] extends infer R ? Partial<R> : never = {}) =>
+  const absent = (personnelId: string, workDate: string, shift: 'MORNING' | 'AFTERNOON', over: Parameters<typeof makeRequest>[0] extends infer R ? Partial<R> : never = {}) =>
     makeRequest({ personnelId, type: 'ABSENT_SHIFT', workDate: d(workDate), shift, createdAt: new Date(`${workDate}T01:30:00Z`), ...over });
-  const older = absent(id('an'), '2026-12-07', 'Chiều', { status: 'Tạm hoãn' });
-  const today = absent(id('em'), '2026-12-08', 'Sáng');
+  const older = absent(id('an'), '2026-12-07', 'AFTERNOON', { status: 'PENDING' });
+  const today = absent(id('em'), '2026-12-08', 'MORNING');
   dataset.requests.push(
     today,
     older,
-    absent(id('binh'), '2026-12-08', 'Chiều', { status: 'Đã duyệt', absence: { code: 'P', fullDay: false, ruleBreach: false } }),
-    absent(id('dung'), '2026-12-08', 'Sáng', { status: 'Đã hủy' }),
+    absent(id('binh'), '2026-12-08', 'AFTERNOON', { status: 'ACCEPTED', absence: { code: 'P', fullDay: false, ruleBreach: false } }),
+    absent(id('dung'), '2026-12-08', 'MORNING', { status: 'CANCELLED' }),
   );
   const data = adminDailyData(matrixInput({ dataset }), MATRIX_DATE);
   const section = sectionOf(data, L.headings.absentShifts);
@@ -425,8 +425,8 @@ test('adminDaily: Absent Shifts liệt kê ca vắng chưa quyết và Pending, 
     kind: 'list',
     emptyText: L.emptyText.absentShifts,
     items: [
-      { text: L.absentLine(PEOPLE.an.fullName, LABELS.common.afternoon, '07/12/2026', L.openStatus['Tạm hoãn']), approvalRequestId: older.requestId },
-      { text: L.absentLine(PEOPLE.em.fullName, LABELS.common.morning, '08/12/2026', L.openStatus['Chờ duyệt']), approvalRequestId: today.requestId },
+      { text: L.absentLine(PEOPLE.an.fullName, LABELS.common.afternoon, '07/12/2026', L.openStatus.PENDING), approvalRequestId: older.requestId },
+      { text: L.absentLine(PEOPLE.em.fullName, LABELS.common.morning, '08/12/2026', L.openStatus.OPEN), approvalRequestId: today.requestId },
     ],
   });
   expect(L.absentLine('A', 'morning', '08/12/2026', 'undecided')).toBe('A: morning shift on 08/12/2026, undecided');
@@ -441,13 +441,13 @@ test('adminDaily: Missing Logwork liệt kê ngày thiếu logwork chưa quyết
   const day = (personnelId: string, workDate: string, over: Partial<Parameters<typeof makeRequest>[0]> = {}) =>
     makeRequest({ personnelId, type: 'NO_LOGWORK', shift: null, workDate: d(workDate), createdAt: new Date(`${workDate}T16:59:00Z`), ...over });
   const open = day(id('an'), '2026-12-07');
-  const paused = day(id('binh'), '2026-12-07', { status: 'Tạm hoãn' });
+  const paused = day(id('binh'), '2026-12-07', { status: 'PENDING' });
   dataset.requests = [
     open,
     paused,
-    day(id('chi'), '2026-12-07', { status: 'Từ chối' }),
-    day(id('dung'), '2026-12-07', { status: 'Đã duyệt' }),
-    day(id('em'), '2026-12-07', { status: 'Đã có logwork' }),
+    day(id('chi'), '2026-12-07', { status: 'REJECTED' }),
+    day(id('dung'), '2026-12-07', { status: 'ACCEPTED' }),
+    day(id('em'), '2026-12-07', { status: 'HAS_LOGWORK' }),
   ];
   const data = adminDailyData(
     { audience: { role: 'Admin' }, dataset, ctx: ctxAt('2026-12-08T11:00:00Z'), rules: scriptedRules(), shifts: SHIFTS },
@@ -457,8 +457,8 @@ test('adminDaily: Missing Logwork liệt kê ngày thiếu logwork chưa quyết
     kind: 'list',
     emptyText: L.emptyText.missingLogwork,
     items: [
-      { text: L.missingLogworkLine(PEOPLE.an.fullName, '07/12/2026', L.openStatus['Chờ duyệt']), approvalRequestId: open.requestId },
-      { text: L.missingLogworkLine(PEOPLE.binh.fullName, '07/12/2026', L.openStatus['Tạm hoãn']), approvalRequestId: paused.requestId },
+      { text: L.missingLogworkLine(PEOPLE.an.fullName, '07/12/2026', L.openStatus.OPEN), approvalRequestId: open.requestId },
+      { text: L.missingLogworkLine(PEOPLE.binh.fullName, '07/12/2026', L.openStatus.PENDING), approvalRequestId: paused.requestId },
     ],
   });
   expect(L.missingLogworkLine('A', '07/12/2026', 'Pending')).toBe('A: 07/12/2026, Pending');
@@ -488,10 +488,10 @@ test('adminDaily: mục Thông báo gửi lỗi liệt kê thông báo Lỗi và
   const dataset = matrixDataset();
   const base = { workDate: MATRIX_DATE, card: {}, updatedAt: MATRIX_CTX.now, target: 'user' as const };
   dataset.notifications.push(
-    { ...base, key: 'k1', recipient: 'an@example.test', kind: 'CHECK_IN', status: 'Lỗi', error: 'Teams 502', createdAt: MATRIX_CTX.now },
-    { ...base, key: 'k2', recipient: 'binh@example.test', kind: 'APPROVAL', status: 'Chờ gửi', error: null, createdAt: new Date('2026-12-08T10:45:00Z') },
-    { ...base, key: 'k3', recipient: 'chi@example.test', kind: 'CHECK_OUT', status: 'Chờ gửi', error: null, createdAt: new Date('2026-12-08T10:46:00Z') },
-    { ...base, key: 'k4', recipient: 'dung@example.test', kind: 'CHECK_OUT', status: 'Đã gửi', error: null, createdAt: new Date('2026-12-08T01:00:00Z') },
+    { ...base, key: 'k1', recipient: 'an@example.test', kind: 'CHECK_IN', status: 'FAILED', error: 'Teams 502', createdAt: MATRIX_CTX.now },
+    { ...base, key: 'k2', recipient: 'binh@example.test', kind: 'APPROVAL', status: 'QUEUED', error: null, createdAt: new Date('2026-12-08T10:45:00Z') },
+    { ...base, key: 'k3', recipient: 'chi@example.test', kind: 'CHECK_OUT', status: 'QUEUED', error: null, createdAt: new Date('2026-12-08T10:46:00Z') },
+    { ...base, key: 'k4', recipient: 'dung@example.test', kind: 'CHECK_OUT', status: 'SENT', error: null, createdAt: new Date('2026-12-08T01:00:00Z') },
   );
   const doc = renderAdminDaily(adminDailyData(matrixInput({ dataset }), MATRIX_DATE));
   const section = doc.sections.find((s) => s.heading === 'Failed Notifications');

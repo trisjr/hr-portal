@@ -8,11 +8,7 @@ import type { Period } from './charts.js';
 import { LABELS } from '../labels.js';
 import { isOpenShift } from './rates.js';
 
-const LEAVE_STATUS: Partial<Record<ShiftStatus, LeaveType>> = {
-  'Nghỉ phép (P)': 'P',
-  'Nghỉ ốm (Ô)': 'Ô',
-  'Nghỉ không lương (KL)': 'KL',
-};
+const LEAVE_STATUSES: ReadonlySet<ShiftStatus> = new Set<ShiftStatus>(['P', 'Ô', 'KL']);
 
 export const personOf = (f: DayFact): PersonRef => ({
   personnelId: f.personnelId,
@@ -23,7 +19,7 @@ export const personOf = (f: DayFact): PersonRef => ({
 /** Ca người đó phải làm: trong phạm vi tính công và không nghỉ (P, Ô, KL, L). */
 export function requiredShifts(f: DayFact): ShiftFact[] {
   return f.shifts.filter(
-    (s) => s.cell !== '—' && (s.status === null || !(s.status in LEAVE_STATUS || s.status === 'Nghỉ lễ (L)')),
+    (s) => s.cell !== '—' && (s.status === null || !(LEAVE_STATUSES.has(s.status) || s.status === 'L')),
   );
 }
 
@@ -75,9 +71,9 @@ export function leaveEntries(facts: DayFact[]): LeaveEntry[] {
   for (const f of facts) {
     if (!f.eligible) continue;
     for (const type of ['P', 'Ô', 'KL'] as const) {
-      const shifts = f.shifts.filter((s) => s.status !== null && LEAVE_STATUS[s.status] === type);
+      const shifts = f.shifts.filter((s) => s.status === type);
       if (shifts.length === 0) continue;
-      const half: LeaveHalf = shifts.length === 2 ? 'Cả ngày' : shifts[0]!.shift;
+      const half: LeaveHalf = shifts.length === 2 ? 'FULL_DAY' : shifts[0]!.shift;
       entries.push({ person: personOf(f), type, half });
     }
   }
@@ -93,7 +89,7 @@ export interface MissingEntry {
 }
 
 const punchLabel = (kind: 'In' | 'Out', shift: ShiftName) =>
-  LABELS.common.punch(kind, shift === 'Sáng' ? LABELS.common.morning : LABELS.common.afternoon);
+  LABELS.common.punch(kind, shift === 'MORNING' ? LABELS.common.morning : LABELS.common.afternoon);
 
 /**
  * Ca `Ro` vì thiếu mốc khi khung bấm đã đóng: các mốc còn thiếu của từng ca. Ca vắng (chưa quyết, Pending, hay đã quyết
@@ -106,7 +102,7 @@ export function missingEntries(facts: DayFact[], include: (s: ShiftFact) => bool
     const missingPunches: string[] = [];
     const shifts: ShiftName[] = [];
     for (const s of f.shifts) {
-      if (!include(s) || s.status !== 'Vắng (Ro)') continue;
+      if (!include(s) || s.status !== 'Ro') continue;
       if (s.absenceCovered) continue;
       if (s.hasIn && s.hasOut) continue;
       if (!s.hasIn) missingPunches.push(punchLabel('In', s.shift));
@@ -126,13 +122,13 @@ export function dailyMissingEntries(periods: Period<LocalDate>[], isWorkingDay: 
   const day = periods[periods.length - 1]?.facts ?? [];
   // Ngày làm việc trước gần nhất: bỏ ngày lễ (`recentWorkdays` chỉ bỏ cuối tuần).
   const previous = periods.slice(0, -1).findLast((p) => isWorkingDay(p.at))?.facts ?? [];
-  return [...missingEntries(previous, (s) => s.shift === 'Chiều' && s.hasIn), ...missingEntries(day)];
+  return [...missingEntries(previous, (s) => s.shift === 'AFTERNOON' && s.hasIn), ...missingEntries(day)];
 }
 
 /** Người có ca Vắng không phép (ca vắng Admin đã quyết Ro); ca vắng còn chờ quyết hoặc Pending không thuộc đây. */
 export function unexcusedAbsences(facts: DayFact[]): PersonRef[] {
   return facts
-    .filter((f) => f.eligible && f.shifts.some((s) => s.status === 'Vắng (Ro)' && s.absenceCovered && s.cell === 'Ro'))
+    .filter((f) => f.eligible && f.shifts.some((s) => s.status === 'Ro' && s.absenceCovered && s.cell === 'Ro'))
     .map(personOf);
 }
 

@@ -77,9 +77,9 @@ test('buildFacts: rules nhận đúng đơn, nghỉ phép của người đó ng
     { id: 'h3', date: d('2027-01-08'), name: 'quá +31' },
   ];
   dataset.leaves = [
-    { id: 'l1', personnelId: an, date: d('2026-12-07'), type: 'P', half: 'Cả ngày' },
-    { id: 'l2', personnelId: an, date: d('2026-12-08'), type: 'Ô', half: 'Sáng' },
-    { id: 'l3', personnelId: PEOPLE.binh.personnelId, date: d('2026-12-08'), type: 'P', half: 'Chiều' },
+    { id: 'l1', personnelId: an, date: d('2026-12-07'), type: 'P', half: 'FULL_DAY' },
+    { id: 'l2', personnelId: an, date: d('2026-12-08'), type: 'Ô', half: 'MORNING' },
+    { id: 'l3', personnelId: PEOPLE.binh.personnelId, date: d('2026-12-08'), type: 'P', half: 'AFTERNOON' },
   ];
   dataset.requests = [
     makeRequest({ personnelId: an, workDate: d('2026-12-08') }),
@@ -149,15 +149,15 @@ test('buildFacts: mốc ở ngày không làm việc không tính là check-in c
 test('buildFacts: status từ computeDay, cell và vi phạm từ describeDay', () => {
   const rules = scriptedRules(() => ({
     shifts: [
-      { status: 'Muộn', cell: 'Chờ', graced: true },
-      { status: 'Vắng (Ro)', cell: 'Ro', violations: ['EARLY_LEAVE'] },
+      { status: 'LATE', cell: 'PENDING', graced: true },
+      { status: 'Ro', cell: 'Ro', violations: ['EARLY_LEAVE'] },
     ],
     shortfall: 15,
     dayViolations: ['NO_LOGWORK'],
   }));
   const fact = buildFacts(input({ rules, dataset: makeDataset({ employees: [makeEmployee()] }) }))[0]!;
-  expect(fact.shifts[0].status).toBe('Muộn');
-  expect(fact.shifts[0].cell).toBe('Chờ');
+  expect(fact.shifts[0].status).toBe('LATE');
+  expect(fact.shifts[0].cell).toBe('PENDING');
   expect(fact.shifts[0].graced).toBe(true);
   expect(fact.shifts[1].violations).toEqual(['EARLY_LEAVE']);
   expect(fact.dayViolations).toEqual(['NO_LOGWORK']);

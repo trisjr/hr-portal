@@ -20,15 +20,15 @@ async function untilNoon() {
   await h.jobs.bootstrap();
   await runClock(h, vn(DAY, '12:10'), [
     ...['TNM001', 'TNM002'].flatMap((p) => [
-      { at: vn(DAY, '08:02'), run: () => sim.pressSent(p, 'CHECK_IN', 'Sáng') },
-      { at: vn(DAY, '12:01'), run: () => sim.pressSent(p, 'CHECK_OUT', 'Sáng') },
+      { at: vn(DAY, '08:02'), run: () => sim.pressSent(p, 'CHECK_IN', 'MORNING') },
+      { at: vn(DAY, '12:01'), run: () => sim.pressSent(p, 'CHECK_OUT', 'MORNING') },
     ]),
   ]);
   return { h, sim };
 }
 
 const pmCards = (h: ReturnType<typeof createHarness>) =>
-  h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_IN' && s.intent.shift === 'Chiều');
+  h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_IN' && s.intent.shift === 'AFTERNOON');
 
 describe('UAT #4: 13:30 trang Check-in chiều, bấm ghi In chiều', () => {
   it('đúng 13:30:00 mọi người phải chấm công nhận thông báo Check-in chiều, trước đó thì chưa', async () => {
@@ -44,16 +44,16 @@ describe('UAT #4: 13:30 trang Check-in chiều, bấm ghi In chiều', () => {
     const { h, sim } = await untilNoon();
     let after: View | null = null;
     await runClock(h, vn(DAY, '13:45'), [
-      { at: vn(DAY, '13:40'), run: async () => (after = await sim.pressSent('TNM001', 'CHECK_IN', 'Chiều')) },
+      { at: vn(DAY, '13:40'), run: async () => (after = await sim.pressSent('TNM001', 'CHECK_IN', 'AFTERNOON')) },
     ]);
     expect(checkInOf(after!).state).toMatchObject({ kind: 'done', inAt: vn(DAY, '13:40'), late: { kind: 'none' } });
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       inAfternoon: vn(DAY, '13:40'),
       lateMinutes: 0,
-      shift1Status: 'Đúng giờ',
+      shift1Status: 'ON_TIME',
       shift2Status: null,
       dailyCode: '0.5X',
-      sourceAudit: ['Tự bấm Teams'],
+      sourceAudit: ['SELF'],
     });
   });
 
@@ -61,7 +61,7 @@ describe('UAT #4: 13:30 trang Check-in chiều, bấm ghi In chiều', () => {
     const { h, sim } = await untilNoon();
     let after: View | null = null;
     await runClock(h, vn(DAY, '13:50'), [
-      { at: vn(DAY, '13:46'), run: async () => (after = await sim.pressSent('TNM002', 'CHECK_IN', 'Chiều')) },
+      { at: vn(DAY, '13:46'), run: async () => (after = await sim.pressSent('TNM002', 'CHECK_IN', 'AFTERNOON')) },
     ]);
     expect(checkInOf(after!).state).toMatchObject({ kind: 'done', late: { kind: 'askReason', lateMinutes: 16 } });
     expect(await sim.record('TNM002', DAY)).toMatchObject({ inAfternoon: vn(DAY, '13:46'), lateMinutes: 16 });

@@ -41,21 +41,21 @@ test('scriptedRules: computeDay và describeDay cùng đọc một kịch bản'
   );
   const result = rules.computeDay(input('2026-12-08'));
   const detail = rules.describeDay(input('2026-12-08'));
-  expect(result.shift1Status).toBe('Muộn');
-  expect(result.shift2Status).toBe('Nghỉ phép (P)');
+  expect(result.shift1Status).toBe('LATE');
+  expect(result.shift2Status).toBe('P');
   expect(result.shortfallMinutes).toBe(20);
-  expect(detail.morning.cell).toBe('Chờ');
+  expect(detail.morning.cell).toBe('PENDING');
   expect(detail.afternoon.cell).toBe('P');
 });
 
 test('scriptedRules.shiftLateMinutes: 08:15 là 0, 08:20 là 20, 13:50 là 20', () => {
   const rules = scriptedRules();
-  const late = (shift: 'Sáng' | 'Chiều', time: string) =>
+  const late = (shift: 'MORNING' | 'AFTERNOON', time: string) =>
     rules.shiftLateMinutes(d('2026-12-08'), shift, punch('2026-12-08', time), SHIFTS);
-  expect(late('Sáng', '08:15')).toBe(0);
-  expect(late('Sáng', '08:20')).toBe(20);
-  expect(late('Chiều', '13:50')).toBe(20);
-  expect(late('Sáng', '07:50')).toBe(0);
+  expect(late('MORNING', '08:15')).toBe(0);
+  expect(late('MORNING', '08:20')).toBe(20);
+  expect(late('AFTERNOON', '13:50')).toBe(20);
+  expect(late('MORNING', '07:50')).toBe(0);
 });
 
 test('scriptedRules.monthlyDeduction: 59 là 0, 60 là 0.25, 179 là 0.25, 180 là 0.5', () => {

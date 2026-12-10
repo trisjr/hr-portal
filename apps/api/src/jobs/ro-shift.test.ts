@@ -34,11 +34,11 @@ describe('ca thiếu Out thành Ro', () => {
   test('In 08:02, không Out sáng: 13:30 thành Ro, không thẻ, không vi phạm; hôm sau không có thẻ giải trình hay hạn 10:00', async () => {
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
     await h.jobs.bootstrap();
-    await runClock(h, vn(D, '13:29'), [{ at: vn(D, '08:02'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'Sáng') }]);
+    await runClock(h, vn(D, '13:29'), [{ at: vn(D, '08:02'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'MORNING') }]);
     expect((await record(h))?.shift1Status ?? null).toBeNull();
 
     await runClock(h, vn(D, '13:31'));
-    expect(await record(h)).toMatchObject({ inMorning: vn(D, '08:02'), outMorning: null, shift1Status: 'Vắng (Ro)', flags: [] });
+    expect(await record(h)).toMatchObject({ inMorning: vn(D, '08:02'), outMorning: null, shift1Status: 'Ro', flags: [] });
     expect(await morningOf(h)).toMatchObject({ cell: 'Ro', violations: [] });
 
     await runClock(h, vn('2026-12-09', '12:00'));
@@ -50,8 +50,8 @@ describe('ca thiếu Out thành Ro', () => {
   test('Admin chấm hộ Out sáng 12:00 cho ca Ro: ca tính lại thành X', async () => {
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
     await h.jobs.bootstrap();
-    await runClock(h, vn(D, '14:00'), [{ at: vn(D, '08:02'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'Sáng') }]);
-    expect((await record(h))?.shift1Status).toBe('Vắng (Ro)');
+    await runClock(h, vn(D, '14:00'), [{ at: vn(D, '08:02'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'MORNING') }]);
+    expect((await record(h))?.shift1Status).toBe('Ro');
 
     const admin = h.people.find((p) => p.personnelId === 'TNM020')!;
     await submitProxy(h.botDeps, admin, {
@@ -63,7 +63,7 @@ describe('ca thiếu Out thành Ro', () => {
       time: parseLocalTime('12:00'),
       reason: 'quên bấm Out',
     });
-    expect(await record(h)).toMatchObject({ outMorning: vn(D, '12:00'), shift1Status: 'Đúng giờ' });
+    expect(await record(h)).toMatchObject({ outMorning: vn(D, '12:00'), shift1Status: 'ON_TIME' });
     expect(await morningOf(h)).toMatchObject({ cell: 'X', violations: [] });
   });
 });

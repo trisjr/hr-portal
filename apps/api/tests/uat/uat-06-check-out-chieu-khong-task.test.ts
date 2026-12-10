@@ -16,10 +16,10 @@ const DAY = '2026-12-07';
 async function afternoonCard() {
   const h = createHarness({ now: vn(DAY, '07:55') });
   const sim = new SiteSim(h);
-  await sim.punch('TNM001', DAY, 'CHECK_IN', 'Sáng', '08:00');
-  await sim.punch('TNM001', DAY, 'CHECK_OUT', 'Sáng', '12:00');
-  await sim.punch('TNM001', DAY, 'CHECK_IN', 'Chiều', '13:30');
-  const sent = await sim.punchView('TNM001', DAY, 'CHECK_OUT', 'Chiều');
+  await sim.punch('TNM001', DAY, 'CHECK_IN', 'MORNING', '08:00');
+  await sim.punch('TNM001', DAY, 'CHECK_OUT', 'MORNING', '12:00');
+  await sim.punch('TNM001', DAY, 'CHECK_IN', 'AFTERNOON', '13:30');
+  const sent = await sim.punchView('TNM001', DAY, 'CHECK_OUT', 'AFTERNOON');
   return { h, sim, sent };
 }
 
@@ -37,7 +37,7 @@ describe('UAT #6: màn Check-out chiều 17:30 khi chưa có logwork', () => {
     await sim.pressPunch('TNM001', sent);
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       outAfternoon: vn(DAY, '17:45'),
-      logworkStatus: 'Không',
+      logworkStatus: 'MISSING',
       dailyCode: 'X',
       shortfallMinutes: 0,
     });

@@ -83,9 +83,9 @@ export function record(p: Punches = {}, overrides: Partial<AttendanceRecord> = {
     earlyMinutes: 0,
     shortfallMinutes: 0,
     isCompensated: false,
-    logworkStatus: p.logworkStatus === undefined ? 'Có' : p.logworkStatus,
+    logworkStatus: p.logworkStatus === undefined ? 'LOGGED' : p.logworkStatus,
     clickUpTasks: null,
-    sourceAudit: ['Tự bấm Teams'],
+    sourceAudit: ['SELF'],
     flags: [],
     punchOrigins: {},
     punchNotes: {},
@@ -113,7 +113,7 @@ export interface RequestOptions {
 
 export function request(type: RequestType, status: RequestStatus, o: RequestOptions = {}): HrRequest {
   const workDate = o.workDate ?? D;
-  const shift = o.shift === undefined ? (type === 'LATE_GRACE' || type === 'MISSING_PUNCH' ? 'Sáng' : null) : o.shift;
+  const shift = o.shift === undefined ? (type === 'LATE_GRACE' || type === 'MISSING_PUNCH' ? 'MORNING' : null) : o.shift;
   return {
     requestId: o.requestId ?? requestIdOf(type, workDate, PID, shift),
     type,
@@ -124,7 +124,7 @@ export function request(type: RequestType, status: RequestStatus, o: RequestOpti
     note: null,
     status,
     approver: 'TNM900',
-    decidedBy: status === 'Đã duyệt' || status === 'Từ chối' ? 'TNM900' : null,
+    decidedBy: status === 'ACCEPTED' || status === 'REJECTED' ? 'TNM900' : null,
     decidedAt: o.decidedAt ?? null,
     submitDeadline: null,
     createdAt: o.createdAt ?? at(workDate, '08:30'),
@@ -150,7 +150,7 @@ export function dayInput(overrides: Partial<DayInput> = {}): DayInput {
   };
 }
 
-const graced = (shift: ShiftName, status: RequestStatus = 'Đã duyệt') => request('LATE_GRACE', status, { shift });
+const graced = (shift: ShiftName, status: RequestStatus = 'ACCEPTED') => request('LATE_GRACE', status, { shift });
 
 /**
  * Bảng kịch bản dùng chung cho các test bất biến (R11, R33). Mỗi kịch bản là một `DayInput`
@@ -159,49 +159,49 @@ const graced = (shift: ShiftName, status: RequestStatus = 'Đã duyệt') => req
 export const SCENARIOS: Array<[string, DayInput]> = [
   ['đủ 4 mốc đúng giờ', dayInput({ record: fullDay() })],
   ['muộn 20 về sớm 30', dayInput({ record: fullDay({ in1: '08:20', out2: '17:00' }) })],
-  ['ân hạn bù đủ', dayInput({ record: fullDay({ in1: '08:20', out2: '17:50' }), requests: [graced('Sáng')] })],
-  ['ân hạn bù thiếu', dayInput({ record: fullDay({ in1: '08:20', out2: '17:47' }), requests: [graced('Sáng')] })],
+  ['ân hạn bù đủ', dayInput({ record: fullDay({ in1: '08:20', out2: '17:50' }), requests: [graced('MORNING')] })],
+  ['ân hạn bù thiếu', dayInput({ record: fullDay({ in1: '08:20', out2: '17:47' }), requests: [graced('MORNING')] })],
   [
     'sáng ân hạn, chiều muộn 16',
-    dayInput({ record: fullDay({ in1: '08:20', in2: '13:46', out2: '17:50' }), requests: [graced('Sáng')] }),
+    dayInput({ record: fullDay({ in1: '08:20', in2: '13:46', out2: '17:50' }), requests: [graced('MORNING')] }),
   ],
   [
     'ân hạn và về sớm',
-    dayInput({ record: fullDay({ in1: '08:20', out2: '17:00' }), requests: [graced('Sáng')] }),
+    dayInput({ record: fullDay({ in1: '08:20', out2: '17:00' }), requests: [graced('MORNING')] }),
   ],
   [
     'ân hạn hai ca',
     dayInput({
       record: fullDay({ in1: '08:20', in2: '13:50', out1: '11:50', out2: '18:00' }),
-      requests: [graced('Sáng'), graced('Chiều')],
+      requests: [graced('MORNING'), graced('AFTERNOON')],
     }),
   ],
   [
     'ân hạn đang chờ',
-    dayInput({ record: fullDay({ in1: '08:20', out2: '17:50' }), requests: [graced('Sáng', 'Chờ duyệt')] }),
+    dayInput({ record: fullDay({ in1: '08:20', out2: '17:50' }), requests: [graced('MORNING', 'OPEN')] }),
   ],
   [
     'ân hạn bị từ chối',
-    dayInput({ record: fullDay({ in1: '08:25', out2: '18:30' }), requests: [graced('Sáng', 'Từ chối')] }),
+    dayInput({ record: fullDay({ in1: '08:25', out2: '18:30' }), requests: [graced('MORNING', 'REJECTED')] }),
   ],
   ['muộn 40 không đơn', dayInput({ record: fullDay({ in1: '08:40', out2: '18:30' }) })],
   [
     'tin đơn đã duyệt dù muộn 35',
-    dayInput({ record: fullDay({ in1: '08:35', out2: '17:30' }), requests: [graced('Sáng')] }),
+    dayInput({ record: fullDay({ in1: '08:35', out2: '17:30' }), requests: [graced('MORNING')] }),
   ],
   [
     'ân hạn, nghỉ chiều, bù tới 12:20',
     dayInput({
       record: record({ in1: '08:20', out1: '12:20' }),
-      leaves: [leave('Chiều', 'P')],
-      requests: [graced('Sáng')],
+      leaves: [leave('AFTERNOON', 'P')],
+      requests: [graced('MORNING')],
     }),
   ],
   [
     'ân hạn nhưng ca thành Ro',
     dayInput({
       record: record({ in1: '08:20', in2: '13:30', out2: '17:50' }),
-      requests: [graced('Sáng')],
+      requests: [graced('MORNING')],
       now: at('2026-12-09', '10:00'),
     }),
   ],
@@ -218,16 +218,16 @@ export const SCENARIOS: Array<[string, DayInput]> = [
   ['không có bản ghi, qua hạn', dayInput({ now: at('2026-12-09', '10:00') })],
   [
     'nghỉ sáng, chiều muộn',
-    dayInput({ record: record({ in2: '13:50', out2: '17:30' }), leaves: [leave('Sáng', 'KL')] }),
+    dayInput({ record: record({ in2: '13:50', out2: '17:30' }), leaves: [leave('MORNING', 'KL')] }),
   ],
-  ['nghỉ cả ngày có mốc', dayInput({ record: fullDay({ in1: '08:40' }), leaves: [leave('Cả ngày', 'P')] })],
+  ['nghỉ cả ngày có mốc', dayInput({ record: fullDay({ in1: '08:40' }), leaves: [leave('FULL_DAY', 'P')] })],
   ['ngày lễ', dayInput({ holidays: [D], record: fullDay({ in1: '08:40' }) })],
   ['trước GoLive', dayInput({ workDate: d('2026-12-04'), record: fullDay({ in1: '08:40', date: d('2026-12-04') }) })],
   [
     'làm bù tới 18:30, dư phút sau giờ',
     dayInput({
       record: fullDay({ in1: '08:20', out2: '18:30' }),
-      requests: [graced('Sáng')],
+      requests: [graced('MORNING')],
     }),
   ],
   [

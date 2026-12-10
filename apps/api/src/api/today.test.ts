@@ -14,10 +14,10 @@ describe('todayPage: không còn việc giải trình', () => {
     const employee = h.people.find((p) => p.personnelId === 'TNM001')!;
     const base = emptyRecord(employee, parseLocalDate(DAY));
     const patch: Partial<AttendanceRecord> = {
-      shift1Status: 'Vắng (Ro)',
+      shift1Status: 'Ro',
       inAfternoon: vn(DAY, '13:30'),
       outAfternoon: vn(DAY, '17:30'),
-      logworkStatus: 'Không',
+      logworkStatus: 'MISSING',
     };
     await h.repos.attendance.mutate(base.recordId, () => ({ ...base, ...patch }));
     const page = await todayPage(h.siteDeps, employee, h.clock.now());

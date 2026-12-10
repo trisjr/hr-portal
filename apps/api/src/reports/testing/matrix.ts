@@ -82,8 +82,8 @@ export function matrixDataset(): ReportDataset {
       }),
     ],
     leaves: [
-      { id: 'LV-1', personnelId: id('binh'), date: MATRIX_DATE, type: 'P', half: 'Sáng' },
-      { id: 'LV-2', personnelId: id('giang'), date: MATRIX_DATE, type: 'KL', half: 'Cả ngày' },
+      { id: 'LV-1', personnelId: id('binh'), date: MATRIX_DATE, type: 'P', half: 'MORNING' },
+      { id: 'LV-2', personnelId: id('giang'), date: MATRIX_DATE, type: 'KL', half: 'FULL_DAY' },
     ],
     requests: [
       // Chờ Head Mountain
@@ -98,7 +98,7 @@ export function matrixDataset(): ReportDataset {
       makeRequest({
         personnelId: id('dung'),
         type: 'MISSING_PUNCH',
-        shift: 'Chiều',
+        shift: 'AFTERNOON',
         approver: id('em'),
         createdAt: new Date('2026-12-08T04:30:00Z'),
       }),
@@ -106,7 +106,7 @@ export function matrixDataset(): ReportDataset {
       makeRequest({
         personnelId: id('em'),
         type: 'LATE_GRACE',
-        shift: 'Chiều',
+        shift: 'AFTERNOON',
         approver: id('giang'),
         createdAt: new Date('2026-12-08T06:50:00Z'),
       }),
@@ -114,8 +114,8 @@ export function matrixDataset(): ReportDataset {
       makeRequest({
         personnelId: id('chi'),
         type: 'MISSING_PUNCH',
-        shift: 'Sáng',
-        status: 'Từ chối',
+        shift: 'MORNING',
+        status: 'REJECTED',
         approver: id('giang'),
         decidedBy: id('giang'),
         decidedAt: new Date('2026-12-08T09:00:00Z'),

@@ -1,4 +1,4 @@
-// D4 (plan P2 mục 5): gửi thẻ lỗi thì Admin được báo. Kèm luật nhật ký Q5; thẻ `Lỗi` không gửi lại.
+// D4 (plan P2 mục 5): gửi thẻ lỗi thì Admin được báo. Kèm luật nhật ký Q5; thẻ `FAILED` không gửi lại.
 import { describe, expect, test } from 'vitest';
 import { vn } from '../bot/testing/fixtures.js';
 import type { CardLogEntry } from '../shared/model/bot-state.js';
@@ -34,7 +34,7 @@ describe('D4: gửi thẻ lỗi thì Admin được báo', () => {
 
     expect(h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_IN')).toHaveLength(7);
     const log = await h.repos.botState.listCards(D);
-    expect(log.find((e) => e.target.kind === 'person' && e.target.personnelId === 'TNM003')?.status).toBe('Lỗi');
+    expect(log.find((e) => e.target.kind === 'person' && e.target.personnelId === 'TNM003')?.status).toBe('FAILED');
     expect(alerts(h)).toHaveLength(1);
     expect(alerts(h)[0]).toContain('TNM003: CHECK_IN');
     expect(alerts(h)[0]).toContain('Failed to send');
@@ -88,7 +88,7 @@ describe('D4: gửi thẻ lỗi thì Admin được báo', () => {
 
 describe('shouldSend (Q5)', () => {
   const now = vn(D, '08:00');
-  const intent: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'Sáng' };
+  const intent: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'MORNING' };
   const entry = (status: CardLogEntry['status'], updatedAt: Date, target = person('TNM001')): CardLogEntry => ({
     key: 'k',
     workDate: D,
@@ -106,31 +106,31 @@ describe('shouldSend (Q5)', () => {
 
   test.each([
     ['chưa có nhật ký: gửi', undefined, tick, true],
-    ['Đã gửi: bỏ qua', entry('Đã gửi', vn(D, '07:00')), boot, false],
-    ['Đang gửi mới (< 2 phút) trong tick: chưa gửi lại', entry('Đang gửi', vnAt(D, '07:58:30')), tick, false],
-    ['Đang gửi mới lúc bootstrap: gửi lại', entry('Đang gửi', vnAt(D, '07:59:30')), boot, true],
-    ['Đang gửi đã 2 phút trong tick: gửi lại', entry('Đang gửi', vn(D, '07:58')), tick, true],
+    ['Đã gửi: bỏ qua', entry('SENT', vn(D, '07:00')), boot, false],
+    ['Đang gửi mới (< 2 phút) trong tick: chưa gửi lại', entry('SENDING', vnAt(D, '07:58:30')), tick, false],
+    ['Đang gửi mới lúc bootstrap: gửi lại', entry('SENDING', vnAt(D, '07:59:30')), boot, true],
+    ['Đang gửi đã 2 phút trong tick: gửi lại', entry('SENDING', vn(D, '07:58')), tick, true],
   ] as const)('%s', (_, e, run, expected) => {
     expect(shouldSend(e, run)).toBe(expected);
   });
 
   test('Lỗi: không bao giờ gửi lại, cả tick lẫn bootstrap, cả khi lỗi đã cũ', () => {
-    expect(shouldSend(entry('Lỗi', vn(D, '07:00')), tick)).toBe(false);
-    expect(shouldSend(entry('Lỗi', vn(D, '07:00')), boot)).toBe(false);
-    expect(shouldSend(entry('Lỗi', vn(D, '07:59')), tick)).toBe(false);
-    expect(shouldSend(entry('Lỗi', vn(D, '07:00'), OWNER), boot)).toBe(false);
+    expect(shouldSend(entry('FAILED', vn(D, '07:00')), tick)).toBe(false);
+    expect(shouldSend(entry('FAILED', vn(D, '07:00')), boot)).toBe(false);
+    expect(shouldSend(entry('FAILED', vn(D, '07:59')), tick)).toBe(false);
+    expect(shouldSend(entry('FAILED', vn(D, '07:00'), OWNER), boot)).toBe(false);
   });
 });
 
 test('Đang gửi mới do lượt gửi khác để lại: slot hoãn thẻ đó, gửi lại khi đã quá 2 phút, không trùng', async () => {
   const h = createHarness({ now: vnAt(D, '07:59:50'), goLiveDate: D });
   const target = person('TNM001');
-  const intent: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'Sáng' };
+  const intent: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'MORNING' };
   await h.repos.botState.putCard({
-    key: `CARD-${D}-CHECK_IN-Sáng-TNM001`,
+    key: `CARD-${D}-CHECK_IN-MORNING-TNM001`,
     workDate: D,
     cardKind: 'CHECK_IN',
-    status: 'Đang gửi',
+    status: 'SENDING',
     target,
     intent,
     conversationId: null,
@@ -140,6 +140,6 @@ test('Đang gửi mới do lượt gửi khác để lại: slot hoãn thẻ đ�
   // Tick theo nhịp 30 giây từ 07:59:50: 08:00:20 gửi cho người khác, 08:01:50 đủ 2 phút thì gửi TNM001.
   await runClock(h, vn(D, '08:05'));
 
-  expect(cardsOf(h, 'TNM001')).toEqual(['08:01:50 CHECK_IN Sáng']);
+  expect(cardsOf(h, 'TNM001')).toEqual(['08:01:50 CHECK_IN MORNING']);
   expect(h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_IN')).toHaveLength(8);
 });

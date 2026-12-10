@@ -35,12 +35,12 @@ const line = (text: string) =>
 
 const checkIn = (state: CheckInViewDto['state'], over: Partial<CheckInViewDto> = {}): ViewDto => ({
   kind: 'checkIn',
-  view: { personnelId: 'P1', workDate: '2026-11-30', shift: 'Sáng', state, ...over },
+  view: { personnelId: 'P1', workDate: '2026-11-30', shift: 'MORNING', state, ...over },
 });
 
 const checkOut = (state: CheckOutViewDto['state'], over: Partial<CheckOutViewDto> = {}): ViewDto => ({
   kind: 'checkOut',
-  view: { personnelId: 'P1', workDate: '2026-11-30', shift: 'Chiều', logworkEditor: null, state, ...over },
+  view: { personnelId: 'P1', workDate: '2026-11-30', shift: 'AFTERNOON', logworkEditor: null, state, ...over },
 });
 
 // 01:05Z = 08:05 giờ VN
@@ -60,7 +60,7 @@ test('bấm Check-in gọi POST /api/actions với workDate của view', async (
     verb: 'punch',
     personnelId: 'P1',
     workDate: '2026-11-27',
-    shift: 'Sáng',
+    shift: 'MORNING',
     card: 'CHECK_IN',
     choice: 'confirm',
   });
@@ -111,7 +111,7 @@ test('hỏi lý do muộn gửi verb=lateReason', async () => {
     verb: 'lateReason',
     personnelId: 'P1',
     workDate: '2026-11-30',
-    shift: 'Sáng',
+    shift: 'MORNING',
     reason: 'Kẹt xe',
   });
 });
@@ -154,14 +154,14 @@ test('check-in xong không có nút Leave early', () => {
 
 test('xác nhận check-out gửi choice=confirm', async () => {
   const mock = stubFetch(json({ kind: 'message', text: 'Ok' }));
-  renderCard(checkOut({ kind: 'open' }, { shift: 'Sáng' }));
+  renderCard(checkOut({ kind: 'open' }, { shift: 'MORNING' }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirm check-out' }));
   await screen.findByText('Ok');
   expect(postedBody(mock)).toEqual({
     verb: 'punch',
     personnelId: 'P1',
     workDate: '2026-11-30',
-    shift: 'Sáng',
+    shift: 'MORNING',
     card: 'CHECK_OUT',
     choice: 'confirm',
   });

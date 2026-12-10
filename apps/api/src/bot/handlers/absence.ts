@@ -38,10 +38,10 @@ export function absenceLabel(absence: AbsenceDecision | null): string {
     .join(', ');
 }
 
-/** Giá trị trạng thái ghi vào log điều chỉnh: trạng thái đơn kèm mã, ví dụ `Đã duyệt (P, Cả ngày)`. */
+/** Giá trị trạng thái ghi vào log điều chỉnh: trạng thái đơn kèm mã, ví dụ `ACCEPTED (P, FULL_DAY)`. */
 export function absenceLogValue(status: RequestStatus, absence: AbsenceDecision | null): string {
   if (absence === null) return status;
-  const parts = [absence.code, absence.fullDay ? 'Cả ngày' : null, absence.ruleBreach ? 'Vi phạm nội quy' : null];
+  const parts = [absence.code, absence.fullDay ? 'FULL_DAY' : null, absence.ruleBreach ? 'RULE_BREACH' : null];
   return `${status} (${parts.filter(Boolean).join(', ')})`;
 }
 
@@ -82,7 +82,7 @@ export async function handleAbsenceDecision(deps: BotDeps, actor: Employee, a: D
       ? null
       : {
           code: a.decision,
-          fullDay: a.fullDay && request.shift === 'Sáng',
+          fullDay: a.fullDay && request.shift === 'MORNING',
           ruleBreach: a.ruleBreach && a.decision !== 'Ro',
         };
   let previous: RequestStatus = request.status;
@@ -94,7 +94,7 @@ export async function handleAbsenceDecision(deps: BotDeps, actor: Employee, a: D
       previous = current.status;
       return {
         ...current,
-        status: absence === null ? 'Tạm hoãn' : 'Đã duyệt',
+        status: absence === null ? 'PENDING' : 'ACCEPTED',
         absence,
         decidedBy: actor.personnelId,
         decidedAt: now,
@@ -114,7 +114,7 @@ export async function handleAbsenceDecision(deps: BotDeps, actor: Employee, a: D
       actor: actor.personnelId,
       subject: decided.personnelId,
       itemId: decided.requestId,
-      source: 'Admin xử lý',
+      source: 'ADMIN_DECISION',
       from: previous,
       to: absenceLogValue(decided.status, decided.absence),
       reason: null,
@@ -144,17 +144,17 @@ export async function voidAbsentShift(
   const requestId = requestIdOf('ABSENT_SHIFT', i.workDate, i.person.personnelId, i.shift);
   try {
     const request = await deps.requests.get(requestId);
-    if (request === null || request.status === 'Đã hủy') return;
+    if (request === null || request.status === 'CANCELLED') return;
     let previous = absenceLogValue(request.status, request.absence);
     const voided = await deps.requests.mutate(requestId, (current) => {
       previous = absenceLogValue(current.status, current.absence);
-      return { ...current, status: 'Đã hủy', absence: null, decidedBy: i.person.personnelId, decidedAt: i.inAt, version: current.version + 1 };
+      return { ...current, status: 'CANCELLED', absence: null, decidedBy: i.person.personnelId, decidedAt: i.inAt, version: current.version + 1 };
     });
     await appendStatusLog(deps, {
       at: i.now,
       actor: i.actor,
       subject: i.person.personnelId,
-      source: 'Hủy ca vắng',
+      source: 'ABSENCE_CANCELLED',
       recordId: requestId,
       field: 'Status',
       oldValue: previous,

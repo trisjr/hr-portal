@@ -25,10 +25,10 @@ async function setup(employees = FIXTURE_EMPLOYEES) {
 /** Bốn mốc tự bấm đúng giờ của mỗi người trong `people`. */
 const fullDays = (h: Harness, people: string[]): ClockEvent[] =>
   people.flatMap((p) => [
-    { at: vn(DAY, '08:00'), run: () => punch(h, p, 'CHECK_IN', 'Sáng') },
-    { at: vn(DAY, '12:00'), run: () => punch(h, p, 'CHECK_OUT', 'Sáng') },
-    { at: vn(DAY, '13:30'), run: () => punch(h, p, 'CHECK_IN', 'Chiều') },
-    { at: vn(DAY, '17:30'), run: () => punch(h, p, 'CHECK_OUT', 'Chiều') },
+    { at: vn(DAY, '08:00'), run: () => punch(h, p, 'CHECK_IN', 'MORNING') },
+    { at: vn(DAY, '12:00'), run: () => punch(h, p, 'CHECK_OUT', 'MORNING') },
+    { at: vn(DAY, '13:30'), run: () => punch(h, p, 'CHECK_IN', 'AFTERNOON') },
+    { at: vn(DAY, '17:30'), run: () => punch(h, p, 'CHECK_OUT', 'AFTERNOON') },
   ]);
 
 /** Thẻ ngày thiếu logwork đã gửi vào Nhóm Admin: `[giờ VN, PersonnelID]`. */
@@ -57,7 +57,7 @@ const outcomesOf = (h: Harness, requestId: string) =>
 describe('job cuối ngày', () => {
   test('một thẻ cho mỗi người có ca X mà không có dòng nào; bỏ người có dòng, nghỉ P cả ngày, không phải logwork; 18:00 không gửi gì', async () => {
     const { h, sim } = await setup();
-    h.repos.leaves.seed([{ personnelId: 'TNM002', date: D, type: 'P', half: 'Cả ngày' }]);
+    h.repos.leaves.seed([{ personnelId: 'TNM002', date: D, type: 'P', half: 'FULL_DAY' }]);
     await runClock(h, vn(DAY, '18:30'), [
       ...fullDays(h, ['TNM001', 'TNM003', 'TNM010', 'TNM020']),
       { at: vn(DAY, '17:40'), run: () => sim.addLogworkOn('TNM001', DAY, LINE) },
@@ -94,10 +94,10 @@ describe('job cuối ngày', () => {
   test('không tự Check-out chiều, không có dòng: job cuối ngày đặt LogworkStatus Không và gửi một thẻ', async () => {
     const { h, sim } = await setup();
     await runClock(h, vn(DAY, '23:58'), fullDays(h, ['TNM003']).slice(0, 3));
-    expect(await sim.record('TNM003', DAY)).toMatchObject({ outAfternoon: null, shift1Status: 'Đúng giờ', logworkStatus: null });
+    expect(await sim.record('TNM003', DAY)).toMatchObject({ outAfternoon: null, shift1Status: 'ON_TIME', logworkStatus: null });
 
     await runClock(h, vn(NEXT, '00:05'));
-    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('Không');
+    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('MISSING');
     expect(await missingCards(h)).toEqual([['23:59', 'TNM003']]);
   });
 
@@ -119,14 +119,14 @@ describe('dòng logwork trước khi Admin quyết', () => {
     sim.at(NEXT, '09:10');
     await sim.addLogworkOn('TNM003', DAY, LINE);
 
-    expect((await h.repos.requests.get(id))?.status).toBe('Đã có logwork');
+    expect((await h.repos.requests.get(id))?.status).toBe('HAS_LOGWORK');
     expect(outcomesOf(h, id)).toEqual([{ status: 'Has logwork', by: null, at: vn(NEXT, '09:10') }]);
-    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('Có');
+    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('LOGGED');
     const logs = (await h.repos.logs.listInRange(D, parseLocalDate(NEXT))).filter((l) => l.recordId === id);
-    expect(logs.map((l) => [l.actor, l.source, l.oldValue, l.newValue])).toEqual([['TNM003', 'Có logwork', 'Chờ duyệt', 'Đã có logwork']]);
+    expect(logs.map((l) => [l.actor, l.source, l.oldValue, l.newValue])).toEqual([['TNM003', 'HAS_LOGWORK', 'OPEN', 'HAS_LOGWORK']]);
     const late = await sim.pressDecision('TNM020', id, 'reject');
     expect(late).toMatchObject({ kind: 'message' });
-    expect((await h.repos.requests.get(id))?.status).toBe('Đã có logwork');
+    expect((await h.repos.requests.get(id))?.status).toBe('HAS_LOGWORK');
   });
 });
 
@@ -158,8 +158,8 @@ describe('Admin quyết', () => {
     await sim.addLogworkOn('TNM003', DAY, LINE);
     await runClock(h, vn('2026-12-09', '00:05'));
     expect((await h.repos.logworkEntries.listDay('TNM003', D)).map((e) => e.content)).toEqual([LINE.content]);
-    expect((await h.repos.requests.get(id))?.status).toBe('Từ chối');
-    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('Không');
+    expect((await h.repos.requests.get(id))?.status).toBe('REJECTED');
+    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('MISSING');
     expect(await dayViolations(h, 'TNM003')).toEqual(['NO_LOGWORK']);
   });
 
@@ -169,8 +169,8 @@ describe('Admin quyết', () => {
     sim.at(NEXT, '09:00');
     await sim.pressDecision('TNM020', id, 'approve');
     await sim.addLogworkOn('TNM003', DAY, LINE);
-    expect((await h.repos.requests.get(id))?.status).toBe('Đã duyệt');
-    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('Đã giải trình');
+    expect((await h.repos.requests.get(id))?.status).toBe('ACCEPTED');
+    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('EXPLAINED');
     expect(await dayViolations(h, 'TNM003')).toEqual([]);
   });
 });
@@ -188,9 +188,9 @@ describe('HTTP', () => {
       return (await (await app.request('/api/actions', { method: 'POST', headers, body })).json()) as ActionResultDto;
     };
     expect(await decide('tnm020@tenomad.test')).toMatchObject({ kind: 'message', text: 'You do not have permission to decide on this request.' });
-    expect((await h.repos.requests.get(id))?.status).toBe('Chờ duyệt');
+    expect((await h.repos.requests.get(id))?.status).toBe('OPEN');
     expect(await decide('tnm021@tenomad.test')).toMatchObject({ kind: 'view' });
-    expect((await h.repos.requests.get(id))?.status).toBe('Từ chối');
+    expect((await h.repos.requests.get(id))?.status).toBe('REJECTED');
   });
 });
 
@@ -204,13 +204,13 @@ describe('mở lại', () => {
     const version = String((await h.repos.requests.get(id))!.version);
     await sim.press('TNM021', 'reopen', { requestId: id, reason: 'Đã có logwork', version });
 
-    expect((await h.repos.requests.get(id))?.status).toBe('Chờ duyệt');
+    expect((await h.repos.requests.get(id))?.status).toBe('OPEN');
     expect(outcomesOf(h, id).map((o) => o?.status)).toEqual(['Rejected', 'Reopened']);
     expect((await h.repos.logs.listInRange(D, parseLocalDate(NEXT))).filter((l) => l.recordId === id).map((l) => [l.source, l.newValue])).toEqual([
-      ['Admin xử lý', 'Từ chối'],
-      ['Mở lại', 'Chờ duyệt'],
+      ['ADMIN_DECISION', 'REJECTED'],
+      ['REOPENED', 'OPEN'],
     ]);
-    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('Có');
+    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('LOGGED');
     expect(await dayViolations(h, 'TNM003')).toEqual([]);
   });
 });
@@ -225,7 +225,7 @@ describe('sau khi việc đã xong vì có dòng', () => {
     sim.at(NEXT, '09:20');
     await sim.deleteLogworkOn('TNM003', DAY, lineId);
 
-    expect((await h.repos.requests.get(id))?.status).toBe('Chờ duyệt');
+    expect((await h.repos.requests.get(id))?.status).toBe('OPEN');
     expect(outcomesOf(h, id)).toEqual([
       { status: 'Has logwork', by: null, at: vn(NEXT, '09:10') },
       { status: 'Reopened', by: null, at: vn(NEXT, '09:20') },
@@ -245,7 +245,7 @@ describe('Reject sau khi mở lại', () => {
     const version = String((await h.repos.requests.get(id))!.version);
     await sim.press('TNM021', 'reopen', { requestId: id, reason: 'Xem lại', version });
     await sim.pressDecision('TNM020', id, 'reject');
-    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('Không');
+    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('MISSING');
     expect(await dayViolations(h, 'TNM003')).toEqual(['NO_LOGWORK']);
   });
 });

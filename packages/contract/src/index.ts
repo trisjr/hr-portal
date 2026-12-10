@@ -11,11 +11,11 @@ export type IsoDateTime = string;
 export type LocalDateStr = string;
 
 export type Role = 'Member' | 'Head' | 'Admin' | 'CEO';
-export type ShiftName = 'Sáng' | 'Chiều';
+export type ShiftName = 'MORNING' | 'AFTERNOON';
 /** Loại nghỉ phép, như `LeaveType` của domain. */
 export type LeaveType = 'P' | 'Ô' | 'KL';
 export type RequestType = 'LATE_GRACE' | 'MISSING_PUNCH' | 'NO_LOGWORK' | 'ABSENT_SHIFT';
-export type RequestStatus = 'Chờ duyệt' | 'Tạm hoãn' | 'Đã duyệt' | 'Từ chối' | 'Quá hạn' | 'Đã hủy' | 'Đã có logwork';
+export type RequestStatus = 'OPEN' | 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED' | 'CANCELLED' | 'HAS_LOGWORK';
 
 /** Tín hiệu server đẩy qua `/api/events`, không kèm dữ liệu (ADR 0006). Thêm tín hiệu thì thêm tên vào đây. */
 export const LIVE_SIGNALS = ['today', 'approvals', 'attendance'] as const;
@@ -573,13 +573,13 @@ export interface AttendanceDetailDto {
 
 /** Trạng thái một ca, đúng giá trị lưu trên bản ghi chấm công. */
 export type ShiftStatusDto =
-  | 'Đúng giờ'
-  | 'Muộn'
-  | 'Nghỉ phép (P)'
-  | 'Nghỉ ốm (Ô)'
-  | 'Nghỉ không lương (KL)'
-  | 'Nghỉ lễ (L)'
-  | 'Vắng (Ro)';
+  | 'ON_TIME'
+  | 'LATE'
+  | 'P'
+  | 'Ô'
+  | 'KL'
+  | 'L'
+  | 'Ro';
 
 /** Một mốc trong bảng Attendance detail: giờ (`null` khi chưa có), có phải chấm hộ, có ghi chú mốc. Không có Thiết bị bấm. */
 export interface AttendanceTablePunchDto {
@@ -701,7 +701,7 @@ export interface OverviewPendingCountDto {
 }
 
 /**
- * Khối "Awaiting decision" của Overview (Admin, CEO, owner; Head không có): việc còn mở (`Chờ duyệt`, `Tạm hoãn`) đếm
+ * Khối "Awaiting decision" của Overview (Admin, CEO, owner; Head không có): việc còn mở (`OPEN`, `PENDING`) đếm
  * như trang Approvals, không gồm việc của chính người xem. `monthClose` chỉ có từ ngày làm việc cuối tháng tới giờ chốt
  * công (10:30 ngày 1 tháng sau) và khi còn ca vắng hoặc ngày thiếu logwork của tháng đó chưa quyết; dòng này đếm cả
  * công ty, kể cả việc của chính người xem.
@@ -725,7 +725,7 @@ export interface OverviewAwaitingDecisionDto {
  */
 export interface OverviewHealthDto {
   /**
-   * Thông báo hôm nay gửi `Lỗi`, hoặc còn `Chờ gửi` từ 15 phút. `type`: tên loại thông báo đã dịch như báo cáo;
+   * Thông báo hôm nay gửi `FAILED`, hoặc còn `QUEUED` từ 15 phút. `type`: tên loại thông báo đã dịch như báo cáo;
    * `error`: `null` khi flow chưa ghi lỗi (chưa gửi được sau 15 phút).
    */
   notificationFailures: { recipient: string; type: string; error: string | null }[];

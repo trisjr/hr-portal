@@ -92,7 +92,7 @@ export function adminWeeklyData(input: WeeklyInput): AdminWeeklyData {
     checkIns: shifts.filter((s) => s.hasIn).length,
     checkOuts: shifts.filter((s) => s.hasOut).length,
     fullDays: facts.filter((f) =>
-      f.shifts.every((s) => s.status === 'Đúng giờ' || s.status === 'Muộn'),
+      f.shifts.every((s) => s.status === 'ON_TIME' || s.status === 'LATE'),
     ).length,
     missingShifts: missing.length,
     late: shifts.filter((s) => s.lateMinutes > 0).length,

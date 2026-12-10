@@ -45,8 +45,8 @@ const decidedVerb = (status: Decided['status']) => REQUEST_STATUS_LABELS[status]
 function StatusBadge({ state }: { state: State }) {
   if (state.kind === 'pending') return <Badge variant="warning">{state.heldBy === null ? 'Open' : 'Pending'}</Badge>;
   if (state.kind === 'forbidden') return <Badge variant="secondary">View only</Badge>;
-  if (state.status === 'Đã duyệt') return <Badge variant="success">Accepted</Badge>;
-  if (state.status === 'Từ chối') return <Badge variant="destructive">Rejected</Badge>;
+  if (state.status === 'ACCEPTED') return <Badge variant="success">Accepted</Badge>;
+  if (state.status === 'REJECTED') return <Badge variant="destructive">Rejected</Badge>;
   return <Badge variant="secondary">{REQUEST_STATUS_LABELS[state.status]}</Badge>;
 }
 
@@ -168,7 +168,7 @@ function AbsentDecision({ request: r, act, version }: { request: ApprovalViewDto
   const [code, setCode] = useState<AbsenceCode>('P');
   const [fullDay, setFullDay] = useState(false);
   const [ruleBreach, setRuleBreach] = useState(false);
-  const morning = r.shift === 'Sáng';
+  const morning = r.shift === 'MORNING';
   const slot = morning ? 'inMorning' : 'inAfternoon';
   const proxyHref = `/admin/cham-ho?${new URLSearchParams({ personnelId: r.personnelId, workDate: r.workDate, slot }).toString()}`;
   const decide = (decision: AbsenceCode | 'pending') =>
@@ -333,8 +333,8 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
 
             {s.kind === 'decided' && (
               <>
-                <Alert variant={s.status === 'Đã duyệt' ? 'success' : s.status === 'Từ chối' ? 'destructive' : 'default'} role="status">
-                  {s.status === 'Đã duyệt' ? <CheckCircle2Icon aria-hidden="true" /> : <XCircleIcon aria-hidden="true" />}
+                <Alert variant={s.status === 'ACCEPTED' ? 'success' : s.status === 'REJECTED' ? 'destructive' : 'default'} role="status">
+                  {s.status === 'ACCEPTED' ? <CheckCircle2Icon aria-hidden="true" /> : <XCircleIcon aria-hidden="true" />}
                   <AlertDescription>
                     <p className="font-semibold">
                       {r.absence !== null ? absenceLabel(r.absence) : decidedVerb(s.status)} by {s.decidedByName} at{' '}

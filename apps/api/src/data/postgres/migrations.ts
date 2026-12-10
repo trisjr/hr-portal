@@ -308,6 +308,102 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE logwork_drafts ALTER COLUMN work_date DROP NOT NULL;
   `,
+  // Giá trị lưu trữ là mã tiếng Anh (ADR 0014, issue #219): đổi tại chỗ giá trị enum, mã đơn và khóa thẻ của dữ liệu cũ.
+  // Test: english-codes-migration.test.ts.
+  `
+  -- #221: Ca Sáng/Chiều thành MORNING/AFTERNOON, nửa ngày nghỉ phép thêm Cả ngày thành FULL_DAY. Mã đơn và khóa thẻ
+  -- ghép Ca sau dấu \`-\` (\`REQ-…-ABSENT_SHIFT-Sáng\`, \`CARD-…-CHECK_IN-Sáng-…\`) nên đổi đoạn \`-Sáng\`, \`-Chiều\`.
+  UPDATE requests SET
+    shift = CASE shift WHEN 'Sáng' THEN 'MORNING' WHEN 'Chiều' THEN 'AFTERNOON' ELSE shift END,
+    request_id = replace(replace(request_id, '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON');
+  UPDATE adjustment_logs SET record_id = replace(replace(record_id, '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON')
+    WHERE record_id LIKE 'REQ-%';
+  UPDATE leaves SET
+    half = CASE half WHEN 'Cả ngày' THEN 'FULL_DAY' WHEN 'Sáng' THEN 'MORNING' WHEN 'Chiều' THEN 'AFTERNOON' ELSE half END;
+  UPDATE notifications SET key = replace(replace(key, '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON');
+  -- Thẻ đã dựng mang mã đơn trong link \`/duyet/\` (đã encodeURIComponent) và trong lời cảnh báo cập nhật thẻ: đổi để
+  -- thông báo chờ gửi không trỏ mã cũ. Chữ hiển thị khác giữ nguyên.
+  UPDATE notifications SET card = replace(replace(replace(replace(card::text,
+    '-S%C3%A1ng', '-MORNING'), '-Chi%E1%BB%81u', '-AFTERNOON'), '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON')::jsonb;
+  UPDATE bot_state SET
+    key = replace(replace(key, '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON'),
+    intent = intent
+      || CASE intent->>'shift' WHEN 'Sáng' THEN '{"shift":"MORNING"}'::jsonb WHEN 'Chiều' THEN '{"shift":"AFTERNOON"}'::jsonb
+         ELSE '{}'::jsonb END
+      || CASE WHEN intent ? 'requestId'
+         THEN jsonb_build_object('requestId', replace(replace(intent->>'requestId', '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON'))
+         ELSE '{}'::jsonb END
+      -- Cảnh báo cập nhật thẻ đơn mang mã đơn trong alertId và message.
+      || CASE WHEN intent ? 'alertId'
+         THEN jsonb_build_object(
+           'alertId', replace(replace(intent->>'alertId', '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON'),
+           'message', replace(replace(intent->>'message', '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON'))
+         ELSE '{}'::jsonb END;
+  -- Trạng thái gửi thẻ và thông báo (#225).
+  UPDATE bot_state SET status = CASE status
+    WHEN 'Đang gửi' THEN 'SENDING' WHEN 'Đã gửi' THEN 'SENT' WHEN 'Lỗi' THEN 'FAILED' ELSE status END;
+  UPDATE notifications SET status = CASE status
+    WHEN 'Chờ gửi' THEN 'QUEUED' WHEN 'Đã gửi' THEN 'SENT' WHEN 'Lỗi' THEN 'FAILED' ELSE status END;
+  -- Kỳ báo cáo trong khóa và intent thẻ REPORT (#225).
+  UPDATE bot_state SET
+    key = replace(replace(key, '-REPORT-Ngày-', '-REPORT-DAILY-'), '-REPORT-Tuần-', '-REPORT-WEEKLY-'),
+    intent = jsonb_set(intent, '{period}', to_jsonb(CASE intent->>'period' WHEN 'Ngày' THEN 'DAILY' WHEN 'Tuần' THEN 'WEEKLY' ELSE intent->>'period' END))
+  WHERE card_kind = 'REPORT';
+  UPDATE notifications SET
+    key = replace(replace(key, '-REPORT-Ngày-', '-REPORT-DAILY-'), '-REPORT-Tuần-', '-REPORT-WEEKLY-')
+  WHERE kind = 'REPORT';
+  -- Nguồn mốc (#224): phần tử trong mảng source_audit, giữ thứ tự.
+  UPDATE attendance_records SET source_audit = (
+    SELECT jsonb_agg(CASE e WHEN 'Tự bấm Teams' THEN 'SELF' ELSE e END ORDER BY i)
+    FROM jsonb_array_elements_text(source_audit) WITH ORDINALITY AS t(e, i)
+  )
+  WHERE source_audit @> '["Tự bấm Teams"]';
+  -- Nguồn log điều chỉnh (#224); ADMIN_PROXY giữ nguyên.
+  UPDATE adjustment_logs SET source = CASE source
+    WHEN 'Admin xử lý' THEN 'ADMIN_DECISION'
+    WHEN 'Mở lại' THEN 'REOPENED'
+    WHEN 'Hủy ca vắng' THEN 'ABSENCE_CANCELLED'
+    WHEN 'Có logwork' THEN 'HAS_LOGWORK'
+  END
+  WHERE source IN ('Admin xử lý', 'Mở lại', 'Hủy ca vắng', 'Có logwork');
+  -- #223: trạng thái ca (ca nghỉ thành mã HR) và trạng thái logwork của bản ghi chấm công.
+  CREATE TEMP TABLE shift_status_codes (old text PRIMARY KEY, new text NOT NULL) ON COMMIT DROP;
+  INSERT INTO shift_status_codes VALUES
+    ('Đúng giờ', 'ON_TIME'), ('Muộn', 'LATE'), ('Nghỉ phép (P)', 'P'), ('Nghỉ ốm (Ô)', 'Ô'),
+    ('Nghỉ không lương (KL)', 'KL'), ('Nghỉ lễ (L)', 'L'), ('Vắng (Ro)', 'Ro');
+  UPDATE attendance_records a SET shift1_status = c.new FROM shift_status_codes c WHERE a.shift1_status = c.old;
+  UPDATE attendance_records a SET shift2_status = c.new FROM shift_status_codes c WHERE a.shift2_status = c.old;
+  UPDATE attendance_records SET logwork_status = CASE logwork_status
+    WHEN 'Có' THEN 'LOGGED' WHEN 'Không' THEN 'MISSING' WHEN 'Đã giải trình' THEN 'EXPLAINED'
+    WHEN 'Lỗi đọc' THEN 'READ_ERROR' WHEN 'Không áp dụng' THEN 'NOT_REQUIRED' ELSE logwork_status END;
+  -- Trạng thái đơn (#222).
+  UPDATE requests SET status = CASE status
+    WHEN 'Chờ duyệt' THEN 'OPEN'
+    WHEN 'Tạm hoãn' THEN 'PENDING'
+    WHEN 'Đã duyệt' THEN 'ACCEPTED'
+    WHEN 'Từ chối' THEN 'REJECTED'
+    WHEN 'Quá hạn' THEN 'EXPIRED'
+    WHEN 'Đã hủy' THEN 'CANCELLED'
+    WHEN 'Đã có logwork' THEN 'HAS_LOGWORK'
+    ELSE status
+  END;
+  -- Giá trị cũ/mới của log Status (#222): trạng thái đơn, có thể kèm quyết định ca vắng trong ngoặc,
+  -- vd. 'Đã duyệt (P, Cả ngày, Vi phạm nội quy)' thành 'ACCEPTED (P, FULL_DAY, RULE_BREACH)'.
+  UPDATE adjustment_logs SET
+    old_value = (
+      SELECT replace(replace(regexp_replace(old_value, '^' || o, n), 'Cả ngày', 'FULL_DAY'), 'Vi phạm nội quy', 'RULE_BREACH')
+      FROM (VALUES ('Chờ duyệt', 'OPEN'), ('Tạm hoãn', 'PENDING'), ('Đã duyệt', 'ACCEPTED'), ('Từ chối', 'REJECTED'),
+        ('Quá hạn', 'EXPIRED'), ('Đã hủy', 'CANCELLED'), ('Đã có logwork', 'HAS_LOGWORK'), ('', '')) AS m(o, n)
+      WHERE old_value LIKE o || '%' ORDER BY length(o) DESC LIMIT 1
+    ),
+    new_value = (
+      SELECT replace(replace(regexp_replace(new_value, '^' || o, n), 'Cả ngày', 'FULL_DAY'), 'Vi phạm nội quy', 'RULE_BREACH')
+      FROM (VALUES ('Chờ duyệt', 'OPEN'), ('Tạm hoãn', 'PENDING'), ('Đã duyệt', 'ACCEPTED'), ('Từ chối', 'REJECTED'),
+        ('Quá hạn', 'EXPIRED'), ('Đã hủy', 'CANCELLED'), ('Đã có logwork', 'HAS_LOGWORK'), ('', '')) AS m(o, n)
+      WHERE new_value LIKE o || '%' ORDER BY length(o) DESC LIMIT 1
+    )
+  WHERE field = 'Status';
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

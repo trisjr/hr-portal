@@ -17,16 +17,16 @@ export const REQUEST_TITLE: Record<RequestType, string> = {
 };
 
 export const SHIFT_LABELS: Record<ShiftName, string> = {
-  Sáng: 'Morning',
-  Chiều: 'Afternoon',
+  MORNING: 'Morning',
+  AFTERNOON: 'Afternoon',
 };
 
 export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
-  'Chờ duyệt': 'Open',
-  'Tạm hoãn': 'Pending',
-  'Đã duyệt': 'Accepted',
-  'Từ chối': 'Rejected',
-  'Quá hạn': 'Expired',
-  'Đã hủy': 'Checked in',
-  'Đã có logwork': 'Has logwork',
+  OPEN: 'Open',
+  PENDING: 'Pending',
+  ACCEPTED: 'Accepted',
+  REJECTED: 'Rejected',
+  EXPIRED: 'Expired',
+  CANCELLED: 'Checked in',
+  HAS_LOGWORK: 'Has logwork',
 };

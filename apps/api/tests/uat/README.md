@@ -34,7 +34,7 @@ Chạy ngày 04/12/2026, từ `apps/api/`: `TZ=UTC pnpm vitest run tests/uat/`: 
 | 14 | 18:00 trang báo cáo ngày vai CEO (chỉ tỷ lệ); link đến CEO | `uat-14-bao-cao-ngay-ceo.test.ts` | Xanh (3 test) |
 | 15 | Thứ 6: 3 trang báo cáo tuần; link 18:00 đến Admin, owner, Head và CEO | `uat-15-bao-cao-tuan.test.ts` | Xanh (4 test) |
 | 16 | Trang xuất công | `uat-16-xuat-cong.test.ts` | Xanh (6 test, đã nối `rescanLeaves` thật), 1 skip cần E5 |
-| 17 | Magic link đầu cuối: xin link, flow nhận thẻ `LOGIN_LINK`, đăng nhập, link dùng một lần; flow chết thì thử 5 lần rồi `Lỗi` và lên báo cáo ngày Admin; khởi động lại vẫn gửi tiếp `Chờ gửi` | `uat-17-magic-link.test.ts` (`buildService` trên Postgres (PGlite), `createFlowClient` tới máy chủ HTTP giả) | Xanh (5 test) |
+| 17 | Magic link đầu cuối: xin link, flow nhận thẻ `LOGIN_LINK`, đăng nhập, link dùng một lần; flow chết thì thử 5 lần rồi `FAILED` và lên báo cáo ngày Admin; khởi động lại vẫn gửi tiếp `QUEUED` | `uat-17-magic-link.test.ts` (`buildService` trên Postgres (PGlite), `createFlowClient` tới máy chủ HTTP giả) | Xanh (5 test) |
 | 18 | Thêm, sửa, xóa dòng logwork trên màn Check-out chiều; mỗi lần ghi tính lại `LogworkStatus`, `ClickUpTasks`; `Lỗi đọc` đã lưu giữ nguyên qua job cả ngày (cả job cuối ngày) khi không có lần ghi mới | `uat-18-logwork-check-out-chieu.test.ts` | Xanh (14 test) |
 | 19 | Trang Logwork: ngày làm việc của tháng (mới nhất trước, đánh dấu nghỉ phép cả ngày); thêm, sửa, xóa dòng của ngày trước trong tháng chưa chốt tính lại `LogworkStatus` ngày đó; tháng đã chốt, ngày sau hôm nay, cuối tuần, ngày lễ bị từ chối | `uat-19-trang-logwork.test.ts` | Xanh (6 test) |
 | 20 | Dòng logwork có giờ và link, không có trạng thái: giờ là lúc thêm, sửa không đổi; dòng trong ngày xếp theo giờ; link không phải `http(s)` bị từ chối; lượt ghi kèm status bị bỏ qua; `ClickUpTasks` là `[HH:MM] Hạng mục — Nội dung` kèm link thụt vào | `uat-20-dong-logwork-gio-link.test.ts` | Xanh (6 test) |
@@ -69,7 +69,7 @@ thông báo tới điện thoại, link mở đúng trang, đăng nhập Entra t
 ### Kịch bản 1: 25 người cùng bấm
 
 25 lượt Check-in sáng cùng lúc, mỗi người một bản ghi mới, giờ bấm 08:00 + i phút (có người đúng giờ, có người muộn).
-Kiểm: đủ 25 bản ghi, mỗi bản ghi đúng một item, đúng RecordID, In sáng đúng giờ bấm, SourceAudit có `Tự bấm Teams`;
+Kiểm: đủ 25 bản ghi, mỗi bản ghi đúng một item, đúng RecordID, In sáng đúng giờ bấm, SourceAudit có `SELF`;
 0 dòng log điều chỉnh (tự bấm không ghi log). Trước khi chạy mà ngày đó đã có bản ghi STRESS thì báo không đạt.
 
 ### Kịch bản 2: 25 lượt cùng lúc vào 1 bản ghi
@@ -91,7 +91,7 @@ của dòng nào. Hai lượt cùng đọc một bản ghi rồi cùng ghi (mấ
 
 **Thước đo (cả 2 kịch bản)**: 0 lượt bị reject (promise của handler lỗi), 0 `notice` (handler trả message thay vì trang), bản ghi
 cuối đủ mốc như bảng trên, đủ dòng log (kịch bản 1: 0; kịch bản 2: 24), cột tính toán của bản ghi cuối khớp `computeDay`
-trên chính các mốc đó, SourceAudit đủ nguồn (kịch bản 2: `Tự bấm Teams` và `ADMIN_PROXY`).
+trên chính các mốc đó, SourceAudit đủ nguồn (kịch bản 2: `SELF` và `ADMIN_PROXY`).
 
 **Chỗ chưa đủ mạnh:**
 - Chưa có lượt **làm mới của jobs** (`src/jobs` chưa cài). Phần 2 nên thêm lượt tính lại không đổi mốc và kiểm cột tính toán.

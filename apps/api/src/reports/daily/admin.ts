@@ -128,7 +128,7 @@ export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyD
 
 const item = (text: string) => ({ text, approvalRequestId: null });
 
-const statusOf = (p: PendingItem) => (p.request.status === 'Tạm hoãn' ? L.openStatus['Tạm hoãn'] : L.openStatus['Chờ duyệt']);
+const statusOf = (p: PendingItem) => (p.request.status === 'PENDING' ? L.openStatus.PENDING : L.openStatus.OPEN);
 
 export function renderAdminDaily(data: AdminDailyData): ReportDocument {
   const H = L.headings;
@@ -211,7 +211,7 @@ export function renderAdminDaily(data: AdminDailyData): ReportDocument {
         items: data.absentShifts.map((p) => ({
           text: L.absentLine(
             p.requesterName,
-            shiftWord(p.request.shift ?? 'Sáng'),
+            shiftWord(p.request.shift ?? 'MORNING'),
             formatDate(p.request.workDate),
             statusOf(p),
           ),

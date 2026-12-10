@@ -48,7 +48,7 @@ async function seededWeek() {
   await seed('TNM010', WED, morning(WED));
   await seed('TNM003', WED, morning(WED, '08:20'));
   await seed('TNM011', WED, morning(WED));
-  s.h.repos.leaves.seed([{ personnelId: 'TNM011', date: parseLocalDate(TUE), type: 'P', half: 'Cả ngày' }]);
+  s.h.repos.leaves.seed([{ personnelId: 'TNM011', date: parseLocalDate(TUE), type: 'P', half: 'FULL_DAY' }]);
   await s.h.cache.refresh();
   return s;
 }

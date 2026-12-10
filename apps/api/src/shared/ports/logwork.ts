@@ -4,9 +4,9 @@ import type { LocalDate } from '../time.js';
 
 export type LogworkLine = Pick<LogworkEntry, 'addedAt' | 'category' | 'content' | 'links'>;
 
-/** `Có`: ngày đó có ít nhất một dòng logwork. `Không`: không có dòng nào. */
+/** `LOGGED`: ngày đó có ít nhất một dòng logwork. `MISSING`: không có dòng nào. */
 export interface DailyLogwork {
-  status: 'Có' | 'Không';
+  status: 'LOGGED' | 'MISSING';
   /** Theo giờ. */
   lines: LogworkLine[];
 }

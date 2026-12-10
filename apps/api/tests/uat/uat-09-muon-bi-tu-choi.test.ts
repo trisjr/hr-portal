@@ -28,18 +28,18 @@ function setup() {
 
 /** TNM001 vào muộn lúc `inAt`, gửi `reason` (chuỗi rỗng = bỏ trống), rồi đủ 3 mốc còn lại. */
 async function lateDay(sim: SiteSim, date: string, inAt: string, reason: string, outAfternoon = '17:30') {
-  const lateCard = await sim.punch('TNM001', date, 'CHECK_IN', 'Sáng', inAt);
+  const lateCard = await sim.punch('TNM001', date, 'CHECK_IN', 'MORNING', inAt);
   sim.at(date, inAt);
   const afterReason = await sim.pressLateReason('TNM001', lateCard, reason);
-  await sim.punch('TNM001', date, 'CHECK_OUT', 'Sáng', '12:00');
-  await sim.punch('TNM001', date, 'CHECK_IN', 'Chiều', '13:30');
-  await sim.punch('TNM001', date, 'CHECK_OUT', 'Chiều', outAfternoon);
+  await sim.punch('TNM001', date, 'CHECK_OUT', 'MORNING', '12:00');
+  await sim.punch('TNM001', date, 'CHECK_IN', 'AFTERNOON', '13:30');
+  await sim.punch('TNM001', date, 'CHECK_OUT', 'AFTERNOON', outAfternoon);
   return { lateCard, afterReason };
 }
 
 async function adminRejects(sim: SiteSim, date: string, time: string, note: string) {
   sim.at(date, time);
-  const requestId = requestIdOf('LATE_GRACE', d(date), 'TNM001', 'Sáng');
+  const requestId = requestIdOf('LATE_GRACE', d(date), 'TNM001', 'MORNING');
   await sim.approvalViewFor('TNM020', requestId);
   return sim.pressDecision('TNM020', requestId, 'reject', { note });
 }
@@ -52,18 +52,18 @@ describe('UAT #9: muộn bị Admin từ chối ân hạn, thời gian muộn tr
 
     expect(expectView(decided, 'approval').view.state).toMatchObject({
       kind: 'decided',
-      status: 'Từ chối',
+      status: 'REJECTED',
       decidedByName: 'Hoàng Admin 1',
       decidedAt: vn(MON, '18:30'),
     });
-    expect(await h.repos.requests.get(requestIdOf('LATE_GRACE', d(MON), 'TNM001', 'Sáng'))).toMatchObject({
-      status: 'Từ chối',
+    expect(await h.repos.requests.get(requestIdOf('LATE_GRACE', d(MON), 'TNM001', 'MORNING'))).toMatchObject({
+      status: 'REJECTED',
       decidedBy: 'TNM020',
       note: 'Rejection note: Không chấp nhận lý do',
     });
     // Không được ân hạn thì không có làm bù: 25 phút giữ nguyên (design mục 7).
     expect(await sim.record('TNM001', MON)).toMatchObject({
-      shift1Status: 'Muộn',
+      shift1Status: 'LATE',
       dailyCode: 'X',
       lateMinutes: 25,
       shortfallMinutes: 25,

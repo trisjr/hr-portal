@@ -25,7 +25,7 @@ test('attendanceRate: ma trận 6 người cho 6/10 = 60.0%, 1 ca đang mở', (
 test('attendanceRate: ca Muộn có LATE_GRACE chờ vẫn vào tử số', () => {
   const em = matrixFacts().filter((f) => f.personnelId === PEOPLE.em.personnelId);
   const afternoon = em[0]!.shifts[1];
-  expect([afternoon.status, afternoon.cell]).toEqual(['Muộn', 'Chờ']);
+  expect([afternoon.status, afternoon.cell]).toEqual(['LATE', 'PENDING']);
   const r = attendanceRate(em);
   // Chiều (Muộn, ô Chờ) vào tử số; sáng (Ro) chỉ ở mẫu số.
   expect([r.numerator, r.denominator]).toEqual([1, 2]);
@@ -86,7 +86,7 @@ test('onTimeRate: 6/8 = 75.0%, tính cả ca chưa có Out', () => {
 
 test('onTimeRate: ca không có In và ca ngoài phạm vi không tính', () => {
   const facts = [
-    makeFact({ shifts: [{ hasIn: false, status: 'Vắng (Ro)', cell: 'Ro' }, { lateMinutes: 20 }] }),
+    makeFact({ shifts: [{ hasIn: false, status: 'Ro', cell: 'Ro' }, { lateMinutes: 20 }] }),
     makeFact({ shifts: [{ cell: '—', status: null }, { cell: '—', status: null, hasIn: false }] }),
   ];
   const r = onTimeRate(facts);
@@ -100,7 +100,7 @@ test('absenceRate: 5/11 = 45.5%, KL và Ro vào tử số, ca đang mở ra kh�
 });
 
 test('absenceRate: ngày lễ không vào mẫu số', () => {
-  const r = absenceRate([makeFact({ shifts: [{ status: 'Nghỉ lễ (L)', cell: 'L' }, { status: 'Nghỉ lễ (L)', cell: 'L' }] })]);
+  const r = absenceRate([makeFact({ shifts: [{ status: 'L', cell: 'L' }, { status: 'L', cell: 'L' }] })]);
   expect(r.denominator).toBe(0);
   expect(r.value).toBeNull();
 });

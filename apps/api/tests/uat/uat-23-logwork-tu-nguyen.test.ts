@@ -38,10 +38,10 @@ async function updateEmployee(h: H, personnelId: string, patch: Partial<Employee
 
 /** Sáng đủ, vào ca chiều đúng giờ; trả màn Check-out chiều nhận lúc 17:30. */
 async function untilCheckOut(sim: SiteSim, personnelId: string) {
-  await sim.punch(personnelId, DAY, 'CHECK_IN', 'Sáng', '08:00');
-  await sim.punch(personnelId, DAY, 'CHECK_OUT', 'Sáng', '12:00');
-  await sim.punch(personnelId, DAY, 'CHECK_IN', 'Chiều', '13:30');
-  return sim.punchView(personnelId, DAY, 'CHECK_OUT', 'Chiều');
+  await sim.punch(personnelId, DAY, 'CHECK_IN', 'MORNING', '08:00');
+  await sim.punch(personnelId, DAY, 'CHECK_OUT', 'MORNING', '12:00');
+  await sim.punch(personnelId, DAY, 'CHECK_IN', 'AFTERNOON', '13:30');
+  return sim.punchView(personnelId, DAY, 'CHECK_OUT', 'AFTERNOON');
 }
 
 const noLogworkRequests = async (h: H, date: string) =>
@@ -131,7 +131,7 @@ describe('Nghĩa vụ không đổi', () => {
     for (const p of ['TNM001', 'TNM002', 'TNM003']) await sim.fullDay(p, DAY, FULL_DAY);
     sim.at(DAY, '17:40');
     viewIn(await sim.addLogworkOn('TNM003', DAY, LINE));
-    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('Không áp dụng');
+    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('NOT_REQUIRED');
 
     h.clock.set(vn(DAY, '23:59'));
     await h.jobs.tick();
@@ -141,9 +141,9 @@ describe('Nghĩa vụ không đổi', () => {
     expect((await noLogworkRequests(h, DAY)).map((r) => r.personnelId)).toEqual(['TNM001']);
     const cards = h.recorder.sent.filter((s) => s.intent.kind === 'APPROVAL');
     expect(cards).toHaveLength(1);
-    expect((await sim.record('TNM002', DAY))?.logworkStatus).toBe('Không áp dụng');
-    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('Không áp dụng');
-    expect((await sim.record('TNM001', DAY))?.logworkStatus).toBe('Không');
+    expect((await sim.record('TNM002', DAY))?.logworkStatus).toBe('NOT_REQUIRED');
+    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('NOT_REQUIRED');
+    expect((await sim.record('TNM001', DAY))?.logworkStatus).toBe('MISSING');
   });
 
   it('thôi phải logwork: dòng cũ còn, vẫn ghi được, ngày thiếu logwork đã tạo vẫn mở và Admin quyết được', async () => {
@@ -153,7 +153,7 @@ describe('Nghĩa vụ không đổi', () => {
     h.clock.set(vn(DAY, '23:59'));
     await h.jobs.tick();
     const [request] = await noLogworkRequests(h, DAY);
-    expect(request?.status).toBe('Chờ duyệt');
+    expect(request?.status).toBe('OPEN');
 
     sim.at('2026-12-08', '10:00');
     viewIn(await sim.addLogworkOn('TNM001', '2026-12-08', LINE));
@@ -164,10 +164,10 @@ describe('Nghĩa vụ không đổi', () => {
     const page = await sim.logworkPage('TNM001', '2026-12');
     expect(page.required).toBe(false);
     expect(page.days.find((x) => x.date === '2026-12-08')?.entries.map((e) => e.content)).toEqual([LINE.content, 'Họp']);
-    expect((await h.repos.requests.get(request!.requestId))?.status).toBe('Chờ duyệt');
+    expect((await h.repos.requests.get(request!.requestId))?.status).toBe('OPEN');
 
     await sim.pressDecision('TNM020', request!.requestId, 'reject');
-    expect((await h.repos.requests.get(request!.requestId))?.status).toBe('Từ chối');
+    expect((await h.repos.requests.get(request!.requestId))?.status).toBe('REJECTED');
     const employee = (await h.repos.employees.list()).find((e) => e.personnelId === 'TNM001')!;
     const day = h.rules.describeDay({
       employee,
@@ -206,9 +206,9 @@ describe('Báo cáo tuần đếm dòng tự nguyện', () => {
     viewIn(await sim.addLogworkOn('TNM003', DAY, { ...LINE, content: 'Họp' }));
 
     h.clock.set(vn('2026-12-11', '18:15'));
-    const pixel = await loadReport(h.siteDeps, { period: 'Tuần', audience: { role: 'Head', unit: unitOf('Pixel') }, date: d('2026-12-11') });
+    const pixel = await loadReport(h.siteDeps, { period: 'WEEKLY', audience: { role: 'Head', unit: unitOf('Pixel') }, date: d('2026-12-11') });
     expect(metricsOf(pixel, 'Logwork')).toEqual({ 'Logwork Lines': '2' });
-    const ceo = await loadReport(h.siteDeps, { period: 'Tuần', audience: { role: 'CEO' }, date: d('2026-12-11') });
+    const ceo = await loadReport(h.siteDeps, { period: 'WEEKLY', audience: { role: 'CEO' }, date: d('2026-12-11') });
     const ranking = sectionOf(ceo, 'Unit Ranking');
     expect(ranking.kind === 'table' && ranking.rows.map((r) => [r[1], r[4]])).toEqual(
       expect.arrayContaining([
@@ -217,7 +217,7 @@ describe('Báo cáo tuần đếm dòng tự nguyện', () => {
       ]),
     );
 
-    const before = await loadReport(h.siteDeps, { period: 'Tuần', audience: { role: 'Head', unit: unitOf('Pixel') }, date: d('2026-12-04') });
+    const before = await loadReport(h.siteDeps, { period: 'WEEKLY', audience: { role: 'Head', unit: unitOf('Pixel') }, date: d('2026-12-04') });
     expect(metricsOf(before, 'Logwork')).toEqual({ 'Logwork Lines': '0' });
   });
 });

@@ -10,7 +10,7 @@ export type RequestDraft = Pick<
 >;
 
 /**
- * Tạo đơn `Chờ duyệt` và gửi thẻ duyệt vào Nhóm Admin (design mục 9, issue #35).
+ * Tạo đơn `OPEN` và gửi thẻ duyệt vào Nhóm Admin (design mục 9, issue #35).
  * Đơn trùng mã thì dùng lại, không gửi thẻ lần nữa.
  */
 export async function submitRequest(
@@ -26,7 +26,7 @@ export async function submitRequest(
   const request = await deps.requests.create({
     ...draft,
     personnelId: requester.personnelId,
-    status: 'Chờ duyệt',
+    status: 'OPEN',
     approver: approver?.personnelId ?? null,
     decidedBy: null,
     decidedAt: null,

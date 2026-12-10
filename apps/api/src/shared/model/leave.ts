@@ -1,7 +1,7 @@
 import type { LocalDate } from '../time.js';
 
 export type LeaveType = 'P' | 'Ô' | 'KL';
-export type LeaveHalf = 'Cả ngày' | 'Sáng' | 'Chiều';
+export type LeaveHalf = 'FULL_DAY' | 'MORNING' | 'AFTERNOON';
 
 /** Một item của `HR_Leaves`. */
 export interface Leave {

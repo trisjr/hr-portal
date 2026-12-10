@@ -399,7 +399,7 @@ describe('sau khi đổi tên', () => {
     const day = '2026-12-04';
     const ocean = { id: await s.unitId('Ocean'), name: 'Ocean' };
     await s.h.repos.attendance.mutate(recordIdOf(parseLocalDate(day), 'TNM001'), () =>
-      makeRecord('TNM001', day, { unit: ocean, inMorning: punch(day, '08:20'), shift1Status: 'Muộn', lateMinutes: 20 }),
+      makeRecord('TNM001', day, { unit: ocean, inMorning: punch(day, '08:20'), shift1Status: 'LATE', lateMinutes: 20 }),
     );
     expect((await s.rename(ocean.id, { name: RENAMED })).status).toBe(200);
     for (const [path, upn] of [

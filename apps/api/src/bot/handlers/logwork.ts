@@ -151,7 +151,7 @@ async function categoryAllowed(deps: BotDeps, actor: Employee, a: LogworkWrite):
  */
 async function syncMissingLogwork(deps: BotDeps, person: Employee, workDate: LocalDate, hasLines: boolean, now: Date): Promise<void> {
   const requestId = requestIdOf('NO_LOGWORK', workDate, person.personnelId, null);
-  const affected = (s: RequestStatus) => (hasLines ? isOpenRequest(s) : s === 'Đã có logwork');
+  const affected = (s: RequestStatus) => (hasLines ? isOpenRequest(s) : s === 'HAS_LOGWORK');
   try {
     const request = await deps.requests.get(requestId);
     if (request === null || !affected(request.status)) return;
@@ -163,15 +163,15 @@ async function syncMissingLogwork(deps: BotDeps, person: Employee, workDate: Loc
       previous = current.status;
       changed = true;
       return hasLines
-        ? { ...current, status: 'Đã có logwork', decidedBy: person.personnelId, decidedAt: now, version: current.version + 1 }
-        : { ...current, status: 'Chờ duyệt', decidedBy: null, decidedAt: null, version: current.version + 1 };
+        ? { ...current, status: 'HAS_LOGWORK', decidedBy: person.personnelId, decidedAt: now, version: current.version + 1 }
+        : { ...current, status: 'OPEN', decidedBy: null, decidedAt: null, version: current.version + 1 };
     });
     if (!changed) return;
     await appendStatusLog(deps, {
       at: now,
       actor: person.personnelId,
       subject: person.personnelId,
-      source: 'Có logwork',
+      source: 'HAS_LOGWORK',
       recordId: requestId,
       field: 'Status',
       oldValue: previous,
@@ -369,7 +369,7 @@ export async function writeLogwork(
 
 /** Màn Check-out chiều của ngày `workDate` lúc `now`: màn trả về sau lượt ghi dòng logwork hay bản nháp từ site. */
 export async function checkOutView(deps: BotDeps, personnelId: string, workDate: LocalDate, now: Date): Promise<ActionResult> {
-  return viewResult(await viewOfIntent(deps, personnelId, { kind: 'CHECK_OUT', workDate, shift: 'Chiều' }, now));
+  return viewResult(await viewOfIntent(deps, personnelId, { kind: 'CHECK_OUT', workDate, shift: 'AFTERNOON' }, now));
 }
 
 /** Lượt thêm, sửa, xóa dòng logwork từ màn Check-out chiều hay trang Logwork: ghi qua `writeLogwork`, trả màn Check-out chiều của ngày đó. */

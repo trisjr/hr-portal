@@ -174,7 +174,7 @@ const punchData = (
   personnelId: string,
   workDate: LocalDate,
   card: 'CHECK_IN' | 'CHECK_OUT',
-  shift: 'Sáng' | 'Chiều',
+  shift: 'MORNING' | 'AFTERNOON',
 ) => ({
   verb: 'punch',
   personnelId,
@@ -241,7 +241,7 @@ export async function runCrowd(instances: BotDeps[], workDate: LocalDate): Promi
       personnelId: p,
       at: expected.get(p)!,
       verb: 'punch',
-      data: punchData(p, workDate, 'CHECK_IN', 'Sáng'),
+      data: punchData(p, workDate, 'CHECK_IN', 'MORNING'),
     })),
   );
 
@@ -255,7 +255,7 @@ export async function runCrowd(instances: BotDeps[], workDate: LocalDate): Promi
     const r = found[0]!;
     if (r.recordId !== recordIdOf(workDate, p)) problems.push(`${p}: RecordID ${r.recordId}`);
     if (!sameTime(r.inMorning, inAt)) problems.push(`${r.recordId}: In sáng ${String(r.inMorning?.toISOString())}, kỳ vọng ${inAt.toISOString()}`);
-    if (!r.sourceAudit.includes('Tự bấm Teams')) problems.push(`${r.recordId}: thiếu SourceAudit Tự bấm Teams`);
+    if (!r.sourceAudit.includes('SELF')) problems.push(`${r.recordId}: thiếu SourceAudit SELF`);
   }
   const ids = new Set(STRESS_IDS.map((p) => recordIdOf(workDate, p)));
   const logs = (await deps.logs.listInRange(workDate, workDate)).filter((l) => ids.has(l.recordId));
@@ -280,7 +280,7 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
 
   // Chuẩn bị, tuần tự.
   const setup = await burst([deps], [
-    { label: 'Chuẩn bị: Check-in sáng', personnelId: owner, at: at(workDate, '08:10'), verb: 'punch', data: punchData(owner, workDate, 'CHECK_IN', 'Sáng') },
+    { label: 'Chuẩn bị: Check-in sáng', personnelId: owner, at: at(workDate, '08:10'), verb: 'punch', data: punchData(owner, workDate, 'CHECK_IN', 'MORNING') },
   ]);
   const prepared = await deps.attendance.get(recordId);
   if (setup.some((o) => o.status !== 'view') || prepared?.inMorning == null) {
@@ -299,7 +299,7 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
     return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
   };
   const turns: Turn[] = [
-    { label: 'Check-out chiều', personnelId: owner, at: burstAt, verb: 'punch', data: punchData(owner, workDate, 'CHECK_OUT', 'Chiều') },
+    { label: 'Check-out chiều', personnelId: owner, at: burstAt, verb: 'punch', data: punchData(owner, workDate, 'CHECK_OUT', 'AFTERNOON') },
     {
       label: 'Chấm hộ Out sáng 12:00',
       personnelId: STRESS_ADMIN,
@@ -329,7 +329,7 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
     if (!sameTime(final.inMorning, prepared.inMorning)) problems.push(`${recordId}: In sáng bị đổi`);
     if (!sameTime(final.outMorning, at(workDate, '12:00'))) problems.push(`${recordId}: Out sáng ${String(final.outMorning?.toISOString())}, kỳ vọng 12:00 do chấm hộ`);
     if (!sameTime(final.outAfternoon, burstAt)) problems.push(`${recordId}: Out chiều ${String(final.outAfternoon?.toISOString())}, kỳ vọng ${burstAt.toISOString()} do tự bấm`);
-    for (const s of ['Tự bấm Teams', 'ADMIN_PROXY'] as const) {
+    for (const s of ['SELF', 'ADMIN_PROXY'] as const) {
       if (!final.sourceAudit.includes(s)) problems.push(`${recordId}: SourceAudit thiếu ${s}`);
     }
     problems.push(...checkProxyChain(proxyLogs, proxyTimes, final));

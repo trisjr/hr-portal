@@ -28,14 +28,14 @@ import { onTimeRate } from './rates.js';
 const C = LABELS.charts;
 
 type Shift = Partial<ShiftFact>;
-const A: Shift = { status: 'Đúng giờ', cell: 'X', hasIn: true };
-const LEAVE_P: Shift = { status: 'Nghỉ phép (P)', cell: 'P', hasIn: false, hasOut: false };
-const LEAVE_KL: Shift = { status: 'Nghỉ không lương (KL)', cell: 'KL', hasIn: false, hasOut: false };
-const HOLIDAY: Shift = { status: 'Nghỉ lễ (L)', cell: 'L', hasIn: false, hasOut: false };
-const RO: Shift = { status: 'Vắng (Ro)', cell: 'Ro', hasIn: false, hasOut: false };
+const A: Shift = { status: 'ON_TIME', cell: 'X', hasIn: true };
+const LEAVE_P: Shift = { status: 'P', cell: 'P', hasIn: false, hasOut: false };
+const LEAVE_KL: Shift = { status: 'KL', cell: 'KL', hasIn: false, hasOut: false };
+const HOLIDAY: Shift = { status: 'L', cell: 'L', hasIn: false, hasOut: false };
+const RO: Shift = { status: 'Ro', cell: 'Ro', hasIn: false, hasOut: false };
 const OPEN: Shift = { status: null, cell: null, hasIn: false, hasOut: false };
 const OUT: Shift = { status: null, cell: '—', hasIn: false, hasOut: false };
-const LATE: Shift = { status: 'Muộn', cell: 'X', hasIn: true, lateMinutes: 20 };
+const LATE: Shift = { status: 'LATE', cell: 'X', hasIn: true, lateMinutes: 20 };
 
 const day = (a: Shift, b: Shift = a, over: Parameters<typeof makeFact>[0] = {}) => makeFact({ ...over, shifts: [a, b] });
 
@@ -160,11 +160,11 @@ describe('cơ cấu ca', () => {
     const facts = [
       day(A, LATE),
       day(LEAVE_P, LEAVE_KL),
-      day({ ...LEAVE_P, status: 'Nghỉ ốm (Ô)', cell: 'Ô' }, HOLIDAY),
+      day({ ...LEAVE_P, status: 'Ô', cell: 'Ô' }, HOLIDAY),
       day(RO, OPEN),
       day(OUT, OUT),
       // Muộn đang chờ ân hạn: status vẫn là Muộn, ô là Chờ.
-      day({ ...LATE, cell: 'Chờ' }, OUT),
+      day({ ...LATE, cell: 'PENDING' }, OUT),
     ];
     expect(shiftMix(facts)).toEqual({ onTime: 1, late: 2, leave: 3, holiday: 1, missing: 1, open: 1 });
   });
@@ -260,7 +260,7 @@ describe('cơ cấu người', () => {
 });
 
 describe('xếp hạng', () => {
-  const late = (fullName: string, lateMinutes: number, shift: 'Sáng' | 'Chiều' = 'Sáng', graced = false) => ({
+  const late = (fullName: string, lateMinutes: number, shift: 'MORNING' | 'AFTERNOON' = 'MORNING', graced = false) => ({
     personnelId: fullName,
     fullName,
     shift,
@@ -269,7 +269,7 @@ describe('xếp hạng', () => {
   });
 
   test('lateRanking: phút giảm dần, rồi theo tên; có note ca và graced; graced thì trung tính', () => {
-    const section = lateRanking('Late', [late('Bình', 20), late('An', 20, 'Chiều'), late('Cúc', 45, 'Sáng', true), late('Dũng', 23)], 'None');
+    const section = lateRanking('Late', [late('Bình', 20), late('An', 20, 'AFTERNOON'), late('Cúc', 45, 'MORNING', true), late('Dũng', 23)], 'None');
     expect(section.rows).toEqual([
       { label: 'Cúc', value: 45, display: C.minutes(45), note: 'morning shift, graced', tone: 'neutral' },
       { label: 'Dũng', value: 23, display: '23 min', note: 'morning shift', tone: 'warning' },
@@ -323,15 +323,15 @@ describe('lưới người × ngày × ca', () => {
   test('mã ô: X muộn là số phút, X đúng giờ là X, nghỉ là chính mã, Ro, Chờ; —, null và người không eligible là null', () => {
     const facts = [
       row('An', MON, { ...LATE, lateMinutes: 12 }, A),
-      row('An', TUE, LEAVE_P, { ...LATE, cell: 'Chờ' }),
+      row('An', TUE, LEAVE_P, { ...LATE, cell: 'PENDING' }),
       row('Bình', MON, { ...LEAVE_KL, cell: 'KL' }, { ...HOLIDAY }),
-      row('Bình', TUE, { ...LEAVE_P, status: 'Nghỉ ốm (Ô)', cell: 'Ô' }, RO),
+      row('Bình', TUE, { ...LEAVE_P, status: 'Ô', cell: 'Ô' }, RO),
       row('Cúc', MON, OUT, OPEN),
       row('Cúc', TUE, A, A, { eligible: false }),
     ];
     const grid = attendanceGrid(facts, [MON, TUE]);
     const cells = (name: string) => grid.rows.find((r) => r.person.fullName === name)?.cells.map((c) => c?.code ?? null);
-    expect(cells('An')).toEqual(['X', 'X', 'P', 'Chờ']);
+    expect(cells('An')).toEqual(['X', 'X', 'P', 'PENDING']);
     expect(cells('Bình')).toEqual(['KL', 'L', 'Ô', 'Ro']);
     // Cúc: thứ 2 ngoài phạm vi và ca mở; thứ 3 không còn trong hạn nên không có fact nào.
     expect(cells('Cúc')).toEqual([null, null, null, null]);
@@ -342,7 +342,7 @@ describe('lưới người × ngày × ca', () => {
     expect(byName('An')[0]).toEqual({ code: '12', tone: 'warning', title: 'Mon 30/11, morning: late 12 min' });
     expect(byName('An')[1]).toEqual({ code: 'X', tone: 'good', title: 'Mon 30/11, afternoon: on time' });
     expect(byName('An')[2]).toEqual({ code: 'P', tone: 'neutral', title: 'Tue 01/12, morning: annual leave' });
-    expect(byName('An')[3]).toEqual({ code: 'Chờ', tone: 'neutral', title: 'Tue 01/12, afternoon: pending decision' });
+    expect(byName('An')[3]).toEqual({ code: 'Pending', tone: 'neutral', title: 'Tue 01/12, afternoon: pending decision' });
     expect(byName('Bình').map((c) => [c?.code, c?.tone])).toEqual([
       ['KL', 'neutral'],
       ['L', 'neutral'],
@@ -385,7 +385,7 @@ describe('lưới người × ngày × ca', () => {
       { code: 'KL', label: 'Unpaid leave', tone: 'neutral' },
       { code: 'L', label: 'Holiday', tone: 'neutral' },
       { code: 'Ro', label: 'Missing data', tone: 'critical' },
-      { code: 'Chờ', label: 'Pending decision', tone: 'neutral' },
+      { code: 'Pending', label: 'Pending decision', tone: 'neutral' },
     ]);
   });
 

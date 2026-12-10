@@ -23,9 +23,9 @@ async function setup() {
 }
 
 async function untilAfternoonIn(sim: SiteSim) {
-  await sim.punch('TNM002', DAY, 'CHECK_IN', 'Sáng', '08:00');
-  await sim.punch('TNM002', DAY, 'CHECK_OUT', 'Sáng', '12:00');
-  await sim.punch('TNM002', DAY, 'CHECK_IN', 'Chiều', '13:30');
+  await sim.punch('TNM002', DAY, 'CHECK_IN', 'MORNING', '08:00');
+  await sim.punch('TNM002', DAY, 'CHECK_OUT', 'MORNING', '12:00');
+  await sim.punch('TNM002', DAY, 'CHECK_IN', 'AFTERNOON', '13:30');
 }
 
 describe('ClickUpTasks của người ghi tự nguyện', () => {
@@ -34,29 +34,29 @@ describe('ClickUpTasks của người ghi tự nguyện', () => {
     await untilAfternoonIn(sim);
     sim.at(DAY, '17:32');
     const added = viewIn(await sim.addLogworkOn('TNM002', DAY, LINE));
-    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'Không áp dụng', clickUpTasks: TASKS });
+    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'NOT_REQUIRED', clickUpTasks: TASKS });
 
     const lineId = checkOutOf(added).logworkEditor!.entries[0]!.lineId;
     viewIn(await sim.deleteLogworkOn('TNM002', DAY, lineId));
-    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'Không áp dụng', clickUpTasks: null });
+    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'NOT_REQUIRED', clickUpTasks: null });
   });
 
   it('Check-out chiều đọc dòng của ngày vào cột', async () => {
     const { h, sim } = await setup();
     await h.repos.logworkEntries.add({ personnelId: 'TNM002', workDate: d(DAY), addedAt: vn(DAY, '17:32'), links: [], ...LINE });
     await untilAfternoonIn(sim);
-    await sim.punch('TNM002', DAY, 'CHECK_OUT', 'Chiều', '17:35');
-    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'Không áp dụng', clickUpTasks: TASKS });
+    await sim.punch('TNM002', DAY, 'CHECK_OUT', 'AFTERNOON', '17:35');
+    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'NOT_REQUIRED', clickUpTasks: TASKS });
   });
 
   it('ngày không có dòng: Check-out chiều và job cuối ngày để cột trống', async () => {
     const { h, sim } = await setup();
     await h.jobs.bootstrap();
     await untilAfternoonIn(sim);
-    await sim.punch('TNM002', DAY, 'CHECK_OUT', 'Chiều', '17:35');
+    await sim.punch('TNM002', DAY, 'CHECK_OUT', 'AFTERNOON', '17:35');
     h.clock.set(vn(DAY, '23:59'));
     await h.jobs.tick();
-    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'Không áp dụng', clickUpTasks: null });
+    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'NOT_REQUIRED', clickUpTasks: null });
   });
 
   it('job cuối ngày giữ các dòng trong cột', async () => {
@@ -67,6 +67,6 @@ describe('ClickUpTasks của người ghi tự nguyện', () => {
     viewIn(await sim.addLogworkOn('TNM002', DAY, LINE));
     h.clock.set(vn(DAY, '23:59'));
     await h.jobs.tick();
-    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'Không áp dụng', clickUpTasks: TASKS });
+    expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'NOT_REQUIRED', clickUpTasks: TASKS });
   });
 });

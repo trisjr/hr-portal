@@ -20,13 +20,13 @@ test('violationsOf: gom vi phạm của từng ca và của ngày, mỗi vi ph�
     makeFact({
       personnelId: PEOPLE.em.personnelId,
       fullName: PEOPLE.em.fullName,
-      shifts: [{ status: 'Vắng (Ro)', cell: 'Ro', violations: [] }, {}],
+      shifts: [{ status: 'Ro', cell: 'Ro', violations: [] }, {}],
     }),
   ];
   const items = violationsOf(facts);
   // Ca Ro không phải vi phạm (ADR 0001).
   expect(items.map((i) => [i.personnelId, i.shift, i.kind])).toEqual([
-    [chi.personnelId, 'Sáng', 'LATE_NOT_GRACED'],
+    [chi.personnelId, 'MORNING', 'LATE_NOT_GRACED'],
     [PEOPLE.dung.personnelId, null, 'NO_LOGWORK'],
   ]);
 });
@@ -48,7 +48,7 @@ test('repeatViolators: 2 vi phạm là Repeat Violator, 1 thì không', () => {
     makeFact({
       personnelId: PEOPLE.binh.personnelId,
       fullName: PEOPLE.binh.fullName,
-      shifts: [{ status: 'Vắng (Ro)', cell: 'Ro', violations: [] }, {}],
+      shifts: [{ status: 'Ro', cell: 'Ro', violations: [] }, {}],
     }),
   ];
   const result = repeatViolators(facts);
@@ -61,21 +61,21 @@ test('lateItems: kèm số phút và graced', () => {
   const facts = [
     makeFact({
       personnelId: an,
-      shifts: [{ lateMinutes: 20, status: 'Muộn' }, {}],
+      shifts: [{ lateMinutes: 20, status: 'LATE' }, {}],
     }),
     makeFact({
       personnelId: PEOPLE.dung.personnelId,
       fullName: PEOPLE.dung.fullName,
-      shifts: [{}, { lateMinutes: 35, status: 'Muộn', graced: true }],
+      shifts: [{}, { lateMinutes: 35, status: 'LATE', graced: true }],
     }),
     makeFact({ personnelId: PEOPLE.binh.personnelId }),
   ];
   expect(lateItems(facts)).toEqual([
-    { personnelId: an, fullName: PEOPLE.an.fullName, shift: 'Sáng', lateMinutes: 20, graced: false },
+    { personnelId: an, fullName: PEOPLE.an.fullName, shift: 'MORNING', lateMinutes: 20, graced: false },
     {
       personnelId: PEOPLE.dung.personnelId,
       fullName: PEOPLE.dung.fullName,
-      shift: 'Chiều',
+      shift: 'AFTERNOON',
       lateMinutes: 35,
       graced: true,
     },

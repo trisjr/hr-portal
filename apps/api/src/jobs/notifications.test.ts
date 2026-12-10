@@ -1,5 +1,5 @@
 // Người nhận thông báo của Admin (design Power Automate mục 5.4) và đường gửi thật qua `NotificationSender`:
-// báo cáo ngày, tuần lúc 18:00 tới Admin, owner, Head và CEO; cảnh báo tới từng người một lần; email rỗng thì nhật ký `Lỗi` và owner được báo.
+// báo cáo ngày, tuần lúc 18:00 tới Admin, owner, Head và CEO; cảnh báo tới từng người một lần; email rỗng thì nhật ký `FAILED` và owner được báo.
 import { describe, expect, test } from 'vitest';
 import { LoggingCardSender } from '../bot/logging-card-sender.js';
 import { FIXTURE_EMPLOYEES, vn } from '../bot/testing/fixtures.js';
@@ -41,7 +41,7 @@ describe('báo cáo 18:00 tới Admin, owner, Head và CEO', () => {
           : [],
       )
       .sort();
-  const everyone = (time: string, period: 'Ngày' | 'Tuần') => [
+  const everyone = (time: string, period: 'DAILY' | 'WEEKLY') => [
     ...ADMIN_TARGETS.map((w) => `${time} ${w} ${period} Admin`),
     `${time} TNM010 ${period} Head Ocean`,
     `${time} TNM011 ${period} Head Pixel`,
@@ -53,7 +53,7 @@ describe('báo cáo 18:00 tới Admin, owner, Head và CEO', () => {
     await h.jobs.bootstrap();
     await runClock(h, vn(MONDAY, '18:30'));
 
-    expect(reportCards(h)).toEqual(everyone('18:00:00', 'Ngày').sort());
+    expect(reportCards(h)).toEqual(everyone('18:00:00', 'DAILY').sort());
     expect(sentCards(h).filter(([time]) => time > '18:00:00')).toEqual([]);
   });
 
@@ -62,7 +62,7 @@ describe('báo cáo 18:00 tới Admin, owner, Head và CEO', () => {
     await h.jobs.bootstrap();
     await runClock(h, vn(FRIDAY, '18:30'));
 
-    expect(reportCards(h)).toEqual([...everyone('18:00:00', 'Ngày'), ...everyone('18:00:00', 'Tuần')].sort());
+    expect(reportCards(h)).toEqual([...everyone('18:00:00', 'DAILY'), ...everyone('18:00:00', 'WEEKLY')].sort());
   });
 
   test('Thứ 6 là ngày lễ: báo cáo tuần gửi lúc 18:00 Thứ 5', async () => {
@@ -71,7 +71,7 @@ describe('báo cáo 18:00 tới Admin, owner, Head và CEO', () => {
     await h.jobs.bootstrap();
     await runClock(h, vn(THURSDAY, '18:30'));
 
-    expect(reportCards(h)).toEqual([...everyone('18:00:00', 'Ngày'), ...everyone('18:00:00', 'Tuần')].sort());
+    expect(reportCards(h)).toEqual([...everyone('18:00:00', 'DAILY'), ...everyone('18:00:00', 'WEEKLY')].sort());
   });
 
   test('Head không Active hoặc không có Unit không nhận báo cáo', async () => {
@@ -83,14 +83,14 @@ describe('báo cáo 18:00 tới Admin, owner, Head và CEO', () => {
     await runClock(h, vn(MONDAY, '18:01'));
 
     const heads = reportCards(h).filter((c) => c.includes(' Head '));
-    expect(heads).toEqual(['18:00:00 TNM012 Ngày Head Pixel']);
+    expect(heads).toEqual(['18:00:00 TNM012 DAILY Head Pixel']);
   });
 
   test('owner trùng email với một Admin: chỉ 3 thông báo Admin (không gửi hai lần cho cùng một người)', async () => {
     const h = createHarness({ now: vn(FRIDAY, '17:55'), goLiveDate: FRIDAY, ownerEmail: 'TNM021@tenomad.test' });
     await h.jobs.bootstrap();
     await runClock(h, vn(FRIDAY, '18:01'));
-    expect(reports(h, 'REPORT Ngày Admin')).toEqual(at('18:00:00', ['TNM020', 'TNM021', 'TNM030']));
+    expect(reports(h, 'REPORT DAILY Admin')).toEqual(at('18:00:00', ['TNM020', 'TNM021', 'TNM030']));
   });
 });
 
@@ -132,13 +132,13 @@ describe('qua NotificationSender thật', () => {
 
     const log = await h.repos.botState.listCards(FRIDAY);
     const failed = log.find((e) => e.target.kind === 'person' && e.target.personnelId === 'TNM003' && e.cardKind === 'CHECK_IN');
-    expect(failed).toMatchObject({ status: 'Lỗi' });
+    expect(failed).toMatchObject({ status: 'FAILED' });
     expect(failed?.error).toContain('TNM003');
 
     const items = await h.repos.notifications.listInRange(FRIDAY, FRIDAY);
     const checkIns = items.filter((i) => i.kind === 'CHECK_IN');
     expect(checkIns).toHaveLength(7);
-    expect(checkIns.every((i) => i.status === 'Chờ gửi' && i.recipient.includes('@'))).toBe(true);
+    expect(checkIns.every((i) => i.status === 'QUEUED' && i.recipient.includes('@'))).toBe(true);
 
     const alerts = items.filter((i) => i.kind === 'ADMIN_ALERT');
     expect(alerts.map((i) => i.recipient).sort()).toEqual([HARNESS_OWNER_EMAIL, 'tnm020@tenomad.test', 'tnm021@tenomad.test', 'tnm030@tenomad.test'].sort());

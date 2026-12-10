@@ -76,7 +76,7 @@ test('exporter: chạy lại sau khi HR sửa nghỉ phép ra file thứ hai kh�
   expect(await cellOf(store.files.get(first.fileName)!, an, '08 AM')).toBe('X');
 
   // HR nhập nghỉ phép muộn rồi chạy lại: tính từ dữ liệu hiện tại.
-  repos.leaves.seed([{ personnelId: an, date: d('2026-12-08'), type: 'P', half: 'Sáng' }]);
+  repos.leaves.seed([{ personnelId: an, date: d('2026-12-08'), type: 'P', half: 'MORNING' }]);
   const second = await exporter.export(DEC, T2);
   expect(store.files.size).toBe(2);
   expect(second.fileName).not.toBe(first.fileName);

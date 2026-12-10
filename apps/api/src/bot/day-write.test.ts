@@ -77,9 +77,9 @@ describe('writeDay', () => {
   test('computeDay nhận nghỉ phép và đơn của đúng người, đúng ngày, holidays tới workDate + 31', async () => {
     const t = makeTestDeps(at('15:00'));
     t.repos.leaves.seed([
-      { personnelId: 'TNM001', date: D, type: 'P', half: 'Chiều' },
-      { personnelId: 'TNM002', date: D, type: 'P', half: 'Cả ngày' },
-      { personnelId: 'TNM001', date: parseLocalDate('2026-12-08'), type: 'P', half: 'Cả ngày' },
+      { personnelId: 'TNM001', date: D, type: 'P', half: 'AFTERNOON' },
+      { personnelId: 'TNM002', date: D, type: 'P', half: 'FULL_DAY' },
+      { personnelId: 'TNM001', date: parseLocalDate('2026-12-08'), type: 'P', half: 'FULL_DAY' },
     ]);
     t.repos.holidays.seed([
       { date: parseLocalDate('2026-12-31'), name: 'trong cửa sổ' },
@@ -90,12 +90,12 @@ describe('writeDay', () => {
     const base = {
       reason: 'x',
       note: null,
-      status: 'Chờ duyệt' as const,
+      status: 'OPEN' as const,
       approver: 'TNM010',
       decidedBy: null,
       decidedAt: null,
       submitDeadline: null,
-      shift: 'Chiều' as const,
+      shift: 'AFTERNOON' as const,
       type: 'MISSING_PUNCH' as const,
     };
     await t.repos.requests.create({ ...base, personnelId: 'TNM001', workDate: D });
@@ -186,17 +186,17 @@ describe('writeDay', () => {
       type: 'LATE_GRACE',
       personnelId: 'TNM001',
       workDate: D,
-      shift: 'Sáng',
+      shift: 'MORNING',
       reason: 'Kẹt xe',
       note: null,
-      status: 'Chờ duyệt',
+      status: 'OPEN',
       approver: 'TNM020',
       decidedBy: null,
       decidedAt: null,
       submitDeadline: null,
     });
     const counting = new CountingAttendanceRepo(t.repos.attendance, async (n) => {
-      if (n === 1) await t.repos.requests.mutate(req.requestId, (r) => ({ ...r, status: 'Đã duyệt' }));
+      if (n === 1) await t.repos.requests.mutate(req.requestId, (r) => ({ ...r, status: 'ACCEPTED' }));
     });
     t.deps.attendance = counting;
     let applied = 0;
@@ -206,7 +206,7 @@ describe('writeDay', () => {
     expect(counting.count).toBe(2);
     expect(applied).toBe(1);
     const inputs = t.rules.callsOf('computeDay') as DayInput[];
-    expect(inputs.map((i) => i.requests[0]!.status)).toEqual(['Chờ duyệt', 'Đã duyệt']);
+    expect(inputs.map((i) => i.requests[0]!.status)).toEqual(['OPEN', 'ACCEPTED']);
     expect(inputs[1]!.record?.inMorning).toEqual(at('08:00'));
     expect(record.inMorning).toEqual(at('08:00'));
     expect(changes).toHaveLength(1);
@@ -232,10 +232,10 @@ describe('writeDay', () => {
       type: 'LATE_GRACE',
       personnelId: 'TNM001',
       workDate: D,
-      shift: 'Sáng',
+      shift: 'MORNING',
       reason: 'gốc',
       note: null,
-      status: 'Chờ duyệt',
+      status: 'OPEN',
       approver: 'TNM020',
       decidedBy: null,
       decidedAt: null,
@@ -255,17 +255,17 @@ describe('writeDay', () => {
       type: 'LATE_GRACE',
       personnelId: 'TNM001',
       workDate: D,
-      shift: 'Sáng',
+      shift: 'MORNING',
       reason: 'Kẹt xe',
       note: null,
-      status: 'Chờ duyệt',
+      status: 'OPEN',
       approver: 'TNM020',
       decidedBy: null,
       decidedAt: null,
       submitDeadline: null,
     });
     t.deps.attendance = new CountingAttendanceRepo(t.repos.attendance, async (n) => {
-      if (n === 1) await t.repos.requests.mutate(req.requestId, (r) => ({ ...r, status: 'Đã duyệt' }));
+      if (n === 1) await t.repos.requests.mutate(req.requestId, (r) => ({ ...r, status: 'ACCEPTED' }));
       if (n === 2) throw new Error('503');
     });
     const { record } = await writeDay(t.deps, proxyWrite(t, '08:00'));

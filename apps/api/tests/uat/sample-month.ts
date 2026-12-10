@@ -72,21 +72,21 @@ export const SAMPLE_HOLIDAYS: Omit<Holiday, 'id'>[] = [
 ];
 
 export const SAMPLE_LEAVES: Omit<Leave, 'id'>[] = [
-  { personnelId: 'TNM104', date: d('2026-12-10'), type: 'P', half: 'Cả ngày' },
-  { personnelId: 'TNM105', date: d('2026-12-11'), type: 'Ô', half: 'Sáng' },
-  { personnelId: 'TNM106', date: d('2026-12-14'), type: 'KL', half: 'Cả ngày' },
+  { personnelId: 'TNM104', date: d('2026-12-10'), type: 'P', half: 'FULL_DAY' },
+  { personnelId: 'TNM105', date: d('2026-12-11'), type: 'Ô', half: 'MORNING' },
+  { personnelId: 'TNM106', date: d('2026-12-14'), type: 'KL', half: 'FULL_DAY' },
 ];
 
 export const SAMPLE_REQUESTS: HrRequest[] = [
   {
-    requestId: requestIdOf('LATE_GRACE', d('2026-12-17'), 'TNM204', 'Sáng'),
+    requestId: requestIdOf('LATE_GRACE', d('2026-12-17'), 'TNM204', 'MORNING'),
     type: 'LATE_GRACE',
     personnelId: 'TNM204',
     workDate: d('2026-12-17'),
-    shift: 'Sáng',
+    shift: 'MORNING',
     reason: 'Kẹt xe',
     note: null,
-    status: 'Chờ duyệt',
+    status: 'OPEN',
     approver: ADMIN,
     decidedBy: null,
     decidedAt: null,
@@ -150,7 +150,7 @@ export function sampleRecords(employees: Employee[]): AttendanceRecord[] {
   const out: AttendanceRecord[] = [];
   const holidayDates = SAMPLE_HOLIDAYS.map((h) => h.date);
   const push = (e: Employee, date: LocalDate, punches: Punches, extra: Partial<AttendanceRecord> = {}) => {
-    const base: AttendanceRecord = { ...emptyRecord(e, date), ...punches, sourceAudit: ['Tự bấm Teams'], ...extra };
+    const base: AttendanceRecord = { ...emptyRecord(e, date), ...punches, sourceAudit: ['SELF'], ...extra };
     const result = attendanceRules.computeDay({
       now: EXPORT_AT,
       workDate: date,

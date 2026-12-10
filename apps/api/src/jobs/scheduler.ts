@@ -118,9 +118,9 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
   }
 
   /** 18:00: báo cáo ngày, cộng báo cáo tuần ở ngày làm việc cuối tuần. */
-  async function reportPlans(slot: Slot): Promise<('Ngày' | 'Tuần')[]> {
+  async function reportPlans(slot: Slot): Promise<('DAILY' | 'WEEKLY')[]> {
     const holidays = (await deps.holidays.listInRange(slot.workDate, addDays(slot.workDate, 7))).map((h) => h.date);
-    return isLastWorkingDayOfWeek(slot.workDate, holidays, deps.rules) ? ['Ngày', 'Tuần'] : ['Ngày'];
+    return isLastWorkingDayOfWeek(slot.workDate, holidays, deps.rules) ? ['DAILY', 'WEEKLY'] : ['DAILY'];
   }
 
   /** Thẻ của slot, tính được mà không dựng báo cáo; dùng cho cả gửi lẫn phát hiện lỡ khung. */
@@ -128,13 +128,13 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     const d = slot.workDate;
     switch (slot.kind) {
       case 'CHECK_IN_AM':
-        return punchCardItems(ctx, d, 'CHECK_IN', 'Sáng');
+        return punchCardItems(ctx, d, 'CHECK_IN', 'MORNING');
       case 'CHECK_OUT_AM':
-        return punchCardItems(ctx, d, 'CHECK_OUT', 'Sáng');
+        return punchCardItems(ctx, d, 'CHECK_OUT', 'MORNING');
       case 'CHECK_IN_PM':
-        return punchCardItems(ctx, d, 'CHECK_IN', 'Chiều');
+        return punchCardItems(ctx, d, 'CHECK_IN', 'AFTERNOON');
       case 'CHECK_OUT_PM':
-        return punchCardItems(ctx, d, 'CHECK_OUT', 'Chiều');
+        return punchCardItems(ctx, d, 'CHECK_OUT', 'AFTERNOON');
       case 'CHAIN_1800':
         return reportItems(ctx, d, await reportPlans(slot));
       default:
@@ -143,7 +143,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
   }
 
   /**
-   * Chạy một slot. Trả `false` khi còn thẻ `Đang gửi` mới bị hoãn (Q5): slot chưa xong, `tick` sau chạy lại,
+   * Chạy một slot. Trả `false` khi còn thẻ `SENDING` mới bị hoãn (Q5): slot chưa xong, `tick` sau chạy lại,
    * và sau 2 phút thẻ đó được gửi lại. Nhờ vậy một lượt gửi bị treo không làm mất thẻ.
    */
   async function runSlot(slot: Slot, mode: RunMode): Promise<boolean> {
@@ -164,7 +164,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
       case 'ABSENT_PM':
         // Tạo ca vắng là ghi dữ liệu, nên không nằm trong `plannedItems` (không phát hiện lỡ khung).
         await refreshCacheSafe();
-        await send(await absentShiftItems(ctx, d, slot.kind === 'ABSENT_AM' ? 'Sáng' : 'Chiều'));
+        await send(await absentShiftItems(ctx, d, slot.kind === 'ABSENT_AM' ? 'MORNING' : 'AFTERNOON'));
         break;
       case 'CHECK_OUT_AM':
       case 'CHECK_IN_PM':
@@ -243,7 +243,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
 
   /**
    * Q9: slot thẻ, báo cáo của hôm nay và của ngày làm việc liền trước (bot chết từ chiều tới sáng hôm sau) đã quá
-   * `until` mà nhật ký thiếu thẻ của người phải nhận thì báo Admin một lần, không gửi bù. Thẻ `Lỗi` không tính:
+   * `until` mà nhật ký thiếu thẻ của người phải nhận thì báo Admin một lần, không gửi bù. Thẻ `FAILED` không tính:
    * đã được báo lúc gửi lỗi (Q8).
    */
   async function alertMissedWindows(now: Date): Promise<void> {
@@ -256,7 +256,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     const log = await loadCardLog(ctx, planned.map((p) => p.item.intent.workDate));
     const missed = planned.filter(({ item }) => {
       const status = log.get(cardKey(item.target, item.intent))?.status;
-      return status === undefined || status === 'Đang gửi';
+      return status === undefined || status === 'SENDING';
     });
     if (missed.length === 0) return;
     const bySlot = new Map<Slot, string[]>();

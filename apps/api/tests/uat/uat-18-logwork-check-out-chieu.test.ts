@@ -18,7 +18,7 @@ const CATEGORIES = ['HR Portal', 'Internal'];
 
 const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
 
-const CHECK_OUT_PM = (date: string) => ({ kind: 'CHECK_OUT', workDate: d(date), shift: 'Chiều' }) as const;
+const CHECK_OUT_PM = (date: string) => ({ kind: 'CHECK_OUT', workDate: d(date), shift: 'AFTERNOON' }) as const;
 
 /** Hạng mục `categories` do Admin thêm sẵn trong DB (#67). */
 async function setup(date = DAY, categories = CATEGORIES) {
@@ -35,10 +35,10 @@ async function deactivate(h: Awaited<ReturnType<typeof setup>>['h'], name: strin
 
 /** Sáng đủ, vào ca chiều đúng giờ; trả màn Check-out chiều nhận lúc 17:30. */
 async function untilCheckOut(sim: SiteSim, personnelId = 'TNM001', date = DAY) {
-  await sim.punch(personnelId, date, 'CHECK_IN', 'Sáng', '08:00');
-  await sim.punch(personnelId, date, 'CHECK_OUT', 'Sáng', '12:00');
-  await sim.punch(personnelId, date, 'CHECK_IN', 'Chiều', '13:30');
-  return sim.punchView(personnelId, date, 'CHECK_OUT', 'Chiều');
+  await sim.punch(personnelId, date, 'CHECK_IN', 'MORNING', '08:00');
+  await sim.punch(personnelId, date, 'CHECK_OUT', 'MORNING', '12:00');
+  await sim.punch(personnelId, date, 'CHECK_IN', 'AFTERNOON', '13:30');
+  return sim.punchView(personnelId, date, 'CHECK_OUT', 'AFTERNOON');
 }
 
 /** Chạy các job theo lịch tới `time` của ngày `date` (23:59 đọc lại logwork). */
@@ -61,7 +61,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     expect(checkOutOf(added).state).toEqual({ kind: 'open' });
     expect(entriesOf(added)).toEqual([LINE]);
     expect(await sim.record('TNM001', DAY)).toMatchObject({
-      logworkStatus: 'Có',
+      logworkStatus: 'LOGGED',
       clickUpTasks: '[17:32] HR Portal — Viết API logwork',
     });
 
@@ -82,7 +82,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
       view = viewIn(await sim.pressDeleteLogwork('TNM001', view, line.lineId));
     }
     expect(checkOutOf(view).logworkEditor).toEqual({ required: true, categories: CATEGORIES, entries: [] });
-    expect(await sim.record('TNM001', DAY)).toMatchObject({ logworkStatus: 'Không', clickUpTasks: null });
+    expect(await sim.record('TNM001', DAY)).toMatchObject({ logworkStatus: 'MISSING', clickUpTasks: null });
   });
 
   it('check-out 17:45 khi chưa có logwork vẫn ghi Out, LogworkStatus Không, màn done mang form rỗng (cảnh báo)', async () => {
@@ -92,7 +92,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     const after = checkOutOf(await sim.pressPunch('TNM001', shown));
     expect(after.state).toEqual({ kind: 'done', outAt: vn(DAY, '17:45'), note: null });
     expect(after.logworkEditor).toEqual({ required: true, categories: CATEGORIES, entries: [] });
-    expect(await sim.record('TNM001', DAY)).toMatchObject({ outAfternoon: vn(DAY, '17:45'), logworkStatus: 'Không' });
+    expect(await sim.record('TNM001', DAY)).toMatchObject({ outAfternoon: vn(DAY, '17:45'), logworkStatus: 'MISSING' });
   });
 
   it('có dòng trước khi check-out: check-out đặt Có, màn done liệt kê dòng', async () => {
@@ -106,7 +106,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     expect(after.logworkEditor?.entries.map((e) => e.content)).toEqual([LINE.content]);
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       outAfternoon: vn(DAY, '17:40'),
-      logworkStatus: 'Có',
+      logworkStatus: 'LOGGED',
       clickUpTasks: '[17:35] HR Portal — Viết API logwork',
     });
   });
@@ -117,7 +117,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     sim.at(DAY, '17:45');
     await sim.pressPunch('TNM001', shown);
     await runJobsAt(h, DAY, '18:00');
-    expect((await sim.record('TNM001', DAY))?.logworkStatus).toBe('Không');
+    expect((await sim.record('TNM001', DAY))?.logworkStatus).toBe('MISSING');
 
     sim.at(DAY, '18:40');
     const late = await sim.viewFor('TNM001', CHECK_OUT_PM(DAY));
@@ -125,11 +125,11 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     expect(checkOutOf(late).logworkEditor).toEqual({ required: true, categories: CATEGORIES, entries: [] });
     const added = viewIn(await sim.pressAddLogwork('TNM001', late, LINE));
     expect(entriesOf(added)).toEqual([LINE]);
-    expect((await sim.record('TNM001', DAY))?.logworkStatus).toBe('Có');
+    expect((await sim.record('TNM001', DAY))?.logworkStatus).toBe('LOGGED');
 
     await runJobsAt(h, DAY, '23:59');
     expect(await sim.record('TNM001', DAY)).toMatchObject({
-      logworkStatus: 'Có',
+      logworkStatus: 'LOGGED',
       clickUpTasks: '[18:40] HR Portal — Viết API logwork',
     });
   });
@@ -145,7 +145,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     const added = viewIn(await sim.pressAddLogwork('TNM001', expired, LINE));
     expect(checkOutOf(added).state).toEqual({ kind: 'expired', outAt: null });
     expect(entriesOf(added)).toEqual([LINE]);
-    expect((await sim.record('TNM001', DAY))?.logworkStatus).toBe('Có');
+    expect((await sim.record('TNM001', DAY))?.logworkStatus).toBe('LOGGED');
   });
 
   it('xóa dòng cuối trong lúc check-out đang ghi: LogworkStatus cuối là Không', async () => {
@@ -178,7 +178,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     await Promise.all([checkOut, deleted]);
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       outAfternoon: vn(DAY, '17:40'),
-      logworkStatus: 'Không',
+      logworkStatus: 'MISSING',
       clickUpTasks: null,
     });
   });
@@ -223,17 +223,17 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     const { h, sim } = await setup(READ_ERROR_DAY);
     await h.jobs.bootstrap();
     await runClock(h, vn(READ_ERROR_DAY, '17:40'), [
-      { at: vn(READ_ERROR_DAY, '08:00'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'Sáng') },
-      { at: vn(READ_ERROR_DAY, '12:00'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'Sáng') },
-      { at: vn(READ_ERROR_DAY, '13:30'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'Chiều') },
-      { at: vn(READ_ERROR_DAY, '17:35'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'Chiều') },
+      { at: vn(READ_ERROR_DAY, '08:00'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'MORNING') },
+      { at: vn(READ_ERROR_DAY, '12:00'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'MORNING') },
+      { at: vn(READ_ERROR_DAY, '13:30'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'AFTERNOON') },
+      { at: vn(READ_ERROR_DAY, '17:35'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'AFTERNOON') },
     ]);
     // Giá trị đã lưu (thời còn đọc ClickUp), sau lần tự bấm Out chiều; từ đó không còn lần tự bấm Out chiều hay ghi dòng
     // logwork nào, và job cuối ngày chỉ đọc lại null, Không.
-    await h.repos.attendance.mutate(recordIdOf(d(READ_ERROR_DAY), 'TNM001'), (r) => ({ ...r!, logworkStatus: 'Lỗi đọc' }));
+    await h.repos.attendance.mutate(recordIdOf(d(READ_ERROR_DAY), 'TNM001'), (r) => ({ ...r!, logworkStatus: 'READ_ERROR' }));
 
     await runClock(h, vn('2026-12-05', '00:05'));
-    expect(await sim.record('TNM001', READ_ERROR_DAY)).toMatchObject({ dailyCode: 'X', logworkStatus: 'Lỗi đọc' });
+    expect(await sim.record('TNM001', READ_ERROR_DAY)).toMatchObject({ dailyCode: 'X', logworkStatus: 'READ_ERROR' });
     expect(
       (await h.repos.requests.listInRange(d(READ_ERROR_DAY), d(READ_ERROR_DAY))).filter((r) => r.type === 'NO_LOGWORK'),
     ).toEqual([]);
@@ -266,7 +266,7 @@ describe('Hạng mục logwork do Admin quản lý (#67)', () => {
     await sim.pressPunch('TNM001', view);
     await runJobsAt(h, DAY, '23:59');
     expect(await sim.record('TNM001', DAY)).toMatchObject({
-      logworkStatus: 'Có',
+      logworkStatus: 'LOGGED',
       clickUpTasks: '[17:35] HR Portal — Viết API logwork',
     });
   });

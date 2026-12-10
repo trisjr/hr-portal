@@ -21,7 +21,7 @@ const rows = (time: string, label: string, who: string[]): Row[] => who.map((w) 
 const sorted = (list: Row[]) => [...list].sort((a, b) => a.join('|').localeCompare(b.join('|')));
 const except = (list: string[], ...out: string[]) => list.filter((p) => !out.includes(p));
 /** Báo cáo kỳ `period` tới Admin, CEO và owner, mỗi Head. */
-const reports = (time: string, period: 'Ngày' | 'Tuần'): Row[] => [
+const reports = (time: string, period: 'DAILY' | 'WEEKLY'): Row[] => [
   ...rows(time, `REPORT ${period} Admin`, ADMIN_TARGETS),
   ...rows(time, `REPORT ${period} Head`, HEADS),
 ];
@@ -30,10 +30,10 @@ const reports = (time: string, period: 'Ngày' | 'Tuần'): Row[] => [
 function fullDay(h: Harness, date: string, who: string[], times = ['08:02', '12:01', '13:32', '17:35']): ClockEvent[] {
   const [inAm, outAm, inPm, outPm] = times as [string, string, string, string];
   return who.flatMap((p) => [
-    { at: vn(date, inAm), run: () => punch(h, p, 'CHECK_IN', 'Sáng') },
-    { at: vn(date, outAm), run: () => punch(h, p, 'CHECK_OUT', 'Sáng') },
-    { at: vn(date, inPm), run: () => punch(h, p, 'CHECK_IN', 'Chiều') },
-    { at: vn(date, outPm), run: () => punch(h, p, 'CHECK_OUT', 'Chiều') },
+    { at: vn(date, inAm), run: () => punch(h, p, 'CHECK_IN', 'MORNING') },
+    { at: vn(date, outAm), run: () => punch(h, p, 'CHECK_OUT', 'MORNING') },
+    { at: vn(date, inPm), run: () => punch(h, p, 'CHECK_IN', 'AFTERNOON') },
+    { at: vn(date, outPm), run: () => punch(h, p, 'CHECK_OUT', 'AFTERNOON') },
   ]);
 }
 
@@ -59,22 +59,22 @@ describe('D1: kịch bản ngày', () => {
     const D = parseLocalDate('2026-12-07');
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
     h.repos.leaves.seed([
-      { personnelId: 'TNM002', date: D, type: 'P', half: 'Sáng' },
-      { personnelId: 'TNM021', date: D, type: 'P', half: 'Cả ngày' },
+      { personnelId: 'TNM002', date: D, type: 'P', half: 'MORNING' },
+      { personnelId: 'TNM021', date: D, type: 'P', half: 'FULL_DAY' },
     ]);
     const events: ClockEvent[] = [
       ...fullDay(h, D, ['TNM001', 'TNM010', 'TNM011', 'TNM012']),
       // TNM002 nghỉ sáng: chỉ làm ca chiều.
-      { at: vn(D, '13:31'), run: () => punch(h, 'TNM002', 'CHECK_IN', 'Chiều') },
-      { at: vn(D, '17:40'), run: () => punch(h, 'TNM002', 'CHECK_OUT', 'Chiều') },
+      { at: vn(D, '13:31'), run: () => punch(h, 'TNM002', 'CHECK_IN', 'AFTERNOON') },
+      { at: vn(D, '17:40'), run: () => punch(h, 'TNM002', 'CHECK_OUT', 'AFTERNOON') },
       // TNM003 quên In chiều.
-      { at: vn(D, '08:03'), run: () => punch(h, 'TNM003', 'CHECK_IN', 'Sáng') },
-      { at: vn(D, '12:02'), run: () => punch(h, 'TNM003', 'CHECK_OUT', 'Sáng') },
-      { at: vn(D, '17:36'), run: () => punch(h, 'TNM003', 'CHECK_OUT', 'Chiều') },
+      { at: vn(D, '08:03'), run: () => punch(h, 'TNM003', 'CHECK_IN', 'MORNING') },
+      { at: vn(D, '12:02'), run: () => punch(h, 'TNM003', 'CHECK_OUT', 'MORNING') },
+      { at: vn(D, '17:36'), run: () => punch(h, 'TNM003', 'CHECK_OUT', 'AFTERNOON') },
       // TNM020 không check-out chiều.
-      { at: vn(D, '08:04'), run: () => punch(h, 'TNM020', 'CHECK_IN', 'Sáng') },
-      { at: vn(D, '12:03'), run: () => punch(h, 'TNM020', 'CHECK_OUT', 'Sáng') },
-      { at: vn(D, '13:33'), run: () => punch(h, 'TNM020', 'CHECK_IN', 'Chiều') },
+      { at: vn(D, '08:04'), run: () => punch(h, 'TNM020', 'CHECK_IN', 'MORNING') },
+      { at: vn(D, '12:03'), run: () => punch(h, 'TNM020', 'CHECK_OUT', 'MORNING') },
+      { at: vn(D, '13:33'), run: () => punch(h, 'TNM020', 'CHECK_IN', 'AFTERNOON') },
     ];
     // Không ai có dòng logwork hôm nay: 23:59 mỗi người phải logwork có ca X có một ngày thiếu logwork vào Nhóm Admin.
 
@@ -87,14 +87,14 @@ describe('D1: kịch bản ngày', () => {
     const afternoon = except(REQUIRED, 'TNM021');
     expect(sentCards(h)).toEqual(
       sorted([
-        ...rows('08:00', 'CHECK_IN Sáng', morning),
-        ...rows('12:00', 'CHECK_OUT Sáng', morning),
-        ...rows('13:30', 'CHECK_IN Chiều', afternoon),
+        ...rows('08:00', 'CHECK_IN MORNING', morning),
+        ...rows('12:00', 'CHECK_OUT MORNING', morning),
+        ...rows('13:30', 'CHECK_IN AFTERNOON', afternoon),
         // TNM003 chưa In chiều lúc 14:00: một ca vắng vào Nhóm Admin, tin gộp cho hai Head của Pixel.
-        ...rows('14:00', 'ABSENT_SHIFT Chiều TNM003', ['ADMIN_CHAT']),
-        ...rows('14:00', 'ABSENT_DIGEST Chiều 1', ['TNM011', 'TNM012']),
-        ...rows('17:30', 'CHECK_OUT Chiều', afternoon),
-        ...reports('18:00', 'Ngày'),
+        ...rows('14:00', 'ABSENT_SHIFT AFTERNOON TNM003', ['ADMIN_CHAT']),
+        ...rows('14:00', 'ABSENT_DIGEST AFTERNOON 1', ['TNM011', 'TNM012']),
+        ...rows('17:30', 'CHECK_OUT AFTERNOON', afternoon),
+        ...reports('18:00', 'DAILY'),
         ...rows('23:59', 'APPROVAL', MISSING_LOGWORK.map(() => 'ADMIN_CHAT')),
       ]),
     );
@@ -102,7 +102,7 @@ describe('D1: kịch bản ngày', () => {
     expect(noLogwork.map((r) => r.personnelId).sort()).toEqual(MISSING_LOGWORK);
     // Logwork là dòng nhập trên site: không có ADMIN_ALERT về đọc logwork, không bản ghi nào `Lỗi đọc`.
     expect(h.recorder.sent.filter((s) => s.intent.kind === 'ADMIN_ALERT')).toEqual([]);
-    expect((await h.repos.attendance.listInRange(D, D)).filter((r) => r.logworkStatus === 'Lỗi đọc')).toEqual([]);
+    expect((await h.repos.attendance.listInRange(D, D)).filter((r) => r.logworkStatus === 'READ_ERROR')).toEqual([]);
     await expectNoMoreCards(h, vn('2026-12-08', '07:55'));
   });
 
@@ -115,12 +115,12 @@ describe('D1: kịch bản ngày', () => {
 
     expect(sentCards(h)).toEqual(
       sorted([
-        ...rows('08:00', 'CHECK_IN Sáng', REQUIRED),
-        ...rows('12:00', 'CHECK_OUT Sáng', REQUIRED),
-        ...rows('13:30', 'CHECK_IN Chiều', REQUIRED),
-        ...rows('17:30', 'CHECK_OUT Chiều', REQUIRED),
-        ...reports('18:00', 'Ngày'),
-        ...reports('18:00', 'Tuần'),
+        ...rows('08:00', 'CHECK_IN MORNING', REQUIRED),
+        ...rows('12:00', 'CHECK_OUT MORNING', REQUIRED),
+        ...rows('13:30', 'CHECK_IN AFTERNOON', REQUIRED),
+        ...rows('17:30', 'CHECK_OUT AFTERNOON', REQUIRED),
+        ...reports('18:00', 'DAILY'),
+        ...reports('18:00', 'WEEKLY'),
       ]),
     );
     await expectNoMoreCards(h, vn('2026-12-12', '07:55'));
@@ -137,15 +137,15 @@ describe('D1: kịch bản ngày', () => {
 
     const cards = sentCards(h);
     // 2 Admin Active, CEO, owner và 3 Head.
-    expect(cards.filter(([, , label]) => label.includes('Tuần')).length).toBe(7);
+    expect(cards.filter(([, , label]) => label.includes('WEEKLY')).length).toBe(7);
     expect(cards).toEqual(
       sorted([
-        ...rows('08:00', 'CHECK_IN Sáng', REQUIRED),
-        ...rows('12:00', 'CHECK_OUT Sáng', REQUIRED),
-        ...rows('13:30', 'CHECK_IN Chiều', REQUIRED),
-        ...rows('17:30', 'CHECK_OUT Chiều', REQUIRED),
-        ...reports('18:00', 'Ngày'),
-        ...reports('18:00', 'Tuần'),
+        ...rows('08:00', 'CHECK_IN MORNING', REQUIRED),
+        ...rows('12:00', 'CHECK_OUT MORNING', REQUIRED),
+        ...rows('13:30', 'CHECK_IN AFTERNOON', REQUIRED),
+        ...rows('17:30', 'CHECK_OUT AFTERNOON', REQUIRED),
+        ...reports('18:00', 'DAILY'),
+        ...reports('18:00', 'WEEKLY'),
       ]),
     );
     expect(h.recorder.sent.every((s) => s.intent.workDate === thu)).toBe(true);
@@ -159,18 +159,18 @@ describe('D1: kịch bản ngày', () => {
     const events: ClockEvent[] = [
       ...fullDay(h, D, except(REQUIRED, 'TNM001')),
       ...fullDay(h, D, ['TNM001']).slice(0, 3),
-      { at: vn(D, '19:30'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'Chiều') },
+      { at: vn(D, '19:30'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'AFTERNOON') },
     ];
     await h.jobs.bootstrap();
     await runClock(h, vn('2026-12-09', '00:00'), events);
 
     expect(sentCards(h)).toEqual(
       sorted([
-        ...rows('08:00', 'CHECK_IN Sáng', REQUIRED),
-        ...rows('12:00', 'CHECK_OUT Sáng', REQUIRED),
-        ...rows('13:30', 'CHECK_IN Chiều', REQUIRED),
-        ...rows('17:30', 'CHECK_OUT Chiều', REQUIRED),
-        ...reports('18:00', 'Ngày'),
+        ...rows('08:00', 'CHECK_IN MORNING', REQUIRED),
+        ...rows('12:00', 'CHECK_OUT MORNING', REQUIRED),
+        ...rows('13:30', 'CHECK_IN AFTERNOON', REQUIRED),
+        ...rows('17:30', 'CHECK_OUT AFTERNOON', REQUIRED),
+        ...reports('18:00', 'DAILY'),
       ]),
     );
     expect(new Set(h.recorder.sent.map((s) => s.intent.kind))).toEqual(new Set(['CHECK_IN', 'CHECK_OUT', 'REPORT']));
@@ -199,11 +199,11 @@ describe('D1: kịch bản ngày', () => {
 
     expect(sentCards(h)).toEqual(
       sorted([
-        ...rows('07:30', 'CHECK_IN Sáng', REQUIRED),
-        ...rows('11:30', 'CHECK_OUT Sáng', REQUIRED),
-        ...rows('13:00', 'CHECK_IN Chiều', REQUIRED),
-        ...rows('17:00', 'CHECK_OUT Chiều', REQUIRED),
-        ...reports('18:00', 'Ngày'),
+        ...rows('07:30', 'CHECK_IN MORNING', REQUIRED),
+        ...rows('11:30', 'CHECK_OUT MORNING', REQUIRED),
+        ...rows('13:00', 'CHECK_IN AFTERNOON', REQUIRED),
+        ...rows('17:00', 'CHECK_OUT AFTERNOON', REQUIRED),
+        ...reports('18:00', 'DAILY'),
       ]),
     );
     await expectNoMoreCards(h, vn('2026-12-09', '07:25'));

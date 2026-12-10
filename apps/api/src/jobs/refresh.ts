@@ -212,12 +212,12 @@ async function recomputeIfStale(
   }
 }
 
-/** Trạng thái đọc lại được (Q17): chưa có, `Không`. Các trạng thái còn lại không bị đè. */
-const REREAD: (LogworkStatus | null)[] = [null, 'Không'];
+/** Trạng thái đọc lại được (Q17): chưa có, `MISSING`. Các trạng thái còn lại không bị đè. */
+const REREAD: (LogworkStatus | null)[] = [null, 'MISSING'];
 
 /**
  * Đọc dòng logwork và đặt `LogworkStatus` cho người phải chấm công và phải logwork ngày `date`, khi trạng thái là
- * `null` hoặc `Không` (Q17, design mục 10): bản ghi không có Out chiều tự bấm vẫn có trạng thái trước khi job cuối ngày
+ * `null` hoặc `MISSING` (Q17, design mục 10): bản ghi không có Out chiều tự bấm vẫn có trạng thái trước khi job cuối ngày
  * xét ngày thiếu logwork. Chỉ cho ngày làm việc (`logworkStatusOf` không loại ngày nghỉ).
  */
 export async function refreshLogwork(ctx: RefreshContext, date: LocalDate, now: Date): Promise<void> {
@@ -234,10 +234,10 @@ export async function refreshLogwork(ctx: RefreshContext, date: LocalDate, now: 
     const { leaves, requests } = input(null);
     const status = ctx.rules.logworkStatusOf({ employee: e, daily, leaves, requests });
     const before = data.records.get(recordIdOf(date, e.personnelId));
-    if (before !== undefined && before.logworkStatus === status && status !== 'Có') return Promise.resolve();
+    if (before !== undefined && before.logworkStatus === status && status !== 'LOGGED') return Promise.resolve();
     return ctx.attendance.mutate(recordIdOf(date, e.personnelId), (current) => {
       const base = current ?? { ...emptyRecord(e, date), ...ctx.rules.computeDay(input(null)) };
-      // Handler có thể đã đặt `Có`, `Đã giải trình` trong lúc đọc dòng logwork: không đè.
+      // Handler có thể đã đặt `LOGGED`, `EXPLAINED` trong lúc đọc dòng logwork: không đè.
       if (current !== null && !REREAD.includes(current.logworkStatus)) return current;
       const clickUpTasks = daily.lines.length > 0 ? formatLogworkLines(date, daily.lines) : base.clickUpTasks;
       return { ...base, logworkStatus: status, clickUpTasks };

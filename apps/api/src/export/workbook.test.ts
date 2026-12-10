@@ -182,6 +182,31 @@ test('workbook: Nhat_Ky_Dieu_Chinh có đủ dòng log và dòng đơn của th�
   expect(sheet.getCell(6, 1).value).toBe(rows.requests[0]!.requestId);
 });
 
+test('workbook: giá trị cũ/mới của log Status hiện nhãn tiếng Anh, kể cả quyết định ca vắng (#222)', async () => {
+  const rows = sampleRows();
+  const status = (oldValue: string, newValue: string): AdjustmentLog => ({
+    ...log('s', 'REQ-20261209-TNM001-ABSENT_SHIFT-MORNING'),
+    source: 'ADMIN_DECISION',
+    field: 'Status',
+    oldValue,
+    newValue,
+    reason: null,
+  });
+  rows.logs = [
+    status('OPEN', 'ACCEPTED (P, FULL_DAY, RULE_BREACH)'),
+    status('ACCEPTED (KL)', 'CANCELLED'),
+    status('PENDING', 'ACCEPTED (Ro)'),
+    log('p', 'ATT-20261209-TNM001'),
+  ];
+  const sheet = (await read(rows)).getWorksheet(SHEET_NAMES.log)!;
+  expect([2, 3, 4, 5].map((r) => [sheet.getCell(r, 7).text, sheet.getCell(r, 8).text])).toEqual([
+    ['Open', 'Accepted (P, full day, time-rule breach)'],
+    ['Accepted (KL)', 'Checked in'],
+    ['Pending', 'Accepted (Ro)'],
+    ['', '08:00'],
+  ]);
+});
+
 test('workbook: workbook.ts không khai báo lại tiêu đề cột nào', () => {
   const source = readFileSync(new URL('./workbook.ts', import.meta.url), 'utf8');
   for (const column of [...SUMMARY_COLUMNS, ...LOG_COLUMNS, ...REQUEST_COLUMNS]) {

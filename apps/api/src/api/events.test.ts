@@ -7,7 +7,7 @@ const PUNCH = (personnelId: string) => ({
   personnelId,
   workDate: REALTIME_DAY,
   card: 'CHECK_IN',
-  shift: 'Sáng',
+  shift: 'MORNING',
   choice: 'confirm',
 });
 
@@ -50,7 +50,7 @@ describe('GET /api/events: tín hiệu today', () => {
     const y = await open('TNM002');
     await act('TNM001', PUNCH('TNM001'));
     await x.waitFor(1);
-    const sent = await act('TNM001', { verb: 'lateReason', personnelId: 'TNM001', workDate: REALTIME_DAY, shift: 'Sáng', reason: 'Kẹt xe' });
+    const sent = await act('TNM001', { verb: 'lateReason', personnelId: 'TNM001', workDate: REALTIME_DAY, shift: 'MORNING', reason: 'Kẹt xe' });
     expect(sent.status).toBe(200);
     await x.waitFor(2);
     expect(x.signals).toEqual(['today', 'today']);
@@ -161,7 +161,7 @@ describe('GET /api/events: vòng đời kết nối', () => {
 });
 
 describe('GET /api/events: tín hiệu approvals (chỉ Admin)', () => {
-  const LATE_REASON = { verb: 'lateReason', personnelId: 'TNM001', workDate: REALTIME_DAY, shift: 'Sáng', reason: 'Kẹt xe' };
+  const LATE_REASON = { verb: 'lateReason', personnelId: 'TNM001', workDate: REALTIME_DAY, shift: 'MORNING', reason: 'Kẹt xe' };
 
   test('Member gửi lý do đi muộn (tạo đơn ân hạn): Admin nhận approvals, Member không', async () => {
     const { open, act } = await realtimeSetup('08:20');
@@ -188,7 +188,7 @@ describe('GET /api/events: tín hiệu approvals (chỉ Admin)', () => {
     expect((await act('TNM021', decide)).status).toBe(200);
     await admin.waitForSignal('approvals');
     expect(admin.signals.filter((s) => s !== 'attendance')).toEqual(['approvals']);
-    expect((await service.deps.requests.get(request!.requestId))?.status).toBe('Đã duyệt');
+    expect((await service.deps.requests.get(request!.requestId))?.status).toBe('ACCEPTED');
     await admin.close();
   });
 

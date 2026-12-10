@@ -45,7 +45,7 @@ export async function punch(
   return handlePunch(h.botDeps, actor, { verb: 'punch', personnelId, workDate, card, shift, choice: 'confirm' });
 }
 
-/** Loại thẻ kèm phần phân biệt, ví dụ `CHECK_IN Sáng`, `REPORT Tuần Head`. */
+/** Loại thẻ kèm phần phân biệt, ví dụ `CHECK_IN MORNING`, `REPORT WEEKLY Head`. */
 export function cardLabel(i: CardIntent): string {
   switch (i.kind) {
     case 'CHECK_IN':

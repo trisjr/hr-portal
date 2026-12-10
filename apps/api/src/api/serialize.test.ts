@@ -20,7 +20,7 @@ const request: HrRequest = {
   shift: null,
   reason: 'deadline',
   note: null,
-  status: 'Đã duyệt',
+  status: 'ACCEPTED',
   approver: 'TNM002',
   decidedBy: 'TNM002',
   decidedAt: AT,
@@ -31,18 +31,18 @@ const request: HrRequest = {
 };
 
 test('checkIn: Date → ISO, null giữ null, LocalDate giữ nguyên', () => {
-  const open = toDto({ kind: 'checkIn', view: { personnelId: 'TNM001', workDate: DAY, shift: 'Sáng', state: { kind: 'open' } } });
-  expect(open).toEqual({ kind: 'checkIn', view: { personnelId: 'TNM001', workDate: '2026-12-07', shift: 'Sáng', state: { kind: 'open' } } });
+  const open = toDto({ kind: 'checkIn', view: { personnelId: 'TNM001', workDate: DAY, shift: 'MORNING', state: { kind: 'open' } } });
+  expect(open).toEqual({ kind: 'checkIn', view: { personnelId: 'TNM001', workDate: '2026-12-07', shift: 'MORNING', state: { kind: 'open' } } });
 
   const expired = toDto({
     kind: 'checkIn',
-    view: { personnelId: 'TNM001', workDate: DAY, shift: 'Sáng', state: { kind: 'expired', inAt: null, outAt: null } },
+    view: { personnelId: 'TNM001', workDate: DAY, shift: 'MORNING', state: { kind: 'expired', inAt: null, outAt: null } },
   });
   expect(expired).toMatchObject({ view: { state: { kind: 'expired', inAt: null, outAt: null } } });
 
   const expiredIn = toDto({
     kind: 'checkIn',
-    view: { personnelId: 'TNM001', workDate: DAY, shift: 'Sáng', state: { kind: 'expired', inAt: AT, outAt: LATER } },
+    view: { personnelId: 'TNM001', workDate: DAY, shift: 'MORNING', state: { kind: 'expired', inAt: AT, outAt: LATER } },
   });
   expect(expiredIn).toMatchObject({ view: { state: { kind: 'expired', inAt: AT_ISO, outAt: LATER_ISO } } });
 
@@ -51,7 +51,7 @@ test('checkIn: Date → ISO, null giữ null, LocalDate giữ nguyên', () => {
     view: {
       personnelId: 'TNM001',
       workDate: DAY,
-      shift: 'Chiều',
+      shift: 'AFTERNOON',
       state: { kind: 'done', inAt: AT, late: { kind: 'askReason', lateMinutes: 12 }, outAt: null, note: 'kẹt xe' },
     },
   });
@@ -60,14 +60,14 @@ test('checkIn: Date → ISO, null giữ null, LocalDate giữ nguyên', () => {
     view: {
       personnelId: 'TNM001',
       workDate: '2026-12-07',
-      shift: 'Chiều',
+      shift: 'AFTERNOON',
       state: { kind: 'done', inAt: AT_ISO, late: { kind: 'askReason', lateMinutes: 12 }, outAt: null, note: 'kẹt xe' },
     },
   });
 });
 
 test('checkOut: mọi state', () => {
-  const base = { personnelId: 'TNM001', workDate: DAY, shift: 'Sáng' as const, logworkEditor: null };
+  const base = { personnelId: 'TNM001', workDate: DAY, shift: 'MORNING' as const, logworkEditor: null };
   expect(toDto({ kind: 'checkOut', view: { ...base, state: { kind: 'open' } } })).toEqual({
     kind: 'checkOut',
     view: { ...base, workDate: '2026-12-07', state: { kind: 'open' } },
@@ -113,9 +113,9 @@ test('approval: request, punches (có null và null cả khối) và mọi state
   expect(
     toDto({
       kind: 'approval',
-      view: { request, requester, punches: null, state: { kind: 'decided', status: 'Đã duyệt', decidedByName: 'B', decidedAt: AT, retry: true, canReopen: false } },
+      view: { request, requester, punches: null, state: { kind: 'decided', status: 'ACCEPTED', decidedByName: 'B', decidedAt: AT, retry: true, canReopen: false } },
     }),
-  ).toMatchObject({ view: { state: { kind: 'decided', status: 'Đã duyệt', decidedByName: 'B', decidedAt: AT_ISO, retry: true } } });
+  ).toMatchObject({ view: { state: { kind: 'decided', status: 'ACCEPTED', decidedByName: 'B', decidedAt: AT_ISO, retry: true } } });
 });
 
 test('approval: requester là Employee đầy đủ (handler đưa nguyên object vào) thì DTO chỉ còn 3 trường, không lộ PII', () => {
@@ -156,7 +156,7 @@ test('kết quả toDto là JSON thuần: không còn Date ở bất kỳ đâu'
     view: {
       personnelId: 'TNM001',
       workDate: DAY,
-      shift: 'Sáng',
+      shift: 'MORNING',
       state: { kind: 'done', inAt: AT, late: { kind: 'none' }, outAt: LATER, note: null },
     },
   };
@@ -171,7 +171,7 @@ test('toActionDto: view và message', () => {
   expect(
     toActionDto({
       kind: 'view',
-      view: { kind: 'checkOut', view: { personnelId: 'T', workDate: DAY, shift: 'Chiều', logworkEditor: null, state: { kind: 'done', outAt: AT, note: null } } },
+      view: { kind: 'checkOut', view: { personnelId: 'T', workDate: DAY, shift: 'AFTERNOON', logworkEditor: null, state: { kind: 'done', outAt: AT, note: null } } },
     }),
   ).toMatchObject({ view: { view: { state: { outAt: AT_ISO } } } });
 });

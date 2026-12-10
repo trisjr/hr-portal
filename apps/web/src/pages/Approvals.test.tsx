@@ -14,7 +14,7 @@ const adminMe: MeDto = {
 
 const list: ApprovalListDto = {
   items: [
-    { requestId: 'R1', requesterName: 'Nguyễn Văn A', type: 'LATE_GRACE', date: '2026-11-30', shift: 'Sáng' },
+    { requestId: 'R1', requesterName: 'Nguyễn Văn A', type: 'LATE_GRACE', date: '2026-11-30', shift: 'MORNING' },
     { requestId: 'R/2', requesterName: 'Lê Thị B', type: 'NO_LOGWORK', date: '2026-12-01', shift: null },
   ],
 };
@@ -54,7 +54,7 @@ test('hiện đúng các đơn API trả', async () => {
       requesterName: `Người ${i}`,
       type: 'MISSING_PUNCH' as const,
       date: '2026-11-30',
-      shift: 'Chiều' as const,
+      shift: 'AFTERNOON' as const,
     })),
   };
   mockApi({ 'GET /api/me': () => json(adminMe), 'GET /api/approvals': () => json(many) });
@@ -129,7 +129,7 @@ test('tìm kiếm theo tên và lọc theo loại đơn ngay trên danh sách', 
 test('tín hiệu approvals tải lại ngầm danh sách: đơn mới hiện, đơn Admin khác đã quyết biến mất', async () => {
   let n = 0;
   const later: ApprovalListDto = {
-    items: [{ requestId: 'R3', requesterName: 'Phan Văn C', type: 'ABSENT_SHIFT', date: '2026-12-01', shift: 'Sáng' }, list.items[1]!],
+    items: [{ requestId: 'R3', requesterName: 'Phan Văn C', type: 'ABSENT_SHIFT', date: '2026-12-01', shift: 'MORNING' }, list.items[1]!],
   };
   const mock = mockApi({ 'GET /api/me': () => json(adminMe), 'GET /api/approvals': () => json(++n === 1 ? list : later) });
   renderRoute('/duyet');

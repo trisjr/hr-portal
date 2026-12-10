@@ -37,18 +37,18 @@ describe('contract DTO types', () => {
   it('ViewDto checkIn: every state', () => {
     const open: ViewDto = {
       kind: 'checkIn',
-      view: { personnelId: 'E1', workDate: DAY, shift: 'Sáng', state: { kind: 'open' } },
+      view: { personnelId: 'E1', workDate: DAY, shift: 'MORNING', state: { kind: 'open' } },
     };
     const expired: ViewDto = {
       kind: 'checkIn',
-      view: { personnelId: 'E1', workDate: DAY, shift: 'Chiều', state: { kind: 'expired', inAt: null, outAt: ISO } },
+      view: { personnelId: 'E1', workDate: DAY, shift: 'AFTERNOON', state: { kind: 'expired', inAt: null, outAt: ISO } },
     };
     const done: ViewDto = {
       kind: 'checkIn',
       view: {
         personnelId: 'E1',
         workDate: DAY,
-        shift: 'Sáng',
+        shift: 'MORNING',
         state: { kind: 'done', inAt: ISO, late: { kind: 'askReason', lateMinutes: 5 }, outAt: null, note: null },
       },
     };
@@ -64,7 +64,7 @@ describe('contract DTO types', () => {
   });
 
   it('ViewDto checkOut: every state, logwork editor', () => {
-    const base = { personnelId: 'E1', workDate: DAY, shift: 'Chiều' } as const;
+    const base = { personnelId: 'E1', workDate: DAY, shift: 'AFTERNOON' } as const;
     const logworkEditor: LogworkEditorDto = {
       required: true,
       categories: ['HR Portal'],
@@ -86,10 +86,10 @@ describe('contract DTO types', () => {
       type: 'LATE_GRACE',
       personnelId: 'E1',
       workDate: DAY,
-      shift: 'Sáng',
+      shift: 'MORNING',
       reason: 'r',
       note: null,
-      status: 'Chờ duyệt',
+      status: 'OPEN',
       approver: 'E2',
       decidedBy: null,
       decidedAt: null,
@@ -105,7 +105,7 @@ describe('contract DTO types', () => {
       { kind: 'approval', view: { request, requester, punches, state: { kind: 'pending', approveBlocked: 'WEEK_USED', heldBy: { name: 'B', at: ISO } } } },
       {
         kind: 'approval',
-        view: { request, requester, punches, state: { kind: 'decided', status: 'Đã duyệt', decidedByName: 'B', decidedAt: ISO, retry: true, canReopen: true } },
+        view: { request, requester, punches, state: { kind: 'decided', status: 'ACCEPTED', decidedByName: 'B', decidedAt: ISO, retry: true, canReopen: true } },
       },
       { kind: 'approval', view: { request, requester, punches, state: { kind: 'forbidden' } } },
     ];
@@ -122,7 +122,7 @@ describe('contract DTO types', () => {
 
   it('dates are strings, not Date', () => {
     // @ts-expect-error Date không phải JSON: phải là chuỗi ISO 8601
-    const bad: ViewDto = { kind: 'checkOut', view: { personnelId: 'E1', workDate: DAY, shift: 'Sáng', logworkEditor: null, state: { kind: 'done', outAt: new Date(), note: null } } };
+    const bad: ViewDto = { kind: 'checkOut', view: { personnelId: 'E1', workDate: DAY, shift: 'MORNING', logworkEditor: null, state: { kind: 'done', outAt: new Date(), note: null } } };
     expectTypeOf(bad).not.toBeAny();
     // @ts-expect-error kind lạ bị từ chối
     const unknown: ViewDto = { kind: 'other' };
@@ -145,9 +145,9 @@ describe('contract DTO types', () => {
         { view: { kind: 'notice', title: 't', lines: [] }, opensAt: null },
         { view: { kind: 'notice', title: 't', lines: [] }, opensAt: ISO },
       ],
-      pending: [{ requestId: 'R1', requesterName: 'A', type: 'LATE_GRACE', date: DAY, shift: 'Sáng' }],
+      pending: [{ requestId: 'R1', requesterName: 'A', type: 'LATE_GRACE', date: DAY, shift: 'MORNING' }],
       dayOff: { kind: 'holiday', name: 'Tết' },
-      shiftsOnLeave: [{ shift: 'Sáng', type: 'Ô' }],
+      shiftsOnLeave: [{ shift: 'MORNING', type: 'Ô' }],
       sources: { hasProxyPunch: false },
       shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
       now: ISO,
@@ -163,7 +163,7 @@ describe('contract DTO types', () => {
     expectTypeOf(today.dayOff).toEqualTypeOf<
       { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null
     >();
-    expectTypeOf(today.shiftsOnLeave).toEqualTypeOf<{ shift: 'Sáng' | 'Chiều'; type: LeaveType }[]>();
+    expectTypeOf(today.shiftsOnLeave).toEqualTypeOf<{ shift: 'MORNING' | 'AFTERNOON'; type: LeaveType }[]>();
   });
 
   it('ReportDto and ApiError', () => {

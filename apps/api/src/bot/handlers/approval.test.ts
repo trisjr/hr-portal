@@ -14,7 +14,7 @@ const at = (t: string) => vn('2026-12-07', t);
 async function setup(patch: Partial<NewHrRequest> = {}, now = NOW) {
   const t = makeTestDeps(now);
   const request = await t.repos.requests.create(
-    newRequest({ type: 'MISSING_PUNCH', personnelId: 'TNM001', shift: 'Chiều', approver: 'TNM010', reason: 'Quên bấm', ...patch }),
+    newRequest({ type: 'MISSING_PUNCH', personnelId: 'TNM001', shift: 'AFTERNOON', approver: 'TNM010', reason: 'Quên bấm', ...patch }),
   );
   return { t, requestId: request.requestId };
 }
@@ -49,8 +49,8 @@ describe('duyệt MISSING_PUNCH', () => {
     expect(r?.outAfternoon).toBeNull();
     expect(r?.sourceAudit).toEqual([]);
     expect(await logs(t)).toEqual([]);
-    expect(await t.repos.requests.get(requestId)).toMatchObject({ status: 'Đã duyệt', decidedBy: 'TNM020', decidedAt: NOW });
-    expect(v.state).toEqual({ kind: 'decided', status: 'Đã duyệt', decidedByName: 'Hoàng Admin 1', decidedAt: NOW, retry: false, canReopen: false });
+    expect(await t.repos.requests.get(requestId)).toMatchObject({ status: 'ACCEPTED', decidedBy: 'TNM020', decidedAt: NOW });
+    expect(v.state).toEqual({ kind: 'decided', status: 'ACCEPTED', decidedByName: 'Hoàng Admin 1', decidedAt: NOW, retry: false, canReopen: false });
   });
 
   test('từ chối MISSING_PUNCH: không đổi mốc, chỉ log trạng thái, gọi computeDay', async () => {
@@ -60,11 +60,11 @@ describe('duyệt MISSING_PUNCH', () => {
     expect((await recordOf(t, 'TNM001'))?.outAfternoon).toBeNull();
     expect(await logs(t)).toEqual([]);
     expect(await allLogs(t)).toMatchObject([
-      { source: 'Admin xử lý', recordId: requestId, field: 'Status', oldValue: 'Chờ duyệt', newValue: 'Từ chối', reason: 'không hợp lệ' },
+      { source: 'ADMIN_DECISION', recordId: requestId, field: 'Status', oldValue: 'OPEN', newValue: 'REJECTED', reason: 'không hợp lệ' },
     ]);
     expect(t.rules.callsOf('computeDay')).toHaveLength(1);
     const req = await t.repos.requests.get(requestId);
-    expect(req).toMatchObject({ status: 'Từ chối', decidedBy: 'TNM020' });
+    expect(req).toMatchObject({ status: 'REJECTED', decidedBy: 'TNM020' });
     expect(req?.note).toContain('không hợp lệ');
   });
 
@@ -77,27 +77,27 @@ describe('duyệt MISSING_PUNCH', () => {
   test('đơn cũ giao cho Head: Admin quyết, DecidedBy là Admin, Approver giữ TNM010', async () => {
     const { t, requestId } = await setup();
     await decide(t, 'TNM021', requestId);
-    expect(await t.repos.requests.get(requestId)).toMatchObject({ approver: 'TNM010', decidedBy: 'TNM021', status: 'Đã duyệt' });
+    expect(await t.repos.requests.get(requestId)).toMatchObject({ approver: 'TNM010', decidedBy: 'TNM021', status: 'ACCEPTED' });
   });
 
   test('Member bấm duyệt: forbidden, không ghi', async () => {
     const { t, requestId } = await setup();
     expect(messageOf(await decide(t, 'TNM002', requestId))).toContain('do not have permission');
-    expect((await t.repos.requests.get(requestId))?.status).toBe('Chờ duyệt');
+    expect((await t.repos.requests.get(requestId))?.status).toBe('OPEN');
     expect(await recordOf(t, 'TNM001')).toBeNull();
   });
 
   test('người nộp tự duyệt: forbidden', async () => {
     const { t, requestId } = await setup({ personnelId: 'TNM020', approver: 'TNM030' });
     expect(messageOf(await decide(t, 'TNM020', requestId))).toContain('do not have permission');
-    expect((await t.repos.requests.get(requestId))?.status).toBe('Chờ duyệt');
+    expect((await t.repos.requests.get(requestId))?.status).toBe('OPEN');
   });
 
   test('đơn đã quyết: Admin kia bấm thì nhận "Already decided by …", đơn giữ nguyên', async () => {
     const { t, requestId } = await setup();
     await decide(t, 'TNM020', requestId, { decision: 'reject' });
     expect(messageOf(await decide(t, 'TNM021', requestId, { version: 1 }))).toBe('Already decided by Hoàng Admin 1 at 09:00 (Rejected).');
-    expect(await t.repos.requests.get(requestId)).toMatchObject({ status: 'Từ chối', decidedBy: 'TNM020', version: 1 });
+    expect(await t.repos.requests.get(requestId)).toMatchObject({ status: 'REJECTED', decidedBy: 'TNM020', version: 1 });
   });
 
   test('2 Admin bấm Duyệt cùng lúc: đơn quyết 1 lần, 1 dòng log trạng thái; người sau nhận "Already decided"', async () => {
@@ -110,7 +110,7 @@ describe('duyệt MISSING_PUNCH', () => {
     const name = req?.decidedBy === 'TNM020' ? 'Hoàng Admin 1' : 'Bùi Admin 2';
     const views = results.filter((r) => r.kind === 'view').map((r) => expectView(r, 'approval').view);
     expect(views).toHaveLength(1);
-    expect(views[0]!.state).toMatchObject({ kind: 'decided', status: 'Đã duyệt', decidedByName: name });
+    expect(views[0]!.state).toMatchObject({ kind: 'decided', status: 'ACCEPTED', decidedByName: name });
     expect(results.filter((r) => r.kind === 'message').map(messageOf)).toEqual([`Already decided by ${name} at 09:00 (Accepted).`]);
   });
 
@@ -119,7 +119,7 @@ describe('duyệt MISSING_PUNCH', () => {
     const result = await decide(t, 'TNM020', requestId, { from: 'report' });
     expect(result.kind).toBe('message');
     expect(result.kind === 'message' && result.text).toContain('Accepted');
-    expect((await t.repos.requests.get(requestId))?.status).toBe('Đã duyệt');
+    expect((await t.repos.requests.get(requestId))?.status).toBe('ACCEPTED');
   });
 
 });
@@ -127,27 +127,27 @@ describe('duyệt MISSING_PUNCH', () => {
 describe('duyệt NO_LOGWORK', () => {
   test('duyệt NO_LOGWORK: LogworkStatus lấy từ logworkStatusOf, requests truyền vào có đơn Đã duyệt', async () => {
     const { t, requestId } = await setup({ type: 'NO_LOGWORK', shift: null });
-    await seedRecord(t, 'TNM001', { logworkStatus: 'Không' });
-    t.rules.logworkStatus = 'Đã giải trình';
+    await seedRecord(t, 'TNM001', { logworkStatus: 'MISSING' });
+    t.rules.logworkStatus = 'EXPLAINED';
     await decide(t, 'TNM020', requestId);
-    expect((await recordOf(t, 'TNM001'))?.logworkStatus).toBe('Đã giải trình');
+    expect((await recordOf(t, 'TNM001'))?.logworkStatus).toBe('EXPLAINED');
     const input = t.rules.callsOf('logworkStatusOf')[0] as LogworkStatusInput;
-    expect(input.requests.find((r) => r.requestId === requestId)?.status).toBe('Đã duyệt');
+    expect(input.requests.find((r) => r.requestId === requestId)?.status).toBe('ACCEPTED');
   });
 
   test('từ chối NO_LOGWORK: LogworkStatus lấy từ logworkStatusOf, requests truyền vào có đơn Từ chối (#61)', async () => {
     const { t, requestId } = await setup({ type: 'NO_LOGWORK', shift: null });
-    await seedRecord(t, 'TNM001', { logworkStatus: 'Có' });
-    t.rules.logworkStatus = 'Không';
+    await seedRecord(t, 'TNM001', { logworkStatus: 'LOGGED' });
+    t.rules.logworkStatus = 'MISSING';
     await decide(t, 'TNM020', requestId, { decision: 'reject' });
-    expect((await recordOf(t, 'TNM001'))?.logworkStatus).toBe('Không');
+    expect((await recordOf(t, 'TNM001'))?.logworkStatus).toBe('MISSING');
     const input = t.rules.callsOf('logworkStatusOf')[0] as LogworkStatusInput;
-    expect(input.requests.find((r) => r.requestId === requestId)?.status).toBe('Từ chối');
+    expect(input.requests.find((r) => r.requestId === requestId)?.status).toBe('REJECTED');
   });
 });
 
 describe('duyệt LATE_GRACE', () => {
-  const grace = { type: 'LATE_GRACE' as const, shift: 'Sáng' as const, approver: 'TNM020' };
+  const grace = { type: 'LATE_GRACE' as const, shift: 'MORNING' as const, approver: 'TNM020' };
 
   test('duyệt LATE_GRACE: isGraceEligible nhận lateMinutes 1 và excludeRequestId là đơn đang duyệt', async () => {
     const { t, requestId } = await setup(grace);
@@ -155,14 +155,14 @@ describe('duyệt LATE_GRACE', () => {
     const input = t.rules.callsOf('isGraceEligible')[0] as GraceCheckInput;
     expect(input).toMatchObject({ workDate: D, lateMinutes: 1, hasReason: true, excludeRequestId: requestId });
     expect(input.weekRequests.map((r) => r.requestId)).toContain(requestId);
-    expect((await t.repos.requests.get(requestId))?.status).toBe('Đã duyệt');
+    expect((await t.repos.requests.get(requestId))?.status).toBe('ACCEPTED');
   });
 
   test('duyệt LATE_GRACE khi tuần đã dùng: chặn, đơn vẫn Chờ duyệt', async () => {
     const { t, requestId } = await setup(grace);
     t.rules.graceEligible = () => false;
     const v = await decideView(t, 'TNM020', requestId);
-    expect((await t.repos.requests.get(requestId))?.status).toBe('Chờ duyệt');
+    expect((await t.repos.requests.get(requestId))?.status).toBe('OPEN');
     expect(v.state).toEqual({ kind: 'pending', approveBlocked: 'WEEK_USED', heldBy: null });
   });
 
@@ -178,6 +178,6 @@ describe('duyệt LATE_GRACE', () => {
     const { t, requestId } = await setup(grace);
     t.rules.graceEligible = () => false;
     await decide(t, 'TNM020', requestId, { decision: 'reject' });
-    expect((await t.repos.requests.get(requestId))?.status).toBe('Từ chối');
+    expect((await t.repos.requests.get(requestId))?.status).toBe('REJECTED');
   });
 });

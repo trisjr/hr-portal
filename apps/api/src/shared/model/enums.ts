@@ -1,24 +1,23 @@
 // Các tập giá trị enum của model, dùng chung cho mọi lớp lưu trữ và báo cáo.
 
 export const SHIFT_STATUSES = [
-  'Đúng giờ',
-  'Muộn',
-  'Nghỉ phép (P)',
-  'Nghỉ ốm (Ô)',
-  'Nghỉ không lương (KL)',
-  'Nghỉ lễ (L)',
-  'Vắng (Ro)',
+  'ON_TIME',
+  'LATE',
+  'P',
+  'Ô',
+  'KL',
+  'L',
+  'Ro',
 ] as const;
-export const SOURCE_AUDITS = ['Tự bấm Teams', 'ADMIN_PROXY'] as const;
-export const LOGWORK_STATUSES = ['Có', 'Không', 'Đã giải trình', 'Lỗi đọc', 'Không áp dụng'] as const;
+export const SOURCE_AUDITS = ['SELF', 'ADMIN_PROXY'] as const;
+export const LOGWORK_STATUSES = ['LOGGED', 'MISSING', 'EXPLAINED', 'READ_ERROR', 'NOT_REQUIRED'] as const;
 export const ATTENDANCE_FLAGS = ['AUTO_OUT_MORNING'] as const;
 export const ROLES = ['Member', 'Head', 'Admin', 'CEO'] as const;
 export const LEAVE_TYPES = ['P', 'Ô', 'KL'] as const;
-export const LEAVE_HALVES = ['Cả ngày', 'Sáng', 'Chiều'] as const;
-export const SHIFTS = ['Sáng', 'Chiều'] as const;
+export const SHIFTS = ['MORNING', 'AFTERNOON'] as const;
 export const REQUEST_TYPES = ['LATE_GRACE', 'MISSING_PUNCH', 'NO_LOGWORK', 'ABSENT_SHIFT'] as const;
-export const REQUEST_STATUSES = ['Chờ duyệt', 'Tạm hoãn', 'Đã duyệt', 'Từ chối', 'Quá hạn', 'Đã hủy', 'Đã có logwork'] as const;
-export const ADJUSTMENT_SOURCES = ['ADMIN_PROXY', 'Admin xử lý', 'Mở lại', 'Hủy ca vắng', 'Có logwork'] as const;
+export const REQUEST_STATUSES = ['OPEN', 'PENDING', 'ACCEPTED', 'REJECTED', 'EXPIRED', 'CANCELLED', 'HAS_LOGWORK'] as const;
+export const ADJUSTMENT_SOURCES = ['ADMIN_PROXY', 'ADMIN_DECISION', 'REOPENED', 'ABSENCE_CANCELLED', 'HAS_LOGWORK'] as const;
 export const BOT_STATE_KINDS = ['CONVERSATION', 'CARD'] as const;
 export const CARD_KINDS = [
   'CHECK_IN',
@@ -41,5 +40,5 @@ export const CARD_KIND_LABELS: Record<(typeof CARD_KINDS)[number], string> = {
   ABSENT_SHIFT: 'Absent shift',
   ABSENT_DIGEST: 'Absent shifts',
 };
-export const CARD_STATUSES = ['Đang gửi', 'Đã gửi', 'Lỗi'] as const;
-export const NOTIFICATION_STATUSES = ['Chờ gửi', 'Đã gửi', 'Lỗi'] as const;
+export const CARD_STATUSES = ['SENDING', 'SENT', 'FAILED'] as const;
+export const NOTIFICATION_STATUSES = ['QUEUED', 'SENT', 'FAILED'] as const;

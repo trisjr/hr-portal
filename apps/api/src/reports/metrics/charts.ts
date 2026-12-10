@@ -16,7 +16,7 @@ export type MatrixSection = Extract<ReportSection, { kind: 'matrix' }>;
 
 export const byName = (a: { fullName: string }, b: { fullName: string }) => a.fullName.localeCompare(b.fullName, 'vi');
 
-const shiftName = (shift: ShiftName) => (shift === 'Sáng' ? LABELS.common.morning : LABELS.common.afternoon);
+const shiftName = (shift: ShiftName) => (shift === 'MORNING' ? LABELS.common.morning : LABELS.common.afternoon);
 
 /** Nhãn ngắn của ngày, vd `Mon 30/11`. */
 export function dayLabel(date: LocalDate): string {
@@ -105,21 +105,21 @@ export function shiftMix(facts: DayFact[]): ShiftMix {
       case null:
         mix.open += 1;
         break;
-      case 'Đúng giờ':
+      case 'ON_TIME':
         mix.onTime += 1;
         break;
-      case 'Muộn':
+      case 'LATE':
         mix.late += 1;
         break;
-      case 'Nghỉ phép (P)':
-      case 'Nghỉ ốm (Ô)':
-      case 'Nghỉ không lương (KL)':
+      case 'P':
+      case 'Ô':
+      case 'KL':
         mix.leave += 1;
         break;
-      case 'Nghỉ lễ (L)':
+      case 'L':
         mix.holiday += 1;
         break;
-      case 'Vắng (Ro)':
+      case 'Ro':
         mix.missing += 1;
         break;
     }
@@ -201,7 +201,7 @@ export function memberMix(facts: DayFact[]): MemberMix {
     else if (required.some((s) => s.hasIn)) {
       if (required.some((s) => s.hasIn && s.lateMinutes > 0)) mix.late += 1;
       else mix.onTime += 1;
-    } else if (f.shifts.some((s) => s.status === 'Vắng (Ro)')) mix.missing += 1;
+    } else if (f.shifts.some((s) => s.status === 'Ro')) mix.missing += 1;
     else mix.open += 1;
   }
   return mix;
@@ -293,7 +293,7 @@ export function memberRanking(
 // Lưới người × ngày × ca
 // ---------------------------------------------------------------------------
 
-export type GridCode = 'X' | 'P' | 'Ô' | 'KL' | 'L' | 'Ro' | 'Chờ';
+export type GridCode = 'X' | 'P' | 'Ô' | 'KL' | 'L' | 'Ro' | 'PENDING';
 
 export interface GridCell {
   code: GridCode;
@@ -363,6 +363,8 @@ function gridCell(cell: GridCell, day: string, shift: string): MatrixCell {
       return { code: 'X', tone: 'good', title: title(M.onTime) };
     case 'Ro':
       return { code: 'Ro', tone: 'critical', title: title(M.Ro) };
+    case 'PENDING':
+      return { code: C.pendingCode, tone: 'neutral', title: title(M.PENDING) };
     default:
       return { code: cell.code, tone: 'neutral', title: title(M[cell.code]) };
   }

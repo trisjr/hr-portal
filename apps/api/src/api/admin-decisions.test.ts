@@ -26,7 +26,7 @@ function setup() {
 
   /** Người `upn` bấm In sáng lúc 08:20 (muộn 20 phút) và gửi lý do: tạo đơn ân hạn. */
   const lateGrace = async (upn: string, personnelId: string) => {
-    const common = { personnelId, workDate: DAY, shift: 'Sáng' };
+    const common = { personnelId, workDate: DAY, shift: 'MORNING' };
     await act(upn, { verb: 'punch', ...common, card: 'CHECK_IN', choice: 'confirm' });
     await act(upn, { verb: 'lateReason', ...common, reason: 'Kẹt xe' });
     const request = (await h.repos.requests.listInRange(D, D)).find((r) => r.personnelId === personnelId && r.type === 'LATE_GRACE');
@@ -66,19 +66,19 @@ describe('Admin và CEO quyết mọi đơn ân hạn', () => {
     expect(await detail(id, HEAD)).toMatchObject({ kind: 'approval', view: { state: { kind: 'forbidden' } } });
 
     expect(message(await decide(HEAD, id, 'approve'))).toBe('You do not have permission to decide on this request.');
-    expect(await statusOf(id)).toBe('Chờ duyệt');
+    expect(await statusOf(id)).toBe('OPEN');
 
     const res = await decide(ADMIN_2, id, 'approve');
-    expect(res).toMatchObject({ kind: 'view', view: { kind: 'approval', view: { state: { kind: 'decided', status: 'Đã duyệt', decidedByName: 'Bùi Admin 2' } } } });
-    expect(await statusOf(id)).toBe('Đã duyệt');
+    expect(res).toMatchObject({ kind: 'view', view: { kind: 'approval', view: { state: { kind: 'decided', status: 'ACCEPTED', decidedByName: 'Bùi Admin 2' } } } });
+    expect(await statusOf(id)).toBe('ACCEPTED');
   });
 
   test('CEO duyệt được đơn của Member', async () => {
     const { lateGrace, decide, statusOf } = setup();
     const id = await lateGrace(MEMBER, 'TNM001');
     const res = await decide(CEO, id, 'approve');
-    expect(res).toMatchObject({ kind: 'view', view: { kind: 'approval', view: { state: { kind: 'decided', status: 'Đã duyệt' } } } });
-    expect(await statusOf(id)).toBe('Đã duyệt');
+    expect(res).toMatchObject({ kind: 'view', view: { kind: 'approval', view: { state: { kind: 'decided', status: 'ACCEPTED' } } } });
+    expect(await statusOf(id)).toBe('ACCEPTED');
   });
 
   test('đơn của Admin: chính Admin đó không quyết được, Admin kia và CEO thì được', async () => {
@@ -88,10 +88,10 @@ describe('Admin và CEO quyết mọi đơn ân hạn', () => {
     expect(await detail(id, ADMIN_1)).toMatchObject({ kind: 'approval', view: { state: { kind: 'forbidden' } } });
     expect(await detail(id, CEO)).toMatchObject({ kind: 'approval', view: { state: { kind: 'pending' } } });
     expect(message(await decide(ADMIN_1, id, 'approve'))).toBe('You do not have permission to decide on this request.');
-    expect(await statusOf(id)).toBe('Chờ duyệt');
+    expect(await statusOf(id)).toBe('OPEN');
 
     await decide(ADMIN_2, id, 'reject');
-    expect(await statusOf(id)).toBe('Từ chối');
+    expect(await statusOf(id)).toBe('REJECTED');
   });
 });
 
@@ -107,7 +107,7 @@ describe('ai ghi trước thắng', () => {
     const winner = request?.decidedBy === 'TNM020' ? { name: 'Hoàng Admin 1', label: 'Accepted', loser: r2 } : { name: 'Bùi Admin 2', label: 'Rejected', loser: r1 };
     expect([r1, r2].filter((r) => r.kind === 'view')).toHaveLength(1);
     expect(message(winner.loser)).toBe(`Already decided by ${winner.name} at 09:12 (${winner.label}).`);
-    expect(await statusOf(id)).toBe(winner.label === 'Accepted' ? 'Đã duyệt' : 'Từ chối');
+    expect(await statusOf(id)).toBe(winner.label === 'Accepted' ? 'ACCEPTED' : 'REJECTED');
     expect((await h.repos.logs.listInRange(D, D)).filter((l) => l.recordId === id)).toHaveLength(1);
   });
 
@@ -117,7 +117,7 @@ describe('ai ghi trước thắng', () => {
     const stale = await versionSeenBy(id, ADMIN_2);
     await decide(ADMIN_1, id, 'reject');
     expect(message(await decide(ADMIN_2, id, 'approve', stale))).toBe('Already decided by Hoàng Admin 1 at 08:20 (Rejected).');
-    expect(await statusOf(id)).toBe('Từ chối');
+    expect(await statusOf(id)).toBe('REJECTED');
   });
 
   test('Pending giữ đơn mở và hiện cho Admin kia; Admin kia Accept được sau khi thấy', async () => {
@@ -125,14 +125,14 @@ describe('ai ghi trước thắng', () => {
     const id = await lateGrace(MEMBER, 'TNM001');
     h.clock.set(vn(DAY, '09:05'));
     await decide(ADMIN_1, id, 'pending');
-    expect(await statusOf(id)).toBe('Tạm hoãn');
+    expect(await statusOf(id)).toBe('PENDING');
     expect((await json<ApprovalListDto>('/api/approvals', ADMIN_2)).items.map((i) => i.requestId)).toEqual([id]);
     expect(await detail(id, ADMIN_2)).toMatchObject({
       kind: 'approval',
       view: { state: { kind: 'pending', heldBy: { name: 'Hoàng Admin 1', at: vn(DAY, '09:05').toISOString() } } },
     });
     await decide(ADMIN_2, id, 'approve');
-    expect(await h.repos.requests.get(id)).toMatchObject({ status: 'Đã duyệt', decidedBy: 'TNM021' });
+    expect(await h.repos.requests.get(id)).toMatchObject({ status: 'ACCEPTED', decidedBy: 'TNM021' });
   });
 });
 
@@ -147,18 +147,18 @@ describe('mở lại đơn đã quyết', () => {
     const before = (await logsOf()).length;
 
     expect(message(await reopen(ADMIN_2, id, '   '))).toBe('Enter a reason to reopen this request.');
-    expect(await statusOf(id)).toBe('Đã duyệt');
+    expect(await statusOf(id)).toBe('ACCEPTED');
     expect(await logsOf()).toHaveLength(before);
 
     h.clock.set(vn(DAY, '10:00'));
     const res = await reopen(ADMIN_2, id, 'Nhân viên gửi thêm bằng chứng');
     expect(res).toMatchObject({ kind: 'view', view: { kind: 'approval', view: { state: { kind: 'pending', heldBy: null } } } });
-    expect(await h.repos.requests.get(id)).toMatchObject({ status: 'Chờ duyệt', decidedBy: null, decidedAt: null });
+    expect(await h.repos.requests.get(id)).toMatchObject({ status: 'OPEN', decidedBy: null, decidedAt: null });
     const added = (await logsOf()).slice(before);
     expect(added).toEqual([
       expect.objectContaining({
-        actor: 'TNM021', subject: 'TNM001', source: 'Mở lại', field: 'Status',
-        oldValue: 'Đã duyệt', newValue: 'Chờ duyệt', reason: 'Nhân viên gửi thêm bằng chứng', at: vn(DAY, '10:00'),
+        actor: 'TNM021', subject: 'TNM001', source: 'REOPENED', field: 'Status',
+        oldValue: 'ACCEPTED', newValue: 'OPEN', reason: 'Nhân viên gửi thêm bằng chứng', at: vn(DAY, '10:00'),
       }),
     ]);
   });
@@ -171,21 +171,21 @@ describe('mở lại đơn đã quyết', () => {
     for (const upn of [ADMIN_1, HEAD]) {
       expect(message(await act(upn, { verb: 'reopen', requestId: id, reason: 'xem lại', version }))).toBe('You do not have permission to decide on this request.');
     }
-    expect(await statusOf(id)).toBe('Từ chối');
+    expect(await statusOf(id)).toBe('REJECTED');
     expect(message(await reopen(CEO, id, 'xem lại'))).toBeNull();
-    expect(await statusOf(id)).toBe('Chờ duyệt');
+    expect(await statusOf(id)).toBe('OPEN');
   });
 
   test('mở lại đơn đã Accept: công tính lại, phần làm bù không còn được tính', async () => {
     const { h, lateGrace, decide, reopen, act } = setup();
     const id = await lateGrace(MEMBER, 'TNM001');
-    const punch = async (time: string, card: 'CHECK_IN' | 'CHECK_OUT', shift: 'Sáng' | 'Chiều') => {
+    const punch = async (time: string, card: 'CHECK_IN' | 'CHECK_OUT', shift: 'MORNING' | 'AFTERNOON') => {
       h.clock.set(vn(DAY, time));
       await act(MEMBER, { verb: 'punch', personnelId: 'TNM001', workDate: DAY, card, shift, choice: 'confirm' });
     };
-    await punch('12:00', 'CHECK_OUT', 'Sáng');
-    await punch('13:30', 'CHECK_IN', 'Chiều');
-    await punch('17:50', 'CHECK_OUT', 'Chiều');
+    await punch('12:00', 'CHECK_OUT', 'MORNING');
+    await punch('13:30', 'CHECK_IN', 'AFTERNOON');
+    await punch('17:50', 'CHECK_OUT', 'AFTERNOON');
     await decide(ADMIN_1, id, 'approve');
     const recordOf = async () => (await h.repos.attendance.listInRange(D, D)).find((r) => r.personnelId === 'TNM001');
     expect(await recordOf()).toMatchObject({ lateMinutes: 20, shortfallMinutes: 0, isCompensated: true });
@@ -267,8 +267,8 @@ describe('xuất công', () => {
     // Sheet có cả khối log và khối đơn của tháng; chỉ lấy dòng log (cột Record ID là mã đơn).
     const ofRequest = rows.filter((r) => r[4] === id);
     expect(ofRequest.map((r) => [r[1], r[2], r[3], r[5], r[6], r[7], r[8]])).toEqual([
-      ['TNM020', 'TNM001', 'Admin decision', 'Status', 'Chờ duyệt', 'Đã duyệt', ''],
-      ['TNM021', 'TNM001', 'Reopened', 'Status', 'Đã duyệt', 'Chờ duyệt', 'Sai ngày'],
+      ['TNM020', 'TNM001', 'Admin decision', 'Status', 'Open', 'Accepted', ''],
+      ['TNM021', 'TNM001', 'Reopened', 'Status', 'Accepted', 'Open', 'Sai ngày'],
     ]);
   });
 });
@@ -280,7 +280,7 @@ describe('luật ân hạn không đổi', () => {
     const id = await lateGrace(MEMBER, 'TNM001');
     await decide(ADMIN_1, id, decision);
     h.clock.set(vn('2026-12-08', '08:20'));
-    const res = await act(MEMBER, { verb: 'punch', personnelId: 'TNM001', workDate: '2026-12-08', card: 'CHECK_IN', shift: 'Sáng', choice: 'confirm' });
+    const res = await act(MEMBER, { verb: 'punch', personnelId: 'TNM001', workDate: '2026-12-08', card: 'CHECK_IN', shift: 'MORNING', choice: 'confirm' });
     return res.kind === 'view' && res.view.kind === 'checkIn' && res.view.view.state.kind === 'done' ? res.view.view.state.late : null;
   }
 

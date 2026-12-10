@@ -118,8 +118,8 @@ describe('Bảng giờ: sync 23:00', () => {
   test('ngày nghỉ phép, ngày lễ, ca vắng có dòng với giờ trống và 0 giờ; người không bấm mốc nào vẫn đủ dòng mọi ngày', async () => {
     const h = await setup('2026-12-08');
     h.repos.holidays.seed([{ date: d('2026-12-03'), name: 'Nghỉ bù' }]);
-    await seedRecord(h, 'TNM002', '2026-12-07', { shift1Status: 'Nghỉ phép (P)', shift2Status: 'Nghỉ phép (P)', dailyCode: 'P' });
-    await seedRecord(h, 'TNM003', '2026-12-04', { shift1Status: 'Vắng (Ro)', shift2Status: 'Vắng (Ro)', dailyCode: 'Ro' });
+    await seedRecord(h, 'TNM002', '2026-12-07', { shift1Status: 'P', shift2Status: 'P', dailyCode: 'P' });
+    await seedRecord(h, 'TNM003', '2026-12-04', { shift1Status: 'Ro', shift2Status: 'Ro', dailyCode: 'Ro' });
 
     await syncAt(h, '2026-12-08');
 
@@ -354,12 +354,12 @@ describe('Bảng giờ: hạn của một lượt chạy', () => {
 });
 
 describe('Bảng giờ: cột Notes (Ghi chú mốc và lý do đơn ân hạn, issue #157)', () => {
-  const graceRequest = (h: Harness, status: 'Chờ duyệt' | 'Từ chối', reason: string) =>
+  const graceRequest = (h: Harness, status: 'OPEN' | 'REJECTED', reason: string) =>
     h.repos.requests.create({
       type: 'LATE_GRACE',
       personnelId: 'TNM001',
       workDate: d('2026-12-07'),
-      shift: 'Sáng',
+      shift: 'MORNING',
       reason,
       note: null,
       status,
@@ -378,11 +378,23 @@ describe('Bảng giờ: cột Notes (Ghi chú mốc và lý do đơn ân hạn, 
       outAfternoon: vn('2026-12-07', '15:00'),
       punchNotes: { outAfternoon: 'đi khám bệnh' },
     });
-    await graceRequest(h, 'Chờ duyệt', 'Kẹt xe');
+    await graceRequest(h, 'OPEN', 'Kẹt xe');
 
     await syncAt(h, '2026-12-08');
 
     expect(rowOf(h, 'TNM001', '2026-12-07')?.notes).toBe('In sáng 08:20: Kẹt xe\nOut chiều 15:00: đi khám bệnh');
+  });
+
+  test('dấu băm của dòng có lý do đơn ân hạn không đổi khi Ca đổi sang mã tiếng Anh (#221): không phải gửi lại', async () => {
+    const h = await setup('2026-12-08');
+    await seedRecord(h, 'TNM001', '2026-12-07', { inMorning: vn('2026-12-07', '08:20'), outMorning: vn('2026-12-07', '12:00') });
+    await graceRequest(h, 'OPEN', 'Kẹt xe');
+
+    await syncAt(h, '2026-12-08');
+
+    const key = recordIdOf(d('2026-12-07'), 'TNM001');
+    // Dấu băm do bản trước #221 tính cho cùng dữ liệu.
+    expect((await h.repos.timesheetHashes.get([key])).get(key)).toBe('695f66dbddd680e4309590a28c8b15e039700f705108b8f8659e058d561f28a7');
   });
 
   test('ngày không có ghi chú mốc và không có đơn ân hạn: notes là null', async () => {
@@ -398,7 +410,7 @@ describe('Bảng giờ: cột Notes (Ghi chú mốc và lý do đơn ân hạn, 
   test('đơn ân hạn bị từ chối vẫn đưa lý do vào Notes', async () => {
     const h = await setup('2026-12-08');
     await seedRecord(h, 'TNM001', '2026-12-07', { inMorning: vn('2026-12-07', '08:40') });
-    await graceRequest(h, 'Từ chối', 'Mưa to');
+    await graceRequest(h, 'REJECTED', 'Mưa to');
 
     await syncAt(h, '2026-12-08');
 
@@ -412,7 +424,7 @@ describe('Bảng giờ: cột Notes (Ghi chú mốc và lý do đơn ân hạn, 
       outMorning: vn('2026-12-07', '10:00'),
       punchNotes: { outMorning: 'đi khám bệnh \r\n\n  ở bệnh viện\nBạch Mai' },
     });
-    await graceRequest(h, 'Chờ duyệt', 'Kẹt xe\n  ở cầu');
+    await graceRequest(h, 'OPEN', 'Kẹt xe\n  ở cầu');
 
     await syncAt(h, '2026-12-08');
 

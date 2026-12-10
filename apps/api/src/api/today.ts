@@ -19,7 +19,7 @@ export interface TodaySources {
 /** Lý do cả ngày không có khối chấm công; `null` là ngày làm việc bình thường hoặc người đó không phải chấm công hôm nay. */
 export type DayOff = { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null;
 
-const SHIFTS: ShiftName[] = ['Sáng', 'Chiều'];
+const SHIFTS: ShiftName[] = ['MORNING', 'AFTERNOON'];
 
 /**
  * Các khối chấm công hôm nay, lý do ngày hoặc ca không có khối, nguồn mốc hôm nay và đơn chờ
@@ -54,8 +54,8 @@ export async function todayPage(
   const holiday = holidays.find((h) => h.date === today);
   // Vắng không phép không phải nghỉ, nên người đó vẫn có khối chấm công (mốc In luôn thắng).
   const leaveTypeOn = (shift: ShiftName) => leaveFor(leaves, requests, pid, today, shift)?.type;
-  const morning = leaveFor(leaves, requests, pid, today, 'Sáng');
-  const fullDayType = morning?.half === 'Cả ngày' ? morning.type : undefined;
+  const morning = leaveFor(leaves, requests, pid, today, 'MORNING');
+  const fullDayType = morning?.half === 'FULL_DAY' ? morning.type : undefined;
   const dayOff: DayOff = !scheduled
     ? null
     : holiday !== undefined

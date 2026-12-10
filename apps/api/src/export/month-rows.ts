@@ -36,14 +36,14 @@ function dateOfRecordId(recordId: string): LocalDate | null {
 /**
  * Ô của một ca. Mã lấy từ `cell` của `describeDay`, không tự suy. Ngày trước `GoLiveDate` luôn là `—`,
  * kể cả cuối tuần. Từ `GoLiveDate` trở đi: cuối tuần trống; ngày chưa tới (sau hôm nay giờ VN) trống;
- * ca đang mở của hôm nay (hoặc ngày trước mà vẫn chưa có mã) là `Chờ`.
+ * ca đang mở của hôm nay (hoặc ngày trước mà vẫn chưa có mã) là `PENDING`.
  */
 function excelCell(fact: DayFact, shiftIndex: 0 | 1, today: LocalDate, goLiveDate: LocalDate): ExcelCell {
   const weekend = dayOfWeek(fact.date) >= 6;
   if (fact.date < goLiveDate) return { code: '—', weekend };
   if (weekend || fact.date > today) return { code: null, weekend };
   const cell = fact.shifts[shiftIndex].cell;
-  return { code: cell === null || cell === 'Chờ' ? 'Pending' : cell, weekend };
+  return { code: cell === null || cell === 'PENDING' ? 'Pending' : cell, weekend };
 }
 
 export function buildMonthRows(input: MonthRowsInput): MonthRows {

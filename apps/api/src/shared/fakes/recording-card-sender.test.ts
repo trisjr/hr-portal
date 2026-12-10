@@ -7,7 +7,7 @@ import { RecordingCardSender } from './recording-card-sender.js';
 const workDate = parseLocalDate('2026-12-07');
 const a: CardTarget = { kind: 'person', personnelId: 'TNM001' };
 const b: CardTarget = { kind: 'person', personnelId: 'TNM002' };
-const intent = { kind: 'CHECK_IN', workDate, shift: 'Sáng' } as const;
+const intent = { kind: 'CHECK_IN', workDate, shift: 'MORNING' } as const;
 
 test('send ghi đúng người nhận, intent, thời điểm', async () => {
   const clock = new FakeClock(new Date('2026-12-07T01:00:00Z'));
