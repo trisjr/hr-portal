@@ -13,7 +13,7 @@ import { reportItems } from './reports.js';
 import { Rescanner } from './rescan.js';
 import { syncClickUpArchives } from './clickup-sync.js';
 import { syncTimesheet, type TimesheetSyncTrigger } from './timesheet-sync.js';
-import { candidateSlots, holidayWindow, isDue, isLastWorkingDayOfWeek, LOOKBACK_DAYS } from './schedule.js';
+import { candidateSlots, calendarWindow, isDue, isLastWorkingDayOfWeek, LOOKBACK_DAYS } from './schedule.js';
 import { clip, loadCardLog, sendAdminAlert, sendOnce, shortHash, type SendItem } from './send.js';
 import type { JobContext, JobDeps, Jobs, RunMode, Slot, SlotKind, TimesheetSyncStart } from './types.js';
 
@@ -109,7 +109,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
   }
 
   async function calendarAround(now: Date): Promise<WorkCalendar> {
-    const w = holidayWindow(now);
+    const w = calendarWindow(now);
     return loadCalendar(deps, w.from, w.to);
   }
 

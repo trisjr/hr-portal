@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { vn } from '../bot/testing/fixtures.js';
 import { cardKey, type CardIntent, type CardTarget } from '../shared/ports/card-sender.js';
 import { parseLocalDate } from '../shared/time.js';
-import { runClock, sentCards, vnAt } from './testing/day.js';
+import { cardLabel, runClock, sentCards, vnAt, vnClock } from './testing/day.js';
 import { createHarness, HARNESS_OWNER_EMAIL, type Harness } from './testing/harness.js';
 
 const D = parseLocalDate('2026-12-08');
@@ -180,5 +180,43 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     await h.jobs.bootstrap();
     const targets = h.recorder.sent.flatMap((s) => (s.intent.kind === 'ADMIN_ALERT' ? [s.target] : []));
     expect(targets).toEqual([person('TNM020'), person('TNM021'), person('TNM030'), { kind: 'email', email: HARNESS_OWNER_EMAIL }]);
+  });
+});
+
+describe('D5 trên Ngày làm thay Thứ 7 12/12: khởi động lại vẫn chạy bù việc của ngày đó (ADR 0015)', () => {
+  const SAT = parseLocalDate('2026-12-12');
+  /** Process khởi động lúc `now` (không chạy trước đó); `swap`: Thứ 7 12/12 là Ngày làm thay. */
+  async function bootAt(now: Date, swap: boolean) {
+    const h = createHarness({ now, goLiveDate: D });
+    if (swap) h.repos.swapWorkdays.seed([{ date: SAT, name: 'Làm bù' }]);
+    await h.jobs.bootstrap();
+    return h;
+  }
+  /** Giờ gửi (giờ VN) các thẻ loại `label` của Thứ 7. */
+  const satAt = (h: Harness, label: string) => [
+    ...new Set(h.recorder.sent.filter((s) => s.intent.workDate === SAT && cardLabel(s.intent) === label).map((s) => vnClock(s.at))),
+  ];
+
+  test('khởi động lại lúc 20:00 Thứ 7: báo cáo ngày, báo cáo tuần và thẻ Check-out chiều gửi bù', async () => {
+    const h = await bootAt(vn(SAT, '20:00'), true);
+    for (const label of ['REPORT DAILY Admin', 'REPORT WEEKLY Admin', 'CHECK_OUT AFTERNOON']) expect(satAt(h, label)).toEqual(['20:00:00']);
+    expect(receivers(h, 'CHECK_OUT AFTERNOON')).toEqual(REQUIRED);
+  });
+
+  test('Thứ 7 thường, khởi động lại lúc 20:00: không gửi gì ngoài cảnh báo các khung đã lỡ của Thứ 6', async () => {
+    const h = await bootAt(vn(SAT, '20:00'), false);
+    expect(h.recorder.sent.filter((s) => s.intent.kind !== 'ADMIN_ALERT')).toEqual([]);
+  });
+
+  test('chết từ chiều Thứ 7 tới sáng Chủ nhật: việc 23:59 chạy bù, ca thiếu mốc của Thứ 7 thành Ro', async () => {
+    const h = await bootAt(vn('2026-12-13', '07:00'), true);
+    const records = await h.repos.attendance.listInRange(SAT, SAT);
+    expect(records.map((r) => r.personnelId).sort()).toEqual(REQUIRED);
+    for (const r of records) expect([r.shift1Status, r.shift2Status]).toEqual(['Ro', 'Ro']);
+  });
+
+  test('Thứ 7 thường, khởi động lại sáng Chủ nhật: không có bản ghi nào của Thứ 7', async () => {
+    const h = await bootAt(vn('2026-12-13', '07:00'), false);
+    expect(await h.repos.attendance.listInRange(SAT, SAT)).toEqual([]);
   });
 });

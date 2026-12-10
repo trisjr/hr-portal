@@ -12,7 +12,7 @@ import {
 import { attendanceRate } from '../reports/metrics/rates.js';
 import { lateItems } from '../reports/metrics/violations.js';
 import { scopeFacts } from '../reports/scope.js';
-import { datasetCalendar } from '../shared/calendar.js';
+import { datasetCalendar } from '../reports/dataset-loader.js';
 import { isOpenRequest } from '../shared/model/request.js';
 import type { ShiftName } from '../shared/model/attendance.js';
 import type { ShiftConfig } from '../shared/ports/attendance-rules.js';

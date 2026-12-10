@@ -1,3 +1,4 @@
+import { workCalendar, type WorkCalendar } from '../shared/calendar.js';
 import type {
   AdjustmentLogRepo,
   AttendanceRepo,
@@ -46,4 +47,12 @@ export function createReportDatasetLoader(repos: LoaderRepos): ReportDatasetLoad
       return { from, to, employees, records, leaves, holidays, swapWorkdays, requests, logs, notifications, logwork };
     },
   };
+}
+
+/** Lịch của khoảng ngày mà dataset báo cáo phủ. */
+export function datasetCalendar(dataset: Pick<ReportDataset, 'holidays' | 'swapWorkdays'>): WorkCalendar {
+  return workCalendar(
+    dataset.holidays.map((h) => h.date),
+    dataset.swapWorkdays.map((s) => s.date),
+  );
 }

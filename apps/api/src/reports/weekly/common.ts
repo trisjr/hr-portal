@@ -1,7 +1,7 @@
 import type { LeaveType } from '../../shared/model/leave.js';
 import type { AdjustmentLog } from '../../shared/model/adjustment-log.js';
 import { isOpenRequest, type HrRequest } from '../../shared/model/request.js';
-import { datasetCalendar } from '../../shared/calendar.js';
+import { datasetCalendar } from '../dataset-loader.js';
 import type { ReportDataset } from '../../shared/ports/reports.js';
 import { addDays, localDateOf, type IsoWeek, type LocalDate } from '../../shared/time.js';
 import { buildFacts, type DayFact } from '../facts.js';

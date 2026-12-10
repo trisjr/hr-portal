@@ -1,9 +1,9 @@
 import type { HolidayErrorDto, SwapWorkdayDeleteDto, SwapWorkdayDto } from '@hr-portal/contract';
-import { holidayWindow } from '../jobs/schedule.js';
+import { calendarWindow } from '../jobs/schedule.js';
 import { formatDate } from '../shared/format.js';
 import { dayOfWeek, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
-import { clashing, dateOf, locked, MAX_NAME, nameOf, recomputeClosedDays, swapClashing, type HolidayWrite } from './holidays.js';
+import { clashMessage, dateOf, locked, MAX_NAME, nameOf, recomputeClosedDays, type HolidayWrite } from './holidays.js';
 
 const NAMES = {
   required: 'Enter a swap workday name.',
@@ -19,9 +19,9 @@ const toDto = (from: LocalDate) => (s: { date: LocalDate; name: string }): SwapW
   editable: s.date >= from,
 });
 
-/** Ngày làm thay của năm `year`, theo ngày; `editable` cùng mốc với Ngày lễ (`holidayWindow`). */
+/** Ngày làm thay của năm `year`, theo ngày; `editable` cùng mốc với Ngày lễ (`calendarWindow`). */
 export async function swapWorkdayList(deps: Pick<SiteDeps, 'swapWorkdays' | 'clock'>, year: number): Promise<SwapWorkdayDto[]> {
-  const from = holidayWindow(deps.clock.now()).from;
+  const from = calendarWindow(deps.clock.now()).from;
   const list = await deps.swapWorkdays.listInRange(parseLocalDate(`${year}-01-01`), parseLocalDate(`${year}-12-31`));
   return list.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).map(toDto(from));
 }
@@ -32,7 +32,7 @@ const invalid = (field: HolidayErrorDto['field'], error: string) => ({ kind: 'in
 function editableDate(deps: Pick<SiteDeps, 'clock'>, raw: unknown): { date: LocalDate; windowFrom: LocalDate } | { error: HolidayErrorDto } {
   const date = dateOf(raw);
   if (date === null) return { error: { error: DATE_REQUIRED, field: 'dates' } };
-  const windowFrom = holidayWindow(deps.clock.now()).from;
+  const windowFrom = calendarWindow(deps.clock.now()).from;
   if (date < windowFrom) return { error: { error: locked(windowFrom), field: 'dates' } };
   return { date, windowFrom };
 }
@@ -58,9 +58,7 @@ export async function addSwapWorkday(deps: SiteDeps, body: Record<string, unknow
   if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
   if (dayOfWeek(parsed.date) < 6) return invalid('dates', NOT_WEEKEND);
   const result = await deps.swapWorkdayWriter.addDate(parsed.date, name.name);
-  if ('clash' in result) {
-    return invalid('dates', result.clash === 'holiday' ? clashing([parsed.date]) : swapClashing([parsed.date]));
-  }
+  if ('clash' in result) return invalid('dates', clashMessage(result));
   await recompute(deps, parsed.date, 'thêm');
   return { kind: 'ok', value: toDto(parsed.windowFrom)(result.added) };
 }

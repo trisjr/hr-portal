@@ -6,7 +6,7 @@ import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { LeaveType } from '../shared/model/leave.js';
 import type { HrRequest } from '../shared/model/request.js';
-import { loadCalendar } from '../shared/calendar.js';
+import { workCalendar } from '../shared/calendar.js';
 import { absentAt } from '../shared/shift-times.js';
 import { localDateOf } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
@@ -39,15 +39,19 @@ export async function todayPage(
 }> {
   const today = localDateOf(now);
   const { goLiveDate } = deps.config;
-  const [holidays, calendar, leaves, requests, own, pending] = await Promise.all([
+  const [holidays, swapWorkdays, leaves, requests, own, pending] = await Promise.all([
     deps.holidays.listInRange(today, today),
-    loadCalendar(deps, today, today),
+    deps.swapWorkdays.listInRange(today, today),
     deps.leaves.listInRange(today, today),
     deps.requests.listInRange(today, today),
     deps.attendance.get(recordIdOf(today, employee.personnelId)),
     pendingForViewer(deps, employee, today),
   ]);
   const pid = employee.personnelId;
+  const calendar = workCalendar(
+    holidays.map((h) => h.date),
+    swapWorkdays.map((s) => s.date),
+  );
 
   // Ngày lễ thắng nghỉ phép; cuối tuần là ngày không làm việc mà không phải ngày lễ.
   const scheduled = isScheduled(employee, today, goLiveDate);

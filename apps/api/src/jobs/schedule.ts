@@ -184,7 +184,7 @@ export function openRange(now: Date, goLiveDate: LocalDate) {
 }
 
 /** Khoảng lịch mà `candidateSlots` và `openRange` cần. */
-export function holidayWindow(now: Date): { from: LocalDate; to: LocalDate } {
+export function calendarWindow(now: Date): { from: LocalDate; to: LocalDate } {
   const today = localDateOf(now);
   return { from: firstDayOf(previousMonthOf(today)), to: addDays(today, 32) };
 }

@@ -1,6 +1,7 @@
 import type { AttendanceRules, ShiftConfig } from '../shared/ports/attendance-rules.js';
 import type { ReportDataset } from '../shared/ports/reports.js';
-import { datasetCalendar, isWeekend, type WorkCalendar } from '../shared/calendar.js';
+import { datasetCalendar } from '../reports/dataset-loader.js';
+import { isWeekend, type WorkCalendar } from '../shared/calendar.js';
 import { localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import { buildFacts, type DayFact } from '../reports/facts.js';
 import { isCounted } from '../shared/model/employee.js';

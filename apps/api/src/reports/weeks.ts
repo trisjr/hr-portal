@@ -20,7 +20,7 @@ export function mondayOf(week: IsoWeek): LocalDate {
 /** Thứ 2 đến thứ 6 của tuần, cộng Ngày làm thay trong tuần theo `calendar` (Ngày lễ vẫn giữ). */
 export function isoWeekDates(week: IsoWeek, calendar: WorkCalendar): LocalDate[] {
   const monday = mondayOf(week);
-  return weekdaysBetween(monday, addDays(monday, 6), calendar);
+  return workdaysBetween(monday, addDays(monday, 6), calendar);
 }
 
 export function previousWeek(week: IsoWeek): IsoWeek {
@@ -28,7 +28,7 @@ export function previousWeek(week: IsoWeek): IsoWeek {
 }
 
 /** Các ngày không phải cuối tuần theo `calendar` trong khoảng, lấy cả hai đầu. */
-export function weekdaysBetween(from: LocalDate, to: LocalDate, calendar: WorkCalendar): LocalDate[] {
+export function workdaysBetween(from: LocalDate, to: LocalDate, calendar: WorkCalendar): LocalDate[] {
   const out: LocalDate[] = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
     if (!isWeekend(d, calendar)) out.push(d);

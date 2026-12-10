@@ -9,7 +9,7 @@ import type {
   ShiftDetail,
   Violation,
 } from '../shared/ports/attendance-rules.js';
-import { isHoliday, isWeekend } from '../shared/calendar.js';
+import { isHoliday, isWeekend, isWorkingDay } from '../shared/calendar.js';
 import { formatDailyCode, type HalfCode } from './daily-code.js';
 import { isLogworkViolation } from './logwork.js';
 import { isShiftClosed, shiftEarlyMinutes, shiftEnd, shiftLateMinutes, wholeMinutes } from './shift.js';
@@ -251,12 +251,16 @@ function shiftDetail(s: ShiftEval): ShiftDetail {
   };
 }
 
-/** Ô từng ca và vi phạm, dựng từ cùng một lần đánh giá với `computeDay`. */
+/**
+ * Ô từng ca và vi phạm, dựng từ cùng một lần đánh giá với `computeDay`. Ngày thiếu logwork chỉ là vi phạm vào ngày làm
+ * việc: ngày đã qua thành Ngày lễ hay thôi là Ngày làm thay thì đơn còn đó nhưng hết tác dụng (ADR 0015).
+ */
 export function describeDay(input: DayInput): DayDetail {
   const { morning, afternoon } = evaluateDay(input);
   return {
     morning: shiftDetail(morning),
     afternoon: shiftDetail(afternoon),
-    dayViolations: isInScope(input) && isLogworkViolation(input) ? ['NO_LOGWORK'] : [],
+    dayViolations:
+      isInScope(input) && isWorkingDay(input.workDate, input.calendar) && isLogworkViolation(input) ? ['NO_LOGWORK'] : [],
   };
 }

@@ -1,4 +1,4 @@
-import { datasetCalendar } from '../../shared/calendar.js';
+import { datasetCalendar } from '../dataset-loader.js';
 import type { AttendanceRecord } from '../../shared/model/attendance.js';
 import { sameUnit, unitNeedsHead } from '../../shared/model/unit.js';
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';

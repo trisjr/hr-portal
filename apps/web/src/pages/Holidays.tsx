@@ -19,7 +19,7 @@ import {
   PlusIcon,
   Trash2Icon,
 } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { toast } from 'sonner';
 
 import { api, ApiHttpError } from '@/api';
@@ -208,8 +208,15 @@ function HolidayYear({ year, reload }: { year: number; reload: number }) {
           ];
         })}
       />
-      <RenameHolidayDialog run={renaming} onClose={() => setRenaming(null)} onSaved={refresh} />
-      <DeleteHolidayDialog run={deleting} onClose={() => setDeleting(null)} onDone={refresh} />
+      <RenameDialog
+        target={renaming}
+        title="Rename holiday"
+        description={(run) => `${run.days.length > 1 ? 'Every day in this range gets' : 'This day gets'} the new name. Attendance does not change.`}
+        save={(run, name) => api.put<HolidayDto[]>('/api/holidays', { dates: run.days.map((d) => d.date), name } satisfies HolidayRenameDto)}
+        onClose={() => setRenaming(null)}
+        onSaved={refresh}
+      />
+      <DeleteDialog target={deleting} copyOf={holidayDeleteCopy} onClose={() => setDeleting(null)} onDone={refresh} />
     </>
   );
 }
@@ -231,6 +238,117 @@ function closedMonths(from: string, to: string, today: string): string[] {
 }
 
 /**
+ * Khung dùng chung của các dialog form trên trang: tiêu đề, mô tả, và không đóng khi bấm ra ngoài hay Esc lúc form đã
+ * sửa (`dirty`), để không mất dữ liệu đang nhập.
+ */
+function FormDialog({
+  open,
+  onClose,
+  dirty,
+  title,
+  description,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  dirty: boolean;
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  const guard = (e: Event) => {
+    if (dirty) e.preventDefault();
+  };
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="sm:max-w-md" onInteractOutside={guard} onEscapeKeyDown={guard}>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Hộp hỏi lại khi thêm Ngày lễ hoặc Ngày làm thay có hôm nay hay ngày đã qua. Bấm `action` thì gọi `onConfirm`; hộp đóng
+ * vì bấm lưu thì không trả focus về nút lưu, để lỗi của server (nếu có) giữ focus ở ô bị lỗi.
+ */
+function PastDaysConfirm({
+  open,
+  onOpenChange,
+  title,
+  lead,
+  closed,
+  action,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  lead: string;
+  closed: string[];
+  action: string;
+  onConfirm: () => void;
+}) {
+  const confirmedRef = useRef(false);
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent
+        onCloseAutoFocus={(e) => {
+          if (confirmedRef.current) e.preventDefault();
+          confirmedRef.current = false;
+        }}
+      >
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <PastDaysNotice lead={lead} closed={closed} />
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              confirmedRef.current = true;
+              onConfirm();
+            }}
+          >
+            {action}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** Lỗi 400 của server cho form thêm: `name` hiện dưới ô tên, còn lại dưới ô ngày. */
+type AddError = { field: 'name' | 'dates'; message: string } | null;
+
+/**
+ * Gửi form thêm: lỗi của server đặt vào `setError` và focus ô bị lỗi (DESIGN.md "Form field"); ô ngày là phần tử có id
+ * `dateId`.
+ */
+function useAddSubmit(dateId: string, nameRef: RefObject<HTMLInputElement | null>) {
+  const [error, setError] = useState<AddError>(null);
+  const [busy, setBusy] = useState(false);
+  const run = (request: () => Promise<unknown>, onDone: () => void) => {
+    if (busy) return;
+    setError(null);
+    setBusy(true);
+    request()
+      .then(onDone, (err: unknown) => {
+        const field = err instanceof ApiHttpError && err.field === 'name' ? 'name' : 'dates';
+        setError({ field, message: messageOf(err) });
+        if (field === 'name') nameRef.current?.focus();
+        else document.getElementById(dateId)?.focus();
+      })
+      .finally(() => setBusy(false));
+  };
+  return { error, setError, busy, run };
+}
+
+/**
  * Dialog thêm Ngày lễ theo khoảng ngày (#116). Lỗi 400 của server hiện dưới ô tên hoặc ô ngày kết thúc (`field`).
  * Khoảng có hôm nay hoặc ngày đã qua thì hỏi lại trước khi gửi; toàn ngày tương lai thì gửi luôn.
  */
@@ -238,14 +356,11 @@ function AddHolidayDialog({ open, onClose, onSaved }: { open: boolean; onClose: 
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [name, setName] = useState('');
-  const [error, setError] = useState<{ field: 'name' | 'dates'; message: string } | null>(null);
-  const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);
   const nameRef = useRef<HTMLInputElement>(null);
-  // Hộp xác nhận đóng vì bấm lưu: không trả focus về nút lưu, để lỗi của server (nếu có) giữ focus ở ô bị lỗi.
-  const confirmedRef = useRef(false);
   const endId = useId();
+  const { error, setError, busy, run } = useAddSubmit(endId, nameRef);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
@@ -257,30 +372,16 @@ function AddHolidayDialog({ open, onClose, onSaved }: { open: boolean; onClose: 
     }
   }
   const dirty = from !== '' || to !== '' || name !== '';
-  const closed = from !== '' && to !== '' ? closedMonths(from, to, todayVn()) : [];
 
-  const save = () => {
-    if (busy) return;
-    setError(null);
-    setBusy(true);
-    api
-      .post<HolidayDto[]>('/api/holidays', { from, to, name } satisfies HolidayAddDto)
-      .then(
-        () => {
-          toast.success(`Added ${name.trim()}.`);
-          onSaved(from);
-          onClose();
-        },
-        (err: unknown) => {
-          const field = err instanceof ApiHttpError && err.field === 'name' ? 'name' : 'dates';
-          setError({ field, message: messageOf(err) });
-          // Lỗi ô ngày (trùng, khóa, quá dài) hiện dưới ô ngày kết thúc; focus vào ô bị lỗi (DESIGN.md "Form field").
-          if (field === 'name') nameRef.current?.focus();
-          else document.getElementById(endId)?.focus();
-        },
-      )
-      .finally(() => setBusy(false));
-  };
+  const save = () =>
+    run(
+      () => api.post<HolidayDto[]>('/api/holidays', { from, to, name } satisfies HolidayAddDto),
+      () => {
+        toast.success(`Added ${name.trim()}.`);
+        onSaved(from);
+        onClose();
+      },
+    );
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -295,73 +396,50 @@ function AddHolidayDialog({ open, onClose, onSaved }: { open: boolean; onClose: 
 
   return (
     <>
-      <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-        <DialogContent
-          className="sm:max-w-md"
-          onInteractOutside={(e) => {
-            if (dirty) e.preventDefault();
-          }}
-          onEscapeKeyDown={(e) => {
-            if (dirty) e.preventDefault();
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>Add holiday</DialogTitle>
-            <DialogDescription>Every day in the range becomes a holiday, Saturdays and Sundays included.</DialogDescription>
-          </DialogHeader>
-          <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-            <div className="grid grid-cols-2 gap-3">
-              <FormField label="Start date" required>
-                <DatePicker value={from} onChange={changed(setFrom)} placeholder="Select date" captionLayout="dropdown" />
-              </FormField>
-              <FormField label="End date" required error={error?.field === 'dates' ? error.message : null}>
-                <DatePicker id={endId} value={to} onChange={changed(setTo)} placeholder="Select date" captionLayout="dropdown" />
-              </FormField>
-            </div>
-            <FormField label="Name" required error={error?.field === 'name' ? error.message : null}>
-              <Input ref={nameRef} value={name} placeholder="E.g. Lunar New Year" onChange={(e) => changed(setName)(e.target.value)} />
+      <FormDialog
+        open={open}
+        onClose={onClose}
+        dirty={dirty}
+        title="Add holiday"
+        description="Every day in the range becomes a holiday, Saturdays and Sundays included."
+      >
+        <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="Start date" required>
+              <DatePicker value={from} onChange={changed(setFrom)} placeholder="Select date" captionLayout="dropdown" />
             </FormField>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>
-                Cancel
-              </Button>
-              <Button type="submit" loading={busy}>
-                <PlusIcon aria-hidden="true" />
-                Add holiday
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent
-          onCloseAutoFocus={(e) => {
-            if (confirmedRef.current) e.preventDefault();
-            confirmedRef.current = false;
-          }}
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle>Add a holiday on today or past days?</AlertDialogTitle>
-            <PastDaysNotice lead="Days up to today become L for every employee, even with punches." closed={closed} />
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                confirmedRef.current = true;
-                save();
-              }}
-            >
+            <FormField label="End date" required error={error?.field === 'dates' ? error.message : null}>
+              <DatePicker id={endId} value={to} onChange={changed(setTo)} placeholder="Select date" captionLayout="dropdown" />
+            </FormField>
+          </div>
+          <FormField label="Name" required error={error?.field === 'name' ? error.message : null}>
+            <Input ref={nameRef} value={name} placeholder="E.g. Lunar New Year" onChange={(e) => changed(setName)(e.target.value)} />
+          </FormField>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              <PlusIcon aria-hidden="true" />
               Add holiday
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </Button>
+          </DialogFooter>
+        </form>
+      </FormDialog>
+      <PastDaysConfirm
+        open={confirming}
+        onOpenChange={setConfirming}
+        title="Add a holiday on today or past days?"
+        lead="Days up to today become L for every employee, even with punches."
+        closed={from !== '' && to !== '' ? closedMonths(from, to, todayVn()) : []}
+        action="Add holiday"
+        onConfirm={save}
+      />
     </>
   );
 }
 
-/** Thân hộp xác nhận khi thêm hoặc xóa Ngày lễ có hôm nay hay ngày đã qua: hệ quả, rồi nhắc xuất lại các tháng đã chốt. */
+/** Thân hộp xác nhận khi thêm hoặc xóa Ngày lễ, Ngày làm thay có hôm nay hay ngày đã qua: hệ quả, rồi nhắc xuất lại các tháng đã chốt. */
 function PastDaysNotice({ lead, closed }: { lead: string; closed: string[] }) {
   return (
     <AlertDialogDescription asChild>
@@ -392,29 +470,43 @@ function RunActions({ run, onRename, onDelete }: { run: HolidayRun; onRename: ()
 }
 
 /**
- * Đổi tên mọi ngày của dòng (#117). Không tính lại công nên không hỏi lại dù ngày đã qua. Lỗi tên hiện dưới ô tên; lỗi
- * khác (ngày vừa bị xóa ở lượt khác, ngày vừa bị khóa) báo toast và tải lại danh sách.
+ * Đổi tên Ngày lễ (mọi ngày của dòng, #117) hoặc Ngày làm thay: `save` gửi tên mới. Không tính lại công nên không hỏi lại
+ * dù ngày đã qua. Lỗi tên hiện dưới ô tên; lỗi khác (ngày vừa bị xóa ở lượt khác, ngày vừa bị khóa) báo toast và tải lại
+ * danh sách.
  */
-function RenameHolidayDialog({ run, onClose, onSaved }: { run: HolidayRun | null; onClose: () => void; onSaved: () => void }) {
+function RenameDialog<T extends { name: string }>({
+  target,
+  title,
+  description,
+  save,
+  onClose,
+  onSaved,
+}: {
+  target: T | null;
+  title: string;
+  description: (t: T) => string;
+  save: (t: T, name: string) => Promise<unknown>;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [shown, setShown] = useState<HolidayRun | null>(null);
+  const [shown, setShown] = useState<T | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
-  if (run !== null && run !== shown) {
-    setShown(run);
-    setName(run.name);
+  if (target !== null && target !== shown) {
+    setShown(target);
+    setName(target.name);
     setError(null);
   }
   const dirty = shown !== null && name !== shown.name;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (busy || run === null) return;
+    if (busy || target === null) return;
     setError(null);
     setBusy(true);
-    api
-      .put<HolidayDto[]>('/api/holidays', { dates: run.days.map((d) => d.date), name } satisfies HolidayRenameDto)
+    save(target, name)
       .then(
         () => {
           toast.success(`Renamed to ${name.trim()}.`);
@@ -436,86 +528,90 @@ function RenameHolidayDialog({ run, onClose, onSaved }: { run: HolidayRun | null
   };
 
   return (
-    <Dialog open={run !== null} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent
-        className="sm:max-w-md"
-        onInteractOutside={(e) => {
-          if (dirty) e.preventDefault();
-        }}
-        onEscapeKeyDown={(e) => {
-          if (dirty) e.preventDefault();
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>Rename holiday</DialogTitle>
-          <DialogDescription>
-            {`${shown !== null && shown.days.length > 1 ? 'Every day in this range gets' : 'This day gets'} the new name. Attendance does not change.`}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-          <FormField label="Name" required error={error}>
-            <Input
-              ref={nameRef}
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setError(null);
-              }}
-            />
-          </FormField>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={busy}>
-              Save
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      open={target !== null}
+      onClose={onClose}
+      dirty={dirty}
+      title={title}
+      description={shown === null ? '' : description(shown)}
+    >
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+        <FormField label="Name" required error={error}>
+          <Input
+            ref={nameRef}
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              setError(null);
+            }}
+          />
+        </FormField>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" loading={busy}>
+            Save
+          </Button>
+        </DialogFooter>
+      </form>
+    </FormDialog>
   );
 }
 
+/** Nội dung hộp xóa của một mục: `first`, `last` là ngày đầu, cuối; `past` dùng khi có hôm nay hoặc ngày đã qua. */
+interface DeleteCopy {
+  label: string;
+  first: string;
+  last: string;
+  description: string;
+  past: { title: string; lead: string };
+  remove: () => Promise<unknown>;
+}
+
 /**
- * Xóa các ngày của `run` (cả dòng, hoặc một ngày khi mở dòng) (#117). Có hôm nay hoặc ngày đã qua thì hộp xác nhận nói
- * rõ hệ quả như khi thêm; toàn ngày tương lai thì chỉ hỏi xóa thường. Xong thì tải lại danh sách, lỗi báo toast.
+ * Xóa Ngày lễ (cả dòng, hoặc một ngày khi mở dòng, #117) hoặc Ngày làm thay. Có hôm nay hoặc ngày đã qua thì hộp xác
+ * nhận nói rõ hệ quả và nhắc xuất lại tháng đã chốt như khi thêm; toàn ngày tương lai thì chỉ hỏi xóa thường. Xong thì
+ * tải lại danh sách, lỗi báo toast.
  */
-function DeleteHolidayDialog({ run, onClose, onDone }: { run: HolidayRun | null; onClose: () => void; onDone: () => void }) {
-  const [shown, setShown] = useState<HolidayRun | null>(null);
-  if (run !== null && run !== shown) setShown(run);
+function DeleteDialog<T>({
+  target,
+  copyOf,
+  onClose,
+  onDone,
+}: {
+  target: T | null;
+  copyOf: (t: T) => DeleteCopy;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [shown, setShown] = useState<T | null>(null);
+  if (target !== null && target !== shown) setShown(target);
   // Giữ nội dung trong lúc hộp đóng lại.
-  const target = run ?? shown;
-  const first = target?.days[0]?.date ?? '';
-  const last = target?.days.at(-1)?.date ?? '';
-  const label = target === null ? '' : target.days.length === 1 ? `${target.name} on ${formatDate(first)}` : target.name;
-  const past = first !== '' && first <= todayVn();
+  const current = target ?? shown;
+  const copy = current === null ? null : copyOf(current);
+  const past = copy !== null && copy.first <= todayVn();
 
   const remove = () => {
-    if (target === null) return;
-    api
-      .delete<HolidayDeleteDto>('/api/holidays', { dates: target.days.map((d) => d.date) } satisfies HolidayDeleteDto)
+    if (copy === null) return;
+    copy
+      .remove()
       .then(
-        () => toast.success(`Deleted ${label}.`),
+        () => toast.success(`Deleted ${copy.label}.`),
         (err: unknown) => toast.error(messageOf(err)),
       )
       .finally(onDone);
   };
 
   return (
-    <AlertDialog open={run !== null} onOpenChange={(next) => !next && onClose()}>
+    <AlertDialog open={target !== null} onOpenChange={(next) => !next && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{past ? 'Delete a holiday on today or past days?' : `Delete ${label}?`}</AlertDialogTitle>
+          <AlertDialogTitle>{past ? copy.past.title : `Delete ${copy?.label ?? ''}?`}</AlertDialogTitle>
           {past ? (
-            <PastDaysNotice
-              lead={`Deleting ${label}: days up to today go back to normal attendance, computed from punches and leaves.`}
-              closed={closedMonths(first, last, todayVn())}
-            />
+            <PastDaysNotice lead={copy.past.lead} closed={closedMonths(copy.first, copy.last, todayVn())} />
           ) : (
-            <AlertDialogDescription>
-              {target !== null && target.days.length > 1 ? 'Every day in this range becomes a normal day again.' : 'This day becomes a normal day again.'}
-            </AlertDialogDescription>
+            <AlertDialogDescription>{copy?.description}</AlertDialogDescription>
           )}
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -533,6 +629,39 @@ function DeleteHolidayDialog({ run, onClose, onDone }: { run: HolidayRun | null;
       </AlertDialogContent>
     </AlertDialog>
   );
+}
+
+/** Hộp xóa của một dòng Ngày lễ. */
+function holidayDeleteCopy(run: HolidayRun): DeleteCopy {
+  const first = run.days[0]!.date;
+  const label = run.days.length === 1 ? `${run.name} on ${formatDate(first)}` : run.name;
+  return {
+    label,
+    first,
+    last: run.days.at(-1)!.date,
+    description: run.days.length > 1 ? 'Every day in this range becomes a normal day again.' : 'This day becomes a normal day again.',
+    past: {
+      title: 'Delete a holiday on today or past days?',
+      lead: `Deleting ${label}: days up to today go back to normal attendance, computed from punches and leaves.`,
+    },
+    remove: () => api.delete<HolidayDeleteDto>('/api/holidays', { dates: run.days.map((d) => d.date) } satisfies HolidayDeleteDto),
+  };
+}
+
+/** Hộp xóa của một Ngày làm thay. */
+function swapDeleteCopy(s: SwapWorkdayDto): DeleteCopy {
+  const label = `${s.name} on ${formatDate(s.date)}`;
+  return {
+    label,
+    first: s.date,
+    last: s.date,
+    description: 'The day becomes a weekend again. Punches already recorded that day stay stored but no longer count.',
+    past: {
+      title: 'Delete a swap workday on today or a past day?',
+      lead: `Deleting ${label}: the day becomes a weekend again. Punches already recorded that day stay stored but no longer count.`,
+    },
+    remove: () => api.delete<SwapWorkdayDeleteDto>('/api/swap-workdays', { date: s.date } satisfies SwapWorkdayDeleteDto),
+  };
 }
 
 /** Ngày làm thay đang đổi tên hoặc xóa. */
@@ -609,52 +738,56 @@ function SwapWorkdaySection({ year }: { year: number }) {
       </div>
       {body}
       <AddSwapWorkdayDialog open={adding} onClose={() => setAdding(false)} onSaved={refresh} />
-      <RenameSwapWorkdayDialog target={renaming} onClose={() => setRenaming(null)} onSaved={refresh} />
-      <DeleteSwapWorkdayDialog target={deleting} onClose={() => setDeleting(null)} onDone={refresh} />
+      <RenameDialog
+        target={renaming}
+        title="Rename swap workday"
+        description={() => 'This day gets the new name. Attendance does not change.'}
+        save={(s, name) => api.put<SwapWorkdayDto>('/api/swap-workdays', { date: s.date, name } satisfies SwapWorkdayRenameDto)}
+        onClose={() => setRenaming(null)}
+        onSaved={refresh}
+      />
+      <DeleteDialog target={deleting} copyOf={swapDeleteCopy} onClose={() => setDeleting(null)} onDone={refresh} />
     </section>
   );
 }
 
-/** Dialog thêm một Ngày làm thay. Lỗi 400 của server hiện dưới ô ngày hoặc ô tên (`field`), focus vào ô đó. */
+/**
+ * Dialog thêm một Ngày làm thay. Lỗi 400 của server hiện dưới ô ngày hoặc ô tên (`field`), focus vào ô đó. Hôm nay hoặc
+ * ngày đã qua thì hỏi lại trước khi gửi như khi thêm Ngày lễ; ngày tương lai thì gửi luôn.
+ */
 function AddSwapWorkdayDialog({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
   const [date, setDate] = useState('');
   const [name, setName] = useState('');
-  const [error, setError] = useState<{ field: 'name' | 'dates'; message: string } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);
   const nameRef = useRef<HTMLInputElement>(null);
   const dateId = useId();
+  const { error, setError, busy, run } = useAddSubmit(dateId, nameRef);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
       setDate('');
       setName('');
       setError(null);
+      setConfirming(false);
     }
   }
   const dirty = date !== '' || name !== '';
 
+  const save = () =>
+    run(
+      () => api.post<SwapWorkdayDto>('/api/swap-workdays', { date, name } satisfies SwapWorkdayAddDto),
+      () => {
+        toast.success(`Added ${name.trim()}.`);
+        onSaved();
+        onClose();
+      },
+    );
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (busy) return;
-    setError(null);
-    setBusy(true);
-    api
-      .post<SwapWorkdayDto>('/api/swap-workdays', { date, name } satisfies SwapWorkdayAddDto)
-      .then(
-        () => {
-          toast.success(`Added ${name.trim()}.`);
-          onSaved();
-          onClose();
-        },
-        (err: unknown) => {
-          const field = err instanceof ApiHttpError && err.field === 'name' ? 'name' : 'dates';
-          setError({ field, message: messageOf(err) });
-          if (field === 'name') nameRef.current?.focus();
-          else document.getElementById(dateId)?.focus();
-        },
-      )
-      .finally(() => setBusy(false));
+    if (date !== '' && date <= todayVn()) setConfirming(true);
+    else save();
   };
 
   const changed = <T,>(set: (v: T) => void) => (v: T) => {
@@ -663,22 +796,14 @@ function AddSwapWorkdayDialog({ open, onClose, onSaved }: { open: boolean; onClo
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent
-        className="sm:max-w-md"
-        onInteractOutside={(e) => {
-          if (dirty) e.preventDefault();
-        }}
-        onEscapeKeyDown={(e) => {
-          if (dirty) e.preventDefault();
-        }}
+    <>
+      <FormDialog
+        open={open}
+        onClose={onClose}
+        dirty={dirty}
+        title="Add swap workday"
+        description="A Saturday or Sunday the whole company works. Attendance for the day is recomputed right away."
       >
-        <DialogHeader>
-          <DialogTitle>Add swap workday</DialogTitle>
-          <DialogDescription>
-            A Saturday or Sunday the whole company works. Attendance for the day is recomputed right away.
-          </DialogDescription>
-        </DialogHeader>
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
           <FormField label="Date" required error={error?.field === 'dates' ? error.message : null}>
             <DatePicker id={dateId} value={date} onChange={changed(setDate)} placeholder="Select date" captionLayout="dropdown" />
@@ -696,134 +821,17 @@ function AddSwapWorkdayDialog({ open, onClose, onSaved }: { open: boolean; onClo
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/** Đổi tên một Ngày làm thay; không tính lại công. Lỗi tên hiện dưới ô tên; lỗi khác báo toast và tải lại danh sách. */
-function RenameSwapWorkdayDialog({ target, onClose, onSaved }: { target: SwapTarget; onClose: () => void; onSaved: () => void }) {
-  const [name, setName] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [shown, setShown] = useState<SwapTarget>(null);
-  const nameRef = useRef<HTMLInputElement>(null);
-  if (target !== null && target !== shown) {
-    setShown(target);
-    setName(target.name);
-    setError(null);
-  }
-  const dirty = shown !== null && name !== shown.name;
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (busy || target === null) return;
-    setError(null);
-    setBusy(true);
-    api
-      .put<SwapWorkdayDto>('/api/swap-workdays', { date: target.date, name } satisfies SwapWorkdayRenameDto)
-      .then(
-        () => {
-          toast.success(`Renamed to ${name.trim()}.`);
-          onSaved();
-          onClose();
-        },
-        (err: unknown) => {
-          if (err instanceof ApiHttpError && err.field === 'name') {
-            setError(messageOf(err));
-            nameRef.current?.focus();
-            return;
-          }
-          toast.error(messageOf(err));
-          onSaved();
-          onClose();
-        },
-      )
-      .finally(() => setBusy(false));
-  };
-
-  return (
-    <Dialog open={target !== null} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent
-        className="sm:max-w-md"
-        onInteractOutside={(e) => {
-          if (dirty) e.preventDefault();
-        }}
-        onEscapeKeyDown={(e) => {
-          if (dirty) e.preventDefault();
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>Rename swap workday</DialogTitle>
-          <DialogDescription>This day gets the new name. Attendance does not change.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-          <FormField label="Name" required error={error}>
-            <Input
-              ref={nameRef}
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setError(null);
-              }}
-            />
-          </FormField>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={busy}>
-              Save
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/** Xóa một Ngày làm thay: hỏi lại, xong thì tải lại danh sách; lỗi báo toast. */
-function DeleteSwapWorkdayDialog({ target, onClose, onDone }: { target: SwapTarget; onClose: () => void; onDone: () => void }) {
-  const [shown, setShown] = useState<SwapTarget>(null);
-  if (target !== null && target !== shown) setShown(target);
-  // Giữ nội dung trong lúc hộp đóng lại.
-  const current = target ?? shown;
-  const label = current === null ? '' : `${current.name} on ${formatDate(current.date)}`;
-
-  const remove = () => {
-    if (current === null) return;
-    api
-      .delete<SwapWorkdayDeleteDto>('/api/swap-workdays', { date: current.date } satisfies SwapWorkdayDeleteDto)
-      .then(
-        () => toast.success(`Deleted ${label}.`),
-        (err: unknown) => toast.error(messageOf(err)),
-      )
-      .finally(onDone);
-  };
-
-  return (
-    <AlertDialog open={target !== null} onOpenChange={(next) => !next && onClose()}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{`Delete ${label}?`}</AlertDialogTitle>
-          <AlertDialogDescription>
-            The day becomes a weekend again. Punches already recorded that day stay stored but no longer count.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            onClick={() => {
-              remove();
-              onClose();
-            }}
-          >
-            Delete
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      </FormDialog>
+      <PastDaysConfirm
+        open={confirming}
+        onOpenChange={setConfirming}
+        title="Add a swap workday on today or a past day?"
+        lead="The day becomes a working day for every employee: punches count, and shifts missing a punch become Ro."
+        closed={date !== '' ? closedMonths(date, date, todayVn()) : []}
+        action="Add swap workday"
+        onConfirm={save}
+      />
+    </>
   );
 }
 
