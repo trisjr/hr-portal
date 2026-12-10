@@ -1,5 +1,5 @@
 import type { LeaveHalf, LeaveType } from '../../shared/model/leave.js';
-import { isOpenRequest, type RequestType } from '../../shared/model/request.js';
+import type { RequestType } from '../../shared/model/request.js';
 import type { ReportDocument } from '../../shared/ports/reports.js';
 import { localDateOf, type LocalDate } from '../../shared/time.js';
 import { isEligible } from '../../shared/model/employee.js';
@@ -17,8 +17,6 @@ import {
   type MissingEntry,
 } from '../metrics/day-status.js';
 import {
-  createdOnDate,
-  EXPLANATION_TYPES,
   pendingApprovals,
   pendingFor,
   waitsForAdmin,
@@ -61,7 +59,6 @@ export interface AdminDailyData {
   late: LateItem[];
   leaves: { person: PersonRef; type: LeaveType; half: LeaveHalf }[];
   missing: MissingEntry[];
-  audit: { sent: number; pending: number; approved: number; rejected: number };
   exceptions: { proxyCases: number; dataErrors: number };
   /** Đơn còn mở, trừ ca vắng và ngày thiếu logwork (hai mục riêng bên dưới). */
   pending: PendingItem[];
@@ -83,9 +80,6 @@ export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyD
   const eligible = periods[periods.length - 1]!.facts;
   const attendance = attendanceRate(eligible);
 
-  const explanations = dataset.requests.filter(
-    (r) => EXPLANATION_TYPES.includes(r.type) && createdOnDate(r) === date,
-  );
   const logsOfDay = dataset.logs.filter((l) => localDateOf(l.at) === date);
   const errors = dataErrors(dataset, date, rules);
   const open = pendingFor({ role: 'Admin' }, pendingApprovals(dataset));
@@ -119,12 +113,6 @@ export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyD
     late: lateItems(eligible),
     leaves: leaveEntries(eligible),
     missing,
-    audit: {
-      sent: explanations.length,
-      pending: explanations.filter((r) => isOpenRequest(r.status)).length,
-      approved: explanations.filter((r) => r.status === 'Đã duyệt').length,
-      rejected: explanations.filter((r) => r.status === 'Từ chối').length,
-    },
     exceptions: {
       proxyCases: countDistinct(logsOfDay.filter((l) => l.source === 'ADMIN_PROXY').map((l) => l.recordId)),
       dataErrors: errors.length,
@@ -264,16 +252,6 @@ export function renderAdminDaily(data: AdminDailyData): ReportDocument {
         heading: H.missing,
         emptyText: L.emptyText.missing,
         items: data.missing.map((m) => item(L.missingLine(m.person.fullName, m.missingPunches, formatDate(m.date)))),
-      },
-      {
-        kind: 'metrics',
-        heading: H.audit,
-        items: [
-          { label: M.sent, value: String(data.audit.sent) },
-          { label: M.pending, value: String(data.audit.pending) },
-          { label: M.approved, value: String(data.audit.approved) },
-          { label: M.rejected, value: String(data.audit.rejected) },
-        ],
       },
       {
         kind: 'metrics',

@@ -2,7 +2,6 @@ import type { Role } from '../../shared/model/employee.js';
 import { isOpenRequest, type HrRequest, type RequestType } from '../../shared/model/request.js';
 import { sameUnit, type Unit } from '../../shared/model/unit.js';
 import type { ReportAudience, ReportDataset } from '../../shared/ports/reports.js';
-import { localDateOf, type LocalDate } from '../../shared/time.js';
 
 /** Các loại đơn tính là "giải trình" trong báo cáo. */
 export const EXPLANATION_TYPES: RequestType[] = ['LATE_GRACE', 'MISSING_PUNCH', 'NO_LOGWORK'];
@@ -23,11 +22,6 @@ export interface PendingItem {
  */
 export const waitsForAdmin = (i: PendingItem): boolean =>
   i.approverRole === 'Admin' || i.approverRole === 'CEO' || i.approverRole === null;
-
-/** Ngày VN của `createdAt` (không theo UTC). */
-export function createdOnDate(request: HrRequest): LocalDate {
-  return localDateOf(request.createdAt);
-}
 
 /** Đơn còn mở (`Chờ duyệt` hoặc `Tạm hoãn`), cũ trước. Đơn có `workDate` ngày trước vẫn có mặt. */
 export function pendingApprovals(dataset: ReportDataset): PendingItem[] {

@@ -49,9 +49,9 @@ describe('UAT #13: báo cáo ngày vai Head', () => {
     for (const outsider of ['Lê Văn C', 'Võ Head Pixel 1', 'Đỗ Head Pixel 2', 'Trần Thị B']) expect(text).not.toContain(outsider);
   });
 
-  it('Head không có đơn chờ: mọi đơn của Unit về Admin', () => {
-    expect(listOf(ocean, 'Pending Your Approval')).toEqual([]);
-    expect(listOf(pixel, 'Pending Your Approval')).toEqual([]);
+  it('Head không có mục đơn chờ: mọi đơn của Unit về Admin', () => {
+    expect(ocean.sections.map((s) => s.heading)).not.toContain('Pending Your Approval');
+    expect(pixel.sections.map((s) => s.heading)).not.toContain('Pending Your Approval');
     expect(textOf(ocean)).not.toContain('Late grace');
   });
 });

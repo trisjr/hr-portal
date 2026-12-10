@@ -19,7 +19,6 @@ import {
   type RatePeriod,
 } from '../metrics/charts.js';
 import { checkInStatus, checkOutStatus, leaveEntries, personOf, requiredShifts } from '../metrics/day-status.js';
-import { pendingApprovals, pendingFor, type PendingItem } from '../metrics/pending.js';
 import { onTimeRate, type RateValue } from '../metrics/rates.js';
 import { lateItems, type LateItem } from '../metrics/violations.js';
 import { scopeFacts } from '../scope.js';
@@ -41,7 +40,6 @@ export interface HeadDailyData {
   memberMix: MemberMix;
   late: LateItem[];
   absent: { person: PersonRef; reason: string }[];
-  pending: PendingItem[];
   exceptions: string[];
 }
 
@@ -104,7 +102,6 @@ export function headDailyData(input: ReportInput, date: LocalDate): HeadDailyDat
     memberMix: memberMix(facts),
     late: lateItems(facts),
     absent,
-    pending: pendingFor(audience, pendingApprovals(dataset)),
     exceptions,
   };
 }
@@ -143,20 +140,6 @@ export function renderHeadDaily(data: HeadDailyData): ReportDocument {
         noMembers ? L.emptyText.noMembers : LABELS.charts.noShifts,
       ),
       lateRanking(H.late, data.late, L.emptyText.late),
-      {
-        kind: 'list',
-        heading: H.pending,
-        emptyText: L.emptyText.pending,
-        items: data.pending.map((p) => ({
-          text: LABELS.adminDaily.pendingLine(
-            p.requesterName,
-            LABELS.common.requestType[p.request.type],
-            formatDate(p.request.workDate),
-            p.request.reason,
-          ),
-          approvalRequestId: p.request.requestId,
-        })),
-      },
       {
         kind: 'list',
         heading: H.absent,
