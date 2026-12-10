@@ -171,7 +171,7 @@ async function syncMissingLogwork(deps: BotDeps, person: Employee, workDate: Loc
       at: now,
       actor: person.personnelId,
       subject: person.personnelId,
-      source: 'Có logwork',
+      source: 'HAS_LOGWORK',
       recordId: requestId,
       field: 'Status',
       oldValue: previous,

@@ -267,7 +267,7 @@ export function describeRepoContract(
         isCompensated: true,
         logworkStatus: 'LOGGED',
         clickUpTasks: '09:00 Dev\n10:00 Test',
-        sourceAudit: ['Tự bấm Teams', 'ADMIN_PROXY'],
+        sourceAudit: ['SELF', 'ADMIN_PROXY'],
         flags: ['AUTO_OUT_MORNING'],
         punchOrigins: {
           inMorning: { trigger: 'self', device: { ip: '2001:db8::1', userAgent: 'Mozilla/5.0 (iPhone)' } },

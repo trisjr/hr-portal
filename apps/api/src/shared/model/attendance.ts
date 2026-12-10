@@ -12,7 +12,7 @@ export type ShiftStatus =
   | 'L'
   | 'Ro';
 
-export type SourceAudit = 'Tự bấm Teams' | 'ADMIN_PROXY';
+export type SourceAudit = 'SELF' | 'ADMIN_PROXY';
 
 export type LogworkStatus = 'LOGGED' | 'MISSING' | 'EXPLAINED' | 'READ_ERROR' | 'NOT_REQUIRED';
 

@@ -123,7 +123,7 @@ describe('dòng logwork trước khi Admin quyết', () => {
     expect(outcomesOf(h, id)).toEqual([{ status: 'Has logwork', by: null, at: vn(NEXT, '09:10') }]);
     expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('LOGGED');
     const logs = (await h.repos.logs.listInRange(D, parseLocalDate(NEXT))).filter((l) => l.recordId === id);
-    expect(logs.map((l) => [l.actor, l.source, l.oldValue, l.newValue])).toEqual([['TNM003', 'Có logwork', 'Chờ duyệt', 'Đã có logwork']]);
+    expect(logs.map((l) => [l.actor, l.source, l.oldValue, l.newValue])).toEqual([['TNM003', 'HAS_LOGWORK', 'Chờ duyệt', 'Đã có logwork']]);
     const late = await sim.pressDecision('TNM020', id, 'reject');
     expect(late).toMatchObject({ kind: 'message' });
     expect((await h.repos.requests.get(id))?.status).toBe('Đã có logwork');
@@ -207,8 +207,8 @@ describe('mở lại', () => {
     expect((await h.repos.requests.get(id))?.status).toBe('Chờ duyệt');
     expect(outcomesOf(h, id).map((o) => o?.status)).toEqual(['Rejected', 'Reopened']);
     expect((await h.repos.logs.listInRange(D, parseLocalDate(NEXT))).filter((l) => l.recordId === id).map((l) => [l.source, l.newValue])).toEqual([
-      ['Admin xử lý', 'Từ chối'],
-      ['Mở lại', 'Chờ duyệt'],
+      ['ADMIN_DECISION', 'Từ chối'],
+      ['REOPENED', 'Chờ duyệt'],
     ]);
     expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('LOGGED');
     expect(await dayViolations(h, 'TNM003')).toEqual([]);

@@ -157,7 +157,7 @@ describe('mở lại đơn đã quyết', () => {
     const added = (await logsOf()).slice(before);
     expect(added).toEqual([
       expect.objectContaining({
-        actor: 'TNM021', subject: 'TNM001', source: 'Mở lại', field: 'Status',
+        actor: 'TNM021', subject: 'TNM001', source: 'REOPENED', field: 'Status',
         oldValue: 'Đã duyệt', newValue: 'Chờ duyệt', reason: 'Nhân viên gửi thêm bằng chứng', at: vn(DAY, '10:00'),
       }),
     ]);
