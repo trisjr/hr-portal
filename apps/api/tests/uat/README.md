@@ -35,7 +35,7 @@ Chạy ngày 04/12/2026, từ `apps/api/`: `TZ=UTC pnpm vitest run tests/uat/`: 
 | 15 | Thứ 6: 3 trang báo cáo tuần; link 18:00 đến Admin, owner, Head và CEO | `uat-15-bao-cao-tuan.test.ts` | Xanh (4 test) |
 | 16 | Trang xuất công | `uat-16-xuat-cong.test.ts` | Xanh (6 test, đã nối `rescanLeaves` thật), 1 skip cần E5 |
 | 17 | Magic link đầu cuối: xin link, flow nhận thẻ `LOGIN_LINK`, đăng nhập, link dùng một lần; flow chết thì thử 5 lần rồi `FAILED` và lên báo cáo ngày Admin; khởi động lại vẫn gửi tiếp `QUEUED` | `uat-17-magic-link.test.ts` (`buildService` trên Postgres (PGlite), `createFlowClient` tới máy chủ HTTP giả) | Xanh (5 test) |
-| 18 | Thêm, sửa, xóa dòng logwork trên màn Check-out chiều; mỗi lần ghi tính lại `LogworkStatus`, `ClickUpTasks`; `Lỗi đọc` đã lưu giữ nguyên qua job cả ngày (cả job cuối ngày) khi không có lần ghi mới | `uat-18-logwork-check-out-chieu.test.ts` | Xanh (14 test) |
+| 18 | Thêm, sửa, xóa dòng logwork trên màn Check-out chiều; mỗi lần ghi tính lại `LogworkStatus`, `ClickUpTasks` | `uat-18-logwork-check-out-chieu.test.ts` | Xanh (13 test) |
 | 19 | Trang Logwork: ngày làm việc của tháng (mới nhất trước, đánh dấu nghỉ phép cả ngày); thêm, sửa, xóa dòng của ngày trước trong tháng chưa chốt tính lại `LogworkStatus` ngày đó; tháng đã chốt, ngày sau hôm nay, cuối tuần, ngày lễ bị từ chối | `uat-19-trang-logwork.test.ts` | Xanh (6 test) |
 | 20 | Dòng logwork có giờ và link, không có trạng thái: giờ là lúc thêm, sửa không đổi; dòng trong ngày xếp theo giờ; link không phải `http(s)` bị từ chối; lượt ghi kèm status bị bỏ qua; `ClickUpTasks` là `[HH:MM] Hạng mục — Nội dung` kèm link thụt vào | `uat-20-dong-logwork-gio-link.test.ts` | Xanh (6 test) |
 

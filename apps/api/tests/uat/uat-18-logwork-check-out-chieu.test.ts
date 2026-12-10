@@ -1,19 +1,14 @@
 /**
  * Logwork nhập trên màn Check-out chiều (issue #58, ADR 0003). Người phải logwork thêm, sửa, xóa dòng logwork của hôm
- * nay ngay trên màn Check-out chiều; mỗi lần ghi tính lại `LogworkStatus` và `ClickUpTasks`. `Lỗi đọc` đã lưu giữ
- * nguyên khi không có lần ghi mới.
+ * nay ngay trên màn Check-out chiều; mỗi lần ghi tính lại `LogworkStatus` và `ClickUpTasks`.
  */
 import { describe, expect, it } from 'vitest';
 import { FIXTURE_EMPLOYEES, vn } from '../../src/bot/testing/fixtures.js';
-import { punch, runClock } from '../../src/jobs/testing/day.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
-import { recordIdOf } from '../../src/shared/model/attendance.js';
-import { checkOutOf, d, detailOf, messageIn, readWorkbook, SiteSim, viewIn } from './support.js';
+import { checkOutOf, d, messageIn, SiteSim, viewIn } from './support.js';
 
 /** Thứ 2, ngày test. */
 const DAY = '2026-12-07';
-/** Thứ 6 có `LogworkStatus = Lỗi đọc` đã lưu. */
-const READ_ERROR_DAY = '2026-12-04';
 const CATEGORIES = ['HR Portal', 'Internal'];
 
 const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
@@ -217,32 +212,6 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     expect(messageIn(await sim.pressDeleteLogwork('TNM001', added, '999'))).toBe(gone);
     expect((await h.repos.logworkEntries.listDay('TNM001', d(DAY))).map((e) => e.content)).toEqual([LINE.content]);
     expect(await sim.record('TNM001', DAY)).toEqual(before);
-  });
-
-  it('LogworkStatus Lỗi đọc đã lưu: job cả ngày (cả job cuối ngày) giữ Lỗi đọc, không tạo ngày thiếu logwork, xuất công có ngày đó', async () => {
-    const { h, sim } = await setup(READ_ERROR_DAY);
-    await h.jobs.bootstrap();
-    await runClock(h, vn(READ_ERROR_DAY, '17:40'), [
-      { at: vn(READ_ERROR_DAY, '08:00'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'MORNING') },
-      { at: vn(READ_ERROR_DAY, '12:00'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'MORNING') },
-      { at: vn(READ_ERROR_DAY, '13:30'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'AFTERNOON') },
-      { at: vn(READ_ERROR_DAY, '17:35'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'AFTERNOON') },
-    ]);
-    // Giá trị đã lưu (thời còn đọc ClickUp), sau lần tự bấm Out chiều; từ đó không còn lần tự bấm Out chiều hay ghi dòng
-    // logwork nào, và job cuối ngày chỉ đọc lại null, Không.
-    await h.repos.attendance.mutate(recordIdOf(d(READ_ERROR_DAY), 'TNM001'), (r) => ({ ...r!, logworkStatus: 'READ_ERROR' }));
-
-    await runClock(h, vn('2026-12-05', '00:05'));
-    expect(await sim.record('TNM001', READ_ERROR_DAY)).toMatchObject({ dailyCode: 'X', logworkStatus: 'READ_ERROR' });
-    expect(
-      (await h.repos.requests.listInRange(d(READ_ERROR_DAY), d(READ_ERROR_DAY))).filter((r) => r.type === 'NO_LOGWORK'),
-    ).toEqual([]);
-    expect(h.recorder.sent.filter((s) => s.intent.kind === 'ADMIN_ALERT' && /logwork/i.test(s.intent.message))).toEqual([]);
-
-    expect((await sim.exportMonth('TNM020', '12/2026')).kind).toBe('view');
-    const [file] = [...h.exportStore.files.values()];
-    const cells = detailOf(await readWorkbook(file!), 'TNM001', 31);
-    expect([cells['04-S'], cells['04-C']]).toEqual(['X', 'X']);
   });
 });
 

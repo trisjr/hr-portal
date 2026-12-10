@@ -10,7 +10,7 @@ export const SHIFT_STATUSES = [
   'Ro',
 ] as const;
 export const SOURCE_AUDITS = ['SELF', 'ADMIN_PROXY'] as const;
-export const LOGWORK_STATUSES = ['LOGGED', 'MISSING', 'EXPLAINED', 'READ_ERROR', 'NOT_REQUIRED'] as const;
+export const LOGWORK_STATUSES = ['LOGGED', 'MISSING', 'EXPLAINED', 'NOT_REQUIRED'] as const;
 export const ATTENDANCE_FLAGS = ['AUTO_OUT_MORNING'] as const;
 export const ROLES = ['Member', 'Head', 'Admin', 'CEO'] as const;
 export const LEAVE_TYPES = ['P', 'Ô', 'KL'] as const;

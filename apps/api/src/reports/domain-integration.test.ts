@@ -64,8 +64,8 @@ describe('attendanceRules thật', () => {
   });
 
   test('domain thật: mỗi vi phạm xuất hiện đúng một lần giữa shift.violations và dayViolations', () => {
-    const ids = ['TNM811', 'TNM812', 'TNM813', 'TNM814', 'TNM815', 'TNM816'] as const;
-    const [late, early, waiting, absent, noLogwork, readError] = ids;
+    const ids = ['TNM811', 'TNM812', 'TNM813', 'TNM814', 'TNM815'] as const;
+    const [late, early, waiting, absent, noLogwork] = ids;
     const dataset = makeDataset({
       employees: ids.map((personnelId) => makeEmployee({ personnelId })),
       records: ids.flatMap((id) => [
@@ -78,14 +78,12 @@ describe('attendanceRules thật', () => {
           if (id === early) return { ...r, outAfternoon: punch('2026-12-07', '17:00') };
           if (id === absent) return { ...r, inMorning: null, outMorning: null };
           if (id === noLogwork) return { ...r, logworkStatus: 'MISSING' as const };
-          if (id === readError) return { ...r, logworkStatus: 'READ_ERROR' as const };
         }
         if (r.workDate === d('2026-12-10') && id === waiting) return { ...r, inMorning: null, outMorning: null };
         return r;
       }),
       requests: [
         makeRequest({ personnelId: noLogwork, workDate: d('2026-12-07'), type: 'NO_LOGWORK', shift: null, status: 'REJECTED' }),
-        makeRequest({ personnelId: readError, workDate: d('2026-12-07'), type: 'NO_LOGWORK', shift: null, status: 'REJECTED' }),
       ],
     });
     // Thứ 5 20:00 giờ VN: ca sáng thứ 2 và thứ 5 thiếu mốc đều đã đóng nên là Ro, không phải vi phạm (ADR 0001).
@@ -107,8 +105,6 @@ describe('attendanceRules thật', () => {
       all.find((f) => f.personnelId === personnelId && f.date === d(date))!.shifts[0];
     expect(shiftOf(waiting, '2026-12-10')).toMatchObject({ status: 'Ro', cell: 'Ro', violations: [] });
     expect(shiftOf(absent, '2026-12-07')).toMatchObject({ status: 'Ro', cell: 'Ro', violations: [] });
-    // `Lỗi đọc` không bao giờ là vi phạm.
-    expect(items.some((i) => i.personnelId === readError)).toBe(false);
   });
 
   test('domain thật: người vi phạm lặp lại chỉ đếm vi phạm mới; hai ca thiếu Out không tính, Reject ngày thiếu logwork thì tính', () => {
