@@ -66,6 +66,12 @@ export function formatDateTime(iso: string | null | undefined): string {
   return p === null ? DASH : `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
 }
 
+/** `DD/MM/YYYY` theo giờ VN từ một thời điểm ISO; thiếu hoặc sai thì "—". */
+export function formatDayMonthYear(iso: string | null | undefined): string {
+  const p = vnParts(iso);
+  return p === null ? DASH : `${p.day}/${p.month}/${p.year}`;
+}
+
 /** `DD/MM` theo giờ VN; thiếu hoặc sai thì "—". */
 export function formatDayMonth(iso: string | null | undefined): string {
   const p = vnParts(iso);
