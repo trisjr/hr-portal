@@ -54,7 +54,7 @@ _Avoid_: thiếu dữ liệu (đó là ca đã đóng mà vẫn thiếu mốc), 
 Ca mà khung bấm đã đóng vẫn thiếu mốc In hoặc Out, và không có ca vắng phủ. Tự ghi Ro, không phải vi phạm; chỉ chấm hộ mới sửa được. Đếm theo ca.
 _Avoid_: thiếu dữ liệu, vắng không phép (đó là ca vắng Admin quyết Ro)
 
-**Chưa check-in** (`checkIn.notYet`):
+**Chưa check-in** (`notCheckedIn`):
 Người có ít nhất một ca mà khung In đã mở, chưa có mốc In và chưa tới giờ thành ca vắng (08:30 sáng, 14:00 chiều). Đếm theo người.
 _Avoid_: vắng, ca vắng (ca vắng chỉ có từ 08:30 hoặc 14:00)
 
@@ -82,7 +82,7 @@ _Avoid_: device tracking, vân tay thiết bị
 Một ngày cả công ty nghỉ: mọi ca của mọi nhân viên mang mã L. Gồm ngày lễ theo luật, ngày nghỉ bù và ngày công ty tự cho nghỉ; thắng cả cuối tuần lẫn nghỉ phép.
 
 **Giờ làm** (`WorkedHours`):
-Tổng thời gian từ In đến Out của các ca trong một ngày, theo giờ mốc thật, không cắt theo khung ca, nhưng mỗi ca tính tối đa 4 giờ nên cả ngày tối đa 8 giờ. Ca thiếu In hoặc Out tính 0 giờ. Chỉ để xem, không ảnh hưởng cách tính công.
+Tổng thời gian từ In đến Out của các ca trong một ngày, cả ngày tính tối đa 8 giờ. In sớm hơn đầu ca thì tính từ đầu ca; Out theo giờ mốc thật, nên ở lại muộn ca này bù được giờ thiếu ca kia. Ca thiếu In hoặc Out tính 0 giờ. Chỉ để xem, không ảnh hưởng cách tính công.
 _Avoid_: giờ công, công (công tính theo ca, không theo giờ)
 
 **Bảng giờ** (`Timesheet`):

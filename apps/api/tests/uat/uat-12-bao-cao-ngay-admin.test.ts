@@ -86,8 +86,8 @@ describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
     expect(listOf(doc, 'Missing Logwork Awaiting Decision')).toEqual([]);
   });
 
-  it('8. Đơn nộp trong ngày: đã gửi 1 (LATE_GRACE), chờ duyệt 1, không còn đơn giải trình', () => {
-    expect(metricsOf(doc, 'Explanations')).toEqual({ Sent: '1', Pending: '1', Approved: '0', Rejected: '0' });
+  it('8. Không còn mục Explanations', () => {
+    expect(doc.sections.map((s) => s.heading)).not.toContain('Explanations');
   });
 
   it('9. Ngoại lệ: 1 chấm công hộ, 2 lỗi dữ liệu', () => {
