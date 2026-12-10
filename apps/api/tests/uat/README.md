@@ -69,7 +69,7 @@ thông báo tới điện thoại, link mở đúng trang, đăng nhập Entra t
 ### Kịch bản 1: 25 người cùng bấm
 
 25 lượt Check-in sáng cùng lúc, mỗi người một bản ghi mới, giờ bấm 08:00 + i phút (có người đúng giờ, có người muộn).
-Kiểm: đủ 25 bản ghi, mỗi bản ghi đúng một item, đúng RecordID, In sáng đúng giờ bấm, SourceAudit có `Tự bấm Teams`;
+Kiểm: đủ 25 bản ghi, mỗi bản ghi đúng một item, đúng RecordID, In sáng đúng giờ bấm, SourceAudit có `SELF`;
 0 dòng log điều chỉnh (tự bấm không ghi log). Trước khi chạy mà ngày đó đã có bản ghi STRESS thì báo không đạt.
 
 ### Kịch bản 2: 25 lượt cùng lúc vào 1 bản ghi
@@ -91,7 +91,7 @@ của dòng nào. Hai lượt cùng đọc một bản ghi rồi cùng ghi (mấ
 
 **Thước đo (cả 2 kịch bản)**: 0 lượt bị reject (promise của handler lỗi), 0 `notice` (handler trả message thay vì trang), bản ghi
 cuối đủ mốc như bảng trên, đủ dòng log (kịch bản 1: 0; kịch bản 2: 24), cột tính toán của bản ghi cuối khớp `computeDay`
-trên chính các mốc đó, SourceAudit đủ nguồn (kịch bản 2: `Tự bấm Teams` và `ADMIN_PROXY`).
+trên chính các mốc đó, SourceAudit đủ nguồn (kịch bản 2: `SELF` và `ADMIN_PROXY`).
 
 **Chỗ chưa đủ mạnh:**
 - Chưa có lượt **làm mới của jobs** (`src/jobs` chưa cài). Phần 2 nên thêm lượt tính lại không đổi mốc và kiểm cột tính toán.
