@@ -129,7 +129,7 @@ describe('attendance', () => {
   test('ghi rồi đọc lại đúng, kể cả Date và mảng', async () => {
     const r = record(date, 'TNM001', {
       inMorning: new Date('2026-12-07T01:03:00Z'),
-      sourceAudit: ['Tự bấm Teams'],
+      sourceAudit: ['SELF'],
     });
     await repos.attendance.mutate(id, () => r);
     expect(await repos.attendance.get(id)).toEqual(r);
@@ -150,7 +150,7 @@ describe('attendance', () => {
       isCompensated: true,
       logworkStatus: 'Có',
       clickUpTasks: '09:00 Dev',
-      sourceAudit: ['Tự bấm Teams', 'ADMIN_PROXY'],
+      sourceAudit: ['SELF', 'ADMIN_PROXY'],
       flags: ['AUTO_OUT_MORNING'],
     });
     await repos.attendance.mutate(inRange.recordId, () => inRange);

@@ -20,7 +20,7 @@ function setup() {
 }
 
 describe('UAT #2: bấm Check-in sáng lúc 08:05', () => {
-  it('màn 08:00 cho bấm Check-in; bấm lúc 08:05 tạo bản ghi mới với In sáng 08:05, đúng giờ, nguồn Tự bấm Teams', async () => {
+  it('màn 08:00 cho bấm Check-in; bấm lúc 08:05 tạo bản ghi mới với In sáng 08:05, đúng giờ, nguồn SELF', async () => {
     const { h, sim } = setup();
     const sent = await sim.punchView('TNM001', DAY, 'CHECK_IN', 'MORNING');
     expect(checkInOf(sent).state).toEqual({ kind: 'open' });
@@ -41,7 +41,7 @@ describe('UAT #2: bấm Check-in sáng lúc 08:05', () => {
       outAfternoon: null,
       lateMinutes: 0,
       shortfallMinutes: 0,
-      sourceAudit: ['Tự bấm Teams'],
+      sourceAudit: ['SELF'],
     });
     // Ca sáng còn mở (chưa có Out, khung chưa đóng) nên chưa có trạng thái (design mục 6).
     expect(records[0]!.shift1Status).toBeNull();

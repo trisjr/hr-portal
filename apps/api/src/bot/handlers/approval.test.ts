@@ -60,7 +60,7 @@ describe('duyệt MISSING_PUNCH', () => {
     expect((await recordOf(t, 'TNM001'))?.outAfternoon).toBeNull();
     expect(await logs(t)).toEqual([]);
     expect(await allLogs(t)).toMatchObject([
-      { source: 'Admin xử lý', recordId: requestId, field: 'Status', oldValue: 'Chờ duyệt', newValue: 'Từ chối', reason: 'không hợp lệ' },
+      { source: 'ADMIN_DECISION', recordId: requestId, field: 'Status', oldValue: 'Chờ duyệt', newValue: 'Từ chối', reason: 'không hợp lệ' },
     ]);
     expect(t.rules.callsOf('computeDay')).toHaveLength(1);
     const req = await t.repos.requests.get(requestId);

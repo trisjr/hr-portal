@@ -335,6 +335,20 @@ export const MIGRATIONS: readonly string[] = [
            'alertId', replace(replace(intent->>'alertId', '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON'),
            'message', replace(replace(intent->>'message', '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON'))
          ELSE '{}'::jsonb END;
+  -- Nguồn mốc (#224): phần tử trong mảng source_audit, giữ thứ tự.
+  UPDATE attendance_records SET source_audit = (
+    SELECT jsonb_agg(CASE e WHEN 'Tự bấm Teams' THEN 'SELF' ELSE e END ORDER BY i)
+    FROM jsonb_array_elements_text(source_audit) WITH ORDINALITY AS t(e, i)
+  )
+  WHERE source_audit @> '["Tự bấm Teams"]';
+  -- Nguồn log điều chỉnh (#224); ADMIN_PROXY giữ nguyên.
+  UPDATE adjustment_logs SET source = CASE source
+    WHEN 'Admin xử lý' THEN 'ADMIN_DECISION'
+    WHEN 'Mở lại' THEN 'REOPENED'
+    WHEN 'Hủy ca vắng' THEN 'ABSENCE_CANCELLED'
+    WHEN 'Có logwork' THEN 'HAS_LOGWORK'
+  END
+  WHERE source IN ('Admin xử lý', 'Mở lại', 'Hủy ca vắng', 'Có logwork');
   `,
 ];
 

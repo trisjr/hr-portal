@@ -447,7 +447,7 @@ describe('POST /api/actions: chấm hộ', () => {
 
   test('one: ghi đè mốc đã có và tạo log ADMIN_PROXY', async () => {
     const { h, as, seed, json } = setupVerbs('15:00');
-    await seed('TNM001', { inMorning: vn(DAY, '08:40'), sourceAudit: ['Tự bấm Teams'] });
+    await seed('TNM001', { inMorning: vn(DAY, '08:40'), sourceAudit: ['SELF'] });
     const res = await as(ADMIN)(proxy());
     expect(res.status).toBe(200);
     expect(viewOf(await json(res))).toEqual({
@@ -457,7 +457,7 @@ describe('POST /api/actions: chấm hộ', () => {
     });
     const r = await recordOfAll(h, 'TNM001');
     expect(r?.inMorning).toEqual(vn(DAY, '08:00'));
-    expect(r?.sourceAudit).toEqual(['Tự bấm Teams', 'ADMIN_PROXY']);
+    expect(r?.sourceAudit).toEqual(['SELF', 'ADMIN_PROXY']);
     const rows = await h.repos.logs.listInRange(D, D);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ actor: 'TNM020', subject: 'TNM001', source: 'ADMIN_PROXY', field: 'InMorning' });

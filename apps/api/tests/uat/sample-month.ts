@@ -150,7 +150,7 @@ export function sampleRecords(employees: Employee[]): AttendanceRecord[] {
   const out: AttendanceRecord[] = [];
   const holidayDates = SAMPLE_HOLIDAYS.map((h) => h.date);
   const push = (e: Employee, date: LocalDate, punches: Punches, extra: Partial<AttendanceRecord> = {}) => {
-    const base: AttendanceRecord = { ...emptyRecord(e, date), ...punches, sourceAudit: ['Tự bấm Teams'], ...extra };
+    const base: AttendanceRecord = { ...emptyRecord(e, date), ...punches, sourceAudit: ['SELF'], ...extra };
     const result = attendanceRules.computeDay({
       now: EXPORT_AT,
       workDate: date,

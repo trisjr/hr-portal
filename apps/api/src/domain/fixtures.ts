@@ -85,7 +85,7 @@ export function record(p: Punches = {}, overrides: Partial<AttendanceRecord> = {
     isCompensated: false,
     logworkStatus: p.logworkStatus === undefined ? 'Có' : p.logworkStatus,
     clickUpTasks: null,
-    sourceAudit: ['Tự bấm Teams'],
+    sourceAudit: ['SELF'],
     flags: [],
     punchOrigins: {},
     punchNotes: {},

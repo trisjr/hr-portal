@@ -76,7 +76,7 @@ function setup(at = '08:05', opts: { trustPrivateProxy?: boolean; employees?: ty
   /** Bản ghi như trước khi có Thiết bị bấm: có giờ mốc, không có nguồn từng mốc. */
   const seedLegacy = (personnelId: string, patch: Partial<AttendanceRecord>) => {
     const base = emptyRecord(h.people.find((p) => p.personnelId === personnelId)!, D);
-    return h.repos.attendance.mutate(base.recordId, () => ({ ...base, sourceAudit: ['Tự bấm Teams'], ...patch }));
+    return h.repos.attendance.mutate(base.recordId, () => ({ ...base, sourceAudit: ['SELF'], ...patch }));
   };
   return { h, deps, app, punch, get, detail, slot, proxy, seedLegacy };
 }
@@ -327,7 +327,7 @@ describe('Thiết bị bấm: xóa sau 3 tháng (ADR 0007)', () => {
     await h.repos.attendance.mutate(inside.recordId, () => ({
       ...inside,
       inMorning: vn('2026-12-08', '08:01'),
-      sourceAudit: ['Tự bấm Teams'],
+      sourceAudit: ['SELF'],
       punchOrigins: { inMorning: { trigger: 'self', device: { ip: '198.51.100.4', userAgent: IPHONE } } },
     }));
 
@@ -355,7 +355,7 @@ describe('Thiết bị bấm: xóa sau 3 tháng (ADR 0007)', () => {
     await h.repos.attendance.mutate(friday.recordId, () => ({
       ...friday,
       inMorning: vn('2026-12-04', '08:01'),
-      sourceAudit: ['Tự bấm Teams'],
+      sourceAudit: ['SELF'],
       punchOrigins: { inMorning: { trigger: 'self', device: { ip: '198.51.100.4', userAgent: IPHONE } } },
     }));
 
@@ -383,7 +383,7 @@ describe('Attendance detail: Head xem theo Unit của bản ghi ngày đó', () 
       ...base,
       unit: unit === null ? null : unitOf(unit),
       inMorning: vn(date, '08:00'),
-      sourceAudit: ['Tự bấm Teams'],
+      sourceAudit: ['SELF'],
     }));
   }
 

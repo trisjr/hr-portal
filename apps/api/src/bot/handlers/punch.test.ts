@@ -75,7 +75,7 @@ describe('Check-in', () => {
     const v = await pressIn(t, at('08:05'), action('CHECK_IN', 'MORNING'));
     const r = await recordOf(t, 'TNM001');
     expect(r?.inMorning).toEqual(at('08:05'));
-    expect(r?.sourceAudit).toEqual(['Tự bấm Teams']);
+    expect(r?.sourceAudit).toEqual(['SELF']);
     expect(v).toMatchObject({ shift: 'MORNING', state: { kind: 'done', inAt: at('08:05'), outAt: null } });
     expect(v.state).not.toHaveProperty('canLeaveEarly');
   });
@@ -145,7 +145,7 @@ describe('Check-in', () => {
     await press(t, at('08:05'), action('CHECK_IN', 'MORNING'));
     await press(t, at('13:35'), action('CHECK_IN', 'AFTERNOON'));
     const r = await recordOf(t, 'TNM001');
-    expect(r).toMatchObject({ outMorning: null, inAfternoon: at('13:35'), flags: [], sourceAudit: ['Tự bấm Teams'] });
+    expect(r).toMatchObject({ outMorning: null, inAfternoon: at('13:35'), flags: [], sourceAudit: ['SELF'] });
     expect(await t.repos.logs.listInRange(D, D)).toEqual([]);
   });
 

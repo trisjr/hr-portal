@@ -12,7 +12,7 @@ export type ShiftStatus =
   | 'Nghỉ lễ (L)'
   | 'Vắng (Ro)';
 
-export type SourceAudit = 'Tự bấm Teams' | 'ADMIN_PROXY';
+export type SourceAudit = 'SELF' | 'ADMIN_PROXY';
 
 export type LogworkStatus = 'Có' | 'Không' | 'Đã giải trình' | 'Lỗi đọc' | 'Không áp dụng';
 

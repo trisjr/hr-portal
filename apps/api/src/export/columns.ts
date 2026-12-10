@@ -7,10 +7,10 @@ import { formatDate, formatDateTime } from '../reports/format.js';
 
 const SOURCE_LABELS: Record<AdjustmentSource, string> = {
   ADMIN_PROXY: 'Admin proxy',
-  'Admin xử lý': 'Admin decision',
-  'Mở lại': 'Reopened',
-  'Hủy ca vắng': 'Absent shift closed',
-  'Có logwork': 'Logwork changed',
+  ADMIN_DECISION: 'Admin decision',
+  REOPENED: 'Reopened',
+  ABSENCE_CANCELLED: 'Absent shift closed',
+  HAS_LOGWORK: 'Logwork changed',
 };
 
 /**

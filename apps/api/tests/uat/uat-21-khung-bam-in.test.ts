@@ -51,7 +51,7 @@ describe('UAT #21: Khung bấm In mở trước giờ bắt đầu ca 15 phút',
       inMorning: vn(DAY, '07:45'),
       lateMinutes: 0,
       shortfallMinutes: 0,
-      sourceAudit: ['Tự bấm Teams'],
+      sourceAudit: ['SELF'],
     });
     expect(await h.repos.logs.listInRange(d(DAY), d(DAY))).toEqual([]);
   });

@@ -83,7 +83,7 @@ describe('handleLateReason', () => {
   async function checkedIn(now: string) {
     const t = makeTestDeps(at(now));
     late(t, 20);
-    await seedRecord(t, 'TNM001', { inMorning: at('08:20'), sourceAudit: ['Tự bấm Teams'] });
+    await seedRecord(t, 'TNM001', { inMorning: at('08:20'), sourceAudit: ['SELF'] });
     return t;
   }
 

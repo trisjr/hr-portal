@@ -150,7 +150,7 @@ describe('mốc In tự bấm thắng ca vắng', () => {
     expect(await detail(id, ADMIN_2)).toMatchObject({ kind: 'approval', view: { state: { kind: 'decided', status: 'Đã hủy', canReopen: false } } });
     expect(message(await decideAbsence(ADMIN_2, id, 'KL'))).toBe('Nguyễn Văn A checked in at 08:40; this absent shift is closed.');
     const logs = (await h.repos.logs.listInRange(D, D)).filter((l) => l.recordId === id);
-    expect(logs.at(-1)).toMatchObject({ actor: 'TNM001', subject: 'TNM001', source: 'Hủy ca vắng', oldValue: 'Đã duyệt (P)', newValue: 'Đã hủy' });
+    expect(logs.at(-1)).toMatchObject({ actor: 'TNM001', subject: 'TNM001', source: 'ABSENCE_CANCELLED', oldValue: 'Đã duyệt (P)', newValue: 'Đã hủy' });
   });
 });
 

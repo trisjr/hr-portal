@@ -97,12 +97,12 @@ describe('computeDay: trạng thái ca, DailyCode, phút thiếu hụt', () => {
   });
 
   it('R21 chấm hộ mốc thiếu: ca hợp lệ', () => {
-    const r = run({ record: fullDay({}, { sourceAudit: ['Tự bấm Teams', 'ADMIN_PROXY'] }) });
+    const r = run({ record: fullDay({}, { sourceAudit: ['SELF', 'ADMIN_PROXY'] }) });
     expect(r).toMatchObject({ shift1Status: 'Đúng giờ', dailyCode: 'X' });
   });
 
   it('R27 bỏ qua sourceAudit', () => {
-    const base = run({ record: fullDay({}, { sourceAudit: ['Tự bấm Teams'] }) });
+    const base = run({ record: fullDay({}, { sourceAudit: ['SELF'] }) });
     expect(run({ record: fullDay({}, { sourceAudit: ['ADMIN_PROXY'] }) })).toEqual(base);
     expect(run({ record: fullDay({}, { sourceAudit: [] }) })).toEqual(base);
   });

@@ -68,11 +68,11 @@ describe('/chamcongho', () => {
 
   test('1 nhân viên ghi đè mốc đã có', async () => {
     const t = makeTestDeps(NOW);
-    await seedRecord(t, 'TNM001', { inMorning: at('08:40'), sourceAudit: ['Tự bấm Teams'] });
+    await seedRecord(t, 'TNM001', { inMorning: at('08:40'), sourceAudit: ['SELF'] });
     const result = await submit(t, proxy());
     const r = await recordOf(t, 'TNM001');
     expect(r?.inMorning).toEqual(at('08:00'));
-    expect(r?.sourceAudit).toEqual(['Tự bấm Teams', 'ADMIN_PROXY']);
+    expect(r?.sourceAudit).toEqual(['SELF', 'ADMIN_PROXY']);
     expect(noticeText(result)).toContain('Recorded Morning In at 08:00');
   });
 

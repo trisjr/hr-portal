@@ -9,7 +9,7 @@ export const SHIFT_STATUSES = [
   'Nghỉ lễ (L)',
   'Vắng (Ro)',
 ] as const;
-export const SOURCE_AUDITS = ['Tự bấm Teams', 'ADMIN_PROXY'] as const;
+export const SOURCE_AUDITS = ['SELF', 'ADMIN_PROXY'] as const;
 export const LOGWORK_STATUSES = ['Có', 'Không', 'Đã giải trình', 'Lỗi đọc', 'Không áp dụng'] as const;
 export const ATTENDANCE_FLAGS = ['AUTO_OUT_MORNING'] as const;
 export const ROLES = ['Member', 'Head', 'Admin', 'CEO'] as const;
@@ -18,7 +18,7 @@ export const LEAVE_HALVES = ['FULL_DAY', 'MORNING', 'AFTERNOON'] as const;
 export const SHIFTS = ['MORNING', 'AFTERNOON'] as const;
 export const REQUEST_TYPES = ['LATE_GRACE', 'MISSING_PUNCH', 'NO_LOGWORK', 'ABSENT_SHIFT'] as const;
 export const REQUEST_STATUSES = ['Chờ duyệt', 'Tạm hoãn', 'Đã duyệt', 'Từ chối', 'Quá hạn', 'Đã hủy', 'Đã có logwork'] as const;
-export const ADJUSTMENT_SOURCES = ['ADMIN_PROXY', 'Admin xử lý', 'Mở lại', 'Hủy ca vắng', 'Có logwork'] as const;
+export const ADJUSTMENT_SOURCES = ['ADMIN_PROXY', 'ADMIN_DECISION', 'REOPENED', 'ABSENCE_CANCELLED', 'HAS_LOGWORK'] as const;
 export const BOT_STATE_KINDS = ['CONVERSATION', 'CARD'] as const;
 export const CARD_KINDS = [
   'CHECK_IN',

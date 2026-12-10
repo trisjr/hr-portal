@@ -53,7 +53,7 @@ describe('UAT #4: 13:30 trang Check-in chiều, bấm ghi In chiều', () => {
       shift1Status: 'Đúng giờ',
       shift2Status: null,
       dailyCode: '0.5X',
-      sourceAudit: ['Tự bấm Teams'],
+      sourceAudit: ['SELF'],
     });
   });
 

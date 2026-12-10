@@ -61,14 +61,14 @@ describe('applyPunch', () => {
     });
   });
 
-  test('self: SourceAudit có Tự bấm Teams, change source null', () => {
+  test('self: SourceAudit có SELF, change source null', () => {
     const { record, changes } = punch({});
-    expect(record.sourceAudit).toEqual(['Tự bấm Teams']);
+    expect(record.sourceAudit).toEqual(['SELF']);
     expect(changes).toEqual([{ slot: 'inMorning', oldValue: null, newValue: at('08:05'), source: null }]);
   });
 
   test('self không ghi đè mốc đã có: changes rỗng', () => {
-    const current = existing({ inMorning: at('08:05'), sourceAudit: ['Tự bấm Teams'] });
+    const current = existing({ inMorning: at('08:05'), sourceAudit: ['SELF'] });
     const { record, changes } = punch({ current, at: at('08:20') });
     expect(changes).toEqual([]);
     expect(record.inMorning).toEqual(at('08:05'));
@@ -97,7 +97,7 @@ describe('applyPunch', () => {
   });
 
   test('self In chiều khi có In sáng, thiếu Out sáng: không tự điền Out sáng (ADR 0001)', () => {
-    const current = existing({ inMorning: at('08:05'), sourceAudit: ['Tự bấm Teams'] });
+    const current = existing({ inMorning: at('08:05'), sourceAudit: ['SELF'] });
     const { record, changes } = punch({ current, slot: 'inAfternoon', at: at('13:35') });
     expect(record.outMorning).toBeNull();
     expect(record.flags).toEqual([]);
@@ -105,8 +105,8 @@ describe('applyPunch', () => {
   });
 
   test('SourceAudit không trùng khi bấm 2 nguồn giống nhau', () => {
-    const current = existing({ inMorning: at('08:05'), sourceAudit: ['Tự bấm Teams'] });
+    const current = existing({ inMorning: at('08:05'), sourceAudit: ['SELF'] });
     const { record } = punch({ current, slot: 'outMorning', at: at('12:01') });
-    expect(record.sourceAudit).toEqual(['Tự bấm Teams']);
+    expect(record.sourceAudit).toEqual(['SELF']);
   });
 });
