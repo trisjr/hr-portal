@@ -160,12 +160,31 @@ describe('Right now: Ca thiếu mốc tách khỏi Vắng không phép', () => {
   });
 });
 
-describe('Right now: Ca thiếu mốc đếm theo ca', () => {
-  test('18:00, không ai bấm mốc nào và không có ca vắng: mỗi người thiếu cả hai ca là 2, báo cáo vẫn một mục mỗi người', async () => {
-    const s = overviewSetup('18:00');
+describe('Right now: Ca thiếu mốc', () => {
+  test('18:00, không ai bấm mốc nào: mọi ca đã có ca vắng phủ nên không có Ca thiếu mốc', async () => {
+    const s = overviewSetup('07:55');
+    await s.at('08:30');
+    await s.at('14:00');
+    await s.at('18:00');
     const r = working(await s.overview());
-    expect(r.missingEntries).toBe(16);
-    expect((await s.report()).sections.find((x) => x.heading === 'Missing Data')).toMatchObject({ items: { length: 8 } });
+    expect(r.missingEntries).toBe(0);
+    expect(r.notIn).toMatchObject({ phase: 'absent', total: 16 });
+    expect((await s.report()).sections.find((x) => x.heading === 'Missing Data')).toMatchObject({ items: { length: 0 } });
+  });
+
+  test('23:59: In cả hai ca mà không Out ca nào là 2 Ca thiếu mốc, báo cáo một mục; người có ca vắng không thuộc đây', async () => {
+    const s = overviewSetup('07:55');
+    await punchIn(s, '08:00', 'Sáng', except('TNM003'));
+    await s.at('08:30');
+    for (const id of except('TNM001', 'TNM003')) await s.punchAt('12:00', id, 'CHECK_OUT', 'Sáng');
+    await punchIn(s, '13:30', 'Chiều', except('TNM003'));
+    await s.at('14:00');
+    for (const id of except('TNM001', 'TNM003')) await s.punchAt('17:30', id, 'CHECK_OUT', 'Chiều');
+    await s.at('23:59');
+    const r = working(await s.overview());
+    expect(r.missingEntries).toBe(2);
+    expect(r.notIn).toMatchObject({ phase: 'absent', total: 2 });
+    expect((await s.report()).sections.find((x) => x.heading === 'Missing Data')).toMatchObject({ items: { length: 1 } });
   });
 });
 
