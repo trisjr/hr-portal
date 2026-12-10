@@ -1,5 +1,7 @@
 import type { OverviewRepeatViolatorDto } from '@hr-portal/contract';
 
+import { Block, EmptyLine } from './Block';
+
 const HEADING = 'Repeat violators this week';
 
 /**
@@ -8,12 +10,9 @@ const HEADING = 'Repeat violators this week';
  */
 export function RepeatViolatorsBlock({ people }: { people: OverviewRepeatViolatorDto[] }) {
   return (
-    <section aria-labelledby="overview-repeat-violators" className="flex flex-col gap-2">
-      <h2 id="overview-repeat-violators" className="label-caps text-label">
-        {HEADING}
-      </h2>
+    <Block id="overview-repeat-violators" heading={HEADING}>
       {people.length === 0 ? (
-        <p className="rounded-md border border-dashed px-3.5 py-2.5 text-sm text-muted-foreground">No repeat violators this week</p>
+        <EmptyLine>No repeat violators this week</EmptyLine>
       ) : (
         <ul aria-label={HEADING} className="divide-y overflow-hidden rounded-md border bg-card">
           {people.map((p) => (
@@ -24,6 +23,6 @@ export function RepeatViolatorsBlock({ people }: { people: OverviewRepeatViolato
           ))}
         </ul>
       )}
-    </section>
+    </Block>
   );
 }

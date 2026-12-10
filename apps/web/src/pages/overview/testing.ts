@@ -32,7 +32,7 @@ export function workingRightNow(over: Partial<Working> = {}): Working {
     absence: { P: 2, Ô: 0, KL: 1, Ro: 1 },
     missingEntries: 3,
     openShifts: 30,
-    notIn: {
+    notYetIn: {
       phase: 'absent',
       total: 2,
       people: [
@@ -51,6 +51,8 @@ export function overviewDto(over: Partial<OverviewDto> = {}): OverviewDto {
     generatedAt: '2026-12-09T02:10:00.000Z',
     unit: null,
     rightNow: workingRightNow(),
+    trend: { onTime: { value: null } },
+    repeatViolators: [],
     ...over,
   };
 }

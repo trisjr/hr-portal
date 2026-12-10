@@ -25,9 +25,9 @@ function OverviewBody({ data }: { data: OverviewDto }) {
       <RightNowBlock block={data.rightNow} />
       {data.awaitingDecision !== undefined && <AwaitingDecisionBlock block={data.awaitingDecision} />}
       {data.health !== undefined && <HealthBlock block={data.health} date={data.date} />}
-      {data.trend !== undefined && <TrendBlock block={data.trend} />}
+      <TrendBlock block={data.trend} />
       {data.unitComparison !== undefined && <UnitComparisonBlock block={data.unitComparison} />}
-      {data.repeatViolators !== undefined && <RepeatViolatorsBlock people={data.repeatViolators} />}
+      <RepeatViolatorsBlock people={data.repeatViolators} />
       {data.noLogwork !== undefined && <NoLogworkBlock people={data.noLogwork} />}
     </div>
   );

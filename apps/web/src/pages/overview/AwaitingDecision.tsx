@@ -2,23 +2,18 @@ import type { OverviewAwaitingDecisionDto, OverviewPendingCountDto } from '@hr-p
 import { ArrowRightIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
-import { formatDate, formatDateTime, formatTime } from '@/lib/format';
+import { formatDate, formatDayMonth, formatTime, plural } from '@/lib/format';
 import { hasAdminRights } from '@/lib/roles';
 import { useMe } from '@/session';
-
-const HEADING = 'Awaiting decision';
+import { Block } from './Block';
 
 type MonthClose = NonNullable<OverviewAwaitingDecisionDto['monthClose']>;
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 /** "Month close 12/2026 at 10:30 01/01 · 2 absent shifts, 1 missing logwork day still undecided". */
 function monthCloseLine(m: MonthClose): string {
-  // `formatDateTime` là "DD/MM/YYYY HH:MM": dòng chốt công chỉ ghi ngày và tháng.
-  const closeDay = formatDateTime(m.closesAt).slice(0, 5);
-  const absent = plural(m.absentShifts, 'absent shift', 'absent shifts');
-  const logwork = plural(m.missingLogwork, 'missing logwork day', 'missing logwork days');
-  return `Month close ${m.month} at ${formatTime(m.closesAt)} ${closeDay} · ${absent}, ${logwork} still undecided`;
+  const absent = plural(m.absentShifts, 'absent shift');
+  const logwork = plural(m.missingLogwork, 'missing logwork day');
+  return `Month close ${m.month} at ${formatTime(m.closesAt)} ${formatDayMonth(m.closesAt)} · ${absent}, ${logwork} still undecided`;
 }
 
 function CountRow({ label, value }: { label: string; value: OverviewPendingCountDto }) {
@@ -44,10 +39,7 @@ export function AwaitingDecisionBlock({ block }: { block: OverviewAwaitingDecisi
   const canDecide = hasAdminRights(me.employee?.role);
   const empty = block.lateGrace.count + block.absentShifts.count + block.missingLogwork.count === 0;
   return (
-    <section aria-labelledby="overview-awaiting-decision" className="flex flex-col gap-2">
-      <h2 id="overview-awaiting-decision" className="label-caps text-label">
-        {HEADING}
-      </h2>
+    <Block id="overview-awaiting-decision" heading="Awaiting decision">
       <div className="overflow-hidden rounded-md border bg-card">
         {empty ? (
           <p className="px-3.5 py-2.5 text-sm text-muted-foreground">Nothing awaiting a decision</p>
@@ -59,7 +51,7 @@ export function AwaitingDecisionBlock({ block }: { block: OverviewAwaitingDecisi
           </ul>
         )}
         {block.monthClose !== undefined && (
-          <p className="border-t px-3.5 py-2.5 text-sm text-warning">{monthCloseLine(block.monthClose)}</p>
+          <p className="border-t px-3.5 py-2.5 text-sm">{monthCloseLine(block.monthClose)}</p>
         )}
         {canDecide && (
           <div className="flex justify-end border-t px-3.5 py-2.5">
@@ -70,6 +62,6 @@ export function AwaitingDecisionBlock({ block }: { block: OverviewAwaitingDecisi
           </div>
         )}
       </div>
-    </section>
+    </Block>
   );
 }

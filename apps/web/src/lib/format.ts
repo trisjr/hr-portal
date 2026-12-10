@@ -66,6 +66,15 @@ export function formatDateTime(iso: string | null | undefined): string {
   return p === null ? DASH : `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
 }
 
+/** `DD/MM` theo giờ VN; thiếu hoặc sai thì "—". */
+export function formatDayMonth(iso: string | null | undefined): string {
+  const p = vnParts(iso);
+  return p === null ? DASH : `${p.day}/${p.month}`;
+}
+
+/** "1 absent shift", "2 absent shifts": số kèm danh từ tiếng Anh, thêm `s` khi khác 1. */
+export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 /**
  * Giờ của dòng logwork ngày công `workDate` (#70): `HH:MM`, hoặc `DD/MM HH:MM` khi dòng được thêm vào ngày khác (ghi bù).
  */

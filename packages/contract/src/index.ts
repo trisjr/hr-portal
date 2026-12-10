@@ -624,6 +624,12 @@ export interface AttendanceTableDto {
   shifts: TodayDto['shifts'];
 }
 
+/** Một người trong các danh sách tên của Overview. */
+export interface OverviewPersonDto {
+  personnelId: string;
+  fullName: string;
+}
+
 /**
  * Ô "chưa vào ca" của khối Right now, đổi nghĩa theo giờ (server quyết để web không tự tính giờ ca). Ca sáng và ca chiều
  * mỗi ca có pha của mình: trước khi khung In ca sáng mở là `beforeWindow`; từ lúc khung In của một ca mở tới giờ thành ca
@@ -632,19 +638,19 @@ export interface AttendanceTableDto {
  * còn lại là `absent` (ca vắng hôm nay còn chờ quyết, kể cả Pending).
  * `people` tối đa 8 dòng, `total` là tổng thật (Chưa check-in đếm theo người, ca vắng đếm theo ca).
  */
-export type OverviewNotInDto =
+export type OverviewNotYetInDto =
   | { phase: 'beforeWindow'; opensAt: IsoDateTime }
   | {
       phase: 'notCheckedIn';
       /** Giờ ô này thành ca vắng. */
       until: IsoDateTime;
       total: number;
-      people: { personnelId: string; fullName: string }[];
+      people: OverviewPersonDto[];
     }
   | {
       phase: 'absent';
       total: number;
-      people: { personnelId: string; fullName: string; shift: ShiftName }[];
+      people: (OverviewPersonDto & { shift: ShiftName })[];
     };
 
 /**
@@ -675,7 +681,7 @@ export type OverviewRightNowDto =
       missingEntries: number;
       /** Ca đang mở, đếm theo ca. */
       openShifts: number;
-      notIn: OverviewNotInDto;
+      notYetIn: OverviewNotYetInDto;
     };
 
 /** Số việc chờ quyết của một loại; `oldestWorkDate` (ngày công cũ nhất) chỉ có khi `count > 0`. */
@@ -687,7 +693,8 @@ export interface OverviewPendingCountDto {
 /**
  * Khối "Awaiting decision" của Overview (Admin, CEO, owner; Head không có): việc còn mở (`Chờ duyệt`, `Tạm hoãn`) đếm
  * như trang Approvals, không gồm việc của chính người xem. `monthClose` chỉ có từ ngày làm việc cuối tháng tới giờ chốt
- * công (10:30 ngày 1 tháng sau) và khi còn ca vắng hoặc ngày thiếu logwork của tháng đó chưa quyết.
+ * công (10:30 ngày 1 tháng sau) và khi còn ca vắng hoặc ngày thiếu logwork của tháng đó chưa quyết; dòng này đếm cả
+ * công ty, kể cả việc của chính người xem.
  */
 export interface OverviewAwaitingDecisionDto {
   lateGrace: OverviewPendingCountDto;
@@ -728,10 +735,19 @@ export interface OverviewTrendDto {
 
 /**
  * Khối "Unit comparison" của Overview: Attendance Rate và On-time Rate từng Unit từ Thứ 2 tới hôm nay, theo thứ tự xếp
- * hạng Unit của báo cáo tuần. Tỷ lệ từ 0 tới 1; `null` khi Unit không có ca nào để tính (hiện `—`, không hiện 0%).
+ * hạng Unit của báo cáo tuần.
  */
 export interface OverviewUnitComparisonDto {
-  units: { unit: string; attendance: number | null; onTime: number | null }[];
+  units: { unit: string; attendance: OverviewUnitRateDto; onTime: OverviewUnitRateDto }[];
+}
+
+/**
+ * Một tỷ lệ của Unit: `value` từ 0 tới 1, `null` khi Unit không có ca nào để tính; `display` là chữ đã định dạng như số
+ * của báo cáo (`92.0%`, `—` khi `null`, không hiện 0%).
+ */
+export interface OverviewUnitRateDto {
+  value: number | null;
+  display: string;
 }
 
 /**
@@ -747,24 +763,22 @@ export interface OverviewDto {
   awaitingDecision?: OverviewAwaitingDecisionDto;
   /** Không có với Head. */
   health?: OverviewHealthDto;
-  trend?: OverviewTrendDto;
+  trend: OverviewTrendDto;
   /** Chỉ Admin, CEO, owner; Head không có. */
   unitComparison?: OverviewUnitComparisonDto;
   /**
    * Người vi phạm lặp lại của tuần này (Thứ 2 tới hôm nay) trong phạm vi người xem, cùng quy tắc với báo cáo tuần: từ 2
    * vi phạm trở lên, nhiều vi phạm trước rồi theo tên. Mọi vai xem được Overview đều có khối này.
    */
-  repeatViolators?: OverviewRepeatViolatorDto[];
+  repeatViolators: OverviewRepeatViolatorDto[];
   /**
    * Chỉ Head, từ 15:00: thành viên phải logwork, có ca phải làm hôm nay mà chưa có dòng logwork nào, như mục "Without
    * Logwork" của báo cáo ngày Head. Không có trường này với vai khác, ngày không làm việc và trước 15:00.
    */
-  noLogwork?: { personnelId: string; fullName: string }[];
+  noLogwork?: OverviewPersonDto[];
 }
 
-export interface OverviewRepeatViolatorDto {
-  personnelId: string;
-  fullName: string;
+export interface OverviewRepeatViolatorDto extends OverviewPersonDto {
   /** Số vi phạm trong tuần tới hôm nay. */
   count: number;
 }

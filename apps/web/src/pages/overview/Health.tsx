@@ -3,10 +3,8 @@ import { ArrowRightIcon, TriangleAlertIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-
-const HEADING = 'Operational health';
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+import { plural } from '@/lib/format';
+import { Block, EmptyLine } from './Block';
 
 /** Một nhóm lỗi có tên, đọc được như một danh sách có nhãn. */
 function Group({ id, label, items }: { id: string; label: string; items: string[] }) {
@@ -35,12 +33,9 @@ export function HealthBlock({ block, date }: { block: OverviewHealthDto; date: s
   const errors = block.dataErrors;
   const healthy = failures.length === 0 && errors.length === 0;
   return (
-    <section aria-labelledby="overview-health" className="flex flex-col gap-2">
-      <h2 id="overview-health" className="label-caps text-label">
-        {HEADING}
-      </h2>
+    <Block id="overview-health" heading="Operational health">
       {healthy ? (
-        <p className="rounded-md border border-dashed px-3.5 py-2.5 text-sm text-muted-foreground">Notifications and data OK</p>
+        <EmptyLine>Notifications and data OK</EmptyLine>
       ) : (
         <Alert variant="warning">
           <TriangleAlertIcon aria-hidden="true" />
@@ -68,6 +63,6 @@ export function HealthBlock({ block, date }: { block: OverviewHealthDto; date: s
           </AlertDescription>
         </Alert>
       )}
-    </section>
+    </Block>
   );
 }

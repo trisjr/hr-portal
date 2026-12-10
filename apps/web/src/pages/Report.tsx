@@ -4,7 +4,8 @@ import { Fragment, useId, useState, type CSSProperties, type ReactNode } from 'r
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 
 import { ApiHttpError } from '@/api';
-import { Meter, RankBar, Sparkline, StackedBar, TONE_CHIP, TONE_FILL, TONE_TEXT } from '@/components/charts';
+import { RankBar, StackedBar, TONE_CHIP, TONE_FILL } from '@/components/charts';
+import { MetricStrip } from '@/components/metric-strip';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -93,61 +94,6 @@ function SectionHead({ heading, readout }: { heading: string; readout?: ReactNod
   );
 }
 
-/** Phần "(…)" ở cuối giá trị (ví dụ `92.0% (46/50 shifts, 2 open)`) tách xuống dòng phụ; không dựa vào tên chỉ số. */
-const VALUE_DETAIL = /^(.*\S)\s+(\([^()]*\))$/;
-
-/**
- * Giá trị một chỉ số: số chính mono cỡ lớn, phần ngoặc mono nhỏ bên dưới; giá trị là chữ thì cỡ thường, màu phụ. Có
- * `figure` thì thêm sparkline cạnh số, meter có vạch kỳ trước bên dưới, và số đổi màu khi tone là cảnh báo/nghiêm trọng.
- */
-function MetricValue({ value, figure }: { value: string; figure?: ReportFigureDto }) {
-  if (value === '' || value === '—') {
-    return <dd className="font-mono text-2xl leading-none font-semibold text-muted-foreground">—</dd>;
-  }
-  const match = VALUE_DETAIL.exec(value);
-  const main = match?.[1] ?? value;
-  const detail = match?.[2];
-  const trend = figure?.trend;
-  const compare = figure?.compare;
-  return (
-    <dd className="flex flex-col gap-1">
-      <span className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1.5">
-        <span
-          className={cn(
-            /^[+-]?\d/.test(main)
-              ? 'font-mono text-2xl leading-none font-semibold tracking-tight whitespace-nowrap text-foreground tabular-nums'
-              : 'text-[15px] leading-snug font-medium text-subtle-foreground',
-            figure?.tone !== undefined && TONE_TEXT[figure.tone],
-          )}
-        >
-          {main}
-        </span>
-        {trend !== undefined && <Sparkline points={trend.map((p) => p.value)} />}
-      </span>
-      {detail !== undefined && (
-        <>
-          {' '}
-          <span className="font-mono text-xs text-muted-foreground tabular-nums">{detail}</span>
-        </>
-      )}
-      {figure?.max !== undefined && (
-        <span className="mt-1.5 block">
-          <Meter value={figure.value} max={figure.max} tone={figure.tone} compare={compare?.value} />
-        </span>
-      )}
-      {compare !== undefined && (
-        <span className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground tabular-nums">
-          <span aria-hidden="true" className="h-2.5 w-0.5 bg-chart-target" />
-          {compare.label} {compare.display}
-        </span>
-      )}
-      {trend !== undefined && (
-        <span className="sr-only">Trend: {trend.map((p) => `${p.label} ${p.display}`).join(', ')}</span>
-      )}
-    </dd>
-  );
-}
-
 /**
  * Bề rộng ô (rem) để nhãn đủ một dòng: nhãn là JetBrains Mono 11px giãn 0.12em, mỗi ký tự 0.72em ≈ 0.495rem, cộng 2rem lề.
  * Ô có sparkline cần thêm chỗ cạnh số.
@@ -174,14 +120,7 @@ function MetricsSection({ section }: { section: MetricsDto }) {
       {section.items.length === 0 ? (
         <p className="rounded-md border bg-card px-3.5 py-2.5 font-mono text-sm text-muted-foreground">—</p>
       ) : (
-        <dl className="grid flex-1 grid-cols-2 flex-wrap gap-px overflow-hidden rounded-md border bg-border @3xl:flex">
-          {section.items.map((item, i) => (
-            <div key={`${item.label}-${i}`} className="row-span-2 grid max-w-full flex-1 basis-32 grid-rows-subgrid flex-col gap-2 bg-card px-3.5 py-3 odd:last:col-span-2 @3xl:flex">
-              <dt className="label-caps text-muted-foreground @3xl:whitespace-nowrap">{item.label}</dt>
-              <MetricValue value={item.value} figure={item.figure} />
-            </div>
-          ))}
-        </dl>
+        <MetricStrip items={section.items} />
       )}
     </section>
   );

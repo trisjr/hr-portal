@@ -1,5 +1,4 @@
 import type { OverviewDto } from '@hr-portal/contract';
-import { headDailyData } from '../reports/daily/head.js';
 import { instantAt, parseLocalTime } from '../shared/time.js';
 import type { OverviewContext } from './context.js';
 
@@ -12,10 +11,9 @@ const NO_LOGWORK_FROM = parseLocalTime('15:00');
  * có khối.
  */
 export function noLogworkBlock(c: OverviewContext): OverviewDto['noLogwork'] {
-  const { input, today, now } = c;
-  if (c.audience.role !== 'Head') return undefined;
+  if (c.input.audience.role !== 'Head') return undefined;
   // Ngày không làm việc không ai phải logwork; `headDailyData` của ngày đó lại lấy fact của ngày làm việc liền trước.
-  if (!input.rules.isWorkingDay(today, input.dataset.holidays.map((h) => h.date))) return undefined;
-  if (now < instantAt(today, NO_LOGWORK_FROM)) return undefined;
-  return headDailyData(input, today).noLogwork.map((p) => ({ personnelId: p.personnelId, fullName: p.fullName }));
+  if (!c.workingDay) return undefined;
+  if (c.input.ctx.now < instantAt(c.today, NO_LOGWORK_FROM)) return undefined;
+  return c.headDaily().noLogwork.map((p) => ({ personnelId: p.personnelId, fullName: p.fullName }));
 }

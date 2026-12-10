@@ -53,7 +53,7 @@ test('/tong-quan là trang Overview, không còn chuyển sang báo cáo ngày',
   const mock = mockApi({
     'GET /api/me': () => json({ ...me, employee: { ...me.employee, role: 'Admin' } }),
     'GET /api/overview': () =>
-      json({ date: '2027-01-01', generatedAt: '2026-12-31T20:00:00.000Z', unit: null, rightNow: { kind: 'nonWorking', reason: 'holiday', holidayName: null } }),
+      json({ date: '2027-01-01', generatedAt: '2026-12-31T20:00:00.000Z', unit: null, rightNow: { kind: 'nonWorking', reason: 'holiday', holidayName: null }, trend: { onTime: { value: null } }, repeatViolators: [] }),
   });
   renderRoute('/tong-quan');
   expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();

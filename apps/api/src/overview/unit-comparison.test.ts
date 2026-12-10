@@ -58,12 +58,17 @@ test('Admin: mỗi Unit một dòng, Attendance và On-time từ Thứ 2 tới h
   const block = (await s.overview(ADMIN)).unitComparison!;
   expect(block.units.map((u) => u.unit)).toEqual(['Ocean', 'Pixel', 'Mountain']);
   // Ocean: 10 ca đã đóng đều có làm; 10 mốc In, TNM010 muộn 1.
-  expect(block.units[0]).toEqual({ unit: 'Ocean', attendance: 1, onTime: 0.9 });
+  expect(block.units[0]).toEqual({
+    unit: 'Ocean',
+    attendance: { value: 1, display: '100.0%' },
+    onTime: { value: 0.9, display: '90.0%' },
+  });
   // Pixel: TNM003 5/5, TNM011 3/3 (bỏ 2 ca nghỉ phép), TNM012 0/5; 8 mốc In, TNM003 muộn 1.
-  expect(block.units[1]!.attendance).toBeCloseTo(8 / 13);
-  expect(block.units[1]!.onTime).toBe(7 / 8);
+  expect(block.units[1]!.attendance.value).toBeCloseTo(8 / 13);
+  expect(block.units[1]!.attendance.display).toBe('61.5%');
+  expect(block.units[1]!.onTime).toEqual({ value: 7 / 8, display: '87.5%' });
   // Unit không có ca nào để tính: không có tỷ lệ, không phải 0%.
-  expect(block.units[2]).toEqual({ unit: 'Mountain', attendance: null, onTime: null });
+  expect(block.units[2]).toEqual({ unit: 'Mountain', attendance: { value: null, display: '—' }, onTime: { value: null, display: '—' } });
 });
 
 test('CEO và owner không có hồ sơ cũng nhận khối; Head không bao giờ nhận', async () => {

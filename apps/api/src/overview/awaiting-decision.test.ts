@@ -2,7 +2,7 @@
 import type { ApprovalListDto, OverviewDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import type { RequestStatus, RequestType } from '../shared/model/request.js';
-import { vn } from '../bot/testing/fixtures.js';
+import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { parseLocalDate } from '../shared/time.js';
 import { ADMIN, CEO, HEAD, OWNER, overviewSetup, type OverviewSetup } from './testing.js';
 
@@ -76,6 +76,20 @@ describe('Awaiting decision: đếm như trang Approvals', () => {
     });
   });
 
+  test('owner có hồ sơ vai Member: không đếm việc của chính mình', async () => {
+    // TNM001 (Member) là owner.
+    const employees = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM001' ? { ...e, email: OWNER_EMAIL } : e));
+    const s = overviewSetup('09:00', { date: '2026-12-09', employees });
+    await seed(s, 'ABSENT_SHIFT', 'TNM001', '2026-12-08');
+    await seed(s, 'ABSENT_SHIFT', 'TNM002', '2026-12-09');
+    await seed(s, 'NO_LOGWORK', 'TNM001', '2026-12-07');
+    expect(block(await s.overview(OWNER))).toEqual({
+      lateGrace: { count: 0 },
+      absentShifts: { count: 1, oldestWorkDate: '2026-12-09' },
+      missingLogwork: { count: 0 },
+    });
+  });
+
   test('Head không bao giờ nhận khối này', async () => {
     const s = overviewSetup('09:00');
     await seed(s, 'LATE_GRACE', 'TNM011', '2026-12-07');
@@ -114,6 +128,17 @@ describe('Awaiting decision: dòng chốt công tháng', () => {
   test('từ giờ chốt (10:30 ngày 1): không có dòng', async () => {
     const s = await december('2027-01-01', '10:30');
     expect(block(await s.overview())).not.toHaveProperty('monthClose');
+  });
+
+  test('dòng chốt công đếm cả công ty, kể cả việc của chính người xem; ba số phía trên vẫn như Approvals', async () => {
+    const s = await december('2026-12-31', '09:00');
+    // Ca vắng của chính Admin (TNM020) và ngày thiếu logwork của CEO (TNM030).
+    await seed(s, 'ABSENT_SHIFT', 'TNM020', '2026-12-30');
+    await seed(s, 'NO_LOGWORK', 'TNM030', '2026-12-30');
+    const line = { ...DECEMBER_LINE, absentShifts: 3, missingLogwork: 2 };
+    for (const upn of [ADMIN, CEO, OWNER]) expect(block(await s.overview(upn)).monthClose).toEqual(line);
+    expect(block(await s.overview(ADMIN))).toMatchObject({ absentShifts: { count: 2 }, missingLogwork: { count: 2 } });
+    expect(block(await s.overview(CEO))).toMatchObject({ absentShifts: { count: 3 }, missingLogwork: { count: 1 } });
   });
 
   test('trong khung mà không còn gì của tháng chốt chưa quyết: không có dòng', async () => {

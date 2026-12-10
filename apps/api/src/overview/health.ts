@@ -8,7 +8,7 @@ import type { OverviewContext } from './context.js';
  * (`adminDailyData`). Head không có khối này.
  */
 export function healthBlock(c: OverviewContext): OverviewHealthDto | undefined {
-  if (c.audience.role === 'Head') return undefined;
+  if (c.input.audience.role === 'Head') return undefined;
   const { dataset, rules, ctx } = c.input;
   return {
     notificationFailures: notificationFailures(dataset, c.today, ctx.now).map((n) => ({

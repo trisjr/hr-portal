@@ -60,11 +60,11 @@ describe('5-day trend: cùng xu hướng với báo cáo ngày', () => {
     const s = await seededWeek('15:00');
     const report = await s.report(ADMIN);
     for (const upn of [ADMIN, CEO, OWNER]) {
-      const trend = (await s.overview(upn)).trend!;
+      const trend = (await s.overview(upn)).trend;
       expect(trend.onTime).toEqual(reportFigure(report, 'Rates', 'On-time'));
       expect(trend.attendance?.figure).toEqual(reportFigure(report, 'Rates', 'Attendance'));
     }
-    const { onTime } = (await s.overview()).trend!;
+    const { onTime } = (await s.overview()).trend;
     // Hôm nay 3 mốc In: TNM001 sáng, chiều đúng giờ; TNM010 muộn.
     expect(onTime.value).toBeCloseTo(2 / 3);
     expect(onTime.trend?.map((p) => p.label)).toEqual(['07/12/2026', '08/12/2026', '09/12/2026', '10/12/2026', '11/12/2026']);
@@ -73,7 +73,7 @@ describe('5-day trend: cùng xu hướng với báo cáo ngày', () => {
 
   test('Head: chỉ On-time của Unit mình, bằng figure của báo cáo ngày Head; không có Attendance', async () => {
     const s = await seededWeek('15:00');
-    const trend = (await s.overview(HEAD)).trend!;
+    const trend = (await s.overview(HEAD)).trend;
     expect(trend.onTime).toEqual(reportFigure(await s.report(HEAD), 'On-time', 'On-time Rate'));
     // Ocean: TNM001, TNM010. Thứ 4 chỉ TNM001 vào sáng đúng giờ; Thứ 5 TNM010 đúng giờ cả hai ca.
     expect(trend.onTime.trend?.map((p) => p.display)).toEqual(['100.0%', '75.0%', '100.0%', '100.0%', '66.7%']);
@@ -85,11 +85,11 @@ describe('5-day trend: Ca đang mở', () => {
   test('còn ca mở trong ngày thì có số ca, bằng "Open shifts" của báo cáo; ngày đã đóng (23:59) thì 0', async () => {
     const s = await seededWeek('15:00');
     // 15:00: khung In chiều còn mở tới 17:30 nên ca chiều của cả 8 người phải chấm đều còn mở.
-    expect((await s.overview()).trend!.attendance!.openShifts).toBe(8);
+    expect((await s.overview()).trend.attendance!.openShifts).toBe(8);
     expect(reportValue(await s.report(), 'Total Active Personnel', 'Open shifts')).toBe('8');
 
     s.h.clock.set(vn(FRI, '23:59'));
-    expect((await s.overview()).trend!.attendance!.openShifts).toBe(0);
+    expect((await s.overview()).trend.attendance!.openShifts).toBe(0);
     expect(reportValue(await s.report(), 'Total Active Personnel', 'Open shifts')).toBe('0');
   });
 });

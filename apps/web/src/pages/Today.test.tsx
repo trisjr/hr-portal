@@ -232,7 +232,7 @@ test('employee null hiện lời nhắn liên hệ HR', async () => {
 test('owner không có hồ sơ vào / thì tới Overview, không còn màn hai nút', async () => {
   const mock = setup(today(), { upn: 'o@x.vn', isOwner: true, employee: null }, {
     'GET /api/overview': () =>
-      json({ date: '2026-12-01', generatedAt: '2026-12-01T05:00:00.000Z', unit: null, rightNow: { kind: 'nonWorking', reason: 'weekend', holidayName: null } }),
+      json({ date: '2026-12-01', generatedAt: '2026-12-01T05:00:00.000Z', unit: null, rightNow: { kind: 'nonWorking', reason: 'weekend', holidayName: null }, trend: { onTime: { value: null } }, repeatViolators: [] }),
   });
   renderRoute('/');
   expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
