@@ -115,7 +115,7 @@ function WorkingDay({ data }: { data: Working }) {
         </Cell>
         <Cell label={notInLabel(data.notIn)} value={data.notIn.phase === 'beforeWindow' ? '—' : data.notIn.total} />
         <Cell label="Not checked out" value={data.notCheckedOut} />
-        <Cell label="Late" value={data.late.total} detail={`(${data.late.graced} graced)`} />
+        <Cell label="Late shifts" value={data.late.total} detail={`(${data.late.graced} graced ${data.late.graced === 1 ? 'shift' : 'shifts'})`} />
         <Cell label="Leave and absence" value={absenceTotal} detail={absenceDetail(data.absence)} />
         <Cell label="Missing punches" value={data.missingEntries} />
         <Cell label="Open shifts" value={data.openShifts} />

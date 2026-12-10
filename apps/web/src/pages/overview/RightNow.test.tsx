@@ -24,7 +24,7 @@ test('Admin thấy các số của hôm nay', async () => {
   expect(cell(block, 'Checked in')).toHaveTextContent('19/24');
   expect(cell(block, 'Absent shifts awaiting decision')).toHaveTextContent('2');
   expect(cell(block, 'Not checked out')).toHaveTextContent('17');
-  expect(cell(block, 'Late')).toHaveTextContent('2(1 graced)');
+  expect(cell(block, 'Late shifts')).toHaveTextContent('2(1 graced shift)');
   expect(cell(block, 'Leave and absence')).toHaveTextContent('4(P 2 · KL 1 · Ro 1)');
   expect(cell(block, 'Missing punches')).toHaveTextContent('3');
   expect(cell(block, 'Open shifts')).toHaveTextContent('30');
