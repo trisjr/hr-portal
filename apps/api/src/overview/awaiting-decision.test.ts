@@ -116,6 +116,17 @@ describe('Awaiting decision: dòng chốt công tháng', () => {
     expect(block(await s.overview())).not.toHaveProperty('monthClose');
   });
 
+  test('dòng chốt công đếm cả công ty, kể cả việc của chính người xem; ba số phía trên vẫn như Approvals', async () => {
+    const s = await december('2026-12-31', '09:00');
+    // Ca vắng của chính Admin (TNM020) và ngày thiếu logwork của CEO (TNM030).
+    await seed(s, 'ABSENT_SHIFT', 'TNM020', '2026-12-30');
+    await seed(s, 'NO_LOGWORK', 'TNM030', '2026-12-30');
+    const line = { ...DECEMBER_LINE, absentShifts: 3, missingLogwork: 2 };
+    for (const upn of [ADMIN, CEO, OWNER]) expect(block(await s.overview(upn)).monthClose).toEqual(line);
+    expect(block(await s.overview(ADMIN))).toMatchObject({ absentShifts: { count: 2 }, missingLogwork: { count: 2 } });
+    expect(block(await s.overview(CEO))).toMatchObject({ absentShifts: { count: 3 }, missingLogwork: { count: 1 } });
+  });
+
   test('trong khung mà không còn gì của tháng chốt chưa quyết: không có dòng', async () => {
     const s = overviewSetup('09:00', { date: '2026-12-31' });
     await seed(s, 'ABSENT_SHIFT', 'TNM001', '2026-12-30', 'Đã duyệt');

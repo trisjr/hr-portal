@@ -1,5 +1,5 @@
 import type { OverviewAwaitingDecisionDto, OverviewPendingCountDto } from '@hr-portal/contract';
-import { firstOfMonth, lastDayOf, monthClosesAt, monthLabel, monthOf, openRange, previousMonthOf } from '../jobs/schedule.js';
+import { firstDayOf, firstOfMonth, lastDayOf, monthClosesAt, monthLabel, monthOf, openRange, previousMonthOf } from '../jobs/schedule.js';
 import type { MonthRef } from '../jobs/types.js';
 import { hasAdminRights } from '../shared/model/employee.js';
 import { isOpenRequest, type HrRequest, type RequestType } from '../shared/model/request.js';
@@ -39,16 +39,19 @@ function closingMonth(c: OverviewContext): MonthRef | null {
   return today >= lastWorkingDay ? month : null;
 }
 
-/** Dòng chốt công: ca vắng, ngày thiếu logwork của tháng sắp chốt còn trong hàng chờ của người xem; không có gì thì không có dòng. */
-function monthCloseLine(c: OverviewContext, items: HrRequest[]): OverviewAwaitingDecisionDto['monthClose'] {
+/**
+ * Dòng chốt công: ca vắng, ngày thiếu logwork của tháng sắp chốt còn chưa quyết trong cả công ty, kể cả việc của chính
+ * người xem (mọi việc đó thành "Chờ" trong bảng công nháp); không có gì thì không có dòng.
+ */
+async function monthCloseLine(c: OverviewContext): Promise<OverviewAwaitingDecisionDto['monthClose']> {
   const month = closingMonth(c);
   if (month === null) return undefined;
-  const label = monthLabel(month);
-  const ofMonth = (type: RequestType) => items.filter((r) => r.type === type && monthLabel(monthOf(r.workDate)) === label).length;
-  const absentShifts = ofMonth('ABSENT_SHIFT');
-  const missingLogwork = ofMonth('NO_LOGWORK');
+  const open = (await c.deps.requests.listInRange(firstDayOf(month), lastDayOf(month))).filter((r) => isOpenRequest(r.status));
+  const ofType = (type: RequestType) => open.filter((r) => r.type === type).length;
+  const absentShifts = ofType('ABSENT_SHIFT');
+  const missingLogwork = ofType('NO_LOGWORK');
   if (absentShifts + missingLogwork === 0) return undefined;
-  return { month: label, closesAt: monthClosesAt(month).toISOString(), absentShifts, missingLogwork };
+  return { month: monthLabel(month), closesAt: monthClosesAt(month).toISOString(), absentShifts, missingLogwork };
 }
 
 /** Khối "Awaiting decision": chỉ vai Admin (Admin, CEO, owner); Head không có. */
@@ -59,6 +62,6 @@ export async function awaitingDecisionBlock(c: OverviewContext): Promise<Overvie
     lateGrace: countOf(items, 'LATE_GRACE'),
     absentShifts: countOf(items, 'ABSENT_SHIFT'),
     missingLogwork: countOf(items, 'NO_LOGWORK'),
-    monthClose: monthCloseLine(c, items),
+    monthClose: await monthCloseLine(c),
   };
 }
