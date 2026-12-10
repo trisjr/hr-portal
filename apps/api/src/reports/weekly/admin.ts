@@ -61,7 +61,7 @@ export interface AdminWeeklyData {
 
 export function adminWeeklyData(input: WeeklyInput): AdminWeeklyData {
   const { dataset, ctx, week } = input;
-  const dates = reportDates(week, ctx.now);
+  const dates = reportDates(dataset, week, ctx.now);
   const periods = weekPeriods(input, week);
   const facts = periods[periods.length - 1]!.facts;
   const shifts = scheduledShifts(facts);
@@ -87,7 +87,7 @@ export function adminWeeklyData(input: WeeklyInput): AdminWeeklyData {
     attendanceTrend: ratePeriods(periods, attendanceRate),
     onTimeTrend: ratePeriods(periods, onTimeRate),
     byDay: dates.map((date) => ({ date, mix: shiftMix(facts.filter((f) => f.date === date)) })),
-    grid: attendanceGrid(facts, dates, upcomingDates(week, ctx.now)),
+    grid: attendanceGrid(facts, dates, upcomingDates(dataset, week, ctx.now)),
     changes: personnelChanges(facts, dataset.employees, dates),
     checkIns: shifts.filter((s) => s.hasIn).length,
     checkOuts: shifts.filter((s) => s.hasOut).length,
