@@ -187,6 +187,20 @@ describe('Right now: cùng số với báo cáo ngày hôm nay', () => {
     await seed('TNM002', TUE, { inMorning: vn(TUE, '08:00'), outMorning: vn(TUE, '12:00'), inAfternoon: vn(TUE, '13:50') });
     await seed('TNM003', TUE, { inMorning: vn(TUE, '08:20'), unit: unitOf('Ocean') });
     await seed('TNM010', TUE, { inMorning: vn(TUE, '08:40'), outMorning: vn(TUE, '12:00'), inAfternoon: vn(TUE, '13:30') });
+    // TNM010 vào muộn 40 phút có đơn ân hạn đã duyệt.
+    await s.h.repos.requests.create({
+      type: 'LATE_GRACE',
+      personnelId: 'TNM010',
+      workDate: parseLocalDate(TUE),
+      shift: 'Sáng',
+      reason: 'Kẹt xe',
+      note: null,
+      status: 'Đã duyệt',
+      approver: 'TNM020',
+      decidedBy: 'TNM020',
+      decidedAt: vn(TUE, '09:00'),
+      submitDeadline: null,
+    });
     s.h.repos.leaves.seed([
       { personnelId: 'TNM011', date: parseLocalDate(TUE), type: 'P', half: 'Cả ngày' },
       { personnelId: 'TNM012', date: parseLocalDate(TUE), type: 'KL', half: 'Sáng' },
@@ -213,8 +227,8 @@ describe('Right now: cùng số với báo cáo ngày hôm nay', () => {
       missingEntries: 4,
       openShifts: 7,
     });
-    // TNM001 vào 08:10 vẫn trong 15 phút đúng giờ; muộn: TNM002 chiều, TNM003, TNM010.
-    expect(r.late.total).toBe(3);
+    // TNM001 vào 08:10 vẫn trong 15 phút đúng giờ; muộn: TNM002 chiều, TNM003, TNM010 (được ân hạn).
+    expect(r.late).toEqual({ total: 3, graced: 1 });
 
     const report = await s.report(ADMIN);
     const checkedIn = sectionOf(report, 'metrics', 'Check-in / Check-out').items.find((i) => i.label === 'Checked in')!;
@@ -245,7 +259,7 @@ describe('Right now: cùng số với báo cáo ngày hôm nay', () => {
       missingEntries: 2,
       openShifts: 3,
     });
-    expect(r.late.total).toBe(2);
+    expect(r.late).toEqual({ total: 2, graced: 1 });
 
     const report = await s.report(HEAD);
     expect(sectionOf(report, 'list', 'Not Checked Out').items).toHaveLength(r.notCheckedOut);
