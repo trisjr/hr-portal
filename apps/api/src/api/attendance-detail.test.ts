@@ -515,16 +515,17 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
     ]);
   });
 
-  test('Ngày làm thay Thứ 7 không có cờ weekend và có dòng cho người phải chấm công; Thứ 7 thường thì không', async () => {
+  test('tuần có Ngày làm thay Thứ 7: Thứ 7 không có cờ weekend và có dòng của mọi người phải chấm công; CN vẫn weekend', async () => {
     const s = setup('15:00');
-    const plain = await table(s, '2026-12-12');
-    expect(plain.days).toEqual([{ date: '2026-12-12', holiday: false, weekend: true }]);
-    expect(plain.rows).toEqual([]);
-    s.h.repos.swapWorkdays.seed([{ date: parseLocalDate('2026-12-12'), name: 'Làm bù' }]);
+    await s.h.repos.swapWorkdays.addDate(parseLocalDate('2026-12-12'), 'Làm bù');
     await s.h.cache.refresh();
-    const swap = await table(s, '2026-12-12');
-    expect(swap.days).toEqual([{ date: '2026-12-12', holiday: false }]);
-    expect(swap.rows.map((r) => r.personnelId)).toEqual(['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021']);
+    const week = await table(s, '2026-12-07', '2026-12-13');
+    expect(week.days.slice(4)).toEqual([
+      { date: '2026-12-11', holiday: false },
+      { date: '2026-12-12', holiday: false },
+      { date: '2026-12-13', holiday: false, weekend: true },
+    ]);
+    expect((await table(s, '2026-12-12')).rows.map((r) => r.personnelId)).toEqual(['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021']);
   });
 
   test('Head chỉ thấy Unit mình: ngày có bản ghi theo Unit của bản ghi, ngày chưa có bản ghi theo Unit hiện tại của người', async () => {

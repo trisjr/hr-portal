@@ -1,5 +1,5 @@
 import { addDays, localDateOf, type IsoWeek, type LocalDate } from '../shared/time.js';
-import { firstDayOf, firstOfPreviousMonth, isoWeekDates, lastDayOf, type MonthRef } from './weeks.js';
+import { firstDayOf, firstOfPreviousMonth, lastDayOf, mondayOf, type MonthRef } from './weeks.js';
 
 export interface DateWindow {
   from: LocalDate;
@@ -15,9 +15,8 @@ export function dailyWindow(date: LocalDate): DateWindow {
 
 /** Báo cáo tuần: phủ tuần đó và 2 tuần liền trước, cộng ngày lễ tới chủ nhật + 31. */
 export function weeklyWindow(week: IsoWeek): DateWindow {
-  const dates = isoWeekDates(week);
-  const monday = dates[0]!;
-  const friday = dates[4]!;
+  const monday = mondayOf(week);
+  const friday = addDays(monday, 4);
   const from = [addDays(monday, -14), firstOfPreviousMonth(friday)].sort()[0]!;
   return { from, to: addDays(friday, 2 + 31) };
 }

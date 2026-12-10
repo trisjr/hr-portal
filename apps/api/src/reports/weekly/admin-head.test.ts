@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
-import { ctxAt, makeLogworkLine, PEOPLE, unitOf } from '../testing/fixtures.js';
+import { ctxAt, makeEmployee, makeLogworkLine, PEOPLE, unitOf } from '../testing/fixtures.js';
 import { LABELS } from '../labels.js';
 import type { ReportDocument } from '../../shared/ports/reports.js';
+import { parseLocalDate } from '../../shared/time.js';
 import { weekDataset, weeklyInput } from '../testing/week.js';
 import { adminWeeklyData, renderAdminWeekly } from './admin.js';
 import { headWeeklyData, renderHeadWeekly } from './head.js';
@@ -163,6 +164,32 @@ test('adminWeekly: giữa tuần Shifts by Day chỉ có ngày đã tới, Atten
   ]);
   for (const row of grid.rows) expect(row.cells.slice(4)).toEqual([null, null, null, null, null, null]);
   expect(grid.summary).toMatch(/, 2 days:/);
+});
+
+test('adminWeekly: tuần có Ngày làm thay Thứ 7: Shifts by Day và Attendance Grid thêm Thứ 7 cuối với số liệu của ngày đó', () => {
+  const dataset = weekDataset();
+  dataset.swapWorkdays = [{ id: 'S1', date: parseLocalDate('2026-12-12'), name: 'Làm bù' }];
+  // Vào làm Thứ 2 tuần sau: không phải biến động của tuần này dù tuần có Thứ 7.
+  dataset.employees.push(makeEmployee({ personnelId: 'TNM903', fullName: 'Ngô Tuần Sau', unit: unitOf('Mountain'), startDate: parseLocalDate('2026-12-14') }));
+  // Thứ 7 18:15 giờ VN.
+  const data = adminWeeklyData(weeklyInput({ dataset, ctx: ctxAt('2026-12-12T11:15:00Z') }));
+  const doc = renderAdminWeekly(data);
+  const byDay = section(doc, LABELS.adminWeekly.headings.byDay);
+  if (byDay.kind !== 'breakdown') throw new Error('Không phải breakdown');
+  expect(byDay.rows.map((r) => r.label)).toEqual(['Mon 07/12', 'Tue 08/12', 'Wed 09/12', 'Thu 10/12', 'Fri 11/12', 'Sat 12/12']);
+  // Thứ 7: 7 người (Bùi Tiến Dũng đã nghỉ việc 10/12), mọi ca đúng giờ.
+  expect(byDay.rows[5]).toEqual({ label: 'Sat 12/12', values: [14, 0, 0, 0], open: 0 });
+  const grid = section(doc, LABELS.adminWeekly.headings.grid);
+  if (grid.kind !== 'matrix') throw new Error('Không phải matrix');
+  expect(grid.columns).toHaveLength(12);
+  expect(grid.columns.slice(10)).toEqual([
+    { group: 'Sat 12/12', label: 'AM' },
+    { group: 'Sat 12/12', label: 'PM' },
+  ]);
+  const binh = grid.rows.find((r) => r.label === PEOPLE.binh.fullName)!.cells;
+  expect(binh[10]).toEqual({ code: 'X', tone: 'good', title: 'Sat 12/12, morning: on time' });
+  expect(grid.summary).toBe(LABELS.charts.gridSummary(grid.rows.length, 6, 1, 2));
+  expect(data.changes.joined.map((p) => p.fullName)).toEqual(['Lê Vân Nhi']);
 });
 
 test('adminWeekly: Follow-up Next Week là ranking, số vi phạm giảm dần rồi theo tên', () => {

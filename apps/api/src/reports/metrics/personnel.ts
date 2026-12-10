@@ -1,6 +1,6 @@
 import { isCounted, type Employee } from '../../shared/model/employee.js';
 import { sameUnit, type Unit } from '../../shared/model/unit.js';
-import { addDays, type LocalDate } from '../../shared/time.js';
+import { addDays, isoWeekOf, mondayOfIsoWeek, type LocalDate } from '../../shared/time.js';
 import type { DayFact, PersonRef } from '../facts.js';
 
 export interface PersonnelChange {
@@ -16,7 +16,7 @@ const refOf = (e: Employee): PersonRef => ({
 });
 
 /**
- * Biến động nhân sự của tuần. `weekDates` là thứ 2 đến thứ 6; vào làm hoặc nghỉ việc tính tới
+ * Biến động nhân sự của tuần. `weekDates` là thứ 2 đến thứ 6 cộng Ngày làm thay; vào làm hoặc nghỉ việc tính tới
  * hết chủ nhật. Chuyển Unit: `unit` của cùng một người khác nhau giữa các ngày của tuần.
  */
 export function personnelChanges(
@@ -27,7 +27,9 @@ export function personnelChanges(
   const first = weekDates[0];
   const last = weekDates[weekDates.length - 1];
   if (first === undefined || last === undefined) return { joined: [], left: [], transferred: [] };
-  const sunday = addDays(last, 2);
+  // Ngày cuối là Ngày làm thay Thứ 7 thì `last + 2` sang tuần sau: không vượt chủ nhật của tuần.
+  const weekEnd = addDays(mondayOfIsoWeek(isoWeekOf(first)), 6);
+  const sunday = addDays(last, 2) < weekEnd ? addDays(last, 2) : weekEnd;
   const counted = employees.filter(isCounted);
 
   const byPerson = new Map<string, DayFact[]>();

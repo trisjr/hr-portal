@@ -1,6 +1,8 @@
 import type { LeaveType } from '../../shared/model/leave.js';
 import type { AdjustmentLog } from '../../shared/model/adjustment-log.js';
 import { isOpenRequest, type HrRequest } from '../../shared/model/request.js';
+import { datasetCalendar } from '../../shared/calendar.js';
+import type { ReportDataset } from '../../shared/ports/reports.js';
 import { addDays, localDateOf, type IsoWeek, type LocalDate } from '../../shared/time.js';
 import { buildFacts, type DayFact } from '../facts.js';
 import type { ReportInput, WeeklyInput } from '../input.js';
@@ -8,24 +10,24 @@ import { LABELS } from '../labels.js';
 import type { Period } from '../metrics/charts.js';
 import { EXPLANATION_TYPES } from '../metrics/pending.js';
 import { scopeFacts } from '../scope.js';
-import { isoWeekDates, previousWeek } from '../weeks.js';
+import { isoWeekDates, mondayOf, previousWeek } from '../weeks.js';
 
-/** Thứ 2 đến thứ 6 của tuần, tới hết ngày VN của `now` (không báo cáo ngày chưa tới). */
-export function reportDates(week: IsoWeek, now: Date): LocalDate[] {
+/** Thứ 2 đến thứ 6 của tuần cộng Ngày làm thay, tới hết ngày VN của `now` (không báo cáo ngày chưa tới). */
+export function reportDates(dataset: ReportDataset, week: IsoWeek, now: Date): LocalDate[] {
   const today = localDateOf(now);
-  return isoWeekDates(week).filter((d) => d <= today);
+  return isoWeekDates(week, datasetCalendar(dataset)).filter((d) => d <= today);
 }
 
-/** Thứ 2 đến thứ 6 của tuần sau ngày VN của `now`: chỉ để giữ chỗ cột, không tính gì. */
-export function upcomingDates(week: IsoWeek, now: Date): LocalDate[] {
+/** Như `reportDates` nhưng các ngày sau ngày VN của `now`: chỉ để giữ chỗ cột, không tính gì. */
+export function upcomingDates(dataset: ReportDataset, week: IsoWeek, now: Date): LocalDate[] {
   const today = localDateOf(now);
-  return isoWeekDates(week).filter((d) => d > today);
+  return isoWeekDates(week, datasetCalendar(dataset)).filter((d) => d > today);
 }
 
 /** Fact của mọi người chấm công cho các ngày đã tới của một tuần. */
 export function weekFacts(input: ReportInput, week: IsoWeek): DayFact[] {
   const { dataset, ctx, rules, shifts } = input;
-  return buildFacts({ dataset, dates: reportDates(week, ctx.now), ctx, rules, shifts });
+  return buildFacts({ dataset, dates: reportDates(dataset, week, ctx.now), ctx, rules, shifts });
 }
 
 /**
@@ -71,7 +73,7 @@ export function auditCounts(requests: HrRequest[]): AuditCounts {
 
 /** Log chấm hộ trong tuần, theo ngày VN của `at`. */
 export function proxyLogsOf(logs: AdjustmentLog[], week: IsoWeek, now: Date): AdjustmentLog[] {
-  const monday = isoWeekDates(week)[0]!;
+  const monday = mondayOf(week);
   const lastDay = addDays(monday, 6);
   const today = localDateOf(now);
   return logs.filter((l) => {
