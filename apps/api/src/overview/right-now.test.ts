@@ -42,6 +42,9 @@ describe('Right now: Chưa check-in rồi ca vắng', () => {
     expect(r).toMatchObject({ mustPunch: 8, checkedIn: 2 });
     expect(r.notIn).toMatchObject({ phase: 'notCheckedIn', until: vn(DAY, '08:30').toISOString(), total: 6 });
     expect(r.notIn.phase === 'notCheckedIn' && r.notIn.people.map((p) => p.personnelId).sort()).toEqual(except('TNM001', 'TNM010'));
+    // Trước 08:30 chỉ ca sáng có khung In mở: cùng danh sách với mục "Not Checked In" của báo cáo ngày.
+    const report = await s.report();
+    expect(report.sections.find((x) => x.heading === 'Not Checked In')).toMatchObject({ items: { length: 6 } });
   });
 
   test('từ 08:30: ô là ca vắng chờ quyết, kể cả Pending; quyết P, KL rời danh sách sang nghỉ, quyết Ro sang Ro', async () => {
@@ -84,7 +87,7 @@ describe('Right now: Chưa check-in rồi ca vắng', () => {
     expect(r.checkedIn).toBe(8);
   });
 
-  test('ca chiều: Chưa check-in từ khi khung In chiều mở tới 14:00, rồi ca vắng của cả hai ca, tối đa 8 tên', async () => {
+  test('ca chiều: Chưa check-in từ khi khung In chiều mở tới 14:00 (kể cả người đã làm ca sáng), rồi ca vắng của cả hai ca', async () => {
     const s = overviewSetup('07:55');
     await punchIn(s, '08:00', 'Sáng', except('TNM003'));
     await s.at('08:30');
@@ -92,16 +95,18 @@ describe('Right now: Chưa check-in rồi ca vắng', () => {
     s.h.clock.set(vn(DAY, '13:00'));
     expect(working(await s.overview()).notIn).toMatchObject({ phase: 'absent', total: 1 });
 
+    await punchIn(s, '13:16', 'Chiều', ['TNM001']);
     s.h.clock.set(vn(DAY, '13:20'));
     let r = working(await s.overview());
-    expect(r.notIn).toEqual({
-      phase: 'notCheckedIn',
-      until: vn(DAY, '14:00').toISOString(),
-      total: 1,
-      people: [{ personnelId: 'TNM003', fullName: 'Lê Văn C' }],
-    });
+    // Theo GLOSSARY: chưa có In ca chiều là Chưa check-in, dù đã làm ca sáng (TNM010...); TNM001 đã In chiều.
+    expect(r.notIn).toMatchObject({ phase: 'notCheckedIn', until: vn(DAY, '14:00').toISOString(), total: 7 });
+    expect(r.notIn.phase === 'notCheckedIn' && r.notIn.people.map((p) => p.personnelId).sort()).toEqual(except('TNM001'));
+    // "Checked in x/y" vẫn đếm như báo cáo: có In ở bất kỳ ca nào.
+    expect(r).toMatchObject({ mustPunch: 8, checkedIn: 7 });
+    // Báo cáo ngày chỉ liệt kê người chưa có In cả ngày: chênh lệch này đã được chấp nhận.
+    expect((await s.report()).sections.find((x) => x.heading === 'Not Checked In')).toMatchObject({ items: { length: 1 } });
 
-    await punchIn(s, '13:35', 'Chiều', ['TNM001', 'TNM010']);
+    await punchIn(s, '13:35', 'Chiều', ['TNM010']);
     await s.at('14:00');
     r = working(await s.overview());
     expect(r.notIn.phase).toBe('absent');
@@ -152,6 +157,15 @@ describe('Right now: Ca thiếu mốc tách khỏi Vắng không phép', () => {
       'TNM003 Chiều',
       'TNM002 Chiều',
     ]);
+  });
+});
+
+describe('Right now: Ca thiếu mốc đếm theo ca', () => {
+  test('18:00, không ai bấm mốc nào và không có ca vắng: mỗi người thiếu cả hai ca là 2, báo cáo vẫn một mục mỗi người', async () => {
+    const s = overviewSetup('18:00');
+    const r = working(await s.overview());
+    expect(r.missingEntries).toBe(16);
+    expect((await s.report()).sections.find((x) => x.heading === 'Missing Data')).toMatchObject({ items: { length: 8 } });
   });
 });
 
@@ -239,12 +253,8 @@ describe('Right now: cùng số với báo cáo ngày hôm nay', () => {
     expect(late).toHaveLength(r.late.total);
     expect(late.filter((row) => row.tone === 'neutral')).toHaveLength(r.late.graced);
     expect(sectionOf(report, 'list', 'Leave').items).toHaveLength(r.absence.P + r.absence.Ô + r.absence.KL);
+    // Mỗi mục "Missing Data" ở đây thiếu đúng một ca, nên số mục bằng số ca.
     expect(sectionOf(report, 'list', 'Missing Data').items).toHaveLength(r.missingEntries);
-
-    s.h.clock.set(vn(TUE, '13:20'));
-    const notIn = working(await s.overview(ADMIN)).notIn;
-    expect(notIn).toMatchObject({ phase: 'notCheckedIn', total: 3 });
-    expect(sectionOf(await s.report(ADMIN), 'list', 'Not Checked In').items).toHaveLength(3);
   });
 
   test('Head: chỉ Unit mình theo Unit trên bản ghi của ngày, số bằng báo cáo ngày Head', async () => {

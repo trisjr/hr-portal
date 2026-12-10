@@ -7,6 +7,7 @@ import {
   checkOutStatus,
   dailyMissingEntries,
   leaveEntries,
+  notCheckedIn,
   unexcusedAbsences,
 } from '../reports/metrics/day-status.js';
 import { attendanceRate } from '../reports/metrics/rates.js';
@@ -71,8 +72,9 @@ function notIn(phase: Phase, facts: DayFact[], notYet: { personnelId: string; fu
 }
 
 /**
- * Khối "Right now": bức tranh hôm nay trong phạm vi người xem, dựng bằng đúng các hàm của báo cáo ngày trên fact đã lọc
- * theo phạm vi (như `adminDailyData`, `headDailyData`), nên không có quy tắc đếm riêng.
+ * Khối "Right now": bức tranh hôm nay trong phạm vi người xem, dựng bằng các hàm của báo cáo ngày trên fact đã lọc theo
+ * phạm vi (như `adminDailyData`, `headDailyData`). Hai chỗ theo GLOSSARY thay vì báo cáo: Chưa check-in xét khung In của
+ * từng ca (`notCheckedIn`), Ca thiếu mốc đếm theo ca trên danh sách của báo cáo.
  */
 export function rightNowBlock(c: OverviewContext): OverviewRightNowDto {
   const { input, today, now } = c;
@@ -101,8 +103,9 @@ export function rightNowBlock(c: OverviewContext): OverviewRightNowDto {
     notCheckedOut: checkOutStatus(facts).notYet.length,
     late: { total: late.length, graced: late.filter((l) => l.graced).length },
     absence: { P: leaveCount('P'), Ô: leaveCount('Ô'), KL: leaveCount('KL'), Ro: unexcusedAbsences(facts).length },
-    missingEntries: dailyMissingEntries(periods, (d) => rules.isWorkingDay(d, holidays)).length,
+    // Ca thiếu mốc đếm theo ca trên đúng danh sách "Missing Data" của báo cáo ngày.
+    missingEntries: dailyMissingEntries(periods, (d) => rules.isWorkingDay(d, holidays)).reduce((n, m) => n + m.shifts.length, 0),
     openShifts: attendanceRate(facts).openShifts,
-    notIn: notIn(phaseAt(now, today, shifts), facts, checkIn.notYet),
+    notIn: notIn(phaseAt(now, today, shifts), facts, notCheckedIn(facts, now, shifts)),
   };
 }
