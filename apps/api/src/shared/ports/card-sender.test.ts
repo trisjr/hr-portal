@@ -24,13 +24,13 @@ describe('cardKey', () => {
     const ocean = cardKey(target, {
       kind: 'REPORT',
       workDate,
-      period: 'Ngày',
+      period: 'DAILY',
       audience: { role: 'Head', unit: { id: 'UNIT-Ocean', name: 'Ocean' } },
     });
     const pixel = cardKey(target, {
       kind: 'REPORT',
       workDate,
-      period: 'Ngày',
+      period: 'DAILY',
       audience: { role: 'Head', unit: { id: 'UNIT-Pixel', name: 'Pixel' } },
     });
     expect(ocean).not.toBe(pixel);

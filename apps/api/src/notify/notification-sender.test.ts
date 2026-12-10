@@ -37,7 +37,7 @@ describe('NotificationSender', () => {
       kind: 'CHECK_IN',
       target: 'user',
       workDate: D,
-      status: 'Chờ gửi',
+      status: 'QUEUED',
     });
     expect(JSON.stringify(item!.card)).toContain(linkFor(INTENT, BASE));
   });
@@ -98,7 +98,7 @@ describe('NotificationSender', () => {
     await sender.update(target, decided);
     const [item, ...rest] = await items();
     expect(rest).toEqual([]);
-    expect(item).toMatchObject({ key: cardKey(target, APPROVAL), status: 'Chờ gửi' });
+    expect(item).toMatchObject({ key: cardKey(target, APPROVAL), status: 'QUEUED' });
     expect(JSON.stringify(item!.card)).toContain('Accepted by Ngọc at 09:12');
     expect(kicks()).toBe(2);
   });

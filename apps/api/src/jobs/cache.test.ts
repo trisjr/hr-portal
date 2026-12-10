@@ -89,7 +89,7 @@ describe('createRepoCache', () => {
       key: 'CARD-1',
       workDate: d('2026-12-15'),
       cardKind: 'CHECK_IN' as const,
-      status: 'Đã gửi' as const,
+      status: 'SENT' as const,
       target: { kind: 'person' as const, personnelId: 'TNM001' },
       intent,
       conversationId: null,
@@ -97,9 +97,9 @@ describe('createRepoCache', () => {
       error: null,
     };
     await cache.botState.putCard(entry);
-    expect((await repos.botState.getCard('CARD-1'))?.status).toBe('Đã gửi');
-    await repos.botState.putCard({ ...entry, status: 'Lỗi' });
-    expect((await cache.botState.getCard('CARD-1'))?.status).toBe('Lỗi');
+    expect((await repos.botState.getCard('CARD-1'))?.status).toBe('SENT');
+    await repos.botState.putCard({ ...entry, status: 'FAILED' });
+    expect((await cache.botState.getCard('CARD-1'))?.status).toBe('FAILED');
     expect(await cache.botState.listCards(d('2026-12-15'))).toHaveLength(1);
   });
 });

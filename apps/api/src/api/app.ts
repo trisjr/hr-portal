@@ -209,7 +209,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     if (period !== 'ngay' && period !== 'tuan') return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
     const audience = audienceFor(c.get('viewer'));
     if (audience === null) return c.json({ error: REPORT_FORBIDDEN } satisfies ApiError, 403);
-    const doc = await loadReport(deps, { period: period === 'ngay' ? 'Ngày' : 'Tuần', audience, date: day });
+    const doc = await loadReport(deps, { period: period === 'ngay' ? 'DAILY' : 'WEEKLY', audience, date: day });
     const report: ReportDto = doc;
     return c.json(report);
   });

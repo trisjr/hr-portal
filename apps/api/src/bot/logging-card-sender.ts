@@ -3,7 +3,7 @@ import { cardKey, type CardIntent, type CardSender, type CardTarget } from '../s
 import type { BotStateRepo } from '../shared/ports/repos.js';
 
 /**
- * Ghi nhật ký thẻ vào `HR_Portal_State` quanh mỗi lần gửi (B3): `Đang gửi`, rồi `Đã gửi` hoặc `Lỗi`.
+ * Ghi nhật ký thẻ vào `HR_Portal_State` quanh mỗi lần gửi (B3): `SENDING`, rồi `SENT` hoặc `FAILED`.
  * Không chống gửi trùng; việc đó và gửi bù nằm ở `src/jobs/`.
  */
 export class LoggingCardSender implements CardSender {
@@ -23,24 +23,24 @@ export class LoggingCardSender implements CardSender {
       activityId: null,
       error: null,
     };
-    // Không ghi được `Đang gửi` thì không gửi: thẻ không được đi mà nhật ký không biết.
-    await this.botState.putCard({ ...base, status: 'Đang gửi' });
+    // Không ghi được `SENDING` thì không gửi: thẻ không được đi mà nhật ký không biết.
+    await this.botState.putCard({ ...base, status: 'SENDING' });
 
     try {
       await this.inner.send(target, intent);
     } catch (e) {
       try {
-        await this.botState.putCard({ ...base, status: 'Lỗi', error: String(e) });
+        await this.botState.putCard({ ...base, status: 'FAILED', error: String(e) });
       } catch {
-        // Nhật ký vẫn ở `Đang gửi`; jobs sẽ gửi lại.
+        // Nhật ký vẫn ở `SENDING`; jobs sẽ gửi lại.
       }
       throw e;
     }
 
     try {
-      await this.botState.putCard({ ...base, status: 'Đã gửi' });
+      await this.botState.putCard({ ...base, status: 'SENT' });
     } catch {
-      // Thông báo đã vào hàng đợi; nhật ký còn `Đang gửi` thì jobs có thể gửi lại 1 lần (design mục 5), và
+      // Thông báo đã vào hàng đợi; nhật ký còn `SENDING` thì jobs có thể gửi lại 1 lần (design mục 5), và
       // `Title` unique của `HR_Notifications` chặn item thứ hai.
     }
   }

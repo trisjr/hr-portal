@@ -77,5 +77,5 @@ export interface Slot {
 /** Phụ thuộc trong `src/jobs/`: `JobDeps` kèm `rescanLeaves` do chính jobs cài, dùng được như `BotDeps`. */
 export type JobContext = JobDeps & Pick<BotDeps, 'rescanLeaves'>;
 
-/** `bootstrap`: lần `tick` đầu của process, được gửi lại thẻ còn `Đang gửi` bất kể tuổi (Q5). */
+/** `bootstrap`: lần `tick` đầu của process, được gửi lại thẻ còn `SENDING` bất kể tuổi (Q5). */
 export type RunMode = 'tick' | 'bootstrap';

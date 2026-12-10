@@ -41,5 +41,5 @@ export const CARD_KIND_LABELS: Record<(typeof CARD_KINDS)[number], string> = {
   ABSENT_SHIFT: 'Absent shift',
   ABSENT_DIGEST: 'Absent shifts',
 };
-export const CARD_STATUSES = ['Đang gửi', 'Đã gửi', 'Lỗi'] as const;
-export const NOTIFICATION_STATUSES = ['Chờ gửi', 'Đã gửi', 'Lỗi'] as const;
+export const CARD_STATUSES = ['SENDING', 'SENT', 'FAILED'] as const;
+export const NOTIFICATION_STATUSES = ['QUEUED', 'SENT', 'FAILED'] as const;

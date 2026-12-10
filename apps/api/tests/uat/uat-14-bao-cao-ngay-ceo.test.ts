@@ -33,14 +33,14 @@ beforeAll(async () => {
   ({ h } = await reportDay());
   // Nội dung dựng như trang báo cáo vai CEO, ở giờ 18:15 của bản tính tay.
   h.clock.set(vn(DAY2, '18:15'));
-  doc = await loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'CEO' }, date: d(DAY2) });
+  doc = await loadReport(h.siteDeps, { period: 'DAILY', audience: { role: 'CEO' }, date: d(DAY2) });
 });
 
 describe('UAT #14: báo cáo ngày vai CEO', () => {
   it('18:00 CEO nhận link báo cáo ngày vai Admin (ADR 0012)', () => {
-    const sent = reportsSent(h, 'Ngày', 'Admin').filter((r) => r.workDate === DAY2);
+    const sent = reportsSent(h, 'DAILY', 'Admin').filter((r) => r.workDate === DAY2);
     expect(sent.filter((r) => r.to === 'TNM030').map((r) => [r.to, r.at])).toEqual([['TNM030', vn(DAY2, '18:00')]]);
-    expect(reportsSent(h, 'Ngày', 'CEO')).toEqual([]);
+    expect(reportsSent(h, 'DAILY', 'CEO')).toEqual([]);
   });
 
   it('chỉ tỷ lệ toàn công ty (issue #39), số liệu tính tay theo design mục 11', () => {

@@ -29,7 +29,7 @@ const cardOf = (r: Row): unknown => (r.card === null ? null : decodeJson<unknown
 
 /**
  * Bảng `notifications`: hàng đợi gửi qua flow. Link đăng nhập (`LOGIN_LINK`) bị xóa `card`
- * khi gửi xong hoặc thành `Lỗi`, và không xuất hiện trong `listInRange` (báo cáo).
+ * khi gửi xong hoặc thành `FAILED`, và không xuất hiện trong `listInRange` (báo cáo).
  */
 export class PgNotificationRepo implements NotificationRepo, NotificationOutbox {
   constructor(
@@ -44,7 +44,7 @@ export class PgNotificationRepo implements NotificationRepo, NotificationOutbox 
   async replaceCard(key: string, card: unknown): Promise<boolean> {
     const now = this.clock.now();
     const { rows } = await this.db.query<{ key: string }>(
-      `UPDATE notifications SET card = $1, status = 'Chờ gửi', error = NULL, attempts = 0, next_attempt_at = $2,
+      `UPDATE notifications SET card = $1, status = 'QUEUED', error = NULL, attempts = 0, next_attempt_at = $2,
          updated_at = $2, revision = revision + 1
        WHERE key = $3 RETURNING key`,
       [encodeJson(card), now, key],
@@ -77,7 +77,7 @@ export class PgNotificationRepo implements NotificationRepo, NotificationOutbox 
 
   async listPending(limit: number, now: Date): Promise<PendingNotification[]> {
     const { rows } = await this.db.query<Row>(
-      `SELECT * FROM notifications WHERE status = 'Chờ gửi' AND next_attempt_at <= $1
+      `SELECT * FROM notifications WHERE status = 'QUEUED' AND next_attempt_at <= $1
        ORDER BY kind = $2 DESC, created_at, key COLLATE "C" LIMIT $3`,
       [now, LOGIN_LINK, limit],
     );
@@ -97,7 +97,7 @@ export class PgNotificationRepo implements NotificationRepo, NotificationOutbox 
   async markSent(key: string, revision: number, messageId: string | null): Promise<void> {
     await this.db.query(
       `UPDATE notifications SET message_id = COALESCE($1, message_id), updated_at = $2,
-         status = CASE WHEN revision = $3 THEN 'Đã gửi' ELSE status END,
+         status = CASE WHEN revision = $3 THEN 'SENT' ELSE status END,
          error = CASE WHEN revision = $3 THEN NULL ELSE error END,
          card = CASE WHEN revision = $3 AND kind = $4 THEN NULL ELSE card END
        WHERE key = $5`,
@@ -109,7 +109,7 @@ export class PgNotificationRepo implements NotificationRepo, NotificationOutbox 
     const now = this.clock.now();
     if (retryAt === null) {
       await this.db.query(
-        `UPDATE notifications SET status = 'Lỗi', attempts = attempts + 1, error = $1, updated_at = $2,
+        `UPDATE notifications SET status = 'FAILED', attempts = attempts + 1, error = $1, updated_at = $2,
            card = CASE WHEN kind = $3 THEN NULL ELSE card END
          WHERE key = $4 AND revision = $5`,
         [error, now, LOGIN_LINK, key, revision],
@@ -125,8 +125,8 @@ export class PgNotificationRepo implements NotificationRepo, NotificationOutbox 
 
   async cancelPendingLoginLinks(recipient: string, reason: string): Promise<void> {
     await this.db.query(
-      `UPDATE notifications SET status = 'Lỗi', error = $1, card = NULL, updated_at = $2
-       WHERE kind = $3 AND status = 'Chờ gửi' AND lower(recipient) = lower($4)`,
+      `UPDATE notifications SET status = 'FAILED', error = $1, card = NULL, updated_at = $2
+       WHERE kind = $3 AND status = 'QUEUED' AND lower(recipient) = lower($4)`,
       [reason, this.clock.now(), LOGIN_LINK, recipient],
     );
   }
@@ -144,7 +144,7 @@ export class PgNotificationRepo implements NotificationRepo, NotificationOutbox 
     await this.db.query(
       `INSERT INTO notifications (key, recipient, target, kind, work_date, card, status, error, attempts,
          next_attempt_at, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, 'Chờ gửi', NULL, 0, $7, $7, $7)
+       VALUES ($1, $2, $3, $4, $5, $6, 'QUEUED', NULL, 0, $7, $7, $7)
        ON CONFLICT (key) DO NOTHING`,
       [key, recipient, target, kind, workDate, encodeJson(card), now],
     );

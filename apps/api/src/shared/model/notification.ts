@@ -1,8 +1,8 @@
 import type { CardIntent } from '../ports/card-sender.js';
 import type { LocalDate } from '../time.js';
 
-/** Service ghi `Chờ gửi`; flow Power Automate ghi `Đã gửi` hoặc `Lỗi`. */
-export type NotificationStatus = 'Chờ gửi' | 'Đã gửi' | 'Lỗi';
+/** Service ghi `QUEUED`; flow Power Automate ghi `SENT` hoặc `FAILED`. */
+export type NotificationStatus = 'QUEUED' | 'SENT' | 'FAILED';
 
 /** `user`: chat 1-1 với `recipient` (UPN). `group`: group chat có ID `recipient` (Nhóm Admin). */
 export type NotificationTarget = 'user' | 'group';

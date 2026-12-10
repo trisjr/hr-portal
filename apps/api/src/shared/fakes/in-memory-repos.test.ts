@@ -317,7 +317,7 @@ describe('bot state', () => {
     key: 'CARD-2026-12-07-CHECK_IN-Sáng-TNM001',
     workDate: d('2026-12-07'),
     cardKind: 'CHECK_IN',
-    status: 'Đang gửi',
+    status: 'SENDING',
     target: { kind: 'person', personnelId: 'TNM001' },
     intent: { kind: 'CHECK_IN', workDate: d('2026-12-07'), shift: 'Sáng' },
     conversationId: null,
@@ -328,10 +328,10 @@ describe('bot state', () => {
   test('putCard cùng key ghi đè, giữ trạng thái mới nhất', async () => {
     await repos.botState.putCard(card);
     clock.advance(1_000);
-    await repos.botState.putCard({ ...card, status: 'Đã gửi', activityId: 'act-1' });
+    await repos.botState.putCard({ ...card, status: 'SENT', activityId: 'act-1' });
     const cards = await repos.botState.listCards(d('2026-12-07'));
     expect(cards).toEqual([
-      { ...card, status: 'Đã gửi', activityId: 'act-1', updatedAt: new Date('2026-12-07T01:00:01.000Z') },
+      { ...card, status: 'SENT', activityId: 'act-1', updatedAt: new Date('2026-12-07T01:00:01.000Z') },
     ]);
     expect(await repos.botState.getCard(card.key)).toEqual(cards[0]);
     expect(await repos.botState.getCard('CARD-khong-co')).toBeNull();

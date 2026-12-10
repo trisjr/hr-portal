@@ -12,7 +12,7 @@
 // - TNM020 (Admin): In sáng do Admin TNM021 chấm hộ 08:00 (lúc 09:00), các mốc còn lại tự bấm.
 // - TNM021 (Admin): đủ 4 mốc.
 // - TNM040 (Ocean, mới thêm vào HR_Employees): mọi thông báo gửi lỗi, không bấm gì; HR_Notifications có 1 thông báo Lỗi
-//   và 1 thông báo Chờ gửi quá 15 phút.
+//   và 1 thông báo QUEUED quá 15 phút.
 import { FIXTURE_EMPLOYEES, vn } from '../../src/bot/testing/fixtures.js';
 import { runClock, type ClockEvent } from '../../src/jobs/testing/day.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
@@ -39,7 +39,7 @@ export async function reportDay() {
   ]);
   h.faults.failFor({ kind: 'person', personnelId: UNREACHED }, `Không gửi được thông báo cho ${UNREACHED}`);
   // Thông báo của TNM040 trong `HR_Notifications` (harness gửi qua `LoggingCardSender`, không qua `NotificationSender`):
-  // một cái flow ghi Lỗi, một cái còn Chờ gửi từ đầu tuần.
+  // một cái flow ghi FAILED, một cái còn QUEUED từ đầu tuần.
   const note = { recipient: 'tnm040@tenomad.test', target: 'user' as const, workDate: d(DAY2), card: {} };
   await h.repos.notifications.enqueue({ ...note, key: `NOTI-${DAY2}-IN`, kind: 'CHECK_IN' });
   h.repos.notifications.markFailed(`NOTI-${DAY2}-IN`, 'Teams 502');

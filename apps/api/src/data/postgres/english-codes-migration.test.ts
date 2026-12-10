@@ -4,6 +4,14 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { openMemoryDatabase } from '../testing/pglite-database.js';
 import type { Database } from './db.js';
 import { MIGRATIONS, migrate } from './migrations.js';
+import { PgNotificationRepo } from './notification-repo.js';
+import { FakeClock } from '../../shared/fakes/fake-clock.js';
+import { createDispatcher } from '../../notify/dispatcher.js';
+import type { FlowClient } from '../../notify/flow-client.js';
+import { PgBotStateRepo } from './bot-state-repo.js';
+import { cardKey, type CardIntent } from '../../shared/ports/card-sender.js';
+import { shouldSend } from '../../jobs/send.js';
+import { parseLocalDate } from '../../shared/time.js';
 
 /** Migration đổi giá trị lưu trữ sang mã tiếng Anh. */
 const ENGLISH_CODES_VERSION = 21;
@@ -252,6 +260,67 @@ describe('migration mã tiếng Anh (#219): DB dữ liệu cũ', () => {
     expect(await vietnameseIn(db, 'bot_state', 'card_kind')).toEqual([]);
     expect(await vietnameseIn(db, 'bot_state', "intent->>'kind'")).toEqual([]);
     expect(await vietnameseIn(db, 'notifications', 'kind')).toEqual([]);
+  });
+
+  test('trạng thái gửi thẻ và thông báo thành mã (#225)', async () => {
+    const statuses = async (table: string) =>
+      (await db.query<{ kind: string; status: string }>(`SELECT ${table === 'bot_state' ? 'card_kind' : 'kind'} AS kind, status FROM ${table}`)).rows
+        .map((r) => `${r.kind}:${r.status}`)
+        .sort();
+    expect(await statuses('bot_state')).toEqual([
+      'ABSENT_DIGEST:FAILED',
+      'ABSENT_SHIFT:SENT',
+      'ADMIN_ALERT:SENT',
+      'APPROVAL:SENT',
+      'CHECK_IN:SENDING',
+      'REPORT:SENT',
+      'REPORT:SENT',
+    ]);
+    expect(await statuses('notifications')).toEqual([
+      'ABSENT_DIGEST:FAILED',
+      'ABSENT_SHIFT:SENT',
+      'ADMIN_ALERT:SENT',
+      'APPROVAL:QUEUED',
+      'CHECK_IN:QUEUED',
+      'REPORT:SENT',
+      'REPORT:SENT',
+    ]);
+  });
+
+  test('thông báo đang chờ gửi vẫn được dispatcher gửi sau migration (#225)', async () => {
+    const clock = new FakeClock(new Date('2026-12-07T03:00:00Z'));
+    const outbox = new PgNotificationRepo(db, clock);
+    const sent: string[] = [];
+    const flow: FlowClient = {
+      post(n) {
+        sent.push(n.kind);
+        return Promise.resolve({ ok: true, messageId: null });
+      },
+      update(n) {
+        sent.push(n.kind);
+        return Promise.resolve({ ok: true });
+      },
+    };
+    const dispatcher = createDispatcher({ outbox, flows: [flow], clock, logger: { info: () => {}, error: () => {} } });
+    expect(await dispatcher.drain()).toMatchObject({ sent: 2, failed: 0 });
+    expect(sent.sort()).toEqual(['APPROVAL', 'CHECK_IN']);
+    expect(await outbox.listPending(10, clock.now())).toEqual([]);
+  });
+
+  test('báo cáo ngày, tuần đã gửi trước migration không gửi lại: khóa thẻ khớp (#225)', async () => {
+    const clock = new FakeClock(new Date('2026-12-07T11:00:00Z'));
+    const botState = new PgBotStateRepo(db, clock);
+    const workDate = parseLocalDate('2026-12-07');
+    const reports: [string, CardIntent][] = [
+      ['TNM001', { kind: 'REPORT', workDate, period: 'DAILY', audience: { role: 'Admin' } }],
+      ['TNM002', { kind: 'REPORT', workDate, period: 'WEEKLY', audience: { role: 'Head', unit: { id: '3', name: 'Dev' } } }],
+    ];
+    for (const [personnelId, intent] of reports) {
+      const entry = await botState.getCard(cardKey({ kind: 'person', personnelId }, intent));
+      expect(entry).toMatchObject({ status: 'SENT', intent: { period: (intent as { period: string }).period } });
+      expect(shouldSend(entry!, { mode: 'bootstrap', now: clock.now() })).toBe(false);
+    }
+    expect(await vietnameseIn(db, 'notifications', 'key', "kind = 'REPORT'")).toEqual([]);
   });
 
   test('Nguồn mốc và nguồn log điều chỉnh là mã (#224)', async () => {
