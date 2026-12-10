@@ -2,12 +2,12 @@ import { punchWindow, type PunchWindow } from '../bot/windows.js';
 import type { View } from '../bot/view.js';
 import { viewOfIntent } from '../bot/views.js';
 import { isScheduled, leaveFor } from '../jobs/recipients.js';
-import { ABSENT_AM_AT, ABSENT_PM_AT } from '../jobs/schedule.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { LeaveType } from '../shared/model/leave.js';
 import type { HrRequest } from '../shared/model/request.js';
-import { instantAt, localDateOf } from '../shared/time.js';
+import { absentAt } from '../shared/shift-times.js';
+import { localDateOf } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { pendingForViewer } from '../site/pending.js';
 
@@ -101,7 +101,7 @@ export function nextChangeAt(deps: SiteDeps, punches: View[], now: Date): Date |
     const w = openWindowOf(deps, v);
     if (w === null) continue;
     times.push(w.start, w.end);
-    if (v.kind === 'checkIn') times.push(instantAt(v.view.workDate, v.view.shift === 'Sáng' ? ABSENT_AM_AT : ABSENT_PM_AT));
+    if (v.kind === 'checkIn') times.push(absentAt(v.view.workDate, v.view.shift));
   }
   const future = times.filter((t) => t > now).sort((a, b) => a.getTime() - b.getTime());
   return future[0] ?? null;

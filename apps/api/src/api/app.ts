@@ -10,6 +10,7 @@ import type {
   EmployeeErrorDto,
   LogworkMonthDto,
   MeDto,
+  OverviewDto,
   PersonalAccessTokenDto,
   ReportDto,
   TodayDto,
@@ -57,12 +58,14 @@ import {
 import {
   ACTION_FAILED,
   LOGWORK_FORBIDDEN,
+  OVERVIEW_FORBIDDEN,
   PHASE1_VERBS,
   REPORT_FORBIDDEN,
   UNKNOWN_ACTION,
   UNKNOWN_VIEWER,
 } from './messages.js';
 import { toActionDto, toDto } from './serialize.js';
+import { loadOverview } from '../overview/overview.js';
 import { clientIp } from '../site/client-ip.js';
 import { recordIdOf } from '../shared/model/attendance.js';
 import { canUsePersonalAccessTokens } from '../shared/model/personal-access-token.js';
@@ -209,6 +212,13 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     const doc = await loadReport(deps, { period: period === 'ngay' ? 'Ngày' : 'Tuần', audience, date: day });
     const report: ReportDto = doc;
     return c.json(report);
+  });
+
+  // Trang Overview (#203): hôm nay trong phạm vi người xem, cùng quyền với báo cáo.
+  app.get('/api/overview', async (c) => {
+    const overview: OverviewDto | null = await loadOverview(deps, c.get('viewer'));
+    if (overview === null) return c.json({ error: OVERVIEW_FORBIDDEN } satisfies ApiError, 403);
+    return c.json(overview);
   });
 
   // Bộ chọn người của trang Logwork (#60).

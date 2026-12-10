@@ -1,7 +1,10 @@
 import type { ShiftName, ShiftStatus } from '../../shared/model/attendance.js';
 import type { LeaveHalf, LeaveType } from '../../shared/model/leave.js';
+import type { ShiftConfig } from '../../shared/ports/attendance-rules.js';
+import { absentAt, checkInOpensAt } from '../../shared/shift-times.js';
 import type { LocalDate } from '../../shared/time.js';
 import type { DayFact, PersonRef, ShiftFact } from '../facts.js';
+import type { Period } from './charts.js';
 import { LABELS } from '../labels.js';
 import { isOpenShift } from './rates.js';
 
@@ -85,6 +88,8 @@ export interface MissingEntry {
   person: PersonRef;
   date: LocalDate;
   missingPunches: string[];
+  /** Các ca thiếu mốc của mục này (Ca thiếu mốc đếm theo ca). */
+  shifts: ShiftName[];
 }
 
 const punchLabel = (kind: 'In' | 'Out', shift: ShiftName) =>
@@ -99,13 +104,46 @@ export function missingEntries(facts: DayFact[], include: (s: ShiftFact) => bool
   for (const f of facts) {
     if (!f.eligible) continue;
     const missingPunches: string[] = [];
+    const shifts: ShiftName[] = [];
     for (const s of f.shifts) {
       if (!include(s) || s.status !== 'Vắng (Ro)') continue;
       if (s.absenceCovered) continue;
+      if (s.hasIn && s.hasOut) continue;
       if (!s.hasIn) missingPunches.push(punchLabel('In', s.shift));
       if (!s.hasOut) missingPunches.push(punchLabel('Out', s.shift));
+      shifts.push(s.shift);
     }
-    if (missingPunches.length > 0) entries.push({ person: personOf(f), date: f.date, missingPunches });
+    if (missingPunches.length > 0) entries.push({ person: personOf(f), date: f.date, missingPunches, shifts });
   }
   return entries;
+}
+
+/**
+ * Ca thiếu mốc của báo cáo ngày, với kỳ cuối của `periods` là ngày đang xem: của ngày đó, cộng Out chiều còn thiếu của
+ * ngày làm việc liền trước. Ca chiều thành Ro lúc 23:59, sau báo cáo 18:00 của ngày đó, nên báo ở ngày làm việc kế tiếp.
+ */
+export function dailyMissingEntries(periods: Period<LocalDate>[], isWorkingDay: (date: LocalDate) => boolean): MissingEntry[] {
+  const day = periods[periods.length - 1]?.facts ?? [];
+  // Ngày làm việc trước gần nhất: bỏ ngày lễ (`recentWorkdays` chỉ bỏ cuối tuần).
+  const previous = periods.slice(0, -1).findLast((p) => isWorkingDay(p.at))?.facts ?? [];
+  return [...missingEntries(previous, (s) => s.shift === 'Chiều' && s.hasIn), ...missingEntries(day)];
+}
+
+/** Người có ca Vắng không phép (ca vắng Admin đã quyết Ro); ca vắng còn chờ quyết hoặc Pending không thuộc đây. */
+export function unexcusedAbsences(facts: DayFact[]): PersonRef[] {
+  return facts
+    .filter((f) => f.eligible && f.shifts.some((s) => s.status === 'Vắng (Ro)' && s.absenceCovered && s.cell === 'Ro'))
+    .map(personOf);
+}
+
+/**
+ * Chưa check-in (GLOSSARY, `notCheckedIn`): người có ít nhất một ca phải làm mà khung In đã mở lúc `now`, ca đó chưa
+ * có mốc In, chưa có ca vắng phủ, và chưa tới giờ ca đó thành ca vắng (08:30 sáng, 14:00 chiều). Đếm theo người.
+ * Khác danh sách "Not Checked In" của báo cáo ngày (`checkInStatus`, người chưa có In ở ca nào): từ khi khung In chiều
+ * mở tới 14:00, người đã làm ca sáng mà chưa In chiều cũng có ở đây.
+ */
+export function notCheckedIn(facts: DayFact[], now: Date, shifts: ShiftConfig): PersonRef[] {
+  const pending = (f: DayFact, s: ShiftFact) =>
+    !s.hasIn && !s.absenceCovered && checkInOpensAt(f.date, s.shift, shifts) <= now && now < absentAt(f.date, s.shift);
+  return facts.filter((f) => f.eligible && requiredShifts(f).some((s) => pending(f, s))).map(personOf);
 }

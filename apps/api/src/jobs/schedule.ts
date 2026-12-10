@@ -1,5 +1,6 @@
 // Lịch slot trong ngày (plan P2 mục 3, Q3, Q14, Q15, Q16, Q20). Toàn hàm thuần.
 import type { AttendanceRules, ShiftConfig } from '../shared/ports/attendance-rules.js';
+import { ABSENT_AM_AT, ABSENT_PM_AT } from '../shared/shift-times.js';
 import { addDays, dayOfWeek, instantAt, localDateOf, parseLocalDate, parseLocalTime, type LocalDate } from '../shared/time.js';
 import type { MonthRef, Slot, SlotKind } from './types.js';
 
@@ -7,9 +8,6 @@ export type CalendarRules = Pick<AttendanceRules, 'isWorkingDay'>;
 
 /** Hằng số giờ của design mục 8, 11, 12. Giờ ca lấy từ `config.shifts`. */
 export const CHAIN_1800_AT = parseLocalTime('18:00');
-/** Giờ kiểm ca vắng (issue #36). */
-export const ABSENT_AM_AT = parseLocalTime('08:30');
-export const ABSENT_PM_AT = parseLocalTime('14:00');
 /** Domain đóng Out chiều lúc này (`src/domain/shift.ts`). */
 export const END_OF_DAY_AT = parseLocalTime('23:59');
 const MONTH_CLOSE_AT = parseLocalTime('10:30');

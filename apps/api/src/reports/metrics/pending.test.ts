@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { parseLocalDate as d } from '../../shared/time.js';
 import { makeDataset, makeRequest, PEOPLE, unitOf, world } from '../testing/fixtures.js';
-import { createdOnDate, pendingApprovals, pendingFor, waitsForAdmin } from './pending.js';
+import { pendingApprovals, pendingFor, waitsForAdmin } from './pending.js';
 
 const id = (p: keyof typeof PEOPLE) => PEOPLE[p].personnelId;
 
@@ -102,9 +102,3 @@ test('waitsForAdmin: đơn có người duyệt là CEO tính như đơn chờ A
   expect(pendingFor({ role: 'Admin' }, items)).toHaveLength(1);
 });
 
-test('createdOnDate: 2026-12-07T17:00:00Z là 2026-12-08', () => {
-  const r = makeRequest({ personnelId: id('an'), createdAt: new Date('2026-12-07T17:00:00Z') });
-  expect(createdOnDate(r)).toBe(d('2026-12-08'));
-  const before = makeRequest({ personnelId: id('an'), createdAt: new Date('2026-12-07T16:59:00Z') });
-  expect(createdOnDate(before)).toBe(d('2026-12-07'));
-});

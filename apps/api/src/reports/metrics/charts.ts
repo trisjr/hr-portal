@@ -14,7 +14,7 @@ export type BreakdownSection = Extract<ReportSection, { kind: 'breakdown' }>;
 export type RankingSection = Extract<ReportSection, { kind: 'ranking' }>;
 export type MatrixSection = Extract<ReportSection, { kind: 'matrix' }>;
 
-const byName = (a: { fullName: string }, b: { fullName: string }) => a.fullName.localeCompare(b.fullName, 'vi');
+export const byName = (a: { fullName: string }, b: { fullName: string }) => a.fullName.localeCompare(b.fullName, 'vi');
 
 const shiftName = (shift: ShiftName) => (shift === 'Sáng' ? LABELS.common.morning : LABELS.common.afternoon);
 
