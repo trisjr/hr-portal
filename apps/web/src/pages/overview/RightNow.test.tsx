@@ -49,6 +49,32 @@ test('trước 08:30: ô và danh sách là Chưa check-in, ghi giờ thành ca 
   expect(within(block).getByText('+3 more')).toBeInTheDocument();
 });
 
+test('13:15 tới 14:00: ô riêng ca vắng sáng chờ quyết, kèm số và tên; quá 8 thì ghi số còn lại', async () => {
+  const people = Array.from({ length: 8 }, (_, i) => ({ personnelId: `P${i}`, fullName: `Người ${i + 1}`, shift: 'Sáng' as const }));
+  const block = await show(
+    headMe,
+    overviewDto({
+      rightNow: workingRightNow({
+        notYetIn: { phase: 'notCheckedIn', until: '2026-12-09T07:00:00.000Z', total: 5, people: [] },
+        morningAbsences: { total: 10, people },
+      }),
+    }),
+  );
+  expect(cell(block, 'Not checked in')).toHaveTextContent('5');
+  expect(cell(block, 'Morning absent shifts awaiting decision')).toHaveTextContent('10');
+  const list = within(block).getByRole('list', { name: 'Morning absent shifts awaiting decision' });
+  expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(people.map((p) => `${p.fullName} · Morning`));
+  expect(within(block).getByText('+2 more')).toBeInTheDocument();
+});
+
+test('ngoài 13:15 tới 14:00: không có ô ca vắng sáng riêng', async () => {
+  const block = await show(
+    adminMe,
+    overviewDto({ rightNow: workingRightNow({ notYetIn: { phase: 'notCheckedIn', until: '2026-12-09T01:30:00.000Z', total: 0, people: [] } }) }),
+  );
+  expect(within(block).queryByText(/absent shifts awaiting decision/i)).not.toBeInTheDocument();
+});
+
 test('trước khi khung In mở: một dòng ghi giờ mở, chưa có danh sách', async () => {
   const block = await show(adminMe, overviewDto({ rightNow: workingRightNow({ notYetIn: { phase: 'beforeWindow', opensAt: '2026-12-09T00:45:00.000Z' } }) }));
   expect(within(block).getByText('Check-in opens at 07:45')).toBeInTheDocument();

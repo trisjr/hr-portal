@@ -140,6 +140,50 @@ describe('Right now: Chưa check-in rồi ca vắng', () => {
   });
 });
 
+describe('Right now: ca vắng sáng chờ quyết trong khung Chưa check-in chiều', () => {
+  /** Sáng vắng: TNM001, TNM002, TNM003, TNM011, TNM021; quyết TNM021 Pending, TNM002 P, TNM003 KL, TNM011 Ro. */
+  async function morningAbsences() {
+    const s = overviewSetup('07:55');
+    await punchIn(s, '08:00', 'Sáng', except('TNM001', 'TNM002', 'TNM003', 'TNM011', 'TNM021'));
+    await s.at('08:30');
+    s.h.clock.set(vn(DAY, '09:00'));
+    await s.decideAbsence('TNM021', 'Sáng', 'pending');
+    await s.decideAbsence('TNM002', 'Sáng', 'P');
+    await s.decideAbsence('TNM003', 'Sáng', 'KL');
+    await s.decideAbsence('TNM011', 'Sáng', 'Ro');
+    return s;
+  }
+
+  test('13:20: ô riêng liệt kê ca vắng sáng còn chờ quyết (kể cả Pending); ca đã quyết P, KL, Ro không có', async () => {
+    const s = await morningAbsences();
+    s.h.clock.set(vn(DAY, '13:20'));
+    const r = working(await s.overview());
+    expect(r.notYetIn.phase).toBe('notCheckedIn');
+    expect(r.morningAbsences).toEqual({
+      total: 2,
+      people: [
+        { personnelId: 'TNM021', fullName: 'Bùi Admin 2', shift: 'Sáng' },
+        { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', shift: 'Sáng' },
+      ],
+    });
+  });
+
+  test('13:20: Head chỉ thấy ca vắng sáng của Unit mình', async () => {
+    const s = await morningAbsences();
+    s.h.clock.set(vn(DAY, '13:20'));
+    const r = working(await s.overview(HEAD));
+    expect(r.morningAbsences).toEqual({ total: 1, people: [{ personnelId: 'TNM001', fullName: 'Nguyễn Văn A', shift: 'Sáng' }] });
+  });
+
+  test('ngoài khung 13:15 tới 14:00 (13:14, 14:00): không có ô này', async () => {
+    const s = await morningAbsences();
+    s.h.clock.set(vn(DAY, '13:14'));
+    expect(working(await s.overview())).not.toHaveProperty('morningAbsences');
+    await s.at('14:00');
+    expect(working(await s.overview())).not.toHaveProperty('morningAbsences');
+  });
+});
+
 describe('Right now: Ca thiếu mốc tách khỏi Vắng không phép', () => {
   test('15:00: ca có In thiếu Out đã đóng là Ca thiếu mốc; ca vắng quyết Ro là Ro; ca vắng còn chờ không thuộc cả hai', async () => {
     const s = overviewSetup('07:55');

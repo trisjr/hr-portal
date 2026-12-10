@@ -647,11 +647,13 @@ export type OverviewNotYetInDto =
       total: number;
       people: OverviewPersonDto[];
     }
-  | {
-      phase: 'absent';
-      total: number;
-      people: (OverviewPersonDto & { shift: ShiftName })[];
-    };
+  | ({ phase: 'absent' } & OverviewAbsentShiftsDto);
+
+/** Ca vắng hôm nay còn chờ quyết (kể cả Pending), đếm theo ca; `people` tối đa 8 dòng, `total` là tổng thật. */
+export interface OverviewAbsentShiftsDto {
+  total: number;
+  people: (OverviewPersonDto & { shift: ShiftName })[];
+}
 
 /**
  * Khối "Right now" của Overview. Ngày không làm việc (cuối tuần, Ngày lễ) chỉ có lý do. Số liệu lấy từ đúng các hàm của
@@ -682,6 +684,11 @@ export type OverviewRightNowDto =
       /** Ca đang mở, đếm theo ca. */
       openShifts: number;
       notYetIn: OverviewNotYetInDto;
+      /**
+       * Chỉ có từ khi khung In chiều mở tới 14:00, lúc ô chưa vào ca là Chưa check-in ca chiều: ca vắng sáng còn chờ quyết,
+       * để Head vẫn thấy chúng. Ngoài khung đó không có trường này.
+       */
+      morningAbsences?: OverviewAbsentShiftsDto;
     };
 
 /** Số việc chờ quyết của một loại; `oldestWorkDate` (ngày công cũ nhất) chỉ có khi `count > 0`. */

@@ -22,13 +22,18 @@ function absenceDetail(a: Working['absence']): string {
   return `(${parts.join(' · ')})`;
 }
 
-/** Danh sách ngắn (tối đa 8 tên server gửi) kèm "See all" sang Attendance detail khi người xem vào được trang đó. */
-function NotYetInList({ notYetIn }: { notYetIn: OverviewNotYetInDto }) {
+const MORNING_ABSENCES_LABEL = 'Morning absent shifts awaiting decision';
+
+/**
+ * Danh sách ngắn (tối đa 8 tên server gửi) kèm "See all" sang Attendance detail khi người xem vào được trang đó. `label`
+ * thay nhãn theo pha (ô ca vắng sáng riêng từ 13:15 tới 14:00).
+ */
+function NotYetInList({ notYetIn, label: labelOverride }: { notYetIn: OverviewNotYetInDto; label?: string }) {
   const me = useMe();
   if (notYetIn.phase === 'beforeWindow') {
     return <p className="text-sm text-muted-foreground">Check-in opens at {formatTime(notYetIn.opensAt)}</p>;
   }
-  const label = notYetInLabel(notYetIn);
+  const label = labelOverride ?? notYetInLabel(notYetIn);
   if (notYetIn.total === 0) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -86,6 +91,7 @@ function WorkingDay({ data }: { data: Working }) {
             ...(data.mustPunch > 0 ? { figure: { value: data.checkedIn, max: data.mustPunch } } : {}),
           },
           { label: notYetInLabel(data.notYetIn), value: data.notYetIn.phase === 'beforeWindow' ? '—' : String(data.notYetIn.total) },
+          ...(data.morningAbsences ? [{ label: MORNING_ABSENCES_LABEL, value: String(data.morningAbsences.total) }] : []),
           { label: 'Not checked out', value: String(data.notCheckedOut) },
           { label: 'Late shifts', value: `${data.late.total} (${plural(data.late.graced, 'graced shift')})` },
           { label: 'Leave and absence', value: `${absenceTotal} ${absenceDetail(data.absence)}` },
@@ -94,6 +100,9 @@ function WorkingDay({ data }: { data: Working }) {
         ]}
       />
       <NotYetInList notYetIn={data.notYetIn} />
+      {data.morningAbsences && data.morningAbsences.total > 0 && (
+        <NotYetInList notYetIn={{ phase: 'absent', ...data.morningAbsences }} label={MORNING_ABSENCES_LABEL} />
+      )}
     </>
   );
 }

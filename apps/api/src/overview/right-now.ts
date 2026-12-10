@@ -1,4 +1,4 @@
-import type { OverviewNotYetInDto, OverviewPersonDto, OverviewRightNowDto } from '@hr-portal/contract';
+import type { OverviewAbsentShiftsDto, OverviewNotYetInDto, OverviewPersonDto, OverviewRightNowDto } from '@hr-portal/contract';
 import { buildFacts, type DayFact } from '../reports/facts.js';
 import { byName, periodsByDate, recentWorkdays } from '../reports/metrics/charts.js';
 import {
@@ -13,6 +13,7 @@ import { attendanceRate } from '../reports/metrics/rates.js';
 import { lateItems } from '../reports/metrics/violations.js';
 import { scopeFacts } from '../reports/scope.js';
 import { isOpenRequest } from '../shared/model/request.js';
+import type { ShiftName } from '../shared/model/attendance.js';
 import type { ShiftConfig } from '../shared/ports/attendance-rules.js';
 import { absentAt, checkInOpensAt } from '../shared/shift-times.js';
 import type { LocalDate } from '../shared/time.js';
@@ -21,7 +22,7 @@ import type { OverviewContext } from './context.js';
 /** Số tên tối đa của danh sách ngắn; xem hết ở Attendance detail. */
 const NAMES_SHOWN = 8;
 
-type Phase = { phase: 'beforeWindow'; opensAt: Date } | { phase: 'notCheckedIn'; until: Date } | { phase: 'absent' };
+type Phase = { phase: 'beforeWindow'; opensAt: Date } | { phase: 'notCheckedIn'; shift: ShiftName; until: Date } | { phase: 'absent' };
 
 /**
  * Pha của ô chưa vào ca lúc `now`: trước khi khung In ca sáng mở; từ khi khung In một ca mở tới giờ kiểm ca vắng của ca
@@ -32,20 +33,21 @@ function phaseAt(now: Date, today: LocalDate, shifts: ShiftConfig): Phase {
   const morningAbsent = absentAt(today, 'Sáng');
   const afternoonAbsent = absentAt(today, 'Chiều');
   if (now < morningOpens) return { phase: 'beforeWindow', opensAt: morningOpens };
-  if (now < morningAbsent) return { phase: 'notCheckedIn', until: morningAbsent };
-  if (now >= checkInOpensAt(today, 'Chiều', shifts) && now < afternoonAbsent) return { phase: 'notCheckedIn', until: afternoonAbsent };
+  if (now < morningAbsent) return { phase: 'notCheckedIn', shift: 'Sáng', until: morningAbsent };
+  if (now >= checkInOpensAt(today, 'Chiều', shifts) && now < afternoonAbsent) return { phase: 'notCheckedIn', shift: 'Chiều', until: afternoonAbsent };
   return { phase: 'absent' };
 }
 
-/** Ca vắng hôm nay còn chờ quyết (kể cả Pending) của người trong phạm vi; ca sáng trước, rồi theo tên. */
-function openAbsences(facts: DayFact[]) {
-  return facts
+/** Ca vắng hôm nay còn chờ quyết (kể cả Pending) của người trong phạm vi; ca sáng trước, rồi theo tên. Tối đa 8 tên. */
+function openAbsences(facts: DayFact[]): OverviewAbsentShiftsDto {
+  const absences = facts
     .flatMap((f) =>
       f.requests
         .filter((r) => r.type === 'ABSENT_SHIFT' && isOpenRequest(r.status) && r.shift !== null)
         .map((r) => ({ personnelId: f.personnelId, fullName: f.fullName, shift: r.shift! })),
     )
     .sort((a, b) => (a.shift === b.shift ? byName(a, b) : a.shift === 'Sáng' ? -1 : 1));
+  return { total: absences.length, people: absences.slice(0, NAMES_SHOWN) };
 }
 
 function notYetIn(phase: Phase, facts: DayFact[], notYet: OverviewPersonDto[]): OverviewNotYetInDto {
@@ -59,10 +61,8 @@ function notYetIn(phase: Phase, facts: DayFact[], notYet: OverviewPersonDto[]): 
         total: notYet.length,
         people: notYet.slice(0, NAMES_SHOWN).map((p) => ({ personnelId: p.personnelId, fullName: p.fullName })),
       };
-    case 'absent': {
-      const absences = openAbsences(facts);
-      return { phase: 'absent', total: absences.length, people: absences.slice(0, NAMES_SHOWN) };
-    }
+    case 'absent':
+      return { phase: 'absent', ...openAbsences(facts) };
   }
 }
 
@@ -89,6 +89,7 @@ export function rightNowBlock(c: OverviewContext): OverviewRightNowDto {
   const late = lateItems(facts);
   const leaves = leaveEntries(facts);
   const leaveCount = (type: 'P' | 'Ô' | 'KL') => leaves.filter((l) => l.type === type).length;
+  const phase = phaseAt(ctx.now, today, shifts);
 
   return {
     kind: 'working',
@@ -100,6 +101,9 @@ export function rightNowBlock(c: OverviewContext): OverviewRightNowDto {
     // Ca thiếu mốc đếm theo ca trên đúng danh sách "Missing Data" của báo cáo ngày.
     missingEntries: dailyMissingEntries(periods, c.isWorkingDay).reduce((n, m) => n + m.shifts.length, 0),
     openShifts: attendanceRate(facts).openShifts,
-    notYetIn: notYetIn(phaseAt(ctx.now, today, shifts), facts, notCheckedIn(facts, ctx.now, shifts)),
+    notYetIn: notYetIn(phase, facts, notCheckedIn(facts, ctx.now, shifts)),
+    // Ô chưa vào ca đang là Chưa check-in chiều: ca vắng sáng chờ quyết vẫn hiện ở ô riêng. Trước 14:00 chưa có ca vắng
+    // chiều nên mọi ca vắng còn chờ đều là ca sáng.
+    ...(phase.phase === 'notCheckedIn' && phase.shift === 'Chiều' ? { morningAbsences: openAbsences(facts) } : {}),
   };
 }
