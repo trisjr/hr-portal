@@ -321,6 +321,10 @@ export const MIGRATIONS: readonly string[] = [
   UPDATE leaves SET
     half = CASE half WHEN 'Cả ngày' THEN 'FULL_DAY' WHEN 'Sáng' THEN 'MORNING' WHEN 'Chiều' THEN 'AFTERNOON' ELSE half END;
   UPDATE notifications SET key = replace(replace(key, '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON');
+  -- Thẻ đã dựng mang mã đơn trong link \`/duyet/\` (đã encodeURIComponent) và trong lời cảnh báo cập nhật thẻ: đổi để
+  -- thông báo chờ gửi không trỏ mã cũ. Chữ hiển thị khác giữ nguyên.
+  UPDATE notifications SET card = replace(replace(replace(replace(card::text,
+    '-S%C3%A1ng', '-MORNING'), '-Chi%E1%BB%81u', '-AFTERNOON'), '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON')::jsonb;
   UPDATE bot_state SET
     key = replace(replace(key, '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON'),
     intent = intent

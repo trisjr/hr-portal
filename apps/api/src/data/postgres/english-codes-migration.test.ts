@@ -105,7 +105,21 @@ async function seedOldFormat(db: Database): Promise<void> {
     await db.query('INSERT INTO leaves (personnel_id, date, type, half) VALUES ($1, $2, $3, $4)', [person, date, type, half]);
   }
 
-  const cards: { key: string; kind: string; cardStatus: string; notificationStatus: string; target: unknown; intent: object }[] = [
+  // Thẻ đã dựng (`notifications.card`): nút mở `/duyet/<mã đơn đã encodeURIComponent>`, như `linkFor`.
+  const textCard = (...texts: string[]) => ({ type: 'AdaptiveCard', body: texts.map((text) => ({ type: 'TextBlock', text })) });
+  const linkCard = (requestId: string) => ({
+    ...textCard('Ca chiều vắng'),
+    actions: [{ type: 'Action.OpenUrl', title: 'Xem đơn', url: `https://hr.example.com/duyet/${encodeURIComponent(requestId)}` }],
+  });
+  const cards: {
+    key: string;
+    kind: string;
+    cardStatus: string;
+    notificationStatus: string;
+    target: unknown;
+    intent: object;
+    card?: object;
+  }[] = [
     {
       key: OPEN_ABSENT_CARD,
       kind: 'ABSENT_SHIFT',
@@ -113,6 +127,7 @@ async function seedOldFormat(db: Database): Promise<void> {
       notificationStatus: 'Đã gửi',
       target: { kind: 'adminChat' },
       intent: { requestId: OPEN_ABSENT, personnelId: 'TNM008', name: 'Nguyễn Văn A', shift: 'Chiều', outcome: null },
+      card: linkCard(OPEN_ABSENT),
     },
     {
       key: `CARD-2026-12-07-APPROVAL-${PENDING_GRACE}-ADMIN_CHAT`,
@@ -121,6 +136,7 @@ async function seedOldFormat(db: Database): Promise<void> {
       notificationStatus: 'Chờ gửi',
       target: { kind: 'adminChat' },
       intent: { requestId: PENDING_GRACE, outcome: { status: 'Pending', by: 'Ngọc', at: '2026-12-07T02:00:00.000Z' } },
+      card: linkCard(PENDING_GRACE),
     },
     {
       key: 'CARD-2026-12-07-CHECK_IN-Sáng-TNM008',
@@ -161,6 +177,7 @@ async function seedOldFormat(db: Database): Promise<void> {
       notificationStatus: 'Đã gửi',
       target: { kind: 'person', personnelId: 'TNM001' },
       intent: { alertId: `CARD-UPDATE-${PENDING_GRACE}-1765072800000`, message: `Request ${PENDING_GRACE} is pending` },
+      card: textCard('Cảnh báo', `Request ${PENDING_GRACE} is pending`),
     },
   ];
   for (const c of cards) {
@@ -181,7 +198,7 @@ async function seedOldFormat(db: Database): Promise<void> {
         group ? '19:admin@thread.v2' : 'a@tenomad.com',
         group ? 'group' : 'user',
         c.kind,
-        JSON.stringify({ type: 'AdaptiveCard', body: [{ type: 'TextBlock', text: 'Ca chiều vắng' }] }),
+        JSON.stringify(c.card ?? textCard('Ca chiều vắng')),
         c.notificationStatus,
         group ? 'M1' : null,
       ],
@@ -372,6 +389,28 @@ describe('migration mã tiếng Anh (#219): DB dữ liệu cũ', () => {
       `SELECT key, message_id, revision FROM notifications WHERE kind = 'ABSENT_SHIFT'`,
     );
     expect(rows).toEqual([{ key: cardKey(target, intent), message_id: 'M1', revision: 1 }]);
+  });
+
+  test('Ca (#221): link /duyet/ và mã đơn trong thẻ đã dựng, kể cả thẻ chờ gửi, trỏ mã đơn mới', async () => {
+    const { rows } = await db.query<{ kind: string; status: string; url: string | null; text: string }>(
+      `SELECT kind, status, card#>>'{actions,0,url}' AS url, card#>>'{body,-1,text}' AS text FROM notifications
+       WHERE kind IN ('ABSENT_SHIFT', 'APPROVAL', 'ADMIN_ALERT') ORDER BY kind`,
+    );
+    expect(rows).toEqual([
+      {
+        kind: 'ABSENT_SHIFT',
+        status: 'SENT',
+        url: 'https://hr.example.com/duyet/REQ-20261207-TNM008-ABSENT_SHIFT-AFTERNOON',
+        text: 'Ca chiều vắng',
+      },
+      { kind: 'ADMIN_ALERT', status: 'SENT', url: null, text: 'Request REQ-20261207-TNM009-LATE_GRACE-MORNING is pending' },
+      {
+        kind: 'APPROVAL',
+        status: 'QUEUED',
+        url: 'https://hr.example.com/duyet/REQ-20261207-TNM009-LATE_GRACE-MORNING',
+        text: 'Ca chiều vắng',
+      },
+    ]);
   });
 
   test('trạng thái gửi thẻ và thông báo thành mã (#225)', async () => {
