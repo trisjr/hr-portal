@@ -271,7 +271,7 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
               </div>
               <div className="flex shrink-0 items-center gap-2.5 @max-xl:w-full @max-xl:pl-13">
                 <p className="label-caps text-muted-foreground">
-                  {REQUEST_SHORT_LABEL[r.type]} · #{r.requestId}
+                  {REQUEST_SHORT_LABEL[r.type]}
                 </p>
                 <StatusBadge state={s} />
               </div>

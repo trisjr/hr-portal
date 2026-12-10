@@ -51,7 +51,7 @@ import { useLiveReload } from '@/lib/use-live-reload';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
 import { Forbidden } from './Forbidden';
-import { AgentPanel } from './LogworkAgentPanel';
+import { AgentButton } from './LogworkAgentPanel';
 import { NotFoundPage } from './NotFound';
 
 /** `YYYY-MM`, khớp `parseMonth` của API. */
@@ -638,7 +638,7 @@ function MonthToolbar({ month, person }: { month: string; person: string | null 
   );
 
   return (
-    <div className="@container mb-6">
+    <div className="@container min-w-64 flex-1">
       <div className="flex items-center gap-1.5">
         <Button asChild variant="outline" className={pager}>
           <Link to={`/logwork/${shiftMonth(month, -1)}${q}`}>
@@ -888,7 +888,7 @@ function PersonSwitcher({ month, people, value }: { month: string; people: Logwo
   const id = useId();
 
   return (
-    <div className="mb-4 flex items-center gap-3">
+    <div className="flex w-full items-center gap-3 sm:w-auto">
       <label htmlFor={id} className="shrink-0 text-sm font-medium">
         Person
       </label>
@@ -935,12 +935,15 @@ function LogworkLoader({ month, person, people }: { month: string; person: strin
     people !== null && shown !== null && !people.some((p) => p.personnelId === shown.personnelId)
       ? [...people, { personnelId: shown.personnelId, label: `${shown.personnelId} - ${shown.fullName}` }]
       : people;
-  // Thứ tự theo việc chính: bản nháp chờ xác nhận (không thuộc tháng nào) đứng trên thanh chuyển tháng; panel ClickUp
-  // đi theo tuần của tháng đang xem nên nằm dưới bảng tháng; kết nối agent là cài đặt làm một lần nên xuống cuối trang.
+  // Thứ tự theo việc chính: bản nháp chờ xác nhận (không thuộc tháng nào) đứng trên hàng chọn người và tháng; panel ClickUp
+  // đi theo tuần của tháng đang xem nên nằm dưới bảng tháng; kết nối agent là cài đặt làm một lần nên mở bằng nút trên header.
   return (
     <section>
-      <PageHeader title="Logwork" description={state.status === 'ready' ? description(state.data, own) : ABOUT} />
-      {options !== null && <PersonSwitcher month={month} people={options} value={person ?? myId} />}
+      <PageHeader
+        title="Logwork"
+        description={state.status === 'ready' ? description(state.data, own) : ABOUT}
+        actions={me.logworkMcpEnabled === true && own ? <AgentButton /> : undefined}
+      />
       {own && state.data.drafts.length > 0 && (
         <DraftsPanel
           drafts={state.data.drafts}
@@ -950,7 +953,11 @@ function LogworkLoader({ month, person, people }: { month: string; person: strin
           notice={writes.notice?.date === DRAFTS_NOTICE ? writes.notice : null}
         />
       )}
-      <MonthToolbar month={month} person={person} />
+      {/* Bộ chọn người và thanh chuyển tháng chung một hàng; màn hẹp thì thanh tháng xuống dòng. */}
+      <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+        {options !== null && <PersonSwitcher month={month} people={options} value={person ?? myId} />}
+        <MonthToolbar month={month} person={person} />
+      </div>
       {state.status === 'loading' && <LoadingState variant="logwork" />}
       {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
       {state.status === 'ready' && (
@@ -961,7 +968,6 @@ function LogworkLoader({ month, person, people }: { month: string; person: strin
           aside={me.clickUpArchiveEnabled === true && own ? <ClickUpSyncPanel month={month} /> : null}
         />
       )}
-      {me.logworkMcpEnabled === true && own && <AgentPanel />}
     </section>
   );
 }
