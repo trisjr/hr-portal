@@ -77,10 +77,21 @@ const EMPTY: AttendanceTableDto = { days: [{ date: DAY, holiday: false }], rows:
 const range = (date: string) => `GET /api/attendance-detail?from=${date}&to=${date}`;
 
 const MON = '2026-12-07';
-const FRI = '2026-12-11';
-const WEEK_RANGE = `GET /api/attendance-detail?from=${MON}&to=${FRI}`;
+const SUN = '2026-12-13';
+const WEEK_RANGE = `GET /api/attendance-detail?from=${MON}&to=${SUN}`;
 const WEEK_DAYS = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'];
-const EMPTY_WEEK: AttendanceTableDto = { days: WEEK_DAYS.map((date) => ({ date, holiday: false })), rows: [], shifts: SHIFT_HOURS };
+/** Thứ 7, CN công ty nghỉ: API trả kèm cờ `weekend`, web không hiện cột. */
+const WEEKEND_DAYS = [
+  { date: '2026-12-12', holiday: false, weekend: true as const },
+  { date: '2026-12-13', holiday: false, weekend: true as const },
+];
+/** Bảng tuần rỗng của 7 ngày `dates` (Thứ 2 đến CN). */
+const emptyWeek = (dates: string[]): AttendanceTableDto => ({
+  days: dates.map((date, i) => (i < 5 ? { date, holiday: false } : { date, holiday: false, weekend: true as const })),
+  rows: [],
+  shifts: SHIFT_HOURS,
+});
+const EMPTY_WEEK = emptyWeek([...WEEK_DAYS, '2026-12-12', '2026-12-13']);
 
 const DETAIL: AttendanceDetailDto = {
   person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn A' },
@@ -208,7 +219,8 @@ test('‹ và › ở Week lùi, tiến 7 ngày, giữ view', async () => {
   mockApi({
     'GET /api/me': () => json(adminMe),
     [WEEK_RANGE]: () => json(EMPTY_WEEK),
-    [`GET /api/attendance-detail?from=2026-12-14&to=2026-12-18`]: () => json(EMPTY_WEEK),
+    [`GET /api/attendance-detail?from=2026-12-14&to=2026-12-20`]: () =>
+      json(emptyWeek(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'])),
   });
   const router = renderAt(`${PATH}?date=2026-12-09&view=week`);
   await screen.findByText('No one to show this week');
@@ -224,7 +236,8 @@ test('Today đưa date về hôm nay, giữ view', async () => {
   vi.setSystemTime(new Date('2026-12-09T05:00:00.000Z'));
   mockApi({
     'GET /api/me': () => json(adminMe),
-    [`GET /api/attendance-detail?from=2026-11-30&to=2026-12-04`]: () => json(EMPTY_WEEK),
+    [`GET /api/attendance-detail?from=2026-11-30&to=2026-12-06`]: () =>
+      json(emptyWeek(['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06'])),
     [WEEK_RANGE]: () => json(EMPTY_WEEK),
   });
   const router = renderAt(`${PATH}?date=2026-12-01&view=week`);
@@ -364,7 +377,7 @@ test('Member mở thẳng URL: trang Forbidden', async () => {
   expect(screen.getByText(text)).toBeInTheDocument();
 });
 
-test('link Daily / Weekly ghi view lên URL, giữ date; Week tải Thứ 2 đến Thứ 6 của tuần chứa date', async () => {
+test('link Daily / Weekly ghi view lên URL, giữ date; Week tải Thứ 2 đến CN của tuần chứa date, hiện Thứ 2 đến Thứ 6', async () => {
   mockApi({ 'GET /api/me': () => json(adminMe), [range('2026-12-09')]: () => json(EMPTY), [WEEK_RANGE]: () => json(EMPTY_WEEK) });
   const router = renderAt(`${PATH}?date=2026-12-09`);
   const day = await screen.findByRole('link', { name: 'Daily' });
@@ -394,7 +407,7 @@ const blankDay = (date: string) => ({
  * Thứ 3 nghỉ P sáng và Ro chiều, Thứ 4 chưa có bản ghi, Thứ 5 thuộc Unit khác, Thứ 6 chưa tới.
  */
 const WEEK: AttendanceTableDto = {
-  days: WEEK_DAYS.map((date) => ({ date, holiday: date === '2026-12-09' })),
+  days: [...WEEK_DAYS.map((date) => ({ date, holiday: date === '2026-12-09' })), ...WEEKEND_DAYS],
   shifts: SHIFT_HOURS,
   rows: [
     {
@@ -419,6 +432,8 @@ const WEEK: AttendanceTableDto = {
         blankDay('2026-12-09'),
         { date: '2026-12-10', outOfScope: true },
         blankDay('2026-12-11'),
+        blankDay('2026-12-12'),
+        blankDay('2026-12-13'),
       ],
     },
   ],
@@ -453,6 +468,44 @@ test('bảng tuần: cột Thứ 2 đến Thứ 6, hôm nay được đánh dấ
   expect(tue).not.toHaveTextContent('–');
   expect(within(wed!).getAllByText('L')).toHaveLength(2);
   expect(fri).not.toHaveTextContent(/\d/);
+});
+
+test('tuần có Ngày làm thay Thứ 7: thêm cột Thứ 7 cuối với chấm công của ngày đó; CN vẫn ẩn; tiêu đề tuần tới Thứ 7', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-09T05:00:00.000Z'));
+  const [row] = WEEK.rows;
+  const swap: AttendanceTableDto = {
+    ...WEEK,
+    days: WEEK.days.map((d) => (d.date === '2026-12-12' ? { date: d.date, holiday: false } : d)),
+    rows: [
+      {
+        ...row!,
+        days: row!.days.map((d) =>
+          d.date === '2026-12-12'
+            ? { ...blankDay(d.date), punches: { ...blankDay(d.date).punches, inMorning: punch('2026-12-12T01:00:00.000Z') }, shiftStatus: { MORNING: 'ON_TIME', AFTERNOON: 'P' } }
+            : d,
+        ),
+      },
+    ],
+  };
+  mockApi({ 'GET /api/me': () => json(adminMe), [WEEK_RANGE]: () => json(swap) });
+  renderAt(`${PATH}?date=2026-12-09&view=week`);
+
+  const table = await screen.findByRole('table', { name: 'Attendance for the week 07/12 – 12/12/2026' });
+  expect(within(table).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
+    'Person',
+    'Mon 07/12',
+    'Tue 08/12',
+    'Wed 09/12Holiday',
+    'Thu 10/12',
+    'Fri 11/12',
+    'Sat 12/12',
+  ]);
+  expect(screen.getByText('Week 07/12 – 12/12/2026')).toBeInTheDocument();
+  const cells = await weekCells();
+  expect(cells).toHaveLength(6);
+  expect(cells[5]).toHaveTextContent('08:00');
+  expect(within(cells[5]!).getByText('P')).toBeInTheDocument();
 });
 
 test('bảng tuần: ô Ngày lễ không có bản ghi của người chưa vào làm hoặc đã nghỉ việc là —, không hiện L', async () => {

@@ -733,11 +733,23 @@ function mondayOf(date: string): string {
   return addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
 }
 
-/** Khoảng ngày cần tải: một ngày ở Day, Thứ 2 đến Thứ 6 của tuần chứa `date` ở Week. */
+/** Khoảng ngày cần tải: một ngày ở Day, Thứ 2 đến CN của tuần chứa `date` ở Week (Week chỉ hiện ngày không phải cuối tuần). */
 function rangeOf(view: View, date: string): { from: string; to: string } {
   if (view === 'day') return { from: date, to: date };
   const from = mondayOf(date);
-  return { from, to: addDays(from, 4) };
+  return { from, to: addDays(from, 6) };
+}
+
+/**
+ * Bảng Week bỏ các ngày API đánh dấu `weekend`: còn Thứ 2 đến Thứ 6 cộng Ngày làm thay trong tuần (ADR 0015).
+ */
+function withoutWeekends(table: AttendanceTableDto): AttendanceTableDto {
+  const shown = new Set(table.days.filter((d) => d.weekend !== true).map((d) => d.date));
+  return {
+    ...table,
+    days: table.days.filter((d) => shown.has(d.date)),
+    rows: table.rows.map((r) => ({ ...r, days: r.days.filter((d) => shown.has(d.date)) })),
+  };
 }
 
 /**
@@ -963,11 +975,16 @@ function AttendanceTable({
   onFilter: (filter: Filter) => void;
 }) {
   const [, setParams] = useSearchParams();
-  const { from, to } = rangeOf(view, date);
-  const { state, retry, refresh } = useApi<AttendanceTableDto>(`/api/attendance-detail?from=${from}&to=${to}`);
+  const { from, to: loadTo } = rangeOf(view, date);
+  const { state, retry, refresh } = useApi<AttendanceTableDto>(`/api/attendance-detail?from=${from}&to=${loadTo}`);
+  const table = useMemo(
+    () => (state.status !== 'ready' ? null : view === 'week' ? withoutWeekends(state.data) : state.data),
+    [state, view],
+  );
+  // Ngày cuối đang hiện: Week là ngày cuối không phải cuối tuần (Thứ 6, hoặc Ngày làm thay), lúc chưa tải xong là Thứ 6.
+  const to = view === 'day' ? from : (table?.days.at(-1)?.date ?? addDays(from, 4));
   const today = todayVn();
   const live = from <= today && today <= to;
-  const table = state.status === 'ready' ? state.data : null;
   const flags = useMemo<Flags>(() => new Map(table?.rows.map((r) => [r.personnelId, exceptionsOf(r)])), [table]);
 
   /** Đổi vài tham số URL, giữ nguyên các tham số khác (`null`: bỏ tham số). */
