@@ -91,18 +91,23 @@ if (!opts.apply) {
     console.warn('Chưa đặt DATABASE_URL nên chưa kiểm Ngày lễ trùng Ngày làm thay; --apply sẽ kiểm trước khi ghi.');
   } else if (holidays.length > 0) {
     const db = connectPostgres(url!);
+    let clash: string | null = null;
     try {
-      const clash = await swapWorkdayClash(holidays, new PgSwapWorkdayRepo(db));
-      if (clash !== null) {
-        console.error(clash);
-        process.exitCode = 1;
-      }
+      clash = await swapWorkdayClash(holidays, new PgSwapWorkdayRepo(db));
+    } catch (e) {
+      // Chạy thử không bắt buộc có DB: chỉ báo chưa kiểm được, --apply vẫn kiểm trước khi ghi.
+      console.warn(`Chưa kiểm được Ngày lễ trùng Ngày làm thay (${e instanceof Error ? e.message : String(e)}); --apply sẽ kiểm trước khi ghi.`);
     } finally {
       await db.close();
     }
+    if (clash !== null) {
+      console.error(clash);
+      console.error('Có lỗi, --apply sẽ không ghi gì. Sửa file hoặc trang Ngày lễ rồi chạy lại.');
+      process.exit(1);
+    }
   }
   console.log('Chưa ghi gì (chạy thử). Thêm --apply để ghi vào DB.');
-  process.exit();
+  process.exit(0);
 }
 
 const config = loadConfig(process.env);
