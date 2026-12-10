@@ -677,6 +677,30 @@ export type OverviewRightNowDto =
       notIn: OverviewNotInDto;
     };
 
+/** Số việc chờ quyết của một loại; `oldestWorkDate` (ngày công cũ nhất) chỉ có khi `count > 0`. */
+export interface OverviewPendingCountDto {
+  count: number;
+  oldestWorkDate?: LocalDateStr;
+}
+
+/**
+ * Khối "Awaiting decision" của Overview (Admin, CEO, owner; Head không có): việc còn mở (`Chờ duyệt`, `Tạm hoãn`) đếm
+ * như trang Approvals, không gồm việc của chính người xem. `monthClose` chỉ có từ ngày làm việc cuối tháng tới giờ chốt
+ * công (10:30 ngày 1 tháng sau) và khi còn ca vắng hoặc ngày thiếu logwork của tháng đó chưa quyết.
+ */
+export interface OverviewAwaitingDecisionDto {
+  lateGrace: OverviewPendingCountDto;
+  absentShifts: OverviewPendingCountDto;
+  missingLogwork: OverviewPendingCountDto;
+  monthClose?: {
+    /** Tháng sắp chốt, `MM/YYYY`. */
+    month: string;
+    closesAt: IsoDateTime;
+    absentShifts: number;
+    missingLogwork: number;
+  };
+}
+
 /**
  * Trang Overview (`GET /api/overview`): hôm nay theo giờ VN, không chọn ngày. Mỗi khối là một trường; khối vai người
  * xem không được thấy thì không có trường đó. `unit`: `null` là toàn công ty (Admin, CEO, owner), tên Unit là Head xem
@@ -687,4 +711,5 @@ export interface OverviewDto {
   generatedAt: IsoDateTime;
   unit: string | null;
   rightNow: OverviewRightNowDto;
+  awaitingDecision?: OverviewAwaitingDecisionDto;
 }
