@@ -83,7 +83,7 @@ export type LoadingVariant =
   | 'today'
   | 'table'
   | 'detail'
-  | 'form'
+  | 'proxy'
   | 'report'
   | 'session'
   | 'logwork'
@@ -329,38 +329,52 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
         </>
       )}
 
-      {variant === 'form' && (
-        <div className="grid gap-6 lg:grid-cols-12">
-          <Card className="lg:col-span-7">
-            <CardHeader className="gap-2">
-              <Skeleton className="h-5 w-44" />
-              <Skeleton className="h-4 w-64 max-w-full" />
-            </CardHeader>
-            <CardContent className="flex flex-col gap-5">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Skeleton className="h-20 rounded-lg" />
-                <Skeleton className="h-20 rounded-lg" />
+      {variant === 'proxy' && (
+        <div className="@container">
+          {/* Cùng khung với Proxy punch: panel mốc hai ca bên trái, panel ghi mốc 22rem bên phải. */}
+          <div className="grid items-start gap-3 sm:gap-4 @4xl:grid-cols-[minmax(0,1fr)_22rem] @4xl:gap-8">
+            <div className="@container rounded-md border bg-card">
+              <div className="flex flex-col gap-2 px-3.5 py-2.5">
+                <Skeleton className="h-3 w-40" />
+                <Skeleton className="h-3.5 w-56 max-w-full" />
               </div>
-              <Skeleton className="h-10 w-full rounded-md" />
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {Array.from({ length: 4 }, (_, i) => (
-                  <Skeleton key={i} className="h-12 rounded-md" />
+              <div className="grid divide-y border-t @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0">
+                {Array.from({ length: 2 }, (_, i) => (
+                  <div key={i}>
+                    <div className="flex items-center justify-between gap-3 border-b px-3.5 py-3">
+                      <Skeleton className="h-3 w-44" />
+                      <Skeleton className="h-4 w-12 rounded-sm" />
+                    </div>
+                    <div className="divide-y">
+                      {Array.from({ length: 2 }, (_, j) => (
+                        <div key={j} className="flex min-h-15 items-center gap-3 px-3.5 py-2.5">
+                          <Skeleton className="size-4 rounded-full" />
+                          <Skeleton className="h-3 w-8" />
+                          <div className="flex flex-col gap-1.5">
+                            <Skeleton className="h-5 w-14" />
+                            <Skeleton className="h-3 w-32" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </div>
-              <Skeleton className="h-24 w-full rounded-md" />
-              <Skeleton className="h-11 w-40 rounded-md" />
-            </CardContent>
-          </Card>
-          <Card className="lg:col-span-5">
-            <CardHeader>
-              <Skeleton className="h-5 w-40" />
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              {Array.from({ length: 4 }, (_, i) => (
-                <Skeleton key={i} className="h-8 w-full rounded-md" />
-              ))}
-            </CardContent>
-          </Card>
+            </div>
+            <div className="rounded-md border bg-card">
+              <div className="flex flex-col gap-2 px-3.5 py-2.5">
+                <Skeleton className="h-3 w-28" />
+                <Skeleton className="h-3.5 w-48 max-w-full" />
+              </div>
+              <div className="flex flex-col gap-3 border-t px-3.5 py-3.5">
+                <Skeleton className="h-3.5 w-12" />
+                <Skeleton className="h-11 w-full md:h-9" />
+                <Skeleton className="h-3.5 w-16" />
+                <Skeleton className="h-16 w-full" />
+                <Skeleton className="h-11 w-full" />
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

@@ -1,6 +1,5 @@
 import type {
   ActionResultDto,
-  AdminEmployeeOptionDto,
   ApprovalListItemDto,
   ApprovalViewDto,
   EmployeeDto,
@@ -181,8 +180,6 @@ const REPORT: ReportDto = {
   ],
 };
 
-const PROXY_OPTIONS: AdminEmployeeOptionDto[] = EMPLOYEES.map((e) => ({ personnelId: e.personnelId, label: `${e.personnelId} · ${e.fullName}` }));
-
 const LIST_STATES: Record<string, { items?: ApprovalListItemDto[]; auto?: () => void }> = {
   list: { items: LIST },
   'list-one-type': { items: LIST.filter((r) => r.type === 'MISSING_PUNCH') },
@@ -219,9 +216,7 @@ const path =
       ? '/admin/nhan-vien'
       : state === 'report'
         ? `/bao-cao/ngay/${DAY}`
-        : state === 'proxy'
-          ? '/admin/cham-ho'
-          : '/duyet/R101';
+        : '/duyet/R101';
 
 const scene = DETAIL[state] ?? DETAIL.pending!;
 let shown: ViewDto = scene.view;
@@ -279,7 +274,6 @@ window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     return json(act(JSON.parse(init.body as string) as Record<string, string>));
   }
   if (p === '/api/employees') return json(EMPLOYEES);
-  if (p === '/api/admin/employees') return json(PROXY_OPTIONS);
   if (p.startsWith('/api/reports/')) return json(REPORT);
   return json({ error: 'Not found.' }, 404);
 };

@@ -21,6 +21,8 @@ export interface DatePickerProps {
   'aria-label'?: string;
   'aria-describedby'?: string;
   'aria-invalid'?: boolean;
+  /** Ngày muộn nhất chọn được (`YYYY-MM-DD`): các ngày sau đó bị khóa và lịch không lật qua tháng của nó. */
+  max?: string;
 }
 
 /** Chuyển `YYYY-MM-DD` thành `Date` theo lịch cục bộ để không bị lệch múi giờ. */
@@ -57,8 +59,10 @@ export function DatePicker({
   'aria-label': ariaLabel,
   'aria-describedby': ariaDescribedBy,
   'aria-invalid': ariaInvalid,
+  max,
 }: DatePickerProps) {
   const selected = parseIsoDate(value);
+  const maxDate = max !== undefined ? parseIsoDate(max) : undefined;
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState<Date>(() => selected ?? parseIsoDate(todayVn()) ?? new Date());
 
@@ -108,7 +112,8 @@ export function DatePicker({
             onMonthChange={setMonth}
             captionLayout={captionLayout}
             startMonth={captionLayout === 'dropdown' ? new Date(minYear, 0) : undefined}
-            endMonth={captionLayout === 'dropdown' ? new Date(maxYear, 11) : undefined}
+            endMonth={maxDate ?? (captionLayout === 'dropdown' ? new Date(maxYear, 11) : undefined)}
+            disabled={maxDate !== undefined ? { after: maxDate } : undefined}
             onSelect={(next) => {
               if (next !== undefined) {
                 onChange(formatIsoDate(next));
