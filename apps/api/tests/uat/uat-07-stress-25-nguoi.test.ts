@@ -43,6 +43,7 @@ describe('UAT #7: 25 người bấm đồng thời, store Postgres', () => {
       hrWriter: {} as SiteDeps['hrWriter'],
       units: {} as SiteDeps['units'],
       holidayWriter: {} as SiteDeps['holidayWriter'],
+      swapWorkdayWriter: {} as SiteDeps['swapWorkdayWriter'],
       employeeRepo: {} as SiteDeps['employeeRepo'],
       refreshCache: () => Promise.resolve(),
       clickUp: null,

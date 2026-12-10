@@ -404,6 +404,15 @@ export const MIGRATIONS: readonly string[] = [
     )
   WHERE field = 'Status';
   `,
+  // Ngày làm thay: Thứ 7 hoặc CN cả công ty đi làm (ADR 0015, issue #234). Không trùng ngày với Ngày lễ: repo kiểm tra.
+  `
+  CREATE TABLE swap_workdays (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    date date NOT NULL,
+    name text NOT NULL
+  );
+  CREATE UNIQUE INDEX swap_workdays_date ON swap_workdays (date);
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

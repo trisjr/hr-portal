@@ -145,6 +145,7 @@ export function makeDataset(over: Partial<ReportDataset> = {}): ReportDataset {
     records: [],
     leaves: [],
     holidays: [],
+    swapWorkdays: [],
     requests: [],
     logs: [],
     notifications: [],

@@ -135,6 +135,31 @@ describe('GET /api/events: today khi Ngày lễ đổi, tới mọi kết nối'
     await allGetToday();
     await closeAll();
   });
+
+  // Thứ 7 của tuần, trong tương lai như `AHEAD`.
+  const SATURDAY = addDays(REALTIME_DAY, 5);
+  const swapWorkdays = async (s: Awaited<ReturnType<typeof opened>>, method: 'POST' | 'DELETE', body: Record<string, unknown>) =>
+    s.app.request('/api/swap-workdays', {
+      method,
+      headers: { Origin: TEST_ORIGIN, 'Content-Type': 'application/json', Cookie: await s.cookie(ADMIN) },
+      body: JSON.stringify(body),
+    });
+
+  test('Admin thêm Ngày làm thay: mọi stream nhận today', async () => {
+    const s = await opened();
+    expect((await swapWorkdays(s, 'POST', { date: SATURDAY, name: 'Làm bù' })).status).toBe(200);
+    await s.allGetToday();
+    await s.closeAll();
+  });
+
+  test('Admin xóa Ngày làm thay: mọi stream nhận today', async () => {
+    const s = await opened();
+    await s.pg.repos.swapWorkdays.addDate(SATURDAY, 'Làm bù');
+    await s.service.cache.refresh();
+    expect((await swapWorkdays(s, 'DELETE', { date: SATURDAY })).status).toBe(200);
+    await s.allGetToday();
+    await s.closeAll();
+  });
 });
 
 describe('GET /api/events: today khi Nghỉ phép hôm nay đổi', () => {

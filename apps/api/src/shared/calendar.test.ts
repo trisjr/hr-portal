@@ -45,7 +45,7 @@ describe('lịch ngày làm việc (ADR 0015)', () => {
   });
 
   test('datasetCalendar lấy Ngày lễ của dataset', () => {
-    const fromDataset = datasetCalendar({ holidays: [{ id: 'h', date: d('2026-12-08'), name: 'Lễ' }] });
+    const fromDataset = datasetCalendar({ holidays: [{ id: 'h', date: d('2026-12-08'), name: 'Lễ' }], swapWorkdays: [] });
     expect(isHoliday(d('2026-12-08'), fromDataset)).toBe(true);
     expect(isWorkingDay(d('2026-12-09'), fromDataset)).toBe(true);
   });

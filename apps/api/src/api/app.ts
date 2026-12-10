@@ -71,6 +71,7 @@ import { recordIdOf } from '../shared/model/attendance.js';
 import { canUsePersonalAccessTokens } from '../shared/model/personal-access-token.js';
 import { nextChangeAt, punchOpensAt, todayPage } from './today.js';
 import { addHolidays, BAD_YEAR, deleteHolidays, holidayList, parseYear, renameHolidays, type HolidayWrite } from './holidays.js';
+import { addSwapWorkday, deleteSwapWorkday, renameSwapWorkday, swapWorkdayList } from './swap-workdays.js';
 import { addUnit, removeUnit, renameUnit, setUnitActive, unitList, type UnitWrite } from './units.js';
 
 const UNAUTHENTICATED = 'Not signed in.';
@@ -492,6 +493,31 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
     return holidayReply(c, await deleteHolidays(deps, body));
   });
+
+  // Ngày làm thay (ADR 0015): cùng quyền, cùng khung sửa được như Ngày lễ.
+  app.use('/api/swap-workdays/*', async (c, next) => {
+    if (!canManageEmployees(c.get('viewer'))) return c.json({ error: EMPLOYEES_FORBIDDEN } satisfies ApiError, 403);
+    await next();
+  });
+
+  app.get('/api/swap-workdays', async (c) => {
+    const year = parseYear(c.req.query('year'));
+    if (year === null) return c.json({ error: BAD_YEAR } satisfies ApiError, 400);
+    return c.json(await swapWorkdayList(deps, year));
+  });
+
+  const swapWorkdayRoute = (
+    method: 'post' | 'put' | 'delete',
+    run: (body: Record<string, unknown>) => Promise<HolidayWrite<unknown>>,
+  ) =>
+    app[method]('/api/swap-workdays', async (c) => {
+      const body = await readJsonObject(c.req);
+      if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
+      return holidayReply(c, await run(body));
+    });
+  swapWorkdayRoute('post', (body) => addSwapWorkday(deps, body));
+  swapWorkdayRoute('put', (body) => renameSwapWorkday(deps, body));
+  swapWorkdayRoute('delete', (body) => deleteSwapWorkday(deps, body));
 
   app.use('/api/admin/*', async (c, next) => {
     const { employee } = c.get('viewer');

@@ -18,3 +18,10 @@ export interface Holiday {
   date: LocalDate;
   name: string;
 }
+
+/** Một Ngày làm thay (ADR 0015): Thứ 7 hoặc CN cả công ty đi làm như ngày thường. */
+export interface SwapWorkday {
+  id: string;
+  date: LocalDate;
+  name: string;
+}

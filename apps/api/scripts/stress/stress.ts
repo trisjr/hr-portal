@@ -23,6 +23,7 @@ import type {
   LogworkCategoryRepo,
   LogworkEntryRepo,
   RequestRepo,
+  SwapWorkdayRepo,
   UnitRepo,
 } from '../../src/shared/ports/repos.js';
 import { addDays, instantAt, parseLocalTime, type LocalDate } from '../../src/shared/time.js';
@@ -67,6 +68,7 @@ export interface StressStores {
   logs: AdjustmentLogRepo;
   leaves: LeaveRepo;
   holidays: HolidayRepo;
+  swapWorkdays: SwapWorkdayRepo;
   logworkEntries: LogworkEntryRepo;
   logworkCategories: LogworkCategoryRepo;
 }
@@ -97,6 +99,7 @@ export function stressDeps(
     logs: stores.logs,
     leaves: stores.leaves,
     holidays: stores.holidays,
+    swapWorkdays: stores.swapWorkdays,
     logworkEntries: stores.logworkEntries,
     logworkCategories: stores.logworkCategories,
   };
@@ -118,7 +121,7 @@ export function stressIdentities(clock: Clock, startDate: LocalDate, unit: Unit)
 
 /**
  * Ngày làm việc đầu tiên từ `from` mà chưa có bản ghi STRESS nào, để mỗi lần chạy tạo bản ghi mới.
- * Bỏ Thứ 7, CN và ngày lễ (đọc `HR_Holidays`).
+ * Bỏ ngày không làm việc theo lịch (Ngày lễ, Ngày làm thay).
  */
 export async function findFreshWorkDate(deps: BotDeps, from: LocalDate, maxTries = 60): Promise<LocalDate> {
   for (let i = 0; i < maxTries; i++) {

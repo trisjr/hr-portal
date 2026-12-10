@@ -59,6 +59,7 @@ async function setup(distDir = dist) {
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
     holidayWriter: repos.holidays,
+    swapWorkdayWriter: repos.swapWorkdays,
     employeeRepo: repos.employees,
     refreshCache: () => Promise.resolve(),
     clickUp: null,

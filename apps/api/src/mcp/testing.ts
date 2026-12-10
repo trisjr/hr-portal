@@ -55,6 +55,7 @@ export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?:
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
     holidayWriter: repos.holidays,
+    swapWorkdayWriter: repos.swapWorkdays,
     employeeRepo: repos.employees,
     refreshCache: () => Promise.resolve(),
     clickUp: null,

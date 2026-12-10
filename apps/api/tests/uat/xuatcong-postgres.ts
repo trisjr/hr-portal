@@ -62,13 +62,14 @@ export async function xuatcongOnPostgres() {
   await db.logs.append([PROXY_LOG]);
 
   const cache = createRepoCache(
-    { employees: db.employees, leaves: db.leaves, holidays: db.holidays, botState: db.botState },
+    { employees: db.employees, leaves: db.leaves, holidays: db.holidays, swapWorkdays: db.swapWorkdays, botState: db.botState },
     clock,
   );
   const data = {
     employees: cache.employees,
     leaves: cache.leaves,
     holidays: cache.holidays,
+    swapWorkdays: cache.swapWorkdays,
     attendance: db.attendance,
     requests: db.requests,
     logs: db.logs,

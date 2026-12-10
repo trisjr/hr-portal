@@ -60,6 +60,11 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     { date: parseLocalDate('2026-09-02'), name: 'Quốc khánh' },
     { date: parseLocalDate('2026-12-31'), name: 'Tất niên' },
   ]);
+  // Ngày làm thay để thử mục Ngày làm thay của trang Ngày lễ: một Thứ 7 đã khóa, một Thứ 7 còn sửa được.
+  t.repos.swapWorkdays.seed([
+    { date: parseLocalDate('2026-10-10'), name: 'Làm bù Quốc khánh' },
+    { date: parseLocalDate('2026-12-19'), name: 'Làm bù Tết Dương lịch' },
+  ]);
   // ClickUp giả có sẵn một Folder với List sprint, để thử ô Folder ClickUp của Unit (nhập 901813005462).
   const clickUp = new FakeClickUp();
   clickUp.addFolder('901813005462', [
@@ -93,6 +98,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     hrWriter: new InMemoryEmployeeWriter(t.repos.employees),
     units: t.repos.units,
     holidayWriter: t.repos.holidays,
+    swapWorkdayWriter: t.repos.swapWorkdays,
     employeeRepo: t.repos.employees,
     // Repo trong bộ nhớ không qua cache: ghi xong là đọc thấy ngay.
     refreshCache: () => Promise.resolve(),
