@@ -9,6 +9,7 @@ import { useLiveReload } from '@/lib/use-live-reload';
 import { useMe } from '@/session';
 import { Forbidden } from '../Forbidden';
 import { AwaitingDecisionBlock } from './AwaitingDecision';
+import { HealthBlock } from './Health';
 import { RepeatViolatorsBlock } from './RepeatViolators';
 import { RightNowBlock } from './RightNow';
 
@@ -20,6 +21,7 @@ function OverviewBody({ data }: { data: OverviewDto }) {
     <div className="flex flex-col gap-6">
       <RightNowBlock block={data.rightNow} />
       {data.awaitingDecision !== undefined && <AwaitingDecisionBlock block={data.awaitingDecision} />}
+      {data.health !== undefined && <HealthBlock block={data.health} date={data.date} />}
       {data.repeatViolators !== undefined && <RepeatViolatorsBlock people={data.repeatViolators} />}
     </div>
   );

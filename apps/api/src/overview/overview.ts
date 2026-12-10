@@ -7,6 +7,7 @@ import { audienceFor } from '../site/reports.js';
 import type { Viewer } from '../site/viewer.js';
 import { awaitingDecisionBlock } from './awaiting-decision.js';
 import type { OverviewContext } from './context.js';
+import { healthBlock } from './health.js';
 import { repeatViolatorsBlock } from './repeat-violators.js';
 import { rightNowBlock } from './right-now.js';
 
@@ -34,6 +35,7 @@ export async function loadOverview(deps: SiteDeps, viewer: Viewer): Promise<Over
     unit: audience.role === 'Head' ? audience.unit.name : null,
     rightNow: rightNowBlock(c),
     awaitingDecision: await awaitingDecisionBlock(c),
+    health: healthBlock(c),
     repeatViolators: repeatViolatorsBlock(c),
   };
 }
