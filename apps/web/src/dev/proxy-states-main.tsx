@@ -115,7 +115,7 @@ function tableFor(date: string): AttendanceTableDto {
       })
     : [];
   return {
-    days: [{ date, holiday }],
+    days: [date === SATURDAY ? { date, holiday, weekend: true } : { date, holiday }],
     rows,
     shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
   };

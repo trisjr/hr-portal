@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { workCalendar } from '../../shared/calendar.js';
 import { parseLocalDate as d } from '../../shared/time.js';
 import type { ShiftFact } from '../facts.js';
 import { formatDate, formatPercent } from '../format.js';
@@ -56,13 +57,13 @@ describe('ngày và kỳ', () => {
   });
 
   test('recentWorkdays: 5 ngày làm việc kết thúc ở date, bỏ cuối tuần', () => {
-    expect(recentWorkdays(d('2026-12-08'))).toEqual(['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08']);
+    expect(recentWorkdays(d('2026-12-08'), workCalendar([]))).toEqual(['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08']);
     // Thứ 2: lùi qua chủ nhật và thứ 7.
-    expect(recentWorkdays(d('2026-12-07'))).toEqual(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07']);
+    expect(recentWorkdays(d('2026-12-07'), workCalendar([]))).toEqual(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07']);
   });
 
   test('recentWorkdays: date là cuối tuần thì vẫn là điểm cuối, 4 điểm trước là ngày làm việc', () => {
-    expect(recentWorkdays(d('2026-12-12'))).toEqual(['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12']);
+    expect(recentWorkdays(d('2026-12-12'), workCalendar([]))).toEqual(['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12']);
   });
 
   test('periodsByDate: nhóm fact theo ngày, đúng thứ tự dates', () => {

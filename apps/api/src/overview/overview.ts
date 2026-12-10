@@ -2,6 +2,7 @@ import type { OverviewDto } from '@hr-portal/contract';
 import { headDailyData, type HeadDailyData } from '../reports/daily/head.js';
 import { dailyWindow } from '../reports/index.js';
 import type { ReportInput } from '../reports/input.js';
+import { datasetCalendar } from '../shared/calendar.js';
 import { localDateOf, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { audienceFor } from '../site/reports.js';
@@ -32,8 +33,8 @@ export async function loadOverview(deps: SiteDeps, viewer: Viewer): Promise<Over
     rules: deps.rules,
     shifts: deps.config.shifts,
   };
-  const holidays = input.dataset.holidays.map((h) => h.date);
-  const isWorkingDay = (date: LocalDate) => input.rules.isWorkingDay(date, holidays);
+  const calendar = datasetCalendar(input.dataset);
+  const isWorkingDay = (date: LocalDate) => input.rules.isWorkingDay(date, calendar);
   let headDaily: HeadDailyData | undefined;
   const c: OverviewContext = {
     deps,

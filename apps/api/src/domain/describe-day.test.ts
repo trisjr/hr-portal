@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LogworkStatus } from '../shared/model/attendance.js';
 import type { RequestStatus } from '../shared/model/request.js';
+import { workCalendar } from '../shared/calendar.js';
 import type { DayInput } from '../shared/ports/attendance-rules.js';
 import { computeDay, describeDay } from './evaluate-day.js';
 import { D, SCENARIOS, at, d, dayInput, employee, fullDay, leave, record, request } from './fixtures.js';
@@ -81,7 +82,7 @@ describe('describeDay: ô và vi phạm từng ca', () => {
 
   it('R33 ô từng ca', () => {
     expect(cells(dayInput({ workDate: d('2026-12-12') }))).toEqual([null, null]);
-    expect(cells(dayInput({ workDate: d('2026-12-12'), holidays: [d('2026-12-12')] }))).toEqual(['L', 'L']);
+    expect(cells(dayInput({ workDate: d('2026-12-12'), calendar: workCalendar([d('2026-12-12')]) }))).toEqual(['L', 'L']);
     expect(
       cells(dayInput({ record: record({ in1: '08:00', out1: '12:00' }), leaves: [leave('AFTERNOON', 'P')] })),
     ).toEqual(['X', 'P']);
@@ -95,7 +96,7 @@ describe('describeDay: ô và vi phạm từng ca', () => {
     ).toEqual(['PENDING', 'X']);
     expect(cells(dayInput())).toEqual(['Ro', 'Ro']);
     expect(cells(dayInput({ record: record({ in1: '08:05' }), now: at(D, '10:00') }))).toEqual([null, null]);
-    expect(cells(dayInput({ holidays: [D] }))).toEqual(['L', 'L']);
+    expect(cells(dayInput({ calendar: workCalendar([D]) }))).toEqual(['L', 'L']);
     expect(cells(dayInput({ leaves: [leave('MORNING', 'KL'), leave('AFTERNOON', 'Ô')] }))).toEqual(['KL', 'Ô']);
   });
 

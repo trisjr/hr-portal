@@ -504,6 +504,17 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
     ]);
   });
 
+  test('ngày cuối tuần theo lịch được đánh dấu weekend, kể cả khi trùng Ngày lễ; ngày thường không có cờ', async () => {
+    const s = setup('15:00');
+    await s.h.repos.holidays.addDates([parseLocalDate('2026-12-13')], 'Lễ thử');
+    await s.h.cache.refresh();
+    expect((await table(s, '2026-12-11', '2026-12-13')).days).toEqual([
+      { date: '2026-12-11', holiday: false },
+      { date: '2026-12-12', holiday: false, weekend: true },
+      { date: '2026-12-13', holiday: true, weekend: true },
+    ]);
+  });
+
   test('Head chỉ thấy Unit mình: ngày có bản ghi theo Unit của bản ghi, ngày chưa có bản ghi theo Unit hiện tại của người', async () => {
     const s = setup('15:00');
     // TNM003 (hồ sơ ở Pixel) có bản ghi ngày đó ghi Unit Ocean; TNM001 (Ocean) chưa có bản ghi.

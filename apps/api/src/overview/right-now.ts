@@ -12,6 +12,7 @@ import {
 import { attendanceRate } from '../reports/metrics/rates.js';
 import { lateItems } from '../reports/metrics/violations.js';
 import { scopeFacts } from '../reports/scope.js';
+import { datasetCalendar } from '../shared/calendar.js';
 import { isOpenRequest } from '../shared/model/request.js';
 import type { ShiftName } from '../shared/model/attendance.js';
 import type { ShiftConfig } from '../shared/ports/attendance-rules.js';
@@ -79,7 +80,7 @@ export function rightNowBlock(c: OverviewContext): OverviewRightNowDto {
     return { kind: 'nonWorking', reason: holiday ? 'holiday' : 'weekend', holidayName: holiday?.name ?? null };
   }
 
-  const dates = recentWorkdays(today);
+  const dates = recentWorkdays(today, datasetCalendar(dataset));
   const periods = periodsByDate(
     scopeFacts(audience, buildFacts({ dataset, dates, ctx, rules, shifts })).filter((f) => f.eligible),
     dates,

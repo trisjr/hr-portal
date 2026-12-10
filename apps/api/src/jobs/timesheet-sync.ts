@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { punchNoteOf, recordIdOf, type AttendanceRecord, type PunchSlot, type ShiftName } from '../shared/model/attendance.js';
 import { isEligible, type Employee } from '../shared/model/employee.js';
+import { loadCalendar } from '../shared/calendar.js';
 import { requestIdOf, type HrRequest } from '../shared/model/request.js';
 import { TIMESHEET_BATCH_TIMEOUT_MS, type TimesheetRow } from '../shared/ports/timesheet.js';
 import { addDays, localTimeOf, type LocalDate } from '../shared/time.js';
@@ -76,17 +77,18 @@ function rowOf(
 async function timesheetRows(ctx: JobContext, workDate: LocalDate): Promise<TimesheetRow[]> {
   const start = firstDayOf(previousMonthOf(workDate));
   const from = start < ctx.config.goLiveDate ? ctx.config.goLiveDate : start;
-  const [people, records, requests] = await Promise.all([
+  const [people, records, requests, calendar] = await Promise.all([
     ctx.employees.list(),
     ctx.attendance.listInRange(from, workDate),
     ctx.requests.listInRange(from, workDate),
+    loadCalendar(ctx, from, workDate),
   ]);
   const byId = new Map(records.map((r) => [r.recordId, r]));
   const graces = new Map(requests.filter((q) => q.type === 'LATE_GRACE').map((q) => [q.requestId, q]));
   const sorted = [...people].sort((a, b) => a.personnelId.localeCompare(b.personnelId));
   const rows: TimesheetRow[] = [];
   for (let date = from; date <= workDate; date = addDays(date, 1)) {
-    if (ctx.rules.isWeekend(date)) continue;
+    if (ctx.rules.isWeekend(date, calendar)) continue;
     for (const e of sorted) {
       if (isEligible(e, date)) rows.push(rowOf(ctx, e, date, byId.get(recordIdOf(date, e.personnelId)), graces));
     }

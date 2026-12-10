@@ -3,6 +3,7 @@ import { logworkDayBlock } from '../bot/handlers/logwork.js';
 import { isFullDayLeave } from '../jobs/recipients.js';
 import { firstDayOf, lastDayOf, monthClosesAt } from '../jobs/schedule.js';
 import type { MonthRef } from '../jobs/types.js';
+import { loadCalendar } from '../shared/calendar.js';
 import { mayLogwork, mustLogwork, type Employee } from '../shared/model/employee.js';
 import { sameUnit } from '../shared/model/unit.js';
 import { activeCategoryNames, type LogworkEntry } from '../shared/model/logwork.js';
@@ -66,22 +67,21 @@ export async function logworkMonth(
   const last = lastDayOf(month);
   const to = last < today ? last : today;
   const pid = employee.personnelId;
-  const [holidays, leaves, requests, entries, drafts, categories] = await Promise.all([
-    deps.holidays.listInRange(from, to),
+  const [calendar, leaves, requests, entries, drafts, categories] = await Promise.all([
+    loadCalendar(deps, from, to),
     deps.leaves.listInRange(from, to),
     deps.requests.listInRange(from, to),
     deps.logworkEntries.listRange(pid, from, to),
     o.owner ? deps.logworkDrafts.list(pid) : Promise.resolve([]),
     deps.logworkCategories.list(),
   ]);
-  const holidayDates = holidays.map((h) => h.date);
   const byDate = new Map<LocalDate, LogworkEntry[]>();
   for (const e of entries) byDate.set(e.workDate, [...(byDate.get(e.workDate) ?? []), e]);
 
   const days: LogworkDayDto[] = [];
   for (let date = from; date <= to; date = addDays(date, 1)) {
     const dayEntries = byDate.get(date) ?? [];
-    if (logworkDayBlock(employee, date, { today, holidays: holidayDates, config: deps.config, rules: deps.rules }) === null) {
+    if (logworkDayBlock(employee, date, { today, calendar, config: deps.config, rules: deps.rules }) === null) {
       days.push({
         date,
         onLeave: isFullDayLeave(leaves, requests, pid, date),

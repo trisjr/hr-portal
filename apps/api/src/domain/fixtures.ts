@@ -8,6 +8,7 @@ import {
 import type { Employee } from '../shared/model/employee.js';
 import type { Leave, LeaveHalf, LeaveType } from '../shared/model/leave.js';
 import { requestIdOf, type HrRequest, type RequestStatus, type RequestType } from '../shared/model/request.js';
+import { workCalendar } from '../shared/calendar.js';
 import type { DayInput, ShiftConfig } from '../shared/ports/attendance-rules.js';
 import { addDays, instantAt, parseLocalDate, parseLocalTime, type LocalDate } from '../shared/time.js';
 
@@ -143,7 +144,7 @@ export function dayInput(overrides: Partial<DayInput> = {}): DayInput {
     employee: employee(),
     record: null,
     leaves: [],
-    holidays: [],
+    calendar: workCalendar([]),
     requests: [],
     shifts: SHIFTS,
     ...overrides,
@@ -221,7 +222,7 @@ export const SCENARIOS: Array<[string, DayInput]> = [
     dayInput({ record: record({ in2: '13:50', out2: '17:30' }), leaves: [leave('MORNING', 'KL')] }),
   ],
   ['nghỉ cả ngày có mốc', dayInput({ record: fullDay({ in1: '08:40' }), leaves: [leave('FULL_DAY', 'P')] })],
-  ['ngày lễ', dayInput({ holidays: [D], record: fullDay({ in1: '08:40' }) })],
+  ['ngày lễ', dayInput({ calendar: workCalendar([D]), record: fullDay({ in1: '08:40' }) })],
   ['trước GoLive', dayInput({ workDate: d('2026-12-04'), record: fullDay({ in1: '08:40', date: d('2026-12-04') }) })],
   [
     'làm bù tới 18:30, dư phút sau giờ',

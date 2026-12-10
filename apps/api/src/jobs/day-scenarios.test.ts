@@ -3,6 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { SHIFTS, vn } from '../bot/testing/fixtures.js';
 import { attendanceRules } from '../domain/index.js';
+import { workCalendar } from '../shared/calendar.js';
 import { recordIdOf } from '../shared/model/attendance.js';
 import { parseLocalDate, parseLocalTime, type LocalDate } from '../shared/time.js';
 import { daySlots } from './schedule.js';
@@ -173,7 +174,7 @@ describe('D1: kịch bản ngày', () => {
       ]),
     );
     expect(new Set(h.recorder.sent.map((s) => s.intent.kind))).toEqual(new Set(['CHECK_IN', 'CHECK_OUT', 'REPORT']));
-    const slotKinds = daySlots({ date: D, holidays: [], shifts: SHIFTS, goLiveDate: D, rules: attendanceRules }).map((s) => s.kind);
+    const slotKinds = daySlots({ date: D, calendar: workCalendar([]), shifts: SHIFTS, goLiveDate: D, rules: attendanceRules }).map((s) => s.kind);
     expect(slotKinds.sort()).toEqual(
       ['ABSENT_AM', 'ABSENT_PM', 'CHAIN_1800', 'CHECK_IN_AM', 'CHECK_IN_PM', 'CHECK_OUT_AM', 'CHECK_OUT_PM', 'END_OF_DAY'],
     );

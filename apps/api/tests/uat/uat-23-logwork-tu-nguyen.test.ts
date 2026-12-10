@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { FIXTURE_EMPLOYEES, vn } from '../../src/bot/testing/fixtures.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
 import { unitOf } from '../../src/reports/testing/fixtures.js';
+import { workCalendar } from '../../src/shared/calendar.js';
 import type { Employee } from '../../src/shared/model/employee.js';
 import { loadReport } from '../../src/site/reports.js';
 import { checkOutOf, d, messageIn, metricsOf, sectionOf, SiteSim, viewIn } from './support.js';
@@ -174,7 +175,7 @@ describe('Nghĩa vụ không đổi', () => {
       workDate: d(DAY),
       record: await sim.record('TNM001', DAY),
       leaves: [],
-      holidays: [],
+      calendar: workCalendar([]),
       requests: (await h.repos.requests.listInRange(d(DAY), d(DAY))).filter((r) => r.personnelId === 'TNM001'),
       shifts: h.config.shifts,
       goLiveDate: h.config.goLiveDate,

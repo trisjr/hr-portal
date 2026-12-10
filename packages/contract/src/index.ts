@@ -618,11 +618,12 @@ export interface AttendanceTableRowDto {
 
 /**
  * Bảng Attendance detail (`GET /api/attendance-detail?from=&to=`, tối đa 7 ngày): mọi người trong phạm vi người xem,
- * sắp theo mã nhân viên. `holiday`: ngày đó là Ngày lễ. `shifts`: giờ ca theo cấu hình như `TodayDto.shifts`, để web biết
+ * sắp theo mã nhân viên. `holiday`: ngày đó là Ngày lễ. `weekend`: chỉ có (luôn `true`) khi ngày đó là Thứ 7, CN mà công ty
+ * nghỉ theo lịch chung (ADR 0015). `shifts`: giờ ca theo cấu hình như `TodayDto.shifts`, để web biết
  * ca hôm nay đã bắt đầu chưa.
  */
 export interface AttendanceTableDto {
-  days: { date: LocalDateStr; holiday: boolean }[];
+  days: { date: LocalDateStr; holiday: boolean; weekend?: true }[];
   rows: AttendanceTableRowDto[];
   shifts: TodayDto['shifts'];
 }
