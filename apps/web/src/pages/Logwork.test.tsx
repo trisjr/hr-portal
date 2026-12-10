@@ -761,29 +761,43 @@ describe('Connect an AI agent', () => {
     lastUsedAt: null,
     ...over,
   });
-  const panel = () => screen.getByRole('region', { name: 'Connect an AI agent' });
+  const panel = () => screen.getByRole('dialog', { name: 'Connect an AI agent' });
+  /** Bấm nút trên header, chờ dialog quản lý token mở. */
+  async function openAgent() {
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect an AI agent' }));
+    return screen.findByRole('dialog', { name: 'Connect an AI agent' });
+  }
 
   function setupAgent(tokens: PersonalAccessTokenDto[], extra: Parameters<typeof mockApi>[0] = {}) {
     return mockApi({ 'GET /api/me': () => json(mcpMe), [PAGE]: () => json(month()), [TOKENS]: () => json(tokens), ...extra });
   }
 
-  test('tính năng tắt: không có panel, không gọi API token', async () => {
+  test('tính năng tắt: không có nút, không gọi API token', async () => {
     const mock = setupAgent([], { 'GET /api/me': () => json(memberMe) });
     renderRoute(`/logwork/${MONTH}`);
     await screen.findByRole('region', { name: DEC_9 });
-    expect(screen.queryByRole('region', { name: 'Connect an AI agent' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Connect an AI agent' })).not.toBeInTheDocument();
     expect(callsTo(mock, TOKENS)).toHaveLength(0);
   });
 
-  test('người ghi tự nguyện (ADR 0013): có panel và danh sách token như người phải logwork', async () => {
+  test('nút nằm trên header; danh sách token chỉ tải khi mở dialog', async () => {
+    const mock = setupAgent([token()]);
+    renderRoute(`/logwork/${MONTH}`);
+    await screen.findByRole('region', { name: DEC_9 });
+    expect(screen.getByRole('button', { name: 'Connect an AI agent' })).toBeInTheDocument();
+    expect(callsTo(mock, TOKENS)).toHaveLength(0);
+    expect(await within(await openAgent()).findByText('Claude Code laptop')).toBeInTheDocument();
+  });
+
+  test('người ghi tự nguyện (ADR 0013): có nút và danh sách token như người phải logwork', async () => {
     const mock = setupAgent([token()], { [PAGE]: () => json(month({ required: false })) });
     renderRoute(`/logwork/${MONTH}`);
     await screen.findByText(OPTIONAL);
-    expect(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByText('Claude Code laptop')).toBeInTheDocument();
+    expect(await within(await openAgent()).findByText('Claude Code laptop')).toBeInTheDocument();
     expect(callsTo(mock, TOKENS)).toHaveLength(1);
   });
 
-  test('xem logwork người khác: không có panel, không gọi API token', async () => {
+  test('xem logwork người khác: không có nút, không gọi API token', async () => {
     const other = month({ person: { personnelId: 'P2', fullName: 'Trần Thị B' } });
     const mock = mockApi({
       'GET /api/me': () => json({ ...mcpMe, employee: { ...memberMe.employee!, role: 'Head' } }),
@@ -792,14 +806,14 @@ describe('Connect an AI agent', () => {
     });
     renderRoute(`/logwork/${MONTH}?person=P2`);
     await screen.findByRole('region', { name: DEC_8 });
-    expect(screen.queryByRole('region', { name: 'Connect an AI agent' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Connect an AI agent' })).not.toBeInTheDocument();
     expect(callsTo(mock, TOKENS)).toHaveLength(0);
   });
 
   test('liệt kê token: tên, ngày tạo, hạn và lần dùng gần nhất ("Never" khi chưa dùng)', async () => {
     setupAgent([token(), token({ id: 'T2', name: 'VS Code', lastUsedAt: '2026-12-08T03:00:00.000Z' })]);
     renderRoute(`/logwork/${MONTH}`);
-    const list = within(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByRole('list', { name: 'Your tokens' }));
+    const list = within(await within(await openAgent()).findByRole('list', { name: 'Your tokens' }));
     const [first, second] = list.getAllByRole('listitem').map((l) => within(l));
     expect(first!.getByText('Claude Code laptop')).toBeInTheDocument();
     expect(first!.getByText('Created 01/12/2026 09:30')).toBeInTheDocument();
@@ -812,7 +826,7 @@ describe('Connect an AI agent', () => {
   test('chưa có token: trạng thái trống mời tạo token', async () => {
     setupAgent([]);
     renderRoute(`/logwork/${MONTH}`);
-    expect(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByText('No tokens yet')).toBeInTheDocument();
+    expect(await within(await openAgent()).findByText('No tokens yet')).toBeInTheDocument();
     expect(within(panel()).getAllByRole('button', { name: 'Create token' }).length).toBeGreaterThan(0);
   });
 
@@ -820,7 +834,7 @@ describe('Connect an AI agent', () => {
     let calls = 0;
     const mock = setupAgent([], { [TOKENS]: () => (calls++ === 0 ? json({ error: 'Database is down.' }, 500) : json([token()])) });
     renderRoute(`/logwork/${MONTH}`);
-    const alert = await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByRole('alert');
+    const alert = await within(await openAgent()).findByRole('alert');
     expect(alert).toHaveTextContent('Database is down.');
     fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(await within(panel()).findByText('Claude Code laptop')).toBeInTheDocument();
@@ -844,7 +858,7 @@ describe('Connect an AI agent', () => {
         'POST /api/personal-tokens': () => json(created()),
       });
       renderRoute(`/logwork/${MONTH}`);
-      await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByText('No tokens yet');
+      await within(await openAgent()).findByText('No tokens yet');
       const form = openCreate();
       expect(form.getByRole('button', { name: 'Create' })).toBeDisabled();
       fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: '  Claude Code laptop  ' } });
@@ -874,19 +888,19 @@ describe('Connect an AI agent', () => {
     test('đóng dialog: secret biến mất; tải lại trang cũng không có lại', async () => {
       setupAgent([], { 'POST /api/personal-tokens': () => json(created()) });
       const first = renderRoute(`/logwork/${MONTH}`);
-      await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByText('No tokens yet');
+      await within(await openAgent()).findByText('No tokens yet');
       const form = openCreate();
       fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'Claude Code laptop' } });
       fireEvent.click(form.getByRole('button', { name: 'Create' }));
       await screen.findByDisplayValue(SECRET);
 
       fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Token created' })).not.toBeInTheDocument());
       expect(screen.queryByDisplayValue(SECRET)).not.toBeInTheDocument();
 
       first.unmount();
       renderRoute(`/logwork/${MONTH}`);
-      await screen.findByRole('region', { name: 'Connect an AI agent' });
+      await within(await openAgent()).findByText('No tokens yet');
       expect(screen.queryByDisplayValue(SECRET)).not.toBeInTheDocument();
       expect(document.body).not.toHaveTextContent(SECRET);
     });
@@ -896,7 +910,7 @@ describe('Connect an AI agent', () => {
       vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
       setupAgent([], { 'POST /api/personal-tokens': () => json(created()) });
       renderRoute(`/logwork/${MONTH}`);
-      await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByText('No tokens yet');
+      await within(await openAgent()).findByText('No tokens yet');
       const form = openCreate();
       fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'Claude Code laptop' } });
       fireEvent.click(form.getByRole('button', { name: 'Create' }));
@@ -914,7 +928,7 @@ describe('Connect an AI agent', () => {
         'POST /api/personal-tokens': () => (posts++ === 0 ? json({ error: 'Name must be 1 to 100 characters.' }, 400) : json(created())),
       });
       renderRoute(`/logwork/${MONTH}`);
-      await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByText('No tokens yet');
+      await within(await openAgent()).findByText('No tokens yet');
       const form = openCreate();
       fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'x' } });
       fireEvent.click(form.getByRole('button', { name: 'Create' }));
@@ -935,7 +949,7 @@ describe('Connect an AI agent', () => {
         },
       });
       renderRoute(`/logwork/${MONTH}`);
-      fireEvent.click(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByRole('button', { name: 'Revoke Claude Code laptop' }));
+      fireEvent.click(await within(await openAgent()).findByRole('button', { name: 'Revoke Claude Code laptop' }));
       fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Revoke' }));
       await waitFor(() => expect(within(panel()).queryByText('Claude Code laptop')).not.toBeInTheDocument());
       expect(within(panel()).getByText('VS Code')).toBeInTheDocument();
@@ -945,7 +959,7 @@ describe('Connect an AI agent', () => {
     test('thu hồi: bấm Revoke mở hộp xác nhận nêu tên token, chưa gọi API', async () => {
       const mock = setupAgent([token()]);
       renderRoute(`/logwork/${MONTH}`);
-      fireEvent.click(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByRole('button', { name: 'Revoke Claude Code laptop' }));
+      fireEvent.click(await within(await openAgent()).findByRole('button', { name: 'Revoke Claude Code laptop' }));
       const dialog = await screen.findByRole('alertdialog');
       expect(dialog).toHaveTextContent('Revoke Claude Code laptop?');
       expect(dialog).toHaveTextContent('stop working immediately');
@@ -955,7 +969,7 @@ describe('Connect an AI agent', () => {
     test('thu hồi: Cancel không gọi API, token vẫn còn', async () => {
       const mock = setupAgent([token()]);
       renderRoute(`/logwork/${MONTH}`);
-      fireEvent.click(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByRole('button', { name: 'Revoke Claude Code laptop' }));
+      fireEvent.click(await within(await openAgent()).findByRole('button', { name: 'Revoke Claude Code laptop' }));
       fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
       await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
       expect(within(panel()).getByText('Claude Code laptop')).toBeInTheDocument();
@@ -968,7 +982,7 @@ describe('Connect an AI agent', () => {
         'DELETE /api/personal-tokens/T1': () => (deletes++ === 0 ? json({ error: 'Not found.' }, 404) : json({ id: 'T1' })),
       });
       renderRoute(`/logwork/${MONTH}`);
-      fireEvent.click(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByRole('button', { name: 'Revoke Claude Code laptop' }));
+      fireEvent.click(await within(await openAgent()).findByRole('button', { name: 'Revoke Claude Code laptop' }));
       fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Revoke' }));
       const alert = await within(panel()).findByRole('alert');
       expect(alert).toHaveTextContent('Not found.');
@@ -980,7 +994,7 @@ describe('Connect an AI agent', () => {
     test('token API báo hết hạn vẫn hiện, ghi "Expired"', async () => {
       setupAgent([token({ expiresAt: '2026-12-01T02:30:00.000Z', expired: true })]);
       renderRoute(`/logwork/${MONTH}`);
-      expect(await within(await screen.findByRole('region', { name: 'Connect an AI agent' })).findByText('Expired 01/12/2026 09:30')).toBeInTheDocument();
+      expect(await within(await openAgent()).findByText('Expired 01/12/2026 09:30')).toBeInTheDocument();
     });
   });
 });

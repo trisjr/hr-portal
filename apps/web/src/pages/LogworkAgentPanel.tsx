@@ -3,7 +3,7 @@ import {
   type PersonalAccessTokenCreatedDto,
   type PersonalAccessTokenDto,
 } from '@hr-portal/contract';
-import { CopyIcon, KeyRoundIcon, PlusIcon } from 'lucide-react';
+import { BotIcon, CopyIcon, KeyRoundIcon, PlusIcon } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
@@ -21,7 +21,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Textarea } from '@/components/ui/textarea';
@@ -220,11 +220,11 @@ function TokenRow({ token, busy, onRevoke }: { token: PersonalAccessTokenDto; bu
 }
 
 /**
- * Panel "Connect an AI agent" của trang Logwork (ADR 0010, ADR 0013): mọi người `Active` tạo, xem và thu hồi Token cá nhân để agent
- * AI của mình ghi logwork qua `/mcp`. Chỉ dựng ở trang của chính người xem khi tính năng bật. Đang tải thì hiện skeleton
- * trong khung panel; tải, tạo hay thu hồi lỗi thì báo lỗi kèm nút Retry; trang Logwork vẫn dùng được.
+ * Nội dung dialog "Connect an AI agent" của trang Logwork (ADR 0010, ADR 0013): mọi người `Active` tạo, xem và thu hồi Token cá
+ * nhân để agent AI của mình ghi logwork qua `/mcp`. Chỉ dựng khi dialog mở, nên danh sách token chỉ tải lúc đó. Đang tải thì
+ * hiện skeleton; tải, tạo hay thu hồi lỗi thì báo lỗi kèm nút Retry.
  */
-export function AgentPanel() {
+function AgentTokens() {
   const { state, retry, refresh } = useApi<PersonalAccessTokenDto[]>('/api/personal-tokens');
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<string | null>(null);
@@ -232,7 +232,6 @@ export function AgentPanel() {
   const [confirming, setConfirming] = useState<PersonalAccessTokenDto | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const headingId = useId();
 
   const revoke = (token: PersonalAccessTokenDto) => {
     if (revoking !== null) return;
@@ -258,54 +257,35 @@ export function AgentPanel() {
   );
 
   return (
-    <section aria-labelledby={headingId} className="@container mt-6 rounded-md border bg-card">
-      {/* Panel hẹp dưới 36rem: nút xuống dưới chữ, tràn ngang (như `ListSection`). */}
-      <div className="flex flex-col gap-2.5 px-3.5 py-3 @xl:flex-row @xl:items-start @xl:justify-between @xl:gap-4">
-        <div className="min-w-0">
-          <h2 id={headingId} className="label-caps text-label">
-            Connect an AI agent
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Let your own AI agent, such as Claude Code or VS Code, read and add your logwork with a personal token.
-          </p>
-        </div>
-        {state.status === 'ready' && state.data.length > 0 && <div className="shrink-0">{createButton('h-11 w-full md:h-8 @xl:w-auto')}</div>}
-      </div>
-      {state.status === 'loading' && (
-        <div className="border-t px-3.5 py-3">
-          <LoadingState variant="text" lines={2} />
-        </div>
-      )}
+    <div className="flex min-w-0 flex-col gap-3">
+      {state.status === 'loading' && <LoadingState variant="text" lines={2} />}
       {state.status === 'error' && (
-        <div className="border-t p-3.5">
-          <ErrorState title="Unable to load tokens" onRetry={retry}>
-            {state.error.message}
-          </ErrorState>
-        </div>
+        <ErrorState title="Unable to load tokens" onRetry={retry}>
+          {state.error.message}
+        </ErrorState>
       )}
       {state.status === 'ready' && state.data.length === 0 && (
-        <div className="border-t p-3.5">
-          <EmptyState title="No tokens yet" icon={<KeyRoundIcon className="size-5" aria-hidden="true" />} action={createButton('h-11 md:h-8')}>
-            Create a token to connect your AI agent to your logwork.
-          </EmptyState>
-        </div>
+        <EmptyState title="No tokens yet" icon={<KeyRoundIcon className="size-5" aria-hidden="true" />} action={createButton('h-11 md:h-8')}>
+          Create a token to connect your AI agent to your logwork.
+        </EmptyState>
       )}
       {state.status === 'ready' && state.data.length > 0 && (
-        <ul aria-label="Your tokens" className="divide-y border-t">
-          {state.data.map((t) => (
-            <TokenRow key={t.id} token={t} busy={revoking !== null} onRevoke={() => {
-                setConfirming(t);
-                setConfirmOpen(true);
-              }} />
-          ))}
-        </ul>
+        <>
+          <div className="flex justify-end">{createButton('h-11 w-full md:h-8 sm:w-auto')}</div>
+          <ul aria-label="Your tokens" className="divide-y rounded-md border">
+            {state.data.map((t) => (
+              <TokenRow key={t.id} token={t} busy={revoking !== null} onRevoke={() => {
+                  setConfirming(t);
+                  setConfirmOpen(true);
+                }} />
+            ))}
+          </ul>
+        </>
       )}
       {failure !== null && (
-        <div className="border-t p-3.5">
-          <ErrorState title={failure.title} onRetry={failure.retry}>
-            {failure.message}
-          </ErrorState>
-        </div>
+        <ErrorState title={failure.title} onRetry={failure.retry}>
+          {failure.message}
+        </ErrorState>
       )}
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent className="bg-popover shadow-none">
@@ -328,6 +308,30 @@ export function AgentPanel() {
         </AlertDialogContent>
       </AlertDialog>
       {creating && <CreateTokenDialog onClose={() => setCreating(false)} onCreated={refresh} />}
-    </section>
+    </div>
+  );
+}
+
+/**
+ * Nút "Connect an AI agent" trên header trang Logwork, mở dialog quản lý token. Kết nối agent là cài đặt làm một lần nên nằm
+ * trong dialog, không chiếm chỗ cuối trang: tháng nhiều logwork thì không phải kéo xuống mới thấy.
+ */
+export function AgentButton() {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="outline" className="max-md:h-11">
+          <BotIcon aria-hidden="true" />
+          Connect an AI agent
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Connect an AI agent</DialogTitle>
+          <DialogDescription>Let your own AI agent, such as Claude Code or VS Code, read and add your logwork with a personal token.</DialogDescription>
+        </DialogHeader>
+        <AgentTokens />
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -51,7 +51,7 @@ import { useLiveReload } from '@/lib/use-live-reload';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
 import { Forbidden } from './Forbidden';
-import { AgentPanel } from './LogworkAgentPanel';
+import { AgentButton } from './LogworkAgentPanel';
 import { NotFoundPage } from './NotFound';
 
 /** `YYYY-MM`, khớp `parseMonth` của API. */
@@ -936,10 +936,14 @@ function LogworkLoader({ month, person, people }: { month: string; person: strin
       ? [...people, { personnelId: shown.personnelId, label: `${shown.personnelId} - ${shown.fullName}` }]
       : people;
   // Thứ tự theo việc chính: bản nháp chờ xác nhận (không thuộc tháng nào) đứng trên thanh chuyển tháng; panel ClickUp
-  // đi theo tuần của tháng đang xem nên nằm dưới bảng tháng; kết nối agent là cài đặt làm một lần nên xuống cuối trang.
+  // đi theo tuần của tháng đang xem nên nằm dưới bảng tháng; kết nối agent là cài đặt làm một lần nên mở bằng nút trên header.
   return (
     <section>
-      <PageHeader title="Logwork" description={state.status === 'ready' ? description(state.data, own) : ABOUT} />
+      <PageHeader
+        title="Logwork"
+        description={state.status === 'ready' ? description(state.data, own) : ABOUT}
+        actions={me.logworkMcpEnabled === true && own ? <AgentButton /> : undefined}
+      />
       {options !== null && <PersonSwitcher month={month} people={options} value={person ?? myId} />}
       {own && state.data.drafts.length > 0 && (
         <DraftsPanel
@@ -961,7 +965,6 @@ function LogworkLoader({ month, person, people }: { month: string; person: strin
           aside={me.clickUpArchiveEnabled === true && own ? <ClickUpSyncPanel month={month} /> : null}
         />
       )}
-      {me.logworkMcpEnabled === true && own && <AgentPanel />}
     </section>
   );
 }
