@@ -627,7 +627,8 @@ export interface AttendanceTableDto {
 /**
  * Ô "chưa vào ca" của khối Right now, đổi nghĩa theo giờ (server quyết để web không tự tính giờ ca). Ca sáng và ca chiều
  * mỗi ca có pha của mình: trước khi khung In ca sáng mở là `beforeWindow`; từ lúc khung In của một ca mở tới giờ thành ca
- * vắng (08:30 sáng, 14:00 chiều) là `notCheckedIn` (Chưa check-in, danh sách như mục "Not Checked In" của báo cáo ngày);
+ * vắng (08:30 sáng, 14:00 chiều) là `notCheckedIn` (Chưa check-in theo GLOSSARY: ca có khung In đã mở mà chưa có In; từ
+ * 13:15 tới 14:00 có thể khác mục "Not Checked In" của báo cáo ngày);
  * còn lại là `absent` (ca vắng hôm nay còn chờ quyết, kể cả Pending).
  * `people` tối đa 8 dòng, `total` là tổng thật (Chưa check-in đếm theo người, ca vắng đếm theo ca).
  */
@@ -668,8 +669,8 @@ export type OverviewRightNowDto =
        */
       absence: Record<LeaveType | 'Ro', number>;
       /**
-       * Ca thiếu mốc như mục "Missing Data" của báo cáo ngày: một mục mỗi người mỗi ngày, gồm Out chiều còn thiếu của ngày
-       * làm việc trước.
+       * Ca thiếu mốc, đếm theo ca trên danh sách "Missing Data" của báo cáo ngày (gồm Out chiều còn thiếu của ngày làm việc
+       * trước): người thiếu cả hai ca của một ngày là 2.
        */
       missingEntries: number;
       /** Ca đang mở, đếm theo ca. */
