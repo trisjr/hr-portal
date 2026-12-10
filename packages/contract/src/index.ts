@@ -623,3 +623,169 @@ export interface AttendanceTableDto {
   rows: AttendanceTableRowDto[];
   shifts: TodayDto['shifts'];
 }
+
+/** Một người trong các danh sách tên của Overview. */
+export interface OverviewPersonDto {
+  personnelId: string;
+  fullName: string;
+}
+
+/**
+ * Ô "chưa vào ca" của khối Right now, đổi nghĩa theo giờ (server quyết để web không tự tính giờ ca). Ca sáng và ca chiều
+ * mỗi ca có pha của mình: trước khi khung In ca sáng mở là `beforeWindow`; từ lúc khung In của một ca mở tới giờ thành ca
+ * vắng (08:30 sáng, 14:00 chiều) là `notCheckedIn` (Chưa check-in theo GLOSSARY: ca có khung In đã mở mà chưa có In; từ
+ * 13:15 tới 14:00 có thể khác mục "Not Checked In" của báo cáo ngày);
+ * còn lại là `absent` (ca vắng hôm nay còn chờ quyết, kể cả Pending).
+ * `people` tối đa 8 dòng, `total` là tổng thật (Chưa check-in đếm theo người, ca vắng đếm theo ca).
+ */
+export type OverviewNotYetInDto =
+  | { phase: 'beforeWindow'; opensAt: IsoDateTime }
+  | {
+      phase: 'notCheckedIn';
+      /** Giờ ô này thành ca vắng. */
+      until: IsoDateTime;
+      total: number;
+      people: OverviewPersonDto[];
+    }
+  | ({ phase: 'absent' } & OverviewAbsentShiftsDto);
+
+/** Ca vắng hôm nay còn chờ quyết (kể cả Pending), đếm theo ca; `people` tối đa 8 dòng, `total` là tổng thật. */
+export interface OverviewAbsentShiftsDto {
+  total: number;
+  people: (OverviewPersonDto & { shift: ShiftName })[];
+}
+
+/**
+ * Khối "Right now" của Overview. Ngày không làm việc (cuối tuần, Ngày lễ) chỉ có lý do. Số liệu lấy từ đúng các hàm của
+ * báo cáo ngày, nên bằng số báo cáo ngày hôm nay hiện cùng lúc.
+ */
+export type OverviewRightNowDto =
+  | { kind: 'nonWorking'; reason: 'weekend' | 'holiday'; holidayName: string | null }
+  | {
+      kind: 'working';
+      /** Người có ít nhất một ca phải chấm công (sau nghỉ phép, Ngày lễ, người không phải chấm công). */
+      mustPunch: number;
+      /** Người đã có mốc In ở ít nhất một ca phải chấm công. */
+      checkedIn: number;
+      /** Chưa check-out, đếm theo người. */
+      notCheckedOut: number;
+      /** Đi muộn đếm theo ca có mốc In muộn; `graced`: số ca trong đó được Ân hạn. */
+      late: { total: number; graced: number };
+      /**
+       * Nghỉ và vắng, đếm theo người mỗi loại: P, Ô, KL là nghỉ phép hoặc ca vắng đã quyết loại đó; Ro là Vắng không phép
+       * (ca vắng Admin quyết Ro).
+       */
+      absence: Record<LeaveType | 'Ro', number>;
+      /**
+       * Ca thiếu mốc, đếm theo ca trên danh sách "Missing Data" của báo cáo ngày (gồm Out chiều còn thiếu của ngày làm việc
+       * trước): người thiếu cả hai ca của một ngày là 2.
+       */
+      missingEntries: number;
+      /** Ca đang mở, đếm theo ca. */
+      openShifts: number;
+      notYetIn: OverviewNotYetInDto;
+      /**
+       * Chỉ có từ khi khung In chiều mở tới 14:00, lúc ô chưa vào ca là Chưa check-in ca chiều: ca vắng sáng còn chờ quyết,
+       * để Head vẫn thấy chúng. Ngoài khung đó không có trường này.
+       */
+      morningAbsences?: OverviewAbsentShiftsDto;
+    };
+
+/** Số việc chờ quyết của một loại; `oldestWorkDate` (ngày công cũ nhất) chỉ có khi `count > 0`. */
+export interface OverviewPendingCountDto {
+  count: number;
+  oldestWorkDate?: LocalDateStr;
+}
+
+/**
+ * Khối "Awaiting decision" của Overview (Admin, CEO, owner; Head không có): việc còn mở (`Chờ duyệt`, `Tạm hoãn`) đếm
+ * như trang Approvals, không gồm việc của chính người xem. `monthClose` chỉ có từ ngày làm việc cuối tháng tới giờ chốt
+ * công (10:30 ngày 1 tháng sau) và khi còn ca vắng hoặc ngày thiếu logwork của tháng đó chưa quyết; dòng này đếm cả
+ * công ty, kể cả việc của chính người xem.
+ */
+export interface OverviewAwaitingDecisionDto {
+  lateGrace: OverviewPendingCountDto;
+  absentShifts: OverviewPendingCountDto;
+  missingLogwork: OverviewPendingCountDto;
+  monthClose?: {
+    /** Tháng sắp chốt, `MM/YYYY`. */
+    month: string;
+    closesAt: IsoDateTime;
+    absentShifts: number;
+    missingLogwork: number;
+  };
+}
+
+/**
+ * Khối "Operational health" của Overview (Admin, CEO, owner), cùng hàm với hai mục "Failed Notifications" và
+ * "Data Errors" của báo cáo ngày Admin hôm nay.
+ */
+export interface OverviewHealthDto {
+  /**
+   * Thông báo hôm nay gửi `Lỗi`, hoặc còn `Chờ gửi` từ 15 phút. `type`: tên loại thông báo đã dịch như báo cáo;
+   * `error`: `null` khi flow chưa ghi lỗi (chưa gửi được sau 15 phút).
+   */
+  notificationFailures: { recipient: string; type: string; error: string | null }[];
+  /** Lỗi dữ liệu, mỗi lỗi một câu như mục "Data Errors" của báo cáo. */
+  dataErrors: string[];
+}
+
+/**
+ * Khối "5-day trend" của Overview: On-time và Attendance hôm nay kèm sparkline 5 ngày làm việc kết thúc hôm nay, đúng
+ * figure của báo cáo ngày (Admin, Head) cùng lúc. Head chỉ có On-time của Unit mình (báo cáo Head không có Attendance).
+ * `openShifts`: Ca đang mở hôm nay, Attendance bỏ khỏi mẫu số; 0 khi ngày đã đóng.
+ */
+export interface OverviewTrendDto {
+  onTime: ReportFigureDto;
+  attendance?: { figure: ReportFigureDto; openShifts: number };
+}
+
+/**
+ * Khối "Unit comparison" của Overview: Attendance Rate và On-time Rate từng Unit từ Thứ 2 tới hôm nay, theo thứ tự xếp
+ * hạng Unit của báo cáo tuần.
+ */
+export interface OverviewUnitComparisonDto {
+  units: { unit: string; attendance: OverviewUnitRateDto; onTime: OverviewUnitRateDto }[];
+}
+
+/**
+ * Một tỷ lệ của Unit: `value` từ 0 tới 1, `null` khi Unit không có ca nào để tính; `display` là chữ đã định dạng như số
+ * của báo cáo (`92.0%`, `—` khi `null`, không hiện 0%).
+ */
+export interface OverviewUnitRateDto {
+  value: number | null;
+  display: string;
+}
+
+/**
+ * Trang Overview (`GET /api/overview`): hôm nay theo giờ VN, không chọn ngày. Mỗi khối là một trường; khối vai người
+ * xem không được thấy thì không có trường đó. `unit`: `null` là toàn công ty (Admin, CEO, owner), tên Unit là Head xem
+ * Unit mình. `generatedAt`: lúc server dựng dữ liệu ("Updated HH:MM").
+ */
+export interface OverviewDto {
+  date: LocalDateStr;
+  generatedAt: IsoDateTime;
+  unit: string | null;
+  rightNow: OverviewRightNowDto;
+  awaitingDecision?: OverviewAwaitingDecisionDto;
+  /** Không có với Head. */
+  health?: OverviewHealthDto;
+  trend: OverviewTrendDto;
+  /** Chỉ Admin, CEO, owner; Head không có. */
+  unitComparison?: OverviewUnitComparisonDto;
+  /**
+   * Người vi phạm lặp lại của tuần này (Thứ 2 tới hôm nay) trong phạm vi người xem, cùng quy tắc với báo cáo tuần: từ 2
+   * vi phạm trở lên, nhiều vi phạm trước rồi theo tên. Mọi vai xem được Overview đều có khối này.
+   */
+  repeatViolators: OverviewRepeatViolatorDto[];
+  /**
+   * Chỉ Head, từ 15:00: thành viên phải logwork, có ca phải làm hôm nay mà chưa có dòng logwork nào, như mục "Without
+   * Logwork" của báo cáo ngày Head. Không có trường này với vai khác, ngày không làm việc và trước 15:00.
+   */
+  noLogwork?: OverviewPersonDto[];
+}
+
+export interface OverviewRepeatViolatorDto extends OverviewPersonDto {
+  /** Số vi phạm trong tuần tới hôm nay. */
+  count: number;
+}

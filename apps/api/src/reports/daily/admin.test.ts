@@ -52,7 +52,6 @@ test('adminDaily: sections đúng thứ tự và đúng kind, bỏ hai list Chec
     ['list', H.notCheckedOut],
     ['list', H.leaves],
     ['list', H.missing],
-    ['metrics', H.audit],
     ['metrics', H.exceptions],
     ['list', H.dataErrors],
     ['list', H.notifications],
@@ -250,43 +249,6 @@ test('adminDaily 00:00 hôm sau: cùng người chuyển sang thiếu dữ liệ
   const dung = data.missing.find((m) => m.person.personnelId === id('dung'));
   expect(dung?.missingPunches).toEqual([LABELS.common.punch('Out', LABELS.common.afternoon)]);
   expect(names(data.checkOut.notYet)).not.toContain(PEOPLE.dung.fullName);
-});
-
-test('adminDaily: đơn tạo 17:00Z tính vào ngày kế tiếp', () => {
-  const dataset = world();
-  dataset.requests = [
-    makeRequest({
-      personnelId: id('an'),
-      type: 'MISSING_PUNCH',
-      approver: id('chi'),
-      createdAt: new Date('2026-12-07T17:00:00Z'),
-    }),
-  ];
-  const input: ReportInput = {
-    audience: { role: 'Admin' },
-    dataset,
-    ctx: ctxAt('2026-12-08T11:00:00Z'),
-    rules: scriptedRules(),
-    shifts: SHIFTS,
-  };
-  expect(adminDailyData(input, d('2026-12-08')).audit).toEqual({ sent: 1, pending: 1, approved: 0, rejected: 0 });
-  expect(adminDailyData(input, d('2026-12-07')).audit.sent).toBe(0);
-});
-
-test('adminDaily: giải trình tách theo trạng thái', () => {
-  const dataset = world();
-  const created = new Date('2026-12-08T03:00:00Z');
-  const base = { createdAt: created, personnelId: id('an'), approver: id('chi') };
-  dataset.requests = [
-    makeRequest({ ...base, type: 'LATE_GRACE', status: 'Đã duyệt' }),
-    makeRequest({ ...base, type: 'MISSING_PUNCH', status: 'Từ chối' }),
-    makeRequest({ ...base, type: 'NO_LOGWORK', shift: null }),
-  ];
-  const data = adminDailyData(
-    { audience: { role: 'Admin' }, dataset, ctx: ctxAt('2026-12-08T11:00:00Z'), rules: scriptedRules(), shifts: SHIFTS },
-    d('2026-12-08'),
-  );
-  expect(data.audit).toEqual({ sent: 3, pending: 1, approved: 1, rejected: 1 });
 });
 
 test('adminDaily: chấm hộ đếm theo recordId, không theo dòng log', () => {

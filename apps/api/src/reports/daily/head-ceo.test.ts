@@ -56,17 +56,6 @@ test('headDaily: JSON không chứa tên hay mã của Unit khác', () => {
   expect(json).toContain(PEOPLE.an.fullName);
 });
 
-test('headDaily: đơn chờ chỉ có approver là Head của Unit, không có LATE_GRACE', () => {
-  const data = headDailyData(input(head('Ocean')), MATRIX_DATE);
-  // Cùng Unit còn đơn LATE_GRACE của Yến nhưng approver là Admin.
-  expect(data.pending.map((p) => p.request.type)).toEqual(['MISSING_PUNCH']);
-  const doc = renderHeadDaily(data);
-  const section = doc.sections.find((s) => s.heading === LABELS.headDaily.headings.pending);
-  if (section?.kind !== 'list') throw new Error('Thiếu mục đơn chờ');
-  expect(section.items.map((i) => i.approvalRequestId)).toEqual([data.pending[0]!.request.requestId]);
-  expect(JSON.stringify(doc)).not.toContain(LABELS.common.requestType.LATE_GRACE);
-});
-
 test('headDaily: Unit không có thành viên hiện emptyText', () => {
   const doc = renderHeadDaily(headDailyData(input(head('Pixel')), MATRIX_DATE));
   const data = headDailyData(input(head('Pixel')), MATRIX_DATE);
@@ -138,7 +127,6 @@ test('headDaily: sections đúng thứ tự, bỏ list Attendance cũ', () => {
     ['metrics', H.onTime],
     ['breakdown', H.status],
     ['ranking', H.late],
-    ['list', H.pending],
     ['list', H.absent],
     ['list', H.notCheckedOut],
     ['list', H.noLogwork],

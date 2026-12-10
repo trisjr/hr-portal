@@ -49,14 +49,13 @@ test('/bao-cao redirect sang /bao-cao/ngay/<hôm nay>', async () => {
   expect(callsTo(mock, `GET /api/reports/ngay/${today}`)).toHaveLength(1);
 });
 
-test('/tong-quan redirect sang báo cáo ngày của hôm nay theo giờ VN', async () => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date('2026-12-31T20:00:00.000Z')); // 03:00 ngày 01/01/2027 giờ VN
+test('/tong-quan là trang Overview, không còn chuyển sang báo cáo ngày', async () => {
   const mock = mockApi({
     'GET /api/me': () => json({ ...me, employee: { ...me.employee, role: 'Admin' } }),
-    'GET /api/reports/ngay/2027-01-01': () => json({ title: 'Báo cáo 01/01', sections: [] }),
+    'GET /api/overview': () =>
+      json({ date: '2027-01-01', generatedAt: '2026-12-31T20:00:00.000Z', unit: null, rightNow: { kind: 'nonWorking', reason: 'holiday', holidayName: null }, trend: { onTime: { value: null } }, repeatViolators: [] }),
   });
   renderRoute('/tong-quan');
-  expect(await screen.findByRole('heading', { name: 'Báo cáo 01/01' })).toBeInTheDocument();
-  expect(callsTo(mock, 'GET /api/reports/ngay/2027-01-01')).toHaveLength(1);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
+  expect(callsTo(mock, 'GET /api/overview')).toHaveLength(1);
 });

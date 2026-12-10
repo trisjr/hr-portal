@@ -347,7 +347,7 @@ export function TodayPage() {
   const longDate = formatLongDate(todayVn());
 
   if (me.employee === null) {
-    // Owner không có hồ sơ chấm công: vào thẳng Overview (hiện là báo cáo ngày hôm nay).
+    // Owner không có hồ sơ chấm công: vào thẳng Overview.
     if (me.isOwner) return <Navigate to="/tong-quan" replace />;
     return (
       <section>

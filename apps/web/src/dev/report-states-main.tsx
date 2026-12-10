@@ -272,7 +272,6 @@ const ADMIN_DAY: ReportDto = {
       emptyText: 'No missing data',
       items: [item('Đỗ Quang Huy: missing morning Check-in, morning Check-out')],
     },
-    metrics('Explanations', [['Sent', '3'], ['Pending', '2'], ['Approved', '1'], ['Rejected', '0']]),
     {
       kind: 'metrics',
       heading: 'Exceptions',
@@ -319,12 +318,6 @@ const HEAD_DAY: ReportDto = {
         { label: 'Lê Văn Cường', value: 34, display: '34 min', note: 'afternoon shift', tone: 'warning' },
         { label: 'Trần Thị Bích Ngọc', value: 12, display: '12 min', note: 'morning shift, graced', tone: 'neutral' },
       ],
-    },
-    {
-      kind: 'list',
-      heading: 'Pending Your Approval',
-      emptyText: 'No requests pending your approval',
-      items: [req('R101', `Trần Thị Bích Ngọc: Late grace request on ${D} (Kẹt xe trên cầu Sài Gòn)`)],
     },
     { kind: 'list', heading: 'Absent', emptyText: 'No absences', items: [item('Võ Thị Hà: Annual leave (P), full day')] },
     { kind: 'list', heading: 'Not Checked Out', emptyText: 'Everyone has checked out', items: [item('Lê Văn Cường')] },
