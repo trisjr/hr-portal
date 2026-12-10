@@ -77,9 +77,9 @@ test('buildFacts: rules nhận đúng đơn, nghỉ phép của người đó ng
     { id: 'h3', date: d('2027-01-08'), name: 'quá +31' },
   ];
   dataset.leaves = [
-    { id: 'l1', personnelId: an, date: d('2026-12-07'), type: 'P', half: 'Cả ngày' },
-    { id: 'l2', personnelId: an, date: d('2026-12-08'), type: 'Ô', half: 'Sáng' },
-    { id: 'l3', personnelId: PEOPLE.binh.personnelId, date: d('2026-12-08'), type: 'P', half: 'Chiều' },
+    { id: 'l1', personnelId: an, date: d('2026-12-07'), type: 'P', half: 'FULL_DAY' },
+    { id: 'l2', personnelId: an, date: d('2026-12-08'), type: 'Ô', half: 'MORNING' },
+    { id: 'l3', personnelId: PEOPLE.binh.personnelId, date: d('2026-12-08'), type: 'P', half: 'AFTERNOON' },
   ];
   dataset.requests = [
     makeRequest({ personnelId: an, workDate: d('2026-12-08') }),

@@ -21,7 +21,7 @@ const SAT = parseLocalDate('2026-12-12');
 const route = (t: TestDeps, who: string, verb: string, data: Record<string, unknown>) =>
   routeAction(t.deps, { actor: t.employee(who), verb, data });
 
-const checkIn = { personnelId: 'TNM001', workDate: '2026-12-07', card: 'CHECK_IN', shift: 'Sáng', choice: 'confirm' };
+const checkIn = { personnelId: 'TNM001', workDate: '2026-12-07', card: 'CHECK_IN', shift: 'MORNING', choice: 'confirm' };
 
 describe('routeAction', () => {
   test('routeAction: data của người khác thì từ chối, không ghi', async () => {
@@ -42,8 +42,8 @@ describe('routeAction', () => {
     const cases: [string, Record<string, unknown>][] = [
       ['otPunch', { personnelId: 'TNM001', requestId: 'REQ-1', punch: 'In' }],
       ['otRequest', { workDate: '2026-12-12', start: '09:00', end: '12:00', reason: 'release' }],
-      ['lateNotice', { workDate: '2026-12-14', shift: 'Sáng', reason: 'đi khám' }],
-      ['explain', { personnelId: 'TNM001', workDate: '2026-12-12', requestType: 'MISSING_PUNCH', shift: 'Chiều', reasonChoice: 'Quên bấm' }],
+      ['lateNotice', { workDate: '2026-12-14', shift: 'MORNING', reason: 'đi khám' }],
+      ['explain', { personnelId: 'TNM001', workDate: '2026-12-12', requestType: 'MISSING_PUNCH', shift: 'AFTERNOON', reasonChoice: 'Quên bấm' }],
       ['recheckLogwork', { personnelId: 'TNM001', workDate: '2026-12-12' }],
     ];
     for (const [verb, data] of cases) {
@@ -64,8 +64,8 @@ describe('routeAction', () => {
       const t = makeTestDeps(at('08:25'));
       t.rules.lateMinutes = () => 20;
       await seedRecord(t, 'TNM001', { inMorning: at('08:20') });
-      await route(t, 'TNM001', 'lateReason', { personnelId: 'TNM001', workDate: '2026-12-07', shift: 'Sáng', reason: 'kẹt xe' });
-      expect(await t.repos.requests.get(requestIdOf('LATE_GRACE', D, 'TNM001', 'Sáng'))).not.toBeNull();
+      await route(t, 'TNM001', 'lateReason', { personnelId: 'TNM001', workDate: '2026-12-07', shift: 'MORNING', reason: 'kẹt xe' });
+      expect(await t.repos.requests.get(requestIdOf('LATE_GRACE', D, 'TNM001', 'MORNING'))).not.toBeNull();
     });
 
     test('decide', async () => {
@@ -93,7 +93,7 @@ describe('routeAction', () => {
 describe('routeAction: người không có quyền', () => {
   test('Member bấm Duyệt: bị từ chối riêng, đơn không đổi', async () => {
     const t = makeTestDeps(at('18:30'));
-    const req = await t.repos.requests.create(newRequest({ type: 'MISSING_PUNCH', personnelId: 'TNM001', shift: 'Chiều', approver: 'TNM010' }));
+    const req = await t.repos.requests.create(newRequest({ type: 'MISSING_PUNCH', personnelId: 'TNM001', shift: 'AFTERNOON', approver: 'TNM010' }));
     const data = { requestId: req.requestId, decision: 'approve', from: 'approval', version: '0' };
     const member = await route(t, 'TNM002', 'decide', data);
     expect(messageOf(member)).toBe('You do not have permission to decide on this request.');

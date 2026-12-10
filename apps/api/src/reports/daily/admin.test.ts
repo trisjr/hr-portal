@@ -210,8 +210,8 @@ test('adminDaily: đúng giờ 6 trên 8 lượt In', () => {
 test('adminDaily: đi muộn kèm số phút và graced', () => {
   const data = adminDailyData(matrixInput(), MATRIX_DATE);
   expect(data.late).toEqual([
-    { personnelId: id('chi'), fullName: PEOPLE.chi.fullName, shift: 'Sáng', lateMinutes: 20, graced: false },
-    { personnelId: id('em'), fullName: PEOPLE.em.fullName, shift: 'Chiều', lateMinutes: 20, graced: false },
+    { personnelId: id('chi'), fullName: PEOPLE.chi.fullName, shift: 'MORNING', lateMinutes: 20, graced: false },
+    { personnelId: id('em'), fullName: PEOPLE.em.fullName, shift: 'AFTERNOON', lateMinutes: 20, graced: false },
   ]);
 });
 
@@ -219,8 +219,8 @@ test('adminDaily: người nghỉ cả ngày không có bản ghi vẫn vào m�
   const data = adminDailyData(matrixInput(), MATRIX_DATE);
   // Giang nghỉ KL cả ngày và không có `record`; Bích nghỉ P ca sáng.
   expect(data.leaves.map((l) => [l.person.personnelId, l.type, l.half])).toEqual([
-    [id('binh'), 'P', 'Sáng'],
-    [id('giang'), 'KL', 'Cả ngày'],
+    [id('binh'), 'P', 'MORNING'],
+    [id('giang'), 'KL', 'FULL_DAY'],
   ]);
 });
 
@@ -289,7 +289,7 @@ test('adminDaily: đơn không có người duyệt vào danh sách chờ và C�
     makeRequest({
       personnelId: id('binh'),
       type: 'LATE_GRACE',
-      shift: 'Chiều',
+      shift: 'AFTERNOON',
       approver: null,
       createdAt: new Date('2026-12-08T05:30:00Z'),
     }),
@@ -297,7 +297,7 @@ test('adminDaily: đơn không có người duyệt vào danh sách chờ và C�
     makeRequest({
       personnelId: id('an'),
       type: 'MISSING_PUNCH',
-      shift: 'Chiều',
+      shift: 'AFTERNOON',
       approver: 'TNM999',
       createdAt: new Date('2026-12-08T05:40:00Z'),
     }),
@@ -388,7 +388,7 @@ test('adminDaily: ngày làm việc trước là ngày lễ thì lấy ca chiề
 test('adminDaily: ca vắng và ngày thiếu logwork chờ Admin vẫn vào Cần xử lý ngay', () => {
   const dataset = matrixDataset();
   dataset.requests.push(
-    makeRequest({ personnelId: id('em'), type: 'ABSENT_SHIFT', shift: 'Sáng', createdAt: new Date('2026-12-08T01:30:00Z') }),
+    makeRequest({ personnelId: id('em'), type: 'ABSENT_SHIFT', shift: 'MORNING', createdAt: new Date('2026-12-08T01:30:00Z') }),
   );
   const data = adminDailyData(matrixInput({ dataset }), MATRIX_DATE);
   expect(data.actionItems).toContain(L.actionPending(PEOPLE.em.fullName, LABELS.common.requestType.ABSENT_SHIFT));
@@ -409,15 +409,15 @@ test('adminDaily: ca Ro mà domain báo có ca vắng phủ không vào Missing 
 
 test('adminDaily: Absent Shifts liệt kê ca vắng chưa quyết và Pending, kể cả ngày trước; bỏ ca vắng đã quyết hoặc đã hủy', () => {
   const dataset = matrixDataset();
-  const absent = (personnelId: string, workDate: string, shift: 'Sáng' | 'Chiều', over: Parameters<typeof makeRequest>[0] extends infer R ? Partial<R> : never = {}) =>
+  const absent = (personnelId: string, workDate: string, shift: 'MORNING' | 'AFTERNOON', over: Parameters<typeof makeRequest>[0] extends infer R ? Partial<R> : never = {}) =>
     makeRequest({ personnelId, type: 'ABSENT_SHIFT', workDate: d(workDate), shift, createdAt: new Date(`${workDate}T01:30:00Z`), ...over });
-  const older = absent(id('an'), '2026-12-07', 'Chiều', { status: 'PENDING' });
-  const today = absent(id('em'), '2026-12-08', 'Sáng');
+  const older = absent(id('an'), '2026-12-07', 'AFTERNOON', { status: 'PENDING' });
+  const today = absent(id('em'), '2026-12-08', 'MORNING');
   dataset.requests.push(
     today,
     older,
-    absent(id('binh'), '2026-12-08', 'Chiều', { status: 'ACCEPTED', absence: { code: 'P', fullDay: false, ruleBreach: false } }),
-    absent(id('dung'), '2026-12-08', 'Sáng', { status: 'CANCELLED' }),
+    absent(id('binh'), '2026-12-08', 'AFTERNOON', { status: 'ACCEPTED', absence: { code: 'P', fullDay: false, ruleBreach: false } }),
+    absent(id('dung'), '2026-12-08', 'MORNING', { status: 'CANCELLED' }),
   );
   const data = adminDailyData(matrixInput({ dataset }), MATRIX_DATE);
   const section = sectionOf(data, L.headings.absentShifts);

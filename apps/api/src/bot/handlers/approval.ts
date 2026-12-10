@@ -194,7 +194,7 @@ export function absentCardIntent(request: HrRequest, employees: Employee[], outc
     requestId: request.requestId,
     personnelId: request.personnelId,
     name: nameOf(employees, request.personnelId),
-    shift: request.shift ?? 'Sáng',
+    shift: request.shift ?? 'MORNING',
     outcome,
   };
 }

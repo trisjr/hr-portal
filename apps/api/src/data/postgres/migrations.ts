@@ -311,6 +311,30 @@ export const MIGRATIONS: readonly string[] = [
   // Giá trị lưu trữ là mã tiếng Anh (ADR 0014, issue #219): đổi tại chỗ giá trị enum, mã đơn và khóa thẻ của dữ liệu cũ.
   // Test: english-codes-migration.test.ts.
   `
+  -- #221: Ca Sáng/Chiều thành MORNING/AFTERNOON, nửa ngày nghỉ phép thêm Cả ngày thành FULL_DAY. Mã đơn và khóa thẻ
+  -- ghép Ca sau dấu \`-\` (\`REQ-…-ABSENT_SHIFT-Sáng\`, \`CARD-…-CHECK_IN-Sáng-…\`) nên đổi đoạn \`-Sáng\`, \`-Chiều\`.
+  UPDATE requests SET
+    shift = CASE shift WHEN 'Sáng' THEN 'MORNING' WHEN 'Chiều' THEN 'AFTERNOON' ELSE shift END,
+    request_id = replace(replace(request_id, '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON');
+  UPDATE adjustment_logs SET record_id = replace(replace(record_id, '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON')
+    WHERE record_id LIKE 'REQ-%';
+  UPDATE leaves SET
+    half = CASE half WHEN 'Cả ngày' THEN 'FULL_DAY' WHEN 'Sáng' THEN 'MORNING' WHEN 'Chiều' THEN 'AFTERNOON' ELSE half END;
+  UPDATE notifications SET key = replace(replace(key, '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON');
+  UPDATE bot_state SET
+    key = replace(replace(key, '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON'),
+    intent = intent
+      || CASE intent->>'shift' WHEN 'Sáng' THEN '{"shift":"MORNING"}'::jsonb WHEN 'Chiều' THEN '{"shift":"AFTERNOON"}'::jsonb
+         ELSE '{}'::jsonb END
+      || CASE WHEN intent ? 'requestId'
+         THEN jsonb_build_object('requestId', replace(replace(intent->>'requestId', '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON'))
+         ELSE '{}'::jsonb END
+      -- Cảnh báo cập nhật thẻ đơn mang mã đơn trong alertId và message.
+      || CASE WHEN intent ? 'alertId'
+         THEN jsonb_build_object(
+           'alertId', replace(replace(intent->>'alertId', '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON'),
+           'message', replace(replace(intent->>'message', '-Sáng', '-MORNING'), '-Chiều', '-AFTERNOON'))
+         ELSE '{}'::jsonb END;
   -- Trạng thái gửi thẻ và thông báo (#225).
   UPDATE bot_state SET status = CASE status
     WHEN 'Đang gửi' THEN 'SENDING' WHEN 'Đã gửi' THEN 'SENT' WHEN 'Lỗi' THEN 'FAILED' ELSE status END;

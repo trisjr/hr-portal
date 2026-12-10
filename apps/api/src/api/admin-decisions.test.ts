@@ -26,7 +26,7 @@ function setup() {
 
   /** Người `upn` bấm In sáng lúc 08:20 (muộn 20 phút) và gửi lý do: tạo đơn ân hạn. */
   const lateGrace = async (upn: string, personnelId: string) => {
-    const common = { personnelId, workDate: DAY, shift: 'Sáng' };
+    const common = { personnelId, workDate: DAY, shift: 'MORNING' };
     await act(upn, { verb: 'punch', ...common, card: 'CHECK_IN', choice: 'confirm' });
     await act(upn, { verb: 'lateReason', ...common, reason: 'Kẹt xe' });
     const request = (await h.repos.requests.listInRange(D, D)).find((r) => r.personnelId === personnelId && r.type === 'LATE_GRACE');
@@ -179,13 +179,13 @@ describe('mở lại đơn đã quyết', () => {
   test('mở lại đơn đã Accept: công tính lại, phần làm bù không còn được tính', async () => {
     const { h, lateGrace, decide, reopen, act } = setup();
     const id = await lateGrace(MEMBER, 'TNM001');
-    const punch = async (time: string, card: 'CHECK_IN' | 'CHECK_OUT', shift: 'Sáng' | 'Chiều') => {
+    const punch = async (time: string, card: 'CHECK_IN' | 'CHECK_OUT', shift: 'MORNING' | 'AFTERNOON') => {
       h.clock.set(vn(DAY, time));
       await act(MEMBER, { verb: 'punch', personnelId: 'TNM001', workDate: DAY, card, shift, choice: 'confirm' });
     };
-    await punch('12:00', 'CHECK_OUT', 'Sáng');
-    await punch('13:30', 'CHECK_IN', 'Chiều');
-    await punch('17:50', 'CHECK_OUT', 'Chiều');
+    await punch('12:00', 'CHECK_OUT', 'MORNING');
+    await punch('13:30', 'CHECK_IN', 'AFTERNOON');
+    await punch('17:50', 'CHECK_OUT', 'AFTERNOON');
     await decide(ADMIN_1, id, 'approve');
     const recordOf = async () => (await h.repos.attendance.listInRange(D, D)).find((r) => r.personnelId === 'TNM001');
     expect(await recordOf()).toMatchObject({ lateMinutes: 20, shortfallMinutes: 0, isCompensated: true });
@@ -280,7 +280,7 @@ describe('luật ân hạn không đổi', () => {
     const id = await lateGrace(MEMBER, 'TNM001');
     await decide(ADMIN_1, id, decision);
     h.clock.set(vn('2026-12-08', '08:20'));
-    const res = await act(MEMBER, { verb: 'punch', personnelId: 'TNM001', workDate: '2026-12-08', card: 'CHECK_IN', shift: 'Sáng', choice: 'confirm' });
+    const res = await act(MEMBER, { verb: 'punch', personnelId: 'TNM001', workDate: '2026-12-08', card: 'CHECK_IN', shift: 'MORNING', choice: 'confirm' });
     return res.kind === 'view' && res.view.kind === 'checkIn' && res.view.view.state.kind === 'done' ? res.view.view.state.late : null;
   }
 

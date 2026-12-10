@@ -92,24 +92,24 @@ describe('describeDay: ô và vi phạm từng ca', () => {
     expect(cells(dayInput({ workDate: d('2026-12-12') }))).toEqual([null, null]);
     expect(cells(dayInput({ workDate: d('2026-12-12'), holidays: [d('2026-12-12')] }))).toEqual(['L', 'L']);
     expect(
-      cells(dayInput({ record: record({ in1: '08:00', out1: '12:00' }), leaves: [leave('Chiều', 'P')] })),
+      cells(dayInput({ record: record({ in1: '08:00', out1: '12:00' }), leaves: [leave('AFTERNOON', 'P')] })),
     ).toEqual(['X', 'P']);
     expect(
       cells(
         dayInput({
           record: fullDay({ in1: '08:20' }),
-          requests: [request('LATE_GRACE', 'OPEN', { shift: 'Sáng' })],
+          requests: [request('LATE_GRACE', 'OPEN', { shift: 'MORNING' })],
         }),
       ),
     ).toEqual(['PENDING', 'X']);
     expect(cells(dayInput())).toEqual(['Ro', 'Ro']);
     expect(cells(dayInput({ record: record({ in1: '08:05' }), now: at(D, '10:00') }))).toEqual([null, null]);
     expect(cells(dayInput({ holidays: [D] }))).toEqual(['L', 'L']);
-    expect(cells(dayInput({ leaves: [leave('Sáng', 'KL'), leave('Chiều', 'Ô')] }))).toEqual(['KL', 'Ô']);
+    expect(cells(dayInput({ leaves: [leave('MORNING', 'KL'), leave('AFTERNOON', 'Ô')] }))).toEqual(['KL', 'Ô']);
   });
 
   it('R33 vi phạm từng ca', () => {
-    const graced = (status: RequestStatus) => [request('LATE_GRACE', status, { shift: 'Sáng' })];
+    const graced = (status: RequestStatus) => [request('LATE_GRACE', status, { shift: 'MORNING' })];
 
     expect(morning(dayInput({ record: fullDay({ in1: '08:20' }) })).violations).toEqual(['LATE_NOT_GRACED']);
     expect(morning(dayInput({ record: fullDay({ in1: '08:20' }), requests: graced('REJECTED') })).violations).toEqual([
@@ -148,7 +148,7 @@ describe('describeDay: ô và vi phạm từng ca', () => {
   it('R33 LATE_GRACE chờ: ô Chờ nhưng status Muộn', () => {
     const input = dayInput({
       record: fullDay({ in1: '08:20' }),
-      requests: [request('LATE_GRACE', 'OPEN', { shift: 'Sáng' })],
+      requests: [request('LATE_GRACE', 'OPEN', { shift: 'MORNING' })],
     });
     expect(describeDay(input).morning.cell).toBe('PENDING');
     expect(computeDay(input)).toMatchObject({ shift1Status: 'LATE', dailyCode: 'X' });

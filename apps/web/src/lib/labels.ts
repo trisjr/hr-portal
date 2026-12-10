@@ -26,8 +26,8 @@ export const SLOT_LABELS = {
 } as const;
 
 export const SHIFT_LABELS: Record<ShiftName, string> = {
-  Sáng: 'Morning',
-  Chiều: 'Afternoon',
+  MORNING: 'Morning',
+  AFTERNOON: 'Afternoon',
 };
 
 /**

@@ -108,7 +108,7 @@ function parsed<T>(parse: (s: string) => T) {
 
 const localDate = parsed(parseLocalDate);
 const localTime = parsed(parseLocalTime);
-const shift = z.enum(['Sáng', 'Chiều']);
+const shift = z.enum(['MORNING', 'AFTERNOON']);
 const id = z.string().min(1);
 /** Ô nhập bỏ trống thì form trên site có thể không gửi khóa đó. */
 const input = z.string().default('');

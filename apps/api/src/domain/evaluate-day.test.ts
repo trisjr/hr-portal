@@ -52,7 +52,7 @@ describe('computeDay: trạng thái ca, DailyCode, phút thiếu hụt', () => {
 
   it.each(['08:00', '08:15:59', '08:16', '08:45'])('R5 lateMinutes bằng shiftLateMinutes (In %s)', (in1) => {
     const r = run({ record: fullDay({ in1 }) });
-    expect(r.lateMinutes).toBe(shiftLateMinutes(D, 'Sáng', at(D, in1), SHIFTS));
+    expect(r.lateMinutes).toBe(shiftLateMinutes(D, 'MORNING', at(D, in1), SHIFTS));
   });
 
   it('R7 muộn rồi Ro', () => {
@@ -91,7 +91,7 @@ describe('computeDay: trạng thái ca, DailyCode, phút thiếu hụt', () => {
   it('R21 đơn thiếu mốc cũ không đổi gì: ca vẫn Ro dù đơn đã duyệt', () => {
     const r = run({
       record: record({ in1: '08:00', in2: '13:30', out2: '17:30' }),
-      requests: [request('MISSING_PUNCH', 'ACCEPTED', { shift: 'Sáng' })],
+      requests: [request('MISSING_PUNCH', 'ACCEPTED', { shift: 'MORNING' })],
     });
     expect(r).toMatchObject({ shift1Status: 'Ro', dailyCode: '0.5X+0.5Ro' });
   });
@@ -122,7 +122,7 @@ describe('computeDay: trạng thái ca, DailyCode, phút thiếu hụt', () => {
   });
 
   it('R28 nghỉ chiều P', () => {
-    const r = run({ record: record({ in1: '08:00', out1: '12:00' }), leaves: [leave('Chiều', 'P')] });
+    const r = run({ record: record({ in1: '08:00', out1: '12:00' }), leaves: [leave('AFTERNOON', 'P')] });
     expect(r).toMatchObject({
       shift1Status: 'ON_TIME',
       shift2Status: 'P',
@@ -131,20 +131,20 @@ describe('computeDay: trạng thái ca, DailyCode, phút thiếu hụt', () => {
   });
 
   it('R28 nghỉ cả ngày', () => {
-    const r = run({ leaves: [leave('Cả ngày', 'Ô')] });
+    const r = run({ leaves: [leave('FULL_DAY', 'Ô')] });
     expect(r).toMatchObject({ shift1Status: 'Ô', shift2Status: 'Ô', dailyCode: 'Ô' });
   });
 
   it('R31 lễ thắng nghỉ', () => {
-    const r = run({ holidays: [D], leaves: [leave('Cả ngày', 'P')] });
+    const r = run({ holidays: [D], leaves: [leave('FULL_DAY', 'P')] });
     expect(r).toMatchObject({ shift1Status: 'L', shift2Status: 'L', dailyCode: 'L' });
   });
 
   it('R31 nghỉ thắng mốc', () => {
     const r = run({
       record: record({ in1: '08:40', in2: '13:30', out2: '17:30' }),
-      leaves: [leave('Sáng', 'P')],
-      requests: [request('LATE_GRACE', 'ACCEPTED', { shift: 'Sáng' })],
+      leaves: [leave('MORNING', 'P')],
+      requests: [request('LATE_GRACE', 'ACCEPTED', { shift: 'MORNING' })],
     });
     expect(r).toMatchObject({
       shift1Status: 'P',
@@ -156,7 +156,7 @@ describe('computeDay: trạng thái ca, DailyCode, phút thiếu hụt', () => {
   });
 
   it('R31 hai dòng nghỉ', () => {
-    const r = run({ leaves: [leave('Sáng', 'P'), leave('Cả ngày', 'KL')] });
+    const r = run({ leaves: [leave('MORNING', 'P'), leave('FULL_DAY', 'KL')] });
     expect(r).toMatchObject({ shift1Status: 'KL', shift2Status: 'KL' });
     expect(r.dailyCode).toBe('KL');
   });
@@ -187,7 +187,7 @@ describe('computeDay: trạng thái ca, DailyCode, phút thiếu hụt', () => {
   });
 
   it('R26 xóa nghỉ sau hạn', () => {
-    expect(run({ leaves: [leave('Cả ngày', 'P')] }).dailyCode).toBe('P');
+    expect(run({ leaves: [leave('FULL_DAY', 'P')] }).dailyCode).toBe('P');
     expect(run({ leaves: [], now: at('2026-12-20', '09:00') }).dailyCode).toBe('Ro');
   });
 
@@ -206,14 +206,14 @@ describe('computeDay: trạng thái ca, DailyCode, phút thiếu hụt', () => {
 
   it.each(['2026-12-12', '2026-12-13'])('R41 nghỉ phép vào Thứ 7, CN bị bỏ qua (%s)', (date) => {
     const workDate = d(date);
-    expect(run({ workDate, leaves: [leave('Cả ngày', 'P', workDate)] })).toEqual(EMPTY);
-    expect(run({ workDate, leaves: [leave('Sáng', 'KL', workDate), leave('Chiều', 'Ô', workDate)] })).toEqual(EMPTY);
+    expect(run({ workDate, leaves: [leave('FULL_DAY', 'P', workDate)] })).toEqual(EMPTY);
+    expect(run({ workDate, leaves: [leave('MORNING', 'KL', workDate), leave('AFTERNOON', 'Ô', workDate)] })).toEqual(EMPTY);
   });
 });
 
 describe('computeDay: ân hạn và làm bù', () => {
   const grace = (status: 'ACCEPTED' | 'OPEN' | 'REJECTED' = 'ACCEPTED') =>
-    request('LATE_GRACE', status, { shift: 'Sáng' });
+    request('LATE_GRACE', status, { shift: 'MORNING' });
 
   it('R9 bù sau 17:30', () => {
     const r = run({ record: fullDay({ in1: '08:20', out2: '17:40' }), requests: [grace()] });
@@ -223,7 +223,7 @@ describe('computeDay: ân hạn và làm bù', () => {
   it('R9 nghỉ chiều', () => {
     const r = run({
       record: record({ in1: '08:20', out1: '12:20' }),
-      leaves: [leave('Chiều', 'P')],
+      leaves: [leave('AFTERNOON', 'P')],
       requests: [grace()],
     });
     expect(r).toMatchObject({ shortfallMinutes: 0, isCompensated: true, dailyCode: '0.5X+0.5P' });

@@ -84,7 +84,7 @@ export function weekDataset(opts: { transfer?: boolean } = {}): ReportDataset {
     makeRequest({ personnelId: id('an'), type: 'LATE_GRACE', workDate: d(DAYS[1]), status: 'ACCEPTED', approver: id('giang') }),
     makeRequest({ personnelId: id('binh'), type: 'MISSING_PUNCH', workDate: d(DAYS[1]), status: 'REJECTED', approver: id('chi') }),
     makeRequest({ personnelId: id('chi'), type: 'NO_LOGWORK', shift: null, workDate: d(DAYS[2]), approver: id('giang') }),
-    makeRequest({ personnelId: id('dung'), type: 'MISSING_PUNCH', shift: 'Chiều', workDate: d(DAYS[3]), approver: id('em') }),
+    makeRequest({ personnelId: id('dung'), type: 'MISSING_PUNCH', shift: 'AFTERNOON', workDate: d(DAYS[3]), approver: id('em') }),
   ];
   return makeDataset({
     employees: [

@@ -72,7 +72,7 @@ export function isInScope(input: DayInput): boolean {
 
 function leaveTypeFor(input: DayInput, shift: ShiftName): LeaveType | null {
   const types = new Set(
-    input.leaves.filter((l) => l.half === 'Cả ngày' || l.half === shift).map((l) => l.type),
+    input.leaves.filter((l) => l.half === 'FULL_DAY' || l.half === shift).map((l) => l.type),
   );
   return LEAVE_PRIORITY.find((t) => types.has(t)) ?? null;
 }
@@ -80,7 +80,7 @@ function leaveTypeFor(input: DayInput, shift: ShiftName): LeaveType | null {
 export function punchesOf(input: DayInput, shift: ShiftName): { punchIn: Date | null; punchOut: Date | null } {
   const r = input.record;
   if (r === null) return { punchIn: null, punchOut: null };
-  return shift === 'Sáng'
+  return shift === 'MORNING'
     ? { punchIn: r.inMorning, punchOut: r.outMorning }
     : { punchIn: r.inAfternoon, punchOut: r.outAfternoon };
 }
@@ -120,7 +120,7 @@ function absenceFor(input: DayInput, shift: ShiftName): HrRequest | null {
   const absences = input.requests.filter((r) => r.type === 'ABSENT_SHIFT' && (isOpenRequest(r.status) || r.status === 'ACCEPTED'));
   return (
     absences.find((r) => r.shift === shift) ??
-    absences.find((r) => shift === 'Chiều' && isFullDayAbsence(r)) ??
+    absences.find((r) => shift === 'AFTERNOON' && isFullDayAbsence(r)) ??
     null
   );
 }
@@ -166,9 +166,9 @@ function evalShift(input: DayInput, shift: ShiftName): ShiftEval {
  * 0 khi ca cuối không hợp lệ.
  */
 function compensationOf(input: DayInput, morning: ShiftEval, afternoon: ShiftEval): number {
-  const shift: ShiftName | null = afternoon.kind === 'work' ? 'Chiều' : morning.kind === 'work' ? 'Sáng' : null;
+  const shift: ShiftName | null = afternoon.kind === 'work' ? 'AFTERNOON' : morning.kind === 'work' ? 'MORNING' : null;
   if (shift === null) return 0;
-  const last = shift === 'Chiều' ? afternoon : morning;
+  const last = shift === 'AFTERNOON' ? afternoon : morning;
   const { punchOut } = punchesOf(input, shift);
   if (!last.valid || punchOut === null) return 0;
   return Math.max(0, wholeMinutes(shiftEnd(input.workDate, shift, input.shifts), punchOut));
@@ -193,8 +193,8 @@ function shortfallOf(
 }
 
 export function evaluateDay(input: DayInput): DayEval {
-  const morning = evalShift(input, 'Sáng');
-  const afternoon = evalShift(input, 'Chiều');
+  const morning = evalShift(input, 'MORNING');
+  const afternoon = evalShift(input, 'AFTERNOON');
   const compensation = compensationOf(input, morning, afternoon);
   const { shortfall, gracedLate } = shortfallOf(morning, afternoon, compensation);
   return {

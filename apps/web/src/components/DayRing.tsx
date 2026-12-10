@@ -42,11 +42,11 @@ export function daySlots(punches: TodayPunchDto[], shifts: TodayDto['shifts']): 
     const endsAt = view.kind === 'checkOut' && view.view.state.kind === 'early' ? view.view.state.endsAt : null;
     const tone: PunchTone =
       opensAt !== null || endsAt !== null ? 'upcoming' : kind === 'done' ? 'recorded' : kind === 'expired' ? 'expired' : 'open';
-    const hours = shift === 'Sáng' ? shifts.morning : shifts.afternoon;
+    const hours = shift === 'MORNING' ? shifts.morning : shifts.afternoon;
     slots.push({
       key: `${view.kind}-${shift}`,
       shift,
-      name: `${shift === 'Sáng' ? 'Morning' : 'Afternoon'} ${isIn ? 'in' : 'out'}`,
+      name: `${shift === 'MORNING' ? 'Morning' : 'Afternoon'} ${isIn ? 'in' : 'out'}`,
       tone,
       minute: vnMinutes(at) ?? hm(isIn ? hours.start : hours.end),
       value:
@@ -172,10 +172,10 @@ const GEOMETRY: Record<'compact' | 'roomy', Geometry> = {
 
 /** Callout của mỗi mốc nằm cố định ở một góc: sáng bên trái, chiều bên phải. */
 const CORNER: Record<string, { left: boolean; top: boolean }> = {
-  'checkIn-Sáng': { left: true, top: false },
-  'checkOut-Sáng': { left: true, top: true },
-  'checkIn-Chiều': { left: false, top: true },
-  'checkOut-Chiều': { left: false, top: false },
+  'checkIn-MORNING': { left: true, top: false },
+  'checkOut-MORNING': { left: true, top: true },
+  'checkIn-AFTERNOON': { left: false, top: true },
+  'checkOut-AFTERNOON': { left: false, top: false },
 };
 
 const deg = (minute: number) => ((((minute % 720) + 720) % 720) / 720) * 360;
@@ -291,10 +291,10 @@ export function DayRing({
   // Vòng thang giờ: module từ đầu ngày làm việc tới giờ hiện tại sáng hơn phần còn lại.
   const elapsed = Math.min(last, first + Math.floor((nowMin - first) / MODULE) * MODULE);
 
-  const present = (['Sáng', 'Chiều'] as const)
+  const present = (['MORNING', 'AFTERNOON'] as const)
     .filter((shift) => slots.some((s) => s.shift === shift))
     .map((shift) => {
-      const hours = shift === 'Sáng' ? shifts.morning : shifts.afternoon;
+      const hours = shift === 'MORNING' ? shifts.morning : shifts.afternoon;
       const start = hm(hours.start);
       const end = hm(hours.end);
       return { shift, start, end, base: arc(g, start, end), track: track(g, shift, start, end, slots, nowMin) };
@@ -307,7 +307,7 @@ export function DayRing({
     ),
     ...slots.flatMap((s) => {
       if (s.tone !== 'expired') return [];
-      const hours = s.shift === 'Sáng' ? shifts.morning : shifts.afternoon;
+      const hours = s.shift === 'MORNING' ? shifts.morning : shifts.afternoon;
       const from = s.key.startsWith('checkIn') ? hm(hours.start) : hm(hours.end) - MODULE;
       return [{ key: `expired-${s.key}`, from, to: from + MODULE, layers: 3, tone: 'stroke-destructive' }];
     }),

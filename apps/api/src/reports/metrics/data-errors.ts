@@ -80,7 +80,7 @@ export function dataErrors(dataset: ReportDataset, date: LocalDate, rules: Atten
   const coverage = new Map<string, number>();
   for (const leave of dataset.leaves) {
     if (leave.date !== date) continue;
-    const shifts = leave.half === 'Cả ngày' ? ['Sáng', 'Chiều'] : [leave.half];
+    const shifts = leave.half === 'FULL_DAY' ? ['MORNING', 'AFTERNOON'] : [leave.half];
     for (const s of shifts) {
       const key = `${leave.personnelId}|${s}`;
       coverage.set(key, (coverage.get(key) ?? 0) + 1);

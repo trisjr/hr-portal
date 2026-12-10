@@ -52,7 +52,7 @@ const DAY_TABLE: AttendanceTableDto = {
             inAfternoon: punch('2026-12-07T06:31:00.000Z', { hasPunchNote: true }),
             outAfternoon: NONE,
           },
-          shiftStatus: { Sáng: 'LATE', Chiều: null },
+          shiftStatus: { MORNING: 'LATE', AFTERNOON: null },
         },
       ],
     },
@@ -67,7 +67,7 @@ const DAY_TABLE: AttendanceTableDto = {
           outOfScope: false,
           employed: true,
           punches: { inMorning: NONE, outMorning: NONE, inAfternoon: NONE, outAfternoon: NONE },
-          shiftStatus: { Sáng: 'P', Chiều: 'Ro' },
+          shiftStatus: { MORNING: 'P', AFTERNOON: 'Ro' },
         },
       ],
     },
@@ -386,7 +386,7 @@ const blankDay = (date: string) => ({
   outOfScope: false as const,
   employed: true,
   punches: { inMorning: NONE, outMorning: NONE, inAfternoon: NONE, outAfternoon: NONE },
-  shiftStatus: { Sáng: null, Chiều: null },
+  shiftStatus: { MORNING: null, AFTERNOON: null },
 });
 
 /**
@@ -413,9 +413,9 @@ const WEEK: AttendanceTableDto = {
             inAfternoon: punch('2026-12-07T06:31:00.000Z', { hasPunchNote: true }),
             outAfternoon: punch('2026-12-07T10:30:00.000Z'),
           },
-          shiftStatus: { Sáng: 'LATE', Chiều: 'ON_TIME' },
+          shiftStatus: { MORNING: 'LATE', AFTERNOON: 'ON_TIME' },
         },
-        { ...blankDay('2026-12-08'), shiftStatus: { Sáng: 'P', Chiều: 'Ro' } },
+        { ...blankDay('2026-12-08'), shiftStatus: { MORNING: 'P', AFTERNOON: 'Ro' } },
         blankDay('2026-12-09'),
         { date: '2026-12-10', outOfScope: true },
         blankDay('2026-12-11'),
@@ -510,7 +510,7 @@ test('bảng nhóm theo Unit: theo tên Unit, No Unit cuối, trong nhóm theo m
     fullName,
     shortName: null,
     unit,
-    days: [{ ...blankDay(DAY), shiftStatus: { Sáng: 'ON_TIME', Chiều: 'LATE' } }],
+    days: [{ ...blankDay(DAY), shiftStatus: { MORNING: 'ON_TIME', AFTERNOON: 'LATE' } }],
   });
   const grouped: AttendanceTableDto = {
     ...EMPTY,
@@ -578,7 +578,7 @@ test('bảng tuần: ca có mã vẫn hiện mã khi đã có một mốc; ca h�
         shortName: 'AnNV',
         unit: 'Ocean',
         days: [
-          { ...mon, punches: { ...mon.punches, inMorning: punch('2026-12-07T01:00:00.000Z') }, shiftStatus: { Sáng: 'Ro', Chiều: 'P' } },
+          { ...mon, punches: { ...mon.punches, inMorning: punch('2026-12-07T01:00:00.000Z') }, shiftStatus: { MORNING: 'Ro', AFTERNOON: 'P' } },
           // In 08:20 mà ca chưa có trạng thái: không đoán Muộn.
           { ...tue, punches: { ...tue.punches, inMorning: punch('2026-12-08T01:20:00.000Z') } },
           ...WEEK_DAYS.slice(2).map(blankDay),
@@ -650,7 +650,7 @@ test('tìm theo tên hoặc mã không phân biệt dấu, kể cả đ; số tr
     ...EMPTY,
     rows: [
       ...DAY_TABLE.rows,
-      { personnelId: 'TNM004', fullName: 'Đỗ Thị D', shortName: 'DoTD', unit: 'Sky', days: [{ ...blankDay(DAY), shiftStatus: { Sáng: 'LATE', Chiều: null } }] },
+      { personnelId: 'TNM004', fullName: 'Đỗ Thị D', shortName: 'DoTD', unit: 'Sky', days: [{ ...blankDay(DAY), shiftStatus: { MORNING: 'LATE', AFTERNOON: null } }] },
     ],
   };
   mockApi({ 'GET /api/me': () => json(adminMe), [range(DAY)]: () => json(people) });

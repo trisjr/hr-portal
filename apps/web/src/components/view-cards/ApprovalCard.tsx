@@ -168,7 +168,7 @@ function AbsentDecision({ request: r, act, version }: { request: ApprovalViewDto
   const [code, setCode] = useState<AbsenceCode>('P');
   const [fullDay, setFullDay] = useState(false);
   const [ruleBreach, setRuleBreach] = useState(false);
-  const morning = r.shift === 'Sáng';
+  const morning = r.shift === 'MORNING';
   const slot = morning ? 'inMorning' : 'inAfternoon';
   const proxyHref = `/admin/cham-ho?${new URLSearchParams({ personnelId: r.personnelId, workDate: r.workDate, slot }).toString()}`;
   const decide = (decision: AbsenceCode | 'pending') =>

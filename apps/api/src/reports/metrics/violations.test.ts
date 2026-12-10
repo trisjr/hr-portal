@@ -26,7 +26,7 @@ test('violationsOf: gom vi phạm của từng ca và của ngày, mỗi vi ph�
   const items = violationsOf(facts);
   // Ca Ro không phải vi phạm (ADR 0001).
   expect(items.map((i) => [i.personnelId, i.shift, i.kind])).toEqual([
-    [chi.personnelId, 'Sáng', 'LATE_NOT_GRACED'],
+    [chi.personnelId, 'MORNING', 'LATE_NOT_GRACED'],
     [PEOPLE.dung.personnelId, null, 'NO_LOGWORK'],
   ]);
 });
@@ -71,11 +71,11 @@ test('lateItems: kèm số phút và graced', () => {
     makeFact({ personnelId: PEOPLE.binh.personnelId }),
   ];
   expect(lateItems(facts)).toEqual([
-    { personnelId: an, fullName: PEOPLE.an.fullName, shift: 'Sáng', lateMinutes: 20, graced: false },
+    { personnelId: an, fullName: PEOPLE.an.fullName, shift: 'MORNING', lateMinutes: 20, graced: false },
     {
       personnelId: PEOPLE.dung.personnelId,
       fullName: PEOPLE.dung.fullName,
-      shift: 'Chiều',
+      shift: 'AFTERNOON',
       lateMinutes: 35,
       graced: true,
     },

@@ -106,7 +106,7 @@ export function scriptedRules(
       };
     },
     shiftLateMinutes(workDate: LocalDate, shift: ShiftName, punchIn: Date, shifts: ShiftConfig): number {
-      const start = instantAt(workDate, shift === 'Sáng' ? shifts.morning.start : shifts.afternoon.start);
+      const start = instantAt(workDate, shift === 'MORNING' ? shifts.morning.start : shifts.afternoon.start);
       const minutes = Math.floor((punchIn.getTime() - start.getTime()) / 60_000);
       return minutes <= shifts.onTimeWindowMinutes ? 0 : minutes;
     },

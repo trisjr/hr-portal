@@ -7,9 +7,9 @@ const BASE = 'https://hr.example.com';
 const workDate = parseLocalDate('2026-12-07');
 
 const intents: Record<string, CardIntent> = {
-  checkIn: { kind: 'CHECK_IN', workDate, shift: 'Sáng' },
-  checkOut: { kind: 'CHECK_OUT', workDate, shift: 'Chiều' },
-  approval: { kind: 'APPROVAL', workDate, requestId: 'MISSING_PUNCH-2026-12-07-TNM001-Sáng', outcome: null },
+  checkIn: { kind: 'CHECK_IN', workDate, shift: 'MORNING' },
+  checkOut: { kind: 'CHECK_OUT', workDate, shift: 'AFTERNOON' },
+  approval: { kind: 'APPROVAL', workDate, requestId: 'MISSING_PUNCH-2026-12-07-TNM001-MORNING', outcome: null },
   reportDay: { kind: 'REPORT', workDate, period: 'DAILY', audience: { role: 'Admin' } },
   reportWeek: { kind: 'REPORT', workDate: parseLocalDate('2026-12-11'), period: 'WEEKLY', audience: { role: 'Admin' } },
   exportReady: { kind: 'EXPORT_READY', workDate, month: '11/2026', url: 'https://tenant.sharepoint.com/HR_Exports/a b.xlsx' },
@@ -23,7 +23,7 @@ describe('linkFor', () => {
 
   test('đơn cần duyệt mở trang đơn, mã hóa requestId', () => {
     expect(linkFor(intents.approval!, BASE)).toBe(
-      'https://hr.example.com/duyet/MISSING_PUNCH-2026-12-07-TNM001-S%C3%A1ng',
+      'https://hr.example.com/duyet/MISSING_PUNCH-2026-12-07-TNM001-MORNING',
     );
   });
 

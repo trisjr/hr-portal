@@ -17,8 +17,8 @@ export const REQUEST_TITLE: Record<RequestType, string> = {
 };
 
 export const SHIFT_LABELS: Record<ShiftName, string> = {
-  Sáng: 'Morning',
-  Chiều: 'Afternoon',
+  MORNING: 'Morning',
+  AFTERNOON: 'Afternoon',
 };
 
 export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {

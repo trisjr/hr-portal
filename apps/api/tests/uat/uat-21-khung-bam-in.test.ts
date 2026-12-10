@@ -33,19 +33,19 @@ const pressIn = (sim: SiteSim, personnelId: string, shift: ShiftName, time: stri
 describe('UAT #21: Khung bấm In mở trước giờ bắt đầu ca 15 phút', () => {
   it('In sáng lúc 07:44:59: không ghi gì, báo Check-in opens at 07:45', async () => {
     const { h, sim } = setup('07:40');
-    expect(messageIn(await pressIn(sim, 'TNM001', 'Sáng', '07:44:59'))).toBe('Check-in opens at 07:45.');
+    expect(messageIn(await pressIn(sim, 'TNM001', 'MORNING', '07:44:59'))).toBe('Check-in opens at 07:45.');
     expect(await h.repos.attendance.listInRange(d(DAY), d(DAY))).toEqual([]);
   });
 
   it('In chiều lúc 13:14:59: không ghi gì, báo Check-in opens at 13:15', async () => {
     const { h, sim } = setup('13:10');
-    expect(messageIn(await pressIn(sim, 'TNM001', 'Chiều', '13:14:59'))).toBe('Check-in opens at 13:15.');
+    expect(messageIn(await pressIn(sim, 'TNM001', 'AFTERNOON', '13:14:59'))).toBe('Check-in opens at 13:15.');
     expect(await h.repos.attendance.listInRange(d(DAY), d(DAY))).toEqual([]);
   });
 
   it('In sáng lúc 07:45: ghi In 07:45, muộn 0, thiếu hụt 0, không hỏi lý do muộn, không có log điều chỉnh, nguồn Tự bấm', async () => {
     const { h, sim } = setup('07:40');
-    const after = checkInOf(await pressIn(sim, 'TNM001', 'Sáng', '07:45'));
+    const after = checkInOf(await pressIn(sim, 'TNM001', 'MORNING', '07:45'));
     expect(after.state).toEqual({ kind: 'done', inAt: vn(DAY, '07:45'), late: { kind: 'none' }, outAt: null, note: null });
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       inMorning: vn(DAY, '07:45'),
@@ -60,10 +60,10 @@ describe('UAT #21: Khung bấm In mở trước giờ bắt đầu ca 15 phút',
     const { h, sim } = setup('07:40');
     await h.jobs.bootstrap();
     const day = (pid: string, inMorning: string) => [
-      { at: vn(DAY, inMorning), run: () => pressCard(sim, pid, 'CHECK_IN', 'Sáng') },
-      { at: vn(DAY, '12:00'), run: () => pressCard(sim, pid, 'CHECK_OUT', 'Sáng') },
-      { at: vn(DAY, '13:30'), run: () => pressCard(sim, pid, 'CHECK_IN', 'Chiều') },
-      { at: vn(DAY, '17:30'), run: () => pressCard(sim, pid, 'CHECK_OUT', 'Chiều') },
+      { at: vn(DAY, inMorning), run: () => pressCard(sim, pid, 'CHECK_IN', 'MORNING') },
+      { at: vn(DAY, '12:00'), run: () => pressCard(sim, pid, 'CHECK_OUT', 'MORNING') },
+      { at: vn(DAY, '13:30'), run: () => pressCard(sim, pid, 'CHECK_IN', 'AFTERNOON') },
+      { at: vn(DAY, '17:30'), run: () => pressCard(sim, pid, 'CHECK_OUT', 'AFTERNOON') },
     ];
     await runClock(h, vn('2026-12-08', '00:10'), [...day('TNM001', '07:50'), ...day('TNM002', '08:00')]);
 
@@ -87,25 +87,25 @@ describe('UAT #21: Khung bấm In mở trước giờ bắt đầu ca 15 phút',
 
   it('In chiều lúc 13:15 khi chưa Out sáng thì được ghi; Out sáng vẫn bấm được lúc 13:29, lúc 13:30 thì hết hạn như cũ', async () => {
     const { sim } = setup('07:55');
-    await pressIn(sim, 'TNM001', 'Sáng', '08:00');
-    await pressIn(sim, 'TNM002', 'Sáng', '08:00');
+    await pressIn(sim, 'TNM001', 'MORNING', '08:00');
+    await pressIn(sim, 'TNM002', 'MORNING', '08:00');
 
-    expect(checkInOf(await pressIn(sim, 'TNM001', 'Chiều', '13:15')).state).toMatchObject({ kind: 'done', inAt: vn(DAY, '13:15') });
+    expect(checkInOf(await pressIn(sim, 'TNM001', 'AFTERNOON', '13:15')).state).toMatchObject({ kind: 'done', inAt: vn(DAY, '13:15') });
     expect(await sim.record('TNM001', DAY)).toMatchObject({ inAfternoon: vn(DAY, '13:15'), outMorning: null });
 
-    expect(checkOutOf(await pressAt(sim, 'TNM001', 'CHECK_OUT', 'Sáng', '13:29')).state).toEqual({ kind: 'done', outAt: vn(DAY, '13:29'), note: null });
+    expect(checkOutOf(await pressAt(sim, 'TNM001', 'CHECK_OUT', 'MORNING', '13:29')).state).toEqual({ kind: 'done', outAt: vn(DAY, '13:29'), note: null });
     expect(await sim.record('TNM001', DAY)).toMatchObject({ outMorning: vn(DAY, '13:29'), inAfternoon: vn(DAY, '13:15') });
 
-    expect(checkOutOf(await pressAt(sim, 'TNM002', 'CHECK_OUT', 'Sáng', '13:30')).state).toEqual({ kind: 'expired', outAt: null });
+    expect(checkOutOf(await pressAt(sim, 'TNM002', 'CHECK_OUT', 'MORNING', '13:30')).state).toEqual({ kind: 'expired', outAt: null });
     expect(await sim.record('TNM002', DAY)).toMatchObject({ outMorning: null });
   });
 
   it('người In sáng lúc 07:50 không có ca vắng lúc 08:30; người chưa In vẫn có', async () => {
     const { h, sim } = setup('07:40');
     await h.jobs.bootstrap();
-    await runClock(h, vn(DAY, '09:00'), [{ at: vn(DAY, '07:50'), run: () => pressCard(sim, 'TNM001', 'CHECK_IN', 'Sáng') }]);
+    await runClock(h, vn(DAY, '09:00'), [{ at: vn(DAY, '07:50'), run: () => pressCard(sim, 'TNM001', 'CHECK_IN', 'MORNING') }]);
     const absent = h.recorder.sent.flatMap((s) =>
-      s.intent.kind === 'ABSENT_SHIFT' && s.intent.shift === 'Sáng' ? [s.intent.personnelId] : [],
+      s.intent.kind === 'ABSENT_SHIFT' && s.intent.shift === 'MORNING' ? [s.intent.personnelId] : [],
     );
     expect(absent).not.toContain('TNM001');
     expect(absent).toContain('TNM002');

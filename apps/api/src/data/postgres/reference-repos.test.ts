@@ -46,7 +46,7 @@ test('upsertEmployee ghi đè tên ngắn; tên ngắn đã thuộc người kh�
 
 test('addLeave hai lần cùng một dòng trả bản đã có', async () => {
   const { writer, leaves } = await setup();
-  const l = { personnelId: 'TNM001', date: d('2026-12-07'), type: 'P' as const, half: 'Sáng' as const };
+  const l = { personnelId: 'TNM001', date: d('2026-12-07'), type: 'P' as const, half: 'MORNING' as const };
   const a = await writer.addLeave(l);
   const b = await writer.addLeave(l);
   expect(b).toEqual(a);
@@ -63,8 +63,8 @@ test('addHoliday trùng ngày thì đổi tên', async () => {
 
 test('removeLeave và removeHoliday xóa đúng dòng, lần hai trả false', async () => {
   const { writer, leaves, holidays } = await setup();
-  const keep = { personnelId: 'TNM001', date: d('2026-12-07'), type: 'P' as const, half: 'Chiều' as const };
-  const gone = { ...keep, half: 'Sáng' as const };
+  const keep = { personnelId: 'TNM001', date: d('2026-12-07'), type: 'P' as const, half: 'AFTERNOON' as const };
+  const gone = { ...keep, half: 'MORNING' as const };
   const kept = await writer.addLeave(keep);
   await writer.addLeave(gone);
   expect(await writer.removeLeave(gone)).toBe(true);

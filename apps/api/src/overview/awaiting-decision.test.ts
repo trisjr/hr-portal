@@ -8,7 +8,7 @@ import { ADMIN, CEO, HEAD, OWNER, overviewSetup, type OverviewSetup } from './te
 
 /** Đơn `type` của `personnelId` ở ngày công `date`, đặt thẳng vào repo rồi đưa về `status`. */
 async function seed(s: OverviewSetup, type: RequestType, personnelId: string, date: string, status: RequestStatus = 'OPEN') {
-  const shift = type === 'NO_LOGWORK' ? null : 'Sáng';
+  const shift = type === 'NO_LOGWORK' ? null : 'MORNING';
   const r = await s.h.repos.requests.create({
     type, personnelId, workDate: parseLocalDate(date), shift, reason: 'x', note: null,
     status: 'OPEN', approver: 'TNM020', decidedBy: null, decidedAt: null, submitDeadline: null,

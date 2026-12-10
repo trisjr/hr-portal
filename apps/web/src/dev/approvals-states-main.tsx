@@ -38,13 +38,13 @@ const me: MeDto = {
 };
 
 const LIST: ApprovalListItemDto[] = [
-  { requestId: 'R101', requesterName: 'Trần Thị Bích Ngọc', type: 'LATE_GRACE', date: daysAgo(0), shift: 'Sáng' },
-  { requestId: 'R102', requesterName: 'Lê Văn Cường', type: 'MISSING_PUNCH', date: daysAgo(1), shift: 'Chiều' },
+  { requestId: 'R101', requesterName: 'Trần Thị Bích Ngọc', type: 'LATE_GRACE', date: daysAgo(0), shift: 'MORNING' },
+  { requestId: 'R102', requesterName: 'Lê Văn Cường', type: 'MISSING_PUNCH', date: daysAgo(1), shift: 'AFTERNOON' },
   { requestId: 'R103', requesterName: 'Phạm Minh Đức', type: 'NO_LOGWORK', date: daysAgo(1), shift: null },
-  { requestId: 'R104', requesterName: 'Võ Thị Hà', type: 'ABSENT_SHIFT', date: daysAgo(2), shift: 'Sáng' },
-  { requestId: 'R105', requesterName: 'Nguyễn Hoàng Bảo Khánh Uyên', type: 'MISSING_PUNCH', date: daysAgo(3), shift: 'Sáng' },
+  { requestId: 'R104', requesterName: 'Võ Thị Hà', type: 'ABSENT_SHIFT', date: daysAgo(2), shift: 'MORNING' },
+  { requestId: 'R105', requesterName: 'Nguyễn Hoàng Bảo Khánh Uyên', type: 'MISSING_PUNCH', date: daysAgo(3), shift: 'MORNING' },
   { requestId: 'R106', requesterName: 'Đỗ Quang Huy', type: 'NO_LOGWORK', date: daysAgo(6), shift: null },
-  { requestId: 'R107', requesterName: 'Bùi Thu Lan', type: 'LATE_GRACE', date: daysAgo(8), shift: 'Chiều' },
+  { requestId: 'R107', requesterName: 'Bùi Thu Lan', type: 'LATE_GRACE', date: daysAgo(8), shift: 'AFTERNOON' },
 ];
 
 const WORK_DAY = daysAgo(1);
@@ -53,7 +53,7 @@ const request = (over: Partial<HrRequestDto> = {}): HrRequestDto => ({
   type: 'LATE_GRACE',
   personnelId: 'TNM014',
   workDate: WORK_DAY,
-  shift: 'Sáng',
+  shift: 'MORNING',
   reason: 'Kẹt xe trên cầu Sài Gòn, đã nhắn trưởng nhóm lúc 08:20.',
   note: null,
   status: 'OPEN',
@@ -114,10 +114,10 @@ const DETAIL: Record<string, { view: ViewDto; auto?: string; postFails?: boolean
   },
   'week-used': { view: approval({ kind: 'pending', approveBlocked: 'WEEK_USED', heldBy: null }) },
   'missing-punch': {
-    view: approval(PENDING, { type: 'MISSING_PUNCH', shift: 'Chiều', reason: 'Quên bấm Check-out chiều.', note: 'Rời văn phòng lúc 17:40, có logwork tới 17:35.' }, { punches: { ...PUNCHES, outAfternoon: null } }),
+    view: approval(PENDING, { type: 'MISSING_PUNCH', shift: 'AFTERNOON', reason: 'Quên bấm Check-out chiều.', note: 'Rời văn phòng lúc 17:40, có logwork tới 17:35.' }, { punches: { ...PUNCHES, outAfternoon: null } }),
   },
   'no-logwork': { view: approval(PENDING, { type: 'NO_LOGWORK', shift: null, reason: '' }) },
-  'no-punches': { view: approval(PENDING, { type: 'MISSING_PUNCH', shift: 'Sáng' }, { punches: null }) },
+  'no-punches': { view: approval(PENDING, { type: 'MISSING_PUNCH', shift: 'MORNING' }, { punches: null }) },
   'long-reason': {
     view: approval(PENDING, { reason: LONG_REASON, note: 'Đã đối chiếu với trưởng nhóm.' }, {
       requester: { personnelId: 'TNM105', fullName: 'Nguyễn Hoàng Bảo Khánh Uyên', unit: 'Moon Nomad' },
@@ -129,7 +129,7 @@ const DETAIL: Record<string, { view: ViewDto; auto?: string; postFails?: boolean
   forbidden: { view: approval({ kind: 'forbidden' }) },
   'absent-morning': { view: approval(PENDING, { type: 'ABSENT_SHIFT', reason: '' }, { punches: ABSENT_PUNCHES }) },
   'absent-afternoon': {
-    view: approval(PENDING, { type: 'ABSENT_SHIFT', shift: 'Chiều', reason: '' }, { punches: { ...PUNCHES, inAfternoon: null, outAfternoon: null } }),
+    view: approval(PENDING, { type: 'ABSENT_SHIFT', shift: 'AFTERNOON', reason: '' }, { punches: { ...PUNCHES, inAfternoon: null, outAfternoon: null } }),
   },
   'absent-decided': {
     view: approval(decided('ACCEPTED', { canReopen: true }), {

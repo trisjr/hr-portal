@@ -84,7 +84,7 @@ export function headDailyData(input: ReportInput, date: LocalDate): HeadDailyDat
     if (f.isCompensated) exceptions.push(L.compensated(f.fullName));
     for (const s of f.shifts) {
       if (s.cell === 'PENDING') {
-        exceptions.push(L.waiting(f.fullName, s.shift === 'Sáng' ? LABELS.common.morning : LABELS.common.afternoon));
+        exceptions.push(L.waiting(f.fullName, s.shift === 'MORNING' ? LABELS.common.morning : LABELS.common.afternoon));
       }
     }
   }

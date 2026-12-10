@@ -19,7 +19,7 @@ function setup() {
 describe('createRepoCache', () => {
   test('chưa làm mới lần nào: đọc thẳng repo gốc', async () => {
     const { repos, cache } = setup();
-    repos.leaves.seed([{ personnelId: 'TNM001', date: d('2026-12-15'), type: 'P', half: 'Cả ngày' }]);
+    repos.leaves.seed([{ personnelId: 'TNM001', date: d('2026-12-15'), type: 'P', half: 'FULL_DAY' }]);
     expect(await cache.leaves.listInRange(d('2026-12-15'), d('2026-12-15'))).toHaveLength(1);
     expect(await cache.employees.list()).toHaveLength(2);
   });
@@ -28,7 +28,7 @@ describe('createRepoCache', () => {
     const { repos, cache } = setup();
     await cache.refresh();
     repos.employees.seed([FIXTURE_EMPLOYEES[2]!]);
-    repos.leaves.seed([{ personnelId: 'TNM001', date: d('2026-12-16'), type: 'P', half: 'Sáng' }]);
+    repos.leaves.seed([{ personnelId: 'TNM001', date: d('2026-12-16'), type: 'P', half: 'MORNING' }]);
     repos.holidays.seed([{ date: d('2026-12-24'), name: 'Lễ' }]);
     expect(await cache.employees.list()).toHaveLength(2);
     expect(await cache.leaves.listInRange(d('2026-11-01'), d('2027-02-15'))).toEqual([]);
@@ -44,8 +44,8 @@ describe('createRepoCache', () => {
     const { repos, cache } = setup();
     await cache.refresh();
     repos.leaves.seed([
-      { personnelId: 'TNM001', date: d('2026-10-30'), type: 'P', half: 'Cả ngày' },
-      { personnelId: 'TNM001', date: d('2027-02-16'), type: 'P', half: 'Cả ngày' },
+      { personnelId: 'TNM001', date: d('2026-10-30'), type: 'P', half: 'FULL_DAY' },
+      { personnelId: 'TNM001', date: d('2027-02-16'), type: 'P', half: 'FULL_DAY' },
     ]);
     repos.holidays.seed([{ date: d('2026-10-31'), name: 'Cũ' }]);
     // Biên phủ: 2026-11-01 tới 2027-02-15 (hôm nay 2026-12-15).
@@ -66,11 +66,11 @@ describe('createRepoCache', () => {
 
   test('refresh lỗi: reject và giữ nguyên cache cũ, không thay bằng rỗng', async () => {
     const { repos, cache } = setup();
-    repos.leaves.seed([{ personnelId: 'TNM001', date: d('2026-12-15'), type: 'P', half: 'Cả ngày' }]);
+    repos.leaves.seed([{ personnelId: 'TNM001', date: d('2026-12-15'), type: 'P', half: 'FULL_DAY' }]);
     await cache.refresh();
     const original = repos.employees.list.bind(repos.employees);
     repos.employees.list = () => Promise.reject(new Error('Graph 503'));
-    repos.leaves.seed([{ personnelId: 'TNM002', date: d('2026-12-15'), type: 'P', half: 'Cả ngày' }]);
+    repos.leaves.seed([{ personnelId: 'TNM002', date: d('2026-12-15'), type: 'P', half: 'FULL_DAY' }]);
 
     await expect(cache.refresh()).rejects.toThrow('Graph 503');
     expect(await cache.employees.list()).toHaveLength(2);
@@ -84,7 +84,7 @@ describe('createRepoCache', () => {
   test('nhật ký thẻ luôn đi thẳng repo gốc', async () => {
     const { repos, cache } = setup();
     await cache.refresh();
-    const intent = { kind: 'CHECK_IN', workDate: d('2026-12-15'), shift: 'Sáng' } as const;
+    const intent = { kind: 'CHECK_IN', workDate: d('2026-12-15'), shift: 'MORNING' } as const;
     const entry = {
       key: 'CARD-1',
       workDate: d('2026-12-15'),

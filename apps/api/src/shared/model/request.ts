@@ -51,7 +51,7 @@ export interface AbsenceDecision {
 
 /** Ca vắng ca sáng đã quyết "Full day" của người đó: ca chiều không còn là ca vắng, không cần thẻ chấm công. */
 export const isFullDayAbsence = (r: HrRequest): boolean =>
-  r.type === 'ABSENT_SHIFT' && r.shift === 'Sáng' && r.status === 'ACCEPTED' && r.absence?.fullDay === true;
+  r.type === 'ABSENT_SHIFT' && r.shift === 'MORNING' && r.status === 'ACCEPTED' && r.absence?.fullDay === true;
 
 /** `absence` bỏ trống là `null`: chỉ ca vắng đã quyết mới có. */
 export type NewHrRequest = Omit<HrRequest, 'requestId' | 'createdAt' | 'version' | 'absence'> & { absence?: AbsenceDecision | null };

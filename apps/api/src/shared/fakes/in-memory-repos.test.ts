@@ -92,14 +92,14 @@ describe('employees, leaves, holidays', () => {
 
   test('listInRange lấy cả hai đầu và đọc lại đủ mọi trường', async () => {
     const leaves = repos.leaves.seed([
-      { personnelId: 'TNM001', date: d('2026-11-30'), type: 'P', half: 'Cả ngày' },
-      { personnelId: 'TNM001', date: d('2026-12-01'), type: 'Ô', half: 'Sáng' },
-      { personnelId: 'TNM002', date: d('2026-12-31'), type: 'KL', half: 'Chiều' },
-      { personnelId: 'TNM001', date: d('2027-01-01'), type: 'P', half: 'Cả ngày' },
+      { personnelId: 'TNM001', date: d('2026-11-30'), type: 'P', half: 'FULL_DAY' },
+      { personnelId: 'TNM001', date: d('2026-12-01'), type: 'Ô', half: 'MORNING' },
+      { personnelId: 'TNM002', date: d('2026-12-31'), type: 'KL', half: 'AFTERNOON' },
+      { personnelId: 'TNM001', date: d('2027-01-01'), type: 'P', half: 'FULL_DAY' },
     ]);
     expect(await repos.leaves.listInRange(d('2026-12-01'), d('2026-12-31'))).toEqual([
-      { id: leaves[1]!.id, personnelId: 'TNM001', date: '2026-12-01', type: 'Ô', half: 'Sáng' },
-      { id: leaves[2]!.id, personnelId: 'TNM002', date: '2026-12-31', type: 'KL', half: 'Chiều' },
+      { id: leaves[1]!.id, personnelId: 'TNM001', date: '2026-12-01', type: 'Ô', half: 'MORNING' },
+      { id: leaves[2]!.id, personnelId: 'TNM002', date: '2026-12-31', type: 'KL', half: 'AFTERNOON' },
     ]);
 
     const holidays = repos.holidays.seed([
@@ -223,14 +223,14 @@ describe('requests', () => {
   test('create, get, listInRange và mutate đọc lại đủ mọi trường', async () => {
     const input = request({
       type: 'LATE_GRACE',
-      shift: 'Sáng',
+      shift: 'MORNING',
       reason: 'Kẹt xe',
       note: 'Ghi chú',
       submitDeadline: new Date('2026-12-08T10:00:00Z'),
     });
     const expected = {
       ...input,
-      requestId: requestIdOf('LATE_GRACE', d('2026-12-07'), 'TNM001', 'Sáng'),
+      requestId: requestIdOf('LATE_GRACE', d('2026-12-07'), 'TNM001', 'MORNING'),
       createdAt: new Date('2026-12-07T01:00:00Z'),
       version: 0,
       absence: null,
@@ -314,12 +314,12 @@ describe('adjustment logs', () => {
 
 describe('bot state', () => {
   const card: Omit<CardLogEntry, 'updatedAt'> = {
-    key: 'CARD-2026-12-07-CHECK_IN-Sáng-TNM001',
+    key: 'CARD-2026-12-07-CHECK_IN-MORNING-TNM001',
     workDate: d('2026-12-07'),
     cardKind: 'CHECK_IN',
     status: 'SENDING',
     target: { kind: 'person', personnelId: 'TNM001' },
-    intent: { kind: 'CHECK_IN', workDate: d('2026-12-07'), shift: 'Sáng' },
+    intent: { kind: 'CHECK_IN', workDate: d('2026-12-07'), shift: 'MORNING' },
     conversationId: null,
     activityId: null,
     error: null,

@@ -29,12 +29,12 @@ type Phase = { phase: 'beforeWindow'; opensAt: Date } | { phase: 'notCheckedIn';
  * đó (08:30, 14:00) là Chưa check-in; còn lại (kể cả giữa hai ca) là ca vắng chờ quyết.
  */
 function phaseAt(now: Date, today: LocalDate, shifts: ShiftConfig): Phase {
-  const morningOpens = checkInOpensAt(today, 'Sáng', shifts);
-  const morningAbsent = absentAt(today, 'Sáng');
-  const afternoonAbsent = absentAt(today, 'Chiều');
+  const morningOpens = checkInOpensAt(today, 'MORNING', shifts);
+  const morningAbsent = absentAt(today, 'MORNING');
+  const afternoonAbsent = absentAt(today, 'AFTERNOON');
   if (now < morningOpens) return { phase: 'beforeWindow', opensAt: morningOpens };
-  if (now < morningAbsent) return { phase: 'notCheckedIn', shift: 'Sáng', until: morningAbsent };
-  if (now >= checkInOpensAt(today, 'Chiều', shifts) && now < afternoonAbsent) return { phase: 'notCheckedIn', shift: 'Chiều', until: afternoonAbsent };
+  if (now < morningAbsent) return { phase: 'notCheckedIn', shift: 'MORNING', until: morningAbsent };
+  if (now >= checkInOpensAt(today, 'AFTERNOON', shifts) && now < afternoonAbsent) return { phase: 'notCheckedIn', shift: 'AFTERNOON', until: afternoonAbsent };
   return { phase: 'absent' };
 }
 
@@ -46,7 +46,7 @@ function openAbsences(facts: DayFact[]): OverviewAbsentShiftsDto {
         .filter((r) => r.type === 'ABSENT_SHIFT' && isOpenRequest(r.status) && r.shift !== null)
         .map((r) => ({ personnelId: f.personnelId, fullName: f.fullName, shift: r.shift! })),
     )
-    .sort((a, b) => (a.shift === b.shift ? byName(a, b) : a.shift === 'Sáng' ? -1 : 1));
+    .sort((a, b) => (a.shift === b.shift ? byName(a, b) : a.shift === 'MORNING' ? -1 : 1));
   return { total: absences.length, people: absences.slice(0, NAMES_SHOWN) };
 }
 
@@ -104,6 +104,6 @@ export function rightNowBlock(c: OverviewContext): OverviewRightNowDto {
     notYetIn: notYetIn(phase, facts, notCheckedIn(facts, ctx.now, shifts)),
     // Ô chưa vào ca đang là Chưa check-in chiều: ca vắng sáng chờ quyết vẫn hiện ở ô riêng. Trước 14:00 chưa có ca vắng
     // chiều nên mọi ca vắng còn chờ đều là ca sáng.
-    ...(phase.phase === 'notCheckedIn' && phase.shift === 'Chiều' ? { morningAbsences: openAbsences(facts) } : {}),
+    ...(phase.phase === 'notCheckedIn' && phase.shift === 'AFTERNOON' ? { morningAbsences: openAbsences(facts) } : {}),
   };
 }

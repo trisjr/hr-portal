@@ -128,13 +128,13 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     const d = slot.workDate;
     switch (slot.kind) {
       case 'CHECK_IN_AM':
-        return punchCardItems(ctx, d, 'CHECK_IN', 'Sáng');
+        return punchCardItems(ctx, d, 'CHECK_IN', 'MORNING');
       case 'CHECK_OUT_AM':
-        return punchCardItems(ctx, d, 'CHECK_OUT', 'Sáng');
+        return punchCardItems(ctx, d, 'CHECK_OUT', 'MORNING');
       case 'CHECK_IN_PM':
-        return punchCardItems(ctx, d, 'CHECK_IN', 'Chiều');
+        return punchCardItems(ctx, d, 'CHECK_IN', 'AFTERNOON');
       case 'CHECK_OUT_PM':
-        return punchCardItems(ctx, d, 'CHECK_OUT', 'Chiều');
+        return punchCardItems(ctx, d, 'CHECK_OUT', 'AFTERNOON');
       case 'CHAIN_1800':
         return reportItems(ctx, d, await reportPlans(slot));
       default:
@@ -164,7 +164,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
       case 'ABSENT_PM':
         // Tạo ca vắng là ghi dữ liệu, nên không nằm trong `plannedItems` (không phát hiện lỡ khung).
         await refreshCacheSafe();
-        await send(await absentShiftItems(ctx, d, slot.kind === 'ABSENT_AM' ? 'Sáng' : 'Chiều'));
+        await send(await absentShiftItems(ctx, d, slot.kind === 'ABSENT_AM' ? 'MORNING' : 'AFTERNOON'));
         break;
       case 'CHECK_OUT_AM':
       case 'CHECK_IN_PM':

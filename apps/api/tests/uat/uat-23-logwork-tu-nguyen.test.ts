@@ -38,10 +38,10 @@ async function updateEmployee(h: H, personnelId: string, patch: Partial<Employee
 
 /** Sáng đủ, vào ca chiều đúng giờ; trả màn Check-out chiều nhận lúc 17:30. */
 async function untilCheckOut(sim: SiteSim, personnelId: string) {
-  await sim.punch(personnelId, DAY, 'CHECK_IN', 'Sáng', '08:00');
-  await sim.punch(personnelId, DAY, 'CHECK_OUT', 'Sáng', '12:00');
-  await sim.punch(personnelId, DAY, 'CHECK_IN', 'Chiều', '13:30');
-  return sim.punchView(personnelId, DAY, 'CHECK_OUT', 'Chiều');
+  await sim.punch(personnelId, DAY, 'CHECK_IN', 'MORNING', '08:00');
+  await sim.punch(personnelId, DAY, 'CHECK_OUT', 'MORNING', '12:00');
+  await sim.punch(personnelId, DAY, 'CHECK_IN', 'AFTERNOON', '13:30');
+  return sim.punchView(personnelId, DAY, 'CHECK_OUT', 'AFTERNOON');
 }
 
 const noLogworkRequests = async (h: H, date: string) =>

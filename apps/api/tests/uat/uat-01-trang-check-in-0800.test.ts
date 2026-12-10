@@ -42,16 +42,16 @@ describe('UAT #1: 08:00 mọi người phải chấm công nhận thông báo tr
     const sent = checkIns(h);
     expect(sent.map((s) => who(s.target)).sort()).toEqual(REQUIRED);
     expect(sent.every((s) => s.at.getTime() === vn(DAY, '08:00').getTime())).toBe(true);
-    expect(sent.every((s) => s.intent.kind === 'CHECK_IN' && s.intent.shift === 'Sáng' && s.intent.workDate === DAY)).toBe(true);
+    expect(sent.every((s) => s.intent.kind === 'CHECK_IN' && s.intent.shift === 'MORNING' && s.intent.workDate === DAY)).toBe(true);
     // CEO, người đã nghỉ việc, người chưa vào làm: không có thông báo.
     for (const p of ['TNM030', 'TNM050', 'TNM051']) expect(sent.some((s) => who(s.target) === p)).toBe(false);
   });
 
-  it('nhật ký CARD trong HR_Portal_State khớp thông báo đã gửi: đủ 8 khóa CARD-2026-12-07-CHECK_IN-Sáng-<người>, trạng thái Đã gửi', async () => {
+  it('nhật ký CARD trong HR_Portal_State khớp thông báo đã gửi: đủ 8 khóa CARD-2026-12-07-CHECK_IN-MORNING-<người>, trạng thái Đã gửi', async () => {
     const h = await morning();
     await runClock(h, vnAt(DAY, '08:00:30'));
     const log = (await h.repos.botState.listCards(d(DAY))).filter((c) => c.cardKind === 'CHECK_IN');
-    expect(log.map((c) => c.key).sort()).toEqual(REQUIRED.map((p) => `CARD-2026-12-07-CHECK_IN-Sáng-${p}`));
+    expect(log.map((c) => c.key).sort()).toEqual(REQUIRED.map((p) => `CARD-2026-12-07-CHECK_IN-MORNING-${p}`));
     expect(log.every((c) => c.status === 'SENT')).toBe(true);
   });
 
@@ -60,7 +60,7 @@ describe('UAT #1: 08:00 mọi người phải chấm công nhận thông báo tr
     const sim = new SiteSim(h);
     await runClock(h, vnAt(DAY, '08:00:30'));
     const view = checkInOf(await sim.sentView('TNM001', (i) => i.kind === 'CHECK_IN'));
-    expect(view).toEqual({ personnelId: 'TNM001', workDate: DAY, shift: 'Sáng', state: { kind: 'open' } });
+    expect(view).toEqual({ personnelId: 'TNM001', workDate: DAY, shift: 'MORNING', state: { kind: 'open' } });
 
     await runClock(h, vn(DAY, '11:59'));
     expect(checkIns(h)).toHaveLength(REQUIRED.length);
@@ -72,7 +72,7 @@ describe('UAT #1: 08:00 mọi người phải chấm công nhận thông báo tr
     await runClock(h, vnAt(DAY, '08:00:30'));
 
     expect(checkIns(h).map((s) => who(s.target)).sort()).toEqual(REQUIRED.filter((p) => p !== 'TNM003'));
-    expect((await h.repos.botState.getCard('CARD-2026-12-07-CHECK_IN-Sáng-TNM003'))?.status).toBe('FAILED');
+    expect((await h.repos.botState.getCard('CARD-2026-12-07-CHECK_IN-MORNING-TNM003'))?.status).toBe('FAILED');
     const alerts = h.recorder.sent.filter((s) => s.intent.kind === 'ADMIN_ALERT');
     // Một cảnh báo tới từng Admin và CEO Active, rồi owner.
     expect(alerts.map((a) => a.target)).toEqual([

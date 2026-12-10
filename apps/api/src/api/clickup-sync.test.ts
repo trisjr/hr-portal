@@ -237,8 +237,8 @@ describe('ghi đè bản lưu', () => {
     const s = await setup();
     s.h.repos.holidays.seed([{ date: parseLocalDate('2026-12-10'), name: 'Lễ' }]);
     s.h.repos.leaves.seed([
-      { personnelId: 'TNM001', date: parseLocalDate('2026-12-08'), type: 'P', half: 'Cả ngày' },
-      { personnelId: 'TNM001', date: parseLocalDate('2026-12-11'), type: 'P', half: 'Sáng' },
+      { personnelId: 'TNM001', date: parseLocalDate('2026-12-08'), type: 'P', half: 'FULL_DAY' },
+      { personnelId: 'TNM001', date: parseLocalDate('2026-12-11'), type: 'P', half: 'MORNING' },
     ]);
     await s.h.cache.refresh();
     await s.addLine('2026-12-10', '20:00', 'MS', 'Hotfix');

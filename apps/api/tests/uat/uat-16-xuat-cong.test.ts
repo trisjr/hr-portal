@@ -153,7 +153,7 @@ describe('UAT #16: xuất công 25 người × tháng 12/2026', () => {
     await h.jobs.rescanLeaves();
 
     // HR thêm nghỉ phép P cả ngày cho TNM302 ngày 15/12 (trước đó là Ro) và thêm ngày lễ 24/12.
-    h.repos.leaves.seed([{ personnelId: 'TNM302', date: parseLocalDate('2026-12-15'), type: 'P', half: 'Cả ngày' }]);
+    h.repos.leaves.seed([{ personnelId: 'TNM302', date: parseLocalDate('2026-12-15'), type: 'P', half: 'FULL_DAY' }]);
     h.repos.holidays.seed([{ date: parseLocalDate('2026-12-24'), name: 'Nghỉ bổ sung' }]);
 
     const started = performance.now();

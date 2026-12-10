@@ -1,5 +1,5 @@
 import type { Employee, Role } from '../../shared/model/employee.js';
-import { LEAVE_HALVES, LEAVE_TYPES, ROLES } from '../../shared/model/enums.js';
+import { LEAVE_TYPES, ROLES } from '../../shared/model/enums.js';
 import type { Holiday, Leave, LeaveHalf, LeaveType } from '../../shared/model/leave.js';
 import type { CatalogUnit, Unit } from '../../shared/model/unit.js';
 import { parseLocalDate, type LocalDate } from '../../shared/time.js';
@@ -187,12 +187,15 @@ export function keepExistingFields(
   });
 }
 
+/** Cột `Half` của sổ nghỉ phép giữ chữ HR đang dùng; lưu thành mã (ADR 0014). */
+const LEAVE_HALF_OF_CSV: Record<string, LeaveHalf> = { 'Cả ngày': 'FULL_DAY', Sáng: 'MORNING', Chiều: 'AFTERNOON' };
+
 export function parseLeaves(text: string): ParseResult<Omit<Leave, 'id'>> {
   return parseTable(parseCsv(text), ['PersonnelID', 'Date', 'Type', 'Half'], (r) => ({
     personnelId: r.required('PersonnelID'),
     date: r.date('Date'),
     type: r.oneOf<LeaveType>('Type', LEAVE_TYPES),
-    half: r.oneOf<LeaveHalf>('Half', LEAVE_HALVES),
+    half: LEAVE_HALF_OF_CSV[r.oneOf('Half', Object.keys(LEAVE_HALF_OF_CSV))]!,
   }));
 }
 

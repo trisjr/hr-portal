@@ -105,7 +105,7 @@ describe('refreshRecords: dữ liệu đổi giữa lượt đọc hàng loạt 
       type: 'LATE_GRACE',
       personnelId: 'TNM001',
       workDate: D,
-      shift: 'Sáng',
+      shift: 'MORNING',
       reason: 'Kẹt xe',
       note: null,
       status: 'OPEN',

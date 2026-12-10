@@ -105,7 +105,7 @@ describe('/chamcongho', () => {
     const t = makeTestDeps(NOW);
     onlyThreeMembers(t);
     await seedRecord(t, 'TNM001', { inMorning: at('08:10') });
-    t.repos.leaves.seed([{ personnelId: 'TNM003', date: D, type: 'P', half: 'Sáng' }]);
+    t.repos.leaves.seed([{ personnelId: 'TNM003', date: D, type: 'P', half: 'MORNING' }]);
     const result = await submit(t, proxy({ mode: 'all', personnelId: null }));
     expect((await recordOf(t, 'TNM001'))?.inMorning).toEqual(at('08:10'));
     expect((await recordOf(t, 'TNM002'))?.inMorning).toEqual(at('08:00'));
@@ -149,7 +149,7 @@ describe('/chamcongho', () => {
   test('toàn bộ công ty: nghỉ buổi chiều không chặn mốc buổi sáng', async () => {
     const t = makeTestDeps(NOW);
     onlyThreeMembers(t);
-    t.repos.leaves.seed([{ personnelId: 'TNM003', date: D, type: 'P', half: 'Chiều' }]);
+    t.repos.leaves.seed([{ personnelId: 'TNM003', date: D, type: 'P', half: 'AFTERNOON' }]);
     await submit(t, proxy({ mode: 'all', personnelId: null }));
     expect((await recordOf(t, 'TNM003'))?.inMorning).toEqual(at('08:00'));
   });

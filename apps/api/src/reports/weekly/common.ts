@@ -80,6 +80,6 @@ export function proxyLogsOf(logs: AdjustmentLog[], week: IsoWeek, now: Date): Ad
   });
 }
 
-export function shiftWord(shift: 'Sáng' | 'Chiều'): string {
-  return shift === 'Sáng' ? LABELS.common.morning : LABELS.common.afternoon;
+export function shiftWord(shift: 'MORNING' | 'AFTERNOON'): string {
+  return shift === 'MORNING' ? LABELS.common.morning : LABELS.common.afternoon;
 }

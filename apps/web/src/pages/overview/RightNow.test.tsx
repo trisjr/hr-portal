@@ -50,7 +50,7 @@ test('trước 08:30: ô và danh sách là Chưa check-in, ghi giờ thành ca 
 });
 
 test('13:15 tới 14:00: ô riêng ca vắng sáng chờ quyết, kèm số và tên; quá 8 thì ghi số còn lại', async () => {
-  const people = Array.from({ length: 8 }, (_, i) => ({ personnelId: `P${i}`, fullName: `Người ${i + 1}`, shift: 'Sáng' as const }));
+  const people = Array.from({ length: 8 }, (_, i) => ({ personnelId: `P${i}`, fullName: `Người ${i + 1}`, shift: 'MORNING' as const }));
   const block = await show(
     headMe,
     overviewDto({

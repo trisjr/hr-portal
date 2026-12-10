@@ -16,7 +16,7 @@ export type MatrixSection = Extract<ReportSection, { kind: 'matrix' }>;
 
 export const byName = (a: { fullName: string }, b: { fullName: string }) => a.fullName.localeCompare(b.fullName, 'vi');
 
-const shiftName = (shift: ShiftName) => (shift === 'Sáng' ? LABELS.common.morning : LABELS.common.afternoon);
+const shiftName = (shift: ShiftName) => (shift === 'MORNING' ? LABELS.common.morning : LABELS.common.afternoon);
 
 /** Nhãn ngắn của ngày, vd `Mon 30/11`. */
 export function dayLabel(date: LocalDate): string {

@@ -21,7 +21,7 @@ test('columns: thứ tự cột là nguồn duy nhất của cả ba sheet', () 
   expect(detailColumns(28)).toHaveLength(3 + 56);
   expect(unique(detailColumns(31).map((c) => c.key))).toBe(true);
   expect(detailColumns(2).map((c) => c.key).slice(3)).toEqual(['01-S', '01-C', '02-S', '02-C']);
-  expect(cellKey(7, 'Chiều')).toBe('07-C');
+  expect(cellKey(7, 'AFTERNOON')).toBe('07-C');
 
   // `month-rows.ts` không khai báo lại tiêu đề cột nào.
   const source = readFileSync(new URL('./month-rows.ts', import.meta.url), 'utf8');

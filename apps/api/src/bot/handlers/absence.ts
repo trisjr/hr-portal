@@ -82,7 +82,7 @@ export async function handleAbsenceDecision(deps: BotDeps, actor: Employee, a: D
       ? null
       : {
           code: a.decision,
-          fullDay: a.fullDay && request.shift === 'Sáng',
+          fullDay: a.fullDay && request.shift === 'MORNING',
           ruleBreach: a.ruleBreach && a.decision !== 'Ro',
         };
   let previous: RequestStatus = request.status;

@@ -7,8 +7,8 @@ const id = (p: keyof typeof PEOPLE) => PEOPLE[p].personnelId;
 
 function dataset(requests = [
   makeRequest({ personnelId: id('an'), type: 'NO_LOGWORK', shift: null, approver: id('chi') }),
-  makeRequest({ personnelId: id('dung'), type: 'MISSING_PUNCH', shift: 'Chiều', approver: id('em') }),
-  makeRequest({ personnelId: id('em'), type: 'LATE_GRACE', shift: 'Chiều', approver: id('giang') }),
+  makeRequest({ personnelId: id('dung'), type: 'MISSING_PUNCH', shift: 'AFTERNOON', approver: id('em') }),
+  makeRequest({ personnelId: id('em'), type: 'LATE_GRACE', shift: 'AFTERNOON', approver: id('giang') }),
   makeRequest({ personnelId: id('giang'), type: 'NO_LOGWORK', shift: null, approver: id('hoa') }),
 ]) {
   return makeDataset({ employees: world().employees, requests });
@@ -72,7 +72,7 @@ test('đơn không có người duyệt (approver trống hoặc không tìm th�
   const ds = dataset([
     makeRequest({ personnelId: id('an'), type: 'NO_LOGWORK', shift: null, approver: null }),
     makeRequest({ personnelId: id('binh'), type: 'MISSING_PUNCH', approver: 'TNM999' }),
-    makeRequest({ personnelId: id('dung'), type: 'MISSING_PUNCH', shift: 'Chiều', approver: id('em') }),
+    makeRequest({ personnelId: id('dung'), type: 'MISSING_PUNCH', shift: 'AFTERNOON', approver: id('em') }),
     makeRequest({ personnelId: id('giang'), type: 'NO_LOGWORK', shift: null, approver: id('hoa') }),
   ]);
   const items = pendingApprovals(ds);

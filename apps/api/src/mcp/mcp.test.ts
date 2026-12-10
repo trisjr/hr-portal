@@ -179,7 +179,7 @@ describe('get_logwork_context của người có LogworkRequired mà không ch�
 describe('list_logwork_days', () => {
   test('các ngày phải logwork tới hôm nay kèm dòng; ngày không dòng và không nghỉ cả ngày có cờ empty', async () => {
     const { t, connect, createToken } = await setup();
-    t.repos.leaves.seed([{ personnelId: 'TNM001', date: parseLocalDate('2026-12-04'), type: 'P', half: 'Cả ngày' }]);
+    t.repos.leaves.seed([{ personnelId: 'TNM001', date: parseLocalDate('2026-12-04'), type: 'P', half: 'FULL_DAY' }]);
     const line = await t.repos.logworkEntries.add({
       personnelId: 'TNM001',
       workDate: parseLocalDate('2026-12-03'),
@@ -275,7 +275,7 @@ async function writer(o: { enabled?: boolean; punchedIn?: boolean; upn?: string 
   await s.t.repos.logworkCategories.add('Dev');
   const old = (await s.t.repos.logworkCategories.add('Old'))!;
   await s.t.repos.logworkCategories.update(old.id, { active: false });
-  if (o.punchedIn !== false) await s.punch(upn, 'CHECK_IN', 'Sáng');
+  if (o.punchedIn !== false) await s.punch(upn, 'CHECK_IN', 'MORNING');
   const created = await s.createToken(upn);
   const { client } = await s.connect(created.secret);
   const add = (args: Record<string, unknown>) =>
@@ -494,7 +494,7 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
   test('đã Out sáng, chưa In chiều: draft', async () => {
     const { t, punch, add } = await writer();
     t.clock.set(vn('2026-12-07', '12:00'));
-    await punch(MEMBER, 'CHECK_OUT', 'Sáng');
+    await punch(MEMBER, 'CHECK_OUT', 'MORNING');
     expect(outOf(await add({})).result).toBe('draft');
   });
 
@@ -509,7 +509,7 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
   test('quên Out chiều: vẫn recorded tới 23:58, từ 23:59 là draft', async () => {
     const { t, punch, add } = await writer({ punchedIn: false });
     t.clock.set(vn('2026-12-07', '13:30'));
-    await punch(MEMBER, 'CHECK_IN', 'Chiều');
+    await punch(MEMBER, 'CHECK_IN', 'AFTERNOON');
     t.clock.set(vn('2026-12-07', '23:58'));
     expect(outOf(await add({ requestId: 'req-a' })).result).toBe('recorded');
     t.clock.set(vn('2026-12-07', '23:59'));
@@ -531,9 +531,9 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
     expect(old.result).toBe('recorded');
     expect(old.line!.workDate).toBe('2026-12-04');
     t.clock.set(vn('2026-12-07', '13:30'));
-    await punch(MEMBER, 'CHECK_IN', 'Chiều');
+    await punch(MEMBER, 'CHECK_IN', 'AFTERNOON');
     t.clock.set(vn('2026-12-07', '17:30'));
-    await punch(MEMBER, 'CHECK_OUT', 'Chiều');
+    await punch(MEMBER, 'CHECK_OUT', 'AFTERNOON');
     t.clock.set(vn('2026-12-07', '21:00'));
     expect(outOf(await add({ requestId: 'req-today' })).result).toBe('draft');
   });
@@ -642,7 +642,7 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
     const { t, punch, add } = await writer({ punchedIn: false, upn: 'tnm010@tenomad.test' });
     expect(outOf(await add({ requestId: 'req-a' })).result).toBe('draft');
     t.clock.set(vn('2026-12-07', '09:01'));
-    await punch('tnm010@tenomad.test', 'CHECK_IN', 'Sáng');
+    await punch('tnm010@tenomad.test', 'CHECK_IN', 'MORNING');
     expect(outOf(await add({ requestId: 'req-b' })).result).toBe('recorded');
   });
 });
@@ -760,7 +760,7 @@ describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () =>
     expect(await confirmAll()).toEqual(notWorking);
     await kept();
 
-    t.repos.leaves.seed([{ personnelId: 'TNM001', date: parseLocalDate('2026-12-10'), type: 'P', half: 'Cả ngày' }]);
+    t.repos.leaves.seed([{ personnelId: 'TNM001', date: parseLocalDate('2026-12-10'), type: 'P', half: 'FULL_DAY' }]);
     t.clock.set(vn('2026-12-10', '09:00'));
     const onLeave = { kind: 'message', text: 'You are on leave all day today. Confirm drafts on a working day.' };
     expect(await confirm(draft)).toEqual(onLeave);
@@ -1115,7 +1115,7 @@ describe('người ghi tự nguyện dùng agent (ADR 0013)', () => {
   test('người ghi tự nguyện có chấm công: trong ca thì recorded, ngoài ca thì draft', async () => {
     const { t, punch, add } = await writer({ punchedIn: false, upn: VOLUNTARY });
     expect(outOf(await add({ requestId: 'req-a' })).result).toBe('draft');
-    await punch(VOLUNTARY, 'CHECK_IN', 'Sáng');
+    await punch(VOLUNTARY, 'CHECK_IN', 'MORNING');
     const recorded = outOf(await add({ requestId: 'req-b' }));
     expect(recorded.result).toBe('recorded');
     expect(await t.repos.logworkEntries.listDay('TNM020', parseLocalDate('2026-12-07'))).toEqual([
@@ -1147,7 +1147,7 @@ describe('người ghi tự nguyện dùng agent (ADR 0013)', () => {
     await t.repos.holidays.addDates([parseLocalDate('2026-12-09')], 'Lễ thử');
     t.clock.set(vn('2026-12-09', '09:00'));
     expect(await confirm(second.draftId)).toEqual(notWorking);
-    t.repos.leaves.seed([{ personnelId: 'TNM030', date: parseLocalDate('2026-12-10'), type: 'P', half: 'Cả ngày' }]);
+    t.repos.leaves.seed([{ personnelId: 'TNM030', date: parseLocalDate('2026-12-10'), type: 'P', half: 'FULL_DAY' }]);
     t.clock.set(vn('2026-12-10', '09:00'));
     expect(await confirm(second.draftId)).toEqual({ kind: 'message', text: 'You are on leave all day today. Confirm drafts on a working day.' });
     expect(await draftIds()).toEqual([first.draftId, second.draftId]);

@@ -44,21 +44,21 @@ describe('punchCardRecipients', () => {
   const required = ['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021'];
 
   test('không ai nghỉ: mọi người phải chấm công, không có CEO (AttendanceRequired = Không)', () => {
-    expect(ids(punchCardRecipients(people, [], [], D, 'Sáng', GO_LIVE))).toEqual(required);
+    expect(ids(punchCardRecipients(people, [], [], D, 'MORNING', GO_LIVE))).toEqual(required);
   });
 
   test('nghỉ cả ngày (P, Ô, KL) không nhận thẻ ca nào; nghỉ sáng không nhận ca sáng; nghỉ chiều không nhận ca chiều', () => {
     const leaves = [
-      leave('TNM001', 'Cả ngày', 'Ô'),
-      leave('TNM002', 'Sáng'),
-      leave('TNM003', 'Chiều', 'KL'),
+      leave('TNM001', 'FULL_DAY', 'Ô'),
+      leave('TNM002', 'MORNING'),
+      leave('TNM003', 'AFTERNOON', 'KL'),
       // Nghỉ của ngày khác không ảnh hưởng.
-      leave('TNM010', 'Cả ngày', 'P', d('2026-12-09')),
+      leave('TNM010', 'FULL_DAY', 'P', d('2026-12-09')),
     ];
-    expect(ids(punchCardRecipients(people, leaves, [], D, 'Sáng', GO_LIVE))).toEqual(
+    expect(ids(punchCardRecipients(people, leaves, [], D, 'MORNING', GO_LIVE))).toEqual(
       required.filter((p) => !['TNM001', 'TNM002'].includes(p)),
     );
-    expect(ids(punchCardRecipients(people, leaves, [], D, 'Chiều', GO_LIVE))).toEqual(
+    expect(ids(punchCardRecipients(people, leaves, [], D, 'AFTERNOON', GO_LIVE))).toEqual(
       required.filter((p) => !['TNM001', 'TNM003'].includes(p)),
     );
   });
@@ -124,19 +124,19 @@ describe('reportTargets', () => {
 test('qua jobs: người nghỉ cả ngày không nhận thẻ nào, người nghỉ sáng không nhận 2 thẻ ca sáng (UAT #10)', async () => {
   const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
   h.repos.leaves.seed([
-    { personnelId: 'TNM001', date: D, type: 'P', half: 'Cả ngày' },
-    { personnelId: 'TNM003', date: D, type: 'Ô', half: 'Sáng' },
+    { personnelId: 'TNM001', date: D, type: 'P', half: 'FULL_DAY' },
+    { personnelId: 'TNM003', date: D, type: 'Ô', half: 'MORNING' },
   ]);
   await h.jobs.bootstrap();
   await runClock(h, vn(D, '17:31'));
 
   const of = (p: string) => sentCards(h).filter(([, who]) => who === p).map(([time, , label]) => `${time} ${label}`);
   expect(of('TNM001')).toEqual([]);
-  expect(of('TNM003')).toEqual(['13:30:00 CHECK_IN Chiều', '17:30:00 CHECK_OUT Chiều']);
+  expect(of('TNM003')).toEqual(['13:30:00 CHECK_IN AFTERNOON', '17:30:00 CHECK_OUT AFTERNOON']);
   expect(of('TNM002')).toEqual([
-    '08:00:00 CHECK_IN Sáng',
-    '12:00:00 CHECK_OUT Sáng',
-    '13:30:00 CHECK_IN Chiều',
-    '17:30:00 CHECK_OUT Chiều',
+    '08:00:00 CHECK_IN MORNING',
+    '12:00:00 CHECK_OUT MORNING',
+    '13:30:00 CHECK_IN AFTERNOON',
+    '17:30:00 CHECK_OUT AFTERNOON',
   ]);
 });

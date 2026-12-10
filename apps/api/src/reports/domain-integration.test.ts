@@ -96,8 +96,8 @@ describe('attendanceRules thật', () => {
     const key = (i: (typeof items)[number]) => `${i.personnelId}|${i.date}|${i.shift ?? '-'}|${i.kind}`;
     expect(items.map(key).sort()).toEqual(
       [
-        `${late}|2026-12-07|Sáng|LATE_NOT_GRACED`,
-        `${early}|2026-12-07|Chiều|EARLY_LEAVE`,
+        `${late}|2026-12-07|MORNING|LATE_NOT_GRACED`,
+        `${early}|2026-12-07|AFTERNOON|EARLY_LEAVE`,
         `${noLogwork}|2026-12-07|-|NO_LOGWORK`,
       ].sort(),
     );
@@ -162,11 +162,11 @@ describe('attendanceRules thật', () => {
           personnelId: absent.personnelId,
           workDate: d(day),
           type: 'ABSENT_SHIFT',
-          shift: 'Sáng',
+          shift: 'MORNING',
           status: 'ACCEPTED',
           absence: { code: 'Ro', fullDay: true, ruleBreach: false },
         }),
-        makeRequest({ personnelId: pending.personnelId, workDate: d(day), type: 'ABSENT_SHIFT', shift: 'Sáng', status: 'PENDING' }),
+        makeRequest({ personnelId: pending.personnelId, workDate: d(day), type: 'ABSENT_SHIFT', shift: 'MORNING', status: 'PENDING' }),
       ],
     });
     // 24:00: mọi ca đã đóng.
@@ -188,7 +188,7 @@ describe('attendanceRules thật', () => {
         makeRequest({
           personnelId: em.personnelId,
           type: 'LATE_GRACE',
-          shift: 'Chiều',
+          shift: 'AFTERNOON',
           workDate: d('2026-12-08'),
           status: 'OPEN',
           approver: 'TNM900',
@@ -210,7 +210,7 @@ describe('attendanceRules thật', () => {
       shifts: SHIFTS,
       goLiveDate: GO_LIVE,
     });
-    expect(rows.pendingShifts).toEqual([{ person: em.fullName, date: d('2026-12-08'), shift: 'Chiều' }]);
+    expect(rows.pendingShifts).toEqual([{ person: em.fullName, date: d('2026-12-08'), shift: 'AFTERNOON' }]);
     expect(rows.detail[0]!.cells['08-C']?.code).toBe('Pending');
   });
 
@@ -229,7 +229,7 @@ describe('attendanceRules thật', () => {
       makeEmployee({ personnelId }),
     );
     const week = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'];
-    const leave = (personnelId: string, date: string, type: 'P' | 'Ô' | 'KL', half: 'Cả ngày' | 'Sáng' | 'Chiều') => ({
+    const leave = (personnelId: string, date: string, type: 'P' | 'Ô' | 'KL', half: 'FULL_DAY' | 'MORNING' | 'AFTERNOON') => ({
       id: `L-${personnelId}-${date}`,
       personnelId,
       date: d(date),
@@ -254,9 +254,9 @@ describe('attendanceRules thật', () => {
       employees: people,
       records,
       leaves: [
-        leave(binh!.personnelId, '2026-12-08', 'P', 'Sáng'),
-        leave(binh!.personnelId, '2026-12-09', 'Ô', 'Cả ngày'),
-        leave(binh!.personnelId, '2026-12-10', 'KL', 'Chiều'),
+        leave(binh!.personnelId, '2026-12-08', 'P', 'MORNING'),
+        leave(binh!.personnelId, '2026-12-09', 'Ô', 'FULL_DAY'),
+        leave(binh!.personnelId, '2026-12-10', 'KL', 'AFTERNOON'),
       ],
       holidays: [{ id: 'H1', date: d('2026-12-11'), name: 'Nghỉ lễ thử' }],
     });
@@ -398,7 +398,7 @@ describe('attendanceRules thật', () => {
         fullDay(head.personnelId, day),
         fullDay(admin.personnelId, day),
       ],
-      leaves: [{ id: 'LV-1', personnelId: thao.personnelId, date: d(day), type: 'P', half: 'Sáng' }],
+      leaves: [{ id: 'LV-1', personnelId: thao.personnelId, date: d(day), type: 'P', half: 'MORNING' }],
       requests: [
         // Không có người duyệt: Admin xử lý.
         makeRequest({ personnelId: nam.personnelId, type: 'NO_LOGWORK', shift: null, approver: null }),
@@ -434,8 +434,8 @@ describe('attendanceRules thật', () => {
       expect(data.checkOut.done).toBe(6); // mọi người trừ Khánh (ca chiều đang mở)
       expect(data.openShifts).toBe(1);
       expect([data.onTime.numerator, data.onTime.denominator]).toEqual([11, 12]);
-      expect(data.late).toMatchObject([{ fullName: bich.fullName, shift: 'Sáng', lateMinutes: 20 }]);
-      expect(data.leaves.map((l) => [l.person.fullName, l.type, l.half])).toEqual([[thao.fullName, 'P', 'Sáng']]);
+      expect(data.late).toMatchObject([{ fullName: bich.fullName, shift: 'MORNING', lateMinutes: 20 }]);
+      expect(data.leaves.map((l) => [l.person.fullName, l.type, l.half])).toEqual([[thao.fullName, 'P', 'MORNING']]);
       expect(data.exceptions).toMatchObject({ proxyCases: 2 });
       // Ngày thiếu logwork chưa quyết nằm ở mục riêng, không ở đơn chờ.
       expect(data.pending).toEqual([]);

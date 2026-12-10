@@ -64,15 +64,15 @@ const doneIn = (hhmm: string, late: Extract<CheckInViewDto['state'], { kind: 'do
 const doneOut = (hhmm: string) => ({ kind: 'done', outAt: at(hhmm), note: null }) as const;
 const OPEN = { kind: 'open' } as const;
 
-const morningDone = [checkIn('Sáng', doneIn('08:04')), checkOut('Sáng', doneOut('12:01'))];
+const morningDone = [checkIn('MORNING', doneIn('08:04')), checkOut('MORNING', doneOut('12:01'))];
 
 const PENDING: ApprovalListItemDto[] = [
-  { requestId: 'R1', requesterName: 'Trần Thị Bích', type: 'LATE_GRACE', date: '2026-12-01', shift: 'Sáng' },
-  { requestId: 'R2', requesterName: 'Lê Văn Cường', type: 'MISSING_PUNCH', date: '2026-12-01', shift: 'Chiều' },
+  { requestId: 'R1', requesterName: 'Trần Thị Bích', type: 'LATE_GRACE', date: '2026-12-01', shift: 'MORNING' },
+  { requestId: 'R2', requesterName: 'Lê Văn Cường', type: 'MISSING_PUNCH', date: '2026-12-01', shift: 'AFTERNOON' },
   { requestId: 'R3', requesterName: 'Phạm Minh Đức', type: 'NO_LOGWORK', date: '2026-12-02', shift: null },
-  { requestId: 'R4', requesterName: 'Võ Thị Hà', type: 'MISSING_PUNCH', date: '2026-12-02', shift: 'Sáng' },
+  { requestId: 'R4', requesterName: 'Võ Thị Hà', type: 'MISSING_PUNCH', date: '2026-12-02', shift: 'MORNING' },
   { requestId: 'R5', requesterName: 'Đỗ Quang Huy', type: 'NO_LOGWORK', date: '2026-12-03', shift: null },
-  { requestId: 'R6', requesterName: 'Bùi Thu Lan', type: 'MISSING_PUNCH', date: '2026-12-03', shift: 'Sáng' },
+  { requestId: 'R6', requesterName: 'Bùi Thu Lan', type: 'MISSING_PUNCH', date: '2026-12-03', shift: 'MORNING' },
 ];
 
 interface Scene {
@@ -89,84 +89,84 @@ const SCENES: Record<string, Scene> = {
   morning: {
     now: '08:05',
     punches: [
-      checkIn('Sáng', OPEN),
-      checkOut('Sáng', OPEN, at('12:00')),
-      checkIn('Chiều', OPEN, at('13:30')),
-      checkOut('Chiều', OPEN, at('17:30')),
+      checkIn('MORNING', OPEN),
+      checkOut('MORNING', OPEN, at('12:00')),
+      checkIn('AFTERNOON', OPEN, at('13:30')),
+      checkOut('AFTERNOON', OPEN, at('17:30')),
     ],
   },
   'checked-in': {
     now: '09:10',
     punches: [
-      checkIn('Sáng', doneIn('08:04')),
-      checkOut('Sáng', OPEN, at('12:00')),
-      checkIn('Chiều', OPEN, at('13:30')),
-      checkOut('Chiều', OPEN, at('17:30')),
+      checkIn('MORNING', doneIn('08:04')),
+      checkOut('MORNING', OPEN, at('12:00')),
+      checkIn('AFTERNOON', OPEN, at('13:30')),
+      checkOut('AFTERNOON', OPEN, at('17:30')),
     ],
   },
   late: {
     now: '08:42',
     punches: [
-      checkIn('Sáng', doneIn('08:41', { kind: 'askReason', lateMinutes: 26 })),
-      checkOut('Sáng', OPEN, at('12:00')),
-      checkIn('Chiều', OPEN, at('13:30')),
-      checkOut('Chiều', OPEN, at('17:30')),
+      checkIn('MORNING', doneIn('08:41', { kind: 'askReason', lateMinutes: 26 })),
+      checkOut('MORNING', OPEN, at('12:00')),
+      checkIn('AFTERNOON', OPEN, at('13:30')),
+      checkOut('AFTERNOON', OPEN, at('17:30')),
     ],
   },
   afternoon: {
     now: '13:42',
     punches: [
-      checkIn('Sáng', doneIn('08:04')),
-      checkOut('Sáng', { kind: 'expired', outAt: null }),
-      checkIn('Chiều', OPEN),
-      checkOut('Chiều', OPEN, at('17:30')),
+      checkIn('MORNING', doneIn('08:04')),
+      checkOut('MORNING', { kind: 'expired', outAt: null }),
+      checkIn('AFTERNOON', OPEN),
+      checkOut('AFTERNOON', OPEN, at('17:30')),
     ],
   },
   'in-shift': {
     now: '15:20',
-    punches: [...morningDone, checkIn('Chiều', doneIn('13:52', { kind: 'graceRequested', lateMinutes: 7 })), checkOut('Chiều', OPEN, at('17:30'))],
+    punches: [...morningDone, checkIn('AFTERNOON', doneIn('13:52', { kind: 'graceRequested', lateMinutes: 7 })), checkOut('AFTERNOON', OPEN, at('17:30'))],
   },
   checkout: {
     now: '17:40',
-    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN)],
+    punches: [...morningDone, checkIn('AFTERNOON', doneIn('13:28')), checkOut('AFTERNOON', OPEN)],
   },
   'logwork-editor-empty': {
     now: '17:40',
-    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN, null, EDITOR_EMPTY)],
+    punches: [...morningDone, checkIn('AFTERNOON', doneIn('13:28')), checkOut('AFTERNOON', OPEN, null, EDITOR_EMPTY)],
   },
   'logwork-editor': {
     now: '17:45',
-    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN, null, EDITOR)],
+    punches: [...morningDone, checkIn('AFTERNOON', doneIn('13:28')), checkOut('AFTERNOON', OPEN, null, EDITOR)],
   },
   'after-18': {
     now: '18:30',
-    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN)],
+    punches: [...morningDone, checkIn('AFTERNOON', doneIn('13:28')), checkOut('AFTERNOON', OPEN)],
   },
   done: {
     now: '18:05',
-    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', doneOut('17:36'))],
+    punches: [...morningDone, checkIn('AFTERNOON', doneIn('13:28')), checkOut('AFTERNOON', doneOut('17:36'))],
   },
   expired: {
     now: '23:30',
     punches: [
-      checkIn('Sáng', { kind: 'expired', inAt: null, outAt: null }),
-      checkOut('Sáng', { kind: 'expired', outAt: null }),
-      checkIn('Chiều', { kind: 'expired', inAt: null, outAt: null }),
-      checkOut('Chiều', { kind: 'expired', outAt: null }),
+      checkIn('MORNING', { kind: 'expired', inAt: null, outAt: null }),
+      checkOut('MORNING', { kind: 'expired', outAt: null }),
+      checkIn('AFTERNOON', { kind: 'expired', inAt: null, outAt: null }),
+      checkOut('AFTERNOON', { kind: 'expired', outAt: null }),
     ],
   },
   halfday: {
     now: '13:42',
-    punches: [checkIn('Chiều', OPEN), checkOut('Chiều', OPEN, at('17:30'))],
-    shiftsOnLeave: [{ shift: 'Sáng', type: 'P' }],
+    punches: [checkIn('AFTERNOON', OPEN), checkOut('AFTERNOON', OPEN, at('17:30'))],
+    shiftsOnLeave: [{ shift: 'MORNING', type: 'P' }],
   },
   proxy: {
     now: '13:42',
     punches: [
-      checkIn('Sáng', doneIn('08:04')),
-      checkOut('Sáng', doneOut('12:00')),
-      checkIn('Chiều', doneIn('13:35')),
-      checkOut('Chiều', OPEN, at('17:30')),
+      checkIn('MORNING', doneIn('08:04')),
+      checkOut('MORNING', doneOut('12:00')),
+      checkIn('AFTERNOON', doneIn('13:35')),
+      checkOut('AFTERNOON', OPEN, at('17:30')),
     ],
     sources: { hasProxyPunch: true },
   },
@@ -178,10 +178,10 @@ const SCENES: Record<string, Scene> = {
     now: '13:42',
     role: 'Head',
     punches: [
-      checkIn('Sáng', doneIn('08:04')),
-      checkOut('Sáng', doneOut('12:01')),
-      checkIn('Chiều', OPEN),
-      checkOut('Chiều', OPEN, at('17:30')),
+      checkIn('MORNING', doneIn('08:04')),
+      checkOut('MORNING', doneOut('12:01')),
+      checkIn('AFTERNOON', OPEN),
+      checkOut('AFTERNOON', OPEN, at('17:30')),
     ],
     pending: PENDING,
   },

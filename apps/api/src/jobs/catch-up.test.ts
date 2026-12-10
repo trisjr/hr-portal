@@ -10,7 +10,7 @@ import { createHarness, HARNESS_OWNER_EMAIL, type Harness } from './testing/harn
 const D = parseLocalDate('2026-12-08');
 const REQUIRED = ['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021'];
 const person = (personnelId: string): CardTarget => ({ kind: 'person', personnelId });
-const checkInAm: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'Sáng' };
+const checkInAm: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'MORNING' };
 
 /** Mỗi cảnh báo đi tới mọi Admin và owner; đếm theo bản của owner để mỗi cảnh báo chỉ tính một lần. */
 const alerts = (h: Harness) =>
@@ -23,7 +23,7 @@ const receivers = (h: Harness, label: string) =>
 /** Lượt gửi dở của process 1: đã ghi `SENDING` rồi chết trước khi gửi. */
 async function diedWhileSending(h: Harness, personnelId: string) {
   await h.repos.botState.putCard({
-    key: `CARD-${D}-CHECK_IN-Sáng-${personnelId}`,
+    key: `CARD-${D}-CHECK_IN-MORNING-${personnelId}`,
     workDate: D,
     cardKind: 'CHECK_IN',
     status: 'SENDING',
@@ -44,7 +44,7 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     h.restart();
     await h.jobs.bootstrap();
     await runClock(h, vn(D, '09:00'));
-    expect(receivers(h, 'CHECK_IN Sáng')).toEqual(REQUIRED);
+    expect(receivers(h, 'CHECK_IN MORNING')).toEqual(REQUIRED);
     expect(alerts(h)).toEqual([]);
   });
 
@@ -59,10 +59,10 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     await h.jobs.bootstrap();
     await runClock(h, vn(D, '08:10'));
 
-    expect(sentCards(h).filter(([, , l]) => l === 'CHECK_IN Sáng')).toEqual([
-      ['08:00:00', 'TNM001', 'CHECK_IN Sáng'],
-      ['08:00:00', 'TNM002', 'CHECK_IN Sáng'],
-      ...REQUIRED.slice(2).map((p): [string, string, string] => ['08:00:40', p, 'CHECK_IN Sáng']),
+    expect(sentCards(h).filter(([, , l]) => l === 'CHECK_IN MORNING')).toEqual([
+      ['08:00:00', 'TNM001', 'CHECK_IN MORNING'],
+      ['08:00:00', 'TNM002', 'CHECK_IN MORNING'],
+      ...REQUIRED.slice(2).map((p): [string, string, string] => ['08:00:40', p, 'CHECK_IN MORNING']),
     ]);
   });
 
@@ -72,14 +72,14 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     await runClock(h, vn(D, '08:05'));
     const at = sentCards(h).filter(([, who]) => who === 'TNM003').map(([t]) => t);
     expect(at).toEqual(['08:02:01']);
-    expect(receivers(h, 'CHECK_IN Sáng').sort()).toEqual(REQUIRED);
+    expect(receivers(h, 'CHECK_IN MORNING').sort()).toEqual(REQUIRED);
   });
 
   test('chết cả khung Check-in sáng (07:40–12:10, khung bấm In mở 07:45): Admin nhận 1 cảnh báo đã lỡ, thẻ Check-out sáng gửi bù; khởi động lại lần nữa không báo lặp', async () => {
     const h = createHarness({ now: vn(D, '12:10'), goLiveDate: D });
     await h.jobs.bootstrap();
-    expect(receivers(h, 'CHECK_IN Sáng')).toEqual([]);
-    expect(sentCards(h).filter(([, , l]) => l === 'CHECK_OUT Sáng').map(([t]) => t)).toEqual(REQUIRED.map(() => '12:10:00'));
+    expect(receivers(h, 'CHECK_IN MORNING')).toEqual([]);
+    expect(sentCards(h).filter(([, , l]) => l === 'CHECK_OUT MORNING').map(([t]) => t)).toEqual(REQUIRED.map(() => '12:10:00'));
     expect(alerts(h)).toHaveLength(1);
     expect(alerts(h)[0]).toContain('morning check-in cards');
     expect(alerts(h)[0]).toContain(REQUIRED.join(', '));
@@ -94,7 +94,7 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     const h = createHarness({ now: vn(D, '17:25'), goLiveDate: D });
     await h.jobs.bootstrap();
     await runClock(h, vn(D, '17:40'));
-    expect(receivers(h, 'CHECK_OUT Chiều')).toEqual(REQUIRED);
+    expect(receivers(h, 'CHECK_OUT AFTERNOON')).toEqual(REQUIRED);
   });
 
   test('khởi động lại lúc 20:00: thông báo báo cáo 18:00 của Admin, owner, Head và CEO vẫn gửi bù; thẻ Check-out chiều vẫn gửi bù', async () => {
@@ -106,7 +106,7 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     expect(at('REPORT DAILY Head')).toEqual(['20:00:00']);
     expect(receivers(h, 'REPORT DAILY Head').sort()).toEqual(['TNM010', 'TNM011', 'TNM012']);
     expect(at('REPORT DAILY CEO')).toEqual([]);
-    expect(at('CHECK_OUT Chiều')).toEqual(['20:00:00']);
+    expect(at('CHECK_OUT AFTERNOON')).toEqual(['20:00:00']);
     expect(alerts(h)).toHaveLength(1);
     expect(alerts(h)[0]).not.toContain('báo cáo');
   });

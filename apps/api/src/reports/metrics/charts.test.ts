@@ -260,7 +260,7 @@ describe('cơ cấu người', () => {
 });
 
 describe('xếp hạng', () => {
-  const late = (fullName: string, lateMinutes: number, shift: 'Sáng' | 'Chiều' = 'Sáng', graced = false) => ({
+  const late = (fullName: string, lateMinutes: number, shift: 'MORNING' | 'AFTERNOON' = 'MORNING', graced = false) => ({
     personnelId: fullName,
     fullName,
     shift,
@@ -269,7 +269,7 @@ describe('xếp hạng', () => {
   });
 
   test('lateRanking: phút giảm dần, rồi theo tên; có note ca và graced; graced thì trung tính', () => {
-    const section = lateRanking('Late', [late('Bình', 20), late('An', 20, 'Chiều'), late('Cúc', 45, 'Sáng', true), late('Dũng', 23)], 'None');
+    const section = lateRanking('Late', [late('Bình', 20), late('An', 20, 'AFTERNOON'), late('Cúc', 45, 'MORNING', true), late('Dũng', 23)], 'None');
     expect(section.rows).toEqual([
       { label: 'Cúc', value: 45, display: C.minutes(45), note: 'morning shift, graced', tone: 'neutral' },
       { label: 'Dũng', value: 23, display: '23 min', note: 'morning shift', tone: 'warning' },

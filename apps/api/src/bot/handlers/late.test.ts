@@ -7,10 +7,10 @@ import { expectView } from '../testing/views.js';
 import { assessLate, handleLateReason } from './late.js';
 
 const at = (t: string) => vn('2026-12-07', t);
-const GRACE_ID = requestIdOf('LATE_GRACE', D, 'TNM001', 'Sáng');
+const GRACE_ID = requestIdOf('LATE_GRACE', D, 'TNM001', 'MORNING');
 
 function prompt(t: TestDeps) {
-  return assessLate(t.deps, { personnelId: 'TNM001', workDate: D, shift: 'Sáng', inAt: at('08:35') });
+  return assessLate(t.deps, { personnelId: 'TNM001', workDate: D, shift: 'MORNING', inAt: at('08:35') });
 }
 
 function late(t: TestDeps, minutes: number) {
@@ -21,7 +21,7 @@ const reasonAction = (reason: string | undefined) => ({
   verb: 'lateReason' as const,
   personnelId: 'TNM001',
   workDate: D,
-  shift: 'Sáng' as const,
+  shift: 'MORNING' as const,
   reason: reason ?? '',
 });
 
@@ -29,7 +29,7 @@ describe('assessLate', () => {
   test('đúng giờ: không hỏi gì', async () => {
     const t = makeTestDeps(at('08:10'));
     expect(await prompt(t)).toEqual({ kind: 'none' });
-    expect(t.rules.callsOf('shiftLateMinutes')[0]).toMatchObject({ workDate: D, shift: 'Sáng', punchIn: at('08:35') });
+    expect(t.rules.callsOf('shiftLateMinutes')[0]).toMatchObject({ workDate: D, shift: 'MORNING', punchIn: at('08:35') });
   });
 
   test('assessLate: muộn còn ân hạn trả askReason', async () => {
@@ -54,9 +54,9 @@ describe('assessLate', () => {
   test('assessLate: hỏi domain với đơn của chính người đó trong ±6 ngày, không tạo đơn', async () => {
     const t = makeTestDeps(at('08:35'));
     late(t, 20);
-    await t.repos.requests.create(newRequest({ type: 'LATE_GRACE', personnelId: 'TNM001', workDate: addDays(D, -6), shift: 'Sáng' }));
-    await t.repos.requests.create(newRequest({ type: 'LATE_GRACE', personnelId: 'TNM001', workDate: addDays(D, -7), shift: 'Sáng' }));
-    await t.repos.requests.create(newRequest({ type: 'LATE_GRACE', personnelId: 'TNM002', workDate: D, shift: 'Sáng' }));
+    await t.repos.requests.create(newRequest({ type: 'LATE_GRACE', personnelId: 'TNM001', workDate: addDays(D, -6), shift: 'MORNING' }));
+    await t.repos.requests.create(newRequest({ type: 'LATE_GRACE', personnelId: 'TNM001', workDate: addDays(D, -7), shift: 'MORNING' }));
+    await t.repos.requests.create(newRequest({ type: 'LATE_GRACE', personnelId: 'TNM002', workDate: D, shift: 'MORNING' }));
 
     expect(await prompt(t)).toEqual({ kind: 'askReason', lateMinutes: 20 });
     expect(await t.repos.requests.get(GRACE_ID)).toBeNull();
@@ -73,7 +73,7 @@ describe('assessLate', () => {
   test('đã có LATE_GRACE của ca: graceRequested, không hỏi domain về ân hạn', async () => {
     const t = makeTestDeps(at('08:35'));
     late(t, 20);
-    await t.repos.requests.create(newRequest({ type: 'LATE_GRACE', personnelId: 'TNM001', shift: 'Sáng' }));
+    await t.repos.requests.create(newRequest({ type: 'LATE_GRACE', personnelId: 'TNM001', shift: 'MORNING' }));
     expect(await prompt(t)).toEqual({ kind: 'graceRequested', lateMinutes: 20 });
     expect(t.rules.callsOf('isGraceEligible')).toEqual([]);
   });
@@ -93,7 +93,7 @@ describe('handleLateReason', () => {
     expect(await t.repos.requests.get(GRACE_ID)).toMatchObject({
       reason: 'kẹt xe',
       approver: 'TNM020',
-      shift: 'Sáng',
+      shift: 'MORNING',
     });
     expect(t.cards.sent.map((s) => [s.target, s.intent.kind])).toEqual([
       [{ kind: 'adminChat' }, 'APPROVAL'],

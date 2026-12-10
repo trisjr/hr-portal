@@ -40,13 +40,13 @@ test('DataTable: vùng cuộn có tên, tiêu đề cột và ô có nhãn cột
       caption="Đơn chờ duyệt"
       stack
       columns={['Người nộp', 'Ca', '']}
-      rows={[['Nguyễn Văn A', 'Sáng', <a href="/duyet/1">Xem</a>]]}
+      rows={[['Nguyễn Văn A', 'MORNING', <a href="/duyet/1">Xem</a>]]}
     />,
   );
   expect(screen.getByRole('region', { name: 'Đơn chờ duyệt' })).toHaveAttribute('tabindex', '0');
   expect(screen.getByRole('columnheader', { name: 'Người nộp' })).toBeInTheDocument();
   expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
-  expect(screen.getByRole('cell', { name: 'Sáng' })).toHaveAttribute('data-label', 'Ca');
+  expect(screen.getByRole('cell', { name: 'MORNING' })).toHaveAttribute('data-label', 'Ca');
   expect(screen.getByRole('link', { name: 'Xem' })).toHaveAttribute('href', '/duyet/1');
 });
 

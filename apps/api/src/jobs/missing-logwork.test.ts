@@ -25,10 +25,10 @@ async function setup(employees = FIXTURE_EMPLOYEES) {
 /** Bốn mốc tự bấm đúng giờ của mỗi người trong `people`. */
 const fullDays = (h: Harness, people: string[]): ClockEvent[] =>
   people.flatMap((p) => [
-    { at: vn(DAY, '08:00'), run: () => punch(h, p, 'CHECK_IN', 'Sáng') },
-    { at: vn(DAY, '12:00'), run: () => punch(h, p, 'CHECK_OUT', 'Sáng') },
-    { at: vn(DAY, '13:30'), run: () => punch(h, p, 'CHECK_IN', 'Chiều') },
-    { at: vn(DAY, '17:30'), run: () => punch(h, p, 'CHECK_OUT', 'Chiều') },
+    { at: vn(DAY, '08:00'), run: () => punch(h, p, 'CHECK_IN', 'MORNING') },
+    { at: vn(DAY, '12:00'), run: () => punch(h, p, 'CHECK_OUT', 'MORNING') },
+    { at: vn(DAY, '13:30'), run: () => punch(h, p, 'CHECK_IN', 'AFTERNOON') },
+    { at: vn(DAY, '17:30'), run: () => punch(h, p, 'CHECK_OUT', 'AFTERNOON') },
   ]);
 
 /** Thẻ ngày thiếu logwork đã gửi vào Nhóm Admin: `[giờ VN, PersonnelID]`. */
@@ -57,7 +57,7 @@ const outcomesOf = (h: Harness, requestId: string) =>
 describe('job cuối ngày', () => {
   test('một thẻ cho mỗi người có ca X mà không có dòng nào; bỏ người có dòng, nghỉ P cả ngày, không phải logwork; 18:00 không gửi gì', async () => {
     const { h, sim } = await setup();
-    h.repos.leaves.seed([{ personnelId: 'TNM002', date: D, type: 'P', half: 'Cả ngày' }]);
+    h.repos.leaves.seed([{ personnelId: 'TNM002', date: D, type: 'P', half: 'FULL_DAY' }]);
     await runClock(h, vn(DAY, '18:30'), [
       ...fullDays(h, ['TNM001', 'TNM003', 'TNM010', 'TNM020']),
       { at: vn(DAY, '17:40'), run: () => sim.addLogworkOn('TNM001', DAY, LINE) },

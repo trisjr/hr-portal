@@ -1,7 +1,7 @@
 import type { LocalDate } from '../time.js';
 import type { Unit } from './unit.js';
 
-export type ShiftName = 'Sáng' | 'Chiều';
+export type ShiftName = 'MORNING' | 'AFTERNOON';
 
 export type ShiftStatus =
   | 'ON_TIME'

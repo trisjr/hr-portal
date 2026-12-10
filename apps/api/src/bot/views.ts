@@ -31,7 +31,7 @@ export async function logworkEditorOf(
   workDate: LocalDate,
   shift: ShiftName,
 ): Promise<LogworkEditor | null> {
-  if (shift !== 'Chiều' || !mayLogwork(employee)) return null;
+  if (shift !== 'AFTERNOON' || !mayLogwork(employee)) return null;
   const [categories, entries] = await Promise.all([
     deps.logworkCategories.list(),
     deps.logworkEntries.listDay(employee.personnelId, workDate),

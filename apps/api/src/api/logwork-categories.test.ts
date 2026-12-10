@@ -24,7 +24,7 @@ function setup() {
   const checkOutCategories = async () => {
     const today = (await (await send('GET', '/api/today', undefined, MEMBER)).json()) as TodayDto;
     const views = today.punches.map((p) => p.view);
-    const checkOut = views.find((v) => v.kind === 'checkOut' && v.view.shift === 'Chiều');
+    const checkOut = views.find((v) => v.kind === 'checkOut' && v.view.shift === 'AFTERNOON');
     return checkOut?.kind === 'checkOut' ? checkOut.view.logworkEditor?.categories : undefined;
   };
   return { h, send, add, checkOutCategories };
