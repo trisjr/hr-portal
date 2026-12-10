@@ -1,6 +1,6 @@
 import type { HolidayDeleteDto, HolidayDto, HolidayErrorDto } from '@hr-portal/contract';
 import { refreshRecords } from '../jobs/refresh.js';
-import { holidayWindow, openRange } from '../jobs/schedule.js';
+import { calendarWindow, openRange } from '../jobs/schedule.js';
 import { formatDate } from '../shared/format.js';
 import { addDays, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
@@ -38,7 +38,7 @@ const toDto = (from: LocalDate) => (h: { date: LocalDate; name: string }): Holid
  * mà lượt quét lại nghỉ phép và Ngày lễ dùng, nên ngày sửa được nào cũng được tính lại.
  */
 export async function holidayList(deps: Pick<SiteDeps, 'holidays' | 'clock'>, year: number): Promise<HolidayDto[]> {
-  const from = holidayWindow(deps.clock.now()).from;
+  const from = calendarWindow(deps.clock.now()).from;
   const holidays = await deps.holidays.listInRange(parseLocalDate(`${year}-01-01`), parseLocalDate(`${year}-12-31`));
   return holidays.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).map(toDto(from));
 }
@@ -99,7 +99,7 @@ export async function addHolidays(
   const dates: LocalDate[] = [];
   for (let d = from; d <= to && dates.length <= MAX_DAYS; d = addDays(d, 1)) dates.push(d);
   if (dates.length > MAX_DAYS) return invalid('dates', TOO_MANY_DAYS);
-  const windowFrom = holidayWindow(deps.clock.now()).from;
+  const windowFrom = calendarWindow(deps.clock.now()).from;
   if (from < windowFrom) return invalid('dates', locked(windowFrom));
 
   const result = await deps.holidayWriter.addDates(dates, name.name);
@@ -131,7 +131,7 @@ function editableDates(
 ): { dates: LocalDate[]; windowFrom: LocalDate } | { error: HolidayErrorDto } {
   const dates = Array.isArray(raw) ? raw.map(dateOf) : [];
   if (dates.length === 0 || dates.includes(null)) return { error: { error: PICK_HOLIDAYS, field: 'dates' } };
-  const windowFrom = holidayWindow(deps.clock.now()).from;
+  const windowFrom = calendarWindow(deps.clock.now()).from;
   if ((dates as LocalDate[]).some((d) => d < windowFrom)) return { error: { error: locked(windowFrom), field: 'dates' } };
   return { dates: dates as LocalDate[], windowFrom };
 }

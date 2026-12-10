@@ -54,6 +54,12 @@ interface HolidayRow {
   name: string;
 }
 
+interface SwapWorkdayRow {
+  id: number;
+  date: string;
+  name: string;
+}
+
 function toEmployee(r: EmployeeRow): Employee {
   return {
     id: String(r.id),
@@ -95,7 +101,7 @@ function toHoliday(r: HolidayRow): Holiday {
   return { id: String(r.id), date: r.date as LocalDate, name: r.name };
 }
 
-const toSwapWorkday = (r: HolidayRow): SwapWorkday => ({ id: String(r.id), date: r.date as LocalDate, name: r.name });
+const toSwapWorkday = (r: SwapWorkdayRow): SwapWorkday => ({ id: String(r.id), date: r.date as LocalDate, name: r.name });
 
 export class PgEmployeeRepo implements EmployeeRepo {
   constructor(private readonly db: Database) {}
@@ -184,7 +190,7 @@ export class PgSwapWorkdayRepo implements SwapWorkdayRepo, SwapWorkdayWriter {
   constructor(private readonly db: Database) {}
 
   async listInRange(from: LocalDate, to: LocalDate): Promise<SwapWorkday[]> {
-    const { rows } = await this.db.query<HolidayRow>('SELECT * FROM swap_workdays WHERE date BETWEEN $1 AND $2 ORDER BY id', [
+    const { rows } = await this.db.query<SwapWorkdayRow>('SELECT * FROM swap_workdays WHERE date BETWEEN $1 AND $2 ORDER BY id', [
       from,
       to,
     ]);
@@ -196,13 +202,13 @@ export class PgSwapWorkdayRepo implements SwapWorkdayRepo, SwapWorkdayWriter {
       await tx.query('SELECT pg_advisory_xact_lock($1)', [CALENDAR_LOCK]);
       if ((await tx.query('SELECT 1 FROM holidays WHERE date = $1', [date])).rows.length > 0) return { clash: 'holiday' as const };
       if ((await tx.query('SELECT 1 FROM swap_workdays WHERE date = $1', [date])).rows.length > 0) return { clash: 'swapWorkday' as const };
-      const { rows } = await tx.query<HolidayRow>('INSERT INTO swap_workdays (date, name) VALUES ($1, $2) RETURNING *', [date, name]);
+      const { rows } = await tx.query<SwapWorkdayRow>('INSERT INTO swap_workdays (date, name) VALUES ($1, $2) RETURNING *', [date, name]);
       return { added: toSwapWorkday(rows[0]!) };
     });
   }
 
   async renameDate(date: LocalDate, name: string): Promise<SwapWorkday | null> {
-    const { rows } = await this.db.query<HolidayRow>('UPDATE swap_workdays SET name = $1 WHERE date = $2 RETURNING *', [name, date]);
+    const { rows } = await this.db.query<SwapWorkdayRow>('UPDATE swap_workdays SET name = $1 WHERE date = $2 RETURNING *', [name, date]);
     return rows[0] === undefined ? null : toSwapWorkday(rows[0]);
   }
 

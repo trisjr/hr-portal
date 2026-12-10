@@ -2,7 +2,7 @@
 import type { Holiday, Leave, SwapWorkday } from '../shared/model/leave.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
 import { refreshRecords } from './refresh.js';
-import { holidayWindow, openRange } from './schedule.js';
+import { calendarWindow, openRange } from './schedule.js';
 import type { JobContext } from './types.js';
 
 interface LeaveSnapshot {
@@ -12,7 +12,7 @@ interface LeaveSnapshot {
 }
 
 /** Ngày lễ hoặc Ngày làm thay `H` đổi thì tính lại các ngày từ `H − 31` tới `H` (G5, Q14). */
-const HOLIDAY_REACH_DAYS = 31;
+const CALENDAR_REACH_DAYS = 31;
 
 function leaveKey(l: Leave): string {
   return `${l.personnelId}|${l.date}|${l.type}|${l.half}`;
@@ -33,7 +33,7 @@ function changedDates<T extends { date: LocalDate }>(prev: Map<string, T>, next:
 /** Cặp người, ngày bị ảnh hưởng và các ngày lễ, Ngày làm thay bị đổi giữa hai lần quét. */
 function diff(prev: LeaveSnapshot, next: LeaveSnapshot) {
   const people = new Set<string>();
-  const holidayDates = new Set<LocalDate>();
+  const calendarDates = new Set<LocalDate>();
   for (const [id, l] of next.leaves) {
     const old = prev.leaves.get(id);
     if (old === undefined || leaveKey(old) !== leaveKey(l)) {
@@ -42,9 +42,9 @@ function diff(prev: LeaveSnapshot, next: LeaveSnapshot) {
     }
   }
   for (const [id, l] of prev.leaves) if (!next.leaves.has(id)) people.add(`${l.personnelId}|${l.date}`);
-  changedDates(prev.holidays, next.holidays, holidayDates);
-  changedDates(prev.swapWorkdays, next.swapWorkdays, holidayDates);
-  return { people, holidayDates: [...holidayDates] };
+  changedDates(prev.holidays, next.holidays, calendarDates);
+  changedDates(prev.swapWorkdays, next.swapWorkdays, calendarDates);
+  return { people, calendarDates: [...calendarDates] };
 }
 
 /**
@@ -61,7 +61,7 @@ export class Rescanner {
     await ctx.refreshCache();
     const now = ctx.clock.now();
     const today = localDateOf(now);
-    const hw = holidayWindow(now);
+    const hw = calendarWindow(now);
     const [holidayList, swapWorkdayList] = await Promise.all([
       ctx.holidays.listInRange(hw.from, hw.to),
       ctx.swapWorkdays.listInRange(hw.from, hw.to),
@@ -70,7 +70,7 @@ export class Rescanner {
     const leaves = await ctx.leaves.listInRange(range.from, range.to);
     // Quét ngày lễ, Ngày làm thay tới hôm nay + 31 (Q14), lọc theo khoảng còn mở ở đầu dưới.
     const reach = <T extends { id: string; date: LocalDate }>(list: T[]) =>
-      new Map(list.filter((x) => x.date >= range.from && x.date <= addDays(today, HOLIDAY_REACH_DAYS)).map((x) => [x.id, x]));
+      new Map(list.filter((x) => x.date >= range.from && x.date <= addDays(today, CALENDAR_REACH_DAYS)).map((x) => [x.id, x]));
     const next: LeaveSnapshot = {
       leaves: new Map(leaves.map((l) => [l.id, l])),
       holidays: reach(holidayList),
@@ -80,8 +80,8 @@ export class Rescanner {
     if (this.snapshot === null || opts.full) {
       await refreshRecords(ctx, range, now);
     } else {
-      const { people, holidayDates: changed } = diff(this.snapshot, next);
-      const everyoneFrom = changed.length === 0 ? null : changed.map((h) => addDays(h, -HOLIDAY_REACH_DAYS)).sort()[0]!;
+      const { people, calendarDates: changed } = diff(this.snapshot, next);
+      const everyoneFrom = changed.length === 0 ? null : changed.map((h) => addDays(h, -CALENDAR_REACH_DAYS)).sort()[0]!;
       const everyoneTo = changed.length === 0 ? null : [...changed].sort().at(-1)!;
       const touched = (pid: string, date: LocalDate) =>
         people.has(`${pid}|${date}`) || (everyoneFrom !== null && date >= everyoneFrom && date <= everyoneTo!);
