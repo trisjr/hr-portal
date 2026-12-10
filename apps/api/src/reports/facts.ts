@@ -9,6 +9,7 @@ import type {
   ShiftConfig,
   Violation,
 } from '../shared/ports/attendance-rules.js';
+import { calendarWithin, datasetCalendar } from '../shared/calendar.js';
 import type { ReportContext, ReportDataset } from '../shared/ports/reports.js';
 import { addDays, type LocalDate } from '../shared/time.js';
 
@@ -78,7 +79,7 @@ function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
 
 export function buildFacts(input: FactsInput): DayFact[] {
   const { dataset, dates, ctx, rules, shifts } = input;
-  const holidayDates = dataset.holidays.map((h) => h.date);
+  const calendar = datasetCalendar(dataset);
   const records = new Map(dataset.records.map((r) => [keyOf(r.personnelId, r.workDate), r]));
   const leaves = groupBy(dataset.leaves, (l) => keyOf(l.personnelId, l.date));
   const requests = groupBy(dataset.requests, (r) => keyOf(r.personnelId, r.workDate));
@@ -87,7 +88,7 @@ export function buildFacts(input: FactsInput): DayFact[] {
   const facts: DayFact[] = [];
   for (const date of dates) {
     const horizon = addDays(date, 31);
-    const holidays = holidayDates.filter((h) => h >= date && h <= horizon);
+    const dayCalendar = calendarWithin(calendar, date, horizon);
     for (const employee of people) {
       const key = keyOf(employee.personnelId, date);
       const record = records.get(key) ?? null;
@@ -99,7 +100,7 @@ export function buildFacts(input: FactsInput): DayFact[] {
         employee,
         record,
         leaves: leaves.get(key) ?? [],
-        holidays,
+        calendar: dayCalendar,
         requests: dayRequests,
         shifts,
       };
@@ -107,7 +108,7 @@ export function buildFacts(input: FactsInput): DayFact[] {
       const detail = rules.describeDay(dayInput);
       // Ngày không làm việc (cuối tuần, ngày lễ): mốc trong bản ghi (nếu Admin chấm hộ) không phải
       // check-in/check-out của ca.
-      const workingDay = rules.isWorkingDay(date, holidays);
+      const workingDay = rules.isWorkingDay(date, dayCalendar);
       const lateOf = (shift: ShiftName, at: Date | null) =>
         !workingDay || at === null ? 0 : rules.shiftLateMinutes(date, shift, at, shifts);
       const present = (at: Date | null | undefined) => workingDay && at != null;

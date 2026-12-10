@@ -1,6 +1,7 @@
 // Chỉ test dùng: domain giả để test việc điều phối của bot, không test quy tắc.
 import { isOnShift } from '../../domain/shift.js';
 import { workedHours } from '../../domain/worked-hours.js';
+import { isWeekend, isWorkingDay, type WorkCalendar } from '../../shared/calendar.js';
 import type { LogworkStatus, ShiftName } from '../../shared/model/attendance.js';
 import type {
   AttendanceRules,
@@ -13,7 +14,7 @@ import type {
   ShiftConfig,
   WorkedPunches,
 } from '../../shared/ports/attendance-rules.js';
-import { dayOfWeek, type LocalDate } from '../../shared/time.js';
+import type { LocalDate } from '../../shared/time.js';
 
 export class StubRules implements AttendanceRules {
   readonly calls: { method: string; input: unknown }[] = [];
@@ -30,8 +31,7 @@ export class StubRules implements AttendanceRules {
   lateMinutes: (shift: ShiftName, punchIn: Date) => number = () => 0;
   graceEligible: (i: GraceCheckInput) => boolean = (i) => i.lateMinutes < 30;
   logworkStatus: LogworkStatus = 'LOGGED';
-  workingDay: (d: LocalDate, holidays: LocalDate[]) => boolean = (d, holidays) =>
-    dayOfWeek(d) <= 5 && !holidays.includes(d);
+  workingDay: (d: LocalDate, calendar: WorkCalendar) => boolean = isWorkingDay;
 
   private record(method: string, input: unknown): void {
     this.calls.push({ method, input: structuredClone(input) });
@@ -69,13 +69,14 @@ export class StubRules implements AttendanceRules {
     return this.graceEligible(input);
   }
 
-  isWorkingDay(date: LocalDate, holidays: LocalDate[]): boolean {
-    this.record('isWorkingDay', { date, holidays });
-    return this.workingDay(date, holidays);
+  isWorkingDay(date: LocalDate, calendar: WorkCalendar): boolean {
+    this.record('isWorkingDay', { date, calendar });
+    return this.workingDay(date, calendar);
   }
 
-  isWeekend(date: LocalDate): boolean {
-    return dayOfWeek(date) >= 6;
+  /** Lịch thật. */
+  isWeekend(date: LocalDate, calendar: WorkCalendar): boolean {
+    return isWeekend(date, calendar);
   }
 
   /** Quy tắc thật: `pnpm dev` dùng bản này cho sync Bảng giờ. */

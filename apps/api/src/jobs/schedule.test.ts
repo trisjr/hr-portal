@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { SHIFTS, vn } from '../bot/testing/fixtures.js';
 import { attendanceRules } from '../domain/index.js';
+import { workCalendar } from '../shared/calendar.js';
 import { parseLocalDate, parseLocalTime, type LocalDate } from '../shared/time.js';
 import {
   candidateSlots,
@@ -16,7 +17,7 @@ const rules = attendanceRules;
 const GO_LIVE = d('2026-12-01');
 
 const slotsOf = (date: LocalDate, holidays: LocalDate[] = [], shifts = SHIFTS) =>
-  daySlots({ date, holidays, shifts, goLiveDate: GO_LIVE, rules });
+  daySlots({ date, calendar: workCalendar(holidays), shifts, goLiveDate: GO_LIVE, rules });
 
 const fmt = (date: Date) => new Date(date.getTime() + 7 * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
 const table = (list: ReturnType<typeof slotsOf>) => list.map((s) => [s.kind, fmt(s.at), fmt(s.until)]);
@@ -90,7 +91,7 @@ describe('monthCloseSlot', () => {
 describe('candidateSlots, isDue', () => {
   test('Thứ 7 lúc 07:00: việc 23:00, 23:59 của Thứ 6 còn mở (gửi bù được), thẻ của Thứ 6 thì không', () => {
     const now = vn('2026-12-12', '07:00');
-    const due = candidateSlots({ now, holidays: [], shifts: SHIFTS, goLiveDate: GO_LIVE, rules })
+    const due = candidateSlots({ now, calendar: workCalendar([]), shifts: SHIFTS, goLiveDate: GO_LIVE, rules })
       .filter((s) => isDue(s, now))
       .map((s) => s.id);
     expect(due).toEqual(['TIMESHEET_SYNC:2026-12-11', 'END_OF_DAY:2026-12-11', 'ERASE_DEVICES:2026-12-11']);
@@ -106,10 +107,10 @@ describe('candidateSlots, isDue', () => {
 
 describe('isLastWorkingDayOfWeek, openRange', () => {
   test('ngày làm việc cuối tuần ISO: Thứ 6 thường; Thứ 6 là ngày lễ thì Thứ 5 (Q20)', () => {
-    expect(isLastWorkingDayOfWeek(d('2026-12-11'), [], rules)).toBe(true);
-    expect(isLastWorkingDayOfWeek(d('2026-12-10'), [], rules)).toBe(false);
-    expect(isLastWorkingDayOfWeek(d('2026-12-10'), [d('2026-12-11')], rules)).toBe(true);
-    expect(isLastWorkingDayOfWeek(d('2026-12-11'), [d('2026-12-11')], rules)).toBe(false);
+    expect(isLastWorkingDayOfWeek(d('2026-12-11'), workCalendar([]), rules)).toBe(true);
+    expect(isLastWorkingDayOfWeek(d('2026-12-10'), workCalendar([]), rules)).toBe(false);
+    expect(isLastWorkingDayOfWeek(d('2026-12-10'), workCalendar([d('2026-12-11')]), rules)).toBe(true);
+    expect(isLastWorkingDayOfWeek(d('2026-12-11'), workCalendar([d('2026-12-11')]), rules)).toBe(false);
   });
 
   test('khoảng ngày còn mở: gồm tháng trước tới giờ chốt công của nó, sau đó chỉ còn tháng này', () => {

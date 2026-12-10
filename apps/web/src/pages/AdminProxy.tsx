@@ -74,7 +74,6 @@ const isSlot = (s: string | null): s is Slot => s !== null && s in SLOT_LABELS;
 const isIn = (slot: Slot) => slot === 'inMorning' || slot === 'inAfternoon';
 const shiftOf = (slot: Slot) => SHIFTS[slot === 'inMorning' || slot === 'outMorning' ? 0 : 1]!;
 const dayOfWeek = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
-const isWeekend = (date: string) => dayOfWeek(date) === 0 || dayOfWeek(date) === 6;
 /** `Mon 07/12`. */
 const shortDay = (date: string) => `${WEEKDAYS[dayOfWeek(date)] ?? ''} ${formatDate(date).slice(0, 5)}`;
 /** `Mon 07/12/2026`. */
@@ -886,7 +885,7 @@ function Everyone({
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
   const holiday = table.days[0]?.holiday ?? false;
-  const blocked = holiday || isWeekend(workDate);
+  const blocked = holiday || table.days[0]?.weekend === true;
   const rows = table.rows.filter((r) => dayOf(r) !== null);
   const counts = Object.fromEntries(SHIFTS.flatMap((s) => s.slots).map((s) => [s, slotPeople(rows, s)])) as Record<
     Slot,

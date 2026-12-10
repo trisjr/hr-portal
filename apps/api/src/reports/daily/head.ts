@@ -1,3 +1,4 @@
+import { datasetCalendar } from '../../shared/calendar.js';
 import { mustLogwork } from '../../shared/model/employee.js';
 import type { Unit } from '../../shared/model/unit.js';
 import type { ReportAudience, ReportDocument } from '../../shared/ports/reports.js';
@@ -51,7 +52,7 @@ export function headUnitOf(audience: ReportAudience): Unit {
 export function headDailyData(input: ReportInput, date: LocalDate): HeadDailyData {
   const { audience, dataset, ctx, rules, shifts } = input;
   const unit = headUnitOf(audience);
-  const dates = recentWorkdays(date);
+  const dates = recentWorkdays(date, datasetCalendar(dataset));
   const periods = periodsByDate(
     scopeFacts(audience, buildFacts({ dataset, dates, ctx, rules, shifts })).filter((f) => f.eligible),
     dates,

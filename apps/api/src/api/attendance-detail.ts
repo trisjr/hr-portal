@@ -6,6 +6,7 @@ import type {
   PunchSlotDto,
 } from '@hr-portal/contract';
 import { mustPunch } from '../jobs/recipients.js';
+import { isHoliday, loadCalendar } from '../shared/calendar.js';
 import { punchNoteOf, recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import { hasAdminRights, type Employee } from '../shared/model/employee.js';
 import { sameUnit, type Unit } from '../shared/model/unit.js';
@@ -80,15 +81,14 @@ export async function attendanceTable(
   range: { from: LocalDate; to: LocalDate },
   inScope: (unit: Unit | null) => boolean,
 ): Promise<AttendanceTableDto> {
-  const [employees, records, holidays] = await Promise.all([
+  const [employees, records, calendar] = await Promise.all([
     deps.employees.list(),
     deps.attendance.listInRange(range.from, range.to),
-    deps.holidays.listInRange(range.from, range.to),
+    loadCalendar(deps, range.from, range.to),
   ]);
-  const holidayDates = holidays.map((h) => h.date);
   const dates: LocalDate[] = [];
   for (let d = range.from; d <= range.to; d = addDays(d, 1)) dates.push(d);
-  const working = new Map(dates.map((d) => [d, deps.rules.isWorkingDay(d, holidayDates)]));
+  const working = new Map(dates.map((d) => [d, deps.rules.isWorkingDay(d, calendar)]));
   const byRecordId = new Map(records.map((r) => [r.recordId, r]));
   const byPerson = new Map<string, Employee>(employees.map((e) => [e.personnelId, e]));
   const ids = [...new Set([...employees.map((e) => e.personnelId), ...records.map((r) => r.personnelId)])];
@@ -113,7 +113,11 @@ export async function attendanceTable(
   }
   const { morning, afternoon } = deps.config.shifts;
   return {
-    days: dates.map((date) => ({ date, holiday: holidayDates.includes(date) })),
+    days: dates.map((date) => ({
+      date,
+      holiday: isHoliday(date, calendar),
+      ...(deps.rules.isWeekend(date, calendar) ? { weekend: true as const } : {}),
+    })),
     rows: rows.sort(byPersonnelId),
     shifts: { morning: { start: morning.start, end: morning.end }, afternoon: { start: afternoon.start, end: afternoon.end } },
   };

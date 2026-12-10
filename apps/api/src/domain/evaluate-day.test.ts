@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { workCalendar } from '../shared/calendar.js';
 import type { DayInput, DayResult } from '../shared/ports/attendance-rules.js';
 import { computeDay } from './evaluate-day.js';
 import { D, SCENARIOS, SHIFTS, at, d, dayInput, employee, fullDay, leave, record, request } from './fixtures.js';
@@ -136,7 +137,7 @@ describe('computeDay: trạng thái ca, DailyCode, phút thiếu hụt', () => {
   });
 
   it('R31 lễ thắng nghỉ', () => {
-    const r = run({ holidays: [D], leaves: [leave('FULL_DAY', 'P')] });
+    const r = run({ calendar: workCalendar([D]), leaves: [leave('FULL_DAY', 'P')] });
     expect(r).toMatchObject({ shift1Status: 'L', shift2Status: 'L', dailyCode: 'L' });
   });
 

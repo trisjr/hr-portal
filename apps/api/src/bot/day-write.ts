@@ -3,6 +3,7 @@ import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js
 import type { Employee } from '../shared/model/employee.js';
 import type { Leave } from '../shared/model/leave.js';
 import type { HrRequest } from '../shared/model/request.js';
+import { loadCalendar, type WorkCalendar } from '../shared/calendar.js';
 import type { CardTarget } from '../shared/ports/card-sender.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
 import { adminTargets } from '../jobs/recipients.js';
@@ -12,21 +13,21 @@ import { PUNCH_COLUMN, type PunchChange } from './punches.js';
 export interface DayContext {
   /** Chỉ của người đó, ngày đó. */
   leaves: Leave[];
-  /** Mọi ngày lễ trong [`workDate`, `workDate + 31`] (G5). */
-  holidays: LocalDate[];
+  /** Lịch của [`workDate`, `workDate + 31`] (G5). */
+  calendar: WorkCalendar;
   /** Chỉ của người đó, ngày đó. */
   requests: HrRequest[];
 }
 
 export async function loadDayContext(deps: BotDeps, personnelId: string, workDate: LocalDate): Promise<DayContext> {
-  const [leaves, holidays, requests] = await Promise.all([
+  const [leaves, calendar, requests] = await Promise.all([
     deps.leaves.listInRange(workDate, workDate),
-    deps.holidays.listInRange(workDate, addDays(workDate, 31)),
+    loadCalendar(deps, workDate, addDays(workDate, 31)),
     deps.requests.listInRange(workDate, workDate),
   ]);
   return {
     leaves: leaves.filter((l) => l.personnelId === personnelId),
-    holidays: holidays.map((h) => h.date),
+    calendar,
     requests: requests.filter((r) => r.personnelId === personnelId),
   };
 }
@@ -34,7 +35,7 @@ export async function loadDayContext(deps: BotDeps, personnelId: string, workDat
 /** Ngữ cảnh đọc lần sau trùng lần trước thì không cần tính lại; thứ tự phần tử không quan trọng. */
 function sameContext(a: DayContext, b: DayContext): boolean {
   const key = (c: DayContext) =>
-    JSON.stringify([c.leaves, c.holidays, c.requests].map((xs) => xs.map((x) => JSON.stringify(x)).sort()));
+    JSON.stringify([[c.leaves, c.requests].map((xs) => xs.map((x) => JSON.stringify(x)).sort()), c.calendar]);
   return key(a) === key(b);
 }
 
@@ -68,7 +69,7 @@ export async function writeDay(
       employee: w.employee,
       record,
       leaves: c.leaves,
-      holidays: c.holidays,
+      calendar: c.calendar,
       requests: c.requests,
       shifts: deps.config.shifts,
     }),

@@ -62,8 +62,8 @@ function row(
   };
 }
 
-const table = (rows: AttendanceTableRowDto[], holiday = false, date = DAY): AttendanceTableDto => ({
-  days: [{ date, holiday }],
+const table = (rows: AttendanceTableRowDto[], holiday = false, date = DAY, weekend = false): AttendanceTableDto => ({
+  days: [weekend ? { date, holiday, weekend } : { date, holiday }],
   rows,
   shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
 });
@@ -349,7 +349,7 @@ test('Everyone vào Ngày lễ: nói lý do, nút bị khóa, không có mốc �
 
 test('Everyone vào cuối tuần cũng bị khóa', async () => {
   const saturday = '2026-12-05';
-  setup({ [`GET ${tableUrl(saturday)}`]: () => json(table([], false, saturday)) });
+  setup({ [`GET ${tableUrl(saturday)}`]: () => json(table([], false, saturday, true)) });
   renderRoute(`/admin/cham-ho?mode=all&workDate=${saturday}`);
   expect(await screen.findByText('Sat 05/12 falls on a weekend. Nobody needs to punch.')).toBeInTheDocument();
   expect(button('Record punch for everyone')).toBeDisabled();

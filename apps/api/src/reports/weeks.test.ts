@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { workCalendar } from '../shared/calendar.js';
 import { parseLocalDate as d } from '../shared/time.js';
 import { daysOfMonth, isoWeekDates, lastDayOf, previousWeek, weekdaysBetween } from './weeks.js';
 
@@ -22,7 +23,7 @@ test('previousWeek: W01 2027 là W53 2026, W50 2026 là W49 2026', () => {
 });
 
 test('weekdaysBetween: bỏ thứ 7 và CN, lấy cả hai đầu', () => {
-  expect(weekdaysBetween(d('2026-12-04'), d('2026-12-08'))).toEqual([
+  expect(weekdaysBetween(d('2026-12-04'), d('2026-12-08'), workCalendar([]))).toEqual([
     d('2026-12-04'),
     d('2026-12-07'),
     d('2026-12-08'),

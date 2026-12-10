@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { workCalendar } from '../../shared/calendar.js';
 import type { DayInput } from '../../shared/ports/attendance-rules.js';
 import { parseLocalDate as d } from '../../shared/time.js';
 import { GO_LIVE, makeEmployee, punch, SHIFTS } from './fixtures.js';
@@ -12,7 +13,7 @@ function input(date: string, over: Partial<DayInput> = {}): DayInput {
     employee: makeEmployee(),
     record: null,
     leaves: [],
-    holidays: [],
+    calendar: workCalendar([]),
     requests: [],
     shifts: SHIFTS,
     ...over,
@@ -65,6 +66,6 @@ test('scriptedRules.monthlyDeduction: 59 là 0, 60 là 0.25, 179 là 0.25, 180 l
 
 test('scriptedRules: ngày làm việc theo thứ và ngày lễ', () => {
   const rules = scriptedRules();
-  expect(rules.isWorkingDay(d('2026-12-12'), [])).toBe(false);
-  expect(rules.isWorkingDay(d('2026-12-08'), [d('2026-12-08')])).toBe(false);
+  expect(rules.isWorkingDay(d('2026-12-12'), workCalendar([]))).toBe(false);
+  expect(rules.isWorkingDay(d('2026-12-08'), workCalendar([d('2026-12-08')]))).toBe(false);
 });

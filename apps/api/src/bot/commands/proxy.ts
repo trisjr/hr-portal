@@ -1,3 +1,4 @@
+import { loadCalendar } from '../../shared/calendar.js';
 import { hasAdminRights, type Employee } from '../../shared/model/employee.js';
 import { formatDate } from '../../shared/format.js';
 import { addDays, instantAt, localDateOf, type LocalDate } from '../../shared/time.js';
@@ -69,8 +70,8 @@ export async function submitProxy(deps: BotDeps, actor: Employee, a: Proxy): Pro
     });
   }
 
-  const holidays = (await deps.holidays.listInRange(a.workDate, addDays(a.workDate, 31))).map((h) => h.date);
-  if (!deps.rules.isWorkingDay(a.workDate, holidays)) {
+  const calendar = await loadCalendar(deps, a.workDate, addDays(a.workDate, 31));
+  if (!deps.rules.isWorkingDay(a.workDate, calendar)) {
     return refuse('Company-wide mode does not apply to holidays or weekends.');
   }
   const shift = shiftOf(a.slot);

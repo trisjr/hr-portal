@@ -2,6 +2,7 @@
 // Mọi lối vào (bật Sync ClickUp, sync tay, job cuối ngày, Admin) đều đi qua `syncWeek`.
 import type { BotDeps } from '../bot/deps.js';
 import { isFullDayLeave } from '../jobs/recipients.js';
+import { loadCalendar, type CalendarRepos } from '../shared/calendar.js';
 import { KeyedQueue } from '../shared/keyed-queue.js';
 import { archiveTaskLinks, isoWeekLabel, type ClickUpArchive, type ClickUpSyncOutcome } from '../shared/model/clickup-archive.js';
 import type { Employee } from '../shared/model/employee.js';
@@ -27,8 +28,9 @@ export interface ClickUpSyncResult {
 
 export type ClickUpSyncDeps = Pick<
   BotDeps,
-  'clock' | 'rules' | 'config' | 'logger' | 'holidays' | 'leaves' | 'requests' | 'logworkEntries'
-> & {
+  'clock' | 'rules' | 'config' | 'logger' | 'leaves' | 'requests' | 'logworkEntries'
+> &
+  CalendarRepos & {
   units: UnitRepo;
   clickUpArchives: ClickUpArchiveRepo;
   clickUp: ClickUpPort;
@@ -82,20 +84,19 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
   const { personnelId } = person;
   const monday = mondayOfIsoWeek(week);
   const sunday = addDays(monday, 6);
-  const [entries, archives, holidays, leaves, requests] = await Promise.all([
+  const [entries, archives, calendar, leaves, requests] = await Promise.all([
     deps.logworkEntries.listRange(personnelId, monday, sunday),
     deps.clickUpArchives.listWeek(personnelId, week),
-    deps.holidays.listInRange(monday, sunday),
+    loadCalendar(deps, monday, sunday),
     deps.leaves.listInRange(monday, sunday),
     deps.requests.listInRange(monday, sunday),
   ]);
   const categories = [...new Set([...entries.map((e) => e.category), ...archives.map((a) => a.category)])].sort();
-  const holidayDates = holidays.map((h) => h.date);
   const days: LocalDate[] = [];
   for (let date = monday; date <= sunday; date = addDays(date, 1)) {
     const scheduled =
       date >= deps.config.goLiveDate && date >= person.startDate && (person.endDate === null || date <= person.endDate);
-    if (scheduled && deps.rules.isWorkingDay(date, holidayDates) && !isFullDayLeave(leaves, requests, personnelId, date)) {
+    if (scheduled && deps.rules.isWorkingDay(date, calendar) && !isFullDayLeave(leaves, requests, personnelId, date)) {
       days.push(date);
     }
   }

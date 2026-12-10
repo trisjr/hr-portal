@@ -1,7 +1,17 @@
 // Lịch slot trong ngày (plan P2 mục 3, Q3, Q14, Q15, Q16, Q20). Toàn hàm thuần.
+import type { WorkCalendar } from '../shared/calendar.js';
 import type { AttendanceRules, ShiftConfig } from '../shared/ports/attendance-rules.js';
 import { ABSENT_AM_AT, ABSENT_PM_AT } from '../shared/shift-times.js';
-import { addDays, dayOfWeek, instantAt, localDateOf, parseLocalDate, parseLocalTime, type LocalDate } from '../shared/time.js';
+import {
+  addDays,
+  instantAt,
+  isoWeekOf,
+  localDateOf,
+  mondayOfIsoWeek,
+  parseLocalDate,
+  parseLocalTime,
+  type LocalDate,
+} from '../shared/time.js';
 import type { MonthRef, Slot, SlotKind } from './types.js';
 
 export type CalendarRules = Pick<AttendanceRules, 'isWorkingDay'>;
@@ -47,8 +57,8 @@ export const monthLabel = (m: MonthRef): string => `${pad(m.month)}/${m.year}`;
 
 export interface DayScheduleInput {
   date: LocalDate;
-  /** Ngày lễ phủ `date`. */
-  holidays: LocalDate[];
+  /** Lịch phủ `date`. */
+  calendar: WorkCalendar;
   shifts: ShiftConfig;
   goLiveDate: LocalDate;
   rules: CalendarRules;
@@ -61,7 +71,7 @@ function slotOf(kind: SlotKind, date: LocalDate, at: Date, until: Date): Slot {
 /** Slot có `at` rơi vào ngày `date`. Ngày trước `GoLiveDate` và ngày không làm việc không có slot (Q20). */
 export function daySlots(i: DayScheduleInput): Slot[] {
   if (i.date < i.goLiveDate) return [];
-  if (!i.rules.isWorkingDay(i.date, i.holidays)) return [];
+  if (!i.rules.isWorkingDay(i.date, i.calendar)) return [];
   const at = (t: typeof MIDNIGHT) => instantAt(i.date, t);
   const { morning, afternoon } = i.shifts;
   const eod = at(END_OF_DAY_AT);
@@ -121,8 +131,8 @@ export function monthCloseSlot(month: MonthRef, goLiveDate: LocalDate): Slot | n
 
 export interface ScheduleInput {
   now: Date;
-  /** Ngày lễ phủ [đầu tháng trước, hôm nay + 32]. */
-  holidays: LocalDate[];
+  /** Lịch phủ [đầu tháng trước, hôm nay + 32]. */
+  calendar: WorkCalendar;
   shifts: ShiftConfig;
   goLiveDate: LocalDate;
   rules: CalendarRules;
@@ -152,11 +162,11 @@ export function candidateSlots(i: ScheduleInput): Slot[] {
 export const isDue = (s: Slot, now: Date): boolean => s.at.getTime() <= now.getTime() && now.getTime() < s.until.getTime();
 
 /** Ngày làm việc cuối của tuần ISO chứa `date` (Q20). */
-export function isLastWorkingDayOfWeek(date: LocalDate, holidays: LocalDate[], rules: CalendarRules): boolean {
-  if (!rules.isWorkingDay(date, holidays)) return false;
-  const sunday = addDays(date, 7 - dayOfWeek(date));
+export function isLastWorkingDayOfWeek(date: LocalDate, calendar: WorkCalendar, rules: CalendarRules): boolean {
+  if (!rules.isWorkingDay(date, calendar)) return false;
+  const sunday = addDays(mondayOfIsoWeek(isoWeekOf(date)), 6);
   for (let d = addDays(date, 1); d <= sunday; d = addDays(d, 1)) {
-    if (rules.isWorkingDay(d, holidays)) return false;
+    if (rules.isWorkingDay(d, calendar)) return false;
   }
   return true;
 }
@@ -173,7 +183,7 @@ export function openRange(now: Date, goLiveDate: LocalDate) {
   return { from: from < goLiveDate ? goLiveDate : from, to: today };
 }
 
-/** Khoảng ngày lễ mà `candidateSlots` và `openRange` cần. */
+/** Khoảng lịch mà `candidateSlots` và `openRange` cần. */
 export function holidayWindow(now: Date): { from: LocalDate; to: LocalDate } {
   const today = localDateOf(now);
   return { from: firstDayOf(previousMonthOf(today)), to: addDays(today, 32) };

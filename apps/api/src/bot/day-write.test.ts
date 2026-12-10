@@ -107,7 +107,7 @@ describe('writeDay', () => {
     const input = t.rules.callsOf('computeDay')[0] as DayInput;
     expect(input.leaves.map((l) => [l.personnelId, l.date])).toEqual([['TNM001', D]]);
     expect(input.requests.map((r) => [r.personnelId, r.workDate])).toEqual([['TNM001', D]]);
-    expect([...input.holidays].sort()).toEqual(['2026-12-31', '2027-01-07']);
+    expect([...input.calendar.holidays].sort()).toEqual(['2026-12-31', '2027-01-07']);
     expect(input).toMatchObject({ workDate: D, goLiveDate: '2026-12-01', now: at('15:00'), shifts: SHIFTS });
     expect(input.employee.personnelId).toBe('TNM001');
     expect(input.record?.inMorning).toEqual(at('08:00'));
