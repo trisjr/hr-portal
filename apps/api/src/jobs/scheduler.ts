@@ -118,9 +118,9 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
   }
 
   /** 18:00: báo cáo ngày, cộng báo cáo tuần ở ngày làm việc cuối tuần. */
-  async function reportPlans(slot: Slot): Promise<('Ngày' | 'Tuần')[]> {
+  async function reportPlans(slot: Slot): Promise<('DAILY' | 'WEEKLY')[]> {
     const holidays = (await deps.holidays.listInRange(slot.workDate, addDays(slot.workDate, 7))).map((h) => h.date);
-    return isLastWorkingDayOfWeek(slot.workDate, holidays, deps.rules) ? ['Ngày', 'Tuần'] : ['Ngày'];
+    return isLastWorkingDayOfWeek(slot.workDate, holidays, deps.rules) ? ['DAILY', 'WEEKLY'] : ['DAILY'];
   }
 
   /** Thẻ của slot, tính được mà không dựng báo cáo; dùng cho cả gửi lẫn phát hiện lỡ khung. */

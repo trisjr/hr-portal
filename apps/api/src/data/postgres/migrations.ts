@@ -316,6 +316,14 @@ export const MIGRATIONS: readonly string[] = [
     WHEN 'Đang gửi' THEN 'SENDING' WHEN 'Đã gửi' THEN 'SENT' WHEN 'Lỗi' THEN 'FAILED' ELSE status END;
   UPDATE notifications SET status = CASE status
     WHEN 'Chờ gửi' THEN 'QUEUED' WHEN 'Đã gửi' THEN 'SENT' WHEN 'Lỗi' THEN 'FAILED' ELSE status END;
+  -- Kỳ báo cáo trong khóa và intent thẻ REPORT (#225).
+  UPDATE bot_state SET
+    key = replace(replace(key, '-REPORT-Ngày-', '-REPORT-DAILY-'), '-REPORT-Tuần-', '-REPORT-WEEKLY-'),
+    intent = jsonb_set(intent, '{period}', to_jsonb(CASE intent->>'period' WHEN 'Ngày' THEN 'DAILY' WHEN 'Tuần' THEN 'WEEKLY' ELSE intent->>'period' END))
+  WHERE card_kind = 'REPORT';
+  UPDATE notifications SET
+    key = replace(replace(key, '-REPORT-Ngày-', '-REPORT-DAILY-'), '-REPORT-Tuần-', '-REPORT-WEEKLY-')
+  WHERE kind = 'REPORT';
   `,
 ];
 

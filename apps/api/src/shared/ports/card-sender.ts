@@ -30,7 +30,7 @@ export type CardIntent =
   | WithDate<{ kind: 'CHECK_IN'; shift: ShiftName }>
   | WithDate<{ kind: 'CHECK_OUT'; shift: ShiftName }>
   | WithDate<{ kind: 'APPROVAL'; requestId: string; outcome: ApprovalOutcome | null }>
-  | WithDate<{ kind: 'REPORT'; period: 'Ngày' | 'Tuần'; audience: ReportAudience }>
+  | WithDate<{ kind: 'REPORT'; period: 'DAILY' | 'WEEKLY'; audience: ReportAudience }>
   | WithDate<{ kind: 'EXPORT_READY'; month: string; url: string }>
   | WithDate<{ kind: 'ADMIN_ALERT'; alertId: string; message: string }>
   | WithDate<{

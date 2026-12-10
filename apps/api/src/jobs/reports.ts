@@ -6,7 +6,7 @@ import type { SendItem } from './send.js';
 import type { JobContext } from './types.js';
 
 /** Thông báo báo cáo của ngày `date`, mỗi kỳ trong `periods`, tới mọi người của `reportTargets`. */
-export async function reportItems(ctx: JobContext, date: LocalDate, periods: ('Ngày' | 'Tuần')[]): Promise<SendItem[]> {
+export async function reportItems(ctx: JobContext, date: LocalDate, periods: ('DAILY' | 'WEEKLY')[]): Promise<SendItem[]> {
   if (periods.length === 0) return [];
   const recipients = reportTargets(await ctx.employees.list(), ctx.config.ownerEmail);
   return periods.flatMap((period) =>

@@ -208,7 +208,7 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
   expect(byRecipient(OWNER)).toBe(1);
   expect(items.every((i) => i.status === 'QUEUED')).toBe(true);
   const ownerReport = items.find((i) => i.recipient === OWNER);
-  expect(ownerReport).toMatchObject({ kind: 'REPORT', key: `CARD-${D}-REPORT-Ngày-Admin-${OWNER}` });
+  expect(ownerReport).toMatchObject({ kind: 'REPORT', key: `CARD-${D}-REPORT-DAILY-Admin-${OWNER}` });
   expect(JSON.stringify(ownerReport?.card)).toContain(`${BASE_URL}/bao-cao/ngay/${D}`);
 
   const log = await fresh.botState.listCards(D);
@@ -225,10 +225,10 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
         `13:30 ${p} CHECK_IN Chiều`,
         `17:30 ${p} CHECK_OUT Chiều`,
       ]),
-      '18:00 TNM020 REPORT Ngày Admin',
-      '18:00 TNM030 REPORT Ngày Admin',
-      `18:00 ${OWNER} REPORT Ngày Admin`,
-      '18:00 TNM010 REPORT Ngày Head',
+      '18:00 TNM020 REPORT DAILY Admin',
+      '18:00 TNM030 REPORT DAILY Admin',
+      `18:00 ${OWNER} REPORT DAILY Admin`,
+      '18:00 TNM010 REPORT DAILY Head',
     ].sort(),
   );
 

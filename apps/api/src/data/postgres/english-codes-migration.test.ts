@@ -8,6 +8,10 @@ import { PgNotificationRepo } from './notification-repo.js';
 import { FakeClock } from '../../shared/fakes/fake-clock.js';
 import { createDispatcher } from '../../notify/dispatcher.js';
 import type { FlowClient } from '../../notify/flow-client.js';
+import { PgBotStateRepo } from './bot-state-repo.js';
+import { cardKey, type CardIntent } from '../../shared/ports/card-sender.js';
+import { shouldSend } from '../../jobs/send.js';
+import { parseLocalDate } from '../../shared/time.js';
 
 /** Migration đổi giá trị lưu trữ sang mã tiếng Anh. */
 const ENGLISH_CODES_VERSION = 21;
@@ -288,18 +292,34 @@ describe('migration mã tiếng Anh (#219): DB dữ liệu cũ', () => {
     const outbox = new PgNotificationRepo(db, clock);
     const sent: string[] = [];
     const flow: FlowClient = {
-      async post(n) {
+      post(n) {
         sent.push(n.kind);
-        return { ok: true, messageId: null };
+        return Promise.resolve({ ok: true, messageId: null });
       },
-      async update(n) {
+      update(n) {
         sent.push(n.kind);
-        return { ok: true };
+        return Promise.resolve({ ok: true });
       },
     };
     const dispatcher = createDispatcher({ outbox, flows: [flow], clock, logger: { info: () => {}, error: () => {} } });
     expect(await dispatcher.drain()).toMatchObject({ sent: 2, failed: 0 });
     expect(sent.sort()).toEqual(['APPROVAL', 'CHECK_IN']);
     expect(await outbox.listPending(10, clock.now())).toEqual([]);
+  });
+
+  test('báo cáo ngày, tuần đã gửi trước migration không gửi lại: khóa thẻ khớp (#225)', async () => {
+    const clock = new FakeClock(new Date('2026-12-07T11:00:00Z'));
+    const botState = new PgBotStateRepo(db, clock);
+    const workDate = parseLocalDate('2026-12-07');
+    const reports: [string, CardIntent][] = [
+      ['TNM001', { kind: 'REPORT', workDate, period: 'DAILY', audience: { role: 'Admin' } }],
+      ['TNM002', { kind: 'REPORT', workDate, period: 'WEEKLY', audience: { role: 'Head', unit: { id: '3', name: 'Dev' } } }],
+    ];
+    for (const [personnelId, intent] of reports) {
+      const entry = await botState.getCard(cardKey({ kind: 'person', personnelId }, intent));
+      expect(entry).toMatchObject({ status: 'SENT', intent: { period: (intent as { period: string }).period } });
+      expect(shouldSend(entry!, { mode: 'bootstrap', now: clock.now() })).toBe(false);
+    }
+    expect(await vietnameseIn(db, 'notifications', 'key', "kind = 'REPORT'")).toEqual([]);
   });
 });

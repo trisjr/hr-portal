@@ -47,8 +47,8 @@ const cardsOf = (h: Harness, p: string) =>
 
 /** Báo cáo ngày vai Admin dựng như trang trên site sau khi jobs đã gửi link lúc 18:00; jobs không còn gửi báo cáo Head. */
 const reportDoc = (h: Harness, audience: ReportAudience) => {
-  if (reportsSent(h, 'Ngày', 'Admin').length === 0) throw new Error('Chưa gửi link báo cáo ngày');
-  return loadReport(h.siteDeps, { period: 'Ngày', audience, date: D });
+  if (reportsSent(h, 'DAILY', 'Admin').length === 0) throw new Error('Chưa gửi link báo cáo ngày');
+  return loadReport(h.siteDeps, { period: 'DAILY', audience, date: D });
 };
 const adminLeaves = async (h: Harness) => listOf(await reportDoc(h, { role: 'Admin' }), 'Leave');
 
