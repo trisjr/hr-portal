@@ -24,6 +24,8 @@ import type {
   LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
+  SwapWorkdayRepo,
+  SwapWorkdayWriter,
   TimesheetHashRepo,
   UnitRepo,
 } from '../../shared/ports/repos.js';
@@ -39,6 +41,7 @@ export interface ContractHarness {
   employees: EmployeeRepo;
   leaves: LeaveRepo;
   holidays: HolidayRepo & HolidayWriter;
+  swapWorkdays: SwapWorkdayRepo & SwapWorkdayWriter;
   botState: BotStateRepo;
   notifications: NotificationRepo;
   logworkEntries: LogworkEntryRepo;
@@ -248,6 +251,48 @@ export function describeRepoContract(
       expect(result).toEqual({ missing: ['2027-02-17', '2027-02-18'] });
       const got = await h.holidays.listInRange(d('2027-02-01'), d('2027-02-28'));
       expect(got.map((x) => [x.date, x.name])).toEqual([['2027-02-16', 'Tết']]);
+    });
+
+    test('Ngày làm thay: thêm, đọc theo khoảng (lấy cả hai đầu), đổi tên giữ id, xóa', async () => {
+      const h = await make();
+      const added = await h.swapWorkdays.addDate(d('2027-02-20'), 'Làm bù');
+      expect(added).toEqual({ added: { id: expect.any(String) as string, date: '2027-02-20', name: 'Làm bù' } });
+      if (!('added' in added)) throw new Error('thêm lỗi');
+      await h.swapWorkdays.addDate(d('2027-02-27'), 'Làm bù 2');
+      await h.swapWorkdays.addDate(d('2027-03-06'), 'Ngoài khoảng');
+      const inRange = await h.swapWorkdays.listInRange(d('2027-02-20'), d('2027-02-27'));
+      expect(inRange.map((x) => [x.date, x.name]).sort()).toEqual([
+        ['2027-02-20', 'Làm bù'],
+        ['2027-02-27', 'Làm bù 2'],
+      ]);
+      expect(await h.swapWorkdays.renameDate(d('2027-02-20'), 'Làm bù Tết')).toEqual({ ...added.added, name: 'Làm bù Tết' });
+      expect(await h.swapWorkdays.renameDate(d('2027-02-21'), 'Không có')).toBeNull();
+      expect(await h.swapWorkdays.deleteDate(d('2027-02-27'))).toBe(true);
+      expect(await h.swapWorkdays.deleteDate(d('2027-02-27'))).toBe(false);
+      const left = await h.swapWorkdays.listInRange(d('2027-01-01'), d('2027-12-31'));
+      expect(left.map((x) => [x.date, x.name]).sort()).toEqual([
+        ['2027-02-20', 'Làm bù Tết'],
+        ['2027-03-06', 'Ngoài khoảng'],
+      ]);
+    });
+
+    test('Ngày làm thay trùng ngày Ngày làm thay hoặc Ngày lễ: báo loại trùng, không ghi', async () => {
+      const h = await make();
+      await h.seedHolidays([{ date: d('2027-02-20'), name: 'Nghỉ công ty' }]);
+      await h.swapWorkdays.addDate(d('2027-02-27'), 'Làm bù');
+      expect(await h.swapWorkdays.addDate(d('2027-02-20'), 'Khác')).toEqual({ clash: 'holiday' });
+      expect(await h.swapWorkdays.addDate(d('2027-02-27'), 'Khác')).toEqual({ clash: 'swapWorkday' });
+      const got = await h.swapWorkdays.listInRange(d('2027-02-01'), d('2027-02-28'));
+      expect(got.map((x) => [x.date, x.name])).toEqual([['2027-02-27', 'Làm bù']]);
+    });
+
+    test('addDates có ngày đã là Ngày làm thay: báo đúng các ngày đó, không ghi ngày nào', async () => {
+      const h = await make();
+      await h.swapWorkdays.addDate(d('2027-02-20'), 'Làm bù');
+      await h.swapWorkdays.addDate(d('2027-02-21'), 'Làm bù CN');
+      const result = await h.holidays.addDates([d('2027-02-21'), d('2027-02-19'), d('2027-02-20')], 'Nghỉ');
+      expect(result).toEqual({ swapWorkdayClash: ['2027-02-20', '2027-02-21'] });
+      expect(await h.holidays.listInRange(d('2027-02-01'), d('2027-02-28'))).toEqual([]);
     });
   });
 

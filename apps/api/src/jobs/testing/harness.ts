@@ -56,7 +56,13 @@ export function createHarness(options: HarnessOptions) {
   const people = repos.employees.seed(options.employees ?? FIXTURE_EMPLOYEES);
   repos.units.seedFromEmployees(people);
   const cache = createRepoCache(
-    { employees: repos.employees, leaves: repos.leaves, holidays: repos.holidays, botState: repos.botState },
+    {
+      employees: repos.employees,
+      leaves: repos.leaves,
+      holidays: repos.holidays,
+      swapWorkdays: repos.swapWorkdays,
+      botState: repos.botState,
+    },
     clock,
   );
   const exportStore = new InMemoryExportStore();
@@ -85,6 +91,7 @@ export function createHarness(options: HarnessOptions) {
     employees: cache.employees,
     leaves: cache.leaves,
     holidays: cache.holidays,
+    swapWorkdays: cache.swapWorkdays,
     botState: cache.botState,
   };
   const loader = createReportDatasetLoader(dataRepos);
@@ -100,6 +107,7 @@ export function createHarness(options: HarnessOptions) {
     employees: dataRepos.employees,
     leaves: dataRepos.leaves,
     holidays: dataRepos.holidays,
+    swapWorkdays: dataRepos.swapWorkdays,
     attendance: dataRepos.attendance,
     requests: dataRepos.requests,
     logs: dataRepos.logs,
@@ -143,7 +151,7 @@ export function createHarness(options: HarnessOptions) {
       harness.jobs = createJobs(jobDeps);
       return harness.jobs;
     },
-    /** Cache thật bọc `repos.employees`, `leaves`, `holidays`. */
+    /** Cache thật bọc `repos.employees`, `leaves`, `holidays`, `swapWorkdays`. */
     cache,
     /** Bật, tắt lỗi gửi theo người nhận (nằm giữa `cards` và `recorder`). */
     faults,
@@ -157,6 +165,7 @@ export function createHarness(options: HarnessOptions) {
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
     holidayWriter: repos.holidays,
+    swapWorkdayWriter: repos.swapWorkdays,
     employeeRepo: repos.employees,
     refreshCache: () => cache.refresh(),
     clickUp: options.clickUpArchiveEnabled === false ? null : clickUp,

@@ -15,6 +15,7 @@ import type {
   LogworkDraftRepo,
   LogworkEntryRepo,
   RequestRepo,
+  SwapWorkdayRepo,
 } from '../shared/ports/repos.js';
 import type { RescanLeaves } from '../shared/ports/rescan.js';
 import type { ActionResult } from './view.js';
@@ -35,6 +36,7 @@ export interface BotDeps {
   employees: EmployeeRepo;
   leaves: LeaveRepo;
   holidays: HolidayRepo;
+  swapWorkdays: SwapWorkdayRepo;
   attendance: AttendanceRepo;
   requests: RequestRepo;
   logs: AdjustmentLogRepo;

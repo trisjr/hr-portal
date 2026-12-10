@@ -1,5 +1,15 @@
-import type { HolidayAddDto, HolidayDeleteDto, HolidayDto, HolidayRenameDto } from '@hr-portal/contract';
+import type {
+  HolidayAddDto,
+  HolidayDeleteDto,
+  HolidayDto,
+  HolidayRenameDto,
+  SwapWorkdayAddDto,
+  SwapWorkdayDeleteDto,
+  SwapWorkdayDto,
+  SwapWorkdayRenameDto,
+} from '@hr-portal/contract';
 import {
+  BriefcaseBusinessIcon,
   CalendarDaysIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -525,6 +535,298 @@ function DeleteHolidayDialog({ run, onClose, onDone }: { run: HolidayRun | null;
   );
 }
 
+/** Ngày làm thay đang đổi tên hoặc xóa. */
+type SwapTarget = SwapWorkdayDto | null;
+
+/**
+ * Mục Ngày làm thay của năm `year` (ADR 0015): Thứ 7 hoặc CN cả công ty đi làm như ngày thường. Mỗi dòng một ngày;
+ * ngày trước khung sửa được thì chỉ xem. Thêm, đổi tên, xóa gọi `/api/swap-workdays`, lỗi của API hiện như mục Ngày lễ.
+ */
+function SwapWorkdaySection({ year }: { year: number }) {
+  const { state, retry, refresh } = useApi<SwapWorkdayDto[]>(`/api/swap-workdays?year=${year}`);
+  const [adding, setAdding] = useState(false);
+  const [renaming, setRenaming] = useState<SwapTarget>(null);
+  const [deleting, setDeleting] = useState<SwapTarget>(null);
+  const headingId = useId();
+
+  let body;
+  if (state.status === 'loading') body = <LoadingState variant="table" />;
+  else if (state.status === 'error') body = <ErrorState onRetry={retry}>{state.error.message}</ErrorState>;
+  else if (state.data.length === 0) {
+    body = (
+      <EmptyState title={`No swap workdays in ${year}`} icon={<BriefcaseBusinessIcon className="size-5" aria-hidden="true" />}>
+        Swap workdays added for this year show here.
+      </EmptyState>
+    );
+  } else {
+    body = (
+      <DataTable
+        caption="Swap workday list"
+        columns={['Name', 'Date', 'Status', '']}
+        rowHeader
+        stack
+        rows={state.data.map((s) => [
+          <span className="font-sans text-sm font-medium tracking-normal whitespace-normal normal-case">{s.name}</span>,
+          formatLongDate(s.date),
+          s.editable ? (
+            <span className="text-muted-foreground">Editable</span>
+          ) : (
+            <div className="flex flex-col gap-1 @max-[36rem]:items-end">
+              <Badge variant="secondary" className="w-fit">
+                <LockIcon aria-hidden="true" />
+                Read-only
+              </Badge>
+              <p className="text-xs whitespace-normal text-muted-foreground @max-[36rem]:text-right">{LOCKED_REASON}</p>
+            </div>
+          ),
+          s.editable ? (
+            <RunActions
+              run={{ name: s.name, days: [s] }}
+              onRename={() => setRenaming(s)}
+              onDelete={() => setDeleting(s)}
+            />
+          ) : null,
+        ])}
+      />
+    );
+  }
+
+  return (
+    <section aria-labelledby={headingId} className="mt-10 flex flex-col gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 id={headingId} className="text-lg font-semibold">
+            Swap workdays
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Saturdays or Sundays the whole company works like a normal weekday: two shifts, absences, logwork and leave as usual.
+          </p>
+        </div>
+        <Button variant="outline" className="max-md:h-11" onClick={() => setAdding(true)}>
+          <PlusIcon aria-hidden="true" />
+          Add swap workday
+        </Button>
+      </div>
+      {body}
+      <AddSwapWorkdayDialog open={adding} onClose={() => setAdding(false)} onSaved={refresh} />
+      <RenameSwapWorkdayDialog target={renaming} onClose={() => setRenaming(null)} onSaved={refresh} />
+      <DeleteSwapWorkdayDialog target={deleting} onClose={() => setDeleting(null)} onDone={refresh} />
+    </section>
+  );
+}
+
+/** Dialog thêm một Ngày làm thay. Lỗi 400 của server hiện dưới ô ngày hoặc ô tên (`field`), focus vào ô đó. */
+function AddSwapWorkdayDialog({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
+  const [date, setDate] = useState('');
+  const [name, setName] = useState('');
+  const [error, setError] = useState<{ field: 'name' | 'dates'; message: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const dateId = useId();
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setDate('');
+      setName('');
+      setError(null);
+    }
+  }
+  const dirty = date !== '' || name !== '';
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setError(null);
+    setBusy(true);
+    api
+      .post<SwapWorkdayDto>('/api/swap-workdays', { date, name } satisfies SwapWorkdayAddDto)
+      .then(
+        () => {
+          toast.success(`Added ${name.trim()}.`);
+          onSaved();
+          onClose();
+        },
+        (err: unknown) => {
+          const field = err instanceof ApiHttpError && err.field === 'name' ? 'name' : 'dates';
+          setError({ field, message: messageOf(err) });
+          if (field === 'name') nameRef.current?.focus();
+          else document.getElementById(dateId)?.focus();
+        },
+      )
+      .finally(() => setBusy(false));
+  };
+
+  const changed = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v);
+    setError(null);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent
+        className="sm:max-w-md"
+        onInteractOutside={(e) => {
+          if (dirty) e.preventDefault();
+        }}
+        onEscapeKeyDown={(e) => {
+          if (dirty) e.preventDefault();
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>Add swap workday</DialogTitle>
+          <DialogDescription>
+            A Saturday or Sunday the whole company works. Attendance for the day is recomputed right away.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+          <FormField label="Date" required error={error?.field === 'dates' ? error.message : null}>
+            <DatePicker id={dateId} value={date} onChange={changed(setDate)} placeholder="Select date" captionLayout="dropdown" />
+          </FormField>
+          <FormField label="Name" required error={error?.field === 'name' ? error.message : null}>
+            <Input ref={nameRef} value={name} placeholder="E.g. Make-up for 2/1" onChange={(e) => changed(setName)(e.target.value)} />
+          </FormField>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              <PlusIcon aria-hidden="true" />
+              Add swap workday
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Đổi tên một Ngày làm thay; không tính lại công. Lỗi tên hiện dưới ô tên; lỗi khác báo toast và tải lại danh sách. */
+function RenameSwapWorkdayDialog({ target, onClose, onSaved }: { target: SwapTarget; onClose: () => void; onSaved: () => void }) {
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState<SwapTarget>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  if (target !== null && target !== shown) {
+    setShown(target);
+    setName(target.name);
+    setError(null);
+  }
+  const dirty = shown !== null && name !== shown.name;
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (busy || target === null) return;
+    setError(null);
+    setBusy(true);
+    api
+      .put<SwapWorkdayDto>('/api/swap-workdays', { date: target.date, name } satisfies SwapWorkdayRenameDto)
+      .then(
+        () => {
+          toast.success(`Renamed to ${name.trim()}.`);
+          onSaved();
+          onClose();
+        },
+        (err: unknown) => {
+          if (err instanceof ApiHttpError && err.field === 'name') {
+            setError(messageOf(err));
+            nameRef.current?.focus();
+            return;
+          }
+          toast.error(messageOf(err));
+          onSaved();
+          onClose();
+        },
+      )
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <Dialog open={target !== null} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent
+        className="sm:max-w-md"
+        onInteractOutside={(e) => {
+          if (dirty) e.preventDefault();
+        }}
+        onEscapeKeyDown={(e) => {
+          if (dirty) e.preventDefault();
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>Rename swap workday</DialogTitle>
+          <DialogDescription>This day gets the new name. Attendance does not change.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+          <FormField label="Name" required error={error}>
+            <Input
+              ref={nameRef}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setError(null);
+              }}
+            />
+          </FormField>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              Save
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Xóa một Ngày làm thay: hỏi lại, xong thì tải lại danh sách; lỗi báo toast. */
+function DeleteSwapWorkdayDialog({ target, onClose, onDone }: { target: SwapTarget; onClose: () => void; onDone: () => void }) {
+  const [shown, setShown] = useState<SwapTarget>(null);
+  if (target !== null && target !== shown) setShown(target);
+  // Giữ nội dung trong lúc hộp đóng lại.
+  const current = target ?? shown;
+  const label = current === null ? '' : `${current.name} on ${formatDate(current.date)}`;
+
+  const remove = () => {
+    if (current === null) return;
+    api
+      .delete<SwapWorkdayDeleteDto>('/api/swap-workdays', { date: current.date } satisfies SwapWorkdayDeleteDto)
+      .then(
+        () => toast.success(`Deleted ${label}.`),
+        (err: unknown) => toast.error(messageOf(err)),
+      )
+      .finally(onDone);
+  };
+
+  return (
+    <AlertDialog open={target !== null} onOpenChange={(next) => !next && onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{`Delete ${label}?`}</AlertDialogTitle>
+          <AlertDialogDescription>
+            The day becomes a weekend again. Punches already recorded that day stay stored but no longer count.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            onClick={() => {
+              remove();
+              onClose();
+            }}
+          >
+            Delete
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 function HolidaysContent() {
   const [year, setYear] = useState(() => Number(todayVn().slice(0, 4)));
   const [adding, setAdding] = useState(false);
@@ -557,6 +859,7 @@ function HolidaysContent() {
         }
       />
       <HolidayYear key={year} year={year} reload={reload} />
+      <SwapWorkdaySection key={`swap-${year}`} year={year} />
       <AddHolidayDialog open={adding} onClose={() => setAdding(false)} onSaved={saved} />
     </section>
   );

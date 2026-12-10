@@ -7,7 +7,7 @@ import type { SiteDeps } from '../site/deps.js';
 
 export const BAD_YEAR = 'Year must be in YYYY format, e.g. 2026.';
 
-const MAX_NAME = 100;
+export const MAX_NAME = 100;
 const MAX_DAYS = 31;
 const NAME_REQUIRED = 'Enter a holiday name.';
 const NAME_TOO_LONG = `Holiday name must be at most ${MAX_NAME} characters.`;
@@ -15,8 +15,9 @@ const DATES_REQUIRED = 'Pick a start date and an end date.';
 const END_BEFORE_START = 'The end date must be on or after the start date.';
 const TOO_MANY_DAYS = `A holiday can span at most ${MAX_DAYS} days.`;
 const PICK_HOLIDAYS = 'Pick at least one holiday.';
-const locked = (from: LocalDate) => `Days before ${formatDate(from)} can no longer be changed.`;
-const clashing = (dates: LocalDate[]) => `Already a holiday: ${dates.map(formatDate).join(', ')}.`;
+export const locked = (from: LocalDate) => `Days before ${formatDate(from)} can no longer be changed.`;
+export const clashing = (dates: LocalDate[]) => `Already a holiday: ${dates.map(formatDate).join(', ')}.`;
+export const swapClashing = (dates: LocalDate[]) => `Already a swap workday: ${dates.map(formatDate).join(', ')}.`;
 const notHolidays = (dates: LocalDate[]) => `Not a holiday: ${dates.map(formatDate).join(', ')}.`;
 
 /** Năm của `?year=`; sai dạng thì `null`. Năm dưới 1000 bị loại vì `Date.UTC` đọc năm 0–99 thành 19xx. */
@@ -42,11 +43,14 @@ export async function holidayList(deps: Pick<SiteDeps, 'holidays' | 'clock'>, ye
   return holidays.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).map(toDto(from));
 }
 
-/** Tên Ngày lễ đã cắt khoảng trắng: không trống, tối đa 100 ký tự; sai thì câu lỗi. */
-function nameOf(value: unknown): { name: string } | { error: string } {
+/** Tên đã cắt khoảng trắng: không trống, tối đa 100 ký tự; sai thì câu lỗi (mặc định câu của Ngày lễ). */
+export function nameOf(
+  value: unknown,
+  messages: { required: string; tooLong: string } = { required: NAME_REQUIRED, tooLong: NAME_TOO_LONG },
+): { name: string } | { error: string } {
   const name = typeof value === 'string' ? value.trim() : '';
-  if (name === '') return { error: NAME_REQUIRED };
-  if (name.length > MAX_NAME) return { error: NAME_TOO_LONG };
+  if (name === '') return { error: messages.required };
+  if (name.length > MAX_NAME) return { error: messages.tooLong };
   return { name };
 }
 
@@ -54,7 +58,7 @@ function nameOf(value: unknown): { name: string } | { error: string } {
  * Lượt quét chỉ tính lại từ đầu khoảng còn mở; tháng trước đã chốt thì ngày của tháng đó (vẫn sửa được) nằm ngoài. Tính
  * lại riêng các ngày đó, chỉ chính ngày bị đổi: quy tắc ngày chỉ xét Ngày lễ của chính ngày (R31).
  */
-async function recomputeClosedDays(deps: SiteDeps, dates: LocalDate[]): Promise<void> {
+export async function recomputeClosedDays(deps: SiteDeps, dates: LocalDate[]): Promise<void> {
   const now = deps.clock.now();
   const openFrom = openRange(now, deps.config.goLiveDate).from;
   const closed = dates.filter((d) => d < openFrom).sort();
@@ -64,7 +68,7 @@ async function recomputeClosedDays(deps: SiteDeps, dates: LocalDate[]): Promise<
 }
 
 /** Ngày `YYYY-MM-DD` có thật; sai dạng hoặc không phải chuỗi thì `null`. */
-function dateOf(value: unknown): LocalDate | null {
+export function dateOf(value: unknown): LocalDate | null {
   if (typeof value !== 'string') return null;
   try {
     return parseLocalDate(value);
@@ -100,6 +104,7 @@ export async function addHolidays(
 
   const result = await deps.holidayWriter.addDates(dates, name.name);
   if ('clash' in result) return invalid('dates', clashing(result.clash));
+  if ('swapWorkdayClash' in result) return invalid('dates', swapClashing(result.swapWorkdayClash));
   try {
     // Làm mới cache rồi tính lại các ngày bị ảnh hưởng (lượt quét tự làm mới cache trước).
     await deps.rescanLeaves();
