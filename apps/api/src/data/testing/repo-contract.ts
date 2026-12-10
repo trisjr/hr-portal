@@ -199,7 +199,7 @@ export function describeRepoContract(
         { date: d('2027-02-20'), name: 'Nghỉ công ty' },
       ]);
       const result = await h.holidays.addDates([d('2027-02-20'), d('2027-02-16'), d('2027-02-17'), d('2027-02-18')], 'Tết');
-      expect(result).toEqual({ clash: ['2027-02-17', '2027-02-20'] });
+      expect(result).toEqual({ clash: 'holiday', dates: ['2027-02-17', '2027-02-20'] });
       const got = await h.holidays.listInRange(d('2027-02-01'), d('2027-02-28'));
       expect(got.map((x) => [x.date, x.name]).sort()).toEqual([
         ['2027-02-17', 'Nghỉ bù'],
@@ -280,8 +280,8 @@ export function describeRepoContract(
       const h = await make();
       await h.seedHolidays([{ date: d('2027-02-20'), name: 'Nghỉ công ty' }]);
       await h.swapWorkdays.addDate(d('2027-02-27'), 'Làm bù');
-      expect(await h.swapWorkdays.addDate(d('2027-02-20'), 'Khác')).toEqual({ clash: 'holiday' });
-      expect(await h.swapWorkdays.addDate(d('2027-02-27'), 'Khác')).toEqual({ clash: 'swapWorkday' });
+      expect(await h.swapWorkdays.addDate(d('2027-02-20'), 'Khác')).toEqual({ clash: 'holiday', dates: ['2027-02-20'] });
+      expect(await h.swapWorkdays.addDate(d('2027-02-27'), 'Khác')).toEqual({ clash: 'swapWorkday', dates: ['2027-02-27'] });
       const got = await h.swapWorkdays.listInRange(d('2027-02-01'), d('2027-02-28'));
       expect(got.map((x) => [x.date, x.name])).toEqual([['2027-02-27', 'Làm bù']]);
     });
@@ -291,7 +291,7 @@ export function describeRepoContract(
       await h.swapWorkdays.addDate(d('2027-02-20'), 'Làm bù');
       await h.swapWorkdays.addDate(d('2027-02-21'), 'Làm bù CN');
       const result = await h.holidays.addDates([d('2027-02-21'), d('2027-02-19'), d('2027-02-20')], 'Nghỉ');
-      expect(result).toEqual({ swapWorkdayClash: ['2027-02-20', '2027-02-21'] });
+      expect(result).toEqual({ clash: 'swapWorkday', dates: ['2027-02-20', '2027-02-21'] });
       expect(await h.holidays.listInRange(d('2027-02-01'), d('2027-02-28'))).toEqual([]);
     });
   });

@@ -2,6 +2,7 @@ import type { Employee, Role } from '../../shared/model/employee.js';
 import type { Holiday, Leave, LeaveHalf, LeaveType, SwapWorkday } from '../../shared/model/leave.js';
 import type { HrDataWriter } from '../../shared/ports/hr-writer.js';
 import type {
+  CalendarClash,
   EmployeeRepo,
   HolidayRepo,
   HolidayWriter,
@@ -140,18 +141,15 @@ export class PgHolidayRepo implements HolidayRepo, HolidayWriter {
    * Một câu `INSERT` nhiều dòng nên tất cả hoặc không. Lượt khác vừa thêm cùng ngày sau bước kiểm tra thì chỉ mục
    * `holidays_date` chặn lại; chạy lại để bước kiểm tra thấy dòng đó và báo ngày trùng.
    */
-  addDates(
-    dates: LocalDate[],
-    name: string,
-  ): Promise<{ added: Holiday[] } | { clash: LocalDate[] } | { swapWorkdayClash: LocalDate[] }> {
+  addDates(dates: LocalDate[], name: string): Promise<{ added: Holiday[] } | CalendarClash> {
     const sorted = [...dates].sort();
     const slots = sorted.map((_, i) => `$${i + 1}`).join(', ');
     return this.db.transaction(async (tx) => {
       await tx.query('SELECT pg_advisory_xact_lock($1)', [CALENDAR_LOCK]);
       const taken = await tx.query<{ date: string }>(`SELECT date FROM holidays WHERE date IN (${slots}) ORDER BY date`, sorted);
-      if (taken.rows.length > 0) return { clash: taken.rows.map((r) => r.date as LocalDate) };
+      if (taken.rows.length > 0) return { clash: 'holiday' as const, dates: taken.rows.map((r) => r.date as LocalDate) };
       const swaps = await tx.query<{ date: string }>(`SELECT date FROM swap_workdays WHERE date IN (${slots}) ORDER BY date`, sorted);
-      if (swaps.rows.length > 0) return { swapWorkdayClash: swaps.rows.map((r) => r.date as LocalDate) };
+      if (swaps.rows.length > 0) return { clash: 'swapWorkday' as const, dates: swaps.rows.map((r) => r.date as LocalDate) };
       const values = sorted.map((_, i) => `($${i + 1}, $${sorted.length + 1})`).join(', ');
       const { rows } = await tx.query<HolidayRow>(
         `INSERT INTO holidays (date, name) VALUES ${values} RETURNING *`,
@@ -197,11 +195,11 @@ export class PgSwapWorkdayRepo implements SwapWorkdayRepo, SwapWorkdayWriter {
     return rows.map(toSwapWorkday);
   }
 
-  addDate(date: LocalDate, name: string): Promise<{ added: SwapWorkday } | { clash: 'holiday' | 'swapWorkday' }> {
+  addDate(date: LocalDate, name: string): Promise<{ added: SwapWorkday } | CalendarClash> {
     return this.db.transaction(async (tx) => {
       await tx.query('SELECT pg_advisory_xact_lock($1)', [CALENDAR_LOCK]);
-      if ((await tx.query('SELECT 1 FROM holidays WHERE date = $1', [date])).rows.length > 0) return { clash: 'holiday' as const };
-      if ((await tx.query('SELECT 1 FROM swap_workdays WHERE date = $1', [date])).rows.length > 0) return { clash: 'swapWorkday' as const };
+      if ((await tx.query('SELECT 1 FROM holidays WHERE date = $1', [date])).rows.length > 0) return { clash: 'holiday' as const, dates: [date] };
+      if ((await tx.query('SELECT 1 FROM swap_workdays WHERE date = $1', [date])).rows.length > 0) return { clash: 'swapWorkday' as const, dates: [date] };
       const { rows } = await tx.query<SwapWorkdayRow>('INSERT INTO swap_workdays (date, name) VALUES ($1, $2) RETURNING *', [date, name]);
       return { added: toSwapWorkday(rows[0]!) };
     });

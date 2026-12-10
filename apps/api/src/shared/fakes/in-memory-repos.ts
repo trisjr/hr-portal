@@ -25,6 +25,7 @@ import type {
   AdjustmentLogRepo,
   AttendanceRepo,
   BotStateRepo,
+  CalendarClash,
   ClickUpArchiveRepo,
   EmployeeRepo,
   HolidayRepo,
@@ -125,17 +126,14 @@ export class InMemoryHolidayRepo extends HrEditableList<Holiday> implements Holi
     return Promise.resolve(this.all().filter((h) => inRange(h.date, from, to)));
   }
 
-  addDates(
-    dates: LocalDate[],
-    name: string,
-  ): Promise<{ added: Holiday[] } | { clash: LocalDate[] } | { swapWorkdayClash: LocalDate[] }> {
+  addDates(dates: LocalDate[], name: string): Promise<{ added: Holiday[] } | CalendarClash> {
     const sorted = [...dates].sort();
     const taken = new Set(this.dates());
-    const clash = sorted.filter((date) => taken.has(date));
-    if (clash.length > 0) return Promise.resolve({ clash });
+    const holidayClash = sorted.filter((date) => taken.has(date));
+    if (holidayClash.length > 0) return Promise.resolve({ clash: 'holiday', dates: holidayClash });
     const swaps = new Set(this.swapWorkdayDates());
-    const swapWorkdayClash = sorted.filter((date) => swaps.has(date));
-    if (swapWorkdayClash.length > 0) return Promise.resolve({ swapWorkdayClash });
+    const swapClash = sorted.filter((date) => swaps.has(date));
+    if (swapClash.length > 0) return Promise.resolve({ clash: 'swapWorkday', dates: swapClash });
     return Promise.resolve({ added: this.seed(sorted.map((date) => ({ date, name }))) });
   }
 
@@ -176,9 +174,9 @@ export class InMemorySwapWorkdayRepo extends HrEditableList<SwapWorkday> impleme
     return Promise.resolve(this.all().filter((s) => inRange(s.date, from, to)));
   }
 
-  addDate(date: LocalDate, name: string): Promise<{ added: SwapWorkday } | { clash: 'holiday' | 'swapWorkday' }> {
-    if (this.holidays.dates().includes(date)) return Promise.resolve({ clash: 'holiday' });
-    if (this.dates().includes(date)) return Promise.resolve({ clash: 'swapWorkday' });
+  addDate(date: LocalDate, name: string): Promise<{ added: SwapWorkday } | CalendarClash> {
+    if (this.holidays.dates().includes(date)) return Promise.resolve({ clash: 'holiday', dates: [date] });
+    if (this.dates().includes(date)) return Promise.resolve({ clash: 'swapWorkday', dates: [date] });
     return Promise.resolve({ added: this.seed([{ date, name }])[0]! });
   }
 

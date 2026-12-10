@@ -3,7 +3,7 @@ import { calendarWindow } from '../jobs/schedule.js';
 import { formatDate } from '../shared/format.js';
 import { dayOfWeek, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
-import { clashing, dateOf, locked, MAX_NAME, nameOf, recomputeClosedDays, swapClashing, type HolidayWrite } from './holidays.js';
+import { clashMessage, dateOf, locked, MAX_NAME, nameOf, recomputeClosedDays, type HolidayWrite } from './holidays.js';
 
 const NAMES = {
   required: 'Enter a swap workday name.',
@@ -58,9 +58,7 @@ export async function addSwapWorkday(deps: SiteDeps, body: Record<string, unknow
   if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
   if (dayOfWeek(parsed.date) < 6) return invalid('dates', NOT_WEEKEND);
   const result = await deps.swapWorkdayWriter.addDate(parsed.date, name.name);
-  if ('clash' in result) {
-    return invalid('dates', result.clash === 'holiday' ? clashing([parsed.date]) : swapClashing([parsed.date]));
-  }
+  if ('clash' in result) return invalid('dates', clashMessage(result));
   await recompute(deps, parsed.date, 'thêm');
   return { kind: 'ok', value: toDto(parsed.windowFrom)(result.added) };
 }

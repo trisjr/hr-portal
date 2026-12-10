@@ -34,17 +34,23 @@ export interface HolidayRepo {
   listInRange(from: LocalDate, to: LocalDate): Promise<Holiday[]>;
 }
 
+/**
+ * Ngày định thêm đã có trong lịch nên không ghi gì (ADR 0015): `clash` là loại đã có ở các ngày đó, `dates` là các ngày
+ * đó, theo ngày.
+ */
+export interface CalendarClash {
+  clash: 'holiday' | 'swapWorkday';
+  dates: LocalDate[];
+}
+
 /** Ghi Ngày lễ từ trang Ngày lễ (#116). Mỗi ngày một dòng, `date` không trùng. */
 export interface HolidayWriter {
   /**
    * Mỗi ngày trong `dates` thành một Ngày lễ tên `name`, tất cả hoặc không: có ngày đã là Ngày lễ thì trả các ngày
-   * đó (theo ngày) trong `clash`; không có thì các ngày đã là Ngày làm thay trong `swapWorkdayClash`; khi đó không ghi
+   * đó với `clash: 'holiday'`; không có thì các ngày đã là Ngày làm thay với `clash: 'swapWorkday'`; khi đó không ghi
    * gì. `added` theo ngày.
    */
-  addDates(
-    dates: LocalDate[],
-    name: string,
-  ): Promise<{ added: Holiday[] } | { clash: LocalDate[] } | { swapWorkdayClash: LocalDate[] }>;
+  addDates(dates: LocalDate[], name: string): Promise<{ added: Holiday[] } | CalendarClash>;
   /**
    * Đặt tên `name` cho mọi ngày trong `dates` (#117), tất cả hoặc không: có ngày không phải Ngày lễ thì trả các ngày đó
    * (theo ngày) trong `missing` và không đổi gì. `renamed` theo ngày, mỗi ngày một lần dù `dates` lặp.
@@ -61,10 +67,10 @@ export interface SwapWorkdayRepo {
 /** Ghi Ngày làm thay từ trang Ngày lễ (ADR 0015). Mỗi ngày một dòng, `date` không trùng. */
 export interface SwapWorkdayWriter {
   /**
-   * Thêm Ngày làm thay `name` vào `date`. Ngày đã là Ngày lễ hay Ngày làm thay thì trả `clash` cho biết là loại nào
-   * và không ghi gì; kiểm tra cả hai loại trong cùng giao dịch với lượt ghi.
+   * Thêm Ngày làm thay `name` vào `date`. Ngày đã là Ngày lễ hay Ngày làm thay thì trả `CalendarClash` (Ngày lễ xét
+   * trước) và không ghi gì; kiểm tra cả hai loại trong cùng giao dịch với lượt ghi.
    */
-  addDate(date: LocalDate, name: string): Promise<{ added: SwapWorkday } | { clash: 'holiday' | 'swapWorkday' }>;
+  addDate(date: LocalDate, name: string): Promise<{ added: SwapWorkday } | CalendarClash>;
   /** Đặt tên `name` cho Ngày làm thay của `date`; `null` khi ngày đó không phải Ngày làm thay. */
   renameDate(date: LocalDate, name: string): Promise<SwapWorkday | null>;
   /** Xóa Ngày làm thay của `date`; `false` khi ngày đó không phải Ngày làm thay. */
