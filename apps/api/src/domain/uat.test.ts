@@ -8,7 +8,7 @@ const { computeDay, describeDay, monthlyDeduction } = attendanceRules;
 describe('UAT', () => {
   it('UAT3 ca sáng đủ In/Out được 0.5 công', () => {
     const input = dayInput({ record: record({ in1: '08:05', out1: '12:01' }), now: at(D, '14:00') });
-    expect(computeDay(input)).toMatchObject({ shift1Status: 'Đúng giờ', shift2Status: null, dailyCode: '0.5X' });
+    expect(computeDay(input)).toMatchObject({ shift1Status: 'ON_TIME', shift2Status: null, dailyCode: '0.5X' });
     expect(describeDay(input).morning.cell).toBe('X');
   });
 

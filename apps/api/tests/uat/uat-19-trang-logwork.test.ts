@@ -39,18 +39,18 @@ describe('Sửa logwork của ngày trước trong tháng chưa chốt (#59)', (
     const { h, sim } = await setup(MONDAY);
     await sim.fullDay('TNM001', MONDAY, FULL_DAY);
     await runJobsAt(h, MONDAY, '23:59');
-    expect((await sim.record('TNM001', MONDAY))?.logworkStatus).toBe('Không');
+    expect((await sim.record('TNM001', MONDAY))?.logworkStatus).toBe('MISSING');
 
     sim.at('2026-12-09', '10:00');
     const added = viewIn(await sim.addLogworkOn('TNM001', MONDAY, LINE));
     expect(await sim.record('TNM001', MONDAY)).toMatchObject({
-      logworkStatus: 'Có',
+      logworkStatus: 'LOGGED',
       clickUpTasks: '[09/12 10:00] HR Portal — Viết API logwork',
     });
 
     const lineId = checkOutOf(added).logworkEditor!.entries[0]!.lineId;
     viewIn(await sim.deleteLogworkOn('TNM001', MONDAY, lineId));
-    expect(await sim.record('TNM001', MONDAY)).toMatchObject({ logworkStatus: 'Không', clickUpTasks: null });
+    expect(await sim.record('TNM001', MONDAY)).toMatchObject({ logworkStatus: 'MISSING', clickUpTasks: null });
   });
 
   it('tháng đã chốt (từ 10:30 ngày 1 tháng sau): thêm, sửa, xóa đều bị từ chối, bản ghi giữ nguyên; 10:29 vẫn ghi được', async () => {
@@ -62,7 +62,7 @@ describe('Sửa logwork của ngày trước trong tháng chưa chốt (#59)', (
     const added = viewIn(await sim.addLogworkOn('TNM001', DAY, LINE));
     const lineId = checkOutOf(added).logworkEditor!.entries[0]!.lineId;
     const before = await sim.record('TNM001', DAY);
-    expect(before?.logworkStatus).toBe('Có');
+    expect(before?.logworkStatus).toBe('LOGGED');
 
     sim.at('2027-01-01', '10:30');
     const closed = 'This month is closed. Logwork can no longer be changed.';

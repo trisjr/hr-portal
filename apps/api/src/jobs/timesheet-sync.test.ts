@@ -118,8 +118,8 @@ describe('Bảng giờ: sync 23:00', () => {
   test('ngày nghỉ phép, ngày lễ, ca vắng có dòng với giờ trống và 0 giờ; người không bấm mốc nào vẫn đủ dòng mọi ngày', async () => {
     const h = await setup('2026-12-08');
     h.repos.holidays.seed([{ date: d('2026-12-03'), name: 'Nghỉ bù' }]);
-    await seedRecord(h, 'TNM002', '2026-12-07', { shift1Status: 'Nghỉ phép (P)', shift2Status: 'Nghỉ phép (P)', dailyCode: 'P' });
-    await seedRecord(h, 'TNM003', '2026-12-04', { shift1Status: 'Vắng (Ro)', shift2Status: 'Vắng (Ro)', dailyCode: 'Ro' });
+    await seedRecord(h, 'TNM002', '2026-12-07', { shift1Status: 'P', shift2Status: 'P', dailyCode: 'P' });
+    await seedRecord(h, 'TNM003', '2026-12-04', { shift1Status: 'Ro', shift2Status: 'Ro', dailyCode: 'Ro' });
 
     await syncAt(h, '2026-12-08');
 

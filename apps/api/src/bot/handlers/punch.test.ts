@@ -272,32 +272,32 @@ describe('Check-out', () => {
   test('Check-out chiều 17:45: Out 17:45, LogworkStatus từ logworkStatusOf, ClickUpTasks', async () => {
     const t = makeTestDeps(at('17:45'));
     await addLine(t);
-    t.rules.logworkStatus = 'Có';
+    t.rules.logworkStatus = 'LOGGED';
     await pressOut(t, at('17:45'), action('CHECK_OUT', 'Chiều'));
     const r = await recordOf(t, 'TNM001');
     expect(r?.outAfternoon).toEqual(at('17:45'));
-    expect(r?.logworkStatus).toBe('Có');
+    expect(r?.logworkStatus).toBe('LOGGED');
     expect(r?.clickUpTasks).toBe('[16:20] Dev — Làm API');
     const input = t.rules.callsOf('logworkStatusOf')[0] as LogworkStatusInput;
-    expect(input.daily).toEqual({ status: 'Có', lines: [{ addedAt: at('16:20'), category: 'Dev', content: 'Làm API', links: [] }] });
+    expect(input.daily).toEqual({ status: 'LOGGED', lines: [{ addedAt: at('16:20'), category: 'Dev', content: 'Làm API', links: [] }] });
     expect(input.employee.personnelId).toBe('TNM001');
   });
 
   test('LogworkStatus Không: ClickUpTasks giữ trống', async () => {
     const t = makeTestDeps(at('17:45'));
-    t.rules.logworkStatus = 'Không';
+    t.rules.logworkStatus = 'MISSING';
     await press(t, at('17:45'), action('CHECK_OUT', 'Chiều'));
-    expect(await recordOf(t, 'TNM001')).toMatchObject({ logworkStatus: 'Không', clickUpTasks: null });
+    expect(await recordOf(t, 'TNM001')).toMatchObject({ logworkStatus: 'MISSING', clickUpTasks: null });
   });
 
   test('Check-out sau 18:00: ghi Out bằng giờ bấm, vẫn đọc dòng logwork', async () => {
     const t = makeTestDeps(at('19:00'));
     await addLine(t);
-    t.rules.logworkStatus = 'Có';
+    t.rules.logworkStatus = 'LOGGED';
     const v = await pressOut(t, at('19:00'), action('CHECK_OUT', 'Chiều'));
     expect(await recordOf(t, 'TNM001')).toMatchObject({
       outAfternoon: at('19:00'),
-      logworkStatus: 'Có',
+      logworkStatus: 'LOGGED',
       clickUpTasks: '[16:20] Dev — Làm API',
     });
     expect(t.rules.callsOf('logworkStatusOf')).toHaveLength(1);

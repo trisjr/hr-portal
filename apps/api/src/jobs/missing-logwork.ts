@@ -9,7 +9,7 @@ import type { SendItem } from './send.js';
 import type { JobContext } from './types.js';
 
 /** Ca có làm (mã X): đủ mốc, đúng giờ hoặc muộn. */
-const WORKED: (ShiftStatus | null)[] = ['Đúng giờ', 'Muộn'];
+const WORKED: (ShiftStatus | null)[] = ['ON_TIME', 'LATE'];
 const hasWorkedShift = (r: AttendanceRecord) => WORKED.includes(r.shift1Status) || WORKED.includes(r.shift2Status);
 
 /**
@@ -27,7 +27,7 @@ export async function missingLogworkItems(ctx: JobContext, date: LocalDate): Pro
         r !== undefined &&
         isScheduled(e, date, ctx.config.goLiveDate) &&
         mustLogwork(e) &&
-        r.logworkStatus === 'Không' &&
+        r.logworkStatus === 'MISSING' &&
         hasWorkedShift(r)
       );
     })

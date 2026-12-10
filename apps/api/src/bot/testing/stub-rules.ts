@@ -29,7 +29,7 @@ export class StubRules implements AttendanceRules {
   };
   lateMinutes: (shift: ShiftName, punchIn: Date) => number = () => 0;
   graceEligible: (i: GraceCheckInput) => boolean = (i) => i.lateMinutes < 30;
-  logworkStatus: LogworkStatus = 'Có';
+  logworkStatus: LogworkStatus = 'LOGGED';
   workingDay: (d: LocalDate, holidays: LocalDate[]) => boolean = (d, holidays) =>
     dayOfWeek(d) <= 5 && !holidays.includes(d);
 

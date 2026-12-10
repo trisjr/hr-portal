@@ -50,7 +50,7 @@ describe('UAT #4: 13:30 trang Check-in chiều, bấm ghi In chiều', () => {
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       inAfternoon: vn(DAY, '13:40'),
       lateMinutes: 0,
-      shift1Status: 'Đúng giờ',
+      shift1Status: 'ON_TIME',
       shift2Status: null,
       dailyCode: '0.5X',
       sourceAudit: ['SELF'],

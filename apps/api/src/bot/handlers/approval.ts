@@ -142,7 +142,7 @@ async function applyDecision(deps: BotDeps, request: HrRequest, requester: Emplo
   const write = (apply: DayWrite['apply']) =>
     writeDay(deps, { employee: requester, workDate: request.workDate, now, actor: actor.personnelId, reason: request.reason, apply });
 
-  // `LogworkStatus` theo việc (#61): Accept là `Đã giải trình`, Reject là `Không` dù ngày đã có dòng, còn mở thì theo dòng thật.
+  // `LogworkStatus` theo việc (#61): Accept là `EXPLAINED`, Reject là `MISSING` dù ngày đã có dòng, còn mở thì theo dòng thật.
   if (request.type === 'NO_LOGWORK') {
     const daily = await deps.logwork.getDailyLogwork(requester, request.workDate);
     await write((current, ctx) => {

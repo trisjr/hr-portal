@@ -348,4 +348,21 @@ describe('migration mã tiếng Anh (#219): DB dữ liệu cũ', () => {
     expect(await vietnameseIn(db, 'attendance_records', 'jsonb_array_elements_text(source_audit)')).toEqual([]);
     expect(await vietnameseIn(db, 'adjustment_logs', 'source')).toEqual([]);
   });
+
+  test('trạng thái ca và trạng thái logwork (#223) là mã mới, ca nghỉ là mã HR', async () => {
+    const { rows } = await db.query<{ record_id: string; s1: string | null; s2: string | null; lw: string | null }>(
+      `SELECT record_id, shift1_status AS s1, shift2_status AS s2, logwork_status AS lw
+       FROM attendance_records ORDER BY record_id`,
+    );
+    expect(rows).toEqual([
+      { record_id: 'ATT-20261202-TNM008', s1: 'ON_TIME', s2: null, lw: 'READ_ERROR' },
+      { record_id: 'ATT-20261203-TNM008', s1: 'L', s2: 'L', lw: 'NOT_REQUIRED' },
+      { record_id: 'ATT-20261204-TNM008', s1: 'Ô', s2: 'KL', lw: 'EXPLAINED' },
+      { record_id: 'ATT-20261207-TNM008', s1: 'P', s2: 'Ro', lw: 'MISSING' },
+      { record_id: 'ATT-20261207-TNM009', s1: 'LATE', s2: 'ON_TIME', lw: 'LOGGED' },
+    ]);
+    expect(await vietnameseIn(db, 'attendance_records', 'shift1_status')).toEqual([]);
+    expect(await vietnameseIn(db, 'attendance_records', 'shift2_status')).toEqual([]);
+    expect(await vietnameseIn(db, 'attendance_records', 'logwork_status')).toEqual([]);
+  });
 });

@@ -40,7 +40,7 @@ function closingMonth(c: OverviewContext): MonthRef | null {
 
 /**
  * Dòng chốt công: ca vắng, ngày thiếu logwork của tháng sắp chốt còn chưa quyết trong cả công ty, kể cả việc của chính
- * người xem (mọi việc đó thành "Chờ" trong bảng công nháp); không có gì thì không có dòng.
+ * người xem (mọi việc đó thành ô `PENDING` trong bảng công nháp); không có gì thì không có dòng.
  */
 async function monthCloseLine(c: OverviewContext): Promise<OverviewAwaitingDecisionDto['monthClose']> {
   const month = closingMonth(c);

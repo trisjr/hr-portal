@@ -173,7 +173,7 @@ export function makeLogworkLine(personnelId: string, workDate: string, over: Par
 export function makeShiftFact(shift: ShiftName, over: Partial<ShiftFact> = {}): ShiftFact {
   return {
     shift,
-    status: 'Đúng giờ',
+    status: 'ON_TIME',
     cell: 'X',
     hasIn: true,
     hasOut: true,

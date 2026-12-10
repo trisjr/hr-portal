@@ -49,21 +49,21 @@ const me: MeDto = {
 
 type Times = Partial<Record<PunchSlotDto, string>>;
 type Status = { Sáng?: ShiftStatusDto; Chiều?: ShiftStatusDto };
-const P: Status = { Sáng: 'Nghỉ phép (P)', Chiều: 'Nghỉ phép (P)' };
-const OK: Status = { Sáng: 'Đúng giờ', Chiều: 'Đúng giờ' };
+const P: Status = { Sáng: 'P', Chiều: 'P' };
+const OK: Status = { Sáng: 'ON_TIME', Chiều: 'ON_TIME' };
 const FULL: Times = { inMorning: '07:58', outMorning: '12:02', inAfternoon: '13:26', outAfternoon: '17:34' };
 
 type Person = [id: string, name: string, unit: string | null, times: Times, status: Status];
 
 /** Mã, tên, Unit, mốc và trạng thái ca ngày WORK_DAY. */
 const PEOPLE: Person[] = [
-  ['TNM001', 'Nguyễn Văn An', 'Ocean', { inMorning: '08:47', inAfternoon: '13:28', outAfternoon: '17:35' }, { Sáng: 'Muộn', Chiều: 'Đúng giờ' }],
+  ['TNM001', 'Nguyễn Văn An', 'Ocean', { inMorning: '08:47', inAfternoon: '13:28', outAfternoon: '17:35' }, { Sáng: 'LATE', Chiều: 'ON_TIME' }],
   ['TNM002', 'Trần Thị Bích Ngọc', 'Ocean', {}, {}],
   ['TNM003', 'Lê Văn Cường', 'Mountain', FULL, OK],
   ['TNM004', 'Phạm Minh Đức', 'Pixel', { ...FULL, inMorning: '08:02' }, OK],
   ['TNM005', 'Võ Thị Hà', 'Pixel', {}, P],
-  ['TNM006', 'Đỗ Quang Huy', 'Mountain', { inAfternoon: '13:31', outAfternoon: '17:33' }, { Sáng: 'Vắng (Ro)', Chiều: 'Đúng giờ' }],
-  ['TNM007', 'Bùi Thu Lan', 'Ocean', { inMorning: '08:10', outMorning: '12:01' }, { Sáng: 'Muộn', Chiều: 'Vắng (Ro)' }],
+  ['TNM006', 'Đỗ Quang Huy', 'Mountain', { inAfternoon: '13:31', outAfternoon: '17:33' }, { Sáng: 'Ro', Chiều: 'ON_TIME' }],
+  ['TNM007', 'Bùi Thu Lan', 'Ocean', { inMorning: '08:10', outMorning: '12:01' }, { Sáng: 'LATE', Chiều: 'Ro' }],
   ['TNM008', 'Nguyễn Hoàng Bảo Khánh Uyên', 'Moon Nomad', { ...FULL, inMorning: '07:55' }, OK],
 ];
 /** Thêm người cho trạng thái danh sách dài (quá 10 người thiếu thì gập). */
@@ -163,7 +163,7 @@ function act(body: { mode: string; personnelId: string; slot: PunchSlotDto; work
   let leave = 0;
   for (const [id] of roster) {
     const t = times.get(id) ?? {};
-    if (statuses.get(id)?.Sáng === 'Nghỉ phép (P)') leave++;
+    if (statuses.get(id)?.Sáng === 'P') leave++;
     else if (t[body.slot] !== undefined) kept++;
     else {
       times.set(id, { ...t, [body.slot]: body.time });

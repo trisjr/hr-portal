@@ -117,7 +117,7 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     expect(sentCards(h).filter(([, , l]) => l.startsWith('EXPLANATION'))).toEqual([]);
     const records = await h.repos.attendance.listInRange(D, D);
     expect(records.map((r) => r.personnelId).sort()).toEqual(REQUIRED);
-    for (const r of records) expect([r.shift1Status, r.shift2Status]).toEqual(['Vắng (Ro)', 'Vắng (Ro)']);
+    for (const r of records) expect([r.shift1Status, r.shift2Status]).toEqual(['Ro', 'Ro']);
   });
 
   test('chết từ 14:00 hôm trước tới 07:50 hôm sau: một cảnh báo liệt kê các khung đã lỡ của hôm trước, không gửi bù; khởi động lại lần nữa không báo lại', async () => {

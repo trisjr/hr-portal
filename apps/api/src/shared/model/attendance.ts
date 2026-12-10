@@ -4,17 +4,17 @@ import type { Unit } from './unit.js';
 export type ShiftName = 'Sáng' | 'Chiều';
 
 export type ShiftStatus =
-  | 'Đúng giờ'
-  | 'Muộn'
-  | 'Nghỉ phép (P)'
-  | 'Nghỉ ốm (Ô)'
-  | 'Nghỉ không lương (KL)'
-  | 'Nghỉ lễ (L)'
-  | 'Vắng (Ro)';
+  | 'ON_TIME'
+  | 'LATE'
+  | 'P'
+  | 'Ô'
+  | 'KL'
+  | 'L'
+  | 'Ro';
 
 export type SourceAudit = 'SELF' | 'ADMIN_PROXY';
 
-export type LogworkStatus = 'Có' | 'Không' | 'Đã giải trình' | 'Lỗi đọc' | 'Không áp dụng';
+export type LogworkStatus = 'LOGGED' | 'MISSING' | 'EXPLAINED' | 'READ_ERROR' | 'NOT_REQUIRED';
 
 export type AttendanceFlag = 'AUTO_OUT_MORNING';
 

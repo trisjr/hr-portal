@@ -38,13 +38,13 @@ export const SHIFT_STATUS_BADGES: Record<
   ShiftStatusDto,
   { text: string; variant: 'quiet' | 'warning' | 'info' | 'secondary' | 'destructive' }
 > = {
-  'Đúng giờ': { text: 'On time', variant: 'quiet' },
-  Muộn: { text: 'Late', variant: 'warning' },
-  'Nghỉ phép (P)': { text: 'P', variant: 'info' },
-  'Nghỉ ốm (Ô)': { text: 'Ô', variant: 'info' },
-  'Nghỉ không lương (KL)': { text: 'KL', variant: 'info' },
-  'Nghỉ lễ (L)': { text: 'L', variant: 'secondary' },
-  'Vắng (Ro)': { text: 'Ro', variant: 'destructive' },
+  ON_TIME: { text: 'On time', variant: 'quiet' },
+  LATE: { text: 'Late', variant: 'warning' },
+  P: { text: 'P', variant: 'info' },
+  'Ô': { text: 'Ô', variant: 'info' },
+  KL: { text: 'KL', variant: 'info' },
+  L: { text: 'L', variant: 'secondary' },
+  Ro: { text: 'Ro', variant: 'destructive' },
 };
 
 export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {

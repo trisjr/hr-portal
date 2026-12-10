@@ -35,15 +35,15 @@ export interface ScriptedDay {
 
 /** Các ca hay dùng trong test. */
 export const SHIFT = {
-  onTime: { status: 'Đúng giờ', cell: 'X' },
-  late: { status: 'Muộn', cell: 'X' },
-  /** Muộn, đã xin ân hạn và đang chờ duyệt: vẫn là ca đã làm nhưng ô là `Chờ`. */
-  lateWaiting: { status: 'Muộn', cell: 'Chờ' },
-  leaveP: { status: 'Nghỉ phép (P)', cell: 'P' },
-  sick: { status: 'Nghỉ ốm (Ô)', cell: 'Ô' },
-  leaveKl: { status: 'Nghỉ không lương (KL)', cell: 'KL' },
-  holiday: { status: 'Nghỉ lễ (L)', cell: 'L' },
-  absent: { status: 'Vắng (Ro)', cell: 'Ro' },
+  onTime: { status: 'ON_TIME', cell: 'X' },
+  late: { status: 'LATE', cell: 'X' },
+  /** Muộn, đã xin ân hạn và đang chờ duyệt: vẫn là ca đã làm nhưng ô là `PENDING`. */
+  lateWaiting: { status: 'LATE', cell: 'PENDING' },
+  leaveP: { status: 'P', cell: 'P' },
+  sick: { status: 'Ô', cell: 'Ô' },
+  leaveKl: { status: 'KL', cell: 'KL' },
+  holiday: { status: 'L', cell: 'L' },
+  absent: { status: 'Ro', cell: 'Ro' },
   /** Ca đang mở, hoặc chưa tới, hoặc cuối tuần. */
   open: { status: null, cell: null },
   /** Ngoài phạm vi tính công (trước go-live, ngoài StartDate–EndDate). */
@@ -110,7 +110,7 @@ export function scriptedRules(
       const minutes = Math.floor((punchIn.getTime() - start.getTime()) / 60_000);
       return minutes <= shifts.onTimeWindowMinutes ? 0 : minutes;
     },
-    logworkStatusOf: () => 'Không áp dụng',
+    logworkStatusOf: () => 'NOT_REQUIRED',
     monthlyDeduction: (total: number) => Math.floor(total / 120 + 0.5) * 0.25,
     isGraceEligible: () => true,
     isWorkingDay: (date: LocalDate, holidays: LocalDate[]) =>

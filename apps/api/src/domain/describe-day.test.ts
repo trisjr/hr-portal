@@ -17,49 +17,49 @@ function logworkDay(status: LogworkStatus, req: RequestStatus | null, now?: Date
 }
 
 const LOGWORK_SCENARIOS: Array<[string, DayInput]> = [
-  ['Không, đơn từ chối', logworkDay('Không', 'Từ chối')],
-  ['Không, đơn chờ, qua hạn', logworkDay('Không', 'Chờ duyệt', AFTER_DEADLINE)],
-  ['Không, không đơn, qua hạn', logworkDay('Không', null, AFTER_DEADLINE)],
-  ['Không, không đơn, trước hạn', logworkDay('Không', null)],
-  ['Lỗi đọc, qua hạn', logworkDay('Lỗi đọc', null, AFTER_DEADLINE)],
-  ['Lỗi đọc, đơn từ chối', logworkDay('Lỗi đọc', 'Từ chối')],
-  ['Đã giải trình', logworkDay('Đã giải trình', 'Đã duyệt', AFTER_DEADLINE)],
+  ['Không, đơn từ chối', logworkDay('MISSING', 'Từ chối')],
+  ['Không, đơn chờ, qua hạn', logworkDay('MISSING', 'Chờ duyệt', AFTER_DEADLINE)],
+  ['Không, không đơn, qua hạn', logworkDay('MISSING', null, AFTER_DEADLINE)],
+  ['Không, không đơn, trước hạn', logworkDay('MISSING', null)],
+  ['Lỗi đọc, qua hạn', logworkDay('READ_ERROR', null, AFTER_DEADLINE)],
+  ['Lỗi đọc, đơn từ chối', logworkDay('READ_ERROR', 'Từ chối')],
+  ['EXPLAINED', logworkDay('EXPLAINED', 'Đã duyệt', AFTER_DEADLINE)],
 ];
 
 describe('describeDay: logwork', () => {
   it('R29 NO_LOGWORK từ chối vẫn X', () => {
-    const rejected = computeDay(logworkDay('Không', 'Từ chối'));
+    const rejected = computeDay(logworkDay('MISSING', 'Từ chối'));
     expect(rejected).toMatchObject({ dailyCode: 'X', shortfallMinutes: 0 });
-    expect(rejected).toEqual(computeDay(logworkDay('Có', null)));
+    expect(rejected).toEqual(computeDay(logworkDay('LOGGED', null)));
   });
 
   it('R29 NO_LOGWORK chờ không thành Chờ', () => {
-    const detail = describeDay(logworkDay('Không', 'Chờ duyệt'));
+    const detail = describeDay(logworkDay('MISSING', 'Chờ duyệt'));
     expect([detail.morning.cell, detail.afternoon.cell]).toEqual(['X', 'X']);
     expect(detail.dayViolations).toEqual([]);
   });
 
   it('R30 vi phạm khi bị từ chối', () => {
-    expect(describeDay(logworkDay('Không', 'Từ chối')).dayViolations).toEqual(['NO_LOGWORK']);
+    expect(describeDay(logworkDay('MISSING', 'Từ chối')).dayViolations).toEqual(['NO_LOGWORK']);
   });
 
   it('R30 không nộp đơn thì không vi phạm, dù đã qua ngày hôm sau (ADR 0001: không còn hạn giải trình)', () => {
-    expect(describeDay(logworkDay('Không', null, AFTER_DEADLINE)).dayViolations).toEqual([]);
+    expect(describeDay(logworkDay('MISSING', null, AFTER_DEADLINE)).dayViolations).toEqual([]);
   });
 
   it('R30 Lỗi đọc không vi phạm', () => {
-    for (const input of [logworkDay('Lỗi đọc', null, AFTER_DEADLINE), logworkDay('Lỗi đọc', 'Từ chối')]) {
+    for (const input of [logworkDay('READ_ERROR', null, AFTER_DEADLINE), logworkDay('READ_ERROR', 'Từ chối')]) {
       expect(describeDay(input).dayViolations).toEqual([]);
-      expect(computeDay(input)).toEqual(computeDay(logworkDay('Có', null)));
+      expect(computeDay(input)).toEqual(computeDay(logworkDay('LOGGED', null)));
     }
   });
 
   it('R30 đang chờ chưa vi phạm', () => {
-    expect(describeDay(logworkDay('Không', 'Chờ duyệt', AFTER_DEADLINE)).dayViolations).toEqual([]);
+    expect(describeDay(logworkDay('MISSING', 'Chờ duyệt', AFTER_DEADLINE)).dayViolations).toEqual([]);
   });
 
   it('R30 ngày thiếu logwork bị từ chối vẫn vi phạm dù người đó đã thôi phải logwork (ADR 0013)', () => {
-    const input = { ...logworkDay('Không', 'Từ chối'), employee: employee({ logworkRequired: false }) };
+    const input = { ...logworkDay('MISSING', 'Từ chối'), employee: employee({ logworkRequired: false }) };
     expect(describeDay(input).dayViolations).toEqual(['NO_LOGWORK']);
   });
 });
@@ -73,7 +73,7 @@ describe('describeDay: ô và vi phạm từng ca', () => {
 
   it('R33 ô ngoài phạm vi là —', () => {
     const now = at('2027-01-31', '09:00');
-    const lateNoLogwork = fullDay({ in1: '08:40', logworkStatus: 'Không' });
+    const lateNoLogwork = fullDay({ in1: '08:40', logworkStatus: 'MISSING' });
     const inputs = [
       dayInput({ workDate: d('2026-12-04'), now }),
       dayInput({ employee: employee({ startDate: d('2026-12-09') }), record: lateNoLogwork, now }),
@@ -101,7 +101,7 @@ describe('describeDay: ô và vi phạm từng ca', () => {
           requests: [request('LATE_GRACE', 'Chờ duyệt', { shift: 'Sáng' })],
         }),
       ),
-    ).toEqual(['Chờ', 'X']);
+    ).toEqual(['PENDING', 'X']);
     expect(cells(dayInput())).toEqual(['Ro', 'Ro']);
     expect(cells(dayInput({ record: record({ in1: '08:05' }), now: at(D, '10:00') }))).toEqual([null, null]);
     expect(cells(dayInput({ holidays: [D] }))).toEqual(['L', 'L']);
@@ -150,8 +150,8 @@ describe('describeDay: ô và vi phạm từng ca', () => {
       record: fullDay({ in1: '08:20' }),
       requests: [request('LATE_GRACE', 'Chờ duyệt', { shift: 'Sáng' })],
     });
-    expect(describeDay(input).morning.cell).toBe('Chờ');
-    expect(computeDay(input)).toMatchObject({ shift1Status: 'Muộn', dailyCode: 'X' });
+    expect(describeDay(input).morning.cell).toBe('PENDING');
+    expect(computeDay(input)).toMatchObject({ shift1Status: 'LATE', dailyCode: 'X' });
   });
 
   it.each([...SCENARIOS, ...LOGWORK_SCENARIOS])('R33 vi phạm nằm đúng một chỗ: %s', (_name, input) => {

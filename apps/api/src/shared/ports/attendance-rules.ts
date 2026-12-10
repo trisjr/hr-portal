@@ -52,7 +52,7 @@ export interface GraceCheckInput {
 }
 
 /** Mã của một ca trong bảng công. `null`: ca đang mở, chưa tới, hoặc Thứ 7/CN không phải ngày lễ. */
-export type ShiftCell = 'X' | 'P' | 'Ô' | 'KL' | 'L' | 'Ro' | 'Chờ' | '—' | null;
+export type ShiftCell = 'X' | 'P' | 'Ô' | 'KL' | 'L' | 'Ro' | 'PENDING' | '—' | null;
 
 /** `ABSENT_UNEXCUSED`: ca vắng quyết Vắng không phép. `TIME_RULE_BREACH`: Admin đánh dấu vi phạm nội quy về thời gian. */
 export type Violation = 'LATE_NOT_GRACED' | 'EARLY_LEAVE' | 'NO_LOGWORK' | 'ABSENT_UNEXCUSED' | 'TIME_RULE_BREACH';

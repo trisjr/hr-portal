@@ -566,13 +566,13 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
     s.h.clock.set(vn('2026-12-14', '15:00'));
     for (const date of [DAY, '2026-12-08', '2026-12-09']) {
       const r = emptyRecord(s.h.people.find((p) => p.personnelId === 'TNM001')!, parseLocalDate(date));
-      await s.h.repos.attendance.mutate(r.recordId, () => ({ ...r, inMorning: vn(date, '08:00'), shift1Status: 'Đúng giờ' }));
+      await s.h.repos.attendance.mutate(r.recordId, () => ({ ...r, inMorning: vn(date, '08:00'), shift1Status: 'ON_TIME' }));
     }
     const row = (await table(s, DAY, '2026-12-11')).rows.find((x) => x.personnelId === 'TNM001')!;
     expect(row.days.map((d) => !d.outOfScope && [d.punches.inMorning.time !== null, d.shiftStatus.Sáng, d.employed])).toEqual([
-      [true, 'Đúng giờ', true],
-      [true, 'Đúng giờ', true],
-      [true, 'Đúng giờ', true],
+      [true, 'ON_TIME', true],
+      [true, 'ON_TIME', true],
+      [true, 'ON_TIME', true],
       [false, null, false],
       [false, null, false],
     ]);
@@ -616,8 +616,8 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
     await s.h.repos.attendance.mutate(recordIdOf(D, 'TNM001'), (r) => ({
       ...r!,
       punchNotes: { inMorning: 'Kẹt xe' },
-      shift1Status: 'Muộn',
-      shift2Status: 'Nghỉ phép (P)',
+      shift1Status: 'LATE',
+      shift2Status: 'P',
     }));
     const res = await s.get(`/api/attendance-detail?from=${DAY}&to=${DAY}`);
     const text = await res.text();
@@ -633,7 +633,7 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
         inAfternoon: EMPTY_PUNCH,
         outAfternoon: EMPTY_PUNCH,
       },
-      shiftStatus: { Sáng: 'Muộn', Chiều: 'Nghỉ phép (P)' },
+      shiftStatus: { Sáng: 'LATE', Chiều: 'P' },
     });
   });
 });

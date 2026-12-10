@@ -14,8 +14,8 @@ const rate = (numerator: number, denominator: number): RateValue => ({
   value: denominator === 0 ? null : numerator / denominator,
 });
 
-const LEAVE_PLAIN: ShiftStatus[] = ['Nghỉ phép (P)', 'Nghỉ ốm (Ô)', 'Nghỉ lễ (L)'];
-const ABSENT: ShiftStatus[] = ['Nghỉ phép (P)', 'Nghỉ không lương (KL)', 'Nghỉ ốm (Ô)', 'Vắng (Ro)'];
+const LEAVE_PLAIN: ShiftStatus[] = ['P', 'Ô', 'L'];
+const ABSENT: ShiftStatus[] = ['P', 'KL', 'Ô', 'Ro'];
 
 /** Mọi ca của các fact, bỏ ca ngoài phạm vi tính công (`—`). */
 export function scheduledShifts(facts: DayFact[]): ShiftFact[] {
@@ -28,8 +28,8 @@ export function isOpenShift(s: ShiftFact): boolean {
 }
 
 /**
- * Attendance Rate (design 11), đếm theo ca. Tử số: ca đã làm (`Đúng giờ` hoặc `Muộn`, theo
- * `status` chứ không theo `cell`, vì ca `Muộn` có `LATE_GRACE` đang chờ có `cell = Chờ`).
+ * Attendance Rate (design 11), đếm theo ca. Tử số: ca đã làm (`ON_TIME` hoặc `LATE`, theo
+ * `status` chứ không theo `cell`, vì ca `LATE` có `LATE_GRACE` đang chờ có `cell = PENDING`).
  * Mẫu số: ca theo lịch, trừ P, Ô, L và trừ ca đang mở; `KL`, `Ro` ở trong mẫu số.
  */
 export function attendanceRate(facts: DayFact[]): RateValue & { openShifts: number } {
@@ -43,7 +43,7 @@ export function attendanceRate(facts: DayFact[]): RateValue & { openShifts: numb
     }
     if (s.status !== null && LEAVE_PLAIN.includes(s.status)) continue;
     denominator += 1;
-    if (s.status === 'Đúng giờ' || s.status === 'Muộn') numerator += 1;
+    if (s.status === 'ON_TIME' || s.status === 'LATE') numerator += 1;
   }
   return { ...rate(numerator, denominator), openShifts };
 }
@@ -59,7 +59,7 @@ export function absenceRate(facts: DayFact[]): RateValue {
   let numerator = 0;
   let denominator = 0;
   for (const s of scheduledShifts(facts)) {
-    if (isOpenShift(s) || s.status === 'Nghỉ lễ (L)') continue;
+    if (isOpenShift(s) || s.status === 'L') continue;
     denominator += 1;
     if (s.status !== null && ABSENT.includes(s.status)) numerator += 1;
   }

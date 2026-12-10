@@ -68,7 +68,7 @@ const table = (rows: AttendanceTableRowDto[], holiday = false, date = DAY): Atte
   shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
 });
 
-const P1_ROW = row('P1', 'Nguyễn Văn A', { inMorning: '08:47', inAfternoon: '13:28', outAfternoon: '17:35' }, { Sáng: 'Muộn', Chiều: 'Đúng giờ' });
+const P1_ROW = row('P1', 'Nguyễn Văn A', { inMorning: '08:47', inAfternoon: '13:28', outAfternoon: '17:35' }, { Sáng: 'LATE', Chiều: 'ON_TIME' });
 const TABLE = table([P1_ROW, row('P2', 'Lê Thị B', {}), row('P3', 'Trần Văn Đức', { inMorning: '07:58' })]);
 
 /** Bảng cho Everyone: P4 nghỉ phép cả ngày; Afternoon Out đủ người. */
@@ -76,7 +76,7 @@ const BULK_TABLE = table([
   P1_ROW,
   row('P2', 'Lê Thị B', { outAfternoon: '17:31' }),
   row('P3', 'Trần Văn Đức', { inMorning: '07:58', outAfternoon: '17:40' }),
-  row('P4', 'Phạm Thị Nghỉ', {}, { Sáng: 'Nghỉ phép (P)', Chiều: 'Nghỉ phép (P)' }),
+  row('P4', 'Phạm Thị Nghỉ', {}, { Sáng: 'P', Chiều: 'P' }),
   row('P5', 'Hoàng Văn E', { outAfternoon: '17:32' }),
 ]);
 

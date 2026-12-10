@@ -23,7 +23,7 @@ describe('ca vắng đã quyết', () => {
     const d = describeDay(dayInput({ record: afternoonOnly, requests: [decided('P')] }));
     expect(cells(d)).toEqual(['P', 'X']);
     expect(violations(d)).toEqual([]);
-    expect(computeDay(dayInput({ record: afternoonOnly, requests: [decided('P')] }))).toMatchObject({ shift1Status: 'Nghỉ phép (P)' });
+    expect(computeDay(dayInput({ record: afternoonOnly, requests: [decided('P')] }))).toMatchObject({ shift1Status: 'P' });
   });
 
   it('KL → KL', () => {
@@ -64,7 +64,7 @@ describe('ca vắng chưa quyết', () => {
   it('chưa quyết hoặc Pending: không có công, ô là Chờ', () => {
     for (const status of ['Chờ duyệt', 'Tạm hoãn'] as const) {
       const input = dayInput({ record: afternoonOnly, requests: [absent(status, null)] });
-      expect(cells(describeDay(input))).toEqual(['Chờ', 'X']);
+      expect(cells(describeDay(input))).toEqual(['PENDING', 'X']);
       expect(violations(describeDay(input))).toEqual([]);
       expect(computeDay(input).dailyCode).not.toBe('X');
     }

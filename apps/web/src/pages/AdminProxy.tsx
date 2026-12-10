@@ -60,10 +60,10 @@ const SHIFTS: { name: ShiftName; hours: keyof Hours; slots: [Slot, Slot] }[] = [
 
 /** Ca nghỉ (P, Ô, KL, L): chấm hộ cho mọi người bỏ qua người nghỉ, nên họ không tính là thiếu mốc. */
 const OFF_SHIFT: ReadonlySet<ShiftStatusDto> = new Set<ShiftStatusDto>([
-  'Nghỉ phép (P)',
-  'Nghỉ ốm (Ô)',
-  'Nghỉ không lương (KL)',
-  'Nghỉ lễ (L)',
+  'P',
+  'Ô',
+  'KL',
+  'L',
 ]);
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

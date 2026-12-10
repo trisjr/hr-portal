@@ -102,7 +102,7 @@ describe('D1: kịch bản ngày', () => {
     expect(noLogwork.map((r) => r.personnelId).sort()).toEqual(MISSING_LOGWORK);
     // Logwork là dòng nhập trên site: không có ADMIN_ALERT về đọc logwork, không bản ghi nào `Lỗi đọc`.
     expect(h.recorder.sent.filter((s) => s.intent.kind === 'ADMIN_ALERT')).toEqual([]);
-    expect((await h.repos.attendance.listInRange(D, D)).filter((r) => r.logworkStatus === 'Lỗi đọc')).toEqual([]);
+    expect((await h.repos.attendance.listInRange(D, D)).filter((r) => r.logworkStatus === 'READ_ERROR')).toEqual([]);
     await expectNoMoreCards(h, vn('2026-12-08', '07:55'));
   });
 

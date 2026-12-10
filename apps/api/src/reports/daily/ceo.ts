@@ -29,10 +29,10 @@ export function ceoDailyData(input: ReportInput, date: LocalDate): CeoDailyData 
         f.shifts.some(
           (s) =>
             s.cell !== '—' &&
-            (s.status === 'Nghỉ phép (P)' ||
-              s.status === 'Nghỉ không lương (KL)' ||
-              s.status === 'Nghỉ ốm (Ô)' ||
-              s.status === 'Vắng (Ro)'),
+            (s.status === 'P' ||
+              s.status === 'KL' ||
+              s.status === 'Ô' ||
+              s.status === 'Ro'),
         ),
       )
       .map((f) => f.personnelId),

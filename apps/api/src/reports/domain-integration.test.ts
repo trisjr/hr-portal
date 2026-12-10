@@ -77,8 +77,8 @@ describe('attendanceRules thật', () => {
           if (id === late) return { ...r, inMorning: punch('2026-12-07', '08:20') };
           if (id === early) return { ...r, outAfternoon: punch('2026-12-07', '17:00') };
           if (id === absent) return { ...r, inMorning: null, outMorning: null };
-          if (id === noLogwork) return { ...r, logworkStatus: 'Không' as const };
-          if (id === readError) return { ...r, logworkStatus: 'Lỗi đọc' as const };
+          if (id === noLogwork) return { ...r, logworkStatus: 'MISSING' as const };
+          if (id === readError) return { ...r, logworkStatus: 'READ_ERROR' as const };
         }
         if (r.workDate === d('2026-12-10') && id === waiting) return { ...r, inMorning: null, outMorning: null };
         return r;
@@ -105,8 +105,8 @@ describe('attendanceRules thật', () => {
 
     const shiftOf = (personnelId: string, date: string) =>
       all.find((f) => f.personnelId === personnelId && f.date === d(date))!.shifts[0];
-    expect(shiftOf(waiting, '2026-12-10')).toMatchObject({ status: 'Vắng (Ro)', cell: 'Ro', violations: [] });
-    expect(shiftOf(absent, '2026-12-07')).toMatchObject({ status: 'Vắng (Ro)', cell: 'Ro', violations: [] });
+    expect(shiftOf(waiting, '2026-12-10')).toMatchObject({ status: 'Ro', cell: 'Ro', violations: [] });
+    expect(shiftOf(absent, '2026-12-07')).toMatchObject({ status: 'Ro', cell: 'Ro', violations: [] });
     // `Lỗi đọc` không bao giờ là vi phạm.
     expect(items.some((i) => i.personnelId === readError)).toBe(false);
   });
@@ -121,7 +121,7 @@ describe('attendanceRules thật', () => {
         fullDay(missingOut.personnelId, '2026-12-08', { outAfternoon: null }),
         fullDay(missingOut.personnelId, '2026-12-09'),
         fullDay(lateAndLogwork.personnelId, '2026-12-07', { inMorning: punch('2026-12-07', '08:20') }),
-        fullDay(lateAndLogwork.personnelId, '2026-12-08', { logworkStatus: 'Không' }),
+        fullDay(lateAndLogwork.personnelId, '2026-12-08', { logworkStatus: 'MISSING' }),
         fullDay(lateAndLogwork.personnelId, '2026-12-09'),
       ],
       requests: [
@@ -196,8 +196,8 @@ describe('attendanceRules thật', () => {
       ],
     });
     const [fact] = facts(dataset, ['2026-12-08'], '2026-12-08T11:00:00Z');
-    expect(fact!.shifts[0]).toMatchObject({ status: 'Đúng giờ', cell: 'X' });
-    expect(fact!.shifts[1]).toMatchObject({ status: 'Muộn', cell: 'Chờ', lateMinutes: 20 });
+    expect(fact!.shifts[0]).toMatchObject({ status: 'ON_TIME', cell: 'X' });
+    expect(fact!.shifts[1]).toMatchObject({ status: 'LATE', cell: 'PENDING', lateMinutes: 20 });
     // Vẫn là ca đã làm: vào tử số Attendance Rate (giả định 2).
     const rate = attendanceRate([fact!]);
     expect([rate.numerator, rate.denominator]).toEqual([2, 2]);

@@ -236,12 +236,12 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
   expect([...records.keys()].sort()).toEqual(['TNM001', 'TNM002', 'TNM010', 'TNM020']);
   expect(records.get('TNM001')).toMatchObject({
     dailyCode: 'X',
-    logworkStatus: 'Có',
+    logworkStatus: 'LOGGED',
     clickUpTasks: '[07:50] Dev — Ghép service',
-    shift1Status: 'Đúng giờ',
+    shift1Status: 'ON_TIME',
   });
-  expect(records.get('TNM002')).toMatchObject({ shift1Status: 'Đúng giờ', shift2Status: 'Vắng (Ro)' });
-  expect(records.get('TNM020')?.logworkStatus).toBe('Không áp dụng');
+  expect(records.get('TNM002')).toMatchObject({ shift1Status: 'ON_TIME', shift2Status: 'Ro' });
+  expect(records.get('TNM020')?.logworkStatus).toBe('NOT_REQUIRED');
   expect(await fresh.attendance.get(recordIdOf(D, 'TNM030'))).toBeNull();
 });
 

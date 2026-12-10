@@ -171,7 +171,7 @@ const SHIFT_PARTS: Record<ShiftName, { in: PunchSlotDto; out: PunchSlotDto; hour
 
 /** Trạng thái một ca; Ngày lễ chưa có mã ca là L, trừ ngày người đó chưa vào làm hoặc đã nghỉ việc. */
 function statusOf(day: InScopeDay, shift: ShiftName, holiday: boolean): ShiftStatusDto | null {
-  return day.shiftStatus[shift] ?? (holiday && day.employed ? 'Nghỉ lễ (L)' : null);
+  return day.shiftStatus[shift] ?? (holiday && day.employed ? 'L' : null);
 }
 
 /** Hôm nay, phút hiện tại theo giờ VN và phút bắt đầu từng ca theo cấu hình. */
@@ -255,11 +255,11 @@ const BAND_EXCEPTIONS = EXCEPTIONS.slice(0, 3);
 
 /** Trạng thái ca là ngoại lệ: Muộn, Ro, và Nghỉ phép (P, Ô, KL gộp làm Leave). Đúng giờ và L không phải ngoại lệ. */
 const STATUS_EXCEPTION: Partial<Record<ShiftStatusDto, Exception>> = {
-  Muộn: 'late',
-  'Vắng (Ro)': 'ro',
-  'Nghỉ phép (P)': 'leave',
-  'Nghỉ ốm (Ô)': 'leave',
-  'Nghỉ không lương (KL)': 'leave',
+  LATE: 'late',
+  Ro: 'ro',
+  P: 'leave',
+  'Ô': 'leave',
+  KL: 'leave',
 };
 
 /**
@@ -579,8 +579,8 @@ function WeekShift({
   status: ShiftStatusDto | null;
   fact: OpenFact | null;
 }) {
-  const late = status === 'Muộn';
-  const code = status !== 'Đúng giờ' && !late ? status : null;
+  const late = status === 'LATE';
+  const code = status !== 'ON_TIME' && !late ? status : null;
   const punched = punchIn.time !== null || punchOut.time !== null;
   return (
     <span className="flex min-h-5 items-center gap-1.5">
