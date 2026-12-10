@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { LogworkStatus } from '../shared/model/attendance.js';
 import type { RequestStatus } from '../shared/model/request.js';
-import { workCalendar } from '../shared/calendar.js';
+import { workCalendar, type WorkCalendar } from '../shared/calendar.js';
 import type { DayInput } from '../shared/ports/attendance-rules.js';
+import type { LocalDate } from '../shared/time.js';
 import { computeDay, describeDay } from './evaluate-day.js';
 import { D, SCENARIOS, at, d, dayInput, employee, fullDay, leave, record, request } from './fixtures.js';
 
@@ -48,6 +49,22 @@ describe('describeDay: logwork', () => {
 
   it('R30 đang chờ chưa vi phạm', () => {
     expect(describeDay(logworkDay('MISSING', 'OPEN', AFTER_DEADLINE)).dayViolations).toEqual([]);
+  });
+
+  it('R30 chỉ vi phạm vào ngày làm việc: Thứ 7 là Ngày làm thay thì vi phạm; Thứ 7 thường hay Ngày lễ thì không (ADR 0015)', () => {
+    const sat = d('2026-12-12');
+    const rejectedOn = (workDate: LocalDate, calendar: WorkCalendar) =>
+      describeDay(
+        dayInput({
+          workDate,
+          calendar,
+          record: fullDay({ date: workDate }, { logworkStatus: 'MISSING' }),
+          requests: [request('NO_LOGWORK', 'REJECTED')],
+        }),
+      ).dayViolations;
+    expect(rejectedOn(sat, workCalendar([], [sat]))).toEqual(['NO_LOGWORK']);
+    expect(rejectedOn(sat, workCalendar([]))).toEqual([]);
+    expect(rejectedOn(D, workCalendar([D]))).toEqual([]);
   });
 
   it('R30 ngày thiếu logwork bị từ chối vẫn vi phạm dù người đó đã thôi phải logwork (ADR 0013)', () => {

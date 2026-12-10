@@ -4,8 +4,11 @@ import { emptyRecord } from '../bot/punches.js';
 import { OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { punch } from '../jobs/testing/day.js';
 import { createHarness } from '../jobs/testing/harness.js';
+import { loadCalendar } from '../shared/calendar.js';
 import { recordIdOf } from '../shared/model/attendance.js';
-import { parseLocalDate } from '../shared/time.js';
+import { requestIdOf } from '../shared/model/request.js';
+import { addDays, parseLocalDate } from '../shared/time.js';
+import { SiteSim } from '../../tests/uat/support.js';
 import { sessionCookie } from '../site/testing.js';
 import { createApi } from './app.js';
 
@@ -283,6 +286,49 @@ describe('Thứ 7 đã qua (05/12): thêm, xóa tính lại công ngay; không g
     expect(await record('TNM001')).toMatchObject({ inMorning: vn(D, '08:00'), outAfternoon: vn(D, '17:30'), dailyCode: null, shift1Status: null });
     expect(await record('TNM002')).toMatchObject({ dailyCode: null, shift1Status: null, shift2Status: null });
     expect(h.recorder.sent.length).toBe(sentBefore);
+  });
+
+  test.each([
+    ['xóa Ngày làm thay: ngày thiếu logwork chưa quyết hết tác dụng, Admin từ chối sau đó không thành vi phạm', true, []],
+    ['giữ Ngày làm thay: Admin từ chối là một vi phạm', false, ['NO_LOGWORK']],
+  ])('%s', async (_, deleted, violations) => {
+    // TNM001 bấm đủ, không có dòng logwork: ngày thiếu logwork chưa quyết.
+    const { h, remove, record } = await punched([{ date: '2026-12-05', name: 'Làm bù' }], (h) =>
+      h.repos.requests.create({
+        type: 'NO_LOGWORK',
+        personnelId: 'TNM001',
+        workDate: D,
+        shift: null,
+        reason: '',
+        note: null,
+        status: 'OPEN',
+        approver: null,
+        decidedBy: null,
+        decidedAt: null,
+        submitDeadline: null,
+      }),
+    );
+    await h.repos.attendance.mutate(recordIdOf(D, 'TNM001'), (r) => ({ ...r!, logworkStatus: 'MISSING' }));
+    const requestId = requestIdOf('NO_LOGWORK', D, 'TNM001', null);
+    expect(await record('TNM001')).toMatchObject({ dailyCode: 'X', logworkStatus: 'MISSING' });
+    expect((await h.repos.requests.get(requestId))?.status).toBe('OPEN');
+
+    if (deleted) expect((await remove({ date: '2026-12-05' })).status).toBe(200);
+    await new SiteSim(h).pressDecision('TNM020', requestId, 'reject');
+
+    expect((await h.repos.requests.get(requestId))?.status).toBe('REJECTED');
+    const detail = h.rules.describeDay({
+      now: h.clock.now(),
+      workDate: D,
+      goLiveDate: h.config.goLiveDate,
+      employee: h.people.find((p) => p.personnelId === 'TNM001')!,
+      record: await record('TNM001'),
+      leaves: [],
+      calendar: await loadCalendar(h.cache, D, addDays(D, 31)),
+      requests: (await h.repos.requests.listInRange(D, D)).filter((r) => r.personnelId === 'TNM001'),
+      shifts: h.config.shifts,
+    });
+    expect(detail.dayViolations).toEqual(violations);
   });
 
   test('đổi tên: không gửi thông báo', async () => {
