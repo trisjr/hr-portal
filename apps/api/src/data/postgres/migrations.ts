@@ -311,6 +311,16 @@ export const MIGRATIONS: readonly string[] = [
   // Giá trị lưu trữ là mã tiếng Anh (ADR 0014, issue #219): đổi tại chỗ giá trị enum, mã đơn và khóa thẻ của dữ liệu cũ.
   // Test: english-codes-migration.test.ts.
   `
+  -- #223: trạng thái ca (ca nghỉ thành mã HR) và trạng thái logwork của bản ghi chấm công.
+  CREATE TEMP TABLE shift_status_codes (old text PRIMARY KEY, new text NOT NULL) ON COMMIT DROP;
+  INSERT INTO shift_status_codes VALUES
+    ('Đúng giờ', 'ON_TIME'), ('Muộn', 'LATE'), ('Nghỉ phép (P)', 'P'), ('Nghỉ ốm (Ô)', 'Ô'),
+    ('Nghỉ không lương (KL)', 'KL'), ('Nghỉ lễ (L)', 'L'), ('Vắng (Ro)', 'Ro');
+  UPDATE attendance_records a SET shift1_status = c.new FROM shift_status_codes c WHERE a.shift1_status = c.old;
+  UPDATE attendance_records a SET shift2_status = c.new FROM shift_status_codes c WHERE a.shift2_status = c.old;
+  UPDATE attendance_records SET logwork_status = CASE logwork_status
+    WHEN 'Có' THEN 'LOGGED' WHEN 'Không' THEN 'MISSING' WHEN 'Đã giải trình' THEN 'EXPLAINED'
+    WHEN 'Lỗi đọc' THEN 'READ_ERROR' WHEN 'Không áp dụng' THEN 'NOT_REQUIRED' ELSE logwork_status END;
   `,
 ];
 
