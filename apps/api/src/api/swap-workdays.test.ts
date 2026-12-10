@@ -413,6 +413,19 @@ describe('một ngày Thứ 7 qua đồng hồ (nhảy giờ, không tua)', () =
     expect(await h.repos.attendance.listInRange(parseLocalDate(SAT), parseLocalDate(SAT))).toEqual([]);
   });
 
+  test('Nghỉ phép import:hr ghi sau khi ngày đã qua, khoảng Thứ 6–Thứ 7: vòng quét 5 phút sau áp mã nghỉ phép cho Thứ 7', async () => {
+    const { h, record } = await runSaturday({ swap: true });
+    expect((await record('TNM002'))?.dailyCode).not.toBe('P');
+    // import:hr không mở rộng khoảng: mỗi ngày một dòng, ghi thẳng repo gốc từ process riêng, service chỉ thấy khi làm mới cache.
+    h.repos.leaves.seed(
+      ['2026-12-11', SAT].map((date) => ({ personnelId: 'TNM002', date: parseLocalDate(date), type: 'P' as const, half: 'FULL_DAY' as const })),
+    );
+    h.clock.set(vn('2026-12-13', '00:11'));
+    await h.jobs.tick();
+
+    expect(await record('TNM002')).toMatchObject({ shift1Status: 'P', shift2Status: 'P', dailyCode: 'P' });
+  });
+
   test('người có Nghỉ phép hôm đó: mã nghỉ phép, không ca vắng', async () => {
     const { h, record } = await runSaturday({ swap: true, leave: 'TNM002' });
 
