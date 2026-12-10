@@ -52,6 +52,14 @@ test('chọn ngày trong lịch gọi onChange với YYYY-MM-DD và đóng popov
   expect(screen.queryByRole('grid')).not.toBeInTheDocument();
 });
 
+test('max khóa các ngày sau max và không lật sang tháng của ngày bị khóa', () => {
+  render(<DatePicker aria-label="Date" value="2026-12-07" max="2026-12-08" onChange={() => undefined} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Date' }));
+  expect(screen.getByRole('button', { name: /December 9th, 2026/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /December 8th, 2026/ })).toBeEnabled();
+  expect(screen.getByRole('button', { name: /next month/i })).toHaveAttribute('aria-disabled', 'true');
+});
+
 test('clearable xóa giá trị về rỗng và đóng popover', () => {
   render(<Controlled initial="2026-12-07" clearable />);
   fireEvent.click(screen.getByLabelText('Date'));
