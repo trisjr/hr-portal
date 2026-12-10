@@ -10,6 +10,7 @@ import type { OverviewContext } from './context.js';
 import { healthBlock } from './health.js';
 import { repeatViolatorsBlock } from './repeat-violators.js';
 import { rightNowBlock } from './right-now.js';
+import { trendBlock } from './trend.js';
 
 /**
  * Trang Overview của hôm nay theo giờ VN; `null` khi người xem không được xem báo cáo (cùng quy tắc `audienceFor`).
@@ -36,6 +37,7 @@ export async function loadOverview(deps: SiteDeps, viewer: Viewer): Promise<Over
     rightNow: rightNowBlock(c),
     awaitingDecision: await awaitingDecisionBlock(c),
     health: healthBlock(c),
+    trend: trendBlock(c),
     repeatViolators: repeatViolatorsBlock(c),
   };
 }
