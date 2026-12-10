@@ -9,7 +9,8 @@ import type {
   ShiftConfig,
   Violation,
 } from '../shared/ports/attendance-rules.js';
-import { calendarWithin, datasetCalendar } from '../shared/calendar.js';
+import { calendarWithin } from '../shared/calendar.js';
+import { datasetCalendar } from './dataset-loader.js';
 import type { ReportContext, ReportDataset } from '../shared/ports/reports.js';
 import { addDays, type LocalDate } from '../shared/time.js';
 

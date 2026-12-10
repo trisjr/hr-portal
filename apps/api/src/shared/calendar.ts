@@ -1,7 +1,6 @@
 // Lịch ngày làm việc (ADR 0015): ngày làm việc = (Thứ 2–Thứ 6 ∪ Ngày làm thay) − Ngày lễ. Mọi chỗ cần biết một ngày có
 // phải ngày làm việc hay cuối tuần không đều hỏi qua đây, không tự suy từ thứ trong tuần.
 import type { HolidayRepo, SwapWorkdayRepo } from './ports/repos.js';
-import type { ReportDataset } from './ports/reports.js';
 import { dayOfWeek, type LocalDate } from './time.js';
 
 /**
@@ -53,13 +52,5 @@ export async function loadCalendar(repos: CalendarRepos, from: LocalDate, to: Lo
   return workCalendar(
     holidays.map((h) => h.date),
     swapWorkdays.map((s) => s.date),
-  );
-}
-
-/** Lịch của khoảng ngày mà dataset báo cáo phủ. */
-export function datasetCalendar(dataset: Pick<ReportDataset, 'holidays' | 'swapWorkdays'>): WorkCalendar {
-  return workCalendar(
-    dataset.holidays.map((h) => h.date),
-    dataset.swapWorkdays.map((s) => s.date),
   );
 }

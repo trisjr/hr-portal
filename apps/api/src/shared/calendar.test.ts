@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { createInMemoryRepos } from './fakes/in-memory-repos.js';
 import { FakeClock } from './fakes/fake-clock.js';
-import { calendarWithin, datasetCalendar, isHoliday, isWeekend, isWorkingDay, loadCalendar, workCalendar } from './calendar.js';
+import { calendarWithin, isHoliday, isWeekend, isWorkingDay, loadCalendar, workCalendar } from './calendar.js';
 import { parseLocalDate } from './time.js';
 
 const d = parseLocalDate;
@@ -42,11 +42,5 @@ describe('lịch ngày làm việc (ADR 0015)', () => {
     const loaded = await loadCalendar(repos, d('2026-12-01'), d('2026-12-31'));
     expect(isWorkingDay(d('2026-12-08'), loaded)).toBe(false);
     expect(loaded.holidays).toEqual([d('2026-12-08')]);
-  });
-
-  test('datasetCalendar lấy Ngày lễ của dataset', () => {
-    const fromDataset = datasetCalendar({ holidays: [{ id: 'h', date: d('2026-12-08'), name: 'Lễ' }], swapWorkdays: [] });
-    expect(isHoliday(d('2026-12-08'), fromDataset)).toBe(true);
-    expect(isWorkingDay(d('2026-12-09'), fromDataset)).toBe(true);
   });
 });

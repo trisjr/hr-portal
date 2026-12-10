@@ -2,7 +2,7 @@ import type { OverviewDto } from '@hr-portal/contract';
 import { headDailyData, type HeadDailyData } from '../reports/daily/head.js';
 import { dailyWindow } from '../reports/index.js';
 import type { ReportInput } from '../reports/input.js';
-import { datasetCalendar } from '../shared/calendar.js';
+import { datasetCalendar } from '../reports/dataset-loader.js';
 import { localDateOf, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { audienceFor } from '../site/reports.js';

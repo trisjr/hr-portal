@@ -3,7 +3,8 @@ import { recordIdOf } from '../shared/model/attendance.js';
 import { FakeClock } from '../shared/fakes/fake-clock.js';
 import { createInMemoryRepos, type InMemoryRepos } from '../shared/fakes/in-memory-repos.js';
 import { addDays, parseLocalDate as d } from '../shared/time.js';
-import { createReportDatasetLoader } from './dataset-loader.js';
+import { isHoliday, isWorkingDay } from '../shared/calendar.js';
+import { createReportDatasetLoader, datasetCalendar } from './dataset-loader.js';
 import { makeEmployee, makeRecord } from './testing/fixtures.js';
 
 const FROM = d('2026-12-07');
@@ -93,4 +94,14 @@ test('loader: một repo lỗi thì load reject', async () => {
     leaves: { listInRange: () => Promise.reject(new Error('Graph 503')) },
   };
   await expect(createReportDatasetLoader(broken).load(FROM, TO)).rejects.toThrow('Graph 503');
+});
+
+test('datasetCalendar lấy Ngày lễ, Ngày làm thay của dataset', () => {
+  const calendar = datasetCalendar({
+    holidays: [{ id: 'h', date: d('2026-12-08'), name: 'Lễ' }],
+    swapWorkdays: [{ id: 's', date: d('2026-12-12'), name: 'Làm bù' }],
+  });
+  expect(isHoliday(d('2026-12-08'), calendar)).toBe(true);
+  expect(isWorkingDay(d('2026-12-09'), calendar)).toBe(true);
+  expect(isWorkingDay(d('2026-12-12'), calendar)).toBe(true);
 });

@@ -1,4 +1,4 @@
-import { datasetCalendar } from '../../shared/calendar.js';
+import { datasetCalendar } from '../dataset-loader.js';
 import { mustLogwork } from '../../shared/model/employee.js';
 import type { Unit } from '../../shared/model/unit.js';
 import type { ReportAudience, ReportDocument } from '../../shared/ports/reports.js';
