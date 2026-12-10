@@ -1086,8 +1086,8 @@ describe('trang Logwork: chủ sửa, bỏ bản nháp qua /api/actions (ADR 001
     const draftId = await s.drafted();
     const target = { personnelId: 'TNM001', draftId };
     s.t.clock.set(new Date('2027-01-02T02:00:00Z'));
-    expect((await act(s, MEMBER, { verb: 'editDraft', ...target, category: 'Dev', content: 'LATE' })).kind).not.toBe('message');
-    expect(await draftsOf(s)).toEqual([expect.objectContaining({ draftId, content: 'LATE' })]);
+    expect((await act(s, MEMBER, { verb: 'editDraft', ...target, category: 'Dev', content: 'Muộn' })).kind).not.toBe('message');
+    expect(await draftsOf(s)).toEqual([expect.objectContaining({ draftId, content: 'Muộn' })]);
     expect((await act(s, MEMBER, { verb: 'discardDraft', ...target })).kind).not.toBe('message');
     expect(await draftsOf(s)).toEqual([]);
   });

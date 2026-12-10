@@ -48,13 +48,13 @@ describe('Giờ của dòng logwork (#70)', () => {
     sim.at('2026-12-09', '08:00');
     viewIn(await sim.addLogworkOn('TNM001', MONDAY, { ...LINE, content: 'Ghi bù' }));
     sim.at(MONDAY, '15:00');
-    viewIn(await sim.addLogworkOn('TNM001', MONDAY, { ...LINE, content: 'AFTERNOON' }));
+    viewIn(await sim.addLogworkOn('TNM001', MONDAY, { ...LINE, content: 'Chiều' }));
     sim.at(MONDAY, '09:00');
-    viewIn(await sim.addLogworkOn('TNM001', MONDAY, { ...LINE, content: 'MORNING' }));
+    viewIn(await sim.addLogworkOn('TNM001', MONDAY, { ...LINE, content: 'Sáng' }));
 
     sim.at('2026-12-09', '09:00');
     const page = await sim.logworkPage('TNM001', '2026-12');
-    expect(dayOn(page, MONDAY).entries.map((e) => e.content)).toEqual(['MORNING', 'AFTERNOON', 'Ghi bù']);
+    expect(dayOn(page, MONDAY).entries.map((e) => e.content)).toEqual(['Sáng', 'Chiều', 'Ghi bù']);
   });
 });
 

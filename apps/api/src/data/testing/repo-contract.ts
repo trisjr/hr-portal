@@ -676,7 +676,7 @@ export function describeRepoContract(
       const line = await logworkEntries.add({
         personnelId: 'TNM001', workDate: day, addedAt: new Date('2026-12-07T03:00:00Z'), category: 'HR Portal', content: 'Dòng', links: [],
       });
-      const input = draft({ createdAt: new Date('2026-12-07T15:00:00Z'), content: 'LATE' });
+      const input = draft({ createdAt: new Date('2026-12-07T15:00:00Z'), content: 'Muộn' });
       const late = await logworkDrafts.add(input);
       expect(late).toEqual({ ...input, draftId: expect.any(String) as string });
       expect(late.draftId).not.toBe(line.lineId);
