@@ -687,4 +687,16 @@ export interface OverviewDto {
   generatedAt: IsoDateTime;
   unit: string | null;
   rightNow: OverviewRightNowDto;
+  /**
+   * Người vi phạm lặp lại của tuần này (Thứ 2 tới hôm nay) trong phạm vi người xem, cùng quy tắc với báo cáo tuần: từ 2
+   * vi phạm trở lên, nhiều vi phạm trước rồi theo tên. Mọi vai xem được Overview đều có khối này.
+   */
+  repeatViolators?: OverviewRepeatViolatorDto[];
+}
+
+export interface OverviewRepeatViolatorDto {
+  personnelId: string;
+  fullName: string;
+  /** Số vi phạm trong tuần tới hôm nay. */
+  count: number;
 }
