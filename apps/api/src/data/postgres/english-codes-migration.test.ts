@@ -55,7 +55,7 @@ async function seedOldFormat(db: Database): Promise<void> {
     ['Admin xử lý', OPEN_ABSENT, 'Status', 'Chờ duyệt', 'Đã duyệt'],
     ['Mở lại', OPEN_ABSENT, 'Status', 'Đã duyệt', 'Chờ duyệt'],
     ['Admin xử lý', PENDING_GRACE, 'Status', 'Chờ duyệt', 'Tạm hoãn'],
-    ['Hủy ca vắng', CANCELLED_ABSENT, 'Status', 'Chờ duyệt', 'Đã hủy'],
+    ['Hủy ca vắng', CANCELLED_ABSENT, 'Status', 'Đã duyệt (P, Cả ngày, Vi phạm nội quy)', 'Đã hủy'],
     ['Có logwork', HAS_LOGWORK, 'Status', 'Chờ duyệt', 'Đã có logwork'],
     ['Admin xử lý', REJECTED_PUNCH, 'Status', 'Chờ duyệt', 'Từ chối'],
     ['ADMIN_PROXY', 'ATT-20261207-TNM009', 'InMorning', null, '2026-12-07T01:05:00.000Z'],
@@ -278,5 +278,33 @@ describe('migration mã tiếng Anh (#219): DB dữ liệu cũ', () => {
     ]);
     expect(await vietnameseIn(db, 'attendance_records', 'jsonb_array_elements_text(source_audit)')).toEqual([]);
     expect(await vietnameseIn(db, 'adjustment_logs', 'source')).toEqual([]);
+  });
+
+  test('trạng thái đơn và giá trị log Status là mã, kể cả giá trị ghép của quyết định ca vắng (#222)', async () => {
+    const statuses = await db.query<{ status: string }>('SELECT status FROM requests ORDER BY status');
+    expect(statuses.rows.map((r) => r.status)).toEqual([
+      'ACCEPTED',
+      'CANCELLED',
+      'EXPIRED',
+      'HAS_LOGWORK',
+      'OPEN',
+      'PENDING',
+      'REJECTED',
+    ]);
+    const logs = await db.query<{ old_value: string; new_value: string }>(
+      "SELECT old_value, new_value FROM adjustment_logs WHERE field = 'Status' ORDER BY id",
+    );
+    expect(logs.rows.map((r) => [r.old_value, r.new_value])).toEqual([
+      ['OPEN', 'ACCEPTED'],
+      ['OPEN', 'ACCEPTED'],
+      ['ACCEPTED', 'OPEN'],
+      ['OPEN', 'PENDING'],
+      ['ACCEPTED (P, FULL_DAY, RULE_BREACH)', 'CANCELLED'],
+      ['OPEN', 'HAS_LOGWORK'],
+      ['OPEN', 'REJECTED'],
+    ]);
+    expect(await vietnameseIn(db, 'requests', 'status')).toEqual([]);
+    expect(await vietnameseIn(db, 'adjustment_logs', 'old_value', "field = 'Status'")).toEqual([]);
+    expect(await vietnameseIn(db, 'adjustment_logs', 'new_value', "field = 'Status'")).toEqual([]);
   });
 });
