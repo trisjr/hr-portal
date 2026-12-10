@@ -312,11 +312,13 @@ export interface GridRow {
 
 export interface AttendanceGrid {
   dates: LocalDate[];
+  /** Các ngày chưa tới của tuần, sau `dates`: chỉ thành cột trống. */
+  upcoming: LocalDate[];
   rows: GridRow[];
 }
 
 /** Người nhiều ô `Ro` trước, rồi nhiều ca muộn, rồi theo tên. Chỉ tính các fact còn trong hạn. */
-export function attendanceGrid(facts: DayFact[], dates: LocalDate[]): AttendanceGrid {
+export function attendanceGrid(facts: DayFact[], dates: LocalDate[], upcoming: LocalDate[] = []): AttendanceGrid {
   const people = new Map<string, { person: PersonRef; days: Map<LocalDate, DayFact> }>();
   for (const f of facts) {
     if (!f.eligible) continue;
@@ -341,7 +343,7 @@ export function attendanceGrid(facts: DayFact[], dates: LocalDate[]): Attendance
     };
   });
   rows.sort((a, b) => b.missing - a.missing || b.late - a.late || byName(a.person, b.person));
-  return { dates, rows };
+  return { dates, upcoming, rows };
 }
 
 type MatrixCell = NonNullable<MatrixSection['rows'][number]['cells'][number]>;
@@ -368,20 +370,30 @@ function gridCell(cell: GridCell, day: string, shift: string): MatrixCell {
 
 export function gridSection(heading: string, grid: AttendanceGrid, emptyText: string): MatrixSection {
   const legend = C.legend.map((l) => ({ ...l }));
-  const columns = grid.dates.flatMap((date) => [
-    { group: dayLabel(date), label: C.gridColumn.morning },
-    { group: dayLabel(date), label: C.gridColumn.afternoon },
-  ]);
+  const columns = [
+    ...grid.dates.flatMap((date) => [
+      { group: dayLabel(date), label: C.gridColumn.morning },
+      { group: dayLabel(date), label: C.gridColumn.afternoon },
+    ]),
+    ...grid.upcoming.flatMap((date) => [
+      { group: dayLabel(date), label: C.gridColumn.morning, upcoming: true },
+      { group: dayLabel(date), label: C.gridColumn.afternoon, upcoming: true },
+    ]),
+  ];
+  const upcomingCells: null[] = grid.upcoming.flatMap(() => [null, null]);
   if (grid.rows.length === 0) {
     return { kind: 'matrix', heading, summary: emptyText, emptyText, columns, rows: [], legend };
   }
   const rows = grid.rows.map((r) => ({
     label: r.person.fullName,
-    cells: r.cells.map((cell, i) => {
-      if (cell === null) return null;
-      const date = grid.dates[Math.floor(i / 2)]!;
-      return gridCell(cell, dayLabel(date), i % 2 === 0 ? LABELS.common.morning : LABELS.common.afternoon);
-    }),
+    cells: [
+      ...r.cells.map((cell, i) => {
+        if (cell === null) return null;
+        const date = grid.dates[Math.floor(i / 2)]!;
+        return gridCell(cell, dayLabel(date), i % 2 === 0 ? LABELS.common.morning : LABELS.common.afternoon);
+      }),
+      ...upcomingCells,
+    ],
   }));
   const missing = grid.rows.reduce((sum, r) => sum + r.missing, 0);
   const late = grid.rows.reduce((sum, r) => sum + r.late, 0);

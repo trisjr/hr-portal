@@ -26,7 +26,7 @@ import { logworkLinesByPerson } from '../metrics/logwork.js';
 import { pendingApprovals, pendingFor } from '../metrics/pending.js';
 import { attendanceRate, onTimeRate, scheduledShifts, type RateValue } from '../metrics/rates.js';
 import { repeatViolators, type RepeatViolator } from '../metrics/violations.js';
-import { auditCounts, leaveDays, reportDates, weekPeriods, type AuditCounts } from './common.js';
+import { auditCounts, leaveDays, reportDates, upcomingDates, weekPeriods, type AuditCounts } from './common.js';
 
 const L = LABELS.headWeekly;
 
@@ -93,7 +93,7 @@ export function headWeeklyData(input: WeeklyInput): HeadWeeklyData {
     attendanceTrend: ratePeriods(periods, attendanceRate),
     onTimeTrend: ratePeriods(periods, onTimeRate),
     byDay: dateList.map((date) => ({ date, mix: shiftMix(facts.filter((f) => f.date === date)) })),
-    grid: attendanceGrid(facts, dateList),
+    grid: attendanceGrid(facts, dateList, upcomingDates(week, ctx.now)),
     perMember,
     leaves: leaveDays(facts),
     audit: auditCounts(requests),

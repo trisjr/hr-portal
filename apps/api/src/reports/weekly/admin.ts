@@ -29,7 +29,7 @@ import {
   type RepeatViolator,
   type RoShiftItem,
 } from '../metrics/violations.js';
-import { auditCounts, leaveDays, proxyLogsOf, reportDates, weekPeriods, type AuditCounts } from './common.js';
+import { auditCounts, leaveDays, proxyLogsOf, reportDates, upcomingDates, weekPeriods, type AuditCounts } from './common.js';
 
 const L = LABELS.adminWeekly;
 
@@ -87,7 +87,7 @@ export function adminWeeklyData(input: WeeklyInput): AdminWeeklyData {
     attendanceTrend: ratePeriods(periods, attendanceRate),
     onTimeTrend: ratePeriods(periods, onTimeRate),
     byDay: dates.map((date) => ({ date, mix: shiftMix(facts.filter((f) => f.date === date)) })),
-    grid: attendanceGrid(facts, dates),
+    grid: attendanceGrid(facts, dates, upcomingDates(week, ctx.now)),
     changes: personnelChanges(facts, dataset.employees, dates),
     checkIns: shifts.filter((s) => s.hasIn).length,
     checkOuts: shifts.filter((s) => s.hasOut).length,

@@ -71,8 +71,11 @@ export type ReportSection =
       heading: string;
       summary: string;
       emptyText: string;
-      /** `group` gom các cột liền nhau dưới một đầu chung (vd ngày); `label` là đầu cột (vd AM). */
-      columns: { group: string; label: string }[];
+      /**
+       * `group` gom các cột liền nhau dưới một đầu chung (vd ngày); `label` là đầu cột (vd AM).
+       * `upcoming`: cột của ngày chưa tới, chỉ giữ chỗ cho đủ tuần; mọi ô của cột là `null`.
+       */
+      columns: { group: string; label: string; upcoming?: boolean }[];
       /** Ô `null`: chưa tới hoặc không tính công. `title` là nghĩa đầy đủ của ô. */
       rows: { label: string; cells: ({ code: string; tone: ReportTone; title: string } | null)[] }[];
       legend: { code: string; label: string; tone: ReportTone }[];
