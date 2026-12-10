@@ -1,5 +1,5 @@
 // Người nhận thông báo của Admin (design Power Automate mục 5.4) và đường gửi thật qua `NotificationSender`:
-// báo cáo ngày, tuần lúc 18:00 tới Admin, owner, Head và CEO; cảnh báo tới từng người một lần; email rỗng thì nhật ký `Lỗi` và owner được báo.
+// báo cáo ngày, tuần lúc 18:00 tới Admin, owner, Head và CEO; cảnh báo tới từng người một lần; email rỗng thì nhật ký `FAILED` và owner được báo.
 import { describe, expect, test } from 'vitest';
 import { LoggingCardSender } from '../bot/logging-card-sender.js';
 import { FIXTURE_EMPLOYEES, vn } from '../bot/testing/fixtures.js';
@@ -132,13 +132,13 @@ describe('qua NotificationSender thật', () => {
 
     const log = await h.repos.botState.listCards(FRIDAY);
     const failed = log.find((e) => e.target.kind === 'person' && e.target.personnelId === 'TNM003' && e.cardKind === 'CHECK_IN');
-    expect(failed).toMatchObject({ status: 'Lỗi' });
+    expect(failed).toMatchObject({ status: 'FAILED' });
     expect(failed?.error).toContain('TNM003');
 
     const items = await h.repos.notifications.listInRange(FRIDAY, FRIDAY);
     const checkIns = items.filter((i) => i.kind === 'CHECK_IN');
     expect(checkIns).toHaveLength(7);
-    expect(checkIns.every((i) => i.status === 'Chờ gửi' && i.recipient.includes('@'))).toBe(true);
+    expect(checkIns.every((i) => i.status === 'QUEUED' && i.recipient.includes('@'))).toBe(true);
 
     const alerts = items.filter((i) => i.kind === 'ADMIN_ALERT');
     expect(alerts.map((i) => i.recipient).sort()).toEqual([HARNESS_OWNER_EMAIL, 'tnm020@tenomad.test', 'tnm021@tenomad.test', 'tnm030@tenomad.test'].sort());

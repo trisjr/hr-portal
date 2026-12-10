@@ -20,13 +20,13 @@ const alerts = (h: Harness) =>
 const receivers = (h: Harness, label: string) =>
   sentCards(h).filter(([, , l]) => l === label).map(([, who]) => who);
 
-/** Lượt gửi dở của process 1: đã ghi `Đang gửi` rồi chết trước khi gửi. */
+/** Lượt gửi dở của process 1: đã ghi `SENDING` rồi chết trước khi gửi. */
 async function diedWhileSending(h: Harness, personnelId: string) {
   await h.repos.botState.putCard({
     key: `CARD-${D}-CHECK_IN-Sáng-${personnelId}`,
     workDate: D,
     cardKind: 'CHECK_IN',
-    status: 'Đang gửi',
+    status: 'SENDING',
     target: person(personnelId),
     intent: checkInAm,
     conversationId: null,
@@ -153,7 +153,7 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
       key: cardKey(target, intent),
       workDate: D,
       cardKind: 'REPORT',
-      status: 'Đang gửi',
+      status: 'SENDING',
       target,
       intent,
       conversationId: null,
@@ -172,7 +172,7 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
       person('TNM011'),
       person('TNM012'),
     ]);
-    expect((await h.repos.botState.getCard(cardKey(target, intent)))?.status).toBe('Đã gửi');
+    expect((await h.repos.botState.getCard(cardKey(target, intent)))?.status).toBe('SENT');
   });
 
   test('cảnh báo đã lỡ gửi tới mọi Admin, CEO và owner', async () => {

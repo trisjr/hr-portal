@@ -31,12 +31,12 @@ describe('LoggingCardSender', () => {
     const { repo, puts } = trackingState(t.repos.botState);
     const sender = new LoggingCardSender(t.cards, repo);
     await sender.send(TARGET, INTENT);
-    expect(puts.map((p) => p.status)).toEqual(['Đang gửi', 'Đã gửi']);
+    expect(puts.map((p) => p.status)).toEqual(['SENDING', 'SENT']);
     expect(await t.repos.botState.getCard(KEY)).toMatchObject({
       key: KEY,
       workDate: D,
       cardKind: 'CHECK_IN',
-      status: 'Đã gửi',
+      status: 'SENT',
       target: TARGET,
       intent: INTENT,
       conversationId: null,
@@ -51,7 +51,7 @@ describe('LoggingCardSender', () => {
     t.cards.failFor(TARGET, new Error('chưa có email'));
     const sender = new LoggingCardSender(t.cards, t.repos.botState);
     await expect(sender.send(TARGET, INTENT)).rejects.toThrow('chưa có email');
-    expect(await t.repos.botState.getCard(KEY)).toMatchObject({ status: 'Lỗi', error: 'Error: chưa có email' });
+    expect(await t.repos.botState.getCard(KEY)).toMatchObject({ status: 'FAILED', error: 'Error: chưa có email' });
   });
 
   test('ghi Đang gửi lỗi thì không gửi', async () => {
@@ -67,7 +67,7 @@ describe('LoggingCardSender', () => {
     const { repo } = trackingState(t.repos.botState, [2]);
     const sender = new LoggingCardSender(t.cards, repo);
     await expect(sender.send(TARGET, INTENT)).resolves.toBeUndefined();
-    expect((await t.repos.botState.getCard(KEY))?.status).toBe('Đang gửi');
+    expect((await t.repos.botState.getCard(KEY))?.status).toBe('SENDING');
   });
 
   test('gửi 2 lần cùng key thì gửi cả 2, không chống trùng', async () => {

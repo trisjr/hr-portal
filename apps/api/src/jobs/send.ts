@@ -6,7 +6,7 @@ import type { LocalDate } from '../shared/time.js';
 import { adminTargets } from './recipients.js';
 import type { JobDeps, RunMode } from './types.js';
 
-/** `Đang gửi` mới hơn mốc này có thể là lượt gửi khác đang chạy: không gửi lại (Q5). */
+/** `SENDING` mới hơn mốc này có thể là lượt gửi khác đang chạy: không gửi lại (Q5). */
 export const SENDING_STALE_MS = 2 * 60_000;
 
 export interface SendItem {
@@ -38,7 +38,7 @@ export interface SendFailure {
 export interface SendResult {
   sent: string[];
   failures: SendFailure[];
-  /** Thẻ còn `Đang gửi` mới (lượt gửi khác có thể đang chạy): chưa gửi, lượt chạy sau xét lại (Q5). */
+  /** Thẻ còn `SENDING` mới (lượt gửi khác có thể đang chạy): chưa gửi, lượt chạy sau xét lại (Q5). */
   deferred: string[];
 }
 
@@ -49,17 +49,17 @@ export function shortHash(parts: string[]): string {
 
 /**
  * Có gửi thẻ này không, theo nhật ký (Q5):
- * - vắng: gửi; `Đã gửi`: bỏ qua;
- * - `Đang gửi`: chỉ gửi lại ở `bootstrap` hoặc khi đã cũ hơn 2 phút;
- * - `Lỗi`: không gửi lại (lỗi gửi đã báo Admin; flow Power Automate tự ghi lỗi vào `HR_Notifications`).
+ * - vắng: gửi; `SENT`: bỏ qua;
+ * - `SENDING`: chỉ gửi lại ở `bootstrap` hoặc khi đã cũ hơn 2 phút;
+ * - `FAILED`: không gửi lại (lỗi gửi đã báo Admin; flow Power Automate tự ghi lỗi vào `HR_Notifications`).
  */
 export function shouldSend(entry: CardLogEntry | undefined, run: Pick<SendRun, 'mode' | 'now'>): boolean {
   if (entry === undefined) return true;
   switch (entry.status) {
-    case 'Đã gửi':
-    case 'Lỗi':
+    case 'SENT':
+    case 'FAILED':
       return false;
-    case 'Đang gửi':
+    case 'SENDING':
       return run.mode === 'bootstrap' || run.now.getTime() - entry.updatedAt.getTime() >= SENDING_STALE_MS;
   }
 }
@@ -84,7 +84,7 @@ export async function sendOnce(deps: JobDeps, run: SendRun, items: SendItem[]): 
     const key = cardKey(item.target, item.intent);
     const entry = log.get(key);
     if (!shouldSend(entry, run)) {
-      if (entry?.status === 'Đang gửi') result.deferred.push(key);
+      if (entry?.status === 'SENDING') result.deferred.push(key);
       continue;
     }
     const intent = item.prepare ? await item.prepare() : item.intent;
@@ -142,7 +142,7 @@ export async function sendAdminAlert(deps: JobDeps, run: Pick<SendRun, 'workDate
   for (const target of targets) {
     try {
       const existing = await deps.botState.getCard(cardKey(target, intent));
-      if (existing?.status === 'Đã gửi') continue;
+      if (existing?.status === 'SENT') continue;
       await deps.cards.send(target, intent);
     } catch (e) {
       deps.logger.error('Không gửi được ADMIN_ALERT', { alertId, to: targetLabel(target), error: String(e) });

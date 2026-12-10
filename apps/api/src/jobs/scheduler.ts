@@ -143,7 +143,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
   }
 
   /**
-   * Chạy một slot. Trả `false` khi còn thẻ `Đang gửi` mới bị hoãn (Q5): slot chưa xong, `tick` sau chạy lại,
+   * Chạy một slot. Trả `false` khi còn thẻ `SENDING` mới bị hoãn (Q5): slot chưa xong, `tick` sau chạy lại,
    * và sau 2 phút thẻ đó được gửi lại. Nhờ vậy một lượt gửi bị treo không làm mất thẻ.
    */
   async function runSlot(slot: Slot, mode: RunMode): Promise<boolean> {
@@ -243,7 +243,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
 
   /**
    * Q9: slot thẻ, báo cáo của hôm nay và của ngày làm việc liền trước (bot chết từ chiều tới sáng hôm sau) đã quá
-   * `until` mà nhật ký thiếu thẻ của người phải nhận thì báo Admin một lần, không gửi bù. Thẻ `Lỗi` không tính:
+   * `until` mà nhật ký thiếu thẻ của người phải nhận thì báo Admin một lần, không gửi bù. Thẻ `FAILED` không tính:
    * đã được báo lúc gửi lỗi (Q8).
    */
   async function alertMissedWindows(now: Date): Promise<void> {
@@ -256,7 +256,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     const log = await loadCardLog(ctx, planned.map((p) => p.item.intent.workDate));
     const missed = planned.filter(({ item }) => {
       const status = log.get(cardKey(item.target, item.intent))?.status;
-      return status === undefined || status === 'Đang gửi';
+      return status === undefined || status === 'SENDING';
     });
     if (missed.length === 0) return;
     const bySlot = new Map<Slot, string[]>();

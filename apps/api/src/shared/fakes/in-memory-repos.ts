@@ -515,14 +515,14 @@ export class InMemoryNotificationRepo implements NotificationRepo {
   enqueue(n: NewNotification): Promise<void> {
     if (!this.items.has(n.key)) {
       const now = this.clock.now();
-      this.items.set(n.key, { ...copy(n), status: 'Chờ gửi', error: null, createdAt: now, updatedAt: now });
+      this.items.set(n.key, { ...copy(n), status: 'QUEUED', error: null, createdAt: now, updatedAt: now });
     }
     return Promise.resolve();
   }
 
   replaceCard(key: string, card: unknown): Promise<boolean> {
     const current = this.items.get(key);
-    if (current) this.items.set(key, { ...current, card: copy(card), status: 'Chờ gửi', error: null, updatedAt: this.clock.now() });
+    if (current) this.items.set(key, { ...current, card: copy(card), status: 'QUEUED', error: null, updatedAt: this.clock.now() });
     return Promise.resolve(current !== undefined);
   }
 
@@ -531,11 +531,11 @@ export class InMemoryNotificationRepo implements NotificationRepo {
   }
 
   markSent(key: string): void {
-    this.flowUpdate(key, { status: 'Đã gửi', error: null });
+    this.flowUpdate(key, { status: 'SENT', error: null });
   }
 
   markFailed(key: string, error: string): void {
-    this.flowUpdate(key, { status: 'Lỗi', error });
+    this.flowUpdate(key, { status: 'FAILED', error });
   }
 
   private flowUpdate(key: string, patch: Pick<NotificationEntry, 'status' | 'error'>): void {

@@ -3,7 +3,7 @@
  * thông báo đi qua `createFlowClient` thật tới một máy chủ HTTP giả đóng vai flow Power Automate (ghi lại body, kiểm
  * `X-HR-Secret`), site qua `createServer`.
  * Spec: mục 6 (hàng đợi `notifications`, thử lại 2, 4, 8, 16 phút, tối đa 5 lần), mục 7 (magic link dùng một lần, phiên
- * `hr_session`), Review Focus 1 và 5 của plan (link dùng đúng một lần; khởi động lại vẫn gửi tiếp dòng `Chờ gửi`,
+ * `hr_session`), Review Focus 1 và 5 của plan (link dùng đúng một lần; khởi động lại vẫn gửi tiếp dòng `QUEUED`,
  * `login_tokens` không chứa token thô).
  */
 import { mkdtempSync } from 'node:fs';
@@ -230,8 +230,8 @@ describe('UAT #17: flow chết và khởi động lại', () => {
         )
       ).rows;
     expect((await rows()).map((r) => [r.recipient, r.status, r.attempts])).toEqual([
-      [MEMBER, 'Chờ gửi', 1],
-      [ADMIN, 'Chờ gửi', 1],
+      [MEMBER, 'QUEUED', 1],
+      [ADMIN, 'QUEUED', 1],
     ]);
 
     for (const [i, delay] of [2, 4, 8, 16].entries()) {
@@ -243,7 +243,7 @@ describe('UAT #17: flow chết và khởi động lại', () => {
       await s.service.dispatcher.drain();
       expect((await rows()).every((r) => r.attempts === i + 2)).toBe(true);
     }
-    expect((await rows()).map((r) => r.status)).toEqual(['Lỗi', 'Lỗi']);
+    expect((await rows()).map((r) => r.status)).toEqual(['FAILED', 'FAILED']);
 
     // Thêm một lượt sau mốc 32 phút: không thử lần thứ 6.
     clock.advance(32 * MIN);
@@ -281,8 +281,8 @@ describe('UAT #17: flow chết và khởi động lại', () => {
       )
     ).rows;
     expect(pending.map((r) => [r.kind, r.status, r.attempts])).toEqual([
-      ['ADMIN_ALERT', 'Chờ gửi', 1],
-      ['LOGIN_LINK', 'Chờ gửi', 1],
+      ['ADMIN_ALERT', 'QUEUED', 1],
+      ['LOGIN_LINK', 'QUEUED', 1],
     ]);
     const token = /token=([A-Za-z0-9_-]+)/.exec(JSON.stringify(pending.find((r) => r.kind === 'LOGIN_LINK')!.card))![1]!;
     // Token thô chỉ nằm trong thẻ chờ gửi; `login_tokens` chỉ có hash.
@@ -297,7 +297,7 @@ describe('UAT #17: flow chết và khởi động lại', () => {
 
     expect(flow.calls.map((c) => c.body.key).sort()).toEqual(pending.map((r) => r.key).sort());
     const after = (await second.pg.db.query<{ status: string }>('SELECT status FROM notifications')).rows;
-    expect(after.map((r) => r.status)).toEqual(['Đã gửi', 'Đã gửi']);
+    expect(after.map((r) => r.status)).toEqual(['SENT', 'SENT']);
     // Link gửi sau khởi động lại vẫn dùng được (chưa quá 10 phút).
     const res = await verify(second.app, token);
     expect(res.status).toBe(302);

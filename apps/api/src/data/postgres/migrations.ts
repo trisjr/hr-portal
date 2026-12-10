@@ -311,6 +311,11 @@ export const MIGRATIONS: readonly string[] = [
   // Giá trị lưu trữ là mã tiếng Anh (ADR 0014, issue #219): đổi tại chỗ giá trị enum, mã đơn và khóa thẻ của dữ liệu cũ.
   // Test: english-codes-migration.test.ts.
   `
+  -- Trạng thái gửi thẻ và thông báo (#225).
+  UPDATE bot_state SET status = CASE status
+    WHEN 'Đang gửi' THEN 'SENDING' WHEN 'Đã gửi' THEN 'SENT' WHEN 'Lỗi' THEN 'FAILED' ELSE status END;
+  UPDATE notifications SET status = CASE status
+    WHEN 'Chờ gửi' THEN 'QUEUED' WHEN 'Đã gửi' THEN 'SENT' WHEN 'Lỗi' THEN 'FAILED' ELSE status END;
   `,
 ];
 

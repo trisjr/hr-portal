@@ -50,7 +50,7 @@ export interface ContractHarness {
   exportStore: ExportStore;
   /** Nội dung file trong `HR_Exports`, đọc thẳng từ nơi lưu. */
   readExport(fileName: string): Uint8Array | undefined;
-  /** Giả lập flow Power Automate ghi `Status = Đã gửi` cho thông báo `key`. */
+  /** Giả lập flow Power Automate ghi `Status = SENT` cho thông báo `key`. */
   markNotificationSent(key: string): void | Promise<void>;
   /** Giả lập HR nhập dữ liệu: phía fake gọi `seed`, phía Postgres ghi qua `HrDataWriter`. */
   seedEmployees(items: Omit<Employee, 'id'>[]): void | Promise<void>;
@@ -430,7 +430,7 @@ export function describeRepoContract(
       key: 'CARD-2026-12-07-CHECK_IN-Sáng-TNM001',
       workDate: d('2026-12-07'),
       cardKind: 'CHECK_IN',
-      status: 'Đang gửi',
+      status: 'SENDING',
       target: { kind: 'person', personnelId: 'TNM001' },
       intent: { kind: 'CHECK_IN', workDate: d('2026-12-07'), shift: 'Sáng' },
       conversationId: null,
@@ -442,12 +442,12 @@ export function describeRepoContract(
       const { botState, clock } = await make();
       await botState.putCard(card);
       clock.advance(1_000);
-      await botState.putCard({ ...card, status: 'Đã gửi', conversationId: 'a:1', activityId: 'act-1' });
+      await botState.putCard({ ...card, status: 'SENT', conversationId: 'a:1', activityId: 'act-1' });
       const cards = await botState.listCards(d('2026-12-07'));
       expect(cards).toHaveLength(1);
       expect(cards[0]).toEqual({
         ...card,
-        status: 'Đã gửi',
+        status: 'SENT',
         conversationId: 'a:1',
         activityId: 'act-1',
         updatedAt: new Date('2026-12-07T01:00:01.000Z'),
@@ -483,14 +483,14 @@ export function describeRepoContract(
       card,
     });
 
-    test('enqueue tạo item Chờ gửi, giữ nguyên card', async () => {
+    test('enqueue tạo item QUEUED, giữ nguyên card', async () => {
       const { notifications } = await make();
       await notifications.enqueue(notification('2026-12-07'));
       const got = await notifications.listInRange(d('2026-12-07'), d('2026-12-07'));
       expect(got).toEqual([
         {
           ...notification('2026-12-07'),
-          status: 'Chờ gửi',
+          status: 'QUEUED',
           error: null,
           createdAt: new Date('2026-12-07T01:00:00Z'),
           updatedAt: new Date('2026-12-07T01:00:00Z'),
@@ -509,10 +509,10 @@ export function describeRepoContract(
       await h.notifications.enqueue({ ...first, card: otherCard });
       const got = await h.notifications.listInRange(d('2026-12-07'), d('2026-12-07'));
       expect(got).toHaveLength(1);
-      expect(got[0]).toMatchObject({ card, status: 'Đã gửi', updatedAt: new Date('2026-12-07T01:00:00Z') });
+      expect(got[0]).toMatchObject({ card, status: 'SENT', updatedAt: new Date('2026-12-07T01:00:00Z') });
     });
 
-    test('replaceCard thay thẻ và đưa item đã gửi về Chờ gửi; key chưa có thì false', async () => {
+    test('replaceCard thay thẻ và đưa item đã gửi về QUEUED; key chưa có thì false', async () => {
       const h = await make();
       const item = notification('2026-12-07');
       const otherCard = { ...card, body: [] };
@@ -521,7 +521,7 @@ export function describeRepoContract(
       expect(await h.notifications.replaceCard(item.key, otherCard)).toBe(true);
       expect(await h.notifications.replaceCard('CARD-khong-co', otherCard)).toBe(false);
       const got = await h.notifications.listInRange(d('2026-12-07'), d('2026-12-07'));
-      expect(got).toEqual([expect.objectContaining({ key: item.key, card: otherCard, status: 'Chờ gửi', error: null })]);
+      expect(got).toEqual([expect.objectContaining({ key: item.key, card: otherCard, status: 'QUEUED', error: null })]);
     });
 
     test('listInRange lấy cả hai đầu', async () => {
