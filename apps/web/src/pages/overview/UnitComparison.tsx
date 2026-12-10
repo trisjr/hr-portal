@@ -9,10 +9,12 @@ const percent = (v: number | null) => (v === null ? '—' : `${(Math.round(v * 1
 
 function Rate({ label, value }: { label: string; value: number | null }) {
   return (
-    <div className="grid grid-cols-[5rem_minmax(0,1fr)_4rem] items-center gap-x-3">
+    <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-3">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <RankBar value={value ?? 0} max={1} className="col-start-2 row-start-1" />
-      <dd className="col-start-3 row-start-1 text-right font-mono text-sm text-foreground tabular-nums">{percent(value)}</dd>
+      <dd className="flex min-w-0 items-center gap-3">
+        <RankBar value={value ?? 0} max={1} className="flex-1" />
+        <span className="w-14 text-right font-mono text-sm text-foreground tabular-nums">{percent(value)}</span>
+      </dd>
     </div>
   );
 }
