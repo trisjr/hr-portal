@@ -684,10 +684,10 @@ describe('GET /api/reports/:period/:date', () => {
     expect(await stored(h)).toEqual(before);
   });
 
-  test('đơn chờ trong báo cáo Head mang requestId để FE dựng link /duyet/<id>', async () => {
+  test('đơn chờ trong báo cáo Admin mang requestId để FE dựng link /duyet/<id>', async () => {
     const { get, newRequest } = setup('18:05');
     const request = await newRequest();
-    const daily = (await (await get(`/api/reports/ngay/${DAY}`, HEAD)).json()) as ReportDto;
+    const daily = (await (await get(`/api/reports/ngay/${DAY}`, ADMIN)).json()) as ReportDto;
     expect(JSON.stringify(daily)).toContain(`"approvalRequestId":${JSON.stringify(request.requestId)}`);
   });
 
