@@ -515,6 +515,18 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
     ]);
   });
 
+  test('Ngày làm thay Thứ 7 không có cờ weekend và có dòng cho người phải chấm công; Thứ 7 thường thì không', async () => {
+    const s = setup('15:00');
+    const plain = await table(s, '2026-12-12');
+    expect(plain.days).toEqual([{ date: '2026-12-12', holiday: false, weekend: true }]);
+    expect(plain.rows).toEqual([]);
+    s.h.repos.swapWorkdays.seed([{ date: parseLocalDate('2026-12-12'), name: 'Làm bù' }]);
+    await s.h.cache.refresh();
+    const swap = await table(s, '2026-12-12');
+    expect(swap.days).toEqual([{ date: '2026-12-12', holiday: false }]);
+    expect(swap.rows.map((r) => r.personnelId)).toEqual(['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021']);
+  });
+
   test('Head chỉ thấy Unit mình: ngày có bản ghi theo Unit của bản ghi, ngày chưa có bản ghi theo Unit hiện tại của người', async () => {
     const s = setup('15:00');
     // TNM003 (hồ sơ ở Pixel) có bản ghi ngày đó ghi Unit Ocean; TNM001 (Ocean) chưa có bản ghi.

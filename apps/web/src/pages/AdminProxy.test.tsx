@@ -355,6 +355,22 @@ test('Everyone vào cuối tuần cũng bị khóa', async () => {
   expect(button('Record punch for everyone')).toBeDisabled();
 });
 
+test('Everyone vào Ngày làm thay Thứ 7 (API không gắn cờ weekend): chọn mốc được như ngày thường', async () => {
+  const saturday = '2026-12-05';
+  const rows = BULK_TABLE.rows.map((r) => ({ ...r, days: r.days.map((d) => ({ ...d, date: saturday })) }));
+  setup({ [`GET ${tableUrl(saturday)}`]: () => json(table(rows, false, saturday)) });
+  renderRoute(`/admin/cham-ho?mode=all&workDate=${saturday}`);
+  expect(await screen.findByText('5 people')).toBeInTheDocument();
+  expect(screen.queryByText('Sat 05/12 falls on a weekend. Nobody needs to punch.')).not.toBeInTheDocument();
+  expect(slotNames()).toEqual([
+    'Morning In, 2 missing, 2 recorded',
+    'Morning Out, 4 missing, 0 recorded',
+    'Afternoon In, 3 missing, 1 recorded',
+    'Afternoon Out, all 4 recorded',
+  ]);
+  expect(screen.getByRole('radio', { name: 'Morning In, 2 missing, 2 recorded' })).toBeEnabled();
+});
+
 test('chuyển One person / Everyone giữ ngày và người đang xem', async () => {
   setup({ [`GET ${tableUrl(DAY)}`]: () => json(BULK_TABLE) });
   renderRoute(`/admin/cham-ho?personnelId=P1&workDate=${DAY}`);
