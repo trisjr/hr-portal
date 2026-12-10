@@ -17,3 +17,4 @@ Spec gốc dựng trên SharePoint Choice column nên lấy luôn nhãn tiếng 
 - Mã ô `Chờ` của bảng công không phải mã HR nên cũng đổi thành mã tiếng Anh.
 - Link `/duyet/<mã đơn>` trong các thẻ Teams gửi trước khi migrate trỏ tới mã cũ và không mở được nữa; ta chấp nhận, không giữ lớp đổi mã cũ.
 - Biên ra ngoài giữ chữ phía ngoài đang dùng: SharePoint `HR_Timesheet` (ADR 0008), Excel bảng công, payload flow Power Automate và sổ nghỉ phép đọc bởi `import:hr`. Adapter ở biên đổi giữa mã và chữ, nên dấu băm Bảng giờ không đổi và không phải sync lại.
+- Ngoại lệ ở Excel bảng công: cột Old Value / New Value của sheet log điều chỉnh, với dòng `Status`, nay hiện nhãn tiếng Anh dịch từ mã đã lưu (vd. "Accepted (P, full day, time-rule breach)", như nhãn trong UI), không còn chữ tiếng Việt cũ.
