@@ -678,6 +678,20 @@ export type OverviewRightNowDto =
     };
 
 /**
+ * Khối "Operational health" của Overview (Admin, CEO, owner), cùng hàm với hai mục "Failed Notifications" và
+ * "Data Errors" của báo cáo ngày Admin hôm nay.
+ */
+export interface OverviewHealthDto {
+  /**
+   * Thông báo hôm nay gửi `Lỗi`, hoặc còn `Chờ gửi` từ 15 phút. `type`: tên loại thông báo đã dịch như báo cáo;
+   * `error`: `null` khi flow chưa ghi lỗi (chưa gửi được sau 15 phút).
+   */
+  notificationFailures: { recipient: string; type: string; error: string | null }[];
+  /** Lỗi dữ liệu, mỗi lỗi một câu như mục "Data Errors" của báo cáo. */
+  dataErrors: string[];
+}
+
+/**
  * Trang Overview (`GET /api/overview`): hôm nay theo giờ VN, không chọn ngày. Mỗi khối là một trường; khối vai người
  * xem không được thấy thì không có trường đó. `unit`: `null` là toàn công ty (Admin, CEO, owner), tên Unit là Head xem
  * Unit mình. `generatedAt`: lúc server dựng dữ liệu ("Updated HH:MM").
@@ -687,4 +701,6 @@ export interface OverviewDto {
   generatedAt: IsoDateTime;
   unit: string | null;
   rightNow: OverviewRightNowDto;
+  /** Không có với Head. */
+  health?: OverviewHealthDto;
 }
