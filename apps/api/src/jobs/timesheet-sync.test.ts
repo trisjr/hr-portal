@@ -137,7 +137,7 @@ describe('Bảng giờ: sync 23:00', () => {
     ]);
   });
 
-  test('Giờ làm theo mốc thật, không cắt theo khung ca; ca thiếu Out tính 0; giờ là HH:mm giờ VN', async () => {
+  test('Giờ làm: In sớm tính từ đầu ca, Out muộn vẫn tính, cả ngày tối đa 8 giờ; ca thiếu Out tính 0; giờ là HH:mm giờ VN', async () => {
     const h = await setup('2026-12-08');
     await seedRecord(h, 'TNM001', '2026-12-08', {
       inMorning: vn('2026-12-08', '08:10'),
@@ -158,7 +158,7 @@ describe('Bảng giờ: sync 23:00', () => {
       morningOut: '12:00',
       afternoonIn: '13:25',
       afternoonOut: '18:00',
-      workedHours: 7.83,
+      workedHours: 8,
     });
     expect(rowOf(h, 'TNM001', '2026-12-07')).toMatchObject({
       morningIn: '08:00',

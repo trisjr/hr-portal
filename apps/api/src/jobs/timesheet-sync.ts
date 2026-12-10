@@ -64,7 +64,7 @@ function rowOf(
     morningOut: timeOf(r?.outMorning ?? null),
     afternoonIn: timeOf(r?.inAfternoon ?? null),
     afternoonOut: timeOf(r?.outAfternoon ?? null),
-    workedHours: ctx.rules.workedHours(r ?? null),
+    workedHours: ctx.rules.workedHours(date, r ?? null, ctx.config.shifts),
     notes: notesOf(r, date, e.personnelId, graces),
   };
 }
