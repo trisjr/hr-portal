@@ -445,11 +445,14 @@ export class InMemoryLogworkCategoryRepo implements LogworkCategoryRepo {
     return Promise.resolve(this.categories.map(copy));
   }
 
-  add(name: string, fields: { clickUpCode?: string | null } = {}): Promise<LogworkCategory | LogworkCategoryConflict> {
+  add(
+    name: string,
+    fields: Pick<LogworkCategoryPatch, 'clickUpCode' | 'description'> = {},
+  ): Promise<LogworkCategory | LogworkCategoryConflict> {
     const clickUpCode = fields.clickUpCode ?? null;
     const conflict = this.conflictOf({ name, clickUpCode }, null);
     if (conflict !== null) return Promise.resolve(conflict);
-    const created = { id: String(++this.seq), name, active: true, clickUpCode };
+    const created = { id: String(++this.seq), name, active: true, clickUpCode, description: fields.description ?? null };
     this.categories.push(created);
     return Promise.resolve(copy(created));
   }
@@ -465,6 +468,7 @@ export class InMemoryLogworkCategoryRepo implements LogworkCategoryRepo {
       name: patch.name ?? current.name,
       active: patch.active ?? current.active,
       clickUpCode: patch.clickUpCode === undefined ? current.clickUpCode : patch.clickUpCode,
+      description: patch.description === undefined ? current.description : patch.description,
     };
     this.categories[i] = next;
     return Promise.resolve(copy(next));

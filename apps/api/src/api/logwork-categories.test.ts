@@ -36,7 +36,7 @@ describe('Hạng mục logwork do Admin quản lý (#67)', () => {
     const { send, add, checkOutCategories } = setup();
     const res = await send('POST', PATH, { name: '  HR Portal  ' });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ id: expect.any(String) as string, name: 'HR Portal', active: true, clickUpCode: null });
+    expect(await res.json()).toEqual({ id: expect.any(String) as string, name: 'HR Portal', active: true, clickUpCode: null, description: null });
     await add('Internal');
     expect(await checkOutCategories()).toEqual(['HR Portal', 'Internal']);
     expect(await (await send('GET', PATH)).json()).toEqual([
@@ -105,7 +105,13 @@ describe('Mã ClickUp của hạng mục (#244)', () => {
     const { send } = setup();
     const res = await send('POST', PATH, { name: 'Backend Development', clickUpCode: '  BE  ' });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ id: expect.any(String) as string, name: 'Backend Development', active: true, clickUpCode: 'BE' });
+    expect(await res.json()).toEqual({
+      id: expect.any(String) as string,
+      name: 'Backend Development',
+      active: true,
+      clickUpCode: 'BE',
+      description: null,
+    });
     for (const [name, clickUpCode] of [['Internal', '   '], ['Meeting', '']] as const) {
       expect(await (await send('POST', PATH, { name, clickUpCode })).json()).toMatchObject({ name, clickUpCode: null });
     }
@@ -171,3 +177,63 @@ describe('Mã ClickUp của hạng mục (#244)', () => {
   });
 });
 
+describe('Mô tả của hạng mục (#245)', () => {
+  test('thêm kèm mô tả: cắt khoảng trắng hai đầu, giữ xuống dòng bên trong; ô trống thì không có mô tả', async () => {
+    const { send } = setup();
+    const res = await send('POST', PATH, { name: 'Backend', description: '  API, database.\nKhông gồm deploy.  ' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      id: expect.any(String) as string,
+      name: 'Backend',
+      active: true,
+      clickUpCode: null,
+      description: 'API, database.\nKhông gồm deploy.',
+    });
+    for (const [name, description] of [['Internal', '   '], ['Meeting', '']] as const) {
+      expect(await (await send('POST', PATH, { name, description })).json()).toMatchObject({ name, description: null });
+    }
+  });
+
+  test('sửa chỉ mô tả là thay đổi hợp lệ: đổi, rồi xóa bằng chuỗi rỗng; tên, mã và trạng thái giữ nguyên', async () => {
+    const { send } = setup();
+    const a = (await (await send('POST', PATH, { name: 'Backend', clickUpCode: 'BE' })).json()) as LogworkCategoryDto;
+    await send('PUT', `${PATH}/${a.id}`, { active: false });
+    const inactive = { ...a, active: false };
+    const changed = await send('PUT', `${PATH}/${a.id}`, { description: ' Server ' });
+    expect(changed.status).toBe(200);
+    expect(await changed.json()).toEqual({ ...inactive, description: 'Server' });
+    expect(await (await send('PUT', `${PATH}/${a.id}`, { description: 'API' })).json()).toEqual({ ...inactive, description: 'API' });
+    expect(await (await send('PUT', `${PATH}/${a.id}`, { clickUpCode: 'B' })).json()).toEqual({ ...inactive, clickUpCode: 'B', description: 'API' });
+    expect(await (await send('PUT', `${PATH}/${a.id}`, { description: '' })).json()).toEqual({ ...inactive, clickUpCode: 'B', description: null });
+  });
+
+  test('mô tả quá 500 ký tự hoặc sai kiểu: 400, không đổi gì', async () => {
+    const { h, send } = setup();
+    const a = (await (await send('POST', PATH, { name: 'Backend', description: 'x'.repeat(500) })).json()) as LogworkCategoryDto;
+    expect(a.description).toBe('x'.repeat(500));
+    const before = await h.repos.logworkCategories.list();
+    for (const body of [
+      { name: 'Ops', description: 'x'.repeat(501) },
+      { name: 'Ops', description: 5 },
+    ]) {
+      const res = await send('POST', PATH, body);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: expect.any(String) as string });
+    }
+    for (const body of [{ description: 'y'.repeat(501) }, { description: 5 }, { name: 'Web', description: 'y'.repeat(501) }]) {
+      const res = await send('PUT', `${PATH}/${a.id}`, body);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: expect.any(String) as string });
+    }
+    expect(await (await send('POST', PATH, { name: 'Ops', description: 'x'.repeat(501) })).json()).toEqual({
+      error: 'Description must be at most 500 characters.',
+    });
+    expect(await h.repos.logworkCategories.list()).toEqual(before);
+  });
+
+  test('CEO sửa mô tả như Admin', async () => {
+    const { send, add } = setup();
+    const a = await add('Backend');
+    expect(await (await send('PUT', `${PATH}/${a.id}`, { description: 'Server' }, CEO)).json()).toEqual({ ...a, description: 'Server' });
+  });
+});

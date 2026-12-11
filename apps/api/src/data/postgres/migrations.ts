@@ -418,6 +418,10 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE logwork_categories ADD COLUMN click_up_code text;
   CREATE UNIQUE INDEX logwork_categories_click_up_code ON logwork_categories (lower(click_up_code));
   `,
+  // Mô tả của hạng mục logwork (issue #245): chữ thuần, không bắt buộc.
+  `
+  ALTER TABLE logwork_categories ADD COLUMN description text;
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

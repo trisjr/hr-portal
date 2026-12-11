@@ -171,6 +171,16 @@ describe('syncWeek', () => {
       ]);
     });
 
+    test('mô tả của hạng mục không có trong tên hay nội dung task (#245)', async () => {
+      const s = await setup([{ id: 'L24', name: 'Sprint 24', status: 'active' }]);
+      await s.h.repos.logworkCategories.add('MS', { clickUpCode: 'MSX', description: 'Mô tả hạng mục MS' });
+      await s.h.repos.logworkCategories.add('Internal', { description: 'Mô tả hạng mục Internal' });
+      expect((await s.sync()).outcome).toBe('synced');
+      const tasks = [...s.h.clickUp.tasks.values()];
+      expect(tasks).toHaveLength(2);
+      for (const t of tasks) expect(`${t.name}\n${t.markdownDescription}`).not.toContain('Mô tả hạng mục');
+    });
+
     test('đổi mã rồi sync lại: task cũ đổi tên, không tạo task mới', async () => {
       const s = await setup([{ id: 'L24', name: 'Sprint 24', status: 'active' }]);
       const ms = (await s.h.repos.logworkCategories.add('MS', { clickUpCode: 'MSX' })) as LogworkCategory;

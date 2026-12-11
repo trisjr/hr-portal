@@ -5,6 +5,7 @@ import type { SiteDeps } from '../site/deps.js';
 
 export const MAX_CATEGORY_NAME = 100;
 export const MAX_CLICKUP_CODE = 20;
+export const MAX_CATEGORY_DESCRIPTION = 500;
 const NAME_REQUIRED = 'Enter a category name.';
 const NAME_TOO_LONG = `Category name must be at most ${MAX_CATEGORY_NAME} characters.`;
 const BAD_ACTIVE = 'Active must be true or false.';
@@ -13,12 +14,20 @@ const BAD_ORDER = 'The category list has changed. Reload the page and try again.
 const BAD_IDS = 'ids must be a list of category IDs.';
 const CODE_TOO_LONG = `ClickUp code must be at most ${MAX_CLICKUP_CODE} characters.`;
 const BAD_CODE = 'ClickUp code must be text.';
+const DESCRIPTION_TOO_LONG = `Description must be at most ${MAX_CATEGORY_DESCRIPTION} characters.`;
+const BAD_DESCRIPTION = 'Description must be text.';
 const duplicate = (name: string) => `Category "${name}" already exists.`;
 const duplicateCode = (code: string) => `ClickUp code "${code}" is already used by another category.`;
 
 export type CategoryWrite<T> = { kind: 'ok'; value: T } | { kind: 'invalid'; error: string } | { kind: 'not-found' };
 
-const toDto = (c: LogworkCategory): LogworkCategoryDto => ({ id: c.id, name: c.name, active: c.active, clickUpCode: c.clickUpCode });
+const toDto = (c: LogworkCategory): LogworkCategoryDto => ({
+  id: c.id,
+  name: c.name,
+  active: c.active,
+  clickUpCode: c.clickUpCode,
+  description: c.description,
+});
 
 /** Tên đã cắt khoảng trắng, hoặc câu lỗi. */
 function nameOf(value: unknown): { name: string } | { error: string } {
@@ -35,6 +44,15 @@ function clickUpCodeOf(value: unknown): { clickUpCode: string | null } | { error
   const code = value.trim();
   if (code.length > MAX_CLICKUP_CODE) return { error: CODE_TOO_LONG };
   return { clickUpCode: code === '' ? null : code };
+}
+
+/** Mô tả đã cắt khoảng trắng hai đầu (chuỗi rỗng hay `null` thành `null`), hoặc câu lỗi. Chữ thuần. */
+function descriptionOf(value: unknown): { description: string | null } | { error: string } {
+  if (value === null) return { description: null };
+  if (typeof value !== 'string') return { error: BAD_DESCRIPTION };
+  const description = value.trim();
+  if (description.length > MAX_CATEGORY_DESCRIPTION) return { error: DESCRIPTION_TOO_LONG };
+  return { description: description === '' ? null : description };
 }
 
 function conflictError(conflict: LogworkCategoryConflict, fields: LogworkCategoryPatch): string {
@@ -54,15 +72,17 @@ export async function addCategory(
   if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
   const code = 'clickUpCode' in body ? clickUpCodeOf(body.clickUpCode) : { clickUpCode: null };
   if ('error' in code) return { kind: 'invalid', error: code.error };
-  const created = await deps.logworkCategories.add(parsed.name, code);
+  const description = 'description' in body ? descriptionOf(body.description) : { description: null };
+  if ('error' in description) return { kind: 'invalid', error: description.error };
+  const created = await deps.logworkCategories.add(parsed.name, { ...code, ...description });
   return typeof created === 'string'
     ? { kind: 'invalid', error: conflictError(created, { name: parsed.name, ...code }) }
     : { kind: 'ok', value: toDto(created) };
 }
 
 /**
- * Đổi tên (`name`), đặt hoặc xóa mã ClickUp (`clickUpCode`, chuỗi rỗng là xóa) và/hoặc ngừng dùng, dùng lại
- * (`active`); trường không gửi thì giữ nguyên. Các dòng logwork đã có giữ tên cũ.
+ * Đổi tên (`name`), đặt hoặc xóa mã ClickUp (`clickUpCode`) và mô tả (`description`) (chuỗi rỗng là xóa) và/hoặc ngừng
+ * dùng, dùng lại (`active`); trường không gửi thì giữ nguyên. Các dòng logwork đã có giữ tên cũ.
  */
 export async function updateCategory(
   deps: Pick<SiteDeps, 'logworkCategories'>,
@@ -83,6 +103,11 @@ export async function updateCategory(
     const parsed = clickUpCodeOf(body.clickUpCode);
     if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
     patch.clickUpCode = parsed.clickUpCode;
+  }
+  if ('description' in body) {
+    const parsed = descriptionOf(body.description);
+    if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
+    patch.description = parsed.description;
   }
   if (Object.keys(patch).length === 0) return { kind: 'invalid', error: NOTHING_TO_CHANGE };
   const result = await deps.logworkCategories.update(id, patch);

@@ -8,9 +8,10 @@ interface Row {
   name: string;
   active: boolean;
   click_up_code: string | null;
+  description: string | null;
 }
 
-const COLUMNS = 'id, name, active, click_up_code';
+const COLUMNS = 'id, name, active, click_up_code, description';
 const UNIQUE_VIOLATION = '23505';
 const CODE_INDEX = 'logwork_categories_click_up_code';
 
@@ -19,6 +20,7 @@ const toCategory = (r: Row): LogworkCategory => ({
   name: r.name,
   active: r.active,
   clickUpCode: r.click_up_code,
+  description: r.description,
 });
 
 /** Tên hoặc mã đã thuộc hạng mục khác `exceptId` (tên xét trước). */
@@ -57,17 +59,21 @@ export class PgLogworkCategoryRepo implements LogworkCategoryRepo {
     return rows.map(toCategory);
   }
 
-  async add(name: string, fields: { clickUpCode?: string | null } = {}): Promise<LogworkCategory | LogworkCategoryConflict> {
+  async add(
+    name: string,
+    fields: Pick<LogworkCategoryPatch, 'clickUpCode' | 'description'> = {},
+  ): Promise<LogworkCategory | LogworkCategoryConflict> {
     const clickUpCode = fields.clickUpCode ?? null;
+    const description = fields.description ?? null;
     return this.db
       .transaction(async (tx) => {
         const conflict = await conflictOf(tx, { name, clickUpCode }, null);
         if (conflict !== null) return conflict;
         const { rows } = await tx.query<Row>(
-          `INSERT INTO logwork_categories (name, active, position, click_up_code)
-           SELECT $1, true, COALESCE(MAX(position), 0) + 1, $2 FROM logwork_categories
+          `INSERT INTO logwork_categories (name, active, position, click_up_code, description)
+           SELECT $1, true, COALESCE(MAX(position), 0) + 1, $2, $3 FROM logwork_categories
            RETURNING ${COLUMNS}`,
-          [name, clickUpCode],
+          [name, clickUpCode, description],
         );
         return toCategory(rows[0]!);
       })
@@ -83,12 +89,21 @@ export class PgLogworkCategoryRepo implements LogworkCategoryRepo {
         if (current.rows.length === 0) return 'not-found';
         const conflict = await conflictOf(tx, patch, key);
         if (conflict !== null) return conflict;
-        // $4: có gửi mã không; gửi `null` là xóa mã, nên không dùng COALESCE cho mã.
+        // $4, $6: có gửi mã, mô tả không; gửi `null` là xóa, nên không dùng COALESCE cho hai trường này.
         const { rows } = await tx.query<Row>(
           `UPDATE logwork_categories SET name = COALESCE($2, name), active = COALESCE($3, active),
-             click_up_code = CASE WHEN $4 THEN $5 ELSE click_up_code END
+             click_up_code = CASE WHEN $4 THEN $5 ELSE click_up_code END,
+             description = CASE WHEN $6 THEN $7 ELSE description END
            WHERE id = $1 RETURNING ${COLUMNS}`,
-          [key, patch.name ?? null, patch.active ?? null, patch.clickUpCode !== undefined, patch.clickUpCode ?? null],
+          [
+            key,
+            patch.name ?? null,
+            patch.active ?? null,
+            patch.clickUpCode !== undefined,
+            patch.clickUpCode ?? null,
+            patch.description !== undefined,
+            patch.description ?? null,
+          ],
         );
         return toCategory(rows[0]!);
       })

@@ -138,12 +138,13 @@ export interface LogworkDraftRepo {
 export type LogworkCategoryConflict = 'duplicate-name' | 'duplicate-code';
 
 /**
- * Sửa hạng mục: trường không có trong patch thì giữ nguyên; `clickUpCode: null` xóa mã.
+ * Sửa hạng mục: trường không có trong patch thì giữ nguyên; `clickUpCode: null` xóa mã, `description: null` xóa mô tả.
  */
 export interface LogworkCategoryPatch {
   name?: string;
   active?: boolean;
   clickUpCode?: string | null;
+  description?: string | null;
 }
 
 /**
@@ -154,9 +155,9 @@ export interface LogworkCategoryRepo {
   /** Mọi hạng mục, kể cả ngừng dùng, theo thứ tự hiển thị. */
   list(): Promise<LogworkCategory[]>;
   /** Thêm vào cuối, đang dùng. Tên hoặc mã đã có thì trả xung đột (tên xét trước), không thêm. */
-  add(name: string, fields?: { clickUpCode?: string | null }): Promise<LogworkCategory | LogworkCategoryConflict>;
+  add(name: string, fields?: Pick<LogworkCategoryPatch, 'clickUpCode' | 'description'>): Promise<LogworkCategory | LogworkCategoryConflict>;
   /**
-   * Đổi tên, mã ClickUp, bật tắt `active`, giữ thứ tự. Tên hoặc mã thuộc hạng mục khác thì trả xung đột (tên xét
+   * Đổi tên, mã ClickUp, mô tả, bật tắt `active`, giữ thứ tự. Tên hoặc mã thuộc hạng mục khác thì trả xung đột (tên xét
    * trước); khi đó không đổi gì.
    */
   update(id: string, patch: LogworkCategoryPatch): Promise<LogworkCategory | 'not-found' | LogworkCategoryConflict>;

@@ -777,7 +777,7 @@ export function describeRepoContract(
       expect(await logworkCategories.list()).toEqual([]);
       const a = (await logworkCategories.add('HR Portal')) as LogworkCategory;
       const b = (await logworkCategories.add('Internal')) as LogworkCategory;
-      expect(a).toEqual({ id: expect.any(String) as string, name: 'HR Portal', active: true, clickUpCode: null });
+      expect(a).toEqual({ id: expect.any(String) as string, name: 'HR Portal', active: true, clickUpCode: null, description: null });
       expect(b.id).not.toBe(a.id);
       expect(await logworkCategories.list()).toEqual([a, b]);
     });
@@ -815,11 +815,31 @@ export function describeRepoContract(
     test('add kèm mã ClickUp; update đổi mã, xóa mã (null), không gửi mã thì giữ nguyên', async () => {
       const { logworkCategories } = await make();
       const a = (await logworkCategories.add('Backend Development', { clickUpCode: 'BE' })) as LogworkCategory;
-      expect(a).toEqual({ id: expect.any(String) as string, name: 'Backend Development', active: true, clickUpCode: 'BE' });
+      expect(a).toEqual({
+        id: expect.any(String) as string,
+        name: 'Backend Development',
+        active: true,
+        clickUpCode: 'BE',
+        description: null,
+      });
       expect(await logworkCategories.update(a.id, { active: false })).toEqual({ ...a, active: false });
       expect(await logworkCategories.update(a.id, { clickUpCode: 'be dev' })).toEqual({ ...a, active: false, clickUpCode: 'be dev' });
       expect(await logworkCategories.update(a.id, { clickUpCode: null })).toEqual({ ...a, active: false, clickUpCode: null });
       expect(await logworkCategories.list()).toEqual([{ ...a, active: false, clickUpCode: null }]);
+    });
+
+    test('add kèm mô tả; update đổi mô tả, xóa mô tả (null), không gửi mô tả thì giữ nguyên tên, mã, trạng thái', async () => {
+      const { logworkCategories } = await make();
+      const description = 'Việc phía server: API, database, job.\nKhông gồm deploy.';
+      const a = (await logworkCategories.add('Backend', { clickUpCode: 'BE', description })) as LogworkCategory;
+      expect(a).toEqual({ id: expect.any(String) as string, name: 'Backend', active: true, clickUpCode: 'BE', description });
+      expect(await logworkCategories.update(a.id, { active: false })).toEqual({ ...a, active: false });
+      expect(await logworkCategories.update(a.id, { description: 'Server' })).toEqual({ ...a, active: false, description: 'Server' });
+      expect(await logworkCategories.update(a.id, { clickUpCode: 'B' })).toEqual({ ...a, active: false, clickUpCode: 'B', description: 'Server' });
+      expect(await logworkCategories.update(a.id, { description: null })).toEqual({ ...a, active: false, clickUpCode: 'B', description: null });
+      expect(await logworkCategories.list()).toEqual([{ ...a, active: false, clickUpCode: 'B', description: null }]);
+      const b = (await logworkCategories.add('Internal', { description: 'Họp nội bộ' })) as LogworkCategory;
+      expect(b).toMatchObject({ clickUpCode: null, description: 'Họp nội bộ' });
     });
 
     test('nhiều hạng mục không có mã cùng tồn tại; mã của chính hạng mục đó đổi hoa thường được', async () => {

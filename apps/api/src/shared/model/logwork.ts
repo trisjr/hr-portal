@@ -75,6 +75,8 @@ export interface LogworkCategory {
    * phân biệt hoa thường. Không đổi việc gom dòng vào bản lưu (vẫn theo tên).
    */
   clickUpCode: string | null;
+  /** Mô tả: chữ thuần giải thích hạng mục dùng cho việc gì; `null` khi chưa có. Không đưa vào bản lưu ClickUp. */
+  description: string | null;
 }
 
 /** Tên các hạng mục đang dùng, giữ thứ tự: danh sách form thêm dòng hiện và danh sách lượt ghi chấp nhận. */
