@@ -56,9 +56,9 @@ const entry = z.object({
 });
 
 const dayLines = z.array(entry);
-/** Bản nháp logwork trong kết quả tool đọc, có cờ `draft` để agent không lẫn với dòng logwork. */
 /** Hạng mục đang dùng: agent gửi `name` làm `category`; `description` giải thích hạng mục, `null` khi chưa có. */
 const categoryOption = z.object({ name: z.string(), description: z.string().nullable() });
+/** Bản nháp logwork trong kết quả tool đọc, có cờ `draft` để agent không lẫn với dòng logwork. */
 const draftEntry = z.object({
   draft: z.literal(true),
   draftId: z.string(),
