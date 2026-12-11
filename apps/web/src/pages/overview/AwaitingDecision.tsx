@@ -1,5 +1,5 @@
 import type { OverviewAwaitingDecisionDto, OverviewPendingCountDto } from '@hr-portal/contract';
-import { ArrowRightIcon } from 'lucide-react';
+import ArrowRightIcon from '~icons/solar/arrow-right-linear';
 import { Link } from 'react-router';
 
 import { formatDate, formatDayMonth, formatTime, plural } from '@/lib/format';

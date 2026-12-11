@@ -1,5 +1,9 @@
 import type { CSSProperties } from 'react';
-import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon } from 'lucide-react';
+import CircleCheckIcon from '~icons/solar/check-circle-linear';
+import InfoIcon from '~icons/solar/info-circle-linear';
+import Loader2Icon from '~icons/solar/loader-linear';
+import OctagonXIcon from '~icons/solar/close-circle-linear';
+import TriangleAlertIcon from '~icons/solar/danger-triangle-linear';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
 import { useColorScheme } from '@/lib/theme';

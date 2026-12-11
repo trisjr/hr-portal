@@ -1,4 +1,5 @@
-import { ArrowLeftIcon, ShieldAlertIcon } from 'lucide-react';
+import ArrowLeftIcon from '~icons/solar/arrow-left-linear';
+import ShieldAlertIcon from '~icons/solar/shield-warning-linear';
 import { Link } from 'react-router';
 
 import { Badge } from '@/components/ui/badge';

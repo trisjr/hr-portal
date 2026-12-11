@@ -1,5 +1,8 @@
 import type { ApprovalListDto, RequestType } from '@hr-portal/contract';
-import { CheckCircle2Icon, ChevronRightIcon, SearchIcon, XIcon } from 'lucide-react';
+import CheckCircle2Icon from '~icons/solar/check-circle-linear';
+import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
+import SearchIcon from '~icons/solar/magnifier-linear';
+import XIcon from '~icons/solar/close-linear';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 

@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { AlertCircleIcon, InboxIcon, RefreshCwIcon } from 'lucide-react';
+import AlertCircleIcon from '~icons/solar/danger-circle-linear';
+import InboxIcon from '~icons/solar/inbox-linear';
+import RefreshCwIcon from '~icons/solar/refresh-linear';
 
 import { BrandMark } from '@/components/ui/brand-mark';
 import { Button } from '@/components/ui/button';

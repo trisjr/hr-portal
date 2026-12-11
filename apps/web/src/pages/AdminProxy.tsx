@@ -9,18 +9,16 @@ import type {
   ShiftName,
   ShiftStatusDto,
 } from '@hr-portal/contract';
-import {
-  AlertTriangleIcon,
-  ArrowRightIcon,
-  CheckCircle2Icon,
-  CheckIcon,
-  ChevronDownIcon,
-  LockIcon,
-  SearchIcon,
-  UserCheckIcon,
-  UserIcon,
-  UsersIcon,
-} from 'lucide-react';
+import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
+import ArrowRightIcon from '~icons/solar/arrow-right-linear';
+import CheckCircle2Icon from '~icons/solar/check-circle-linear';
+import CheckIcon from '~icons/solar/check-linear';
+import ChevronDownIcon from '~icons/solar/alt-arrow-down-linear';
+import LockIcon from '~icons/solar/lock-keyhole-minimalistic-linear';
+import SearchIcon from '~icons/solar/magnifier-linear';
+import UserCheckIcon from '~icons/solar/user-check-linear';
+import UserIcon from '~icons/solar/user-linear';
+import UsersIcon from '~icons/solar/users-group-rounded-linear';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 

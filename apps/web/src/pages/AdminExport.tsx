@@ -1,5 +1,10 @@
 import type { ActionResultDto, AdminTimesheetSyncDto } from '@hr-portal/contract';
-import { AlertTriangleIcon, CalendarIcon, DownloadIcon, FileSpreadsheetIcon, Loader2Icon, RefreshCwIcon } from 'lucide-react';
+import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
+import CalendarIcon from '~icons/solar/calendar-linear';
+import DownloadIcon from '~icons/solar/download-minimalistic-linear';
+import FileSpreadsheetIcon from '~icons/solar/file-spreadsheet-linear';
+import Loader2Icon from '~icons/solar/loader-linear';
+import RefreshCwIcon from '~icons/solar/refresh-linear';
 import { useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 

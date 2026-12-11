@@ -8,17 +8,15 @@ import type {
   SwapWorkdayDto,
   SwapWorkdayRenameDto,
 } from '@hr-portal/contract';
-import {
-  BriefcaseBusinessIcon,
-  CalendarDaysIcon,
-  ChevronDownIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  LockIcon,
-  PencilIcon,
-  PlusIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import BriefcaseBusinessIcon from '~icons/solar/case-linear';
+import CalendarDaysIcon from '~icons/solar/calendar-date-linear';
+import ChevronDownIcon from '~icons/solar/alt-arrow-down-linear';
+import ChevronLeftIcon from '~icons/solar/alt-arrow-left-linear';
+import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
+import LockIcon from '~icons/solar/lock-keyhole-minimalistic-linear';
+import PencilIcon from '~icons/solar/pen-linear';
+import PlusIcon from '~icons/solar/add-linear';
+import Trash2Icon from '~icons/solar/trash-bin-trash-linear';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { toast } from 'sonner';
 
@@ -128,7 +126,7 @@ function RunDates({
                   <Trash2Icon aria-hidden="true" />
                 </Button>
               ) : (
-                <LockIcon aria-label="Read-only" className="size-3.5" />
+                <LockIcon role="img" aria-hidden={false} aria-label="Read-only" className="size-3.5" />
               )}
             </li>
           ))}

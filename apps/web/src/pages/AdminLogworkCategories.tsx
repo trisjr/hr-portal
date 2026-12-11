@@ -1,5 +1,10 @@
 import type { LogworkCategoryDto } from '@hr-portal/contract';
-import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, SaveIcon, TagsIcon } from 'lucide-react';
+import ArrowDownIcon from '~icons/solar/arrow-down-linear';
+import ArrowUpIcon from '~icons/solar/arrow-up-linear';
+import PencilIcon from '~icons/solar/pen-linear';
+import PlusIcon from '~icons/solar/add-linear';
+import SaveIcon from '~icons/solar/diskette-linear';
+import TagsIcon from '~icons/solar/tag-linear';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 

@@ -1,12 +1,10 @@
 import type { CheckInViewDto, CheckOutViewDto, LatePromptDto } from '@hr-portal/contract';
-import {
-  AlertTriangleIcon,
-  CheckCircle2Icon,
-  LogInIcon,
-  LogOutIcon,
-  SunriseIcon,
-  SunsetIcon,
-} from 'lucide-react';
+import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
+import CheckCircle2Icon from '~icons/solar/check-circle-linear';
+import LogInIcon from '~icons/solar/login-2-linear';
+import LogOutIcon from '~icons/solar/logout-2-linear';
+import SunriseIcon from '~icons/solar/sunrise-linear';
+import SunsetIcon from '~icons/solar/sunset-linear';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 

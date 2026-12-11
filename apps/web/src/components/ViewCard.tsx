@@ -1,11 +1,9 @@
 import type { ActionResultDto, ViewDto } from '@hr-portal/contract';
-import {
-  AlertCircleIcon,
-  CheckCircle2Icon,
-  ExternalLinkIcon,
-  FileSpreadsheetIcon,
-  InfoIcon,
-} from 'lucide-react';
+import AlertCircleIcon from '~icons/solar/danger-circle-linear';
+import CheckCircle2Icon from '~icons/solar/check-circle-linear';
+import ExternalLinkIcon from '~icons/solar/square-arrow-right-up-linear';
+import FileSpreadsheetIcon from '~icons/solar/file-spreadsheet-linear';
+import InfoIcon from '~icons/solar/info-circle-linear';
 import { useState } from 'react';
 import { toast } from 'sonner';
 

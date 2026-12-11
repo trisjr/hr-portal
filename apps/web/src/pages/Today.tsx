@@ -1,12 +1,10 @@
 import type { LeaveType, TodayDto, ViewDto } from '@hr-portal/contract';
-import {
-  AlertTriangleIcon,
-  ArrowRightIcon,
-  CheckCircle2Icon,
-  ChevronRightIcon,
-  ClipboardCheckIcon,
-  InfoIcon,
-} from 'lucide-react';
+import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
+import ArrowRightIcon from '~icons/solar/arrow-right-linear';
+import CheckCircle2Icon from '~icons/solar/check-circle-linear';
+import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
+import ClipboardCheckIcon from '~icons/solar/clipboard-check-linear';
+import InfoIcon from '~icons/solar/info-circle-linear';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link, Navigate } from 'react-router';
 

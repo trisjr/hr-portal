@@ -1,6 +1,7 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { ChevronRight, MoreHorizontal } from "lucide-react"
+import ChevronRight from '~icons/solar/alt-arrow-right-linear';
+import MoreHorizontal from '~icons/solar/menu-dots-linear';
 import { Slot } from "radix-ui"
 
 function Breadcrumb({ ...props }: React.ComponentProps<"nav">) {

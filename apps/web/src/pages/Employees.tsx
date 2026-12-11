@@ -1,5 +1,10 @@
 import type { EmployeeDto, EmployeeImportResultDto, EmployeeUpdateDto, NewEmployeeDto, Role, UnitDto } from '@hr-portal/contract';
-import { DownloadIcon, FileUpIcon, PencilIcon, SaveIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
+import DownloadIcon from '~icons/solar/download-minimalistic-linear';
+import FileUpIcon from '~icons/solar/upload-minimalistic-linear';
+import PencilIcon from '~icons/solar/pen-linear';
+import SaveIcon from '~icons/solar/diskette-linear';
+import UserPlusIcon from '~icons/solar/user-plus-linear';
+import UsersIcon from '~icons/solar/users-group-rounded-linear';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { toast } from 'sonner';

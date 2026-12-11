@@ -1,5 +1,12 @@
 import type { AdminClickUpSyncDto, ClickUpSyncOutcomeDto, EmployeeDto, UnitDto } from '@hr-portal/contract';
-import { AlertCircleIcon, Building2Icon, LockIcon, PencilIcon, PlusIcon, RefreshCwIcon, SaveIcon, Trash2Icon } from 'lucide-react';
+import AlertCircleIcon from '~icons/solar/danger-circle-linear';
+import Building2Icon from '~icons/solar/buildings-2-linear';
+import LockIcon from '~icons/solar/lock-keyhole-minimalistic-linear';
+import PencilIcon from '~icons/solar/pen-linear';
+import PlusIcon from '~icons/solar/add-linear';
+import RefreshCwIcon from '~icons/solar/refresh-linear';
+import SaveIcon from '~icons/solar/diskette-linear';
+import Trash2Icon from '~icons/solar/trash-bin-trash-linear';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
