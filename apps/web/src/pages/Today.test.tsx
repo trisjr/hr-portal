@@ -466,6 +466,27 @@ test('thêm dòng logwork gửi addLogwork với hạng mục, nội dung và li
   expect(screen.queryByText(NO_LOGWORK_YET)).not.toBeInTheDocument();
 });
 
+test('form logwork của Check-out chiều: chọn hạng mục có mô tả thì mô tả hiện dưới ô chọn; hạng mục không có mô tả thì không hiện gì', async () => {
+  const categories = [
+    { name: 'Dev', description: 'Viết và sửa code' },
+    { name: 'Meeting', description: null },
+  ];
+  setup(afternoonCheckOut({ kind: 'open' }, { required: true, categories, entries: [] }));
+  renderRoute('/');
+  const form = within(await screen.findByRole('form', { name: 'Add logwork' }));
+  const pick = async (name: string) => {
+    fireEvent.keyDown(form.getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByRole('option', { name }));
+  };
+  expect(form.queryByText('Viết và sửa code')).not.toBeInTheDocument();
+
+  await pick('Dev');
+  expect(form.getByText('Viết và sửa code')).toBeInTheDocument();
+
+  await pick('Meeting');
+  expect(form.queryByText('Viết và sửa code')).not.toBeInTheDocument();
+});
+
 test('danh sách logwork mặc định thu gọn, bấm tiêu đề để mở và đóng', async () => {
   setup(afternoonCheckOut({ kind: 'open' }, editor([LINE])));
   renderRoute('/');
