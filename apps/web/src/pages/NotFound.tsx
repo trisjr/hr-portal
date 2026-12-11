@@ -1,4 +1,5 @@
-import { ArrowLeftIcon, FileQuestionIcon } from 'lucide-react';
+import ArrowLeftIcon from '~icons/solar/arrow-left-linear';
+import FileQuestionIcon from '~icons/solar/file-question-mark-linear';
 import { Link } from 'react-router';
 
 import { Badge } from '@/components/ui/badge';

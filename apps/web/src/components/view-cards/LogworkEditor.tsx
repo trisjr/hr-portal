@@ -1,5 +1,10 @@
 import type { CheckOutViewDto, LogworkEditorDto, LogworkEntryDto } from '@hr-portal/contract';
-import { AlertTriangleIcon, ChevronDownIcon, ClipboardListIcon, LinkIcon, PencilIcon, Trash2Icon } from 'lucide-react';
+import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
+import ChevronDownIcon from '~icons/solar/alt-arrow-down-linear';
+import ClipboardListIcon from '~icons/solar/clipboard-list-linear';
+import LinkIcon from '~icons/solar/link-linear';
+import PencilIcon from '~icons/solar/pen-linear';
+import Trash2Icon from '~icons/solar/trash-bin-trash-linear';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 
 import { FormField } from '@/components/FormField';

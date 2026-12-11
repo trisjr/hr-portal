@@ -1,6 +1,8 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
+import CheckIcon from '~icons/solar/check-linear';
+import ChevronDownIcon from '~icons/solar/alt-arrow-down-linear';
+import ChevronUpIcon from '~icons/solar/alt-arrow-up-linear';
 import { Select as SelectPrimitive } from "radix-ui"
 
 function Select({

@@ -1,26 +1,23 @@
 import type { MeDto } from '@hr-portal/contract';
-import {
-  BarChart3Icon,
-  Building2Icon,
-  BuildingIcon,
-  CalendarDaysIcon,
-  ChevronDownIcon,
-  ClipboardCheckIcon,
-  ClipboardListIcon,
-  Clock3Icon,
-  FileSpreadsheetIcon,
-  FingerprintIcon,
-  LogOutIcon,
-  MenuIcon,
-  MonitorIcon,
-  MoonIcon,
-  SunIcon,
-  TagsIcon,
-  UserCheckIcon,
-  UsersIcon,
-  type LucideIcon,
-} from 'lucide-react';
-import { Fragment } from 'react';
+import BarChart3Icon from '~icons/solar/chart-2-linear';
+import Building2Icon from '~icons/solar/buildings-2-linear';
+import BuildingIcon from '~icons/solar/buildings-linear';
+import CalendarDaysIcon from '~icons/solar/calendar-date-linear';
+import ChevronDownIcon from '~icons/solar/alt-arrow-down-linear';
+import ClipboardCheckIcon from '~icons/solar/clipboard-check-linear';
+import ClipboardListIcon from '~icons/solar/clipboard-list-linear';
+import Clock3Icon from '~icons/solar/clock-circle-linear';
+import FileSpreadsheetIcon from '~icons/solar/file-spreadsheet-linear';
+import FingerprintIcon from '~icons/solar/fingerprint-linear';
+import LogOutIcon from '~icons/solar/logout-2-linear';
+import MenuIcon from '~icons/solar/hamburger-menu-linear';
+import MonitorIcon from '~icons/solar/monitor-linear';
+import MoonIcon from '~icons/solar/moon-linear';
+import SunIcon from '~icons/solar/sun-linear';
+import TagsIcon from '~icons/solar/tag-linear';
+import UserCheckIcon from '~icons/solar/user-check-linear';
+import UsersIcon from '~icons/solar/users-group-rounded-linear';
+import { Fragment, type ComponentType, type SVGProps } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -74,7 +71,7 @@ export interface NavItem {
   label: string;
   shortLabel: string;
   group: 'Personal' | 'Management' | 'HR Admin' | 'Analytics';
-  Icon: LucideIcon;
+  Icon: ComponentType<SVGProps<SVGSVGElement>>;
   end?: boolean;
 }
 

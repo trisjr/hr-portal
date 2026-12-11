@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { CheckIcon } from "lucide-react"
+import CheckIcon from '~icons/solar/check-linear';
 import { Checkbox as CheckboxPrimitive } from "radix-ui"
 
 function Checkbox({

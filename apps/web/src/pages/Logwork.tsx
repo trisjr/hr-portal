@@ -6,19 +6,17 @@ import type {
   LogworkMonthDto,
   LogworkPersonDto,
 } from '@hr-portal/contract';
-import {
-  AlertCircleIcon,
-  CheckCheckIcon,
-  CheckIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  ClipboardListIcon,
-  InfoIcon,
-  LockIcon,
-  PencilIcon,
-  PlusIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import AlertCircleIcon from '~icons/solar/danger-circle-linear';
+import CheckCheckIcon from '~icons/solar/check-read-linear';
+import CheckIcon from '~icons/solar/check-linear';
+import ChevronLeftIcon from '~icons/solar/alt-arrow-left-linear';
+import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
+import ClipboardListIcon from '~icons/solar/clipboard-list-linear';
+import InfoIcon from '~icons/solar/info-circle-linear';
+import LockIcon from '~icons/solar/lock-keyhole-minimalistic-linear';
+import PencilIcon from '~icons/solar/pen-linear';
+import PlusIcon from '~icons/solar/add-linear';
+import Trash2Icon from '~icons/solar/trash-bin-trash-linear';
 import { type ReactNode, useId, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';

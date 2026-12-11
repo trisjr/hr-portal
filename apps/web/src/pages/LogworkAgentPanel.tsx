@@ -3,7 +3,11 @@ import {
   type PersonalAccessTokenCreatedDto,
   type PersonalAccessTokenDto,
 } from '@hr-portal/contract';
-import { BotIcon, CopyIcon, KeyRoundIcon, PlusIcon, UnlinkIcon } from 'lucide-react';
+import BotIcon from '~icons/solar/bot-linear';
+import CopyIcon from '~icons/solar/copy-linear';
+import KeyRoundIcon from '~icons/solar/key-minimalistic-linear';
+import PlusIcon from '~icons/solar/add-linear';
+import UnlinkIcon from '~icons/solar/unlink-linear';
 import { useId, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 

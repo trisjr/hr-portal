@@ -1,5 +1,6 @@
 import type { OverviewHealthDto } from '@hr-portal/contract';
-import { ArrowRightIcon, TriangleAlertIcon } from 'lucide-react';
+import ArrowRightIcon from '~icons/solar/arrow-right-linear';
+import TriangleAlertIcon from '~icons/solar/danger-triangle-linear';
 import { Link } from 'react-router';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';

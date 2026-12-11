@@ -1,4 +1,4 @@
-import { UserXIcon } from 'lucide-react';
+import UserXIcon from '~icons/solar/user-cross-linear';
 
 import { EmptyState } from '@/components/ui/states';
 

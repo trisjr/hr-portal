@@ -1,5 +1,7 @@
 import * as React from 'react';
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import ChevronDownIcon from '~icons/solar/alt-arrow-down-linear';
+import ChevronLeftIcon from '~icons/solar/alt-arrow-left-linear';
+import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
 import { DayPicker, getDefaultClassNames, type DayButton, type DropdownProps } from 'react-day-picker';
 
 import { Button, buttonVariants } from '@/components/ui/button';

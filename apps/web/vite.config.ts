@@ -1,12 +1,27 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
+import Icons from 'unplugin-icons/vite';
 import { defineConfig } from 'vitest/config';
 
 const API_ORIGIN = 'http://localhost:3978';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    // Bộ icon Solar Linear, biên dịch thành component React lúc build (import từ '~icons/solar/<tên>-linear').
+    // Mặc định 24px và aria-hidden như lucide trước đây; class size-* hay prop truyền vào vẫn đè được.
+    Icons({
+      compiler: 'jsx',
+      jsx: 'react',
+      iconCustomizer(_collection, _icon, props) {
+        props.width = '24';
+        props.height = '24';
+        props['aria-hidden'] = 'true';
+      },
+    }),
+  ],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

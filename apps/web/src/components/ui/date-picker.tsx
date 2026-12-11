@@ -1,4 +1,5 @@
-import { CalendarIcon, XIcon } from 'lucide-react';
+import CalendarIcon from '~icons/solar/calendar-linear';
+import XIcon from '~icons/solar/close-linear';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';

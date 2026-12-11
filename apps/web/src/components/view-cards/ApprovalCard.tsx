@@ -1,17 +1,15 @@
 import type { ApprovalViewDto } from '@hr-portal/contract';
-import {
-  AlertTriangleIcon,
-  CheckCircle2Icon,
-  CheckIcon,
-  ClockIcon,
-  LockIcon,
-  PauseCircleIcon,
-  RefreshCwIcon,
-  RotateCcwIcon,
-  ShieldAlertIcon,
-  XCircleIcon,
-  XIcon,
-} from 'lucide-react';
+import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
+import CheckCircle2Icon from '~icons/solar/check-circle-linear';
+import CheckIcon from '~icons/solar/check-linear';
+import ClockIcon from '~icons/solar/clock-circle-linear';
+import LockIcon from '~icons/solar/lock-keyhole-minimalistic-linear';
+import PauseCircleIcon from '~icons/solar/pause-circle-linear';
+import RefreshCwIcon from '~icons/solar/refresh-linear';
+import RotateCcwIcon from '~icons/solar/restart-linear';
+import ShieldAlertIcon from '~icons/solar/shield-warning-linear';
+import XCircleIcon from '~icons/solar/close-circle-linear';
+import XIcon from '~icons/solar/close-linear';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 

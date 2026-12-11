@@ -1,4 +1,4 @@
-import { ChevronRightIcon } from 'lucide-react';
+import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
 import { useEffect, useRef, type ReactNode } from 'react';
 
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';

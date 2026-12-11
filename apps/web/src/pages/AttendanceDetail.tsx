@@ -11,20 +11,18 @@ import type {
   ShiftName,
   ShiftStatusDto,
 } from '@hr-portal/contract';
-import {
-  CalendarDaysIcon,
-  CalendarRangeIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  MessageSquareTextIcon,
-  MonitorIcon,
-  SearchIcon,
-  SmartphoneIcon,
-  TabletIcon,
-  UserCogIcon,
-  UserSearchIcon,
-  XIcon,
-} from 'lucide-react';
+import CalendarDaysIcon from '~icons/solar/calendar-date-linear';
+import CalendarRangeIcon from '~icons/solar/calendar-range-linear';
+import ChevronLeftIcon from '~icons/solar/alt-arrow-left-linear';
+import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
+import MessageSquareTextIcon from '~icons/solar/chat-square-line-linear';
+import MonitorIcon from '~icons/solar/monitor-linear';
+import SearchIcon from '~icons/solar/magnifier-linear';
+import SmartphoneIcon from '~icons/solar/smartphone-linear';
+import TabletIcon from '~icons/solar/tablet-linear';
+import UserCogIcon from '~icons/solar/user-cog-linear';
+import UserSearchIcon from '~icons/solar/user-search-linear';
+import XIcon from '~icons/solar/close-linear';
 import { Fragment, useId, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 

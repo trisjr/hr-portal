@@ -1,5 +1,8 @@
 import type { ReportDto, ReportFigureDto, ReportSectionDto } from '@hr-portal/contract';
-import { CalendarDaysIcon, CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import CalendarDaysIcon from '~icons/solar/calendar-date-linear';
+import CalendarRangeIcon from '~icons/solar/calendar-range-linear';
+import ChevronLeftIcon from '~icons/solar/alt-arrow-left-linear';
+import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
 import { Fragment, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 
