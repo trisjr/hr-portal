@@ -19,6 +19,8 @@ const HEAD = 'tnm010@tenomad.test';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+/** Thiết bị rút gọn của mốc bấm từ `IPHONE` trên bảng Attendance detail. */
+const IPHONE_SUMMARY = { kind: 'phone', label: 'iPhone · Safari' };
 
 /** `env` của request giả như @hono/node-server: địa chỉ socket của kết nối tới. */
 const from = (remoteAddress: string) => ({ incoming: { socket: { remoteAddress } } });
@@ -441,7 +443,7 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
     expect(res.status).toBe(200);
     return (await res.json()) as AttendanceTableDto;
   };
-  const EMPTY_PUNCH = { time: null, proxyPunch: false, hasPunchNote: false };
+  const EMPTY_PUNCH = { time: null, proxyPunch: false, hasPunchNote: false, device: null };
 
   test('Admin thấy mọi người phải chấm công, sắp theo mã; người chưa có bản ghi lúc 08:05 có dòng trống', async () => {
     const s = setup('08:05');
@@ -455,7 +457,7 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
     const [a, b] = o.rows;
     expect(a).toMatchObject({ personnelId: 'TNM001', fullName: 'Nguyễn Văn A', shortName: null, unit: 'Ocean' });
     expect(a!.days[0]).toMatchObject({ date: DAY, outOfScope: false });
-    expect(a!.days[0]!.outOfScope === false && a!.days[0]!.punches.inMorning).toEqual({ time: vn(DAY, '08:05').toISOString(), proxyPunch: false, hasPunchNote: false });
+    expect(a!.days[0]!.outOfScope === false && a!.days[0]!.punches.inMorning).toEqual({ time: vn(DAY, '08:05').toISOString(), proxyPunch: false, hasPunchNote: false, device: IPHONE_SUMMARY });
     expect(b).toEqual({
       personnelId: 'TNM002',
       unit: null,
@@ -632,7 +634,7 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
     }
   });
 
-  test('cờ chấm hộ, ghi chú mốc và trạng thái hai ca đi qua; không trả Thiết bị bấm', async () => {
+  test('cờ chấm hộ, ghi chú mốc, thiết bị rút gọn và trạng thái hai ca đi qua; không trả IP hay User-Agent thô', async () => {
     const s = setup('08:05');
     await s.punch('CHECK_IN', 'MORNING');
     s.h.clock.set(vn(DAY, '15:00'));
@@ -645,15 +647,15 @@ describe('Attendance detail: bảng mọi người trong phạm vi (GET /api/att
     }));
     const res = await s.get(`/api/attendance-detail?from=${DAY}&to=${DAY}`);
     const text = await res.text();
-    for (const leaked of ['device', 'ip', 'userAgent', '198.51.100.4', 'iPhone']) expect(text).not.toContain(leaked);
+    for (const leaked of ['"ip"', 'userAgent', '198.51.100.4', IPHONE]) expect(text).not.toContain(leaked);
     const day = (JSON.parse(text) as AttendanceTableDto).rows[0]!.days[0]!;
     expect(day).toEqual({
       date: DAY,
       outOfScope: false,
       employed: true,
       punches: {
-        inMorning: { time: vn(DAY, '08:05').toISOString(), proxyPunch: false, hasPunchNote: true },
-        outMorning: { time: vn(DAY, '12:00').toISOString(), proxyPunch: true, hasPunchNote: false },
+        inMorning: { time: vn(DAY, '08:05').toISOString(), proxyPunch: false, hasPunchNote: true, device: IPHONE_SUMMARY },
+        outMorning: { time: vn(DAY, '12:00').toISOString(), proxyPunch: true, hasPunchNote: false, device: null },
         inAfternoon: EMPTY_PUNCH,
         outAfternoon: EMPTY_PUNCH,
       },

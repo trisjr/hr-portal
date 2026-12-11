@@ -43,7 +43,7 @@ function row(
 ): AttendanceTableRowDto {
   const punch = (slot: PunchSlotDto) => {
     const hhmm = times[slot];
-    return { time: hhmm === undefined ? null : at(hhmm), proxyPunch: false, hasPunchNote: false };
+    return { time: hhmm === undefined ? null : at(hhmm), proxyPunch: false, hasPunchNote: false, device: null };
   };
   return {
     personnelId,
