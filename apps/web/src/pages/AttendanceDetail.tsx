@@ -5,6 +5,7 @@ import type {
   AttendanceTablePunchDto,
   AttendanceTableRowDto,
   AttendanceSlotDto,
+  PunchDeviceKindDto,
   PunchSlotDto,
   PunchTriggerDto,
   ShiftName,
@@ -16,7 +17,10 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   MessageSquareTextIcon,
+  MonitorIcon,
   SearchIcon,
+  SmartphoneIcon,
+  TabletIcon,
   UserCogIcon,
   UserSearchIcon,
   XIcon,
@@ -133,10 +137,28 @@ function Marker({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
-/** Dấu Chấm hộ và Ghi chú mốc của một mốc, dùng chung cho bảng ngày và bảng tuần. */
+/** Icon theo loại Thiết bị bấm. */
+const DEVICE_ICONS: Record<PunchDeviceKindDto, typeof SmartphoneIcon> = {
+  phone: SmartphoneIcon,
+  tablet: TabletIcon,
+  desktop: MonitorIcon,
+};
+
+/** Dấu Thiết bị bấm: icon theo loại, tên đọc và tooltip là nhãn đầy đủ (ví dụ "iPhone · Safari"). */
+function DeviceMarker({ device }: { device: NonNullable<AttendanceTablePunchDto['device']> }) {
+  const Icon = DEVICE_ICONS[device.kind];
+  return (
+    <Marker label={device.label}>
+      <Icon aria-hidden="true" />
+    </Marker>
+  );
+}
+
+/** Dấu Thiết bị bấm, Chấm hộ và Ghi chú mốc của một mốc, dùng chung cho bảng ngày và bảng tuần; không rõ thiết bị thì không có dấu. */
 function PunchMarkers({ punch }: { punch: AttendanceTablePunchDto }) {
   return (
     <>
+      {punch.device !== null && <DeviceMarker device={punch.device} />}
       {punch.proxyPunch && (
         <Marker label="Proxy punch">
           <UserCogIcon aria-hidden="true" />

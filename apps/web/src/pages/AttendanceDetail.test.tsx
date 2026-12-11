@@ -27,7 +27,7 @@ const headMe: MeDto = {
   employee: { personnelId: 'TNM010', fullName: 'Phạm Head Ocean', role: 'Head', unit: 'Ocean' },
 };
 
-const NONE: AttendanceTablePunchDto = { time: null, proxyPunch: false, hasPunchNote: false };
+const NONE: AttendanceTablePunchDto = { time: null, proxyPunch: false, hasPunchNote: false, device: null };
 const punch = (time: string, flags: Partial<AttendanceTablePunchDto> = {}) => ({ ...NONE, time, ...flags });
 const SHIFT_HOURS: AttendanceTableDto['shifts'] = { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } };
 
@@ -47,7 +47,7 @@ const DAY_TABLE: AttendanceTableDto = {
           outOfScope: false,
           employed: true,
           punches: {
-            inMorning: punch('2026-12-07T01:05:00.000Z'),
+            inMorning: punch('2026-12-07T01:05:00.000Z', { device: { kind: 'phone', label: 'iPhone · Safari' } }),
             outMorning: punch('2026-12-07T05:00:00.000Z', { proxyPunch: true }),
             inAfternoon: punch('2026-12-07T06:31:00.000Z', { hasPunchNote: true }),
             outAfternoon: NONE,
@@ -150,7 +150,9 @@ test('bảng ngày: cột gom theo ca (In, Out, Status) dưới giờ ca, dấu 
   expect(a.map((x) => x.textContent)).toEqual(['08:05', '12:00', 'Late', '13:31', '—', 'Open']);
   expect(within(a[1]!).getByRole('img', { name: 'Proxy punch' })).toBeInTheDocument();
   expect(within(a[3]!).getByRole('img', { name: 'Has punch note' })).toBeInTheDocument();
-  expect(within(a[0]!).queryByRole('img')).not.toBeInTheDocument();
+  expect(within(a[0]!).getByRole('img', { name: 'iPhone · Safari' })).toHaveAttribute('title', 'iPhone · Safari');
+  // Mốc không rõ thiết bị (ở đây là mốc chấm hộ) không có icon thiết bị.
+  expect(within(a[1]!).getAllByRole('img')).toHaveLength(1);
   expect(cellsOf('TNM003 Lê Văn C').map((x) => x.textContent)).toEqual(['—', '—', 'P', '—', '—', 'Ro']);
 });
 

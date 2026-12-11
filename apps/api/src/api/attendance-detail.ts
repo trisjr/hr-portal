@@ -12,7 +12,7 @@ import { hasAdminRights, type Employee } from '../shared/model/employee.js';
 import { sameUnit, type Unit } from '../shared/model/unit.js';
 import { addDays, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
-import { deviceLabel } from './device-label.js';
+import { deviceLabel, deviceSummary } from './device-label.js';
 import { byPersonnelId } from './employees.js';
 
 export const ATTENDANCE_DETAIL_FORBIDDEN = 'You do not have permission to view attendance details.';
@@ -49,18 +49,24 @@ export function parseRange(from: string | undefined, to: string | undefined): { 
   }
 }
 
-const EMPTY_PUNCH = { time: null, proxyPunch: false, hasPunchNote: false };
+const EMPTY_PUNCH = { time: null, proxyPunch: false, hasPunchNote: false, device: null };
 
 /** Ngày `date` nằm trong `StartDate`–`EndDate` của người đó (không xét `Active`: người đã nghỉ vẫn có các ngày cũ). */
 const employedOn = (e: Employee | undefined, date: LocalDate): boolean =>
   e !== undefined && date >= e.startDate && (e.endDate === null || date <= e.endDate);
 
-/** Ô của một ngày trong phạm vi: 4 mốc (giờ, chấm hộ, có ghi chú mốc) và trạng thái 2 ca; không có bản ghi thì trống. */
+/** Ô của một ngày trong phạm vi: 4 mốc (giờ, chấm hộ, có ghi chú mốc, thiết bị rút gọn) và trạng thái 2 ca; không có bản ghi thì trống. */
 function dayCell(date: LocalDate, r: AttendanceRecord | undefined, employed: boolean): AttendanceTableDayDto {
   const punch = (slot: PunchSlotDto) => {
     const time = r?.[slot] ?? null;
     if (time === null) return EMPTY_PUNCH;
-    return { time: time.toISOString(), proxyPunch: r?.punchOrigins[slot]?.trigger === 'proxy', hasPunchNote: punchNoteOf(r, slot) !== null };
+    const origin = r?.punchOrigins[slot];
+    return {
+      time: time.toISOString(),
+      proxyPunch: origin?.trigger === 'proxy',
+      hasPunchNote: punchNoteOf(r, slot) !== null,
+      device: deviceSummary(origin?.device?.userAgent ?? null),
+    };
   };
   return {
     date,
@@ -74,7 +80,8 @@ function dayCell(date: LocalDate, r: AttendanceRecord | undefined, employed: boo
 /**
  * Bảng Attendance detail của [`from`, `to`]. Mỗi ngày, người có dòng là người phải chấm công ngày làm việc đó (như
  * job làm mới bản ghi, kể cả ngày go-live) cộng người đã có bản ghi ngày đó; ngày cuối tuần, Ngày lễ chỉ người có bản ghi.
- * Người không có ngày nào vừa có dòng vừa trong phạm vi thì không có dòng. Không trả Thiết bị bấm; kèm giờ ca theo cấu hình.
+ * Người không có ngày nào vừa có dòng vừa trong phạm vi thì không có dòng. Thiết bị bấm chỉ có loại và nhãn, không có IP hay
+ * User-Agent thô; kèm giờ ca theo cấu hình.
  */
 export async function attendanceTable(
   deps: SiteDeps,

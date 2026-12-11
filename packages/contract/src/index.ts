@@ -611,11 +611,19 @@ export type ShiftStatusDto =
   | 'L'
   | 'Ro';
 
-/** Một mốc trong bảng Attendance detail: giờ (`null` khi chưa có), có phải chấm hộ, có ghi chú mốc. Không có Thiết bị bấm. */
+/** Loại Thiết bị bấm, suy từ User-Agent ở server. */
+export type PunchDeviceKindDto = 'phone' | 'tablet' | 'desktop';
+
+/**
+ * Một mốc trong bảng Attendance detail: giờ (`null` khi chưa có), có phải chấm hộ, có ghi chú mốc, và Thiết bị bấm rút gọn
+ * (loại và nhãn, không có IP hay User-Agent thô). `device` là `null` khi chưa bấm, chấm hộ, không nhận ra thiết bị hoặc
+ * thiết bị đã bị xóa theo hạn lưu.
+ */
 export interface AttendanceTablePunchDto {
   time: IsoDateTime | null;
   proxyPunch: boolean;
   hasPunchNote: boolean;
+  device: { kind: PunchDeviceKindDto; label: string } | null;
 }
 
 /**

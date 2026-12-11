@@ -96,7 +96,7 @@ function tableFor(date: string): AttendanceTableDto {
     ? roster.map(([personnelId, fullName, unit]) => {
         const t = times.get(personnelId) ?? {};
         const s = statuses.get(personnelId) ?? {};
-        const punch = (slot: PunchSlotDto) => ({ time: t[slot] !== undefined ? at(date, t[slot]) : null, proxyPunch: false, hasPunchNote: false });
+        const punch = (slot: PunchSlotDto) => ({ time: t[slot] !== undefined ? at(date, t[slot]) : null, proxyPunch: false, hasPunchNote: false, device: null });
         return {
           personnelId,
           fullName,
