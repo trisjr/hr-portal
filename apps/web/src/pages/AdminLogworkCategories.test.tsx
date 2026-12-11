@@ -1,6 +1,6 @@
 import type { LogworkCategoryDto, MeDto } from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -10,7 +10,12 @@ const API = '/api/admin/logwork-categories';
 const adminMe: MeDto = { upn: 'a@x.vn', isOwner: false, employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null } };
 const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, employee: null };
 
-const cat = (id: string, name: string, active = true): LogworkCategoryDto => ({ id, name, active });
+const cat = (id: string, name: string, active = true, clickUpCode: string | null = null): LogworkCategoryDto => ({
+  id,
+  name,
+  active,
+  clickUpCode,
+});
 
 /** Danh sách sống trong mock: mỗi lần ghi thì GET sau trả bản mới. */
 function setup(initial: LogworkCategoryDto[], me: MeDto = adminMe, extra: Parameters<typeof mockApi>[0] = {}) {
@@ -72,7 +77,7 @@ test('thêm hạng mục: gửi tên, đóng dialog, danh sách tải lại', as
   fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Internal' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save category' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  expect(bodyOf(callsTo(s.mock, `POST ${API}`)[0]!)).toEqual({ name: 'Internal' });
+  expect(bodyOf(callsTo(s.mock, `POST ${API}`)[0]!)).toEqual({ name: 'Internal', clickUpCode: '' });
   expect(await within(await table()).findByText('Internal')).toBeInTheDocument();
 });
 
@@ -88,7 +93,7 @@ test('thêm hạng mục trùng: hiện lỗi server trong dialog', async () => 
   expect(await within(dialog).findByText('Category "hr portal" already exists.')).toBeInTheDocument();
 });
 
-test('đổi tên: dialog điền sẵn tên, gửi PUT với tên mới', async () => {
+test('sửa: dialog điền sẵn tên, gửi PUT với tên mới', async () => {
   const s = setup([cat('1', 'HR Portal')], adminMe, {
     [`PUT ${API}/1`]: () => {
       s.set([cat('1', 'Payroll')]);
@@ -96,14 +101,14 @@ test('đổi tên: dialog điền sẵn tên, gửi PUT với tên mới', async
     },
   });
   renderRoute(PATH);
-  fireEvent.click(within(await rowOf('HR Portal')).getByRole('button', { name: 'Rename HR Portal' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Rename category' });
+  fireEvent.click(within(await rowOf('HR Portal')).getByRole('button', { name: 'Edit HR Portal' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Edit category' });
   const input = within(dialog).getByLabelText('Name');
   expect(input).toHaveValue('HR Portal');
   fireEvent.change(input, { target: { value: 'Payroll' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'Payroll' });
+  expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'Payroll', clickUpCode: '' });
   expect(await within(await table()).findByText('Payroll')).toBeInTheDocument();
 });
 
@@ -135,4 +140,52 @@ test('sắp xếp: chuyển xuống gửi đủ id theo thứ tự mới; dòng 
   await waitFor(() => expect(callsTo(s.mock, `POST ${API}/reorder`)).toHaveLength(1));
   expect(bodyOf(callsTo(s.mock, `POST ${API}/reorder`)[0]!)).toEqual({ ids: ['2', '1', '3'] });
   await waitFor(async () => expect(within(within(await table()).getAllByRole('row')[1]!).getByText('B')).toBeInTheDocument());
+});
+
+describe('Mã ClickUp (#244)', () => {
+  test('danh sách có cột Code, trống khi hạng mục chưa có mã', async () => {
+    setup([cat('1', 'Backend Development', true, 'BE'), cat('2', 'Internal')]);
+    renderRoute(PATH);
+    const t = await table();
+    expect(within(t).getByRole('columnheader', { name: 'Code' })).toBeInTheDocument();
+    const codeCell = (row: HTMLElement) => within(row).getAllByRole('cell')[0]!;
+    expect(codeCell(await rowOf('Backend Development'))).toHaveTextContent(/^BE$/);
+    expect(codeCell(await rowOf('Internal'))).toHaveTextContent(/^$/);
+  });
+
+  test('thêm hạng mục kèm mã: gửi tên và mã', async () => {
+    const s = setup([], adminMe, { [`POST ${API}`]: () => json(cat('1', 'Backend', true, 'BE')) });
+    renderRoute(PATH);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add category' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add category' });
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Backend' } });
+    fireEvent.change(within(dialog).getByLabelText('ClickUp code'), { target: { value: ' BE ' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save category' }));
+    await waitFor(() => expect(callsTo(s.mock, `POST ${API}`)).toHaveLength(1));
+    expect(bodyOf(callsTo(s.mock, `POST ${API}`)[0]!)).toEqual({ name: 'Backend', clickUpCode: 'BE' });
+  });
+
+  test('sửa: dialog điền sẵn mã; xóa mã gửi chuỗi rỗng', async () => {
+    const s = setup([cat('1', 'Backend', true, 'BE')], adminMe, { [`PUT ${API}/1`]: () => json(cat('1', 'Backend')) });
+    renderRoute(PATH);
+    fireEvent.click(within(await rowOf('Backend')).getByRole('button', { name: 'Edit Backend' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit category' });
+    const code = within(dialog).getByLabelText('ClickUp code');
+    expect(code).toHaveValue('BE');
+    fireEvent.change(code, { target: { value: '' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(callsTo(s.mock, `PUT ${API}/1`)).toHaveLength(1));
+    expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'Backend', clickUpCode: '' });
+  });
+
+  test('mã trùng: hiện lỗi server trong dialog', async () => {
+    const error = 'ClickUp code "be" is already used by another category.';
+    setup([cat('1', 'Backend', true, 'BE'), cat('2', 'Bridge')], adminMe, { [`PUT ${API}/2`]: () => json({ error }, 400) });
+    renderRoute(PATH);
+    fireEvent.click(within(await rowOf('Bridge')).getByRole('button', { name: 'Edit Bridge' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit category' });
+    fireEvent.change(within(dialog).getByLabelText('ClickUp code'), { target: { value: 'be' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(await within(dialog).findByText(error)).toBeInTheDocument();
+  });
 });
