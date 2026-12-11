@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { Textarea } from '@/components/ui/textarea';
 import { hasAdminRights } from '@/lib/roles';
 import { useApi } from '@/lib/use-api';
 import { useMe } from '@/session';
@@ -28,10 +29,12 @@ const API = '/api/admin/logwork-categories';
 const MAX_NAME = 100;
 /** Khớp `MAX_CLICKUP_CODE` của API. */
 const MAX_CODE = 20;
+/** Khớp `MAX_CATEGORY_DESCRIPTION` của API. */
+const MAX_DESCRIPTION = 500;
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** Dialog thêm hạng mục hoặc sửa tên, mã ClickUp của một hạng mục. */
+/** Dialog thêm hạng mục hoặc sửa tên, mã ClickUp, mô tả của một hạng mục. */
 type CategoryTarget = { kind: 'add' } | { kind: 'edit'; category: LogworkCategoryDto };
 
 function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget | null; onClose: () => void; onSaved: () => void }) {
@@ -39,6 +42,7 @@ function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget |
   const [shown, setShown] = useState(target);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
+  const [description, setDescription] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,6 +50,7 @@ function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget |
     setShown(target);
     setName(target.kind === 'edit' ? target.category.name : '');
     setCode(target.kind === 'edit' ? (target.category.clickUpCode ?? '') : '');
+    setDescription(target.kind === 'edit' ? (target.category.description ?? '') : '');
     setFieldError(null);
     setServerError(null);
   }
@@ -60,8 +65,8 @@ function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget |
     }
     setServerError(null);
     setBusy(true);
-    // Mã rỗng: API lưu thành không có mã (khi sửa là xóa mã).
-    const body = { name: name.trim(), clickUpCode: code.trim() };
+    // Mã, mô tả rỗng: API lưu thành không có (khi sửa là xóa).
+    const body = { name: name.trim(), clickUpCode: code.trim(), description: description.trim() };
     const request =
       shown.kind === 'edit'
         ? api.put<LogworkCategoryDto>(`${API}/${encodeURIComponent(shown.category.id)}`, body)
@@ -109,6 +114,9 @@ function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget |
           <FormField label="ClickUp code" hint="Optional. Replaces the name in ClickUp archive task names." counter={`${code.length}/${MAX_CODE}`}>
             <Input value={code} maxLength={MAX_CODE} placeholder="E.g. BE" onChange={(e) => setCode(e.target.value)} />
           </FormField>
+          <FormField label="Description" hint="Optional. Tells people what this category covers." counter={`${description.length}/${MAX_DESCRIPTION}`}>
+            <Textarea value={description} maxLength={MAX_DESCRIPTION} rows={3} onChange={(e) => setDescription(e.target.value)} />
+          </FormField>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
@@ -144,7 +152,12 @@ function CategoryTable({
       rowHeader
       stack
       rows={categories.map((c, i) => [
-        c.name,
+        <>
+          {c.name}
+          {c.description !== null && (
+            <p className="max-w-md text-xs font-normal whitespace-pre-line text-muted-foreground">{c.description}</p>
+          )}
+        </>,
         c.clickUpCode ?? '',
         c.active ? <Badge variant="success">Active</Badge> : <Badge variant="outline">Inactive</Badge>,
         <div className="flex justify-end gap-1">
