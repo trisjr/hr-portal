@@ -31,6 +31,8 @@ import type {
   HolidayRepo,
   HolidayWriter,
   LeaveRepo,
+  LogworkCategoryConflict,
+  LogworkCategoryPatch,
   LogworkCategoryRepo,
   LogworkDraftRepo,
   LogworkEntryRepo,
@@ -443,19 +445,27 @@ export class InMemoryLogworkCategoryRepo implements LogworkCategoryRepo {
     return Promise.resolve(this.categories.map(copy));
   }
 
-  add(name: string): Promise<LogworkCategory | null> {
-    if (this.nameTaken(name, null)) return Promise.resolve(null);
-    const created = { id: String(++this.seq), name, active: true };
+  add(name: string, fields: { clickUpCode?: string | null } = {}): Promise<LogworkCategory | LogworkCategoryConflict> {
+    const clickUpCode = fields.clickUpCode ?? null;
+    const conflict = this.conflictOf({ name, clickUpCode }, null);
+    if (conflict !== null) return Promise.resolve(conflict);
+    const created = { id: String(++this.seq), name, active: true, clickUpCode };
     this.categories.push(created);
     return Promise.resolve(copy(created));
   }
 
-  update(id: string, patch: { name?: string; active?: boolean }): Promise<LogworkCategory | 'not-found' | 'duplicate'> {
+  update(id: string, patch: LogworkCategoryPatch): Promise<LogworkCategory | 'not-found' | LogworkCategoryConflict> {
     const i = this.categories.findIndex((c) => c.id === id);
     if (i < 0) return Promise.resolve('not-found');
-    if (patch.name !== undefined && this.nameTaken(patch.name, id)) return Promise.resolve('duplicate');
+    const conflict = this.conflictOf(patch, id);
+    if (conflict !== null) return Promise.resolve(conflict);
     const current = this.categories[i]!;
-    const next = { ...current, name: patch.name ?? current.name, active: patch.active ?? current.active };
+    const next = {
+      ...current,
+      name: patch.name ?? current.name,
+      active: patch.active ?? current.active,
+      clickUpCode: patch.clickUpCode === undefined ? current.clickUpCode : patch.clickUpCode,
+    };
     this.categories[i] = next;
     return Promise.resolve(copy(next));
   }
@@ -469,8 +479,14 @@ export class InMemoryLogworkCategoryRepo implements LogworkCategoryRepo {
     return Promise.resolve(true);
   }
 
-  private nameTaken(name: string, exceptId: string | null): boolean {
-    return this.categories.some((c) => c.id !== exceptId && c.name.toLowerCase() === name.toLowerCase());
+  private conflictOf(fields: LogworkCategoryPatch, exceptId: string | null): LogworkCategoryConflict | null {
+    const others = this.categories.filter((c) => c.id !== exceptId);
+    const { name, clickUpCode } = fields;
+    if (name !== undefined && others.some((c) => c.name.toLowerCase() === name.toLowerCase())) return 'duplicate-name';
+    if (clickUpCode != null && others.some((c) => c.clickUpCode?.toLowerCase() === clickUpCode.toLowerCase())) {
+      return 'duplicate-code';
+    }
+    return null;
   }
 }
 

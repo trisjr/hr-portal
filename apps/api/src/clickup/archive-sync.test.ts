@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { vn } from '../bot/testing/fixtures.js';
 import { createHarness } from '../jobs/testing/harness.js';
+import type { LogworkCategory } from '../shared/model/logwork.js';
 import type { ClickUpList } from '../shared/ports/clickup.js';
 import { parseLocalDate } from '../shared/time.js';
 import { syncWeek, type ClickUpSyncDeps } from './archive-sync.js';
@@ -127,6 +128,62 @@ describe('syncWeek', () => {
     const result = await s.sync();
     expect(result).toMatchObject({ outcome: 'failed', failure: 'auth' });
     expect(s.h.clickUp.calls).toHaveLength(1);
+  });
+
+  describe('mã ClickUp của hạng mục (#244)', () => {
+    /** Tên và dòng tiêu đề `#` của các task, theo tên task. */
+    const tasksOf = (s: Awaited<ReturnType<typeof setup>>) =>
+      [...s.h.clickUp.tasks.values()]
+        .map((t) => ({ name: t.name, heading: t.markdownDescription.split('\n')[0] }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+
+    test('hạng mục có mã: tên task và tiêu đề # dùng mã; hạng mục không có mã giữ tên; link task vẫn theo tên hạng mục', async () => {
+      const s = await setup([{ id: 'L24', name: 'Sprint 24', status: 'active' }]);
+      await s.h.repos.logworkCategories.add('MS', { clickUpCode: 'MSX' });
+      await s.h.repos.logworkCategories.add('Internal');
+      const result = await s.sync();
+      expect(tasksOf(s)).toEqual([
+        { name: 'Internal - Nguyễn Văn A - 2026-W48 - Logwork', heading: '# Logwork 2026-W48 — Nguyễn Văn A — Internal' },
+        { name: 'MSX - Nguyễn Văn A - 2026-W48 - Logwork', heading: '# Logwork 2026-W48 — Nguyễn Văn A — MSX' },
+      ]);
+      expect(result.tasks.map((t) => t.category).sort()).toEqual(['Internal', 'MS']);
+    });
+
+    test('hạng mục đã ngừng dùng mà có mã vẫn dùng mã; tên trên dòng khác hoa thường vẫn khớp', async () => {
+      const s = await setup([{ id: 'L24', name: 'Sprint 24', status: 'active' }]);
+      const ms = (await s.h.repos.logworkCategories.add('ms', { clickUpCode: 'MSX' })) as LogworkCategory;
+      await s.h.repos.logworkCategories.update(ms.id, { active: false });
+      await s.h.repos.logworkCategories.add('INTERNAL', { clickUpCode: 'INT' });
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(tasksOf(s).map((t) => t.name)).toEqual([
+        'INT - Nguyễn Văn A - 2026-W48 - Logwork',
+        'MSX - Nguyễn Văn A - 2026-W48 - Logwork',
+      ]);
+    });
+
+    test('tên trên dòng không khớp hạng mục nào (đã đổi tên): dùng tên trên dòng, sync không lỗi', async () => {
+      const s = await setup([{ id: 'L24', name: 'Sprint 24', status: 'active' }]);
+      await s.h.repos.logworkCategories.add('Microservices', { clickUpCode: 'MSX' });
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(tasksOf(s).map((t) => t.name)).toEqual([
+        'Internal - Nguyễn Văn A - 2026-W48 - Logwork',
+        'MS - Nguyễn Văn A - 2026-W48 - Logwork',
+      ]);
+    });
+
+    test('đổi mã rồi sync lại: task cũ đổi tên, không tạo task mới', async () => {
+      const s = await setup([{ id: 'L24', name: 'Sprint 24', status: 'active' }]);
+      const ms = (await s.h.repos.logworkCategories.add('MS', { clickUpCode: 'MSX' })) as LogworkCategory;
+      await s.sync();
+      const before = [...s.h.clickUp.tasks.keys()].sort();
+      await s.h.repos.logworkCategories.update(ms.id, { clickUpCode: 'M' });
+      expect((await s.sync()).outcome).toBe('synced');
+      expect([...s.h.clickUp.tasks.keys()].sort()).toEqual(before);
+      expect(tasksOf(s)).toEqual([
+        { name: 'Internal - Nguyễn Văn A - 2026-W48 - Logwork', heading: '# Logwork 2026-W48 — Nguyễn Văn A — Internal' },
+        { name: 'M - Nguyễn Văn A - 2026-W48 - Logwork', heading: '# Logwork 2026-W48 — Nguyễn Văn A — M' },
+      ]);
+    });
   });
 
   test('Unit chưa có Folder: noFolder, không gọi ClickUp', async () => {

@@ -8,6 +8,7 @@ import { createApi } from './app.js';
 const DAY = '2026-12-07';
 const MEMBER = 'tnm001@tenomad.test';
 const ADMIN = 'tnm020@tenomad.test';
+const CEO = 'tnm030@tenomad.test';
 const PATH = '/api/admin/logwork-categories';
 
 function setup() {
@@ -35,7 +36,7 @@ describe('Hạng mục logwork do Admin quản lý (#67)', () => {
     const { send, add, checkOutCategories } = setup();
     const res = await send('POST', PATH, { name: '  HR Portal  ' });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ id: expect.any(String) as string, name: 'HR Portal', active: true });
+    expect(await res.json()).toEqual({ id: expect.any(String) as string, name: 'HR Portal', active: true, clickUpCode: null });
     await add('Internal');
     expect(await checkOutCategories()).toEqual(['HR Portal', 'Internal']);
     expect(await (await send('GET', PATH)).json()).toEqual([
@@ -96,6 +97,77 @@ describe('Hạng mục logwork do Admin quản lý (#67)', () => {
       expect((await send('POST', `${PATH}/reorder`, body)).status).toBe(400);
     }
     expect(await h.repos.logworkCategories.list()).toEqual([a, b]);
+  });
+});
+
+describe('Mã ClickUp của hạng mục (#244)', () => {
+  test('thêm kèm mã: cắt khoảng trắng hai đầu; ô trống thì không có mã; không ép format', async () => {
+    const { send } = setup();
+    const res = await send('POST', PATH, { name: 'Backend Development', clickUpCode: '  BE  ' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ id: expect.any(String) as string, name: 'Backend Development', active: true, clickUpCode: 'BE' });
+    for (const [name, clickUpCode] of [['Internal', '   '], ['Meeting', '']] as const) {
+      expect(await (await send('POST', PATH, { name, clickUpCode })).json()).toMatchObject({ name, clickUpCode: null });
+    }
+    expect(await (await send('POST', PATH, { name: 'Mobile', clickUpCode: 'mobile app' })).json()).toMatchObject({
+      clickUpCode: 'mobile app',
+    });
+  });
+
+  test('sửa chỉ mã là thay đổi hợp lệ: đổi mã, rồi xóa mã bằng chuỗi rỗng; tên và trạng thái giữ nguyên', async () => {
+    const { send, add } = setup();
+    const a = await add('Backend Development');
+    const changed = await send('PUT', `${PATH}/${a.id}`, { clickUpCode: ' BE ' });
+    expect(changed.status).toBe(200);
+    expect(await changed.json()).toEqual({ ...a, clickUpCode: 'BE' });
+    expect(await (await send('PUT', `${PATH}/${a.id}`, { clickUpCode: 'Back' })).json()).toEqual({ ...a, clickUpCode: 'Back' });
+    expect(await (await send('PUT', `${PATH}/${a.id}`, { clickUpCode: '' })).json()).toEqual({ ...a, clickUpCode: null });
+    expect(await (await send('PUT', `${PATH}/${a.id}`, { name: 'Backend' })).json()).toEqual({ ...a, name: 'Backend', clickUpCode: null });
+  });
+
+  test('mã quá 20 ký tự, sai kiểu hoặc trùng mã hạng mục khác (không phân biệt hoa thường): 400, không đổi gì', async () => {
+    const { h, send } = setup();
+    const a = (await (await send('POST', PATH, { name: 'Backend', clickUpCode: 'BE' })).json()) as LogworkCategoryDto;
+    const b = (await (await send('POST', PATH, { name: 'Frontend', clickUpCode: 'FE' })).json()) as LogworkCategoryDto;
+    expect((await send('POST', PATH, { name: 'Twenty', clickUpCode: 'x'.repeat(20) })).status).toBe(200);
+    const before = await h.repos.logworkCategories.list();
+    for (const body of [
+      { name: 'Ops', clickUpCode: 'x'.repeat(21) },
+      { name: 'Ops', clickUpCode: 5 },
+      { name: 'Ops', clickUpCode: ' be ' },
+    ]) {
+      const res = await send('POST', PATH, body);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: expect.any(String) as string });
+    }
+    for (const body of [{ clickUpCode: 'x'.repeat(21) }, { clickUpCode: 5 }, { clickUpCode: 'be' }, { name: 'Web', clickUpCode: 'Be' }]) {
+      const res = await send('PUT', `${PATH}/${b.id}`, body);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: expect.any(String) as string });
+    }
+    expect(await h.repos.logworkCategories.list()).toEqual(before);
+    expect(before.slice(0, 2)).toEqual([a, b]);
+  });
+
+  test('lỗi mã trùng nêu mã, khác lỗi tên trùng', async () => {
+    const { send } = setup();
+    await send('POST', PATH, { name: 'Backend', clickUpCode: 'BE' });
+    expect(await (await send('POST', PATH, { name: 'Bridge', clickUpCode: 'be' })).json()).toEqual({
+      error: 'ClickUp code "be" is already used by another category.',
+    });
+    expect(await (await send('POST', PATH, { name: 'backend', clickUpCode: 'X' })).json()).toEqual({
+      error: 'Category "backend" already exists.',
+    });
+  });
+
+  test('CEO đặt mã như Admin; Member nhận 403, không đổi gì', async () => {
+    const { h, send, add } = setup();
+    const a = await add('Backend');
+    expect((await send('PUT', `${PATH}/${a.id}`, { clickUpCode: 'BE' }, MEMBER)).status).toBe(403);
+    expect((await send('POST', PATH, { name: 'Ops', clickUpCode: 'OP' }, MEMBER)).status).toBe(403);
+    expect(await h.repos.logworkCategories.list()).toEqual([a]);
+    expect(await (await send('PUT', `${PATH}/${a.id}`, { clickUpCode: 'BE' }, CEO)).json()).toEqual({ ...a, clickUpCode: 'BE' });
+    expect(await (await send('POST', PATH, { name: 'Ops', clickUpCode: 'OP' }, CEO)).json()).toMatchObject({ name: 'Ops', clickUpCode: 'OP' });
   });
 });
 

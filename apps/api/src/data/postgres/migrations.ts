@@ -413,6 +413,11 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE UNIQUE INDEX swap_workdays_date ON swap_workdays (date);
   `,
+  // Mã ClickUp của hạng mục logwork (issue #244): không bắt buộc, không trùng (không phân biệt hoa thường).
+  `
+  ALTER TABLE logwork_categories ADD COLUMN click_up_code text;
+  CREATE UNIQUE INDEX logwork_categories_click_up_code ON logwork_categories (lower(click_up_code));
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

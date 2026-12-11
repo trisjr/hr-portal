@@ -472,6 +472,8 @@ export interface LogworkCategoryDto {
   id: string;
   name: string;
   active: boolean;
+  /** Mã ClickUp: chữ ngắn thay cho tên trong tên bản lưu ClickUp; `null` khi chưa có. */
+  clickUpCode: string | null;
 }
 
 /**

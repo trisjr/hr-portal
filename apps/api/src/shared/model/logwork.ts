@@ -70,6 +70,11 @@ export interface LogworkCategory {
   id: string;
   name: string;
   active: boolean;
+  /**
+   * Mã ClickUp: chữ ngắn thay cho tên trong tên bản lưu ClickUp; `null` khi chưa có. Không trùng mã hạng mục khác, không
+   * phân biệt hoa thường. Không đổi việc gom dòng vào bản lưu (vẫn theo tên).
+   */
+  clickUpCode: string | null;
 }
 
 /** Tên các hạng mục đang dùng, giữ thứ tự: danh sách form thêm dòng hiện và danh sách lượt ghi chấp nhận. */

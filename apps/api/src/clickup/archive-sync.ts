@@ -28,7 +28,7 @@ export interface ClickUpSyncResult {
 
 export type ClickUpSyncDeps = Pick<
   BotDeps,
-  'clock' | 'rules' | 'config' | 'logger' | 'leaves' | 'requests' | 'logworkEntries'
+  'clock' | 'rules' | 'config' | 'logger' | 'leaves' | 'requests' | 'logworkEntries' | 'logworkCategories'
 > &
   CalendarRepos & {
   units: UnitRepo;
@@ -84,13 +84,18 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
   const { personnelId } = person;
   const monday = mondayOfIsoWeek(week);
   const sunday = addDays(monday, 6);
-  const [entries, archives, calendar, leaves, requests] = await Promise.all([
+  const [entries, archives, calendar, leaves, requests, allCategories] = await Promise.all([
     deps.logworkEntries.listRange(personnelId, monday, sunday),
     deps.clickUpArchives.listWeek(personnelId, week),
     loadCalendar(deps, monday, sunday),
     deps.leaves.listInRange(monday, sunday),
     deps.requests.listInRange(monday, sunday),
+    deps.logworkCategories.list(),
   ]);
+  // Chữ thay cho hạng mục trong tên task và tiêu đề: mã ClickUp của hạng mục cùng tên (không phân biệt hoa thường, kể
+  // cả hạng mục ngừng dùng); không có thì tên lưu trên dòng. Bản lưu vẫn gom theo tên.
+  const codes = new Map(allCategories.flatMap((c) => (c.clickUpCode === null ? [] : [[c.name.toLowerCase(), c.clickUpCode]])));
+  const labelOf = (category: string) => codes.get(category.toLowerCase()) ?? category;
   const categories = [...new Set([...entries.map((e) => e.category), ...archives.map((a) => a.category)])].sort();
   const days: LocalDate[] = [];
   for (let date = monday; date <= sunday; date = addDays(date, 1)) {
@@ -122,7 +127,7 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
   for (const category of categories) {
     const content = formatClickUpArchive({
       displayName: person.shortName ?? person.fullName,
-      category,
+      category: labelOf(category),
       week,
       days,
       entries: entries.filter((e: LogworkEntry) => e.category === category),

@@ -7,7 +7,7 @@ import type { CardLogEntry } from '../../shared/model/bot-state.js';
 import type { ClickUpArchive } from '../../shared/model/clickup-archive.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { Holiday, Leave } from '../../shared/model/leave.js';
-import type { LogworkDraft, LogworkEntry } from '../../shared/model/logwork.js';
+import type { LogworkCategory, LogworkDraft, LogworkEntry } from '../../shared/model/logwork.js';
 import type { NewHrRequest } from '../../shared/model/request.js';
 import { ExportNameConflictError, type ExportStore } from '../../shared/ports/export-store.js';
 import type {
@@ -775,48 +775,97 @@ export function describeRepoContract(
     test('add thêm vào cuối, đang dùng; list theo thứ tự hiển thị', async () => {
       const { logworkCategories } = await make();
       expect(await logworkCategories.list()).toEqual([]);
-      const a = await logworkCategories.add('HR Portal');
-      const b = await logworkCategories.add('Internal');
-      expect(a).toEqual({ id: expect.any(String) as string, name: 'HR Portal', active: true });
-      expect(b!.id).not.toBe(a!.id);
+      const a = (await logworkCategories.add('HR Portal')) as LogworkCategory;
+      const b = (await logworkCategories.add('Internal')) as LogworkCategory;
+      expect(a).toEqual({ id: expect.any(String) as string, name: 'HR Portal', active: true, clickUpCode: null });
+      expect(b.id).not.toBe(a.id);
       expect(await logworkCategories.list()).toEqual([a, b]);
     });
 
     test('add tên đã có (không phân biệt hoa thường, kể cả hạng mục ngừng dùng): null, không thêm', async () => {
       const { logworkCategories } = await make();
-      const a = await logworkCategories.add('HR Portal');
-      await logworkCategories.update(a!.id, { active: false });
-      expect(await logworkCategories.add('hr portal')).toBeNull();
+      const a = (await logworkCategories.add('HR Portal')) as LogworkCategory;
+      await logworkCategories.update(a.id, { active: false });
+      expect(await logworkCategories.add('hr portal')).toBe('duplicate-name');
       expect(await logworkCategories.list()).toEqual([{ ...a, active: false }]);
     });
 
     test('update đổi tên, ngừng dùng, dùng lại; giữ thứ tự', async () => {
       const { logworkCategories } = await make();
-      const a = await logworkCategories.add('HR Portal');
-      const b = await logworkCategories.add('Internal');
-      expect(await logworkCategories.update(a!.id, { name: 'HR Portal' })).toEqual({ ...a, name: 'HR Portal' });
-      expect(await logworkCategories.update(a!.id, { active: false })).toEqual({ ...a, name: 'HR Portal', active: false });
+      const a = (await logworkCategories.add('HR Portal')) as LogworkCategory;
+      const b = (await logworkCategories.add('Internal')) as LogworkCategory;
+      expect(await logworkCategories.update(a.id, { name: 'HR Portal' })).toEqual({ ...a, name: 'HR Portal' });
+      expect(await logworkCategories.update(a.id, { active: false })).toEqual({ ...a, name: 'HR Portal', active: false });
       expect(await logworkCategories.list()).toEqual([{ ...a, name: 'HR Portal', active: false }, b]);
-      expect(await logworkCategories.update(a!.id, { active: true })).toEqual({ ...a, name: 'HR Portal', active: true });
-      expect(await logworkCategories.update(b!.id, { name: 'INTERNAL' })).toEqual({ ...b, name: 'INTERNAL' });
+      expect(await logworkCategories.update(a.id, { active: true })).toEqual({ ...a, name: 'HR Portal', active: true });
+      expect(await logworkCategories.update(b.id, { name: 'INTERNAL' })).toEqual({ ...b, name: 'INTERNAL' });
     });
 
     test('update tên của hạng mục khác: duplicate; id không có: not-found; không đổi gì', async () => {
       const { logworkCategories } = await make();
-      const a = await logworkCategories.add('HR Portal');
-      const b = await logworkCategories.add('Internal');
-      expect(await logworkCategories.update(b!.id, { name: 'hr portal' })).toBe('duplicate');
+      const a = (await logworkCategories.add('HR Portal')) as LogworkCategory;
+      const b = (await logworkCategories.add('Internal')) as LogworkCategory;
+      expect(await logworkCategories.update(b.id, { name: 'hr portal' })).toBe('duplicate-name');
       for (const id of ['999999', 'abc', '', '99999999999']) {
         expect(await logworkCategories.update(id, { name: 'Khác' })).toBe('not-found');
       }
       expect(await logworkCategories.list()).toEqual([a, b]);
     });
 
+    test('add kèm mã ClickUp; update đổi mã, xóa mã (null), không gửi mã thì giữ nguyên', async () => {
+      const { logworkCategories } = await make();
+      const a = (await logworkCategories.add('Backend Development', { clickUpCode: 'BE' })) as LogworkCategory;
+      expect(a).toEqual({ id: expect.any(String) as string, name: 'Backend Development', active: true, clickUpCode: 'BE' });
+      expect(await logworkCategories.update(a.id, { active: false })).toEqual({ ...a, active: false });
+      expect(await logworkCategories.update(a.id, { clickUpCode: 'be dev' })).toEqual({ ...a, active: false, clickUpCode: 'be dev' });
+      expect(await logworkCategories.update(a.id, { clickUpCode: null })).toEqual({ ...a, active: false, clickUpCode: null });
+      expect(await logworkCategories.list()).toEqual([{ ...a, active: false, clickUpCode: null }]);
+    });
+
+    test('nhiều hạng mục không có mã cùng tồn tại; mã của chính hạng mục đó đổi hoa thường được', async () => {
+      const { logworkCategories } = await make();
+      const a = (await logworkCategories.add('A')) as LogworkCategory;
+      const b = (await logworkCategories.add('B', { clickUpCode: null })) as LogworkCategory;
+      const c = (await logworkCategories.add('C', { clickUpCode: 'cc' })) as LogworkCategory;
+      expect(await logworkCategories.update(c.id, { clickUpCode: 'CC' })).toEqual({ ...c, clickUpCode: 'CC' });
+      expect(await logworkCategories.list()).toEqual([a, b, { ...c, clickUpCode: 'CC' }]);
+    });
+
+    test('mã trùng mã hạng mục khác (không phân biệt hoa thường, kể cả ngừng dùng): duplicate-code, không đổi gì', async () => {
+      const { logworkCategories } = await make();
+      const a = (await logworkCategories.add('Backend', { clickUpCode: 'BE' })) as LogworkCategory;
+      await logworkCategories.update(a.id, { active: false });
+      const b = (await logworkCategories.add('Frontend', { clickUpCode: 'FE' })) as LogworkCategory;
+      expect(await logworkCategories.add('Bridge', { clickUpCode: 'be' })).toBe('duplicate-code');
+      expect(await logworkCategories.update(b.id, { clickUpCode: 'Be' })).toBe('duplicate-code');
+      expect(await logworkCategories.update(b.id, { name: 'Web', clickUpCode: 'BE' })).toBe('duplicate-code');
+      expect(await logworkCategories.add('backend', { clickUpCode: 'X' })).toBe('duplicate-name');
+      expect(await logworkCategories.list()).toEqual([{ ...a, active: false }, b]);
+    });
+
+    test('hai lượt ghi cùng lúc cùng một mã: chỉ một lượt được', async () => {
+      const { logworkCategories } = await make();
+      const added = await Promise.all([
+        logworkCategories.add('A', { clickUpCode: 'X' }),
+        logworkCategories.add('B', { clickUpCode: 'x' }),
+      ]);
+      expect(added.filter((r) => r === 'duplicate-code')).toHaveLength(1);
+      const c = (await logworkCategories.add('C')) as LogworkCategory;
+      const d = (await logworkCategories.add('D')) as LogworkCategory;
+      const updated = await Promise.all([
+        logworkCategories.update(c.id, { clickUpCode: 'Y' }),
+        logworkCategories.update(d.id, { clickUpCode: 'y' }),
+      ]);
+      expect(updated.filter((r) => r === 'duplicate-code')).toHaveLength(1);
+      const codes = (await logworkCategories.list()).map((x) => x.clickUpCode?.toLowerCase() ?? '-');
+      expect(codes.sort()).toEqual(['-', 'x', 'y']);
+    });
+
     test('reorder đặt thứ tự theo ids; ids không đúng tập mọi hạng mục: false, không đổi gì', async () => {
       const { logworkCategories } = await make();
-      const a = (await logworkCategories.add('A'))!;
-      const b = (await logworkCategories.add('B'))!;
-      const c = (await logworkCategories.add('C'))!;
+      const a = (await logworkCategories.add('A')) as LogworkCategory;
+      const b = (await logworkCategories.add('B')) as LogworkCategory;
+      const c = (await logworkCategories.add('C')) as LogworkCategory;
       await logworkCategories.update(b.id, { active: false });
       const inactiveB = { ...b, active: false };
       expect(await logworkCategories.reorder([c.id, a.id, b.id])).toBe(true);
@@ -825,7 +874,7 @@ export function describeRepoContract(
         expect(await logworkCategories.reorder(ids)).toBe(false);
       }
       expect(await logworkCategories.list()).toEqual([c, a, inactiveB]);
-      const d = (await logworkCategories.add('D'))!;
+      const d = (await logworkCategories.add('D')) as LogworkCategory;
       expect(await logworkCategories.list()).toEqual([c, a, inactiveB, d]);
     });
   });
