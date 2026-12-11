@@ -10,6 +10,7 @@ import {
   AlertCircleIcon,
   CheckCheckIcon,
   CheckIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ClipboardListIcon,
@@ -20,7 +21,7 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 
 import { api, ApiHttpError } from '@/api';
@@ -38,6 +39,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { PageHeader } from '@/components/ui/page-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -136,9 +138,9 @@ type DayTarget = { personnelId: string; workDate: string };
 
 /**
  * Bảng tháng: các tuần làm việc, mỗi ô một ngày nhập logwork tô theo trạng thái và dẫn tới panel của ngày đó. Ngày
- * không nhập logwork (lễ, chưa tới) chỉ có số mờ.
+ * không nhập logwork (lễ, chưa tới) chỉ có số mờ. Bấm ô thì mở panel của ngày đó (`onPick`) rồi cuộn tới.
  */
-function MonthIndex({ data }: { data: LogworkMonthDto }) {
+function MonthIndex({ data, onPick }: { data: LogworkMonthDto; onPick: (date: string) => void }) {
   const byDate = new Map(data.days.map((d) => [d.date, d]));
   const today = todayVn();
   const { required } = data;
@@ -184,6 +186,7 @@ function MonthIndex({ data }: { data: LogworkMonthDto }) {
                 href={`#day-${date}`}
                 aria-label={`${formatLongDate(date)}: ${statusText(day, required).toLowerCase()}`}
                 aria-current={date === today ? 'date' : undefined}
+                onClick={() => onPick(date)}
                 className={cn(
                   'flex h-11 items-center justify-center rounded-sm border font-mono text-sm font-semibold tabular-nums no-underline transition-colors hover:border-current md:h-9',
                   TONE[toneOf(day, required)].cell,
@@ -275,7 +278,8 @@ function NoticeAlert({ notice, className }: { notice: Notice; className?: string
 
 /**
  * Nút thêm dòng ở đầu panel ngày, mở dialog form. Dòng mới về thì form dựng lại rỗng nhưng dialog vẫn mở, giữ hạng mục vừa
- * chọn, để ghi tiếp dòng sau; server từ chối thì bản nháp còn nguyên và lỗi hiện ngay trong dialog.
+ * chọn, để ghi tiếp dòng sau; server từ chối thì bản nháp còn nguyên và lỗi hiện ngay trong dialog. Gửi dòng thì mở ngày
+ * đang gập (`onAdd`) để thấy dòng mới.
  */
 function AddLine({
   day,
@@ -284,6 +288,7 @@ function AddLine({
   base,
   act,
   notice,
+  onAdd,
 }: {
   day: LogworkDayDto;
   required: boolean;
@@ -291,6 +296,7 @@ function AddLine({
   base: DayTarget;
   act: Act;
   notice: Notice | null;
+  onAdd: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState('');
@@ -325,6 +331,7 @@ function AddLine({
           act={act}
           onSubmit={(fields) => {
             setCategory(fields.category);
+            onAdd();
             act.run(busyKey, { verb: 'addLogwork', ...base, ...fields });
           }}
           onCancel={() => setOpen(false)}
@@ -496,7 +503,10 @@ function DraftsPanel({
   );
 }
 
-/** Một ngày nhập logwork: ngày, trạng thái và nút thêm dòng khi sửa được (tháng chưa chốt, logwork của mình), rồi các dòng. */
+/**
+ * Một ngày nhập logwork: ngày, trạng thái và nút thêm dòng khi sửa được (tháng chưa chốt, logwork của mình), rồi các dòng.
+ * Các dòng gập lại được, bấm tiêu đề ngày để mở hay đóng; thông báo của lượt ghi nằm ngoài phần gập nên ngày đóng vẫn thấy.
+ */
 function DayPanel({
   day,
   required,
@@ -505,6 +515,8 @@ function DayPanel({
   base,
   act,
   notice,
+  open,
+  onOpenChange,
 }: {
   day: LogworkDayDto;
   required: boolean;
@@ -513,52 +525,89 @@ function DayPanel({
   base: DayTarget;
   act: Act;
   notice: Notice | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const headingId = useId();
   const tone = toneOf(day, required);
+  const entries = day.entries.length > 0;
+  // Thanh chuyển tháng đã nêu năm: bỏ năm cho tiêu đề vừa một dòng trên điện thoại, trình đọc màn hình vẫn đọc đủ.
+  const date = (
+    <time dateTime={day.date}>
+      {formatLongDate(day.date).slice(0, -5)}
+      <span className="sr-only">{formatLongDate(day.date).slice(-5)}</span>
+    </time>
+  );
 
   return (
-    <section
-      id={`day-${day.date}`}
-      aria-labelledby={headingId}
-      className={cn('scroll-mt-20 rounded-md border bg-card', tone === 'leave' && 'border-dashed bg-muted/40')}
-    >
-      <div className="flex items-center justify-between gap-3 px-3.5 py-2">
-        <h2 id={headingId} className="label-caps text-label">
-          {/* Thanh chuyển tháng đã nêu năm: bỏ năm cho tiêu đề vừa một dòng trên điện thoại, trình đọc màn hình vẫn đọc đủ. */}
-          <time dateTime={day.date}>
-            {formatLongDate(day.date).slice(0, -5)}
-            <span className="sr-only">{formatLongDate(day.date).slice(-5)}</span>
-          </time>
-        </h2>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <p className={cn('label-caps', TONE[tone].status)}>{statusText(day, required)}</p>
-          {!readOnly && <AddLine day={day} required={required} categories={categories} base={base} act={act} notice={notice} />}
+    <Collapsible asChild open={open} onOpenChange={onOpenChange}>
+      <section
+        id={`day-${day.date}`}
+        aria-labelledby={headingId}
+        className={cn('scroll-mt-20 rounded-md border bg-card', tone === 'leave' && 'border-dashed bg-muted/40')}
+      >
+        <div className="flex items-center justify-between gap-3 px-3.5 py-2">
+          <h2 id={headingId} className="label-caps min-w-0 flex-1 text-label">
+            {entries ? (
+              // Cả phần tiêu đề là nút gập, ô bấm cao như nút Add line bên cạnh.
+              <CollapsibleTrigger className="group -my-1.5 flex min-h-11 w-full items-center gap-1.5 rounded-sm text-left uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background md:min-h-8">
+                <ChevronDownIcon
+                  aria-hidden="true"
+                  className="size-4 shrink-0 -rotate-90 transition-transform group-data-[state=open]:rotate-0"
+                />
+                {date}
+              </CollapsibleTrigger>
+            ) : (
+              // Ngày chưa có dòng không có gì để gập: chừa chỗ mũi tên cho ngày thẳng cột với các ngày khác.
+              <span className="flex items-center gap-1.5">
+                <span aria-hidden="true" className="size-4 shrink-0" />
+                {date}
+              </span>
+            )}
+          </h2>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <p className={cn('label-caps', TONE[tone].status)}>{statusText(day, required)}</p>
+            {!readOnly && (
+              <AddLine
+                day={day}
+                required={required}
+                categories={categories}
+                base={base}
+                act={act}
+                notice={notice}
+                onAdd={() => onOpenChange(true)}
+              />
+            )}
+          </div>
         </div>
-      </div>
-      {day.entries.length > 0 && (
-        <ul aria-label={`Logwork on ${formatDate(day.date)}`} className="divide-y border-t">
-          {/* Khóa theo cả nội dung: sửa thành công thì dòng dựng lại và đóng form sửa. */}
-          {day.entries.map((e) => (
-            <EntryRow
-              key={entryKey(e)}
-              entry={e}
-              categories={categories}
-              base={base}
-              act={act}
-              readOnly={readOnly}
-            />
-          ))}
-        </ul>
-      )}
-      {notice !== null && <NoticeAlert notice={notice} className="mx-3.5 my-3 w-auto" />}
-    </section>
+        {entries && (
+          <CollapsibleContent asChild>
+            <ul aria-label={`Logwork on ${formatDate(day.date)}`} className="divide-y border-t">
+              {/* Khóa theo cả nội dung: sửa thành công thì dòng dựng lại và đóng form sửa. */}
+              {day.entries.map((e) => (
+                <EntryRow
+                  key={entryKey(e)}
+                  entry={e}
+                  categories={categories}
+                  base={base}
+                  act={act}
+                  readOnly={readOnly}
+                />
+              ))}
+            </ul>
+          </CollapsibleContent>
+        )}
+        {notice !== null && <NoticeAlert notice={notice} className="mx-3.5 my-3 w-auto" />}
+      </section>
+    </Collapsible>
   );
 }
 
 /**
  * Các ngày của tháng: bảng tháng và panel từng ngày, hoặc lời báo khi không có ngày nào. `aside` (panel ClickUp) nằm ngay
- * dưới bảng tháng. Từ `lg` cả cột trái dính khi cuộn; màn thấp không chứa hết thì cột tự cuộn, không bị cắt đáy.
+ * dưới bảng tháng. Từ `lg` cả cột trái dính khi cuộn; màn thấp không chứa hết thì cột tự cuộn, không bị cắt đáy. Chỉ hôm
+ * nay và ngày ở `#day-…` của đường dẫn mở sẵn, các ngày khác gập cho trang không quá dài; bấm ô ở bảng tháng hay thêm
+ * dòng thì mở ngày đó.
  */
 function MonthDays({
   data,
@@ -571,6 +620,18 @@ function MonthDays({
   writes: ReturnType<typeof useLogworkWrites>;
   aside: ReactNode;
 }) {
+  const { hash } = useLocation();
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => {
+    const linked = /^#day-(\d{4}-\d{2}-\d{2})$/.exec(hash)?.[1];
+    return new Set(linked === undefined ? [todayVn()] : [todayVn(), linked]);
+  });
+  const toggle = (date: string, on: boolean) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(date);
+      else next.delete(date);
+      return next;
+    });
   const icon = <ClipboardListIcon className="size-5" aria-hidden="true" />;
   // Người ghi tự nguyện (ADR 0013): trang như người phải logwork, kèm một dòng báo logwork không bắt buộc.
   const optional = !data.required && (
@@ -603,7 +664,7 @@ function MonthDays({
       {optional}
       <div className="grid gap-3 sm:gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-8">
         <div className="flex flex-col gap-3 sm:gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto">
-          <MonthIndex data={data} />
+          <MonthIndex data={data} onPick={(date) => toggle(date, true)} />
           {aside}
         </div>
         <div className="flex flex-col gap-3 sm:gap-4">
@@ -617,6 +678,8 @@ function MonthDays({
               base={{ personnelId: data.person.personnelId, workDate: day.date }}
               act={writes.actFor(day.date)}
               notice={writes.notice?.date === day.date ? writes.notice : null}
+              open={open.has(day.date)}
+              onOpenChange={(on) => toggle(day.date, on)}
             />
           ))}
         </div>
