@@ -10,16 +10,10 @@ import { unitOf } from '../../src/reports/testing/fixtures.js';
 import { workCalendar } from '../../src/shared/calendar.js';
 import type { Employee } from '../../src/shared/model/employee.js';
 import { loadReport } from '../../src/site/reports.js';
-import { checkOutOf, d, messageIn, metricsOf, sectionOf, SiteSim, viewIn } from './support.js';
+import { CATEGORIES, CATEGORY_OPTIONS, checkOutOf, d, messageIn, metricsOf, sectionOf, SiteSim, viewIn } from './support.js';
 
 /** Thứ 2. */
 const DAY = '2026-12-07';
-const CATEGORIES = ['HR Portal', 'Internal'];
-/** Hạng mục `CATEGORIES` trong ô chọn của form logwork: chưa có mô tả. */
-const CATEGORY_OPTIONS = [
-  { name: 'HR Portal', description: null },
-  { name: 'Internal', description: null },
-];
 const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
 const FULL_DAY = { inMorning: '08:00', outMorning: '12:00', inAfternoon: '13:30', outAfternoon: '17:30' };
 

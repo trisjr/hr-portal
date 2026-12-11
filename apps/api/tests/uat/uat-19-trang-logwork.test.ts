@@ -6,16 +6,10 @@ import type { LogworkMonthDto } from '@hr-portal/contract';
 import { describe, expect, it } from 'vitest';
 import { FIXTURE_EMPLOYEES, vn } from '../../src/bot/testing/fixtures.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
-import { checkOutOf, d, messageIn, SiteSim, viewIn } from './support.js';
+import { CATEGORIES, CATEGORY_OPTIONS, checkOutOf, d, messageIn, SiteSim, viewIn } from './support.js';
 
 /** Thứ 2. */
 const MONDAY = '2026-12-07';
-const CATEGORIES = ['HR Portal', 'Internal'];
-/** Hạng mục `CATEGORIES` trong ô chọn của form logwork: chưa có mô tả. */
-const CATEGORY_OPTIONS = [
-  { name: 'HR Portal', description: null },
-  { name: 'Internal', description: null },
-];
 const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
 const FULL_DAY = { inMorning: '08:00', outMorning: '12:00', inAfternoon: '13:30', outAfternoon: '17:30' };
 
