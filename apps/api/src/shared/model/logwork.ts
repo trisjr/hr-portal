@@ -93,6 +93,15 @@ export interface LogworkCategoryOption {
 export const activeCategoryOptions = (categories: LogworkCategory[]): LogworkCategoryOption[] =>
   categories.filter((c) => c.active).map(({ name, description }) => ({ name, description }));
 
+/**
+ * Chữ thay cho hạng mục `category` (tên lưu trên dòng) trong bản lưu ClickUp: mã ClickUp của hạng mục cùng tên (không
+ * phân biệt hoa thường, kể cả hạng mục ngừng dùng); không có thì chính `category`.
+ */
+export function clickUpLabelOf(categories: LogworkCategory[], category: string): string {
+  const key = category.toLowerCase();
+  return categories.find((c) => c.name.toLowerCase() === key)?.clickUpCode ?? category;
+}
+
 /** Link của dòng logwork chỉ nhận `http:` và `https:`. */
 export function isLogworkLink(s: string): boolean {
   try {

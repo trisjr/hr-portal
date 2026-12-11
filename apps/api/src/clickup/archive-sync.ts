@@ -6,7 +6,7 @@ import { loadCalendar, type CalendarRepos } from '../shared/calendar.js';
 import { KeyedQueue } from '../shared/keyed-queue.js';
 import { archiveTaskLinks, isoWeekLabel, type ClickUpArchive, type ClickUpSyncOutcome } from '../shared/model/clickup-archive.js';
 import type { Employee } from '../shared/model/employee.js';
-import type { LogworkEntry } from '../shared/model/logwork.js';
+import { clickUpLabelOf, type LogworkEntry } from '../shared/model/logwork.js';
 import { findUnit } from '../shared/model/unit.js';
 import type { ClickUpList, ClickUpPort, ClickUpResult } from '../shared/ports/clickup.js';
 import type { ClickUpArchiveRepo, UnitRepo } from '../shared/ports/repos.js';
@@ -92,10 +92,6 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
     deps.requests.listInRange(monday, sunday),
     deps.logworkCategories.list(),
   ]);
-  // Chữ thay cho hạng mục trong tên task và tiêu đề: mã ClickUp của hạng mục cùng tên (không phân biệt hoa thường, kể
-  // cả hạng mục ngừng dùng); không có thì tên lưu trên dòng. Bản lưu vẫn gom theo tên.
-  const codes = new Map(allCategories.flatMap((c) => (c.clickUpCode === null ? [] : [[c.name.toLowerCase(), c.clickUpCode]])));
-  const labelOf = (category: string) => codes.get(category.toLowerCase()) ?? category;
   const categories = [...new Set([...entries.map((e) => e.category), ...archives.map((a) => a.category)])].sort();
   const days: LocalDate[] = [];
   for (let date = monday; date <= sunday; date = addDays(date, 1)) {
@@ -127,7 +123,8 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
   for (const category of categories) {
     const content = formatClickUpArchive({
       displayName: person.shortName ?? person.fullName,
-      category: labelOf(category),
+      // Tên task và tiêu đề dùng mã ClickUp nếu có; bản lưu vẫn gom theo tên.
+      category: clickUpLabelOf(allCategories, category),
       week,
       days,
       entries: entries.filter((e: LogworkEntry) => e.category === category),
