@@ -782,7 +782,7 @@ export function describeRepoContract(
       expect(await logworkCategories.list()).toEqual([a, b]);
     });
 
-    test('add tên đã có (không phân biệt hoa thường, kể cả hạng mục ngừng dùng): null, không thêm', async () => {
+    test('add tên đã có (không phân biệt hoa thường, kể cả hạng mục ngừng dùng): duplicate-name, không thêm', async () => {
       const { logworkCategories } = await make();
       const a = (await logworkCategories.add('HR Portal')) as LogworkCategory;
       await logworkCategories.update(a.id, { active: false });
@@ -801,7 +801,7 @@ export function describeRepoContract(
       expect(await logworkCategories.update(b.id, { name: 'INTERNAL' })).toEqual({ ...b, name: 'INTERNAL' });
     });
 
-    test('update tên của hạng mục khác: duplicate; id không có: not-found; không đổi gì', async () => {
+    test('update tên của hạng mục khác: duplicate-name; id không có: not-found; không đổi gì', async () => {
       const { logworkCategories } = await make();
       const a = (await logworkCategories.add('HR Portal')) as LogworkCategory;
       const b = (await logworkCategories.add('Internal')) as LogworkCategory;
