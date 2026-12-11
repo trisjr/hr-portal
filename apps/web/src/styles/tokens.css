@@ -26,6 +26,9 @@
   --primary-soft: #fff4d1;
   --primary-soft-foreground: #6b4600;
   --primary-border: #a87c00;
+  /* Nền nút primary đậm để chữ trắng đạt tương phản 4,5:1. */
+  --primary-solid: #946c00;
+  --primary-solid-hover: #806000;
 
   /* Steel Blue: secondary edges and large display emphasis. Label: uppercase section labels. */
   --steel: #1f63a8;
@@ -118,6 +121,8 @@
   --primary-soft: #1f1906;
   --primary-soft-foreground: #ecd27f;
   --primary-border: #5e4c17;
+  --primary-solid: #946c00;
+  --primary-solid-hover: #806000;
 
   --steel: #3f72a3;
   --label: #5b90bc;
@@ -194,6 +199,8 @@
     --primary-soft: #1f1906;
     --primary-soft-foreground: #ecd27f;
     --primary-border: #5e4c17;
+    --primary-solid: #946c00;
+    --primary-solid-hover: #806000;
 
     --steel: #3f72a3;
     --label: #5b90bc;
@@ -272,6 +279,8 @@
   --color-primary-soft: var(--primary-soft);
   --color-primary-soft-foreground: var(--primary-soft-foreground);
   --color-primary-border: var(--primary-border);
+  --color-primary-solid: var(--primary-solid);
+  --color-primary-solid-hover: var(--primary-solid-hover);
 
   --color-steel: var(--steel);
   --color-label: var(--label);
