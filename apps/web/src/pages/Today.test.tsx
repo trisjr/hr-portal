@@ -399,7 +399,11 @@ test('ngày có mốc Admin chấm hộ: hiện ghi chú, không cờ thì khôn
   expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
 });
 
-const CATEGORIES = ['Dev', 'Review', 'Meeting'];
+const CATEGORIES = [
+  { name: 'Dev', description: null },
+  { name: 'Review', description: null },
+  { name: 'Meeting', description: null },
+];
 const editor = (entries: LogworkEditorDto['entries'] = [], required = true): LogworkEditorDto => ({ required, categories: CATEGORIES, entries });
 const afternoonCheckOut = (state: CheckOutViewDto['state'], lw: LogworkEditorDto | null) =>
   today({

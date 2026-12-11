@@ -15,6 +15,11 @@ import { checkOutOf, d, messageIn, metricsOf, sectionOf, SiteSim, viewIn } from 
 /** Thứ 2. */
 const DAY = '2026-12-07';
 const CATEGORIES = ['HR Portal', 'Internal'];
+/** Hạng mục `CATEGORIES` trong ô chọn của form logwork: chưa có mô tả. */
+const CATEGORY_OPTIONS = [
+  { name: 'HR Portal', description: null },
+  { name: 'Internal', description: null },
+];
 const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
 const FULL_DAY = { inMorning: '08:00', outMorning: '12:00', inAfternoon: '13:30', outAfternoon: '17:30' };
 
@@ -55,10 +60,10 @@ describe('Màn Check-out chiều của người ghi tự nguyện', () => {
   it('có form, không cảnh báo (required false); thêm, sửa, xóa dòng như mọi người; người phải logwork có required true', async () => {
     const { h, sim } = await setup();
     const shown = await untilCheckOut(sim, 'TNM002');
-    expect(checkOutOf(shown).logworkEditor).toEqual({ required: false, categories: CATEGORIES, entries: [] });
+    expect(checkOutOf(shown).logworkEditor).toEqual({ required: false, categories: CATEGORY_OPTIONS, entries: [] });
     expect(checkOutOf(await untilCheckOut(sim, 'TNM001')).logworkEditor).toEqual({
       required: true,
-      categories: CATEGORIES,
+      categories: CATEGORY_OPTIONS,
       entries: [],
     });
 
@@ -72,7 +77,7 @@ describe('Màn Check-out chiều của người ghi tự nguyện', () => {
       'Choose a category from the list.',
     );
     const deleted = viewIn(await sim.pressDeleteLogwork('TNM002', edited, lineId));
-    expect(checkOutOf(deleted).logworkEditor).toEqual({ required: false, categories: CATEGORIES, entries: [] });
+    expect(checkOutOf(deleted).logworkEditor).toEqual({ required: false, categories: CATEGORY_OPTIONS, entries: [] });
     expect(await h.repos.logworkEntries.listDay('TNM002', d(DAY))).toEqual([]);
   });
 });
@@ -86,7 +91,7 @@ describe('Trang Logwork của người ghi tự nguyện', () => {
     viewIn(await sim.addLogworkOn('TNM002', '2026-12-08', LINE));
 
     const page = await sim.logworkPage('TNM002', '2026-12');
-    expect(page).toMatchObject({ required: false, closed: false, categories: CATEGORIES });
+    expect(page).toMatchObject({ required: false, closed: false, categories: CATEGORY_OPTIONS });
     expect(page.days.map((x) => x.date)).toEqual([
       '2026-12-14',
       '2026-12-10',

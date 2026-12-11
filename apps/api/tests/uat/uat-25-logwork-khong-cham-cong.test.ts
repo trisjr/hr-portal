@@ -12,6 +12,11 @@ import { d, messageIn, SiteSim, viewIn } from './support.js';
 const CEO = 'TNM030';
 const START = '2026-12-09';
 const CATEGORIES = ['HR Portal', 'Internal'];
+/** Hạng mục `CATEGORIES` trong ô chọn của form logwork: chưa có mô tả. */
+const CATEGORY_OPTIONS = [
+  { name: 'HR Portal', description: null },
+  { name: 'Internal', description: null },
+];
 const LINE = { category: 'HR Portal', content: 'Duyệt kế hoạch quý' };
 const EMPLOYEES = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === CEO ? { ...e, startDate: d(START) } : e));
 
@@ -57,7 +62,7 @@ describe('Người không chấm công ghi logwork', () => {
     const { sim } = await setup();
     viewIn(await sim.addLogworkOn(CEO, '2026-12-09', LINE));
     const page = await sim.logworkPage(CEO, '2026-12');
-    expect(page).toMatchObject({ required: false, closed: false, categories: CATEGORIES });
+    expect(page).toMatchObject({ required: false, closed: false, categories: CATEGORY_OPTIONS });
     expect(page.days.map((x) => x.date)).toEqual(['2026-12-14', '2026-12-10', '2026-12-09']);
     expect(page.days.find((x) => x.date === '2026-12-09')?.entries.map((e) => e.content)).toEqual([LINE.content]);
 

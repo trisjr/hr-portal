@@ -29,7 +29,12 @@ const TODAY = todayVn();
 const THIS_MONTH = TODAY.slice(0, 7);
 const LAST_MONTH = new Date(Date.UTC(Number(THIS_MONTH.slice(0, 4)), Number(THIS_MONTH.slice(5)) - 2, 1)).toISOString().slice(0, 7);
 const month = state === 'open' || state === 'loading' || state === 'error' ? THIS_MONTH : LAST_MONTH;
-const CATEGORIES = ['Dev', 'Review', 'Meeting', 'Support'];
+const CATEGORIES = [
+  { name: 'Dev', description: 'Viết, sửa và kiểm thử code' },
+  { name: 'Review', description: 'Đọc và góp ý PR của người khác' },
+  { name: 'Meeting', description: null },
+  { name: 'Support', description: null },
+];
 
 /** Mẫu dòng của một ngày; `at` là giờ thêm `HH:MM` trong chính ngày đó. */
 const LINES: (Omit<LogworkEntryDto, 'lineId' | 'addedAt'> & { at: string })[][] = [

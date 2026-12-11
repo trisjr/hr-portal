@@ -21,12 +21,12 @@ function setup() {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   const add = async (name: string) => (await (await send('POST', PATH, { name })).json()) as LogworkCategoryDto;
-  /** Hạng mục trên form logwork của màn Check-out chiều TNM001 trong trang Hôm nay. */
+  /** Tên các hạng mục trên form logwork của màn Check-out chiều TNM001 trong trang Hôm nay. */
   const checkOutCategories = async () => {
     const today = (await (await send('GET', '/api/today', undefined, MEMBER)).json()) as TodayDto;
     const views = today.punches.map((p) => p.view);
     const checkOut = views.find((v) => v.kind === 'checkOut' && v.view.shift === 'AFTERNOON');
-    return checkOut?.kind === 'checkOut' ? checkOut.view.logworkEditor?.categories : undefined;
+    return checkOut?.kind === 'checkOut' ? checkOut.view.logworkEditor?.categories.map((c) => c.name) : undefined;
   };
   return { h, send, add, checkOutCategories };
 }

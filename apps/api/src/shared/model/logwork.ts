@@ -79,9 +79,19 @@ export interface LogworkCategory {
   description: string | null;
 }
 
-/** Tên các hạng mục đang dùng, giữ thứ tự: danh sách form thêm dòng hiện và danh sách lượt ghi chấp nhận. */
+/** Tên các hạng mục đang dùng, giữ thứ tự: danh sách lượt ghi chấp nhận. */
 export const activeCategoryNames = (categories: LogworkCategory[]): string[] =>
   categories.filter((c) => c.active).map((c) => c.name);
+
+/** Một hạng mục trong ô chọn của form logwork: lượt ghi gửi `name`, form hiện `description` dưới ô chọn. Không có mã ClickUp. */
+export interface LogworkCategoryOption {
+  name: string;
+  description: string | null;
+}
+
+/** Các hạng mục đang dùng cho ô chọn của form logwork (và agent AI), giữ thứ tự. */
+export const activeCategoryOptions = (categories: LogworkCategory[]): LogworkCategoryOption[] =>
+  categories.filter((c) => c.active).map(({ name, description }) => ({ name, description }));
 
 /** Link của dòng logwork chỉ nhận `http:` và `https:`. */
 export function isLogworkLink(s: string): boolean {

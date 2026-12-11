@@ -134,10 +134,10 @@ describe('client MCP SDK', () => {
 });
 
 describe('get_logwork_context', () => {
-  test('trả chủ token, hôm nay theo giờ VN, hạng mục đang dùng theo thứ tự Admin và giờ chốt tháng này, tháng trước', async () => {
+  test('trả chủ token, hôm nay theo giờ VN, hạng mục đang dùng kèm mô tả (không có mã ClickUp) theo thứ tự Admin và giờ chốt tháng này, tháng trước', async () => {
     const { t, connect, createToken } = await setup();
     const categories = t.repos.logworkCategories;
-    const dev = (await categories.add('Dev')) as LogworkCategory;
+    const dev = (await categories.add('Dev', { clickUpCode: 'DEV', description: 'Viết và sửa code' })) as LogworkCategory;
     const old = (await categories.add('Old')) as LogworkCategory;
     const meeting = (await categories.add('Meeting')) as LogworkCategory;
     await categories.update(old.id, { active: false });
@@ -153,7 +153,10 @@ describe('get_logwork_context', () => {
       person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn A' },
       required: true,
       today: '2026-12-07',
-      categories: ['Meeting', 'Dev'],
+      categories: [
+        { name: 'Meeting', description: null },
+        { name: 'Dev', description: 'Viết và sửa code' },
+      ],
       months: [
         { month: '2026-12', closesAt: '2027-01-01T03:30:00.000Z', closed: false },
         { month: '2026-11', closesAt: '2026-12-01T03:30:00.000Z', closed: true },

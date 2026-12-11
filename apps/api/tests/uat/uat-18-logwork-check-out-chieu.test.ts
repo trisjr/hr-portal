@@ -10,6 +10,11 @@ import { checkOutOf, d, messageIn, SiteSim, viewIn } from './support.js';
 /** Thứ 2, ngày test. */
 const DAY = '2026-12-07';
 const CATEGORIES = ['HR Portal', 'Internal'];
+/** Hạng mục `CATEGORIES` trong ô chọn của form logwork: chưa có mô tả. */
+const CATEGORY_OPTIONS = [
+  { name: 'HR Portal', description: null },
+  { name: 'Internal', description: null },
+];
 
 const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
 
@@ -49,7 +54,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
   it('thêm dòng: LogworkStatus Có, ClickUpTasks là giờ và nội dung dòng, màn trả về liệt kê dòng; sửa cập nhật; xóa dòng cuối về Không', async () => {
     const { sim } = await setup();
     const shown = await untilCheckOut(sim);
-    expect(checkOutOf(shown).logworkEditor).toEqual({ required: true, categories: CATEGORIES, entries: [] });
+    expect(checkOutOf(shown).logworkEditor).toEqual({ required: true, categories: CATEGORY_OPTIONS, entries: [] });
 
     sim.at(DAY, '17:32');
     const added = viewIn(await sim.pressAddLogwork('TNM001', shown, LINE));
@@ -76,7 +81,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     for (const line of checkOutOf(edited).logworkEditor!.entries) {
       view = viewIn(await sim.pressDeleteLogwork('TNM001', view, line.lineId));
     }
-    expect(checkOutOf(view).logworkEditor).toEqual({ required: true, categories: CATEGORIES, entries: [] });
+    expect(checkOutOf(view).logworkEditor).toEqual({ required: true, categories: CATEGORY_OPTIONS, entries: [] });
     expect(await sim.record('TNM001', DAY)).toMatchObject({ logworkStatus: 'MISSING', clickUpTasks: null });
   });
 
@@ -86,7 +91,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     sim.at(DAY, '17:45');
     const after = checkOutOf(await sim.pressPunch('TNM001', shown));
     expect(after.state).toEqual({ kind: 'done', outAt: vn(DAY, '17:45'), note: null });
-    expect(after.logworkEditor).toEqual({ required: true, categories: CATEGORIES, entries: [] });
+    expect(after.logworkEditor).toEqual({ required: true, categories: CATEGORY_OPTIONS, entries: [] });
     expect(await sim.record('TNM001', DAY)).toMatchObject({ outAfternoon: vn(DAY, '17:45'), logworkStatus: 'MISSING' });
   });
 
@@ -117,7 +122,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     sim.at(DAY, '18:40');
     const late = await sim.viewFor('TNM001', CHECK_OUT_PM(DAY));
     expect(checkOutOf(late).state).toEqual({ kind: 'done', outAt: vn(DAY, '17:45'), note: null });
-    expect(checkOutOf(late).logworkEditor).toEqual({ required: true, categories: CATEGORIES, entries: [] });
+    expect(checkOutOf(late).logworkEditor).toEqual({ required: true, categories: CATEGORY_OPTIONS, entries: [] });
     const added = viewIn(await sim.pressAddLogwork('TNM001', late, LINE));
     expect(entriesOf(added)).toEqual([LINE]);
     expect((await sim.record('TNM001', DAY))?.logworkStatus).toBe('LOGGED');
@@ -136,7 +141,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     sim.at(DAY, '23:59');
     const expired = await sim.viewFor('TNM001', CHECK_OUT_PM(DAY));
     expect(checkOutOf(expired).state).toEqual({ kind: 'expired', outAt: null });
-    expect(checkOutOf(expired).logworkEditor).toEqual({ required: true, categories: CATEGORIES, entries: [] });
+    expect(checkOutOf(expired).logworkEditor).toEqual({ required: true, categories: CATEGORY_OPTIONS, entries: [] });
     const added = viewIn(await sim.pressAddLogwork('TNM001', expired, LINE));
     expect(checkOutOf(added).state).toEqual({ kind: 'expired', outAt: null });
     expect(entriesOf(added)).toEqual([LINE]);
@@ -224,7 +229,7 @@ describe('Hạng mục logwork do Admin quản lý (#67)', () => {
     await deactivate(h, 'HR Portal');
 
     const view = await sim.viewFor('TNM001', CHECK_OUT_PM(DAY));
-    expect(checkOutOf(view).logworkEditor?.categories).toEqual(['Internal']);
+    expect(checkOutOf(view).logworkEditor?.categories).toEqual([{ name: 'Internal', description: null }]);
     expect(entriesOf(view)).toEqual([LINE]);
     expect(messageIn(await sim.pressAddLogwork('TNM001', view, { ...LINE, content: 'Dòng mới' }))).toBe(
       'Choose a category from the list.',

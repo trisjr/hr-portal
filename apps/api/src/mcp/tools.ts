@@ -7,7 +7,7 @@ import { addFromAgent, logDraftWrite } from '../bot/handlers/logwork.js';
 import { discardDraft, editDraft } from '../bot/handlers/logwork-draft.js';
 import { firstDayOf, monthClosesAt, monthOf, previousMonthOf } from '../jobs/schedule.js';
 import { mustLogwork, type Employee } from '../shared/model/employee.js';
-import { activeCategoryNames, DRAFT_ID_PREFIX } from '../shared/model/logwork.js';
+import { activeCategoryOptions, DRAFT_ID_PREFIX } from '../shared/model/logwork.js';
 import { localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { TOOL_CALLS_PER_MINUTE, type ToolKind, type ToolRateLimiter } from './rate-limit.js';
@@ -57,6 +57,8 @@ const entry = z.object({
 
 const dayLines = z.array(entry);
 /** Bản nháp logwork trong kết quả tool đọc, có cờ `draft` để agent không lẫn với dòng logwork. */
+/** Hạng mục đang dùng: agent gửi `name` làm `category`; `description` giải thích hạng mục, `null` khi chưa có. */
+const categoryOption = z.object({ name: z.string(), description: z.string().nullable() });
 const draftEntry = z.object({
   draft: z.literal(true),
   draftId: z.string(),
@@ -107,12 +109,12 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
     {
       title: 'Get Logwork context',
       description:
-        "Who you act for, today in Asia/Ho_Chi_Minh, the active Logwork categories in Admin order, the close time of this month and last month, and all the person's drafts (flagged draft: not Logwork until the person confirms them on the Logwork page). Call this before writing Logwork.",
+        "Who you act for, today in Asia/Ho_Chi_Minh, the active Logwork categories in Admin order (name, and a description of what the category covers or null), the close time of this month and last month, and all the person's drafts (flagged draft: not Logwork until the person confirms them on the Logwork page). Call this before writing Logwork.",
       outputSchema: z.object({
         person: z.object({ personnelId: z.string(), fullName: z.string() }),
         required: z.boolean(),
         today: z.string(),
-        categories: z.array(z.string()),
+        categories: z.array(categoryOption),
         months: z.array(monthStatus),
         drafts: z.array(draftEntry),
         rules: z.string(),
@@ -133,7 +135,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
         person: { personnelId: actor.personnelId, fullName: actor.fullName },
         required: mustLogwork(actor),
         today,
-        categories: activeCategoryNames(await deps.logworkCategories.list()),
+        categories: activeCategoryOptions(await deps.logworkCategories.list()),
         months,
         drafts: drafts.map((d) => flagged(logworkDraftDto(d))),
         rules: RULES,
@@ -156,7 +158,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
         required: z.boolean(),
         closesAt: z.string(),
         closed: z.boolean(),
-        categories: z.array(z.string()),
+        categories: z.array(categoryOption),
         days: z.array(z.object({ date: z.string(), onLeave: z.boolean(), empty: z.boolean(), entries: z.array(entry) })),
         drafts: z.array(draftEntry),
       }),
@@ -182,7 +184,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       title: 'Add a Logwork line',
       description: [
         'Add one Logwork line for the token owner: one finished piece of work on a working day up to today, in a month that is not closed.',
-        'category must be one of the active categories from get_logwork_context. content is 1 to 500 characters; links are optional http or https URLs.',
+        'category is the name of one of the active categories from get_logwork_context. content is 1 to 500 characters; links are optional http or https URLs.',
         'Send a new requestId for each new line and reuse it only to retry the same call: a retry returns the same line or draft instead of adding a second one.',
         WRITE_NOTE,
         SHIFT_RULE,
@@ -190,7 +192,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       ].join(' '),
       inputSchema: z.object({
         workDate: z.string().describe('Work day as YYYY-MM-DD. Ignored when the line is saved as a draft.'),
-        category: z.string().describe('An active category name, exactly as listed by get_logwork_context.'),
+        category: z.string().describe('The name of an active category, exactly as listed by get_logwork_context.'),
         content: z.string().describe('What was done, 1 to 500 characters.'),
         links: z.array(z.string()).optional().describe('Optional http or https links (PR, doc, ticket).'),
         requestId: z.string().describe('A unique id for this line, e.g. a UUID. Reuse it only when retrying the same call.'),
@@ -236,14 +238,14 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       title: 'Edit a Logwork draft',
       description: [
         "Replace the category, content and links of one of the token owner's drafts.",
-        'Use the draftId from add_logwork_entry, list_logwork_days or get_logwork_context. category must be an active category.',
+        'Use the draftId from add_logwork_entry, list_logwork_days or get_logwork_context. category is the name of an active category from get_logwork_context.',
         'content is 1 to 500 characters; links are optional http or https URLs and replace the old links. The draft keeps its creation time.',
         DRAFTS_ONLY,
         'Returns the edited draft.',
       ].join(' '),
       inputSchema: z.object({
         draftId: z.string().describe('The draftId of the draft.'),
-        category: z.string().describe('An active category name.'),
+        category: z.string().describe('The name of an active category, exactly as listed by get_logwork_context.'),
         content: z.string().describe('What was done, 1 to 500 characters.'),
         links: z.array(z.string()).optional().describe('Optional http or https links. Omit to remove all links.'),
       }),

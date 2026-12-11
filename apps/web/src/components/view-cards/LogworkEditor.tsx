@@ -1,4 +1,4 @@
-import type { CheckOutViewDto, LogworkEditorDto, LogworkEntryDto } from '@hr-portal/contract';
+import type { CheckOutViewDto, LogworkCategoryOptionDto, LogworkEditorDto, LogworkEntryDto } from '@hr-portal/contract';
 import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
 import ChevronDownIcon from '~icons/solar/alt-arrow-down-linear';
 import ClipboardListIcon from '~icons/solar/clipboard-list-linear';
@@ -65,7 +65,7 @@ export function LineForm({
   variant = 'panel',
 }: {
   name: string;
-  categories: string[];
+  categories: LogworkCategoryOptionDto[];
   initial: LineFields;
   submitLabel: string;
   busyKey: string;
@@ -85,8 +85,10 @@ export function LineForm({
   const busy = busyProps(act, busyKey);
   // FormField gắn id cho con trực tiếp (Select gốc không dựng phần tử), nên trigger nhận cùng id để nhãn trỏ tới nó.
   const categoryId = useId();
-  // Dòng đang sửa giữ hạng mục hiện tại dù đã ngừng dùng hay đổi tên (#67).
-  const options = initial.category !== '' && !categories.includes(initial.category) ? [initial.category, ...categories] : categories;
+  // Dòng đang sửa giữ hạng mục hiện tại dù đã ngừng dùng hay đổi tên (#67); hạng mục đó không có mô tả.
+  const names = categories.map((c) => c.name);
+  const options = initial.category !== '' && !names.includes(initial.category) ? [initial.category, ...names] : names;
+  const description = categories.find((c) => c.name === category)?.description ?? undefined;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -101,7 +103,7 @@ export function LineForm({
     >
       <FormField
         label="Category"
-        hint={options.length === 0 ? 'No logwork categories yet. Ask Admin to add one.' : undefined}
+        hint={options.length === 0 ? 'No logwork categories yet. Ask Admin to add one.' : description}
       >
         <Select value={category} onValueChange={setCategory} disabled={options.length === 0} {...{ id: categoryId }}>
           <SelectTrigger id={categoryId} className="w-full">
@@ -252,7 +254,7 @@ export function EntryRow({
   readOnly = false,
 }: {
   entry: LogworkEntryDto;
-  categories: string[];
+  categories: LogworkCategoryOptionDto[];
   base: { personnelId: string; workDate: string };
   act: Act;
   readOnly?: boolean;

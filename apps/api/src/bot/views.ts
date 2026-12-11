@@ -1,6 +1,6 @@
 import { punchNoteOf, recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import { mayLogwork, mustLogwork, type Employee } from '../shared/model/employee.js';
-import { activeCategoryNames } from '../shared/model/logwork.js';
+import { activeCategoryOptions } from '../shared/model/logwork.js';
 import type { CardIntent } from '../shared/ports/card-sender.js';
 import type { LocalDate } from '../shared/time.js';
 import type { BotDeps } from './deps.js';
@@ -36,7 +36,7 @@ export async function logworkEditorOf(
     deps.logworkCategories.list(),
     deps.logworkEntries.listDay(employee.personnelId, workDate),
   ]);
-  return { required: mustLogwork(employee), categories: activeCategoryNames(categories), entries };
+  return { required: mustLogwork(employee), categories: activeCategoryOptions(categories), entries };
 }
 
 /** Dựng view của một intent từ dữ liệu hiện tại; chỉ đọc. */
