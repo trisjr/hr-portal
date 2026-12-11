@@ -147,6 +147,9 @@ export interface LogworkCategoryPatch {
   description?: string | null;
 }
 
+/** Trường không bắt buộc khi thêm hạng mục; không gửi thì `null`. */
+export type LogworkCategoryAddFields = Pick<LogworkCategoryPatch, 'clickUpCode' | 'description'>;
+
 /**
  * Hạng mục logwork (issue #67). Tên không trùng nhau, mã ClickUp khác `null` cũng không trùng nhau, đều không phân biệt
  * hoa thường, kể cả hạng mục ngừng dùng.
@@ -155,7 +158,7 @@ export interface LogworkCategoryRepo {
   /** Mọi hạng mục, kể cả ngừng dùng, theo thứ tự hiển thị. */
   list(): Promise<LogworkCategory[]>;
   /** Thêm vào cuối, đang dùng. Tên hoặc mã đã có thì trả xung đột (tên xét trước), không thêm. */
-  add(name: string, fields?: Pick<LogworkCategoryPatch, 'clickUpCode' | 'description'>): Promise<LogworkCategory | LogworkCategoryConflict>;
+  add(name: string, fields?: LogworkCategoryAddFields): Promise<LogworkCategory | LogworkCategoryConflict>;
   /**
    * Đổi tên, mã ClickUp, mô tả, bật tắt `active`, giữ thứ tự. Tên hoặc mã thuộc hạng mục khác thì trả xung đột (tên xét
    * trước); khi đó không đổi gì.

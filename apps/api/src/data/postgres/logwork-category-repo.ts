@@ -1,5 +1,10 @@
 import type { LogworkCategory } from '../../shared/model/logwork.js';
-import type { LogworkCategoryConflict, LogworkCategoryPatch, LogworkCategoryRepo } from '../../shared/ports/repos.js';
+import type {
+  LogworkCategoryAddFields,
+  LogworkCategoryConflict,
+  LogworkCategoryPatch,
+  LogworkCategoryRepo,
+} from '../../shared/ports/repos.js';
 import { integerIdOf } from './codec.js';
 import type { Database, Queryable } from './db.js';
 
@@ -23,6 +28,15 @@ const toCategory = (r: Row): LogworkCategory => ({
   description: r.description,
 });
 
+/** `value` đã có ở cột `column` của hạng mục khác `exceptId`, không phân biệt hoa thường. `column` chỉ là hằng, không lấy từ dữ liệu người dùng. */
+async function taken(tx: Queryable, column: 'name' | 'click_up_code', value: string, exceptId: number | null): Promise<boolean> {
+  const { rows } = await tx.query(`SELECT 1 FROM logwork_categories WHERE lower(${column}) = lower($1) AND id IS DISTINCT FROM $2`, [
+    value,
+    exceptId,
+  ]);
+  return rows.length > 0;
+}
+
 /** Tên hoặc mã đã thuộc hạng mục khác `exceptId` (tên xét trước). */
 async function conflictOf(
   tx: Queryable,
@@ -30,25 +44,16 @@ async function conflictOf(
   exceptId: number | null,
 ): Promise<LogworkCategoryConflict | null> {
   const { name, clickUpCode } = fields;
-  if (name !== undefined) {
-    const taken = await tx.query('SELECT 1 FROM logwork_categories WHERE lower(name) = lower($1) AND id IS DISTINCT FROM $2', [name, exceptId]);
-    if (taken.rows.length > 0) return 'duplicate-name';
-  }
-  if (clickUpCode != null) {
-    const taken = await tx.query('SELECT 1 FROM logwork_categories WHERE lower(click_up_code) = lower($1) AND id IS DISTINCT FROM $2', [
-      clickUpCode,
-      exceptId,
-    ]);
-    if (taken.rows.length > 0) return 'duplicate-code';
-  }
+  if (name !== undefined && (await taken(tx, 'name', name, exceptId))) return 'duplicate-name';
+  if (clickUpCode != null && (await taken(tx, 'click_up_code', clickUpCode, exceptId))) return 'duplicate-code';
   return null;
 }
 
 /** Lượt khác vừa lấy cùng tên hoặc mã sau bước kiểm tra: index unique chặn lại. */
 function raceConflict(e: unknown): LogworkCategoryConflict {
-  const err = e as { code?: unknown; constraint?: unknown; message?: unknown };
+  const err = e as { code?: unknown; constraint?: unknown };
   if (err.code !== UNIQUE_VIOLATION) throw e;
-  return err.constraint === CODE_INDEX || String(err.message).includes(CODE_INDEX) ? 'duplicate-code' : 'duplicate-name';
+  return err.constraint === CODE_INDEX ? 'duplicate-code' : 'duplicate-name';
 }
 
 export class PgLogworkCategoryRepo implements LogworkCategoryRepo {
@@ -61,7 +66,7 @@ export class PgLogworkCategoryRepo implements LogworkCategoryRepo {
 
   async add(
     name: string,
-    fields: Pick<LogworkCategoryPatch, 'clickUpCode' | 'description'> = {},
+    fields: LogworkCategoryAddFields = {},
   ): Promise<LogworkCategory | LogworkCategoryConflict> {
     const clickUpCode = fields.clickUpCode ?? null;
     const description = fields.description ?? null;

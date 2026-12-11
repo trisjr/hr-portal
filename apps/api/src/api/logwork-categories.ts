@@ -12,10 +12,6 @@ const BAD_ACTIVE = 'Active must be true or false.';
 const NOTHING_TO_CHANGE = 'Nothing to change.';
 const BAD_ORDER = 'The category list has changed. Reload the page and try again.';
 const BAD_IDS = 'ids must be a list of category IDs.';
-const CODE_TOO_LONG = `ClickUp code must be at most ${MAX_CLICKUP_CODE} characters.`;
-const BAD_CODE = 'ClickUp code must be text.';
-const DESCRIPTION_TOO_LONG = `Description must be at most ${MAX_CATEGORY_DESCRIPTION} characters.`;
-const BAD_DESCRIPTION = 'Description must be text.';
 const duplicate = (name: string) => `Category "${name}" already exists.`;
 const duplicateCode = (code: string) => `ClickUp code "${code}" is already used by another category.`;
 
@@ -37,22 +33,34 @@ function nameOf(value: unknown): { name: string } | { error: string } {
   return { name };
 }
 
-/** Mã đã cắt khoảng trắng (chuỗi rỗng hay `null` thành `null`), hoặc câu lỗi. Không ép format. */
-function clickUpCodeOf(value: unknown): { clickUpCode: string | null } | { error: string } {
-  if (value === null) return { clickUpCode: null };
-  if (typeof value !== 'string') return { error: BAD_CODE };
-  const code = value.trim();
-  if (code.length > MAX_CLICKUP_CODE) return { error: CODE_TOO_LONG };
-  return { clickUpCode: code === '' ? null : code };
+/** Luật của một trường chữ không bắt buộc: độ dài tối đa và câu lỗi. */
+interface OptionalTextRule {
+  max: number;
+  notText: string;
+  tooLong: string;
 }
 
-/** Mô tả đã cắt khoảng trắng hai đầu (chuỗi rỗng hay `null` thành `null`), hoặc câu lỗi. Chữ thuần. */
-function descriptionOf(value: unknown): { description: string | null } | { error: string } {
-  if (value === null) return { description: null };
-  if (typeof value !== 'string') return { error: BAD_DESCRIPTION };
-  const description = value.trim();
-  if (description.length > MAX_CATEGORY_DESCRIPTION) return { error: DESCRIPTION_TOO_LONG };
-  return { description: description === '' ? null : description };
+/** Mã ClickUp: không ép format. */
+const CLICKUP_CODE: OptionalTextRule = {
+  max: MAX_CLICKUP_CODE,
+  notText: 'ClickUp code must be text.',
+  tooLong: `ClickUp code must be at most ${MAX_CLICKUP_CODE} characters.`,
+};
+
+/** Mô tả: chữ thuần. */
+const DESCRIPTION: OptionalTextRule = {
+  max: MAX_CATEGORY_DESCRIPTION,
+  notText: 'Description must be text.',
+  tooLong: `Description must be at most ${MAX_CATEGORY_DESCRIPTION} characters.`,
+};
+
+/** Chữ đã cắt khoảng trắng hai đầu (chuỗi rỗng hay `null` thành `null`), hoặc câu lỗi theo `rule`. */
+function optionalTextOf(value: unknown, rule: OptionalTextRule): { value: string | null } | { error: string } {
+  if (value === null) return { value: null };
+  if (typeof value !== 'string') return { error: rule.notText };
+  const text = value.trim();
+  if (text.length > rule.max) return { error: rule.tooLong };
+  return { value: text === '' ? null : text };
 }
 
 function conflictError(conflict: LogworkCategoryConflict, fields: LogworkCategoryPatch): string {
@@ -70,13 +78,13 @@ export async function addCategory(
 ): Promise<CategoryWrite<LogworkCategoryDto>> {
   const parsed = nameOf(body.name);
   if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
-  const code = 'clickUpCode' in body ? clickUpCodeOf(body.clickUpCode) : { clickUpCode: null };
+  const code = 'clickUpCode' in body ? optionalTextOf(body.clickUpCode, CLICKUP_CODE) : { value: null };
   if ('error' in code) return { kind: 'invalid', error: code.error };
-  const description = 'description' in body ? descriptionOf(body.description) : { description: null };
+  const description = 'description' in body ? optionalTextOf(body.description, DESCRIPTION) : { value: null };
   if ('error' in description) return { kind: 'invalid', error: description.error };
-  const created = await deps.logworkCategories.add(parsed.name, { ...code, ...description });
+  const created = await deps.logworkCategories.add(parsed.name, { clickUpCode: code.value, description: description.value });
   return typeof created === 'string'
-    ? { kind: 'invalid', error: conflictError(created, { name: parsed.name, ...code }) }
+    ? { kind: 'invalid', error: conflictError(created, { name: parsed.name, clickUpCode: code.value }) }
     : { kind: 'ok', value: toDto(created) };
 }
 
@@ -100,14 +108,14 @@ export async function updateCategory(
     patch.active = body.active;
   }
   if ('clickUpCode' in body) {
-    const parsed = clickUpCodeOf(body.clickUpCode);
+    const parsed = optionalTextOf(body.clickUpCode, CLICKUP_CODE);
     if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
-    patch.clickUpCode = parsed.clickUpCode;
+    patch.clickUpCode = parsed.value;
   }
   if ('description' in body) {
-    const parsed = descriptionOf(body.description);
+    const parsed = optionalTextOf(body.description, DESCRIPTION);
     if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
-    patch.description = parsed.description;
+    patch.description = parsed.value;
   }
   if (Object.keys(patch).length === 0) return { kind: 'invalid', error: NOTHING_TO_CHANGE };
   const result = await deps.logworkCategories.update(id, patch);

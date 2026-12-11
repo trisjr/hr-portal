@@ -31,6 +31,7 @@ import type {
   HolidayRepo,
   HolidayWriter,
   LeaveRepo,
+  LogworkCategoryAddFields,
   LogworkCategoryConflict,
   LogworkCategoryPatch,
   LogworkCategoryRepo,
@@ -447,7 +448,7 @@ export class InMemoryLogworkCategoryRepo implements LogworkCategoryRepo {
 
   add(
     name: string,
-    fields: Pick<LogworkCategoryPatch, 'clickUpCode' | 'description'> = {},
+    fields: LogworkCategoryAddFields = {},
   ): Promise<LogworkCategory | LogworkCategoryConflict> {
     const clickUpCode = fields.clickUpCode ?? null;
     const conflict = this.conflictOf({ name, clickUpCode }, null);
