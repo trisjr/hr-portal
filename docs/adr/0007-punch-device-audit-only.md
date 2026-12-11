@@ -18,3 +18,4 @@ Mỗi mốc nhân viên tự bấm lưu thêm thiết bị bấm: IP và User-Ag
 - Mốc chấm hộ không có thiết bị bấm. Chấm hộ đè lên mốc tự bấm thì thiết bị bấm của mốc đó mất hẳn; lịch sử điều chỉnh chỉ giữ giờ cũ, không giữ thiết bị, để IP không nằm lại quá 3 tháng.
 - Ngày đã quá 3 tháng thì màn tra cứu ghi "Đã hết hạn lưu" thay vì để trống.
 - Thiết bị bấm không đưa vào file Excel bảng công.
+- Bảng Attendance detail (ngày và tuần) hiện loại thiết bị (điện thoại, máy tính bảng, máy tính) và nhãn ngắn của từng mốc tự bấm; IP và User-Agent thô chỉ xem ở panel chi tiết của một người.
