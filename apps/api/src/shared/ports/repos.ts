@@ -134,14 +134,36 @@ export interface LogworkDraftRepo {
   remove(key: LogworkDraftKey): Promise<LogworkDraft | null>;
 }
 
-/** Hạng mục logwork (issue #67). Tên không trùng nhau, không phân biệt hoa thường, kể cả hạng mục ngừng dùng. */
+/** Tên hoặc mã ClickUp đã thuộc hạng mục khác. */
+export type LogworkCategoryConflict = 'duplicate-name' | 'duplicate-code';
+
+/**
+ * Sửa hạng mục: trường không có trong patch thì giữ nguyên; `code: null` xóa mã, `description: null` xóa mô tả.
+ */
+export interface LogworkCategoryPatch {
+  name?: string;
+  active?: boolean;
+  code?: string | null;
+  description?: string | null;
+}
+
+/** Trường không bắt buộc khi thêm hạng mục; không gửi thì `null`. */
+export type LogworkCategoryAddFields = Pick<LogworkCategoryPatch, 'code' | 'description'>;
+
+/**
+ * Hạng mục logwork (issue #67). Tên không trùng nhau, mã ClickUp khác `null` cũng không trùng nhau, đều không phân biệt
+ * hoa thường, kể cả hạng mục ngừng dùng.
+ */
 export interface LogworkCategoryRepo {
   /** Mọi hạng mục, kể cả ngừng dùng, theo thứ tự hiển thị. */
   list(): Promise<LogworkCategory[]>;
-  /** Thêm vào cuối, đang dùng. `null` khi tên đã có. */
-  add(name: string): Promise<LogworkCategory | null>;
-  /** Đổi tên, bật tắt `active`, giữ thứ tự. Tên thuộc hạng mục khác thì `duplicate`; khi đó không đổi gì. */
-  update(id: string, patch: { name?: string; active?: boolean }): Promise<LogworkCategory | 'not-found' | 'duplicate'>;
+  /** Thêm vào cuối, đang dùng. Tên hoặc mã đã có thì trả xung đột (tên xét trước), không thêm. */
+  add(name: string, fields?: LogworkCategoryAddFields): Promise<LogworkCategory | LogworkCategoryConflict>;
+  /**
+   * Đổi tên, mã ClickUp, mô tả, bật tắt `active`, giữ thứ tự. Tên hoặc mã thuộc hạng mục khác thì trả xung đột (tên xét
+   * trước); khi đó không đổi gì.
+   */
+  update(id: string, patch: LogworkCategoryPatch): Promise<LogworkCategory | 'not-found' | LogworkCategoryConflict>;
   /** Đặt thứ tự hiển thị theo `ids`. `false` và không đổi gì khi `ids` không đúng là tập mọi hạng mục. */
   reorder(ids: string[]): Promise<boolean>;
 }

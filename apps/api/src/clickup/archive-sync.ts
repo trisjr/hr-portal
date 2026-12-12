@@ -6,7 +6,7 @@ import { loadCalendar, type CalendarRepos } from '../shared/calendar.js';
 import { KeyedQueue } from '../shared/keyed-queue.js';
 import { archiveTaskLinks, isoWeekLabel, type ClickUpArchive, type ClickUpSyncOutcome } from '../shared/model/clickup-archive.js';
 import type { Employee } from '../shared/model/employee.js';
-import type { LogworkEntry } from '../shared/model/logwork.js';
+import { clickUpLabelOf, type LogworkEntry } from '../shared/model/logwork.js';
 import { findUnit } from '../shared/model/unit.js';
 import type { ClickUpList, ClickUpPort, ClickUpResult } from '../shared/ports/clickup.js';
 import type { ClickUpArchiveRepo, UnitRepo } from '../shared/ports/repos.js';
@@ -28,7 +28,7 @@ export interface ClickUpSyncResult {
 
 export type ClickUpSyncDeps = Pick<
   BotDeps,
-  'clock' | 'rules' | 'config' | 'logger' | 'leaves' | 'requests' | 'logworkEntries'
+  'clock' | 'rules' | 'config' | 'logger' | 'leaves' | 'requests' | 'logworkEntries' | 'logworkCategories'
 > &
   CalendarRepos & {
   units: UnitRepo;
@@ -84,12 +84,13 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
   const { personnelId } = person;
   const monday = mondayOfIsoWeek(week);
   const sunday = addDays(monday, 6);
-  const [entries, archives, calendar, leaves, requests] = await Promise.all([
+  const [entries, archives, calendar, leaves, requests, allCategories] = await Promise.all([
     deps.logworkEntries.listRange(personnelId, monday, sunday),
     deps.clickUpArchives.listWeek(personnelId, week),
     loadCalendar(deps, monday, sunday),
     deps.leaves.listInRange(monday, sunday),
     deps.requests.listInRange(monday, sunday),
+    deps.logworkCategories.list(),
   ]);
   const categories = [...new Set([...entries.map((e) => e.category), ...archives.map((a) => a.category)])].sort();
   const days: LocalDate[] = [];
@@ -122,7 +123,8 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
   for (const category of categories) {
     const content = formatClickUpArchive({
       displayName: person.shortName ?? person.fullName,
-      category,
+      // Tên task và tiêu đề dùng mã ClickUp nếu có; bản lưu vẫn gom theo tên.
+      category: clickUpLabelOf(allCategories, category),
       week,
       days,
       entries: entries.filter((e: LogworkEntry) => e.category === category),

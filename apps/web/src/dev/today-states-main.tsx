@@ -31,7 +31,16 @@ if (theme === 'light' || theme === 'dark') window.localStorage.setItem('color-sc
 const DAY = todayVn();
 const at = (hhmm: string) => new Date(`${DAY}T${hhmm}:00+07:00`).toISOString();
 const NONE = { kind: 'none' } as const;
-const EDITOR_EMPTY: LogworkEditorDto = { required: true, categories: ['Dev', 'Review', 'Meeting', 'Support'], entries: [] };
+const EDITOR_EMPTY: LogworkEditorDto = {
+  required: true,
+  categories: [
+    { name: 'Dev', description: 'Viết, sửa và kiểm thử code' },
+    { name: 'Review', description: 'Đọc và góp ý PR của người khác' },
+    { name: 'Meeting', description: null },
+    { name: 'Support', description: null },
+  ],
+  entries: [],
+};
 const EDITOR: LogworkEditorDto = {
   ...EDITOR_EMPTY,
   entries: [

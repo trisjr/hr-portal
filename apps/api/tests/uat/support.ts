@@ -24,6 +24,11 @@ const SENT_AT: Record<'CHECK_IN' | 'CHECK_OUT', Record<ShiftName, string>> = {
   CHECK_OUT: { MORNING: '12:00', AFTERNOON: '17:30' },
 };
 
+/** Hạng mục logwork Admin thêm sẵn trong các UAT logwork (#67). */
+export const CATEGORIES = ['HR Portal', 'Internal'];
+/** Hạng mục `CATEGORIES` trong ô chọn của form logwork: chưa có mô tả. */
+export const CATEGORY_OPTIONS = CATEGORIES.map((name) => ({ name, description: null }));
+
 /** Các ô của một dòng logwork trên form Check-out. */
 export interface LogworkLineInput {
   category: string;

@@ -1,6 +1,7 @@
 import type {
   ActionResultDto,
   ClickUpSyncWeekDto,
+  LogworkCategoryOptionDto,
   LogworkDayDto,
   LogworkDraftDto,
   LogworkMonthDto,
@@ -290,7 +291,7 @@ function AddLine({
 }: {
   day: LogworkDayDto;
   required: boolean;
-  categories: string[];
+  categories: LogworkCategoryOptionDto[];
   base: DayTarget;
   act: Act;
   notice: Notice | null;
@@ -395,7 +396,7 @@ function DraftRow({
   notice,
 }: {
   draft: LogworkDraftDto;
-  categories: string[];
+  categories: LogworkCategoryOptionDto[];
   base: DraftTarget;
   act: Act;
   notice: Notice | null;
@@ -467,7 +468,7 @@ function DraftsPanel({
   notice,
 }: {
   drafts: LogworkDraftDto[];
-  categories: string[];
+  categories: LogworkCategoryOptionDto[];
   base: DraftTarget;
   act: Act;
   notice: Notice | null;
@@ -518,7 +519,7 @@ function DayPanel({
 }: {
   day: LogworkDayDto;
   required: boolean;
-  categories: string[];
+  categories: LogworkCategoryOptionDto[];
   readOnly: boolean;
   base: DayTarget;
   act: Act;

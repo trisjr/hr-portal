@@ -1,6 +1,6 @@
 import type { AttendanceRecord, PunchNote, ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
-import type { LogworkEntry } from '../shared/model/logwork.js';
+import type { LogworkCategoryOption, LogworkEntry } from '../shared/model/logwork.js';
 import type { HrRequest, RequestStatus } from '../shared/model/request.js';
 import type { LocalDate } from '../shared/time.js';
 
@@ -31,7 +31,7 @@ export interface LogworkEditor {
    * Hạng mục đang dùng, theo thứ tự Admin đặt. Dòng đang có hạng mục ngừng dùng (hoặc tên cũ trước khi đổi) vẫn giữ
    * và lưu lại được hạng mục đó khi sửa.
    */
-  categories: string[];
+  categories: LogworkCategoryOption[];
   /** Các dòng của ngày, theo giờ. Rỗng mà `required` thì màn hiện cảnh báo chưa có logwork. */
   entries: LogworkEntry[];
 }

@@ -6,7 +6,7 @@ import type { MonthRef } from '../jobs/types.js';
 import { loadCalendar } from '../shared/calendar.js';
 import { mayLogwork, mustLogwork, type Employee } from '../shared/model/employee.js';
 import { sameUnit } from '../shared/model/unit.js';
-import { activeCategoryNames, type LogworkEntry } from '../shared/model/logwork.js';
+import { activeCategoryOptions, type LogworkEntry } from '../shared/model/logwork.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { proxyLabel } from './admin.js';
@@ -92,7 +92,7 @@ export async function logworkMonth(
   return {
     ...base,
     required: mustLogwork(employee),
-    categories: activeCategoryNames(categories),
+    categories: activeCategoryOptions(categories),
     days: days.reverse(),
     drafts: drafts.map(logworkDraftDto),
   };

@@ -77,6 +77,12 @@ export interface LogworkEntryDto {
   links: string[];
 }
 
+/** Một hạng mục đang dùng trong ô chọn của form logwork: lượt ghi gửi `name`; `description` hiện dưới ô chọn, `null` khi chưa có. */
+export interface LogworkCategoryOptionDto {
+  name: string;
+  description: string | null;
+}
+
 /**
  * Bản JSON của `LogworkEditor` (`apps/api/src/bot/view.ts`): logwork người xem nhập trên màn Check-out chiều.
  * Thêm, sửa, xóa qua `POST /api/actions` với verb `addLogwork`, `editLogwork`, `deleteLogwork`.
@@ -85,7 +91,7 @@ export interface LogworkEditorDto {
   /** Người xem phải logwork; `false` là ghi tự nguyện, không có cảnh báo chưa có logwork. */
   required: boolean;
   /** Hạng mục đang dùng, theo thứ tự Admin đặt; rỗng thì form hiện thông báo và không thêm được dòng. */
-  categories: string[];
+  categories: LogworkCategoryOptionDto[];
   /** Theo giờ; rỗng mà `required` thì hiện cảnh báo chưa có logwork. */
   entries: LogworkEntryDto[];
 }
@@ -135,7 +141,7 @@ export interface LogworkMonthDto {
   /** Đã qua `closesAt`: tháng chỉ còn xem, không có nút thêm, sửa, xóa. */
   closed: boolean;
   /** Hạng mục đang dùng cho form thêm dòng, theo thứ tự Admin đặt. */
-  categories: string[];
+  categories: LogworkCategoryOptionDto[];
   /** Ngày làm việc của người xem trong tháng, tới hôm nay, mới nhất trước. */
   days: LogworkDayDto[];
   /**
@@ -472,6 +478,10 @@ export interface LogworkCategoryDto {
   id: string;
   name: string;
   active: boolean;
+  /** Mã ClickUp: chữ ngắn thay cho tên trong tên bản lưu ClickUp; `null` khi chưa có. */
+  code: string | null;
+  /** Mô tả: chữ thuần giải thích hạng mục dùng cho việc gì; `null` khi chưa có. */
+  description: string | null;
 }
 
 /**

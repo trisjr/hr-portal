@@ -28,7 +28,10 @@ const month = (over: Partial<LogworkMonthDto> = {}): LogworkMonthDto => ({
   required: true,
   closesAt: '2027-01-01T03:30:00.000Z',
   closed: false,
-  categories: ['Dev', 'Review'],
+  categories: [
+    { name: 'Dev', description: null },
+    { name: 'Review', description: null },
+  ],
   days: [
     { date: '2026-12-09', onLeave: false, entries: [] },
     {
@@ -179,6 +182,68 @@ test('thêm dòng cho một ngày: gửi addLogwork với ngày đó rồi tải
     category: 'Review',
     content: 'Review the leave flow',
     links: 'https://github.com/tenomad/hr-portal/pull/7\nhttps://docs.example.com/a',
+  });
+});
+
+test('chọn hạng mục có mô tả: mô tả hiện dưới ô chọn, đổi theo hạng mục; hạng mục không có mô tả thì không hiện gì', async () => {
+  setup(
+    month({
+      categories: [
+        { name: 'Dev', description: 'Viết và sửa code' },
+        { name: 'Review', description: 'Đọc và góp ý PR của người khác' },
+        { name: 'Meeting', description: null },
+      ],
+    }),
+  );
+  renderRoute(`/logwork/${MONTH}`);
+  fireEvent.click(within(await screen.findByRole('region', { name: DEC_9 })).getByRole('button', { name: 'Add line' }));
+  const form = within(within(screen.getByRole('dialog', { name: 'Add logwork' })).getByRole('form', { name: 'Add logwork' }));
+  const pick = async (name: string) => {
+    fireEvent.keyDown(form.getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByRole('option', { name }));
+  };
+  const shown = () => ['Viết và sửa code', 'Đọc và góp ý PR của người khác'].filter((d) => form.queryByText(d) !== null);
+  expect(shown()).toEqual([]);
+
+  await pick('Dev');
+  expect(shown()).toEqual(['Viết và sửa code']);
+
+  await pick('Review');
+  expect(shown()).toEqual(['Đọc và góp ý PR của người khác']);
+
+  await pick('Meeting');
+  expect(shown()).toEqual([]);
+});
+
+test('sửa dòng mang hạng mục đã ngừng dùng hoặc đổi tên: form mở với hạng mục đó, không hiện mô tả, gửi lại tên đó', async () => {
+  const mock = setup(
+    month({
+      categories: [{ name: 'Dev', description: 'Viết và sửa code' }],
+      days: [
+        {
+          date: '2026-12-09',
+          onLeave: false,
+          entries: [{ lineId: 'L9', addedAt: '2026-12-09T02:00:00.000Z', category: 'Development', content: 'Old work', links: [] }],
+        },
+      ],
+    }),
+    { 'POST /api/actions': () => json(saved) },
+  );
+  renderRoute(`/logwork/${MONTH}`);
+  await screen.findByRole('region', { name: DEC_9 });
+  openDay(DEC_9);
+  fireEvent.click(within(day(DEC_9)).getByRole('button', { name: 'Edit line' }));
+  const form = within(screen.getByRole('form', { name: 'Edit logwork line' }));
+  expect(form.getByRole('combobox', { name: 'Category' })).toHaveTextContent('Development');
+  expect(form.queryByText('Viết và sửa code')).not.toBeInTheDocument();
+  fireEvent.change(form.getByRole('textbox', { name: 'Content' }), { target: { value: 'Old work, done' } });
+  fireEvent.click(form.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
+  expect(bodyOf(callsTo(mock, 'POST /api/actions')[0] as never)).toMatchObject({
+    verb: 'editLogwork',
+    lineId: 'L9',
+    category: 'Development',
+    content: 'Old work, done',
   });
 });
 

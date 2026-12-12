@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { emptyRecord } from '../bot/punches.js';
 import { vn } from '../bot/testing/fixtures.js';
+import type { LogworkCategory } from '../shared/model/logwork.js';
 import { todayTopic } from '../shared/ports/events.js';
 import { parseLocalDate } from '../shared/time.js';
 import { TEST_ORIGIN } from '../site/testing.js';
@@ -133,12 +134,12 @@ describe('client MCP SDK', () => {
 });
 
 describe('get_logwork_context', () => {
-  test('trả chủ token, hôm nay theo giờ VN, hạng mục đang dùng theo thứ tự Admin và giờ chốt tháng này, tháng trước', async () => {
+  test('trả chủ token, hôm nay theo giờ VN, hạng mục đang dùng kèm mô tả (không có mã ClickUp) theo thứ tự Admin và giờ chốt tháng này, tháng trước', async () => {
     const { t, connect, createToken } = await setup();
     const categories = t.repos.logworkCategories;
-    const dev = (await categories.add('Dev'))!;
-    const old = (await categories.add('Old'))!;
-    const meeting = (await categories.add('Meeting'))!;
+    const dev = (await categories.add('Dev', { code: 'DEV', description: 'Viết và sửa code' })) as LogworkCategory;
+    const old = (await categories.add('Old')) as LogworkCategory;
+    const meeting = (await categories.add('Meeting')) as LogworkCategory;
     await categories.update(old.id, { active: false });
     await categories.reorder([meeting.id, old.id, dev.id]);
     // 23:30 giờ VN ngày 7/12 vẫn là "hôm nay" 7/12, dù giờ UTC đã sang 16:30.
@@ -152,7 +153,10 @@ describe('get_logwork_context', () => {
       person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn A' },
       required: true,
       today: '2026-12-07',
-      categories: ['Meeting', 'Dev'],
+      categories: [
+        { name: 'Meeting', description: null },
+        { name: 'Dev', description: 'Viết và sửa code' },
+      ],
       months: [
         { month: '2026-12', closesAt: '2027-01-01T03:30:00.000Z', closed: false },
         { month: '2026-11', closesAt: '2026-12-01T03:30:00.000Z', closed: true },
@@ -273,7 +277,7 @@ async function writer(o: { enabled?: boolean; punchedIn?: boolean; upn?: string 
   const s = await setup(o);
   const upn = o.upn ?? MEMBER;
   await s.t.repos.logworkCategories.add('Dev');
-  const old = (await s.t.repos.logworkCategories.add('Old'))!;
+  const old = (await s.t.repos.logworkCategories.add('Old')) as LogworkCategory;
   await s.t.repos.logworkCategories.update(old.id, { active: false });
   if (o.punchedIn !== false) await s.punch(upn, 'CHECK_IN', 'MORNING');
   const created = await s.createToken(upn);
@@ -773,7 +777,7 @@ describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () =>
 
   test('xác nhận tất cả khi một bản nháp có hạng mục đã ngừng dùng: không xác nhận bản nào, lời báo nêu bản nháp đó', async () => {
     const { t, draftOf, confirmAll, dayOf, drafts } = await drafter();
-    const ops = (await t.repos.logworkCategories.add('Ops'))!;
+    const ops = (await t.repos.logworkCategories.add('Ops')) as LogworkCategory;
     await draftOf({ requestId: 'req-a', content: 'Việc hợp lệ' });
     await draftOf({ requestId: 'req-b', category: 'Ops', content: 'Trực server' });
     await t.repos.logworkCategories.update(ops.id, { active: false });

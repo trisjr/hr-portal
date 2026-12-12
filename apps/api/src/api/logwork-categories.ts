@@ -1,8 +1,11 @@
 import type { LogworkCategoryDto } from '@hr-portal/contract';
 import type { LogworkCategory } from '../shared/model/logwork.js';
+import type { LogworkCategoryConflict, LogworkCategoryPatch } from '../shared/ports/repos.js';
 import type { SiteDeps } from '../site/deps.js';
 
 export const MAX_CATEGORY_NAME = 100;
+export const MAX_CATEGORY_CODE = 20;
+export const MAX_CATEGORY_DESCRIPTION = 500;
 const NAME_REQUIRED = 'Enter a category name.';
 const NAME_TOO_LONG = `Category name must be at most ${MAX_CATEGORY_NAME} characters.`;
 const BAD_ACTIVE = 'Active must be true or false.';
@@ -10,10 +13,17 @@ const NOTHING_TO_CHANGE = 'Nothing to change.';
 const BAD_ORDER = 'The category list has changed. Reload the page and try again.';
 const BAD_IDS = 'ids must be a list of category IDs.';
 const duplicate = (name: string) => `Category "${name}" already exists.`;
+const duplicateCode = (code: string) => `ClickUp code "${code}" is already used by another category.`;
 
 export type CategoryWrite<T> = { kind: 'ok'; value: T } | { kind: 'invalid'; error: string } | { kind: 'not-found' };
 
-const toDto = (c: LogworkCategory): LogworkCategoryDto => ({ id: c.id, name: c.name, active: c.active });
+const toDto = (c: LogworkCategory): LogworkCategoryDto => ({
+  id: c.id,
+  name: c.name,
+  active: c.active,
+  code: c.code,
+  description: c.description,
+});
 
 /** Tên đã cắt khoảng trắng, hoặc câu lỗi. */
 function nameOf(value: unknown): { name: string } | { error: string } {
@@ -21,6 +31,40 @@ function nameOf(value: unknown): { name: string } | { error: string } {
   if (name === '') return { error: NAME_REQUIRED };
   if (name.length > MAX_CATEGORY_NAME) return { error: NAME_TOO_LONG };
   return { name };
+}
+
+/** Luật của một trường chữ không bắt buộc: độ dài tối đa và câu lỗi. */
+interface OptionalTextRule {
+  max: number;
+  notText: string;
+  tooLong: string;
+}
+
+/** Mã ClickUp: không ép format. */
+const CATEGORY_CODE: OptionalTextRule = {
+  max: MAX_CATEGORY_CODE,
+  notText: 'ClickUp code must be text.',
+  tooLong: `ClickUp code must be at most ${MAX_CATEGORY_CODE} characters.`,
+};
+
+/** Mô tả: chữ thuần. */
+const DESCRIPTION: OptionalTextRule = {
+  max: MAX_CATEGORY_DESCRIPTION,
+  notText: 'Description must be text.',
+  tooLong: `Description must be at most ${MAX_CATEGORY_DESCRIPTION} characters.`,
+};
+
+/** Chữ đã cắt khoảng trắng hai đầu (chuỗi rỗng hay `null` thành `null`), hoặc câu lỗi theo `rule`. */
+function optionalTextOf(value: unknown, rule: OptionalTextRule): { value: string | null } | { error: string } {
+  if (value === null) return { value: null };
+  if (typeof value !== 'string') return { error: rule.notText };
+  const text = value.trim();
+  if (text.length > rule.max) return { error: rule.tooLong };
+  return { value: text === '' ? null : text };
+}
+
+function conflictError(conflict: LogworkCategoryConflict, fields: LogworkCategoryPatch): string {
+  return conflict === 'duplicate-code' ? duplicateCode(fields.code!) : duplicate(fields.name!);
 }
 
 export async function categoryList(deps: Pick<SiteDeps, 'logworkCategories'>): Promise<LogworkCategoryDto[]> {
@@ -34,17 +78,26 @@ export async function addCategory(
 ): Promise<CategoryWrite<LogworkCategoryDto>> {
   const parsed = nameOf(body.name);
   if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
-  const created = await deps.logworkCategories.add(parsed.name);
-  return created === null ? { kind: 'invalid', error: duplicate(parsed.name) } : { kind: 'ok', value: toDto(created) };
+  const code = 'code' in body ? optionalTextOf(body.code, CATEGORY_CODE) : { value: null };
+  if ('error' in code) return { kind: 'invalid', error: code.error };
+  const description = 'description' in body ? optionalTextOf(body.description, DESCRIPTION) : { value: null };
+  if ('error' in description) return { kind: 'invalid', error: description.error };
+  const created = await deps.logworkCategories.add(parsed.name, { code: code.value, description: description.value });
+  return typeof created === 'string'
+    ? { kind: 'invalid', error: conflictError(created, { name: parsed.name, code: code.value }) }
+    : { kind: 'ok', value: toDto(created) };
 }
 
-/** Đổi tên (`name`) và/hoặc ngừng dùng, dùng lại (`active`). Các dòng logwork đã có giữ tên cũ. */
+/**
+ * Đổi tên (`name`), đặt hoặc xóa mã ClickUp (`code`) và mô tả (`description`) (chuỗi rỗng là xóa) và/hoặc ngừng
+ * dùng, dùng lại (`active`); trường không gửi thì giữ nguyên. Các dòng logwork đã có giữ tên cũ.
+ */
 export async function updateCategory(
   deps: Pick<SiteDeps, 'logworkCategories'>,
   id: string,
   body: Record<string, unknown>,
 ): Promise<CategoryWrite<LogworkCategoryDto>> {
-  const patch: { name?: string; active?: boolean } = {};
+  const patch: LogworkCategoryPatch = {};
   if ('name' in body) {
     const parsed = nameOf(body.name);
     if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
@@ -54,10 +107,20 @@ export async function updateCategory(
     if (typeof body.active !== 'boolean') return { kind: 'invalid', error: BAD_ACTIVE };
     patch.active = body.active;
   }
-  if (patch.name === undefined && patch.active === undefined) return { kind: 'invalid', error: NOTHING_TO_CHANGE };
+  if ('code' in body) {
+    const parsed = optionalTextOf(body.code, CATEGORY_CODE);
+    if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
+    patch.code = parsed.value;
+  }
+  if ('description' in body) {
+    const parsed = optionalTextOf(body.description, DESCRIPTION);
+    if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
+    patch.description = parsed.value;
+  }
+  if (Object.keys(patch).length === 0) return { kind: 'invalid', error: NOTHING_TO_CHANGE };
   const result = await deps.logworkCategories.update(id, patch);
   if (result === 'not-found') return { kind: 'not-found' };
-  if (result === 'duplicate') return { kind: 'invalid', error: duplicate(patch.name!) };
+  if (typeof result === 'string') return { kind: 'invalid', error: conflictError(result, patch) };
   return { kind: 'ok', value: toDto(result) };
 }
 

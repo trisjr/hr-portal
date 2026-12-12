@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { Textarea } from '@/components/ui/textarea';
 import { hasAdminRights } from '@/lib/roles';
 import { useApi } from '@/lib/use-api';
 import { useMe } from '@/session';
@@ -26,26 +27,34 @@ import { ADMIN_ONLY, Forbidden } from './Forbidden';
 const API = '/api/admin/logwork-categories';
 /** Khớp `MAX_CATEGORY_NAME` của API. */
 const MAX_NAME = 100;
+/** Khớp `MAX_CATEGORY_CODE` của API. */
+const MAX_CODE = 20;
+/** Khớp `MAX_CATEGORY_DESCRIPTION` của API. */
+const MAX_DESCRIPTION = 500;
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** Dialog thêm hạng mục hoặc đổi tên một hạng mục. */
-type NameTarget = { kind: 'add' } | { kind: 'rename'; category: LogworkCategoryDto };
+/** Dialog thêm hạng mục hoặc sửa tên, mã ClickUp, mô tả của một hạng mục. */
+type CategoryTarget = { kind: 'add' } | { kind: 'edit'; category: LogworkCategoryDto };
 
-function NameDialog({ target, onClose, onSaved }: { target: NameTarget | null; onClose: () => void; onSaved: () => void }) {
+function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget | null; onClose: () => void; onSaved: () => void }) {
   // Giữ target vừa mở để tiêu đề không đổi trong lúc dialog chạy hiệu ứng đóng.
   const [shown, setShown] = useState(target);
   const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [description, setDescription] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (target !== null && target !== shown) {
     setShown(target);
-    setName(target.kind === 'rename' ? target.category.name : '');
+    setName(target.kind === 'edit' ? target.category.name : '');
+    setCode(target.kind === 'edit' ? (target.category.code ?? '') : '');
+    setDescription(target.kind === 'edit' ? (target.category.description ?? '') : '');
     setFieldError(null);
     setServerError(null);
   }
-  const renaming = shown?.kind === 'rename';
+  const editing = shown?.kind === 'edit';
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -56,14 +65,16 @@ function NameDialog({ target, onClose, onSaved }: { target: NameTarget | null; o
     }
     setServerError(null);
     setBusy(true);
+    // Mã, mô tả rỗng: API lưu thành không có (khi sửa là xóa).
+    const body = { name: name.trim(), code: code.trim(), description: description.trim() };
     const request =
-      shown.kind === 'rename'
-        ? api.put<LogworkCategoryDto>(`${API}/${encodeURIComponent(shown.category.id)}`, { name: name.trim() })
-        : api.post<LogworkCategoryDto>(API, { name: name.trim() });
+      shown.kind === 'edit'
+        ? api.put<LogworkCategoryDto>(`${API}/${encodeURIComponent(shown.category.id)}`, body)
+        : api.post<LogworkCategoryDto>(API, body);
     request
       .then(
         (saved) => {
-          toast.success(`${renaming ? 'Renamed to' : 'Added'} ${saved.name}.`);
+          toast.success(`${editing ? 'Saved' : 'Added'} ${saved.name}.`);
           onSaved();
           onClose();
         },
@@ -76,9 +87,9 @@ function NameDialog({ target, onClose, onSaved }: { target: NameTarget | null; o
     <Dialog open={target !== null} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{renaming ? 'Rename category' : 'Add category'}</DialogTitle>
+          <DialogTitle>{editing ? 'Edit category' : 'Add category'}</DialogTitle>
           <DialogDescription>
-            {renaming
+            {editing
               ? 'Logwork lines already entered keep the old name.'
               : 'New categories appear at the end of the list on the Check-out logwork form.'}
           </DialogDescription>
@@ -100,13 +111,19 @@ function NameDialog({ target, onClose, onSaved }: { target: NameTarget | null; o
               }}
             />
           </FormField>
+          <FormField label="ClickUp code" hint="Optional. Replaces the name in ClickUp archive task names." counter={`${code.length}/${MAX_CODE}`}>
+            <Input value={code} maxLength={MAX_CODE} placeholder="E.g. BE" onChange={(e) => setCode(e.target.value)} />
+          </FormField>
+          <FormField label="Description" hint="Optional. Tells people what this category covers." counter={`${description.length}/${MAX_DESCRIPTION}`}>
+            <Textarea value={description} maxLength={MAX_DESCRIPTION} rows={3} onChange={(e) => setDescription(e.target.value)} />
+          </FormField>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" loading={busy}>
-              {renaming ? <SaveIcon aria-hidden="true" /> : <PlusIcon aria-hidden="true" />}
-              {renaming ? 'Save changes' : 'Save category'}
+              {editing ? <SaveIcon aria-hidden="true" /> : <PlusIcon aria-hidden="true" />}
+              {editing ? 'Save changes' : 'Save category'}
             </Button>
           </DialogFooter>
         </form>
@@ -118,24 +135,30 @@ function NameDialog({ target, onClose, onSaved }: { target: NameTarget | null; o
 function CategoryTable({
   categories,
   busy,
-  onRename,
+  onEdit,
   onToggle,
   onMove,
 }: {
   categories: LogworkCategoryDto[];
   busy: boolean;
-  onRename: (c: LogworkCategoryDto) => void;
+  onEdit: (c: LogworkCategoryDto) => void;
   onToggle: (c: LogworkCategoryDto) => void;
   onMove: (index: number, by: -1 | 1) => void;
 }) {
   return (
     <DataTable
       caption="Logwork categories"
-      columns={['Name', 'Status', '']}
+      columns={['Name', 'Code', 'Status', '']}
       rowHeader
       stack
       rows={categories.map((c, i) => [
-        c.name,
+        <>
+          {c.name}
+          {c.description !== null && (
+            <p className="max-w-md text-xs font-normal whitespace-pre-line text-muted-foreground">{c.description}</p>
+          )}
+        </>,
+        c.code ?? '',
         c.active ? <Badge variant="success">Active</Badge> : <Badge variant="outline">Inactive</Badge>,
         <div className="flex justify-end gap-1">
           <Button variant="ghost" size="icon" aria-label={`Move ${c.name} up`} disabled={busy || i === 0} onClick={() => onMove(i, -1)}>
@@ -150,7 +173,7 @@ function CategoryTable({
           >
             <ArrowDownIcon aria-hidden="true" />
           </Button>
-          <Button variant="ghost" size="icon" aria-label={`Rename ${c.name}`} disabled={busy} onClick={() => onRename(c)}>
+          <Button variant="ghost" size="icon" aria-label={`Edit ${c.name}`} disabled={busy} onClick={() => onEdit(c)}>
             <PencilIcon aria-hidden="true" />
           </Button>
           <Button variant="outline" size="sm" disabled={busy} onClick={() => onToggle(c)}>
@@ -165,7 +188,7 @@ function CategoryTable({
 
 function CategoriesContent() {
   const { state, retry, refresh } = useApi<LogworkCategoryDto[]>(API);
-  const [dialog, setDialog] = useState<NameTarget | null>(null);
+  const [dialog, setDialog] = useState<CategoryTarget | null>(null);
   const [busy, setBusy] = useState(false);
 
   /** Ngừng dùng, dùng lại, sắp xếp: ghi ngay, lỗi thì báo toast; xong luôn tải lại danh sách. */
@@ -218,12 +241,12 @@ function CategoriesContent() {
           <CategoryTable
             categories={state.data}
             busy={busy}
-            onRename={(category) => setDialog({ kind: 'rename', category })}
+            onEdit={(category) => setDialog({ kind: 'edit', category })}
             onToggle={toggle}
             onMove={(i, by) => move(state.data, i, by)}
           />
         ))}
-      <NameDialog target={dialog} onClose={() => setDialog(null)} onSaved={refresh} />
+      <CategoryDialog target={dialog} onClose={() => setDialog(null)} onSaved={refresh} />
     </section>
   );
 }

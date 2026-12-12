@@ -70,11 +70,37 @@ export interface LogworkCategory {
   id: string;
   name: string;
   active: boolean;
+  /**
+   * Mã ClickUp: chữ ngắn thay cho tên trong tên bản lưu ClickUp; `null` khi chưa có. Không trùng mã hạng mục khác, không
+   * phân biệt hoa thường. Không đổi việc gom dòng vào bản lưu (vẫn theo tên).
+   */
+  code: string | null;
+  /** Mô tả: chữ thuần giải thích hạng mục dùng cho việc gì; `null` khi chưa có. Không đưa vào bản lưu ClickUp. */
+  description: string | null;
 }
 
-/** Tên các hạng mục đang dùng, giữ thứ tự: danh sách form thêm dòng hiện và danh sách lượt ghi chấp nhận. */
+/** Tên các hạng mục đang dùng, giữ thứ tự: danh sách lượt ghi chấp nhận. */
 export const activeCategoryNames = (categories: LogworkCategory[]): string[] =>
   categories.filter((c) => c.active).map((c) => c.name);
+
+/** Một hạng mục trong ô chọn của form logwork: lượt ghi gửi `name`, form hiện `description` dưới ô chọn. Không có mã ClickUp. */
+export interface LogworkCategoryOption {
+  name: string;
+  description: string | null;
+}
+
+/** Các hạng mục đang dùng cho ô chọn của form logwork (và agent AI), giữ thứ tự. */
+export const activeCategoryOptions = (categories: LogworkCategory[]): LogworkCategoryOption[] =>
+  categories.filter((c) => c.active).map(({ name, description }) => ({ name, description }));
+
+/**
+ * Chữ thay cho hạng mục `category` (tên lưu trên dòng) trong bản lưu ClickUp: mã ClickUp của hạng mục cùng tên (không
+ * phân biệt hoa thường, kể cả hạng mục ngừng dùng); không có thì chính `category`.
+ */
+export function clickUpLabelOf(categories: LogworkCategory[], category: string): string {
+  const key = category.toLowerCase();
+  return categories.find((c) => c.name.toLowerCase() === key)?.code ?? category;
+}
 
 /** Link của dòng logwork chỉ nhận `http:` và `https:`. */
 export function isLogworkLink(s: string): boolean {

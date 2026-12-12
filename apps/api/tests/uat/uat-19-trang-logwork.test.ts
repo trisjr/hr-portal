@@ -6,11 +6,10 @@ import type { LogworkMonthDto } from '@hr-portal/contract';
 import { describe, expect, it } from 'vitest';
 import { FIXTURE_EMPLOYEES, vn } from '../../src/bot/testing/fixtures.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
-import { checkOutOf, d, messageIn, SiteSim, viewIn } from './support.js';
+import { CATEGORIES, CATEGORY_OPTIONS, checkOutOf, d, messageIn, SiteSim, viewIn } from './support.js';
 
 /** Thứ 2. */
 const MONDAY = '2026-12-07';
-const CATEGORIES = ['HR Portal', 'Internal'];
 const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
 const FULL_DAY = { inMorning: '08:00', outMorning: '12:00', inAfternoon: '13:30', outAfternoon: '17:30' };
 
@@ -108,7 +107,7 @@ describe('Trang Logwork: các ngày làm việc của một tháng (#59)', () =>
       required: true,
       closesAt: vn('2027-01-01', '10:30').toISOString(),
       closed: false,
-      categories: CATEGORIES,
+      categories: CATEGORY_OPTIONS,
     });
     expect(page.days.map((x) => x.date)).toEqual([
       '2026-12-14',

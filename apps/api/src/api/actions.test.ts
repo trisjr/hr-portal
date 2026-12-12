@@ -201,7 +201,7 @@ describe('POST /api/actions', () => {
 describe('POST /api/actions: logwork (#58)', () => {
   test('addLogwork gửi JSON: trả màn Check-out chiều liệt kê dòng, không kèm người và ngày của dòng', async () => {
     const { h, post } = setup('17:40');
-    await h.repos.logworkCategories.add('HR Portal');
+    await h.repos.logworkCategories.add('HR Portal', { description: 'Việc trên sản phẩm HR Portal' });
     await h.repos.logworkCategories.add('Internal');
     const res = await post({
       verb: 'addLogwork',
@@ -221,7 +221,10 @@ describe('POST /api/actions: logwork (#58)', () => {
         shift: 'AFTERNOON',
         logworkEditor: {
           required: true,
-          categories: ['HR Portal', 'Internal'],
+          categories: [
+            { name: 'HR Portal', description: 'Việc trên sản phẩm HR Portal' },
+            { name: 'Internal', description: null },
+          ],
           entries: [
             {
               lineId: expect.any(String) as string,

@@ -152,6 +152,14 @@ _Avoid_: duyệt ca vắng
 Các dòng công việc nhân viên tự khai cho một ngày làm việc, mỗi dòng nhập khi xong một việc. Mỗi dòng có giờ nhập, hạng mục, nội dung và có thể kèm một hoặc nhiều link (PR, tài liệu, ticket). Dòng không có trạng thái. Mọi người Active đều ghi được logwork; chỉ người phải logwork mới bị xét ngày thiếu logwork, người còn lại ghi tự nguyện. Dòng do agent AI của chính người đó ghi bằng token cá nhân vẫn là tự khai; agent chỉ ghi thẳng được khi người đó đang trong ca, ngoài ra thành bản nháp logwork. Không ai ghi logwork cho người khác.
 _Avoid_: hoạt động ClickUp, task report, báo cáo ngày
 
+**Hạng mục logwork** (`LogworkCategory`):
+Loại việc của một dòng logwork, chọn từ danh mục do Admin và CEO quản lý. Mỗi hạng mục có tên, có thể có mô tả giúp người ghi (và agent AI của họ) chọn đúng hạng mục, và có thể có mã ClickUp. Dòng giữ tên hạng mục lúc ghi: đổi tên hay ngừng dùng hạng mục không đổi các dòng đã có.
+_Avoid_: loại task, nhóm việc
+
+**Mã ClickUp của hạng mục** (`code`):
+Chữ ngắn thay cho tên hạng mục trong tên bản lưu ClickUp, ví dụ `BE` thay cho "Backend Development". Không bắt buộc; hạng mục không có mã thì bản lưu dùng tên hạng mục. Không hai hạng mục nào trùng mã. Mã chỉ đổi cách đặt tên bản lưu, không đổi việc gom dòng vào bản lưu. Không phải mã enum lưu trữ.
+_Avoid_: mã hạng mục, category code
+
 **Ngày nhập logwork** (`LogworkDay`):
 Ngày một người Active ghi được logwork: ngày làm việc, không phải ngày lễ, từ ngày go-live và ngày vào làm tới hôm nay, chưa quá ngày nghỉ việc. Như nhau cho người phải logwork và người ghi tự nguyện, có chấm công hay không; nghỉ phép cả ngày vẫn là ngày nhập logwork.
 _Avoid_: ngày phải logwork

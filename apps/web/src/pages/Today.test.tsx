@@ -399,7 +399,11 @@ test('ngày có mốc Admin chấm hộ: hiện ghi chú, không cờ thì khôn
   expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
 });
 
-const CATEGORIES = ['Dev', 'Review', 'Meeting'];
+const CATEGORIES = [
+  { name: 'Dev', description: null },
+  { name: 'Review', description: null },
+  { name: 'Meeting', description: null },
+];
 const editor = (entries: LogworkEditorDto['entries'] = [], required = true): LogworkEditorDto => ({ required, categories: CATEGORIES, entries });
 const afternoonCheckOut = (state: CheckOutViewDto['state'], lw: LogworkEditorDto | null) =>
   today({
@@ -460,6 +464,27 @@ test('thêm dòng logwork gửi addLogwork với hạng mục, nội dung và li
   expect(within(list).getByText('Fix login bug')).toBeInTheDocument();
   expect(within(list).getByText('Review')).toBeInTheDocument();
   expect(screen.queryByText(NO_LOGWORK_YET)).not.toBeInTheDocument();
+});
+
+test('form logwork của Check-out chiều: chọn hạng mục có mô tả thì mô tả hiện dưới ô chọn; hạng mục không có mô tả thì không hiện gì', async () => {
+  const categories = [
+    { name: 'Dev', description: 'Viết và sửa code' },
+    { name: 'Meeting', description: null },
+  ];
+  setup(afternoonCheckOut({ kind: 'open' }, { required: true, categories, entries: [] }));
+  renderRoute('/');
+  const form = within(await screen.findByRole('form', { name: 'Add logwork' }));
+  const pick = async (name: string) => {
+    fireEvent.keyDown(form.getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByRole('option', { name }));
+  };
+  expect(form.queryByText('Viết và sửa code')).not.toBeInTheDocument();
+
+  await pick('Dev');
+  expect(form.getByText('Viết và sửa code')).toBeInTheDocument();
+
+  await pick('Meeting');
+  expect(form.queryByText('Viết và sửa code')).not.toBeInTheDocument();
 });
 
 test('danh sách logwork mặc định thu gọn, bấm tiêu đề để mở và đóng', async () => {
