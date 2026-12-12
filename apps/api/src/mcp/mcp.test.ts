@@ -14,6 +14,8 @@ import { setupMcpServer } from './testing.js';
 const NOW = vn('2026-12-07', '09:00');
 const MEMBER = 'tnm001@tenomad.test';
 const DAY_MS = 86_400_000;
+const NO_CODE = (code: string) =>
+  `No category has the code "${code}". Send the code of an active category, exactly as listed by get_logwork_context.`;
 
 let dist: string;
 
@@ -134,14 +136,15 @@ describe('client MCP SDK', () => {
 });
 
 describe('get_logwork_context', () => {
-  test('trả chủ token, hôm nay theo giờ VN, hạng mục đang dùng kèm mô tả (không có mã ClickUp) theo thứ tự Admin và giờ chốt tháng này, tháng trước', async () => {
+  test('trả chủ token, hôm nay theo giờ VN, hạng mục đang dùng có mã kèm mô tả theo thứ tự Admin (bỏ hạng mục chưa có mã) và giờ chốt tháng này, tháng trước', async () => {
     const { t, connect, createToken } = await setup();
     const categories = t.repos.logworkCategories;
     const dev = (await categories.add('Dev', { code: 'DEV', description: 'Viết và sửa code' })) as LogworkCategory;
     const old = (await categories.add('Old')) as LogworkCategory;
-    const meeting = (await categories.add('Meeting')) as LogworkCategory;
+    const meeting = (await categories.add('Meeting', { code: 'MTG' })) as LogworkCategory;
+    const uncoded = (await categories.add('Chưa có mã')) as LogworkCategory;
     await categories.update(old.id, { active: false });
-    await categories.reorder([meeting.id, old.id, dev.id]);
+    await categories.reorder([meeting.id, uncoded.id, old.id, dev.id]);
     // 23:30 giờ VN ngày 7/12 vẫn là "hôm nay" 7/12, dù giờ UTC đã sang 16:30.
     t.clock.set(vn('2026-12-07', '23:30'));
     const { secret } = await createToken(MEMBER);
@@ -154,8 +157,8 @@ describe('get_logwork_context', () => {
       required: true,
       today: '2026-12-07',
       categories: [
-        { name: 'Meeting', description: null },
-        { name: 'Dev', description: 'Viết và sửa code' },
+        { code: 'MTG', name: 'Meeting', description: null },
+        { code: 'DEV', name: 'Dev', description: 'Viết và sửa code' },
       ],
       months: [
         { month: '2026-12', closesAt: '2027-01-01T03:30:00.000Z', closed: false },
@@ -269,15 +272,15 @@ describe('giới hạn lượt đọc theo token', () => {
 });
 
 /**
- * Dựng server có một hạng mục đang dùng `Dev` và một hạng mục ngừng dùng `Old`, rồi nối client MCP của `upn` (mặc định
+ * Dựng server có một hạng mục đang dùng `Dev` (mã `DEV`) và một hạng mục ngừng dùng `Old` (mã `OLD`), rồi nối client MCP của `upn` (mặc định
  * TNM001). Mặc định người đó đã bấm In sáng lúc NOW nên đang trong ca và dòng agent thêm vào logwork; `punchedIn: false`
  * thì không có mốc nào.
  */
 async function writer(o: { enabled?: boolean; punchedIn?: boolean; upn?: string } = {}) {
   const s = await setup(o);
   const upn = o.upn ?? MEMBER;
-  await s.t.repos.logworkCategories.add('Dev');
-  const old = (await s.t.repos.logworkCategories.add('Old')) as LogworkCategory;
+  await s.t.repos.logworkCategories.add('Dev', { code: 'DEV' });
+  const old = (await s.t.repos.logworkCategories.add('Old', { code: 'OLD' })) as LogworkCategory;
   await s.t.repos.logworkCategories.update(old.id, { active: false });
   if (o.punchedIn !== false) await s.punch(upn, 'CHECK_IN', 'MORNING');
   const created = await s.createToken(upn);
@@ -285,10 +288,10 @@ async function writer(o: { enabled?: boolean; punchedIn?: boolean; upn?: string 
   const add = (args: Record<string, unknown>) =>
     client.callTool({
       name: 'add_logwork_entry',
-      arguments: { workDate: '2026-12-07', category: 'Dev', content: 'Sửa lỗi đăng nhập', requestId: 'req-1', ...args },
+      arguments: { workDate: '2026-12-07', category: 'DEV', content: 'Sửa lỗi đăng nhập', requestId: 'req-1', ...args },
     });
   const update = (args: Record<string, unknown>) =>
-    client.callTool({ name: 'update_logwork_entry', arguments: { category: 'Dev', content: 'Đã sửa nội dung', ...args } });
+    client.callTool({ name: 'update_logwork_entry', arguments: { category: 'DEV', content: 'Đã sửa nội dung', ...args } });
   const remove = (args: Record<string, unknown>) => client.callTool({ name: 'delete_logwork_entry', arguments: args });
   /** Thêm một dòng qua MCP lúc NOW, trả id dòng (người đó đang trong ca). */
   const added = async (requestId = 'req-seed') =>
@@ -347,6 +350,7 @@ describe('add_logwork_entry', () => {
 
   test('gọi lại cùng requestId cùng nội dung trả đúng dòng cũ, không thêm dòng; khác nội dung thì isError, không đổi gì', async () => {
     const { t, add } = await writer();
+    await t.repos.logworkCategories.add('Meeting', { code: 'MTG' });
     const payload = { requestId: 'req-retry', links: ['https://github.com/x/y/pull/1'] };
     const first = (await add(payload)).structuredContent as { line: { lineId: string } };
     t.clock.set(vn('2026-12-07', '09:05'));
@@ -359,7 +363,7 @@ describe('add_logwork_entry', () => {
     });
 
     const reused = 'This requestId was already used for a different line. Send a new requestId to add a new line.';
-    for (const changed of [{ content: 'Nội dung khác' }, { category: 'Khác' }, { links: [] }, { workDate: '2026-12-04' }]) {
+    for (const changed of [{ content: 'Nội dung khác' }, { category: 'MTG' }, { links: [] }, { workDate: '2026-12-04' }]) {
       const result = await add({ ...payload, ...changed });
       expect(result.isError, JSON.stringify(changed)).toBe(true);
       expect(result.content).toEqual([{ type: 'text', text: reused }]);
@@ -400,13 +404,29 @@ describe('add_logwork_entry', () => {
     expect((result.structuredContent as { line: { content: string } }).line.content).toBe('x'.repeat(500));
   });
 
+  test('category là mã, không phân biệt hoa thường; dòng ghi tên hạng mục; gửi tên hay hạng mục chưa có mã thì isError', async () => {
+    const { t, add } = await writer();
+    await t.repos.logworkCategories.add('Backend Development', { code: 'BE' });
+    await t.repos.logworkCategories.add('Meeting');
+    for (const category of ['Backend Development', 'Meeting']) {
+      const result = await add({ requestId: `req-${category}`, category });
+      expect(result.content, category).toEqual([{ type: 'text', text: NO_CODE(category) }]);
+    }
+    const result = await add({ requestId: 'req-be', category: 'be' });
+    expect(result.isError).toBeFalsy();
+    expect((result.structuredContent as { line: { category: string } }).line.category).toBe('Backend Development');
+    expect(await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'))).toEqual([
+      expect.objectContaining({ category: 'Backend Development' }),
+    ]);
+  });
+
   test('mỗi luật ghi trả isError với lời báo của site và không ghi gì', async () => {
     const { t, api, add } = await writer();
     const cases: [Record<string, unknown>, string][] = [
       [{ workDate: '2026-12-08' }, 'You cannot log work for a future day.'],
       [{ workDate: '2026-12-06' }, 'This is not a working day for you.'],
-      [{ category: 'Old' }, 'Choose a category from the list.'],
-      [{ category: 'Không có' }, 'Choose a category from the list.'],
+      [{ category: 'OLD' }, 'Choose a category from the list.'],
+      [{ category: 'Không có' }, NO_CODE('Không có')],
       [{ content: '   ' }, 'Content must be 1 to 500 characters.'],
       [{ content: 'x'.repeat(501) }, 'Content must be 1 to 500 characters.'],
       [{ links: ['https://ok.example.com', 'ftp://files.example.com/a'] }, 'Links must start with http:// or https://.'],
@@ -777,9 +797,9 @@ describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () =>
 
   test('xác nhận tất cả khi một bản nháp có hạng mục đã ngừng dùng: không xác nhận bản nào, lời báo nêu bản nháp đó', async () => {
     const { t, draftOf, confirmAll, dayOf, drafts } = await drafter();
-    const ops = (await t.repos.logworkCategories.add('Ops')) as LogworkCategory;
+    const ops = (await t.repos.logworkCategories.add('Ops', { code: 'OPS' })) as LogworkCategory;
     await draftOf({ requestId: 'req-a', content: 'Việc hợp lệ' });
-    await draftOf({ requestId: 'req-b', category: 'Ops', content: 'Trực server' });
+    await draftOf({ requestId: 'req-b', category: 'OPS', content: 'Trực server' });
     await t.repos.logworkCategories.update(ops.id, { active: false });
 
     const result = await confirmAll();

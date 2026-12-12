@@ -93,6 +93,26 @@ export interface LogworkCategoryOption {
 export const activeCategoryOptions = (categories: LogworkCategory[]): LogworkCategoryOption[] =>
   categories.filter((c) => c.active).map(({ name, description }) => ({ name, description }));
 
+/** Một hạng mục agent AI chọn được qua MCP: agent gửi `code`, server đổi sang `name` để ghi lên dòng. */
+export interface AgentCategoryOption {
+  code: string;
+  name: string;
+  description: string | null;
+}
+
+/** Các hạng mục đang dùng có mã, giữ thứ tự: hạng mục chưa có mã thì agent không thấy và không chọn được. */
+export const agentCategoryOptions = (categories: LogworkCategory[]): AgentCategoryOption[] =>
+  categories.flatMap(({ active, code, name, description }) => (active && code !== null ? [{ code, name, description }] : []));
+
+/**
+ * Tên hạng mục có mã `code` (không phân biệt hoa thường, kể cả hạng mục ngừng dùng để lượt ghi báo đúng lỗi "ngừng
+ * dùng"); không hạng mục nào có mã đó thì `null`.
+ */
+export function categoryNameByCode(categories: LogworkCategory[], code: string): string | null {
+  const key = code.trim().toLowerCase();
+  return categories.find((c) => c.code?.toLowerCase() === key)?.name ?? null;
+}
+
 /**
  * Chữ thay cho hạng mục `category` (tên lưu trên dòng) trong bản lưu ClickUp: mã ClickUp của hạng mục cùng tên (không
  * phân biệt hoa thường, kể cả hạng mục ngừng dùng); không có thì chính `category`.

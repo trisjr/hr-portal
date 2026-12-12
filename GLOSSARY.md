@@ -157,7 +157,7 @@ Loại việc của một dòng logwork, chọn từ danh mục do Admin và CEO
 _Avoid_: loại task, nhóm việc
 
 **Mã ClickUp của hạng mục** (`code`):
-Chữ ngắn thay cho tên hạng mục trong tên bản lưu ClickUp, ví dụ `BE` thay cho "Backend Development". Không bắt buộc; hạng mục không có mã thì bản lưu dùng tên hạng mục. Không hai hạng mục nào trùng mã. Mã chỉ đổi cách đặt tên bản lưu, không đổi việc gom dòng vào bản lưu. Không phải mã enum lưu trữ.
+Chữ ngắn của hạng mục, ví dụ `BE` cho "Backend Development". Thay cho tên hạng mục trong tên bản lưu ClickUp, và là thứ agent AI gửi để chọn hạng mục qua MCP. Không bắt buộc; hạng mục không có mã thì bản lưu dùng tên hạng mục, còn agent AI không thấy và không chọn được hạng mục đó. Không hai hạng mục nào trùng mã (không phân biệt hoa thường). Dòng logwork vẫn giữ tên hạng mục, không giữ mã; mã không đổi việc gom dòng vào bản lưu. Không phải mã enum lưu trữ.
 _Avoid_: mã hạng mục, category code
 
 **Ngày nhập logwork** (`LogworkDay`):
