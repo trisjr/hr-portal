@@ -41,9 +41,9 @@ test('hiện hạng mục theo thứ tự với trạng thái', async () => {
   const rows = within(await table()).getAllByRole('row');
   expect(rows).toHaveLength(3);
   expect(within(rows[1]!).getByText('HR Portal')).toBeInTheDocument();
-  expect(within(rows[1]!).getByText('Active')).toBeInTheDocument();
+  expect(within(rows[1]!).getByRole('switch', { name: 'Active: HR Portal' })).toBeChecked();
   expect(within(rows[2]!).getByText('Internal')).toBeInTheDocument();
-  expect(within(rows[2]!).getByText('Inactive')).toBeInTheDocument();
+  expect(within(rows[2]!).getByRole('switch', { name: 'Active: Internal' })).not.toBeChecked();
 });
 
 test('CEO thấy danh sách hạng mục như Admin', async () => {
@@ -125,10 +125,10 @@ test('ngừng dùng và dùng lại gửi PUT active', async () => {
     [`PUT ${API}/2`]: () => json(cat('2', 'Internal')),
   });
   renderRoute(PATH);
-  fireEvent.click(within(await rowOf('HR Portal')).getByRole('button', { name: 'Deactivate HR Portal' }));
+  fireEvent.click(within(await rowOf('HR Portal')).getByRole('switch', { name: 'Active: HR Portal' }));
   await waitFor(() => expect(callsTo(s.mock, `PUT ${API}/1`)).toHaveLength(1));
   expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ active: false });
-  fireEvent.click(within(await rowOf('Internal')).getByRole('button', { name: 'Reactivate Internal' }));
+  fireEvent.click(within(await rowOf('Internal')).getByRole('switch', { name: 'Active: Internal' }));
   await waitFor(() => expect(callsTo(s.mock, `PUT ${API}/2`)).toHaveLength(1));
   expect(bodyOf(callsTo(s.mock, `PUT ${API}/2`)[0]!)).toEqual({ active: true });
 });
@@ -166,7 +166,7 @@ describe('Mã ClickUp (#244)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add category' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add category' });
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Backend' } });
-    fireEvent.change(within(dialog).getByLabelText('ClickUp code'), { target: { value: ' BE ' } });
+    fireEvent.change(within(dialog).getByLabelText('Code'), { target: { value: ' BE ' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save category' }));
     await waitFor(() => expect(callsTo(s.mock, `POST ${API}`)).toHaveLength(1));
     expect(bodyOf(callsTo(s.mock, `POST ${API}`)[0]!)).toEqual({ name: 'Backend', code: 'BE', description: '' });
@@ -177,7 +177,7 @@ describe('Mã ClickUp (#244)', () => {
     renderRoute(PATH);
     fireEvent.click(within(await rowOf('Backend')).getByRole('button', { name: 'Edit Backend' }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit category' });
-    const code = within(dialog).getByLabelText('ClickUp code');
+    const code = within(dialog).getByLabelText('Code');
     expect(code).toHaveValue('BE');
     fireEvent.change(code, { target: { value: '' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
@@ -186,12 +186,12 @@ describe('Mã ClickUp (#244)', () => {
   });
 
   test('mã trùng: hiện lỗi server trong dialog', async () => {
-    const error = 'ClickUp code "be" is already used by another category.';
+    const error = 'Code "be" is already used by another category.';
     setup([cat('1', 'Backend', true, 'BE'), cat('2', 'Bridge')], adminMe, { [`PUT ${API}/2`]: () => json({ error }, 400) });
     renderRoute(PATH);
     fireEvent.click(within(await rowOf('Bridge')).getByRole('button', { name: 'Edit Bridge' }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit category' });
-    fireEvent.change(within(dialog).getByLabelText('ClickUp code'), { target: { value: 'be' } });
+    fireEvent.change(within(dialog).getByLabelText('Code'), { target: { value: 'be' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
     expect(await within(dialog).findByText(error)).toBeInTheDocument();
   });

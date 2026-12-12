@@ -18,7 +18,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { hasAdminRights } from '@/lib/roles';
 import { useApi } from '@/lib/use-api';
 import { useMe } from '@/session';
@@ -111,7 +113,7 @@ function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget |
               }}
             />
           </FormField>
-          <FormField label="ClickUp code" hint="Optional. Replaces the name in ClickUp archive task names." counter={`${code.length}/${MAX_CODE}`}>
+          <FormField label="Code" hint="Optional. Replaces the name in ClickUp archive task names." counter={`${code.length}/${MAX_CODE}`}>
             <Input value={code} maxLength={MAX_CODE} placeholder="E.g. BE" onChange={(e) => setCode(e.target.value)} />
           </FormField>
           <FormField label="Description" hint="Optional. Tells people what this category covers." counter={`${description.length}/${MAX_DESCRIPTION}`}>
@@ -155,11 +157,19 @@ function CategoryTable({
         <>
           {c.name}
           {c.description !== null && (
-            <p className="max-w-md text-xs font-normal whitespace-pre-line text-muted-foreground">{c.description}</p>
+            // Một dòng, dài thì "..."; rê chuột xem đủ. Chữ đầy đủ vẫn nằm trong DOM nên trình đọc màn hình đọc hết.
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <p className="max-w-md truncate text-xs font-normal text-muted-foreground">{c.description}</p>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" align="start" className="max-w-sm whitespace-pre-line">
+                {c.description}
+              </TooltipContent>
+            </Tooltip>
           )}
         </>,
         c.code ?? '',
-        c.active ? <Badge variant="success">Active</Badge> : <Badge variant="outline">Inactive</Badge>,
+        <Switch checked={c.active} disabled={busy} aria-label={`Active: ${c.name}`} onCheckedChange={() => onToggle(c)} />,
         <div className="flex justify-end gap-1">
           <Button variant="ghost" size="icon" aria-label={`Move ${c.name} up`} disabled={busy || i === 0} onClick={() => onMove(i, -1)}>
             <ArrowUpIcon aria-hidden="true" />
@@ -175,10 +185,6 @@ function CategoryTable({
           </Button>
           <Button variant="ghost" size="icon" aria-label={`Edit ${c.name}`} disabled={busy} onClick={() => onEdit(c)}>
             <PencilIcon aria-hidden="true" />
-          </Button>
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => onToggle(c)}>
-            <span aria-hidden="true">{c.active ? 'Deactivate' : 'Reactivate'}</span>
-            <span className="sr-only">{`${c.active ? 'Deactivate' : 'Reactivate'} ${c.name}`}</span>
           </Button>
         </div>,
       ])}
