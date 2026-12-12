@@ -7,7 +7,7 @@ import { addFromAgent, logDraftWrite } from '../bot/handlers/logwork.js';
 import { discardDraft, editDraft } from '../bot/handlers/logwork-draft.js';
 import { firstDayOf, monthClosesAt, monthOf, previousMonthOf } from '../jobs/schedule.js';
 import { mustLogwork, type Employee } from '../shared/model/employee.js';
-import { activeCategoryOptions, DRAFT_ID_PREFIX } from '../shared/model/logwork.js';
+import { agentCategoryOptions, categoryNameByCode, DRAFT_ID_PREFIX } from '../shared/model/logwork.js';
 import { localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { TOOL_CALLS_PER_MINUTE, type ToolKind, type ToolRateLimiter } from './rate-limit.js';
@@ -20,6 +20,8 @@ export interface McpCaller {
 
 const BAD_MONTH = 'month must be in YYYY-MM format, e.g. 2026-12.';
 const BAD_DATE = 'workDate must be a date in YYYY-MM-DD format, e.g. 2026-12-07.';
+const unknownCode = (code: string) =>
+  `No category has the code "${code}". Send the code of an active category, exactly as listed by get_logwork_context.`;
 const EMPTY_REQUEST_ID = 'requestId must not be empty. Send a new unique id, e.g. a UUID, for each new line.';
 const rateLimited = (kind: ToolKind) =>
   `Too many ${kind} calls: at most ${TOOL_CALLS_PER_MINUTE[kind]} per minute for this token. Stop and try again in a minute.`;
@@ -56,8 +58,9 @@ const entry = z.object({
 });
 
 const dayLines = z.array(entry);
-/** Hạng mục đang dùng: agent gửi `name` làm `category`; `description` giải thích hạng mục, `null` khi chưa có. */
-const categoryOption = z.object({ name: z.string(), description: z.string().nullable() });
+/** Hạng mục đang dùng có mã: agent gửi `code` làm `category`; `description` giải thích hạng mục, `null` khi chưa có. */
+const categoryOption = z.object({ code: z.string(), name: z.string(), description: z.string().nullable() });
+const CATEGORY_INPUT = 'The code of an active category, exactly as listed by get_logwork_context.';
 /** Bản nháp logwork trong kết quả tool đọc, có cờ `draft` để agent không lẫn với dòng logwork. */
 const draftEntry = z.object({
   draft: z.literal(true),
@@ -101,6 +104,8 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
     failure(
       `This is a Logwork line, not a draft, and it was not changed. You can edit or discard only drafts. Tell ${actor.fullName} to change the line on the Logwork page: ${logworkPage()}`,
     );
+  /** Mã agent gửi đổi sang tên hạng mục để ghi lên dòng; không có hạng mục mang mã đó thì `null`. */
+  const categoryNameOf = async (code: string) => categoryNameByCode(await deps.logworkCategories.list(), code);
   const logDraft = (draftId: string, verb: 'editDraft' | 'discardDraft') =>
     logDraftWrite(deps, { personnelId: actor.personnelId, draftId, verb, tokenId: caller.tokenId });
 
@@ -109,7 +114,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
     {
       title: 'Get Logwork context',
       description:
-        "Who you act for, today in Asia/Ho_Chi_Minh, the active Logwork categories in Admin order (name, and a description of what the category covers or null), the close time of this month and last month, and all the person's drafts (flagged draft: not Logwork until the person confirms them on the Logwork page). Call this before writing Logwork.",
+        "Who you act for, today in Asia/Ho_Chi_Minh, the active Logwork categories in Admin order (code to send as category, name, and a description of what the category covers or null), the close time of this month and last month, and all the person's drafts (flagged draft: not Logwork until the person confirms them on the Logwork page). Call this before writing Logwork.",
       outputSchema: z.object({
         person: z.object({ personnelId: z.string(), fullName: z.string() }),
         required: z.boolean(),
@@ -135,7 +140,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
         person: { personnelId: actor.personnelId, fullName: actor.fullName },
         required: mustLogwork(actor),
         today,
-        categories: activeCategoryOptions(await deps.logworkCategories.list()),
+        categories: agentCategoryOptions(await deps.logworkCategories.list()),
         months,
         drafts: drafts.map((d) => flagged(logworkDraftDto(d))),
         rules: RULES,
@@ -172,6 +177,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       const page: LogworkMonthDto = await logworkMonth(deps, actor, ref, now, { owner: true });
       return json({
         ...page,
+        categories: page.categories.length === 0 ? [] : agentCategoryOptions(await deps.logworkCategories.list()),
         days: page.days.map((d) => ({ ...d, empty: d.entries.length === 0 && !d.onLeave })),
         drafts: page.drafts.map(flagged),
       });
@@ -184,7 +190,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       title: 'Add a Logwork line',
       description: [
         'Add one Logwork line for the token owner: one finished piece of work on a working day up to today, in a month that is not closed.',
-        'category is the name of one of the active categories from get_logwork_context. content is 1 to 500 characters; links are optional http or https URLs.',
+        'category is the code of one of the active categories from get_logwork_context. content is 1 to 500 characters; links are optional http or https URLs.',
         'Send a new requestId for each new line and reuse it only to retry the same call: a retry returns the same line or draft instead of adding a second one.',
         WRITE_NOTE,
         SHIFT_RULE,
@@ -192,7 +198,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       ].join(' '),
       inputSchema: z.object({
         workDate: z.string().describe('Work day as YYYY-MM-DD. Ignored when the line is saved as a draft.'),
-        category: z.string().describe('The name of an active category, exactly as listed by get_logwork_context.'),
+        category: z.string().describe(CATEGORY_INPUT),
         content: z.string().describe('What was done, 1 to 500 characters.'),
         links: z.array(z.string()).optional().describe('Optional http or https links (PR, doc, ticket).'),
         requestId: z.string().describe('A unique id for this line, e.g. a UUID. Reuse it only when retrying the same call.'),
@@ -212,10 +218,12 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       const date = localDate(workDate);
       if (date === null) return failure(BAD_DATE);
       if (requestId.trim() === '') return failure(EMPTY_REQUEST_ID);
+      const name = await categoryNameOf(category);
+      if (name === null) return failure(unknownCode(category));
       const result = await addFromAgent(
         deps,
         actor,
-        { verb: 'addLogwork', workDate: date, category, content, links: links ?? [] },
+        { verb: 'addLogwork', workDate: date, category: name, content, links: links ?? [] },
         { tokenId: caller.tokenId, requestId },
       );
       if (!result.ok) return failure(result.message);
@@ -238,14 +246,14 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       title: 'Edit a Logwork draft',
       description: [
         "Replace the category, content and links of one of the token owner's drafts.",
-        'Use the draftId from add_logwork_entry, list_logwork_days or get_logwork_context. category is the name of an active category from get_logwork_context.',
+        'Use the draftId from add_logwork_entry, list_logwork_days or get_logwork_context. category is the code of an active category from get_logwork_context.',
         'content is 1 to 500 characters; links are optional http or https URLs and replace the old links. The draft keeps its creation time.',
         DRAFTS_ONLY,
         'Returns the edited draft.',
       ].join(' '),
       inputSchema: z.object({
         draftId: z.string().describe('The draftId of the draft.'),
-        category: z.string().describe('The name of an active category, exactly as listed by get_logwork_context.'),
+        category: z.string().describe(CATEGORY_INPUT),
         content: z.string().describe('What was done, 1 to 500 characters.'),
         links: z.array(z.string()).optional().describe('Optional http or https links. Omit to remove all links.'),
       }),
@@ -256,7 +264,9 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       const limited = writeLimited();
       if (limited !== null) return limited;
       if (isLineId(draftId)) return changeOnSite();
-      const result = await editDraft(deps, actor, { draftId, category, content, links: links ?? [] });
+      const name = await categoryNameOf(category);
+      if (name === null) return failure(unknownCode(category));
+      const result = await editDraft(deps, actor, { draftId, category: name, content, links: links ?? [] });
       if (!result.ok) return failure(result.message);
       logDraft(draftId, 'editDraft');
       return json({ draft: logworkDraftDto(result.draft) });

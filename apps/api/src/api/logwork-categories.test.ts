@@ -159,7 +159,7 @@ describe('Mã ClickUp của hạng mục (#244)', () => {
     const { send } = setup();
     await send('POST', PATH, { name: 'Backend', code: 'BE' });
     expect(await (await send('POST', PATH, { name: 'Bridge', code: 'be' })).json()).toEqual({
-      error: 'ClickUp code "be" is already used by another category.',
+      error: 'Code "be" is already used by another category.',
     });
     expect(await (await send('POST', PATH, { name: 'backend', code: 'X' })).json()).toEqual({
       error: 'Category "backend" already exists.',

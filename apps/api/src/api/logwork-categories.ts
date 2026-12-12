@@ -13,7 +13,7 @@ const NOTHING_TO_CHANGE = 'Nothing to change.';
 const BAD_ORDER = 'The category list has changed. Reload the page and try again.';
 const BAD_IDS = 'ids must be a list of category IDs.';
 const duplicate = (name: string) => `Category "${name}" already exists.`;
-const duplicateCode = (code: string) => `ClickUp code "${code}" is already used by another category.`;
+const duplicateCode = (code: string) => `Code "${code}" is already used by another category.`;
 
 export type CategoryWrite<T> = { kind: 'ok'; value: T } | { kind: 'invalid'; error: string } | { kind: 'not-found' };
 
@@ -43,8 +43,8 @@ interface OptionalTextRule {
 /** Mã ClickUp: không ép format. */
 const CATEGORY_CODE: OptionalTextRule = {
   max: MAX_CATEGORY_CODE,
-  notText: 'ClickUp code must be text.',
-  tooLong: `ClickUp code must be at most ${MAX_CATEGORY_CODE} characters.`,
+  notText: 'Code must be text.',
+  tooLong: `Code must be at most ${MAX_CATEGORY_CODE} characters.`,
 };
 
 /** Mô tả: chữ thuần. */
