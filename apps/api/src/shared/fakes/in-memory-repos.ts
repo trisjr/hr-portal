@@ -450,10 +450,10 @@ export class InMemoryLogworkCategoryRepo implements LogworkCategoryRepo {
     name: string,
     fields: LogworkCategoryAddFields = {},
   ): Promise<LogworkCategory | LogworkCategoryConflict> {
-    const clickUpCode = fields.clickUpCode ?? null;
-    const conflict = this.conflictOf({ name, clickUpCode }, null);
+    const code = fields.code ?? null;
+    const conflict = this.conflictOf({ name, code }, null);
     if (conflict !== null) return Promise.resolve(conflict);
-    const created = { id: String(++this.seq), name, active: true, clickUpCode, description: fields.description ?? null };
+    const created = { id: String(++this.seq), name, active: true, code, description: fields.description ?? null };
     this.categories.push(created);
     return Promise.resolve(copy(created));
   }
@@ -468,7 +468,7 @@ export class InMemoryLogworkCategoryRepo implements LogworkCategoryRepo {
       ...current,
       name: patch.name ?? current.name,
       active: patch.active ?? current.active,
-      clickUpCode: patch.clickUpCode === undefined ? current.clickUpCode : patch.clickUpCode,
+      code: patch.code === undefined ? current.code : patch.code,
       description: patch.description === undefined ? current.description : patch.description,
     };
     this.categories[i] = next;
@@ -486,9 +486,9 @@ export class InMemoryLogworkCategoryRepo implements LogworkCategoryRepo {
 
   private conflictOf(fields: LogworkCategoryPatch, exceptId: string | null): LogworkCategoryConflict | null {
     const others = this.categories.filter((c) => c.id !== exceptId);
-    const { name, clickUpCode } = fields;
+    const { name, code } = fields;
     if (name !== undefined && others.some((c) => c.name.toLowerCase() === name.toLowerCase())) return 'duplicate-name';
-    if (clickUpCode != null && others.some((c) => c.clickUpCode?.toLowerCase() === clickUpCode.toLowerCase())) {
+    if (code != null && others.some((c) => c.code?.toLowerCase() === code.toLowerCase())) {
       return 'duplicate-code';
     }
     return null;

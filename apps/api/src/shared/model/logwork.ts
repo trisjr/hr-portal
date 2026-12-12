@@ -74,7 +74,7 @@ export interface LogworkCategory {
    * Mã ClickUp: chữ ngắn thay cho tên trong tên bản lưu ClickUp; `null` khi chưa có. Không trùng mã hạng mục khác, không
    * phân biệt hoa thường. Không đổi việc gom dòng vào bản lưu (vẫn theo tên).
    */
-  clickUpCode: string | null;
+  code: string | null;
   /** Mô tả: chữ thuần giải thích hạng mục dùng cho việc gì; `null` khi chưa có. Không đưa vào bản lưu ClickUp. */
   description: string | null;
 }
@@ -99,7 +99,7 @@ export const activeCategoryOptions = (categories: LogworkCategory[]): LogworkCat
  */
 export function clickUpLabelOf(categories: LogworkCategory[], category: string): string {
   const key = category.toLowerCase();
-  return categories.find((c) => c.name.toLowerCase() === key)?.clickUpCode ?? category;
+  return categories.find((c) => c.name.toLowerCase() === key)?.code ?? category;
 }
 
 /** Link của dòng logwork chỉ nhận `http:` và `https:`. */

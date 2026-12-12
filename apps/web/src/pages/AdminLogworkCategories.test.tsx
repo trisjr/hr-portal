@@ -14,13 +14,13 @@ const cat = (
   id: string,
   name: string,
   active = true,
-  clickUpCode: string | null = null,
+  code: string | null = null,
   description: string | null = null,
 ): LogworkCategoryDto => ({
   id,
   name,
   active,
-  clickUpCode,
+  code,
   description,
 });
 
@@ -84,7 +84,7 @@ test('thêm hạng mục: gửi tên, đóng dialog, danh sách tải lại', as
   fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Internal' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save category' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  expect(bodyOf(callsTo(s.mock, `POST ${API}`)[0]!)).toEqual({ name: 'Internal', clickUpCode: '', description: '' });
+  expect(bodyOf(callsTo(s.mock, `POST ${API}`)[0]!)).toEqual({ name: 'Internal', code: '', description: '' });
   expect(await within(await table()).findByText('Internal')).toBeInTheDocument();
 });
 
@@ -115,7 +115,7 @@ test('sửa: dialog điền sẵn tên, gửi PUT với tên mới', async () =>
   fireEvent.change(input, { target: { value: 'Payroll' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'Payroll', clickUpCode: '', description: '' });
+  expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'Payroll', code: '', description: '' });
   expect(await within(await table()).findByText('Payroll')).toBeInTheDocument();
 });
 
@@ -169,7 +169,7 @@ describe('Mã ClickUp (#244)', () => {
     fireEvent.change(within(dialog).getByLabelText('ClickUp code'), { target: { value: ' BE ' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save category' }));
     await waitFor(() => expect(callsTo(s.mock, `POST ${API}`)).toHaveLength(1));
-    expect(bodyOf(callsTo(s.mock, `POST ${API}`)[0]!)).toEqual({ name: 'Backend', clickUpCode: 'BE', description: '' });
+    expect(bodyOf(callsTo(s.mock, `POST ${API}`)[0]!)).toEqual({ name: 'Backend', code: 'BE', description: '' });
   });
 
   test('sửa: dialog điền sẵn mã; xóa mã gửi chuỗi rỗng', async () => {
@@ -182,7 +182,7 @@ describe('Mã ClickUp (#244)', () => {
     fireEvent.change(code, { target: { value: '' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(callsTo(s.mock, `PUT ${API}/1`)).toHaveLength(1));
-    expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'Backend', clickUpCode: '', description: '' });
+    expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'Backend', code: '', description: '' });
   });
 
   test('mã trùng: hiện lỗi server trong dialog', async () => {
@@ -219,7 +219,7 @@ describe('Mô tả (#245)', () => {
     await waitFor(() => expect(callsTo(s.mock, `POST ${API}`)).toHaveLength(1));
     expect(bodyOf(callsTo(s.mock, `POST ${API}`)[0]!)).toEqual({
       name: 'Backend',
-      clickUpCode: '',
+      code: '',
       description: 'API, database.\nKhông gồm deploy.',
     });
   });
@@ -234,6 +234,6 @@ describe('Mô tả (#245)', () => {
     fireEvent.change(description, { target: { value: '' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(callsTo(s.mock, `PUT ${API}/1`)).toHaveLength(1));
-    expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'Backend', clickUpCode: 'BE', description: '' });
+    expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'Backend', code: 'BE', description: '' });
   });
 });

@@ -415,8 +415,8 @@ export const MIGRATIONS: readonly string[] = [
   `,
   // Mã ClickUp của hạng mục logwork (issue #244): không bắt buộc, không trùng (không phân biệt hoa thường).
   `
-  ALTER TABLE logwork_categories ADD COLUMN click_up_code text;
-  CREATE UNIQUE INDEX logwork_categories_click_up_code ON logwork_categories (lower(click_up_code));
+  ALTER TABLE logwork_categories ADD COLUMN code text;
+  CREATE UNIQUE INDEX logwork_categories_code ON logwork_categories (lower(code));
   `,
   // Mô tả của hạng mục logwork (issue #245): chữ thuần, không bắt buộc.
   `

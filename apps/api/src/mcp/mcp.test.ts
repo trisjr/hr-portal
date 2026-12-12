@@ -137,7 +137,7 @@ describe('get_logwork_context', () => {
   test('trả chủ token, hôm nay theo giờ VN, hạng mục đang dùng kèm mô tả (không có mã ClickUp) theo thứ tự Admin và giờ chốt tháng này, tháng trước', async () => {
     const { t, connect, createToken } = await setup();
     const categories = t.repos.logworkCategories;
-    const dev = (await categories.add('Dev', { clickUpCode: 'DEV', description: 'Viết và sửa code' })) as LogworkCategory;
+    const dev = (await categories.add('Dev', { code: 'DEV', description: 'Viết và sửa code' })) as LogworkCategory;
     const old = (await categories.add('Old')) as LogworkCategory;
     const meeting = (await categories.add('Meeting')) as LogworkCategory;
     await categories.update(old.id, { active: false });

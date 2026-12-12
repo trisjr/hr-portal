@@ -156,7 +156,7 @@ _Avoid_: hoạt động ClickUp, task report, báo cáo ngày
 Loại việc của một dòng logwork, chọn từ danh mục do Admin và CEO quản lý. Mỗi hạng mục có tên, có thể có mô tả giúp người ghi (và agent AI của họ) chọn đúng hạng mục, và có thể có mã ClickUp. Dòng giữ tên hạng mục lúc ghi: đổi tên hay ngừng dùng hạng mục không đổi các dòng đã có.
 _Avoid_: loại task, nhóm việc
 
-**Mã ClickUp của hạng mục** (`clickUpCode`):
+**Mã ClickUp của hạng mục** (`code`):
 Chữ ngắn thay cho tên hạng mục trong tên bản lưu ClickUp, ví dụ `BE` thay cho "Backend Development". Không bắt buộc; hạng mục không có mã thì bản lưu dùng tên hạng mục. Không hai hạng mục nào trùng mã. Mã chỉ đổi cách đặt tên bản lưu, không đổi việc gom dòng vào bản lưu. Không phải mã enum lưu trữ.
 _Avoid_: mã hạng mục, category code
 

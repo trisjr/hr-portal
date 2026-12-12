@@ -27,7 +27,7 @@ import { ADMIN_ONLY, Forbidden } from './Forbidden';
 const API = '/api/admin/logwork-categories';
 /** Khớp `MAX_CATEGORY_NAME` của API. */
 const MAX_NAME = 100;
-/** Khớp `MAX_CLICKUP_CODE` của API. */
+/** Khớp `MAX_CATEGORY_CODE` của API. */
 const MAX_CODE = 20;
 /** Khớp `MAX_CATEGORY_DESCRIPTION` của API. */
 const MAX_DESCRIPTION = 500;
@@ -49,7 +49,7 @@ function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget |
   if (target !== null && target !== shown) {
     setShown(target);
     setName(target.kind === 'edit' ? target.category.name : '');
-    setCode(target.kind === 'edit' ? (target.category.clickUpCode ?? '') : '');
+    setCode(target.kind === 'edit' ? (target.category.code ?? '') : '');
     setDescription(target.kind === 'edit' ? (target.category.description ?? '') : '');
     setFieldError(null);
     setServerError(null);
@@ -66,7 +66,7 @@ function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget |
     setServerError(null);
     setBusy(true);
     // Mã, mô tả rỗng: API lưu thành không có (khi sửa là xóa).
-    const body = { name: name.trim(), clickUpCode: code.trim(), description: description.trim() };
+    const body = { name: name.trim(), code: code.trim(), description: description.trim() };
     const request =
       shown.kind === 'edit'
         ? api.put<LogworkCategoryDto>(`${API}/${encodeURIComponent(shown.category.id)}`, body)
@@ -158,7 +158,7 @@ function CategoryTable({
             <p className="max-w-md text-xs font-normal whitespace-pre-line text-muted-foreground">{c.description}</p>
           )}
         </>,
-        c.clickUpCode ?? '',
+        c.code ?? '',
         c.active ? <Badge variant="success">Active</Badge> : <Badge variant="outline">Inactive</Badge>,
         <div className="flex justify-end gap-1">
           <Button variant="ghost" size="icon" aria-label={`Move ${c.name} up`} disabled={busy || i === 0} onClick={() => onMove(i, -1)}>

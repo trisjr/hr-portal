@@ -139,7 +139,7 @@ describe('syncWeek', () => {
 
     test('hạng mục có mã: tên task và tiêu đề # dùng mã; hạng mục không có mã giữ tên; link task vẫn theo tên hạng mục', async () => {
       const s = await setup([{ id: 'L24', name: 'Sprint 24', status: 'active' }]);
-      await s.h.repos.logworkCategories.add('MS', { clickUpCode: 'MSX' });
+      await s.h.repos.logworkCategories.add('MS', { code: 'MSX' });
       await s.h.repos.logworkCategories.add('Internal');
       const result = await s.sync();
       expect(tasksOf(s)).toEqual([
@@ -151,9 +151,9 @@ describe('syncWeek', () => {
 
     test('hạng mục đã ngừng dùng mà có mã vẫn dùng mã; tên trên dòng khác hoa thường vẫn khớp', async () => {
       const s = await setup([{ id: 'L24', name: 'Sprint 24', status: 'active' }]);
-      const ms = (await s.h.repos.logworkCategories.add('ms', { clickUpCode: 'MSX' })) as LogworkCategory;
+      const ms = (await s.h.repos.logworkCategories.add('ms', { code: 'MSX' })) as LogworkCategory;
       await s.h.repos.logworkCategories.update(ms.id, { active: false });
-      await s.h.repos.logworkCategories.add('INTERNAL', { clickUpCode: 'INT' });
+      await s.h.repos.logworkCategories.add('INTERNAL', { code: 'INT' });
       expect((await s.sync()).outcome).toBe('synced');
       expect(tasksOf(s).map((t) => t.name)).toEqual([
         'INT - Nguyễn Văn A - 2026-W48 - Logwork',
@@ -163,7 +163,7 @@ describe('syncWeek', () => {
 
     test('tên trên dòng không khớp hạng mục nào (đã đổi tên): dùng tên trên dòng, sync không lỗi', async () => {
       const s = await setup([{ id: 'L24', name: 'Sprint 24', status: 'active' }]);
-      await s.h.repos.logworkCategories.add('Microservices', { clickUpCode: 'MSX' });
+      await s.h.repos.logworkCategories.add('Microservices', { code: 'MSX' });
       expect((await s.sync()).outcome).toBe('synced');
       expect(tasksOf(s).map((t) => t.name)).toEqual([
         'Internal - Nguyễn Văn A - 2026-W48 - Logwork',
@@ -173,7 +173,7 @@ describe('syncWeek', () => {
 
     test('mô tả của hạng mục không có trong tên hay nội dung task (#245)', async () => {
       const s = await setup([{ id: 'L24', name: 'Sprint 24', status: 'active' }]);
-      await s.h.repos.logworkCategories.add('MS', { clickUpCode: 'MSX', description: 'Mô tả hạng mục MS' });
+      await s.h.repos.logworkCategories.add('MS', { code: 'MSX', description: 'Mô tả hạng mục MS' });
       await s.h.repos.logworkCategories.add('Internal', { description: 'Mô tả hạng mục Internal' });
       expect((await s.sync()).outcome).toBe('synced');
       const tasks = [...s.h.clickUp.tasks.values()];
@@ -183,10 +183,10 @@ describe('syncWeek', () => {
 
     test('đổi mã rồi sync lại: task cũ đổi tên, không tạo task mới', async () => {
       const s = await setup([{ id: 'L24', name: 'Sprint 24', status: 'active' }]);
-      const ms = (await s.h.repos.logworkCategories.add('MS', { clickUpCode: 'MSX' })) as LogworkCategory;
+      const ms = (await s.h.repos.logworkCategories.add('MS', { code: 'MSX' })) as LogworkCategory;
       await s.sync();
       const before = [...s.h.clickUp.tasks.keys()].sort();
-      await s.h.repos.logworkCategories.update(ms.id, { clickUpCode: 'M' });
+      await s.h.repos.logworkCategories.update(ms.id, { code: 'M' });
       expect((await s.sync()).outcome).toBe('synced');
       expect([...s.h.clickUp.tasks.keys()].sort()).toEqual(before);
       expect(tasksOf(s)).toEqual([

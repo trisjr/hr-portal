@@ -12,24 +12,24 @@ interface Row {
   id: number;
   name: string;
   active: boolean;
-  click_up_code: string | null;
+  code: string | null;
   description: string | null;
 }
 
-const COLUMNS = 'id, name, active, click_up_code, description';
+const COLUMNS = 'id, name, active, code, description';
 const UNIQUE_VIOLATION = '23505';
-const CODE_INDEX = 'logwork_categories_click_up_code';
+const CODE_INDEX = 'logwork_categories_code';
 
 const toCategory = (r: Row): LogworkCategory => ({
   id: String(r.id),
   name: r.name,
   active: r.active,
-  clickUpCode: r.click_up_code,
+  code: r.code,
   description: r.description,
 });
 
 /** `value` đã có ở cột `column` của hạng mục khác `exceptId`, không phân biệt hoa thường. `column` chỉ là hằng, không lấy từ dữ liệu người dùng. */
-async function taken(tx: Queryable, column: 'name' | 'click_up_code', value: string, exceptId: number | null): Promise<boolean> {
+async function taken(tx: Queryable, column: 'name' | 'code', value: string, exceptId: number | null): Promise<boolean> {
   const { rows } = await tx.query(`SELECT 1 FROM logwork_categories WHERE lower(${column}) = lower($1) AND id IS DISTINCT FROM $2`, [
     value,
     exceptId,
@@ -43,9 +43,9 @@ async function conflictOf(
   fields: LogworkCategoryPatch,
   exceptId: number | null,
 ): Promise<LogworkCategoryConflict | null> {
-  const { name, clickUpCode } = fields;
+  const { name, code } = fields;
   if (name !== undefined && (await taken(tx, 'name', name, exceptId))) return 'duplicate-name';
-  if (clickUpCode != null && (await taken(tx, 'click_up_code', clickUpCode, exceptId))) return 'duplicate-code';
+  if (code != null && (await taken(tx, 'code', code, exceptId))) return 'duplicate-code';
   return null;
 }
 
@@ -68,17 +68,17 @@ export class PgLogworkCategoryRepo implements LogworkCategoryRepo {
     name: string,
     fields: LogworkCategoryAddFields = {},
   ): Promise<LogworkCategory | LogworkCategoryConflict> {
-    const clickUpCode = fields.clickUpCode ?? null;
+    const code = fields.code ?? null;
     const description = fields.description ?? null;
     return this.db
       .transaction(async (tx) => {
-        const conflict = await conflictOf(tx, { name, clickUpCode }, null);
+        const conflict = await conflictOf(tx, { name, code }, null);
         if (conflict !== null) return conflict;
         const { rows } = await tx.query<Row>(
-          `INSERT INTO logwork_categories (name, active, position, click_up_code, description)
+          `INSERT INTO logwork_categories (name, active, position, code, description)
            SELECT $1, true, COALESCE(MAX(position), 0) + 1, $2, $3 FROM logwork_categories
            RETURNING ${COLUMNS}`,
-          [name, clickUpCode, description],
+          [name, code, description],
         );
         return toCategory(rows[0]!);
       })
@@ -97,15 +97,15 @@ export class PgLogworkCategoryRepo implements LogworkCategoryRepo {
         // $4, $6: có gửi mã, mô tả không; gửi `null` là xóa, nên không dùng COALESCE cho hai trường này.
         const { rows } = await tx.query<Row>(
           `UPDATE logwork_categories SET name = COALESCE($2, name), active = COALESCE($3, active),
-             click_up_code = CASE WHEN $4 THEN $5 ELSE click_up_code END,
+             code = CASE WHEN $4 THEN $5 ELSE code END,
              description = CASE WHEN $6 THEN $7 ELSE description END
            WHERE id = $1 RETURNING ${COLUMNS}`,
           [
             key,
             patch.name ?? null,
             patch.active ?? null,
-            patch.clickUpCode !== undefined,
-            patch.clickUpCode ?? null,
+            patch.code !== undefined,
+            patch.code ?? null,
             patch.description !== undefined,
             patch.description ?? null,
           ],

@@ -138,17 +138,17 @@ export interface LogworkDraftRepo {
 export type LogworkCategoryConflict = 'duplicate-name' | 'duplicate-code';
 
 /**
- * Sửa hạng mục: trường không có trong patch thì giữ nguyên; `clickUpCode: null` xóa mã, `description: null` xóa mô tả.
+ * Sửa hạng mục: trường không có trong patch thì giữ nguyên; `code: null` xóa mã, `description: null` xóa mô tả.
  */
 export interface LogworkCategoryPatch {
   name?: string;
   active?: boolean;
-  clickUpCode?: string | null;
+  code?: string | null;
   description?: string | null;
 }
 
 /** Trường không bắt buộc khi thêm hạng mục; không gửi thì `null`. */
-export type LogworkCategoryAddFields = Pick<LogworkCategoryPatch, 'clickUpCode' | 'description'>;
+export type LogworkCategoryAddFields = Pick<LogworkCategoryPatch, 'code' | 'description'>;
 
 /**
  * Hạng mục logwork (issue #67). Tên không trùng nhau, mã ClickUp khác `null` cũng không trùng nhau, đều không phân biệt

@@ -4,7 +4,7 @@ import type { LogworkCategoryConflict, LogworkCategoryPatch } from '../shared/po
 import type { SiteDeps } from '../site/deps.js';
 
 export const MAX_CATEGORY_NAME = 100;
-export const MAX_CLICKUP_CODE = 20;
+export const MAX_CATEGORY_CODE = 20;
 export const MAX_CATEGORY_DESCRIPTION = 500;
 const NAME_REQUIRED = 'Enter a category name.';
 const NAME_TOO_LONG = `Category name must be at most ${MAX_CATEGORY_NAME} characters.`;
@@ -21,7 +21,7 @@ const toDto = (c: LogworkCategory): LogworkCategoryDto => ({
   id: c.id,
   name: c.name,
   active: c.active,
-  clickUpCode: c.clickUpCode,
+  code: c.code,
   description: c.description,
 });
 
@@ -41,10 +41,10 @@ interface OptionalTextRule {
 }
 
 /** Mã ClickUp: không ép format. */
-const CLICKUP_CODE: OptionalTextRule = {
-  max: MAX_CLICKUP_CODE,
+const CATEGORY_CODE: OptionalTextRule = {
+  max: MAX_CATEGORY_CODE,
   notText: 'ClickUp code must be text.',
-  tooLong: `ClickUp code must be at most ${MAX_CLICKUP_CODE} characters.`,
+  tooLong: `ClickUp code must be at most ${MAX_CATEGORY_CODE} characters.`,
 };
 
 /** Mô tả: chữ thuần. */
@@ -64,7 +64,7 @@ function optionalTextOf(value: unknown, rule: OptionalTextRule): { value: string
 }
 
 function conflictError(conflict: LogworkCategoryConflict, fields: LogworkCategoryPatch): string {
-  return conflict === 'duplicate-code' ? duplicateCode(fields.clickUpCode!) : duplicate(fields.name!);
+  return conflict === 'duplicate-code' ? duplicateCode(fields.code!) : duplicate(fields.name!);
 }
 
 export async function categoryList(deps: Pick<SiteDeps, 'logworkCategories'>): Promise<LogworkCategoryDto[]> {
@@ -78,18 +78,18 @@ export async function addCategory(
 ): Promise<CategoryWrite<LogworkCategoryDto>> {
   const parsed = nameOf(body.name);
   if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
-  const code = 'clickUpCode' in body ? optionalTextOf(body.clickUpCode, CLICKUP_CODE) : { value: null };
+  const code = 'code' in body ? optionalTextOf(body.code, CATEGORY_CODE) : { value: null };
   if ('error' in code) return { kind: 'invalid', error: code.error };
   const description = 'description' in body ? optionalTextOf(body.description, DESCRIPTION) : { value: null };
   if ('error' in description) return { kind: 'invalid', error: description.error };
-  const created = await deps.logworkCategories.add(parsed.name, { clickUpCode: code.value, description: description.value });
+  const created = await deps.logworkCategories.add(parsed.name, { code: code.value, description: description.value });
   return typeof created === 'string'
-    ? { kind: 'invalid', error: conflictError(created, { name: parsed.name, clickUpCode: code.value }) }
+    ? { kind: 'invalid', error: conflictError(created, { name: parsed.name, code: code.value }) }
     : { kind: 'ok', value: toDto(created) };
 }
 
 /**
- * Đổi tên (`name`), đặt hoặc xóa mã ClickUp (`clickUpCode`) và mô tả (`description`) (chuỗi rỗng là xóa) và/hoặc ngừng
+ * Đổi tên (`name`), đặt hoặc xóa mã ClickUp (`code`) và mô tả (`description`) (chuỗi rỗng là xóa) và/hoặc ngừng
  * dùng, dùng lại (`active`); trường không gửi thì giữ nguyên. Các dòng logwork đã có giữ tên cũ.
  */
 export async function updateCategory(
@@ -107,10 +107,10 @@ export async function updateCategory(
     if (typeof body.active !== 'boolean') return { kind: 'invalid', error: BAD_ACTIVE };
     patch.active = body.active;
   }
-  if ('clickUpCode' in body) {
-    const parsed = optionalTextOf(body.clickUpCode, CLICKUP_CODE);
+  if ('code' in body) {
+    const parsed = optionalTextOf(body.code, CATEGORY_CODE);
     if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
-    patch.clickUpCode = parsed.value;
+    patch.code = parsed.value;
   }
   if ('description' in body) {
     const parsed = optionalTextOf(body.description, DESCRIPTION);
