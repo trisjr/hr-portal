@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { emptyRecord } from '../bot/punches.js';
 import { FIXTURE_EMPLOYEES, vn } from '../bot/testing/fixtures.js';
+import { unitOf } from '../reports/testing/fixtures.js';
 import { recordIdOf } from '../shared/model/attendance.js';
 import { parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { ReferenceDataWriter } from './reference-data.js';
@@ -263,6 +264,47 @@ describe('Nhân viên', () => {
   });
 });
 
+describe('Unit', () => {
+  const unitIdOf = async (h: Harness, name: string) => (await h.repos.units.list()).find((u) => u.name === name)!.id;
+
+  test('đổi tên: trả Unit đã lưu, Nhân viên của Unit đọc qua cache mang tên mới ngay', async () => {
+    const { h, data } = await setup();
+    const ocean = await unitIdOf(h, 'Ocean');
+
+    expect(await data.renameUnit(ocean, 'Biển')).toEqual(expect.objectContaining({ id: ocean, name: 'Biển' }));
+
+    const members = (await h.cache.employees.list()).filter((e) => e.unit?.id === ocean).map((e) => [e.personnelId, e.unit!.name]);
+    expect(members).toEqual([
+      ['TNM001', 'Biển'],
+      ['TNM010', 'Biển'],
+    ]);
+  });
+
+  test('đổi tên không tính lại công', async () => {
+    const { h, data } = await setup();
+    await punched(h, OPEN_DAY, 'Z');
+    await punched(h, CLOSED_DAY, 'Z');
+
+    await data.renameUnit(await unitIdOf(h, 'Ocean'), 'Biển');
+
+    expect(await codeOf(h, OPEN_DAY)).toBe('Z');
+    expect(await codeOf(h, CLOSED_DAY)).toBe('Z');
+  });
+
+  test('đổi tên, làm mới cache lỗi: vẫn trả Unit đã lưu, ghi log kèm mã Unit', async () => {
+    const { h } = await setup();
+    const ocean = await unitIdOf(h, 'Ocean');
+    const data = h.buildReferenceData({ refreshCache: () => Promise.reject(new Error('mất kết nối')) });
+
+    expect(await data.renameUnit(ocean, 'Biển')).toEqual(expect.objectContaining({ id: ocean, name: 'Biển' }));
+
+    expect((await h.repos.units.list()).find((u) => u.id === ocean)?.name).toBe('Biển');
+    expect(h.logger.lines.filter((l) => l.startsWith('ERROR'))).toEqual([
+      `ERROR Làm mới cache sau khi đổi tên Unit lỗi {"unitId":"${ocean}","error":"Error: mất kết nối"}`,
+    ]);
+  });
+});
+
 describe('ghi bị từ chối: không làm mới cache, không tính lại công', () => {
   const OTHER = parseLocalDate('2027-01-02');
   test.each<[string, (data: ReferenceDataWriter) => Promise<unknown>, unknown]>([
@@ -272,6 +314,8 @@ describe('ghi bị từ chối: không làm mới cache, không tính lại côn
     ['thêm Ngày làm thay trùng Ngày lễ', (d) => d.addSwapWorkday(FAR, 'Làm bù'), { clash: 'holiday', dates: [FAR] }],
     ['đổi tên ngày không phải Ngày làm thay', (d) => d.renameSwapWorkday(OTHER, 'Làm bù'), null],
     ['xóa ngày không phải Ngày làm thay', (d) => d.deleteSwapWorkday(OTHER), false],
+    ['đổi tên Unit không có', (d) => d.renameUnit('999999', 'Biển'), 'not-found'],
+    ['đổi tên Unit trùng tên Unit khác', (d) => d.renameUnit(unitOf('Pixel').id, 'ocean'), 'duplicate'],
   ])('%s', async (_, write, rejected) => {
     const { h, data } = await setup();
     await punched(h, OPEN_DAY, 'Z');

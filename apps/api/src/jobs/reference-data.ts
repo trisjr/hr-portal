@@ -1,9 +1,10 @@
-// Ghi dữ liệu nền (Nhân viên, Ngày lễ, Ngày làm thay) qua service rồi tự làm mới cache và tự quyết khi nào tính lại công (#255).
+// Ghi dữ liệu nền (Nhân viên, Ngày lễ, Ngày làm thay, tên Unit) qua service rồi tự làm mới cache và tự quyết khi nào tính lại công (#255).
 //
 // Ghi vào DB được là thành công: lỗi làm mới cache, quét lại hay tính lại công sau đó chỉ ghi log, không ném. Vòng làm
 // mới 5 phút sẽ sửa sau; còn báo lỗi thì Admin thử lại sẽ bị trùng (thêm) hoặc nhận 404 (đổi tên, xóa) dù dữ liệu đã lưu.
 import type { Employee } from '../shared/model/employee.js';
 import type { Holiday, SwapWorkday } from '../shared/model/leave.js';
+import type { CatalogUnit } from '../shared/model/unit.js';
 import type { HrDataWriter } from '../shared/ports/hr-writer.js';
 import type { CalendarClash, HolidayWriter, SwapWorkdayWriter } from '../shared/ports/repos.js';
 import type { LocalDate } from '../shared/time.js';
@@ -12,7 +13,7 @@ import { openRange } from './schedule.js';
 import type { JobContext } from './types.js';
 
 export type ReferenceDataDeps = RefreshContext &
-  Pick<JobContext, 'clock' | 'rescanLeaves' | 'refreshCache'> & {
+  Pick<JobContext, 'clock' | 'rescanLeaves' | 'refreshCache' | 'units'> & {
     hrWriter: Pick<HrDataWriter, 'upsertEmployee'>;
     holidayWriter: HolidayWriter;
     swapWorkdayWriter: SwapWorkdayWriter;
@@ -27,6 +28,8 @@ export interface ReferenceDataWriter {
    * dừng, vẫn làm mới cache cho các dòng đã ghi rồi mới ném tiếp. Danh sách rỗng thì không ghi, không làm mới gì.
    */
   saveEmployees(rows: Omit<Employee, 'id'>[]): Promise<Employee[]>;
+  /** Như `UnitRepo.rename`; ghi xong chỉ làm mới cache (Nhân viên trong cache mang tên Unit), không tính lại công. */
+  renameUnit(id: string, name: string): Promise<CatalogUnit | 'not-found' | 'duplicate'>;
   /** Như `HolidayWriter.addDates`; ghi xong quét lại và tính lại công các ngày vừa thêm. */
   addHolidays(dates: LocalDate[], name: string): Promise<{ added: Holiday[] } | CalendarClash>;
   /** Như `HolidayWriter.renameDates`; ghi xong chỉ làm mới cache, không tính lại công. */
@@ -88,6 +91,12 @@ export function createReferenceData(deps: ReferenceDataDeps): ReferenceDataWrite
         if (saved.length > 0) await refresh({ personnelIds: saved.map((e) => e.personnelId) }, 'lưu Nhân viên');
       }
       return saved;
+    },
+    async renameUnit(id, name) {
+      const result = await deps.units.rename(id, name);
+      if (result === 'not-found' || result === 'duplicate') return result;
+      await refresh({ unitId: id }, 'đổi tên Unit');
+      return result;
     },
     async addHolidays(dates, name) {
       const result = await deps.holidayWriter.addDates(dates, name);

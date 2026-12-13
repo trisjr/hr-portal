@@ -31,7 +31,7 @@ export type ClickUpSyncDeps = Pick<
   'clock' | 'rules' | 'config' | 'logger' | 'leaves' | 'requests' | 'logworkEntries' | 'logworkCategories'
 > &
   CalendarRepos & {
-  units: UnitRepo;
+  units: Pick<UnitRepo, 'list'>;
   clickUpArchives: ClickUpArchiveRepo;
   clickUp: ClickUpPort;
 };
