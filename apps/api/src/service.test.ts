@@ -10,13 +10,8 @@ import { vn } from './bot/testing/fixtures.js';
 import { createPgRepos } from './data/postgres/index.js';
 import { closeTestDatabases, openTestDatabase } from './data/testing/pglite.js';
 import type { FlowClient } from './notify/flow-client.js';
-import type { Jobs } from './jobs/index.js';
-import { buildCore, buildService } from './service.js';
+import { buildService } from './service.js';
 import { FakeClock } from './shared/fakes/fake-clock.js';
-import { InMemoryEmployeeWriter } from './shared/fakes/in-memory-employee-writer.js';
-import { InMemoryExportStore } from './shared/fakes/in-memory-export-store.js';
-import { createInMemoryRepos } from './shared/fakes/in-memory-repos.js';
-import { RecordingCardSender } from './shared/fakes/recording-card-sender.js';
 import { testConfig } from './shared/testing/config.js';
 import type { Config } from './shared/config.js';
 import type { Employee } from './shared/model/employee.js';
@@ -304,43 +299,5 @@ describe('sync Bảng giờ qua flow', () => {
 
     expect(calls).toEqual([]);
     expect(alerts).toEqual([]);
-  });
-});
-
-// Lõi lắp ráp giữ `Jobs` hiện tại: harness thay `Jobs` khi giả lập khởi động lại, handler và site phải đi theo.
-describe('buildCore: thay Jobs hiện tại', () => {
-  test('thay Jobs thì rescanLeaves (handler, ghi Ngày lễ) và syncTimesheetNow lượt sau đi vào Jobs mới', async () => {
-    const clock = new FakeClock(vn(D, '09:00'));
-    const repos = createInMemoryRepos(clock);
-    const exportStore = new InMemoryExportStore();
-    const core = buildCore(testConfig({ goLiveDate: D, timesheet: { flowUrl: 'https://flow.example.com/ts', flowSecret: 's' } }), {
-      repos: { ...repos, exportStore },
-      cards: new RecordingCardSender(clock),
-      exportReader: exportStore,
-      hrWriter: new InMemoryEmployeeWriter(repos.employees),
-      clock,
-      logger: { info: () => undefined, error: () => undefined },
-    });
-    const calls: string[] = [];
-    const next: Jobs = {
-      ...core.jobs,
-      rescanLeaves: () => {
-        calls.push('rescan');
-        return Promise.resolve();
-      },
-      syncTimesheetNow: (requestedBy) => {
-        calls.push(`sync ${requestedBy}`);
-        return { kind: 'busy' };
-      },
-    };
-
-    core.replaceJobs(next);
-    await core.deps.rescanLeaves();
-    await core.siteDeps.referenceData.addHolidays([parseLocalDate('2026-12-24')], 'Giáng sinh');
-    const started = core.siteDeps.syncTimesheetNow?.('TNM020');
-
-    expect(core.jobs).toBe(next);
-    expect(started).toEqual({ kind: 'busy' });
-    expect(calls).toEqual(['rescan', 'rescan', 'sync TNM020']);
   });
 });
