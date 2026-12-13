@@ -13,8 +13,7 @@ import { createStressUnit, seedStressEmployees, stressCore } from './stress.js';
 export const FAKE_WORK_DATE = parseLocalDate('2026-12-08'); // Thứ 3
 
 /**
- * Đúng một instance: service chạy một process (spec mục 3), nên không giả lập nhiều process cùng ghi.
- * `instances` vẫn là mảng để `runStress`, `runCrowd`, `runSameRecord` không phải đổi; `instances[i]` là `cores[i].deps`.
+ * Đúng một lõi: service chạy một process (spec mục 3), nên không giả lập nhiều process cùng ghi.
  * `writer` ghi thẳng vào DB, không qua lõi (như `import:hr`). Test gọi `close()` khi xong để đóng DB.
  */
 export async function pgStressWorld() {
@@ -29,10 +28,10 @@ export async function pgStressWorld() {
     info: (msg, meta) => lines.push(`INFO ${msg} ${JSON.stringify(meta ?? {})}`),
     error: (msg, meta) => lines.push(`ERROR ${msg} ${JSON.stringify(meta ?? {})}`),
   };
-  const cores = [stressCore(pg, { config, clock, logger })];
+  const core = stressCore(pg, { config, clock, logger });
   const close = async () => {
     await db.close();
     rmSync(dir, { recursive: true, force: true });
   };
-  return { cores, instances: cores.map((c) => c.deps), lines, clock, writer: pg.writer, close };
+  return { core, lines, clock, writer: pg.writer, close };
 }

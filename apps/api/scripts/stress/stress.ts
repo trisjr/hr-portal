@@ -150,17 +150,14 @@ const punchData = (
   choice: 'confirm',
 });
 
-/**
- * Chạy mọi lượt cùng lúc. Lượt thứ i dùng `instances[i % n]` (n > 1 giả lập nhiều process cùng ghi một list).
- * Mỗi lượt có giờ riêng: handler đọc giờ qua `deps.clock`, còn repo dùng chung.
- */
-async function burst(instances: BotDeps[], turns: Turn[]): Promise<TurnOutcome[]> {
-  const employees = await instances[0]!.employees.list();
+/** Chạy mọi lượt cùng lúc. Mỗi lượt có giờ riêng: handler đọc giờ qua `deps.clock`, còn repo dùng chung. */
+async function burst(base: BotDeps, turns: Turn[]): Promise<TurnOutcome[]> {
+  const employees = await base.employees.list();
   // Stress chỉ bấm thẻ, không có bản nháp logwork: một kho rỗng cho cả đợt.
   const logworkDrafts = new InMemoryLogworkDraftRepo();
   return Promise.all(
-    turns.map(async (t, i): Promise<TurnOutcome> => {
-      const deps: BotDeps = { ...instances[i % instances.length]!, clock: { now: () => t.at } };
+    turns.map(async (t): Promise<TurnOutcome> => {
+      const deps: BotDeps = { ...base, clock: { now: () => t.at } };
       try {
         const actor = employees.find((e) => e.personnelId === t.personnelId);
         if (actor === undefined) throw new Error(`Không có nhân viên ${t.personnelId}`);
@@ -193,15 +190,14 @@ function report(name: string, outcomes: TurnOutcome[], problems: string[], logLi
 const sameTime = (a: Date | null, b: Date | null) => (a?.getTime() ?? null) === (b?.getTime() ?? null);
 
 /** Kịch bản 1: 25 người cùng bấm Check-in sáng, mỗi người một bản ghi mới. */
-export async function runCrowd(instances: BotDeps[], workDate: LocalDate): Promise<ScenarioReport> {
-  const deps = instances[0]!;
+export async function runCrowd(deps: BotDeps, workDate: LocalDate): Promise<ScenarioReport> {
   const problems: string[] = [];
   const before = (await deps.attendance.listInRange(workDate, workDate)).filter((r) => STRESS_IDS.includes(r.personnelId));
   if (before.length > 0) problems.push(`Đã có ${before.length} bản ghi STRESS trước khi chạy; chọn ngày khác`);
 
   const expected = new Map(STRESS_IDS.map((p, i) => [p, at(workDate, '08:00', i)]));
   const outcomes = await burst(
-    instances,
+    deps,
     STRESS_IDS.map((p) => ({
       label: `Check-in sáng ${p}`,
       personnelId: p,
@@ -238,14 +234,13 @@ export const PROXY_TURNS = STRESS_SIZE - 2;
  * hộ "1 nhân viên" ghi đè In chiều với 23 giờ khác nhau. Mỗi mốc chỉ do một loại lượt ghi, nên kết quả cuối không phụ
  * thuộc thứ tự; 23 dòng log chấm hộ In chiều phải nối thành một chuỗi giá trị cũ → mới duy nhất (không ai ghi đè mất ai).
  */
-export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): Promise<ScenarioReport> {
-  const deps = instances[0]!;
+export async function runSameRecord(deps: BotDeps, workDate: LocalDate): Promise<ScenarioReport> {
   const owner = SAME_RECORD_PERSON;
   const recordId = recordIdOf(workDate, owner);
   const problems: string[] = [];
 
   // Chuẩn bị, tuần tự.
-  const setup = await burst([deps], [
+  const setup = await burst(deps, [
     { label: 'Chuẩn bị: Check-in sáng', personnelId: owner, at: at(workDate, '08:10'), verb: 'punch', data: punchData(owner, workDate, 'CHECK_IN', 'MORNING') },
   ]);
   const prepared = await deps.attendance.get(recordId);
@@ -281,7 +276,7 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
       data: { mode: 'one', personnelId: owner, slot: 'inAfternoon', workDate, time: hhmm(k), reason: `stress lượt ${k + 1}` },
     })),
   ];
-  const outcomes = await burst(instances, turns);
+  const outcomes = await burst(deps, turns);
 
   const final = await deps.attendance.get(recordId);
   const logs = (await deps.logs.listInRange(workDate, workDate)).filter((l) => l.recordId === recordId);
@@ -358,11 +353,10 @@ async function checkComputed(deps: BotDeps, r: AttendanceRecord, now: Date): Pro
   return diff.length === 0 ? [] : [`${r.recordId}: cột tính toán lệch computeDay ở ${diff.join(', ')}`];
 }
 
-/** Chạy kịch bản 1 rồi kịch bản 2 trên cùng `workDate`. `instances[0]` dùng để chuẩn bị và kiểm. */
-export async function runStress(instances: BotDeps[], workDate: LocalDate): Promise<StressReport> {
-  const crowd = await runCrowd(instances, workDate);
-  const sameRecord = await runSameRecord(instances, workDate);
-  const deps = instances[0]!;
+/** Chạy kịch bản 1 rồi kịch bản 2 trên cùng `workDate`. */
+export async function runStress(deps: BotDeps, workDate: LocalDate): Promise<StressReport> {
+  const crowd = await runCrowd(deps, workDate);
+  const sameRecord = await runSameRecord(deps, workDate);
   const records = (await deps.attendance.listInRange(workDate, workDate)).filter((r) => STRESS_IDS.includes(r.personnelId));
   const requests = (await deps.requests.listInRange(workDate, workDate)).filter((r) => STRESS_IDS.includes(r.personnelId));
   const recordIds = records.map((r) => r.recordId).sort();

@@ -25,22 +25,22 @@ describe('UAT #7: 25 người bấm đồng thời, store Postgres', () => {
   it('25 bản ghi mới đủ In sáng; 25 lượt vào 1 bản ghi đủ mốc, đủ 24 dòng log; 0 reject, 0 notice', async () => {
     const world = await pgStressWorld();
     cleanups.push(world.close);
-    const { instances } = world;
+    const { core } = world;
 
-    const r = await runStress(instances, FAKE_WORK_DATE);
+    const r = await runStress(core.deps, FAKE_WORK_DATE);
 
     expect(r.ok, formatReport(r)).toBe(true);
     expect(r.crowd).toMatchObject({ turns: 25, rejected: [], notices: [], problems: [], logLines: { actual: 0, expected: 0 } });
     expect(r.sameRecord).toMatchObject({ turns: 25, rejected: [], notices: [], problems: [], logLines: { actual: 24, expected: 24 } });
-    expect(await instances[0]!.attendance.listInRange(FAKE_WORK_DATE, FAKE_WORK_DATE)).toHaveLength(25);
+    expect(await core.deps.attendance.listInRange(FAKE_WORK_DATE, FAKE_WORK_DATE)).toHaveLength(25);
   });
 
   it('25 POST /api/actions punch confirm song song qua createApi trên lõi: đúng 25 bản ghi, không lượt nào lỗi, có tín hiệu realtime', async () => {
     const world = await pgStressWorld();
     cleanups.push(world.close);
-    const { cores, lines, clock } = world;
+    const { core, lines, clock } = world;
     clock.set(vn(FAKE_WORK_DATE, '08:00'));
-    const deps = cores[0]!.siteDeps;
+    const deps = core.siteDeps;
     const signals: Signal[] = [];
     cleanups.push(deps.events.connect('STRESS-25', [ATTENDANCE_TOPIC], { send: (s) => signals.push(s), close: () => undefined }));
     const app = createApi(deps);
