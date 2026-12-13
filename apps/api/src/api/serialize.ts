@@ -50,6 +50,8 @@ function punchesDto(p: ApprovalPunches): ApprovalPunchesDto {
 function checkInDto(v: CheckInView): CheckInViewDto {
   const { state } = v;
   switch (state.kind) {
+    case 'notOpen':
+      return { ...v, state: { kind: 'notOpen', opensAt: iso(state.opensAt) } };
     case 'open':
       return { ...v, state };
     case 'expired':
@@ -85,6 +87,8 @@ function checkOutDto(v: CheckOutView): CheckOutViewDto {
   const { state } = v;
   const base = { ...v, logworkEditor: v.logworkEditor === null ? null : logworkEditorDto(v.logworkEditor) };
   switch (state.kind) {
+    case 'notOpen':
+      return { ...base, state: { kind: 'notOpen', opensAt: iso(state.opensAt) } };
     case 'open':
       return { ...base, state };
     case 'early':

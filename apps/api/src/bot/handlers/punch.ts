@@ -1,4 +1,4 @@
-import { punchNoteOf, recordIdOf, type AttendanceRecord, type PunchDevice, type PunchNote } from '../../shared/model/attendance.js';
+import { recordIdOf, type AttendanceRecord, type PunchDevice, type PunchNote } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
 import { formatTime } from '../../shared/format.js';
 import type { DailyLogwork } from '../../shared/ports/logwork.js';
@@ -6,12 +6,11 @@ import type { LocalDate } from '../../shared/time.js';
 import type { ActionData, PunchSlot } from '../action-data.js';
 import { writeDay } from '../day-write.js';
 import { notice, type BotDeps } from '../deps.js';
+import { punchCardOf } from '../punch-card.js';
 import { applyPunch, slotOf, UNKNOWN_DEVICE } from '../punches.js';
-import { viewResult, type ActionResult, type CheckOutView } from '../view.js';
-import { logworkEditorOf } from '../views.js';
+import { viewResult, type ActionResult } from '../view.js';
 import { isOpen, punchWindow } from '../windows.js';
 import { voidAbsentShift } from './absence.js';
-import { assessLate, checkInDoneView, expiredCheckInView } from './late.js';
 import { formatLogworkLines, logworkTurns } from './logwork.js';
 
 type PunchAction = Extract<ActionData, { verb: 'punch' }>;
@@ -65,47 +64,43 @@ async function writeSelfPunch(
   return record;
 }
 
-async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now: Date, device: PunchDevice): Promise<ActionResult> {
-  const base = { personnelId: actor.personnelId, workDate: a.workDate, shift: a.shift };
-  const window = punchWindow(a.workDate, 'CHECK_IN', a.shift, deps.config.shifts);
-  if (now < window.start) return notice(`Check-in opens at ${formatTime(window.start)}.`);
-  if (!isOpen(window, now)) {
-    const record = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
-    return viewResult(expiredCheckInView(deps, { ...base, record }));
-  }
-  const inSlot = slotOf('CHECK_IN', a.shift);
-  const record = await writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot: inSlot, at: now, now, daily: null, device });
-  const inAt = record[inSlot]!;
-  await voidAbsentShift(deps, { person: actor, workDate: a.workDate, shift: a.shift, inAt, actor: actor.personnelId, now });
-  const late = await assessLate(deps, { ...base, inAt });
-  return viewResult(checkInDoneView(deps, { ...base, record, late }));
+/** Thẻ chấm công `card` của người bấm lúc `now`, đọc lại qua `punchCardOf` (sau lượt ghi nếu có). */
+async function cardResult(deps: BotDeps, actor: Employee, a: PunchAction, now: Date): Promise<ActionResult> {
+  const punchCard = await punchCardOf(deps, { personnelId: actor.personnelId, card: a.card, workDate: a.workDate, shift: a.shift, now });
+  return viewResult(punchCard.view);
 }
 
 /**
- * Check-out. Đã có Out thì bấm lại không ghi đè, trả thẻ đã ghi (kể cả Out chấm hộ ở ca chưa có In). Từ giờ hết ca: như
- * thường, không cần ghi chú. Trước giờ hết ca (ADR 0009): ca chưa có In thì báo giờ mở; ca đã có In thì là Out sớm, ghi ở
- * giờ thật và bắt buộc kèm ghi chú mốc.
+ * Check-in. Ngoài khung In không ghi: đã có In thì trả thẻ đã ghi, khung chưa mở thì thẻ `notOpen`, khung đã đóng mà
+ * chưa có In thì thẻ hết hạn.
+ */
+async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now: Date, device: PunchDevice): Promise<ActionResult> {
+  const inSlot = slotOf('CHECK_IN', a.shift);
+  const window = punchWindow(a.workDate, 'CHECK_IN', a.shift, deps.config.shifts);
+  if (!isOpen(window, now)) return cardResult(deps, actor, a, now);
+  const record = await writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot: inSlot, at: now, now, daily: null, device });
+  const inAt = record[inSlot]!;
+  await voidAbsentShift(deps, { person: actor, workDate: a.workDate, shift: a.shift, inAt, actor: actor.personnelId, now });
+  return cardResult(deps, actor, a, now);
+}
+
+/**
+ * Check-out. Đã có Out thì bấm lại không ghi đè, trả thẻ đã ghi (kể cả Out chấm hộ ở ca chưa có In, kể cả sau giờ đóng
+ * khung). Từ giờ hết ca: như thường, không cần ghi chú. Trước giờ hết ca (ADR 0009): ca chưa có In thì trả thẻ `notOpen`; ca đã
+ * có In thì là Out sớm, ghi ở giờ thật và bắt buộc kèm ghi chú mốc.
  */
 async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, now: Date, device: PunchDevice): Promise<ActionResult> {
-  const base = { personnelId: actor.personnelId, workDate: a.workDate, shift: a.shift };
   const slot = slotOf('CHECK_OUT', a.shift);
   const id = recordIdOf(a.workDate, actor.personnelId);
   const window = punchWindow(a.workDate, 'CHECK_OUT', a.shift, deps.config.shifts);
   const early = now < window.start;
   const existing = await deps.attendance.get(id);
-  const editor = await logworkEditorOf(deps, actor, a.workDate, a.shift);
-  const checkOut = (state: CheckOutView['state']) => viewResult({ kind: 'checkOut', view: { ...base, logworkEditor: editor, state } });
-  const existingOut = existing?.[slot] ?? null;
-  if (!early && !isOpen(window, now)) {
-    return checkOut({ kind: 'expired', outAt: existingOut });
-  }
 
-  // Bấm lại khi đã có Out (kể cả Out sớm, Out chấm hộ ở ca chưa có In): không ghi, không đọc lại logwork.
-  if (existingOut !== null) return checkOut({ kind: 'done', outAt: existingOut, note: punchNoteOf(existing, slot) });
-
-  if (early && (existing?.[slotOf('CHECK_IN', a.shift)] ?? null) === null) {
-    return notice(`Check-out opens at ${formatTime(window.start)}.`);
-  }
+  const hasOut = (existing?.[slot] ?? null) !== null;
+  const hasIn = (existing?.[slotOf('CHECK_IN', a.shift)] ?? null) !== null;
+  // Không ghi, không đọc lại logwork: đã có Out (kể cả Out sớm, Out chấm hộ ở ca chưa có In), khung đã đóng, hoặc trước
+  // giờ hết ca mà ca chưa có In (thẻ `notOpen`).
+  if (hasOut || now >= window.end || (early && !hasIn)) return cardResult(deps, actor, a, now);
 
   // Ghi chú chỉ đi cùng Out sớm; Out từ giờ hết ca không lưu ghi chú.
   const note = early ? (a.note ?? null) : null;
@@ -114,11 +109,11 @@ async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, no
   }
 
   // Out chiều (kể cả Out sớm) đọc dòng logwork để đặt `LogworkStatus`. Đọc và ghi trong lượt logwork của bản ghi: dòng thêm, sửa, xóa lúc đó được tính lại sau lần ghi này.
-  const record = await logworkTurns.run(id, async () => {
+  await logworkTurns.run(id, async () => {
     const daily = slot === 'outAfternoon' ? await deps.logwork.getDailyLogwork(actor, a.workDate) : null;
     return writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot, at: now, now, daily, device, note });
   });
-  return checkOut({ kind: 'done', outAt: record[slot]!, note: punchNoteOf(record, slot) });
+  return cardResult(deps, actor, a, now);
 }
 
 /** `device`: thiết bị bấm của request, lưu cùng mốc được ghi (ADR 0007). */

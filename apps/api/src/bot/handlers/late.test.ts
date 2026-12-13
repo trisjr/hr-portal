@@ -4,7 +4,9 @@ import type { GraceCheckInput } from '../../shared/ports/attendance-rules.js';
 import { addDays, parseLocalDate } from '../../shared/time.js';
 import { D, makeTestDeps, messageOf, newRequest, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
 import { expectView } from '../testing/views.js';
-import { assessLate, handleLateReason } from './late.js';
+import { viewOfIntent } from '../views.js';
+import { assessLate } from '../assess-late.js';
+import { handleLateReason } from './late.js';
 
 const at = (t: string) => vn('2026-12-07', t);
 const GRACE_ID = requestIdOf('LATE_GRACE', D, 'TNM001', 'MORNING');
@@ -104,6 +106,7 @@ describe('handleLateReason', () => {
       late: { kind: 'graceRequested', lateMinutes: 20 },
       outAt: null,
       note: null,
+      acceptsNote: false,
     });
   });
 
@@ -113,13 +116,31 @@ describe('handleLateReason', () => {
     expect(await t.repos.requests.get(GRACE_ID)).toBeNull();
     expect(t.cards.sent).toEqual([]);
     expect(v.state).toMatchObject({ kind: 'done', late: { kind: 'reasonSkipped', lateMinutes: 20 } });
+    const reload = await viewOfIntent(t.deps, 'TNM001', { kind: 'CHECK_IN', workDate: D, shift: 'MORNING' }, at('08:25'));
+    expect(expectView(reload, 'checkIn').view.state).toMatchObject({ kind: 'done', late: { kind: 'askReason', lateMinutes: 20 } });
   });
 
-  test('gửi lý do sau 12:00: hết hạn, vẫn giữ giờ In đã ghi, không còn ô nhập và nút', async () => {
+  test('gửi lý do sau 12:00: không tạo đơn, thẻ reasonSkipped không còn ô nhập, đúng thẻ trang Hôm nay đọc', async () => {
     const t = await checkedIn('12:00');
     const v = expectView(await handleLateReason(t.deps, t.employee('TNM001'), reasonAction('kẹt xe')), 'checkIn').view;
-    expect(v.state).toEqual({ kind: 'expired', inAt: at('08:20'), outAt: null });
+    expect(v.state).toMatchObject({ kind: 'done', inAt: at('08:20'), late: { kind: 'reasonSkipped', lateMinutes: 20 }, acceptsNote: false });
     expect(await t.repos.requests.get(GRACE_ID)).toBeNull();
+    const read = await viewOfIntent(t.deps, 'TNM001', { kind: 'CHECK_IN', workDate: D, shift: 'MORNING' }, at('12:00'));
+    expect(v).toEqual(expectView(read, 'checkIn').view);
+  });
+
+  test('gửi ghi chú In muộn sau 12:00: không ghi ghi chú, thẻ không còn nhận ghi chú', async () => {
+    const t = await checkedIn('12:00');
+    late(t, 40);
+    const v = expectView(await handleLateReason(t.deps, t.employee('TNM001'), reasonAction('xe hỏng')), 'checkIn').view;
+    expect(v.state).toEqual({
+      kind: 'done',
+      inAt: at('08:20'),
+      late: { kind: 'ineligible', lateMinutes: 40, why: 'TOO_LATE' },
+      outAt: null,
+      note: null,
+      acceptsNote: false,
+    });
   });
 
   test('chưa có In: báo check-in trước, không tạo đơn', async () => {

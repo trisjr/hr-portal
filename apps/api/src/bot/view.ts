@@ -16,11 +16,16 @@ export interface CheckInView {
   workDate: LocalDate;
   shift: ShiftName;
   state:
+    /** Ô chưa có mốc, trước giờ mở khung In. `opensAt`: giờ mở khung. */
+    | { kind: 'notOpen'; opensAt: Date }
     | { kind: 'open' }
     /** `outAt`: chỉ Out trước khi khung Check-in đóng (Admin chấm hộ về sớm). */
     | { kind: 'expired'; inAt: Date | null; outAt: Date | null }
-    /** `note`: ghi chú mốc của In (In muộn không được ân hạn, ADR 0009), `null` khi không có. */
-    | { kind: 'done'; inAt: Date; late: LatePrompt; outAt: Date | null; note: PunchNote | null };
+    /**
+     * `note`: ghi chú mốc của In (In muộn không được ân hạn, ADR 0009), `null` khi không có.
+     * `acceptsNote`: thẻ còn nhận ghi chú In muộn (`ineligible`, chưa có ghi chú, trước giờ đóng khung In).
+     */
+    | { kind: 'done'; inAt: Date; late: LatePrompt; outAt: Date | null; note: PunchNote | null; acceptsNote: boolean };
 }
 
 /** Logwork người xem nhập ngay trên màn Check-out chiều (ADR 0003). */
@@ -46,6 +51,8 @@ export interface CheckOutView {
    */
   logworkEditor: LogworkEditor | null;
   state:
+    /** Ca chưa có In, chưa có Out, trước giờ hết ca. `opensAt`: giờ mở khung Out (giờ hết ca). */
+    | { kind: 'notOpen'; opensAt: Date }
     | { kind: 'open' }
     /** Trước giờ hết ca, ca đã có In, chưa có Out: bấm Out sớm, bắt buộc ghi chú mốc (ADR 0009). `endsAt`: giờ hết ca. */
     | { kind: 'early'; endsAt: Date }

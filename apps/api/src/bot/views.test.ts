@@ -37,33 +37,6 @@ describe('viewOfIntent', () => {
     }
   });
 
-  test('viewOfIntent CHECK_IN sau 12:00 chưa bấm: hết hạn', async () => {
-    const t = makeTestDeps(at('12:05'));
-    const v = await viewOfIntent(t.deps, 'TNM001', { kind: 'CHECK_IN', workDate: D, shift: 'MORNING' }, at('12:05'));
-    expect(expectView(v, 'checkIn').view.state).toEqual({ kind: 'expired', inAt: null, outAt: null });
-  });
-
-  test('viewOfIntent CHECK_IN đã bấm: chỉ giữ Out sớm (chấm hộ), Out lúc tan ca thuộc thẻ Check-out', async () => {
-    const t = makeTestDeps(at('12:05'));
-    const intent: ViewIntent = { kind: 'CHECK_IN', workDate: D, shift: 'MORNING' };
-    await seedRecord(t, 'TNM001', { inMorning: at('08:00'), outMorning: at('12:00') });
-    const normal = await viewOfIntent(t.deps, 'TNM001', intent, at('12:05'));
-    expect(expectView(normal, 'checkIn').view.state).toMatchObject({ kind: 'done', inAt: at('08:00'), outAt: null });
-
-    await seedRecord(t, 'TNM001', { inMorning: at('08:00'), outMorning: at('10:30') });
-    const early = await viewOfIntent(t.deps, 'TNM001', intent, at('12:05'));
-    expect(expectView(early, 'checkIn').view.state).toMatchObject({ kind: 'done', inAt: at('08:00'), outAt: at('10:30') });
-  });
-
-  test('viewOfIntent CHECK_OUT chiều chưa bấm: 23:58:59 còn mở, 23:59:00 hết hạn', async () => {
-    const t = makeTestDeps(at('23:59'));
-    const intent: ViewIntent = { kind: 'CHECK_OUT', workDate: D, shift: 'AFTERNOON' };
-    const before = await viewOfIntent(t.deps, 'TNM001', intent, new Date(at('23:58').getTime() + 59_000));
-    expect(expectView(before, 'checkOut').view.state).toEqual({ kind: 'open' });
-    const after = await viewOfIntent(t.deps, 'TNM001', intent, at('23:59'));
-    expect(expectView(after, 'checkOut').view.state).toEqual({ kind: 'expired', outAt: null });
-  });
-
   test('viewOfIntent CHECK_IN đã bấm muộn: view đã check-in hỏi lý do, không tạo đơn', async () => {
     const t = makeTestDeps(at('08:30'));
     t.rules.lateMinutes = () => 20;
@@ -75,12 +48,6 @@ describe('viewOfIntent', () => {
       late: { kind: 'askReason', lateMinutes: 20 },
     });
     expect(await t.repos.requests.listInRange(D, D)).toEqual([]);
-  });
-
-  test('viewOfIntent CHECK_OUT chiều sau 18:00 chưa bấm: thẻ vẫn mở, không có lựa chọn Quên bấm', async () => {
-    const t = makeTestDeps(at('18:05'));
-    const v = await viewOfIntent(t.deps, 'TNM001', { kind: 'CHECK_OUT', workDate: D, shift: 'AFTERNOON' }, at('18:05'));
-    expect(expectView(v, 'checkOut').view.state).toEqual({ kind: 'open' });
   });
 
   test('viewOfIntent APPROVAL đã quyết: hiện người quyết', async () => {

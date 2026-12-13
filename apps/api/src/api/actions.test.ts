@@ -551,10 +551,13 @@ describe('POST /api/actions: Out trước giờ hết ca kèm Ghi chú mốc', (
     expect(await recordOf('TNM001')).toEqual(before);
   });
 
-  test('Out 10:00 khi ca chưa có In: báo Check-out opens at 12:00, không ghi gì, kể cả có ghi chú', async () => {
+  test('Out 10:00 khi ca chưa có In: trả thẻ notOpen mở lúc 12:00, không ghi gì, kể cả có ghi chú', async () => {
     const { post, recordOf, json } = setupVerbs('10:00');
     for (const body of [OUT, { ...OUT, note: 'đi khám bệnh' }]) {
-      expect(await json(await post(body))).toEqual({ kind: 'message', text: 'Check-out opens at 12:00.' });
+      expect(await json(await post(body))).toMatchObject({
+        kind: 'view',
+        view: { kind: 'checkOut', view: { shift: 'MORNING', state: { kind: 'notOpen', opensAt: vn(DAY, '12:00').toISOString() } } },
+      });
     }
     expect(await recordOf('TNM001')).toBeNull();
   });
@@ -679,13 +682,13 @@ describe('POST /api/actions: Ghi chú mốc cho In muộn không được ân h�
     expect(await requests()).toMatchObject([{ type: 'LATE_GRACE', reason: 'kẹt xe' }]);
   });
 
-  test('khung Check-in đã đóng: trả view hết hạn, không lưu gì', async () => {
+  test('khung Check-in đã đóng: trả thẻ đã ghi không có ghi chú, không lưu gì', async () => {
     const { h, post, recordOf, json } = setupVerbs('08:40');
     await post(PUNCH);
     const before = await recordOf('TNM001');
     h.clock.set(vn(DAY, '12:01'));
     const view = viewOf(await json(await post({ ...LATE, reason: 'kẹt xe' })));
-    expect(view).toMatchObject({ kind: 'checkIn', view: { state: { kind: 'expired' } } });
+    expect(view).toMatchObject({ kind: 'checkIn', view: { state: { kind: 'done', note: null } } });
     expect(await recordOf('TNM001')).toEqual(before);
   });
 

@@ -161,7 +161,7 @@ describe('GET /api/logwork-people', () => {
 });
 
 describe('GET /api/today', () => {
-  test('TNM001 lúc 09:00: bốn khối chấm công, check-in sáng đang mở', async () => {
+  test('TNM001 lúc 09:00: bốn thẻ chấm công, check-in sáng đang mở', async () => {
     const { get } = setup();
     const res = await get('/api/today');
     expect(res.status).toBe(200);
@@ -178,11 +178,13 @@ describe('GET /api/today', () => {
     expect(today.pending).toEqual([]);
   });
 
-  test('opensAt: khung chưa mở có giờ mở, khung đang mở thì null', async () => {
+  test('notOpen: khung chưa mở là thẻ notOpen kèm giờ mở, khung đang mở thì không', async () => {
     const opens = async (at: string) => {
       const { get } = setup(at);
       const today = (await (await get('/api/today')).json()) as TodayDto;
-      return today.punches.map((p) => p.opensAt);
+      return today.punches.map(({ view: v }) =>
+        (v.kind === 'checkIn' || v.kind === 'checkOut') && v.view.state.kind === 'notOpen' ? v.view.state.opensAt : null,
+      );
     };
     // 07:44: Check-in sáng chưa mở (Khung bấm In mở 07:45); Check-in chiều mở 13:15; các khung Out mở lúc hết ca.
     expect(await opens('07:44')).toEqual([
@@ -191,7 +193,7 @@ describe('GET /api/today', () => {
       vn(DAY, '13:15').toISOString(),
       vn(DAY, '17:30').toISOString(),
     ]);
-    // Từ 07:45: Check-in sáng đã mở -> null; các khung sau vẫn chưa mở.
+    // Từ 07:45: Check-in sáng đã mở -> không còn notOpen; các khung sau vẫn chưa mở.
     expect(await opens('07:45')).toEqual([
       null,
       vn(DAY, '12:00').toISOString(),
@@ -209,11 +211,23 @@ describe('GET /api/today', () => {
     expect((await opens('09:00'))[0]).toBeNull();
   });
 
-  test('ca sáng đã có In, trước 12:00: khối Check-out sáng là Out sớm (early, hết ca 12:00), không có opensAt', async () => {
+  test('opensAt cạnh view (cho tab web cũ): giờ mở của thẻ notOpen, null với thẻ khác', async () => {
+    const { get } = setup('07:45');
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.punches.map((p) => p.opensAt)).toEqual([
+      null,
+      vn(DAY, '12:00').toISOString(),
+      vn(DAY, '13:15').toISOString(),
+      vn(DAY, '17:30').toISOString(),
+    ]);
+  });
+
+  test('ca sáng đã có In, trước 12:00: thẻ Check-out sáng là Out sớm (early, hết ca 12:00), không phải notOpen', async () => {
     const { get, seed } = setup('10:00');
     await seed('TNM001', { inMorning: vn(DAY, '08:00') });
     const today = (await (await get('/api/today')).json()) as TodayDto;
     expect(today.punches[1]).toEqual({
+      opensAt: null,
       view: {
         kind: 'checkOut',
         view: {
@@ -224,7 +238,6 @@ describe('GET /api/today', () => {
           state: { kind: 'early', endsAt: vn(DAY, '12:00').toISOString() },
         },
       },
-      opensAt: null,
     });
   });
 
@@ -306,7 +319,7 @@ describe('GET /api/today', () => {
     ]);
   });
 
-  test('nghỉ cả ngày hoặc cuối tuần: không có khối chấm công', async () => {
+  test('nghỉ cả ngày hoặc cuối tuần: không có thẻ chấm công', async () => {
     const { h, get } = setup('08:05');
     h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type: 'P', half: 'FULL_DAY' }]);
     await h.cache.refresh();
@@ -318,7 +331,7 @@ describe('GET /api/today', () => {
     expect(((await res.json()) as TodayDto).punches).toEqual([]);
   });
 
-  test('ngày lễ: dayOff là ngày lễ kèm tên, không có khối chấm công', async () => {
+  test('ngày lễ: dayOff là ngày lễ kèm tên, không có thẻ chấm công', async () => {
     const { h, get } = setup('08:05');
     h.repos.holidays.seed([{ date: D, name: 'Giỗ Tổ' }]);
     await h.cache.refresh();
@@ -792,6 +805,22 @@ describe('GET /api/today: nextChangeAt', () => {
   test('trước giờ mở khung Check-in sáng: lúc khung mở (07:45)', async () => {
     const { get } = setup('07:00');
     expect(await nextOf(get)).toBe(vn(DAY, '07:45').toISOString());
+  });
+
+  test('khung Check-in sáng chưa mở (07:30): lúc khung mở (07:45)', async () => {
+    const { get } = setup('07:30');
+    expect(await nextOf(get)).toBe(vn(DAY, '07:45').toISOString());
+  });
+
+  test('đúng giờ mở khung Check-in sáng (07:45), chưa Check-in: lúc ca sáng thành ca vắng (08:30)', async () => {
+    const { get } = setup('07:45');
+    expect(await nextOf(get)).toBe(vn(DAY, '08:30').toISOString());
+  });
+
+  test('In sáng chấm hộ trước giờ mở khung: bỏ qua khung In sáng, lúc khung Check-out sáng mở (12:00)', async () => {
+    const { get, seed } = setup('07:30');
+    await seed('TNM001', { inMorning: vn(DAY, '07:20') });
+    expect(await nextOf(get)).toBe(vn(DAY, '12:00').toISOString());
   });
 
   test('khung sáng đang mở, chưa Check-in: lúc ca sáng thành ca vắng (08:30)', async () => {

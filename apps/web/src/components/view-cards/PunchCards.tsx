@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
 import { LogworkEditorBlock } from './LogworkEditor';
 import { busyProps, dateLine, Mark, shiftLabel, type Act, type PunchTone } from './shared';
 
-/** Tiêu đề thẻ chấm công, dùng chung với khối "chưa mở" của trang Hôm nay. */
+/** Tiêu đề thẻ chấm công, dùng cho cả thẻ đầy đủ và mốc trong panel ca của trang Hôm nay. */
 export const punchTitle = (kind: 'checkIn' | 'checkOut', shift: 'MORNING' | 'AFTERNOON') =>
   `${shiftLabel(shift).charAt(0).toUpperCase() + shiftLabel(shift).slice(1)} ${kind === 'checkIn' ? 'Check-in' : 'Check-out'}`;
 
@@ -43,6 +43,33 @@ export function PunchHead({ title, tone, children }: { title: string; tone: Punc
     </div>
   );
 }
+
+/** Khung chưa mở trong panel ca: chỉ tiêu đề và giờ mở, tuyệt đối không có nút (spec mục 6.2). */
+function NotOpenHead({ title, opensAt }: { title: string; opensAt: string }) {
+  return (
+    <PunchHead title={title} tone="upcoming">
+      <NotOpenLine opensAt={opensAt} />
+    </PunchHead>
+  );
+}
+
+function NotOpenLine({ opensAt }: { opensAt: string }) {
+  return (
+    <p className="text-[13px] text-muted-foreground">
+      <span className="font-medium">Opens at</span>{' '}
+      <time dateTime={opensAt} className="text-base font-bold text-foreground">
+        {formatTime(opensAt)}
+      </time>
+    </p>
+  );
+}
+
+const notOpenBadge = (
+  <Badge variant="secondary">
+    <span className="size-1.5 rounded-full border border-current" aria-hidden="true" />
+    Not open
+  </Badge>
+);
 
 /** Dòng hết hạn trong panel ca, thẳng hàng với tiêu đề (bỏ qua chấm trạng thái). */
 function ExpiredHead({ title }: { title: string }) {
@@ -119,6 +146,9 @@ function LateBlock({ late }: { late: LatePromptDto }) {
 
 /** Toast khi form người xem đang gõ biến mất vì việc đã xong ở nơi khác (tải lại ngầm theo realtime). */
 export const UPDATED_ELSEWHERE = 'Updated from another device.';
+
+/** Toast khi form lý do muộn đang có chữ chưa gửi mà biến mất vì khung In đã đóng (tải lại ngầm theo giờ). */
+export const REASON_NOT_SENT = 'Check-in window closed. Your reason was not sent.';
 
 /**
  * Form một ô chữ (tối đa 500 ký tự) và nút gửi, dùng cho lý do muộn và ghi chú mốc. `required`: nút khóa tới khi ô có chữ
@@ -221,16 +251,20 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
   const base = { verb: 'punch', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, card: 'CHECK_IN' };
   const s = v.state;
 
-  // Form lý do đang có chữ chưa gửi mà biến mất (lý do đã gửi ở thiết bị khác): báo bằng toast.
+  // Form lý do đang có chữ chưa gửi mà biến mất: báo bằng toast. `reasonSkipped` không được lưu, nên thẻ tải lại mang
+  // `reasonSkipped` chỉ có nghĩa khung In đã đóng, lý do chưa gửi; còn lại là lý do đã gửi ở thiết bị khác.
   const asking = s.kind === 'done' && s.late.kind === 'askReason';
+  const windowClosed = s.kind === 'done' && s.late.kind === 'reasonSkipped';
   const draft = useRef('');
   useEffect(() => {
-    if (!asking && draft.current.trim() !== '') toast.info(UPDATED_ELSEWHERE);
+    if (!asking && draft.current.trim() !== '') toast.info(windowClosed ? REASON_NOT_SENT : UPDATED_ELSEWHERE);
     if (!asking) draft.current = '';
-  }, [asking]);
+  }, [asking, windowClosed]);
 
   const badge =
-    s.kind === 'open' ? (
+    s.kind === 'notOpen' ? (
+      notOpenBadge
+    ) : s.kind === 'open' ? (
       <Badge variant="primary">
         <span className="size-1.5 rounded-full bg-primary-ink" aria-hidden="true" />
         Open
@@ -261,7 +295,7 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
     <>
       <LateBlock late={s.late} />
       {s.late.kind === 'askReason' && <LateReasonForm v={v} act={act} onDraft={(text) => (draft.current = text)} />}
-      {s.late.kind === 'ineligible' && !s.note && <LateNoteForm v={v} act={act} />}
+      {s.acceptsNote && <LateNoteForm v={v} act={act} />}
       {s.note && <PunchNoteLine note={s.note} />}
       {s.outAt !== null && <Mark size="small" label="Left early at" iso={s.outAt} />}
     </>
@@ -277,6 +311,7 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
   if (inPanel) {
     return (
       <div className={cn('flex flex-col gap-3 px-3.5', s.kind === 'open' ? 'py-3.5' : 'py-2.5')}>
+        {s.kind === 'notOpen' && <NotOpenHead title={title} opensAt={s.opensAt} />}
         {s.kind === 'open' && (
           <>
             <PunchHead title={title} tone="open" />
@@ -302,7 +337,13 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
   }
 
   const cardTone =
-    s.kind === 'open' ? 'border-primary-edge' : s.kind === 'done' ? 'border-info-border' : 'border-destructive-border';
+    s.kind === 'notOpen'
+      ? 'border-border'
+      : s.kind === 'open'
+        ? 'border-primary-edge'
+        : s.kind === 'done'
+          ? 'border-info-border'
+          : 'border-destructive-border';
 
   return (
     <Card className={cn('gap-4 py-5', cardTone)}>
@@ -331,6 +372,8 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
             {expiredMarks}
           </div>
         )}
+
+        {s.kind === 'notOpen' && <NotOpenLine opensAt={s.opensAt} />}
 
         {s.kind === 'open' && checkIn}
 
@@ -391,7 +434,9 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
   const actionable = s.kind === 'open' || s.kind === 'early';
 
   const badge =
-    s.kind === 'open' ? (
+    s.kind === 'notOpen' ? (
+      notOpenBadge
+    ) : s.kind === 'open' ? (
       <Badge variant="primary">
         <span className="size-1.5 rounded-full bg-primary-ink" aria-hidden="true" />
         Open
@@ -439,6 +484,7 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
   if (inPanel) {
     return (
       <div className={cn('flex flex-col gap-3 px-3.5', actionable ? 'py-3.5' : 'py-2.5')}>
+        {s.kind === 'notOpen' && <NotOpenHead title={title} opensAt={s.opensAt} />}
         {s.kind === 'open' && <PunchHead title={title} tone="open" />}
         {s.kind === 'open' && checkOut}
         {s.kind === 'early' && (
@@ -473,7 +519,13 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
     );
   }
 
-  const cardTone = actionable ? 'border-primary-edge' : s.kind === 'done' ? 'border-info-border' : 'border-destructive-border';
+  const cardTone = actionable
+    ? 'border-primary-edge'
+    : s.kind === 'notOpen'
+      ? 'border-border'
+      : s.kind === 'done'
+        ? 'border-info-border'
+        : 'border-destructive-border';
 
   return (
     <Card className={cn('gap-4 py-5', cardTone)}>
@@ -502,6 +554,8 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
             {s.outAt !== null && <Mark size="small" label="Checked out at" iso={s.outAt} />}
           </div>
         )}
+
+        {s.kind === 'notOpen' && <NotOpenLine opensAt={s.opensAt} />}
 
         {s.kind === 'open' && checkOut}
 

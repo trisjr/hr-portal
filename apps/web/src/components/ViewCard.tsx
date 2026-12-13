@@ -16,8 +16,6 @@ import { ApprovalCard } from './view-cards/ApprovalCard';
 import { CheckInCard, CheckOutCard } from './view-cards/PunchCards';
 import type { Act } from './view-cards/shared';
 
-export { punchTitle } from './view-cards/PunchCards';
-
 export interface ViewCardProps {
   view: ViewDto;
   /** Giữ tương thích hợp đồng với SSR (SPA cập nhật tại chỗ không chuyển trang). */

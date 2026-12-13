@@ -49,7 +49,7 @@ describe('contract DTO types', () => {
         personnelId: 'E1',
         workDate: DAY,
         shift: 'MORNING',
-        state: { kind: 'done', inAt: ISO, late: { kind: 'askReason', lateMinutes: 5 }, outAt: null, note: null },
+        state: { kind: 'done', inAt: ISO, late: { kind: 'askReason', lateMinutes: 5 }, outAt: null, note: null, acceptsNote: false },
       },
     };
     const lates = [
@@ -142,8 +142,8 @@ describe('contract DTO types', () => {
   it('TodayDto', () => {
     const today: TodayDto = {
       punches: [
-        { view: { kind: 'notice', title: 't', lines: [] }, opensAt: null },
-        { view: { kind: 'notice', title: 't', lines: [] }, opensAt: ISO },
+        { view: { kind: 'notice', title: 't', lines: [] } },
+        { view: { kind: 'checkIn', view: { personnelId: 'E1', workDate: DAY, shift: 'MORNING', state: { kind: 'notOpen', opensAt: ISO } } } },
       ],
       pending: [{ requestId: 'R1', requesterName: 'A', type: 'LATE_GRACE', date: DAY, shift: 'MORNING' }],
       dayOff: { kind: 'holiday', name: 'Tết' },
@@ -153,7 +153,7 @@ describe('contract DTO types', () => {
       now: ISO,
       nextChangeAt: null,
     };
-    expectTypeOf(today.punches).toEqualTypeOf<{ view: ViewDto; opensAt: string | null }[]>();
+    expectTypeOf(today.punches).toEqualTypeOf<{ view: ViewDto; opensAt?: string | null }[]>();
     expectTypeOf(today.pending).toEqualTypeOf<ApprovalListItemDto[]>();
     expectTypeOf(today.sources).toEqualTypeOf<{ hasProxyPunch: boolean }>();
     expectTypeOf(today.shifts.morning).toEqualTypeOf<{ start: string; end: string }>();
