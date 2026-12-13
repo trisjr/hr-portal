@@ -20,7 +20,6 @@ import { clockFromConfig } from './shared/clock.js';
 import { createTimesheetFlowClient } from './timesheet/flow-client.js';
 import type { Config } from './shared/config.js';
 import type { AppRepos } from './shared/ports/app-repos.js';
-import type { AttendanceRules } from './shared/ports/attendance-rules.js';
 import type { CardSender } from './shared/ports/card-sender.js';
 import type { ClickUpPort } from './shared/ports/clickup.js';
 import type { Clock } from './shared/ports/clock.js';
@@ -35,24 +34,12 @@ import type { EmployeeRepo } from './shared/ports/repos.js';
 import type { SiteDeps } from './site/deps.js';
 import { createLoginService } from './site/login-service.js';
 
-export interface ServicePorts {
-  repos: AppRepos;
+/** Adapter chung của lõi (trừ kênh gửi thẻ và cổng Bảng giờ, `buildService` tự dựng) cộng phần riêng của production. */
+export interface ServicePorts extends Omit<CoreAdapters, 'cards' | 'timesheet'> {
   outbox: NotificationOutbox;
   loginStore: LoginStore;
-  /** Kho token cá nhân; chỉ dùng khi `MCP_ENABLED` bật. */
-  personalAccessTokens?: PersonalAccessTokenStore;
-  exportReader: ExportReader;
-  /** Trang Nhân viên ghi qua đây. */
-  hrWriter: Pick<HrDataWriter, 'upsertEmployee'>;
   /** Các bản flow gửi thông báo; ít nhất một. */
   flows: FlowClient[];
-  /** Ghi bản lưu ClickUp; bỏ trống hoặc `null` khi chưa có `CLICKUP_ARCHIVE_TOKEN` (tính năng tắt). */
-  clickUp?: ClickUpPort | null;
-  /** `fetch` của client flow Bảng giờ; mặc định `fetch` toàn cục. Test truyền bản giả. */
-  timesheetFetch?: typeof fetch;
-  /** Mặc định: `clockFromConfig(config)` (giờ dev khi có `DEV_CLOCK_START`). */
-  clock?: Clock;
-  logger?: BotLogger;
 }
 
 export interface Service {
@@ -81,20 +68,19 @@ export const consoleLogger: BotLogger = {
  */
 export interface CoreAdapters {
   repos: AppRepos;
-  /** Mặc định luật tính công thật. */
-  rules?: AttendanceRules;
   cards: CardSender | ((data: { employees: EmployeeRepo }) => CardSender);
   exportReader: ExportReader;
+  /** Trang Nhân viên ghi qua đây. */
   hrWriter: Pick<HrDataWriter, 'upsertEmployee'>;
-  /** Bỏ trống hoặc `null`: tính năng bản lưu ClickUp tắt. */
+  /** Ghi bản lưu ClickUp; bỏ trống hoặc `null` khi chưa có `CLICKUP_ARCHIVE_TOKEN` (tính năng tắt). */
   clickUp?: ClickUpPort | null;
-  /** `fetch` của client flow Bảng giờ; mặc định `fetch` toàn cục. */
+  /** `fetch` của client flow Bảng giờ; mặc định `fetch` toàn cục. Test truyền bản giả. */
   timesheetFetch?: typeof fetch;
   /** Cổng Bảng giờ dựng sẵn (test truyền List giả); bỏ trống thì dựng client flow từ `config.timesheet`. `config.timesheet = null` thì luôn không có cổng. */
   timesheet?: TimesheetPort;
-  /** Chỉ dùng khi `config.mcp.enabled`. */
+  /** Kho token cá nhân; chỉ dùng khi `config.mcp.enabled` (`MCP_ENABLED` bật). */
   personalAccessTokens?: PersonalAccessTokenStore;
-  /** Mặc định: `clockFromConfig(config)`. */
+  /** Mặc định: `clockFromConfig(config)` (giờ dev khi có `DEV_CLOCK_START`). */
   clock?: Clock;
   logger?: BotLogger;
 }
@@ -128,7 +114,7 @@ export function buildCore(config: Config, adapters: CoreAdapters): Core {
   const events = createEventHub();
   const repos = withSignals(adapters.repos, events);
   const cache = withCacheSignals(createRepoCache(repos, clock), events, clock);
-  const rules = adapters.rules ?? attendanceRules;
+  const rules = attendanceRules;
   const { shifts, goLiveDate } = config;
   const logwork = createLogworkSource(repos.logworkEntries);
 
