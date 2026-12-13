@@ -53,20 +53,26 @@ test('createHarness: Check-in qua handler trên h.siteDeps thì h.siteDeps.event
   expect(signals).toContain('attendance');
 });
 
-test('createHarness: ghi thẳng qua h.repos (như import:hr) không phát tín hiệu, trang Today chỉ thấy Ngày lễ sau cache.refresh()', async () => {
+test('createHarness: ghi thẳng qua h.repos (như import:hr) không phát tín hiệu, Nhân viên, Nghỉ phép, Ngày lễ chỉ hiện ra sau cache.refresh()', async () => {
   const h = createHarness({ now: vn('2026-12-07', '08:05') });
   await h.cache.refresh();
   const signals = listen(h, 'TNM001');
-  const actor = h.employee('TNM001');
+  const leaveSignals = listen(h, 'TNM002');
+  const day = parseLocalDate('2026-12-07');
+  const seen = async () => ({
+    holiday: (await todayPage(h.siteDeps, h.employee('TNM001'), h.clock.now())).dayOff,
+    leave: (await h.siteDeps.leaves.listInRange(day, day)).some((l) => l.personnelId === 'TNM002'),
+    newcomer: (await h.siteDeps.employees.list()).some((e) => e.personnelId === 'TNM900'),
+  });
 
-  h.repos.holidays.seed([{ date: parseLocalDate('2026-12-07'), name: 'Lễ thử' }]);
-  const before = await todayPage(h.siteDeps, actor, h.clock.now());
+  h.repos.holidays.seed([{ date: day, name: 'Lễ thử' }]);
+  h.repos.leaves.seed([{ personnelId: 'TNM002', date: day, type: 'P', half: 'FULL_DAY' }]);
+  h.repos.employees.seed([{ ...h.employee('TNM001'), personnelId: 'TNM900', email: 'tnm900@tenomad.test' }]);
 
-  expect(signals).toEqual([]);
-  expect(before.dayOff).toBeNull();
+  expect([...signals, ...leaveSignals]).toEqual([]);
+  expect(await seen()).toEqual({ holiday: null, leave: false, newcomer: false });
   await h.cache.refresh();
-  const after = await todayPage(h.siteDeps, actor, h.clock.now());
-  expect(after.dayOff).toEqual({ kind: 'holiday', name: 'Lễ thử' });
+  expect(await seen()).toEqual({ holiday: { kind: 'holiday', name: 'Lễ thử' }, leave: true, newcomer: true });
 });
 
 test('createHarness: sau restart(), rescanLeaves của site, ghi Ngày lễ và sync Bảng giờ tay chạy trên Jobs mới', async () => {
