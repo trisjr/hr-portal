@@ -91,10 +91,6 @@ export type ActionVerb = ActionData['verb'];
 export const REMOVED_VERBS: ReadonlySet<string> = new Set(['otPunch', 'otRequest', 'lateNotice', 'explain', 'recheckLogwork']);
 export const REMOVED_VERB_MESSAGE = 'This action is no longer supported.';
 
-/** Dữ liệu đặt sẵn trên nút: `verb` và các trường cố định; phần còn lại đến từ ô nhập. */
-type Seed<T> = T extends { verb: infer V } ? { verb: V } & Partial<Omit<T, 'verb'>> : never;
-export type ActionSeed = Seed<ActionData>;
-
 function parsed<T>(parse: (s: string) => T) {
   return z.string().transform((s, ctx) => {
     try {
@@ -190,6 +186,9 @@ const schema = z.discriminatedUnion('verb', [
     reason: input,
   }),
 ]);
+
+/** Kiểu input của schema, rộng hơn `ActionRequestDto` của contract vì `default` và `preprocess`. Test kiểu buộc hai bên khớp. */
+export type ActionDataInput = z.input<typeof schema>;
 
 export function parseActionData(verb: string, data: unknown): ActionData | null {
   const base = typeof data === 'object' && data !== null ? data : {};

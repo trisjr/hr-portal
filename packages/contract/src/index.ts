@@ -299,6 +299,93 @@ export type ViewDto =
 /** Bản JSON của `ActionResult`. */
 export type ActionResultDto = { kind: 'view'; view: ViewDto } | { kind: 'message'; text: string };
 
+/**
+ * Body của một thao tác gửi tới `POST /api/actions`, một biến thể cho mỗi verb. Trên dây mọi giá trị là chuỗi (server bỏ
+ * số, mảng, null): `version` là chuỗi số, `fullDay`/`ruleBreach` là `'true' | 'false'`, `links` mỗi link một dòng.
+ * Ô nhập bỏ trống (`note`, `reason`, `content`) thì có thể không gửi.
+ */
+export type ActionRequestDto =
+  | {
+      verb: 'punch';
+      personnelId: string;
+      workDate: LocalDateStr;
+      card: 'CHECK_IN' | 'CHECK_OUT';
+      shift: ShiftName;
+      choice: 'confirm';
+      /** Ghi chú mốc của Out trước giờ hết ca. */
+      note?: string;
+    }
+  | {
+      verb: 'lateReason';
+      personnelId: string;
+      workDate: LocalDateStr;
+      shift: ShiftName;
+      /** Lý do xin ân hạn, hoặc Ghi chú mốc của In muộn không được ân hạn. */
+      reason?: string;
+    }
+  | { verb: 'addLogwork'; personnelId: string; workDate: LocalDateStr; category: string; content?: string; links: string }
+  | {
+      verb: 'editLogwork';
+      personnelId: string;
+      workDate: LocalDateStr;
+      lineId: string;
+      category: string;
+      content?: string;
+      links: string;
+    }
+  | { verb: 'deleteLogwork'; personnelId: string; workDate: LocalDateStr; lineId: string }
+  | { verb: 'confirmDraft'; personnelId: string; draftId: string }
+  | { verb: 'confirmDrafts'; personnelId: string }
+  | { verb: 'editDraft'; personnelId: string; draftId: string; category: string; content?: string; links: string }
+  | { verb: 'discardDraft'; personnelId: string; draftId: string }
+  | {
+      verb: 'decide';
+      requestId: string;
+      decision: 'approve' | 'pending' | 'reject';
+      note?: string;
+      from: 'approval' | 'report';
+      /** Phiên bản đơn người xem đã thấy. */
+      version: string;
+    }
+  | {
+      verb: 'decideAbsence';
+      requestId: string;
+      decision: 'P' | 'KL' | 'Ro' | 'pending';
+      fullDay?: 'true' | 'false';
+      ruleBreach?: 'true' | 'false';
+      version: string;
+    }
+  | { verb: 'reopen'; requestId: string; reason?: string; version: string }
+  | {
+      verb: 'proxy';
+      mode: 'one' | 'all';
+      /** `mode: 'all'` gửi chuỗi rỗng. */
+      personnelId: string;
+      slot: PunchSlotDto;
+      workDate: LocalDateStr;
+      time: string;
+      reason?: string;
+    };
+
+export type ActionVerb = ActionRequestDto['verb'];
+
+/** Mọi verb `/api/actions` nhận. Thêm hoặc bỏ verb thì sửa cả `ActionRequestDto`. */
+export const ACTION_VERBS = [
+  'punch',
+  'lateReason',
+  'addLogwork',
+  'editLogwork',
+  'deleteLogwork',
+  'confirmDraft',
+  'confirmDrafts',
+  'editDraft',
+  'discardDraft',
+  'decide',
+  'decideAbsence',
+  'reopen',
+  'proxy',
+] as const satisfies readonly ActionVerb[];
+
 /** Một thẻ chấm công hôm nay. Khung chưa mở là trạng thái `notOpen` của chính thẻ. */
 export interface TodayPunchDto {
   view: ViewDto;

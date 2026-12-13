@@ -1,4 +1,5 @@
 import type {
+  ActionRequestDto,
   ActionResultDto,
   ApprovalListItemDto,
   CheckInViewDto,
@@ -210,7 +211,7 @@ const today = (): TodayDto => ({
 });
 
 /** Bấm mốc: ghi mốc đó ở giờ giả của trạng thái rồi trả view mới, như server. */
-function punch(fields: Record<string, string>): ActionResultDto {
+function punch(fields: Extract<ActionRequestDto, { verb: 'punch' }>): ActionResultDto {
   const i = scene.punches.findIndex(
     ({ view }) =>
       (view.kind === 'checkIn' || view.kind === 'checkOut') &&
@@ -229,18 +230,18 @@ function punch(fields: Record<string, string>): ActionResultDto {
 }
 
 /** Thêm, sửa, xóa dòng logwork của Check-out chiều như server rồi trả view mới. */
-function logworkAction(fields: Record<string, string>): ActionResultDto {
+function logworkAction(fields: Extract<ActionRequestDto, { verb: 'addLogwork' | 'editLogwork' | 'deleteLogwork' }>): ActionResultDto {
   const i = scene.punches.findIndex(({ view }) => view.kind === 'checkOut' && view.view.logworkEditor !== null);
   const old = scene.punches[i]!.view as Extract<TodayPunchDto['view'], { kind: 'checkOut' }>;
   const editor = old.view.logworkEditor!;
-  const lineId = fields.lineId ?? `L${Date.now()}`;
+  const lineId = fields.verb === 'addLogwork' ? `L${Date.now()}` : fields.lineId;
   const line: LogworkEntryDto = {
     lineId,
     // Sửa giữ giờ thêm như server.
     addedAt: editor.entries.find((e) => e.lineId === lineId)?.addedAt ?? new Date().toISOString(),
-    category: fields.category ?? '',
-    content: fields.content ?? '',
-    links: (fields.links ?? '').split('\n').filter((l) => l !== ''),
+    category: fields.verb === 'deleteLogwork' ? '' : fields.category,
+    content: fields.verb === 'deleteLogwork' ? '' : (fields.content ?? ''),
+    links: fields.verb === 'deleteLogwork' ? [] : fields.links.split('\n').filter((l) => l !== ''),
   };
   const entries =
     fields.verb === 'addLogwork'
@@ -266,7 +267,7 @@ window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     return json(today());
   }
   if (url.pathname === '/api/actions' && init?.method === 'POST') {
-    const fields = JSON.parse(init.body as string) as Record<string, string>;
+    const fields = JSON.parse(init.body as string) as ActionRequestDto;
     if (fields.verb === 'punch') return json(punch(fields));
     if (fields.verb === 'addLogwork' || fields.verb === 'editLogwork' || fields.verb === 'deleteLogwork') return json(logworkAction(fields));
     return json({ kind: 'message', text: 'Recorded.' } satisfies ActionResultDto);

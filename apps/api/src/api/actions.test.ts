@@ -194,7 +194,7 @@ describe('POST /api/actions', () => {
     expect(JSON.parse(raw)).toEqual({ error: 'Bot encountered an error processing your action. Please try again in a few minutes.' });
     expect(raw).not.toContain('graph down');
     expect(raw).not.toContain('at ');
-    expect(h.logger.lines.some((l) => l.includes('Lỗi xử lý lượt bấm') && l.includes('TNM001') && l.includes('graph down'))).toBe(true);
+    expect(h.logger.lines.some((l) => l.includes('Lỗi xử lý thao tác') && l.includes('TNM001') && l.includes('graph down'))).toBe(true);
   });
 });
 

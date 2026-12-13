@@ -1,5 +1,6 @@
-import { describe, expect, test } from 'vitest';
-import { parseActionData } from './action-data.js';
+import { ACTION_VERBS, type ActionRequestDto } from '@hr-portal/contract';
+import { describe, expect, expectTypeOf, test } from 'vitest';
+import { parseActionData, type ActionData, type ActionDataInput } from './action-data.js';
 
 /** `parsed`: trường mà parse đổi kiểu (vd `version` thành số). */
 const samples: Record<string, { data: Record<string, unknown>; required: string; parsed?: Record<string, unknown> }> = {
@@ -70,5 +71,16 @@ describe('parseActionData', () => {
 
   test('data không phải object thì null', () => {
     expect(parseActionData('punch', 'abc')).toBeNull();
+  });
+});
+
+// Kiểm bằng `pnpm typecheck`: schema và contract không được lệch nhau.
+describe('schema khớp contract', () => {
+  test('mọi payload contract cho phép thì schema nhận', () => {
+    expectTypeOf<ActionRequestDto>().toExtend<ActionDataInput>();
+  });
+
+  test('tập verb của ActionData bằng tập ACTION_VERBS', () => {
+    expectTypeOf<ActionData['verb']>().toEqualTypeOf<(typeof ACTION_VERBS)[number]>();
   });
 });
