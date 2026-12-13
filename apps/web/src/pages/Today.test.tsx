@@ -203,16 +203,21 @@ test('hơn 5 đơn chờ: hiện 5 đơn chờ lâu nhất và View all (n) tớ
   expect(within(block).getByRole('link', { name: 'View all (7)' })).toHaveAttribute('href', '/duyet');
 });
 
-test.each([
-  ['Member', memberMe],
-  ['Head', headMe],
-])('%s không bao giờ thấy nhóm đơn chờ duyệt', async (_, me) => {
-  setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], pending: PENDING }), me);
+test('Member nhận pending rỗng từ server thì không thấy nhóm đơn chờ duyệt', async () => {
+  setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], pending: [] }), memberMe);
   renderRoute('/');
   const block = await needsAction();
   expect(within(block).queryByRole('list', { name: 'Waiting for your approval' })).not.toBeInTheDocument();
-  expect(within(block).queryByText('Lê Thị B')).not.toBeInTheDocument();
   expect(within(block).getByText('Nothing to handle')).toBeInTheDocument();
+});
+
+test('đơn chờ duyệt lấy thẳng từ pending server gửi, web không lọc lại theo vai trò', async () => {
+  // Server mới là nơi quyết ai nhận pending; web hiện đúng những gì nhận được.
+  setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], pending: PENDING }), headMe);
+  renderRoute('/');
+  const block = await needsAction();
+  const links = linksIn(within(block).getByRole('list', { name: 'Waiting for your approval' }));
+  expect(links.map((a) => a.getAttribute('href'))).toEqual(['/duyet/R1', '/duyet/R%2F2']);
 });
 
 test('thẻ chấm công đứng trước Needs action', async () => {
@@ -772,16 +777,28 @@ describe('tải lại theo tín hiệu realtime', () => {
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
   });
 
-  test('tín hiệu khác today không tải lại', async () => {
+  test('tín hiệu ngoài today và approvals không tải lại', async () => {
     const mock = setupCheckedInElsewhere();
     renderRoute('/');
     await screen.findByRole('button', { name: 'Check-in' });
     act(() => {
       liveEvents().open();
-      liveEvents().emit('approvals');
+      liveEvents().emit('attendance');
     });
     await new Promise((r) => setTimeout(r, 20));
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(1);
+  });
+
+  test('Member cũng nghe tín hiệu approvals: server mới quyết ai nhận chủ đề nào (ADR 0006)', async () => {
+    const mock = setupCheckedInElsewhere();
+    renderRoute('/');
+    expect(await screen.findByRole('button', { name: 'Check-in' })).toBeEnabled();
+    act(() => {
+      liveEvents().open();
+      liveEvents().emit('approvals');
+    });
+    expect(await screen.findByText('Checked in at')).toBeInTheDocument();
+    expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
   });
 
   test('Admin: tín hiệu approvals tải lại Needs action', async () => {
