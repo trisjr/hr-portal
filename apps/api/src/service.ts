@@ -96,7 +96,7 @@ export interface CoreAdapters {
   logger?: BotLogger;
 }
 
-/** Phần dùng chung của mọi môi trường (production, harness, dev-fake, test). */
+/** Phần dùng chung của mọi môi trường (production, harness, server giả dữ liệu của `pnpm dev`, test). */
 export interface Core {
   deps: BotDeps;
   siteDeps: SiteDeps;
