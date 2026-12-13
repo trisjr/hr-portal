@@ -10,6 +10,7 @@ import { createInMemoryRepos } from '../../shared/fakes/in-memory-repos.js';
 import { RecordingCardSender } from '../../shared/fakes/recording-card-sender.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { ShiftConfig } from '../../shared/ports/attendance-rules.js';
+import type { PersonalAccessTokenStore } from '../../shared/ports/personal-access-tokens.js';
 import type { ReferenceDataWriter } from '../../shared/ports/reference-data.js';
 import { testConfig } from '../../shared/testing/config.js';
 import { parseLocalDate, type LocalDate } from '../../shared/time.js';
@@ -32,6 +33,8 @@ export interface HarnessOptions {
   clickUpArchiveEnabled?: boolean;
   /** `false`: như chưa đặt `TIMESHEET_FLOW_URL` (jobs không có cổng Bảng giờ). Mặc định bật, dùng List giả. */
   timesheetSyncEnabled?: boolean;
+  /** Có kho token: như bật `MCP_ENABLED` (`/mcp` và API token cá nhân). Mặc định tắt. */
+  personalAccessTokens?: PersonalAccessTokenStore;
 }
 
 export const HARNESS_OWNER_EMAIL = 'owner@tenomad.com';
@@ -73,6 +76,7 @@ export function createHarness(options: HarnessOptions) {
       ownerEmail: options.ownerEmail ?? HARNESS_OWNER_EMAIL,
       // Có mục `timesheet` là bật sync Bảng giờ như production; cổng thật được thay bằng List giả bên dưới.
       timesheet: timesheetEnabled ? { flowUrl: 'https://flow.example.com/timesheet', flowSecret: 'harness-timesheet-secret' } : null,
+      mcp: { enabled: options.personalAccessTokens !== undefined },
     }),
     {
       repos: { ...repos, exportStore },
@@ -81,6 +85,7 @@ export function createHarness(options: HarnessOptions) {
       hrWriter,
       clickUp: clickUpEnabled ? clickUp : null,
       timesheet,
+      personalAccessTokens: options.personalAccessTokens,
       clock,
       logger,
     },

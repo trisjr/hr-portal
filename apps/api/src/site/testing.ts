@@ -5,7 +5,7 @@ import type { LoginService } from '../shared/ports/login.js';
 import type { SiteDeps } from './deps.js';
 import { SESSION_COOKIE, sessionValue } from './session.js';
 
-/** Origin của `SITE_BASE_URL` trong `makeTestDeps`. */
+/** Origin của `SITE_BASE_URL` trong `testConfig` (harness) và `makeTestDeps`. */
 export const TEST_ORIGIN = 'https://hr.example.com';
 
 /** `LoginService` không làm gì: không gửi link, mọi token đều không hợp lệ. */

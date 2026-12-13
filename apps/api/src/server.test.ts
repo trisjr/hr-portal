@@ -2,16 +2,12 @@ import { mkdtempSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { makeTestDeps, OWNER_EMAIL, vn } from './bot/testing/fixtures.js';
+import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { OWNER_EMAIL, vn } from './bot/testing/fixtures.js';
 import { createPgRepos } from './data/postgres/index.js';
 import { openTestDatabase } from './data/testing/pglite.js';
-import { createEventHub } from './realtime/hub.js';
-import { createReportBuilder, createReportDatasetLoader } from './reports/index.js';
+import { createHarness } from './jobs/testing/harness.js';
 import { createServer, webDistDir } from './server.js';
-import { createInMemoryReferenceData } from './shared/fakes/in-memory-reference-data.js';
-import { InMemoryExportStore } from './shared/fakes/in-memory-export-store.js';
-import type { SiteDeps } from './site/deps.js';
 import { createLoginService } from './site/login-service.js';
 import { postForm, sessionCookie, TEST_ORIGIN } from './site/testing.js';
 
@@ -49,39 +45,28 @@ afterAll(async () => {
 });
 
 async function setup(distDir = dist) {
-  const t = makeTestDeps(NOW);
-  const { deps, repos } = t;
-  const siteDeps: SiteDeps = {
-    ...deps,
-    reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
-    loader: createReportDatasetLoader(repos),
-    exportReader: new InMemoryExportStore(),
-    units: repos.units,
-    referenceData: createInMemoryReferenceData(deps, repos),
-    employeeRepo: repos.employees,
-    clickUp: null,
-    clickUpArchives: repos.clickUpArchives,
-    logworkDrafts: repos.logworkDrafts,
-    events: createEventHub(),
-  };
+  const t = createHarness({ now: NOW, ownerEmail: OWNER_EMAIL, clickUpArchiveEnabled: false, timesheetSyncEnabled: false });
+  const siteDeps = t.siteDeps;
+  const db = await openTestDatabase();
+  onTestFinished(() => db.close());
   const pg = await createPgRepos({
-    db: await openTestDatabase(),
+    db,
     exportsDir: mkdtempSync(path.join(tmpdir(), 'hr-server-exports-')),
-    baseUrl: deps.config.site.baseUrl,
-    clock: deps.clock,
+    baseUrl: t.config.site.baseUrl,
+    clock: t.clock,
   });
   const login = createLoginService({
     store: pg.loginStore,
     outbox: pg.outbox,
-    employees: repos.employees,
-    clock: deps.clock,
-    baseUrl: deps.config.site.baseUrl,
-    ownerEmail: deps.config.ownerEmail,
+    employees: t.repos.employees,
+    clock: t.clock,
+    baseUrl: t.config.site.baseUrl,
+    ownerEmail: t.config.ownerEmail,
   });
   const app = createServer(siteDeps, login, { distDir });
   /** Token trong link đang chờ gửi cho `upn`. */
   const tokenOf = async (upn: string) => {
-    const row = (await pg.outbox.listPending(100, deps.clock.now())).find((r) => r.recipient === upn)!;
+    const row = (await pg.outbox.listPending(100, t.clock.now())).find((r) => r.recipient === upn)!;
     return /token=([A-Za-z0-9_-]+)/.exec(JSON.stringify(row.card))![1]!;
   };
   const cookie = (upn = UPN) => sessionCookie(siteDeps, upn);

@@ -1,67 +1,40 @@
-// Chỉ test dùng: server đã ghép (`createServer`) với kho token cá nhân trên PGlite và client MCP SDK trong tiến trình.
+// Chỉ test dùng: server đã ghép (`createServer`) trên harness, với kho token cá nhân trên PGlite và client MCP SDK trong tiến trình.
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { PersonalAccessTokenCreatedDto } from '@hr-portal/contract';
 import { onTestFinished } from 'vitest';
-import { makeTestDeps } from '../bot/testing/fixtures.js';
+import { OWNER_EMAIL } from '../bot/testing/fixtures.js';
 import { PgPersonalAccessTokenStore } from '../data/postgres/personal-access-token-store.js';
 import { openTestDatabase } from '../data/testing/pglite.js';
-import { createRepoCache } from '../jobs/cache.js';
-import { createEventHub } from '../realtime/hub.js';
-import { withSignals } from '../realtime/signalling-repos.js';
-import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
+import { createHarness } from '../jobs/testing/harness.js';
 import { createServer } from '../server.js';
 import { createMcpApp } from './app.js';
-import { createInMemoryReferenceData } from '../shared/fakes/in-memory-reference-data.js';
-import { InMemoryExportStore } from '../shared/fakes/in-memory-export-store.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import { parseLocalDate } from '../shared/time.js';
-import type { SiteDeps } from '../site/deps.js';
 import { sessionCookie, stubLogin, TEST_ORIGIN } from '../site/testing.js';
 
 /** Bản giao thức client dùng: `legacy` là 2025-11-25 (mặc định của client SDK), còn lại là bản 2026. */
 export type McpVersion = 'legacy' | '2026-07-28';
 
 /**
- * `cachedEmployees`: `deps.employees` đọc qua cache như `service.ts` (làm mới một lần lúc dựng), để thấy chỗ nào còn
- * đọc người từ cache thay vì repo gốc.
+ * `t` là harness (`clock`, `repos` gốc, `logger`, `employee()`); `deps` là `siteDeps` của nó, không ClickUp, không Bảng giờ.
+ * `cachedEmployees`: làm mới cache một lần lúc dựng như `main.ts`, để `deps.employees` đọc từ cache thay vì rơi xuống
+ * repo gốc; thấy chỗ nào còn đọc người từ cache thay vì repo gốc.
  */
 export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?: boolean; cachedEmployees?: boolean }) {
-  const t = makeTestDeps(o.now);
-  const { deps, repos } = t;
   const db = await openTestDatabase();
   // Đóng ngay khi hết test: mỗi clone PGlite là một Postgres WASM riêng, để tới hết file thì RAM của runner CI cứ tăng.
   onTestFinished(() => db.close());
   const tokens = new PgPersonalAccessTokenStore(db);
-  const events = createEventHub();
-  // Bọc các repo ghi như `service.ts`: ghi qua MCP phát tín hiệu realtime như ghi trên site.
-  onTestFinished(() => events.closeAll());
-  const cache = createRepoCache(repos, t.clock);
-  if (o.cachedEmployees === true) await cache.refresh();
-  // Bản ghi phát tín hiệu realtime; module dữ liệu nền cũng ghi qua đây khi tính lại công.
-  const signalled = withSignals(
-    {
-      attendance: deps.attendance,
-      requests: deps.requests,
-      logworkEntries: deps.logworkEntries,
-      logworkDrafts: repos.logworkDrafts,
-    },
-    events,
-  );
-  const siteDeps: SiteDeps = {
-    ...deps,
-    ...signalled,
-    ...(o.cachedEmployees === true ? { employees: cache.employees } : {}),
-    reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
-    loader: createReportDatasetLoader(repos),
-    exportReader: new InMemoryExportStore(),
-    units: repos.units,
-    referenceData: createInMemoryReferenceData({ ...deps, ...signalled }, repos),
-    employeeRepo: repos.employees,
-    clickUp: null,
-    clickUpArchives: repos.clickUpArchives,
-    events,
-    personalAccessTokens: o.enabled === false ? null : tokens,
-  };
+  const t = createHarness({
+    now: o.now,
+    ownerEmail: OWNER_EMAIL,
+    clickUpArchiveEnabled: false,
+    timesheetSyncEnabled: false,
+    personalAccessTokens: o.enabled === false ? undefined : tokens,
+  });
+  const siteDeps = t.siteDeps;
+  onTestFinished(() => siteDeps.events.closeAll());
+  if (o.cachedEmployees === true) await t.cache.refresh();
   const mcp = createMcpApp(siteDeps);
   onTestFinished(() => mcp.close());
   const app = createServer(siteDeps, stubLogin, { distDir: o.distDir ?? '/khong-co-ban-build', mcp });
