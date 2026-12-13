@@ -1,3 +1,4 @@
+import { OVERVIEW_FORBIDDEN } from '@hr-portal/contract';
 import type { LiveSignal, OverviewDto } from '@hr-portal/contract';
 
 import { ApiHttpError } from '@/api';
@@ -17,8 +18,6 @@ import { TrendBlock } from './Trend';
 import { UnitComparisonBlock } from './UnitComparison';
 
 const TITLE = 'Overview';
-/** Câu 403 của API cho Overview, dùng khi người xem không có quyền mà chưa cần hỏi server. */
-const OVERVIEW_FORBIDDEN = 'You do not have permission to view the overview.';
 
 /** Các khối theo thứ tự trên trang; khối vai người xem không có thì server không gửi trường đó. */
 function OverviewBody({ data }: { data: OverviewDto }) {

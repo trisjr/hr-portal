@@ -1,4 +1,11 @@
-import { ACTION_VERBS } from '@hr-portal/contract';
+import {
+  ACTION_VERBS,
+  ADMIN_ONLY,
+  ATTENDANCE_DETAIL_FORBIDDEN,
+  EMPLOYEES_FORBIDDEN,
+  OVERVIEW_FORBIDDEN,
+  REPORT_FORBIDDEN,
+} from '@hr-portal/contract';
 import type {
   AdminEmployeeOptionDto,
   AdminTimesheetSyncDto,
@@ -31,17 +38,10 @@ import type { SiteDeps } from '../site/deps.js';
 import { pendingForViewer } from '../site/pending.js';
 import { readSessionAndRenew } from '../site/session.js';
 import { resolveViewer, type Viewer } from '../site/viewer.js';
-import { ADMIN_ONLY, proxyOptions } from './admin.js';
+import { proxyOptions } from './admin.js';
 import { adminClickUpSync } from './admin-clickup-sync.js';
 import { approvalDetailView } from './approvals.js';
-import {
-  ATTENDANCE_DETAIL_FORBIDDEN,
-  attendanceDetailDto,
-  attendanceTable,
-  attendanceScope,
-  BAD_RANGE,
-  parseRange,
-} from './attendance-detail.js';
+import { attendanceDetailDto, attendanceTable, attendanceScope, BAD_RANGE, parseRange } from './attendance-detail.js';
 import { openEvents } from './events.js';
 import { canReadLogwork, logworkMonth, logworkPeople, parseMonth } from './logwork.js';
 import { permissionsOf } from './permissions.js';
@@ -51,7 +51,6 @@ import { addCategory, categoryList, reorderCategories, updateCategory, type Cate
 import {
   addEmployee,
   canManageEmployees,
-  EMPLOYEES_FORBIDDEN,
   employeeList,
   importEmployees,
   MAX_IMPORT_BYTES,
@@ -60,8 +59,6 @@ import {
 import {
   ACTION_FAILED,
   LOGWORK_FORBIDDEN,
-  OVERVIEW_FORBIDDEN,
-  REPORT_FORBIDDEN,
   UNKNOWN_ACTION,
   UNKNOWN_VIEWER,
 } from './messages.js';

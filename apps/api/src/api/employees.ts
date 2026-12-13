@@ -7,7 +7,6 @@ import type { CatalogUnit, Unit } from '../shared/model/unit.js';
 import type { SiteDeps } from '../site/deps.js';
 import type { Viewer } from '../site/viewer.js';
 
-export const EMPLOYEES_FORBIDDEN = 'Only owner, Admin and CEO can access this page.';
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 const UNIT_NOT_FOUND = 'Unit not found.';
 const unitInactive = (name: string) => `Unit "${name}" is inactive.`;

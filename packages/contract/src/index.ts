@@ -1,6 +1,6 @@
 /**
- * DTO dùng chung giữa `apps/api` và `apps/web`: chỉ kiểu JSON thuần (cùng danh sách tên tín hiệu realtime và danh sách
- * verb thao tác), không import từ `apps/api`.
+ * DTO dùng chung giữa `apps/api` và `apps/web`: chỉ kiểu JSON thuần (cùng danh sách tên tín hiệu realtime, danh sách
+ * verb thao tác và các câu 403), không import từ `apps/api`.
  * Mỗi kiểu phản chiếu một kiểu trong `apps/api/src`, với `Date` → chuỗi ISO 8601 và
  * `LocalDate` (`YYYY-MM-DD`) / `LocalTime` (`HH:MM`) → `string`.
  */
@@ -510,6 +510,15 @@ export interface ReportDto {
 export interface ApiError {
   error: string;
 }
+
+// Câu 403 (`ApiError.error`) API trả, web dùng lại khi chặn sớm theo `MeDto.can` mà chưa cần hỏi server.
+/** Trang và route chỉ dành cho quyền Admin (`/api/admin/*`, Duyệt đơn). */
+export const ADMIN_ONLY = 'Only Admin and CEO can access this page.';
+/** Nhân viên, Unit, ngày lễ, ngày làm bù. */
+export const EMPLOYEES_FORBIDDEN = 'Only owner, Admin and CEO can access this page.';
+export const REPORT_FORBIDDEN = 'You do not have permission to view this report.';
+export const OVERVIEW_FORBIDDEN = 'You do not have permission to view the overview.';
+export const ATTENDANCE_DETAIL_FORBIDDEN = 'You do not have permission to view attendance details.';
 
 /** Một dòng của `GET /api/approvals`; `date` là ngày công của đơn. */
 export interface ApprovalListItemDto {

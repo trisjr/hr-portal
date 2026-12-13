@@ -1,3 +1,4 @@
+import { EMPLOYEES_FORBIDDEN } from '@hr-portal/contract';
 import type {
   HolidayAddDto,
   HolidayDeleteDto,
@@ -44,7 +45,6 @@ import { formatDate, formatLongDate, todayVn } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
-import { EMPLOYEES_FORBIDDEN } from './Employees';
 import { Forbidden } from './Forbidden';
 import { STACK_ICON_ACTION } from './Units';
 

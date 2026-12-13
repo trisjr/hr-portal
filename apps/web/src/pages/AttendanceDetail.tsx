@@ -1,3 +1,4 @@
+import { ATTENDANCE_DETAIL_FORBIDDEN } from '@hr-portal/contract';
 import type {
   AttendanceDetailDto,
   AttendanceTableDayDto,
@@ -45,9 +46,6 @@ import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
 import { Forbidden } from './Forbidden';
 import { NotFoundPage } from './NotFound';
-
-/** Câu 403 của API cho Attendance detail, dùng khi người xem không có quyền mà chưa cần hỏi server. */
-const ATTENDANCE_DETAIL_FORBIDDEN = 'You do not have permission to view attendance details.';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 

@@ -15,8 +15,6 @@ import type { SiteDeps } from '../site/deps.js';
 import { deviceLabel, deviceSummary } from './device-label.js';
 import { byPersonnelId } from './employees.js';
 
-export const ATTENDANCE_DETAIL_FORBIDDEN = 'You do not have permission to view attendance details.';
-
 const SLOTS: PunchSlotDto[] = ['inMorning', 'outMorning', 'inAfternoon', 'outAfternoon'];
 
 export const BAD_RANGE = 'Date range must be from=YYYY-MM-DD&to=YYYY-MM-DD, from not after to, at most 7 days.';

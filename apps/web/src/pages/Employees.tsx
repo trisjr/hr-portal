@@ -1,3 +1,4 @@
+import { EMPLOYEES_FORBIDDEN } from '@hr-portal/contract';
 import type { EmployeeDto, EmployeeImportResultDto, EmployeeUpdateDto, NewEmployeeDto, Role, UnitDto } from '@hr-portal/contract';
 import DownloadIcon from '~icons/solar/download-minimalistic-linear';
 import FileUpIcon from '~icons/solar/upload-minimalistic-linear';
@@ -28,9 +29,6 @@ import { ROLE_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
 import { useMe } from '@/session';
 import { Forbidden } from './Forbidden';
-
-/** Câu 403 của trang (khớp `EMPLOYEES_FORBIDDEN` của API). */
-export const EMPLOYEES_FORBIDDEN = 'Only owner, Admin and CEO can access this page.';
 
 const ROLES: Role[] = ['Member', 'Head', 'Admin', 'CEO'];
 

@@ -1,3 +1,4 @@
+import { EMPLOYEES_FORBIDDEN } from '@hr-portal/contract';
 import type { AdminClickUpSyncDto, ClickUpSyncOutcomeDto, EmployeeDto, UnitDto } from '@hr-portal/contract';
 import AlertCircleIcon from '~icons/solar/danger-circle-linear';
 import Building2Icon from '~icons/solar/buildings-2-linear';
@@ -36,7 +37,6 @@ import { isoWeekOf, todayVn } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
-import { EMPLOYEES_FORBIDDEN } from './Employees';
 import { Forbidden } from './Forbidden';
 
 const API = '/api/units';

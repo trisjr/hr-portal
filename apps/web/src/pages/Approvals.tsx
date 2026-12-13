@@ -1,3 +1,4 @@
+import { ADMIN_ONLY } from '@hr-portal/contract';
 import type { ApprovalListDto, RequestType } from '@hr-portal/contract';
 import CheckCircle2Icon from '~icons/solar/check-circle-linear';
 import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
@@ -18,7 +19,7 @@ import { REQUEST_TITLE, SHIFT_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
 import { useLiveReload } from '@/lib/use-live-reload';
 import { useMe } from '@/session';
-import { ADMIN_ONLY, Forbidden } from './Forbidden';
+import { Forbidden } from './Forbidden';
 
 const NO_PENDING = 'No requests pending your approval.';
 

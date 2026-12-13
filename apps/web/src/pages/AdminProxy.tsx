@@ -1,3 +1,4 @@
+import { ADMIN_ONLY } from '@hr-portal/contract';
 import type {
   ActionResultDto,
   AdminEmployeeOptionDto,
@@ -42,7 +43,7 @@ import { useAction } from '@/lib/use-action';
 import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
-import { ADMIN_ONLY, Forbidden } from './Forbidden';
+import { Forbidden } from './Forbidden';
 
 type Mode = 'one' | 'all';
 type Slot = PunchSlotDto;

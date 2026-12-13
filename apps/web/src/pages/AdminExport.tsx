@@ -1,3 +1,4 @@
+import { ADMIN_ONLY } from '@hr-portal/contract';
 import type { ActionResultDto, AdminTimesheetSyncDto } from '@hr-portal/contract';
 import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
 import CalendarIcon from '~icons/solar/calendar-linear';
@@ -20,7 +21,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Separator } from '@/components/ui/separator';
 import { todayVn } from '@/lib/format';
 import { useMe } from '@/session';
-import { ADMIN_ONLY, Forbidden } from './Forbidden';
+import { Forbidden } from './Forbidden';
 
 const BAD_MONTH = 'Month must be in MM/YYYY format, e.g. 11/2026.';
 
