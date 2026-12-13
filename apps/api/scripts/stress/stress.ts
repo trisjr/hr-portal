@@ -1,31 +1,23 @@
 // Lõi stress test cho UAT #7 và DoD P2 D9. Design mục 2: "mất lượt bấm khi nhiều người bấm cùng lúc" là thất bại;
 // mục 5: mọi lượt ghi một bản ghi đi qua hàng đợi theo RecordID và ETag.
 //
-// Gọi thẳng handler bấm thẻ (`routeAction`) trong process. Store nào là do nơi gọi dựng `BotDeps`:
+// Gọi thẳng handler bấm thẻ (`routeAction`) trong process, trên `BotDeps` của lõi lắp ráp (`stressCore`):
 // `run.ts` và test đều dùng Postgres trong bộ nhớ (PGlite). Định nghĩa "lượt" và thước đo: tests/uat/README.md.
 import { loadDayContext } from '../../src/bot/day-write.js';
-import type { BotDeps } from '../../src/bot/deps.js';
+import type { BotDeps, BotLogger } from '../../src/bot/deps.js';
 import { routeAction } from '../../src/bot/router.js';
-import { attendanceRules } from '../../src/domain/index.js';
-import { createLogworkSource } from '../../src/data/logwork-source.js';
-import { InMemoryBotStateRepo, InMemoryEmployeeRepo, InMemoryLogworkDraftRepo } from '../../src/shared/fakes/in-memory-repos.js';
+import type { PgRepos } from '../../src/data/postgres/index.js';
+import { buildCore, type Core } from '../../src/service.js';
+import { InMemoryLogworkDraftRepo } from '../../src/shared/fakes/in-memory-repos.js';
 import { RecordingCardSender } from '../../src/shared/fakes/recording-card-sender.js';
 import { loadCalendar } from '../../src/shared/calendar.js';
+import type { Config } from '../../src/shared/config.js';
 import type { Clock } from '../../src/shared/ports/clock.js';
 import { recordIdOf, type AttendanceRecord } from '../../src/shared/model/attendance.js';
 import type { Employee } from '../../src/shared/model/employee.js';
 import type { Unit } from '../../src/shared/model/unit.js';
-import type {
-  AdjustmentLogRepo,
-  AttendanceRepo,
-  HolidayRepo,
-  LeaveRepo,
-  LogworkCategoryRepo,
-  LogworkEntryRepo,
-  RequestRepo,
-  SwapWorkdayRepo,
-  UnitRepo,
-} from '../../src/shared/ports/repos.js';
+import type { HrDataWriter } from '../../src/shared/ports/hr-writer.js';
+import type { UnitRepo } from '../../src/shared/ports/repos.js';
 import { addDays, instantAt, parseLocalTime, type LocalDate } from '../../src/shared/time.js';
 
 export const STRESS_SIZE = 25;
@@ -41,7 +33,7 @@ const pid = (i: number) => `STRESS-${String(i + 1).padStart(2, '0')}`;
 export const STRESS_IDS: string[] = Array.from({ length: STRESS_SIZE }, (_, i) => pid(i));
 
 /**
- * 25 nhân viên giả, chỉ dùng trong repo nhân viên trong bộ nhớ (không ghi `HR_Employees` thật).
+ * 25 nhân viên giả, ghi vào `HR_Employees` của DB stress (Postgres trong bộ nhớ, không phải DB thật).
  * STRESS-01..23 là Member của Unit STRESS, STRESS-24 là Head, STRESS-25 là Admin.
  */
 export function stressEmployees(startDate: LocalDate, unit: Unit): Omit<Employee, 'id'>[] {
@@ -62,47 +54,19 @@ export function stressEmployees(startDate: LocalDate, unit: Unit): Omit<Employee
   }));
 }
 
-export interface StressStores {
-  attendance: AttendanceRepo;
-  requests: RequestRepo;
-  logs: AdjustmentLogRepo;
-  leaves: LeaveRepo;
-  holidays: HolidayRepo;
-  swapWorkdays: SwapWorkdayRepo;
-  logworkEntries: LogworkEntryRepo;
-  logworkCategories: LogworkCategoryRepo;
-}
-
 /**
- * `BotDeps` cho stress: bản ghi, đơn, log, nghỉ phép, ngày lễ đi qua `stores` (repo Postgres);
- * nhân viên STRESS và nhật ký thẻ nằm trong bộ nhớ (`shared`, dùng chung giữa các instance); thẻ chỉ ghi lại trong
- * bộ nhớ, không gửi đi đâu; logwork đọc dòng trong `stores` (người STRESS không phải logwork).
+ * Một "process" stress: lõi lắp ráp của service (`buildCore`) trên repo Postgres dùng chung, nên có cache, tín hiệu
+ * realtime và module dữ liệu nền thật. Thẻ chỉ ghi lại trong bộ nhớ (`RecordingCardSender`), không gửi đi đâu.
  */
-export function stressDeps(
-  stores: StressStores,
-  shared: { employees: InMemoryEmployeeRepo; botState: InMemoryBotStateRepo },
-  o: { clock: Clock; config: BotDeps['config']; logger: BotDeps['logger'] },
-): BotDeps {
-  return {
-    clock: o.clock,
-    rules: attendanceRules,
-    logwork: createLogworkSource(stores.logworkEntries),
+export function stressCore(pg: PgRepos, o: { config: Config; clock: Clock; logger: BotLogger }): Core {
+  return buildCore(o.config, {
+    repos: pg.repos,
     cards: new RecordingCardSender(o.clock),
-    exporter: { export: () => Promise.reject(new Error('Stress test không xuất bảng công')) },
-    rescanLeaves: () => Promise.resolve(),
+    exportReader: pg.exportReader,
+    hrWriter: pg.writer,
+    clock: o.clock,
     logger: o.logger,
-    employees: shared.employees,
-    botState: shared.botState,
-    config: o.config,
-    attendance: stores.attendance,
-    requests: stores.requests,
-    logs: stores.logs,
-    leaves: stores.leaves,
-    holidays: stores.holidays,
-    swapWorkdays: stores.swapWorkdays,
-    logworkEntries: stores.logworkEntries,
-    logworkCategories: stores.logworkCategories,
-  };
+  });
 }
 
 /** Tạo Unit STRESS trong catalogue Postgres: bản ghi chấm công có khóa ngoại `unit_id` tới `units`. */
@@ -112,11 +76,9 @@ export async function createStressUnit(units: UnitRepo): Promise<Unit> {
   return { id: added.id, name: added.name };
 }
 
-/** Repo nhân viên và nhật ký thẻ trong bộ nhớ, đã có 25 người STRESS. */
-export function stressIdentities(clock: Clock, startDate: LocalDate, unit: Unit) {
-  const employees = new InMemoryEmployeeRepo();
-  employees.seed(stressEmployees(startDate, unit));
-  return { employees, botState: new InMemoryBotStateRepo(clock) };
+/** Ghi 25 người STRESS vào `HR_Employees`. */
+export async function seedStressEmployees(writer: Pick<HrDataWriter, 'upsertEmployee'>, startDate: LocalDate, unit: Unit): Promise<void> {
+  for (const e of stressEmployees(startDate, unit)) await writer.upsertEmployee(e);
 }
 
 /**
