@@ -11,7 +11,7 @@ import { ErrorState } from '@/components/ui/states';
 export const ADMIN_ONLY = 'Only Admin and CEO can access this page.';
 
 /**
- * 403 dùng chung cho mọi trang: `message` là câu server trả (hoặc `ADMIN_ONLY` khi FE chặn sớm theo vai).
+ * 403 dùng chung cho mọi trang: `message` là câu server trả (hoặc câu tương ứng khi web chặn sớm theo quyền trong `/api/me`).
  * Không có nút Thử lại vì thử lại không thay đổi quyền truy cập; lối ra chuẩn là về trang Hôm nay.
  */
 export function Forbidden({ message }: { message: string }) {

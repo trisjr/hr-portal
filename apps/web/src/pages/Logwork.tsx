@@ -1035,8 +1035,9 @@ function LogworkWithPeople({ month, person }: { month: string; person: string | 
 }
 
 /**
- * `/logwork/:month`: logwork của người xem theo tháng (#59); `?person=` xem logwork người khác, chỉ xem (#60). Head,
- * Admin, CEO có bộ chọn người; Member không có. Đổi tháng hay người thì bắt đầu lại từ trạng thái đang tải.
+ * `/logwork/:month`: logwork của người xem theo tháng (#59); `?person=` xem logwork người khác, chỉ xem (#60). Người
+ * xem được chấm công của người khác (`seeAttendanceDetail`) có bộ chọn người; còn lại thì không. Đổi tháng hay người thì
+ * bắt đầu lại từ trạng thái đang tải.
  */
 export function LogworkPage() {
   const { month = '' } = useParams();
@@ -1044,8 +1045,7 @@ export function LogworkPage() {
   const me = useMe();
   if (!MONTH.test(month)) return <NotFoundPage />;
   const person = params.get('person');
-  const role = me.employee?.role;
-  if (role !== undefined && role !== 'Member') return <LogworkWithPeople month={month} person={person} />;
+  if (me.can.seeAttendanceDetail) return <LogworkWithPeople month={month} person={person} />;
   return <LogworkLoader key={`${month}${personQuery(person)}`} month={month} person={person} people={null} />;
 }
 

@@ -17,6 +17,8 @@ import { TrendBlock } from './Trend';
 import { UnitComparisonBlock } from './UnitComparison';
 
 const TITLE = 'Overview';
+/** Câu 403 của API cho Overview, dùng khi người xem không có quyền mà chưa cần hỏi server. */
+const OVERVIEW_FORBIDDEN = 'You do not have permission to view the overview.';
 
 /** Các khối theo thứ tự trên trang; khối vai người xem không có thì server không gửi trường đó. */
 function OverviewBody({ data }: { data: OverviewDto }) {
@@ -39,6 +41,11 @@ function OverviewBody({ data }: { data: OverviewDto }) {
  * chỉ còn hai cách sau.
  */
 export function OverviewPage() {
+  if (!useMe().can.seeReports) return <Forbidden message={OVERVIEW_FORBIDDEN} />;
+  return <OverviewContent />;
+}
+
+function OverviewContent() {
   const me = useMe();
   const { state, retry, refresh } = useApi<OverviewDto>('/api/overview');
   const signals: LiveSignal[] = me.employee === null ? [] : ['attendance', 'approvals'];

@@ -42,8 +42,12 @@ import { SHIFT_LABELS, SHIFT_STATUS_BADGES, SLOT_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
 import { useLiveReload } from '@/lib/use-live-reload';
 import { cn } from '@/lib/utils';
+import { useMe } from '@/session';
 import { Forbidden } from './Forbidden';
 import { NotFoundPage } from './NotFound';
+
+/** Câu 403 của API cho Attendance detail, dùng khi người xem không có quyền mà chưa cần hỏi server. */
+const ATTENDANCE_DETAIL_FORBIDDEN = 'You do not have permission to view attendance details.';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -1087,15 +1091,17 @@ function AttendanceTable({
 
 /**
  * `/chi-tiet-cham-cong`: bảng chấm công một ngày hoặc một tuần của mọi người trong phạm vi người xem, bấm một người để
- * xem 4 mốc kèm Thiết bị bấm, chỉ xem (ADR 0007). Mặc định là Day, hôm nay. Người không có quyền nhận 403 từ API và thấy
- * trang Forbidden.
+ * xem 4 mốc kèm Thiết bị bấm, chỉ xem (ADR 0007). Mặc định là Day, hôm nay. Người không có quyền thấy trang Forbidden
+ * ngay, không gọi API; 403 của API vẫn ra Forbidden.
  */
 export function AttendanceDetailPage() {
+  const me = useMe();
   const [params] = useSearchParams();
   const [filter, setFilter] = useState<Filter>({ query: '', exception: null });
   const view: View = params.get('view') === 'week' ? 'week' : 'day';
   const date = params.get('date') ?? todayVn();
   if (!isCalendarDate(date)) return <NotFoundPage />;
+  if (!me.can.seeAttendanceDetail) return <Forbidden message={ATTENDANCE_DETAIL_FORBIDDEN} />;
   // Week giữ một lượt tải cho cả tuần: bấm ô đổi `date` trong tuần không tải lại bảng.
   return (
     <AttendanceTable

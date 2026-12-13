@@ -84,36 +84,20 @@ test('đang tải hiện trạng thái đang tải', async () => {
   expect(within(await screen.findByRole('main')).getByRole('status')).toHaveTextContent('Loading');
 });
 
-test('người xem không có hồ sơ nhân viên hiện lời nhắn liên hệ HR, không gọi API', async () => {
+test('owner không có hồ sơ: trang 403 của Admin, không gọi API', async () => {
   const owner: MeDto = { upn: 'o@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null };
   const mock = mockApi({ 'GET /api/me': () => json(owner) });
   renderRoute('/duyet');
-  expect(await screen.findByText('Account not recognized. Please contact HR.')).toBeInTheDocument();
+  expect(await screen.findByText('Only Admin and CEO can access this page.')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Access denied' })).toBeInTheDocument();
   expect(callsTo(mock, 'GET /api/approvals')).toHaveLength(0);
 });
 
-test('CEO thấy danh sách đơn chờ như Admin', async () => {
-  const ceoMe: MeDto = { ...adminMe, employee: { ...adminMe.employee!, role: 'CEO' } };
-  mockApi({ 'GET /api/me': () => json(ceoMe), 'GET /api/approvals': () => json(list) });
+test('không có adminRights: trang 403, không gọi API', async () => {
+  const mock = mockApi({ 'GET /api/me': () => json(memberMe), 'GET /api/approvals': () => json({ items: [] }) });
   renderRoute('/duyet');
-  const table = await screen.findByRole('table', { name: /pending requests/i });
-  expect(within(table).getAllByRole('row')).toHaveLength(3);
-});
-
-test('Member và Head: trang 403, không gọi API', async () => {
-  const viewers = [
-    { role: 'Member', can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false } },
-    { role: 'Head', can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true } },
-  ] as const;
-  for (const { role, can } of viewers) {
-    const me: MeDto = { ...memberMe, can, employee: { ...memberMe.employee!, role } };
-    const mock = mockApi({ 'GET /api/me': () => json(me), 'GET /api/approvals': () => json({ items: [] }) });
-    const { unmount } = renderRoute('/duyet');
-    expect(await screen.findByText('Only Admin and CEO can access this page.')).toBeInTheDocument();
-    expect(callsTo(mock, 'GET /api/approvals')).toHaveLength(0);
-    unmount();
-    vi.unstubAllGlobals();
-  }
+  expect(await screen.findByText('Only Admin and CEO can access this page.')).toBeInTheDocument();
+  expect(callsTo(mock, 'GET /api/approvals')).toHaveLength(0);
 });
 
 test('tìm kiếm theo tên và lọc theo loại đơn ngay trên danh sách', async () => {

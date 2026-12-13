@@ -137,19 +137,19 @@ test('đang tải báo cáo tuần có tiêu đề tạm Weekly report', async (
   expect(await screen.findByRole('heading', { level: 1, name: 'Weekly report' })).toBeInTheDocument();
 });
 
-test('403 hiện không có quyền, không có điều hướng ngày', async () => {
-  setup(memberMe, { [DAY_KEY]: () => json({ error: 'You do not have permission to view this report.' }, 403) });
+test('server vẫn trả 403 dù /api/me có seeReports: không có quyền, không có điều hướng ngày', async () => {
+  setup(headMe, { [DAY_KEY]: () => json({ error: 'You do not have permission to view this report.' }, 403) });
   renderRoute(`/bao-cao/ngay/${DAY}`);
   expect(await screen.findByText('You do not have permission to view this report.')).toBeInTheDocument();
   expect(screen.getByRole('heading', { level: 1, name: 'Access denied' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /Previous day/ })).not.toBeInTheDocument();
 });
 
-test('người xem không có hồ sơ và không phải owner nhận 403 của API', async () => {
-  const stranger: MeDto = { upn: 's@x.vn', isOwner: false, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false }, employee: null };
-  setup(stranger, { [DAY_KEY]: () => json({ error: 'You do not have permission to view this report.' }, 403) });
+test('không có seeReports: trang 403 ngay, không gọi API báo cáo', async () => {
+  const mock = setup(memberMe);
   renderRoute(`/bao-cao/ngay/${DAY}`);
   expect(await screen.findByText('You do not have permission to view this report.')).toBeInTheDocument();
+  expect(callsTo(mock, DAY_KEY)).toHaveLength(0);
 });
 
 test('điều hướng ngày trước và sau đổi đường dẫn, qua ranh giới tháng', async () => {

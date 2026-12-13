@@ -399,15 +399,8 @@ test('ô ngày khóa các ngày sau hôm nay; ngày trong query sau hôm nay th�
   expect(screen.getByRole('button', { name: /December 7th, 2026/ })).toBeEnabled();
 });
 
-test('không phải Admin hiện 403', async () => {
+test('server vẫn trả 403 dù /api/me có adminRights: hiện 403 với câu server trả', async () => {
   setup({
-    'GET /api/me': () =>
-      json({
-        upn: 'm@x.vn',
-        isOwner: false,
-        can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false },
-        employee: { personnelId: 'P1', fullName: 'A', role: 'Member', unit: null },
-      } satisfies MeDto),
     'GET /api/admin/employees': () => json({ error: 'Only Admin and CEO can access this page.' }, 403),
     [`GET ${tableUrl(DAY)}`]: () => json({ error: 'You do not have permission to view attendance details.' }, 403),
   });

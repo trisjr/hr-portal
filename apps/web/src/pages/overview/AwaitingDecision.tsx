@@ -3,7 +3,6 @@ import ArrowRightIcon from '~icons/solar/arrow-right-linear';
 import { Link } from 'react-router';
 
 import { formatDate, formatDayMonth, formatTime, plural } from '@/lib/format';
-import { hasAdminRights } from '@/lib/roles';
 import { useMe } from '@/session';
 import { Block } from './Block';
 
@@ -36,7 +35,7 @@ function CountRow({ label, value }: { label: string; value: OverviewPendingCount
  */
 export function AwaitingDecisionBlock({ block }: { block: OverviewAwaitingDecisionDto }) {
   const me = useMe();
-  const canDecide = hasAdminRights(me.employee?.role);
+  const canDecide = me.can.adminRights;
   const empty = block.lateGrace.count + block.absentShifts.count + block.missingLogwork.count === 0;
   return (
     <Block id="overview-awaiting-decision" heading="Awaiting decision">

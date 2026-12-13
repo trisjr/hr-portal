@@ -679,12 +679,17 @@ function ReportLoader({ period, date, ymd }: { period: Period; date: string; ymd
   );
 }
 
+/** Câu 403 của API cho báo cáo, dùng khi người xem không có quyền mà chưa cần hỏi server. */
+const REPORT_FORBIDDEN = 'You do not have permission to view this report.';
+
 /** `/bao-cao/ngay/:date` và `/bao-cao/tuan/:date`; vai nào xem báo cáo nào do server quyết (`audienceFor`). */
 function ReportPage({ period }: { period: Period }) {
+  const me = useMe();
   const { date = '' } = useParams();
   const { pathname } = useLocation();
   const ymd = parseDate(date);
   if (ymd === null) return <NotFoundPage />;
+  if (!me.can.seeReports) return <Forbidden message={REPORT_FORBIDDEN} />;
   return <ReportLoader key={pathname} period={period} date={date} ymd={ymd} />;
 }
 

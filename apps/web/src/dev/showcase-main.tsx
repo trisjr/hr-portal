@@ -1,4 +1,4 @@
-import type { MeDto } from '@hr-portal/contract';
+import type { MeDto, Role } from '@hr-portal/contract';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -16,18 +16,18 @@ const role = params.get('role') ?? 'Admin';
 const theme = params.get('theme');
 // useColorScheme đọc lựa chọn từ localStorage, nên đặt ở đó để ảnh chụp tự động xem được cả hai theme.
 if (theme === 'light' || theme === 'dark') window.localStorage.setItem('color-scheme', theme);
-/** Quyền `/api/me` giả theo vai trong `?role=`; vai lạ thì không có quyền gì. */
-const CAN: Record<string, MeDto['can']> = {
-  Admin: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
-  CEO: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
-  Head: { adminRights: false, manageHrData: false, seeReports: true, seeAttendanceDetail: true },
-  owner: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false },
+const NO_RIGHTS: MeDto['can'] = { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false };
+const ALL_RIGHTS: MeDto['can'] = { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true };
+const profile = (role: Role) => ({ personnelId: 'E001', fullName: 'Nguyễn Văn Ánh', role, unit: 'Kỹ thuật' });
+/** Người xem giả theo `?role=`, mỗi người kèm đúng quyền `/api/me` gửi; giá trị lạ thì là Member. */
+const VIEWERS: Record<string, MeDto> = {
+  Admin: { upn: 'anh@tenomad.vn', isOwner: false, can: ALL_RIGHTS, employee: profile('Admin') },
+  CEO: { upn: 'anh@tenomad.vn', isOwner: false, can: ALL_RIGHTS, employee: profile('CEO') },
+  Head: { upn: 'anh@tenomad.vn', isOwner: false, can: { ...NO_RIGHTS, seeReports: true, seeAttendanceDetail: true }, employee: profile('Head') },
+  Member: { upn: 'anh@tenomad.vn', isOwner: false, can: NO_RIGHTS, employee: profile('Member') },
+  owner: { upn: 'owner@tenomad.vn', isOwner: true, can: { ...NO_RIGHTS, manageHrData: true, seeReports: true }, employee: null },
 };
-const can = CAN[role] ?? { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false };
-const me =
-  role === 'owner'
-    ? { upn: 'owner@tenomad.vn', isOwner: true, can, employee: null }
-    : { upn: 'anh@tenomad.vn', isOwner: false, can, employee: { personnelId: 'E001', fullName: 'Nguyễn Văn Ánh', role, unit: 'Kỹ thuật' } };
+const me = VIEWERS[role] ?? VIEWERS.Member;
 window.fetch = () => Promise.resolve(new Response(JSON.stringify(me), { status: 200 }));
 
 const router = createMemoryRouter([{ element: <AppShell />, children: [{ path: '*', element: <UiShowcase /> }] }]);

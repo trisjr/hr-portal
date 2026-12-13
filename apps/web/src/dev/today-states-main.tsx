@@ -86,8 +86,25 @@ interface Scene {
   shiftsOnLeave?: TodayDto['shiftsOnLeave'];
   dayOff?: TodayDto['dayOff'];
   sources?: TodayDto['sources'];
-  role?: 'Member' | 'Head';
+  /** Người xem của cảnh; mặc định là `memberMe`. */
+  viewer?: MeDto;
 }
+
+const NO_RIGHTS: MeDto['can'] = { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false };
+/** Nhân viên không có quyền quản lý nào. */
+const memberMe: MeDto = {
+  upn: 'anh@tenomad.vn',
+  isOwner: false,
+  can: NO_RIGHTS,
+  employee: { personnelId: 'TNM001', fullName: 'Nguyễn Văn Ánh', role: 'Member', unit: 'Kỹ thuật' },
+};
+/** Head có Unit: xem được Overview, Reports và Attendance detail. */
+const headMe: MeDto = {
+  upn: 'anh@tenomad.vn',
+  isOwner: false,
+  can: { ...NO_RIGHTS, seeReports: true, seeAttendanceDetail: true },
+  employee: { personnelId: 'TNM001', fullName: 'Nguyễn Văn Ánh', role: 'Head', unit: 'Kỹ thuật' },
+};
 
 const SCENES: Record<string, Scene> = {
   morning: {
@@ -180,7 +197,7 @@ const SCENES: Record<string, Scene> = {
   leave: { now: '09:00', punches: [], dayOff: { kind: 'leave', type: 'P' } },
   head: {
     now: '13:42',
-    role: 'Head',
+    viewer: headMe,
     punches: [
       checkIn('MORNING', doneIn('08:04')),
       checkOut('MORNING', doneOut('12:01')),
@@ -192,16 +209,8 @@ const SCENES: Record<string, Scene> = {
 };
 
 const scene = SCENES[state] ?? SCENES.afternoon!;
-const employee = { personnelId: 'TNM001', fullName: 'Nguyễn Văn Ánh', role: scene.role ?? 'Member', unit: 'Kỹ thuật' } as const;
 const me: MeDto =
-  state === 'unknown'
-    ? { upn: 'la@tenomad.vn', isOwner: false, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false }, employee: null }
-    : {
-        upn: 'anh@tenomad.vn',
-        isOwner: false,
-        can: employee.role === 'Head' ? { adminRights: false, manageHrData: false, seeReports: true, seeAttendanceDetail: true } : { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false },
-        employee,
-      };
+  state === 'unknown' ? { upn: 'la@tenomad.vn', isOwner: false, can: NO_RIGHTS, employee: null } : (scene.viewer ?? memberMe);
 
 const today = (): TodayDto => ({
   punches: scene.punches,

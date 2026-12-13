@@ -21,7 +21,6 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { hasAdminRights } from '@/lib/roles';
 import { useApi } from '@/lib/use-api';
 import { useMe } from '@/session';
 import { ADMIN_ONLY, Forbidden } from './Forbidden';
@@ -259,6 +258,6 @@ function CategoriesContent() {
 
 export function LogworkCategoriesPage() {
   const me = useMe();
-  if (!hasAdminRights(me.employee?.role)) return <Forbidden message={ADMIN_ONLY} />;
+  if (!me.can.adminRights) return <Forbidden message={ADMIN_ONLY} />;
   return <CategoriesContent />;
 }

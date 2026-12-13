@@ -51,13 +51,6 @@ test('hiện hạng mục theo thứ tự với trạng thái', async () => {
   expect(within(rows[2]!).getByRole('switch', { name: 'Active: Internal' })).not.toBeChecked();
 });
 
-test('CEO thấy danh sách hạng mục như Admin', async () => {
-  const ceoMe: MeDto = { ...adminMe, employee: { ...adminMe.employee!, role: 'CEO' } };
-  setup([cat('1', 'HR Portal')], ceoMe);
-  renderRoute(PATH);
-  expect(within(await table()).getByText('HR Portal')).toBeInTheDocument();
-});
-
 test('Member và owner không phải Admin hay CEO nhận 403, không gọi API danh sách', async () => {
   for (const me of [memberMe, ownerMe]) {
     const { mock } = setup([], me);

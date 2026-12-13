@@ -3,7 +3,7 @@ import type { MeDto, OverviewAwaitingDecisionDto, OverviewDto } from '@hr-portal
 import { screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { json, mockApi, renderRoute } from '@/test-utils';
-import { adminMe, ceoMe, headMe, overviewDto, ownerMe } from './testing';
+import { adminMe, headMe, overviewDto, ownerMe } from './testing';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -24,11 +24,8 @@ async function show(me: MeDto, data: OverviewDto) {
 
 const rows = (block: HTMLElement) => within(within(block).getByRole('list')).getAllByRole('listitem').map((li) => li.textContent);
 
-test.each([
-  ['Admin', adminMe],
-  ['CEO', ceoMe],
-])('%s thấy số theo loại kèm ngày công cũ nhất, và nút mở Approvals', async (_, me) => {
-  const block = (await show(me, overviewDto({ awaitingDecision: QUEUE })))!;
+test('có adminRights: thấy số theo loại kèm ngày công cũ nhất, và nút mở Approvals', async () => {
+  const block = (await show(adminMe, overviewDto({ awaitingDecision: QUEUE })))!;
   expect(rows(block)).toEqual([
     'Late grace requests1since 08/12/2026',
     'Absent shifts3since 09/12/2026',
@@ -37,8 +34,11 @@ test.each([
   expect(within(block).getByRole('link', { name: 'Open Approvals' })).toHaveAttribute('href', '/duyet');
 });
 
-test('owner không có hồ sơ thấy số, không có nút', async () => {
-  const block = (await show(ownerMe, overviewDto({ awaitingDecision: QUEUE })))!;
+test.each([
+  ['owner không có hồ sơ', ownerMe],
+  ['người xem có hồ sơ', { ...adminMe, can: { ...adminMe.can, adminRights: false } }],
+] satisfies [string, MeDto][])('không có adminRights (%s): thấy số, không có nút', async (_, me) => {
+  const block = (await show(me, overviewDto({ awaitingDecision: QUEUE })))!;
   expect(rows(block)).toHaveLength(3);
   expect(within(block).queryByRole('link', { name: 'Open Approvals' })).not.toBeInTheDocument();
 });

@@ -7,20 +7,15 @@ import { AppShell } from './app-shell';
 
 afterEach(() => vi.unstubAllGlobals());
 
-/** Quyền server gửi cho từng vai trong các test dưới (`/api/me`). */
-const CAN: Record<'Member' | 'Head' | 'HeadNoUnit' | 'Admin' | 'CEO', MeDto['can']> = {
-  Member: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false },
-  Head: { adminRights: false, manageHrData: false, seeReports: true, seeAttendanceDetail: true },
-  HeadNoUnit: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true },
-  Admin: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
-  CEO: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
-};
+const NONE: MeDto['can'] = { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false };
+const ALL: MeDto['can'] = { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true };
 
-const employee = (role: 'Member' | 'Head' | 'Admin' | 'CEO', unit: string | null = 'Kỹ thuật'): MeDto => ({
+/** Người xem có hồ sơ nhân viên, mô tả bằng quyền server gửi; vai trong hồ sơ không ảnh hưởng nav. */
+const viewer = (can: Partial<MeDto['can']> = {}): MeDto => ({
   upn: 'a@x.vn',
   isOwner: false,
-  can: CAN[role === 'Head' && unit === null ? 'HeadNoUnit' : role],
-  employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role, unit },
+  can: { ...NONE, ...can },
+  employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Member', unit: null },
 });
 
 async function renderShell(me: MeDto, path = '/') {
@@ -35,28 +30,36 @@ async function renderShell(me: MeDto, path = '/') {
   return within(nav).getAllByRole('link').map((a) => a.textContent);
 }
 
-test('Member thấy Today và Logwork', async () => {
-  expect(await renderShell(employee('Member'))).toEqual(['Today', 'Logwork']);
+test('không có quyền nào: chỉ Today và Logwork khi có hồ sơ', async () => {
+  expect(await renderShell(viewer())).toEqual(['Today', 'Logwork']);
 });
 
-test('Head có Unit thấy Reports, không thấy Approvals hay trang Admin', async () => {
-  expect(await renderShell(employee('Head'))).toEqual(['Today', 'Logwork', 'Overview', 'Attendance detail', 'Reports']);
+test('không có quyền nào và không có hồ sơ: chỉ Today', async () => {
+  expect(await renderShell({ ...viewer(), employee: null })).toEqual(['Today']);
 });
 
-test('Head không có Unit không có Reports (khớp quyền của API)', async () => {
-  expect(await renderShell(employee('Head', null))).toEqual(['Today', 'Logwork', 'Attendance detail']);
+test('adminRights mở Approvals, Proxy punch, Export timesheet và Logwork categories', async () => {
+  expect(await renderShell(viewer({ adminRights: true }))).toEqual(['Today', 'Logwork', 'Approvals', 'Proxy punch', 'Export timesheet', 'Logwork categories']);
 });
 
-test('Admin thấy đủ mười hai mục', async () => {
-  expect(await renderShell(employee('Admin'))).toEqual(['Today', 'Logwork', 'Overview', 'Approvals', 'Attendance detail', 'Proxy punch', 'Export timesheet', 'Employees', 'Units', 'Holidays', 'Logwork categories', 'Reports']);
+test('manageHrData mở Employees, Units và Holidays', async () => {
+  expect(await renderShell(viewer({ manageHrData: true }))).toEqual(['Today', 'Logwork', 'Employees', 'Units', 'Holidays']);
 });
 
-test('CEO không có Unit có đủ quyền Admin: thấy Approvals và mọi trang HR Admin, cùng Reports và Attendance detail', async () => {
-  expect(await renderShell(employee('CEO', null))).toEqual(['Today', 'Logwork', 'Overview', 'Approvals', 'Attendance detail', 'Proxy punch', 'Export timesheet', 'Employees', 'Units', 'Holidays', 'Logwork categories', 'Reports']);
+test('seeReports mở Overview và Reports', async () => {
+  expect(await renderShell(viewer({ seeReports: true }))).toEqual(['Today', 'Logwork', 'Overview', 'Reports']);
+});
+
+test('seeAttendanceDetail mở Attendance detail', async () => {
+  expect(await renderShell(viewer({ seeAttendanceDetail: true }))).toEqual(['Today', 'Logwork', 'Attendance detail']);
+});
+
+test('đủ mọi quyền: mười hai mục theo thứ tự nhóm', async () => {
+  expect(await renderShell(viewer(ALL))).toEqual(['Today', 'Logwork', 'Overview', 'Approvals', 'Attendance detail', 'Proxy punch', 'Export timesheet', 'Employees', 'Units', 'Holidays', 'Logwork categories', 'Reports']);
 });
 
 test('Attendance detail trỏ tới /chi-tiet-cham-cong, breadcrumb Attendance detail', async () => {
-  await renderShell(employee('Admin'), '/chi-tiet-cham-cong?date=2026-12-07');
+  await renderShell(viewer(ALL), '/chi-tiet-cham-cong?date=2026-12-07');
   const link = within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('link', { name: 'Attendance detail' });
   expect(link).toHaveAttribute('href', '/chi-tiet-cham-cong');
   expect(link).toHaveAttribute('aria-current', 'page');
@@ -70,7 +73,7 @@ test('owner không có employee vẫn thấy Employees và Reports, hiện UPN t
 });
 
 test('Overview nằm trong nhóm Management, trước Approvals, và trỏ tới /tong-quan', async () => {
-  await renderShell(employee('Admin'));
+  await renderShell(viewer(ALL));
   const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
   expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/tong-quan');
   const management = within(nav).getByText('Management').closest('[data-sidebar="group"]') as HTMLElement;
@@ -78,7 +81,7 @@ test('Overview nằm trong nhóm Management, trước Approvals, và trỏ tới
 });
 
 test('Logwork trỏ tới /logwork, đang chọn ở mọi tháng, breadcrumb Logwork', async () => {
-  await renderShell(employee('Member'), '/logwork/2026-12');
+  await renderShell(viewer(), '/logwork/2026-12');
   const link = within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('link', { name: 'Logwork' });
   expect(link).toHaveAttribute('href', '/logwork');
   expect(link).toHaveAttribute('aria-current', 'page');
@@ -86,7 +89,7 @@ test('Logwork trỏ tới /logwork, đang chọn ở mọi tháng, breadcrumb Lo
 });
 
 test('mục của trang đang mở có aria-current, hiển thị breadcrumb và form Sign out POST /auth/logout', async () => {
-  await renderShell(employee('Admin'), '/admin/cham-ho');
+  await renderShell(viewer(ALL), '/admin/cham-ho');
   const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
   expect(within(nav).getByRole('link', { name: 'Proxy punch' })).toHaveAttribute('aria-current', 'page');
   expect(within(nav).getByRole('link', { name: 'Today' })).not.toHaveAttribute('aria-current');
