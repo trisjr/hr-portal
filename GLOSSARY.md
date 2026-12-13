@@ -46,6 +46,10 @@ _Avoid_: lượt bấm, timestamp, check
 Khoảng giờ nhân viên tự bấm được một mốc. Khung In mở trước giờ bắt đầu ca 15 phút và đóng lúc hết ca; bấm In trong 15 phút đó vẫn chỉ là đúng giờ, không được cộng phút nào. Khung Out mở từ giờ hết ca; trước giờ đó, ca đã có In thì nhân viên vẫn tự bấm Out được (về sớm) nhưng bắt buộc kèm ghi chú mốc. Ngoài khung bấm, mốc chỉ ghi được bằng chấm hộ.
 _Avoid_: check-in sớm, vào sớm (dễ lẫn với về sớm)
 
+**Thẻ chấm công** (`PunchCard`):
+Phần trên trang Hôm nay ứng với một mốc In hoặc Out của một ca, nơi nhân viên tự bấm mốc đó: thẻ Check-in và thẻ Check-out. Mốc đã ghi thì thẻ hiện mốc đó, kể cả khi khung bấm đã đóng.
+_Avoid_: khối chấm công, card
+
 **Ca đang mở** (`OpenShift`):
 Ca mà khung giờ bấm mốc chưa đóng và chưa đủ mốc. Ca đang mở chưa có trạng thái. Đếm theo ca.
 _Avoid_: thiếu dữ liệu (đó là ca đã đóng mà vẫn thiếu mốc), chưa check-out (đó là đếm theo người)
