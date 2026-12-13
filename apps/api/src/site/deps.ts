@@ -17,12 +17,12 @@ export type SiteDeps = BotDeps & {
   reports: ReportBuilder;
   loader: ReportDatasetLoader;
   exportReader: ExportReader;
-  units: UnitRepo;
-  /** Ghi Nhân viên, Ngày lễ, Ngày làm thay: tự làm mới cache và tính lại công; đọc vẫn qua cache (`employees`, `holidays`, `swapWorkdays`). */
+  /** Danh mục Unit, không có `rename`: đổi tên Unit đi qua `referenceData.renameUnit` để cache Nhân viên mang tên mới. */
+  units: Omit<UnitRepo, 'rename'>;
+  /** Ghi Nhân viên, Ngày lễ, Ngày làm thay, tên Unit: tự làm mới cache và tính lại công; đọc vẫn qua cache (`employees`, `holidays`, `swapWorkdays`). */
   referenceData: ReferenceDataWriter;
   /** Repo nhân viên gốc, không qua cache: `/mcp` đọc chủ token ở đây mỗi request, để người vừa bị `import:hr` cho nghỉ bị chặn ngay. */
   employeeRepo: EmployeeRepo;
-  refreshCache: () => Promise<void>;
   clickUp: ClickUpPort | null;
   clickUpArchives: ClickUpArchiveRepo;
   /** Bản nháp logwork (ADR 0011): chỉ site và `/mcp` dùng; job, báo cáo, xuất công không bao giờ đọc. */

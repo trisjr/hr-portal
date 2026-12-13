@@ -16,7 +16,6 @@ async function setup(options: { refreshFails?: boolean } = {}) {
   const deps = h.siteDeps;
   if (options.refreshFails === true) {
     const failing = () => Promise.reject(new Error('mất kết nối'));
-    deps.refreshCache = failing;
     deps.referenceData = h.buildReferenceData({ refreshCache: failing });
   }
   const app = createApi(deps);

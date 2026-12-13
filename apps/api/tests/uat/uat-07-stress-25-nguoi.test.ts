@@ -45,12 +45,12 @@ describe('UAT #7: 25 người bấm đồng thời, store Postgres', () => {
       referenceData: createReferenceData({
         ...instances[0]!,
         hrWriter: {} as ReferenceDataDeps['hrWriter'],
+        units: {} as ReferenceDataDeps['units'],
         holidayWriter: repos.holidays,
         swapWorkdayWriter: repos.swapWorkdays,
         refreshCache: () => Promise.resolve(),
       }),
       employeeRepo: {} as SiteDeps['employeeRepo'],
-      refreshCache: () => Promise.resolve(),
       clickUp: null,
       clickUpArchives: {} as SiteDeps['clickUpArchives'],
       logworkDrafts: {} as SiteDeps['logworkDrafts'],

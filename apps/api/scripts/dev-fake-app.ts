@@ -78,7 +78,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
   const timesheet = new FakeTimesheetList();
   const runTimesheetSync = (trigger: TimesheetSyncTrigger) =>
     syncTimesheet(
-      { ...siteDeps, timesheet, timesheetHashes: t.repos.timesheetHashes },
+      { ...siteDeps, units: t.repos.units, refreshCache: () => Promise.resolve(), timesheet, timesheetHashes: t.repos.timesheetHashes },
       { workDate: localDateOf(t.clock.now()), mode: 'tick', now: t.clock.now(), budgetMs: DEFAULT_SCHEDULER_OPTIONS.timesheetSlotTimeoutMs, trigger },
     );
   // Bản ghi phát tín hiệu realtime; module dữ liệu nền cũng ghi qua đây khi tính lại công.
@@ -105,11 +105,10 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
       hrWriter: new InMemoryEmployeeWriter(t.repos.employees),
       holidayWriter: t.repos.holidays,
       swapWorkdayWriter: t.repos.swapWorkdays,
+      units: t.repos.units,
       refreshCache: () => Promise.resolve(),
     }),
     employeeRepo: t.repos.employees,
-    // Repo trong bộ nhớ không qua cache: ghi xong là đọc thấy ngay.
-    refreshCache: () => Promise.resolve(),
     clickUp,
     clickUpArchives: t.repos.clickUpArchives,
     events,

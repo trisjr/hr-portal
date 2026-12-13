@@ -26,7 +26,6 @@ async function setup(options: { now?: Date; clickUpArchiveEnabled?: boolean; ref
   await h.cache.refresh();
   if (options.refreshFails === true) {
     const failing = () => Promise.reject(new Error('mất kết nối'));
-    h.siteDeps.refreshCache = failing;
     h.siteDeps.referenceData = h.buildReferenceData({ refreshCache: failing });
   }
   const app = createApi(h.siteDeps);
@@ -185,7 +184,6 @@ describe('DB đã ghi mà làm mới cache lỗi', () => {
     const s = await setup();
     await s.toggle(true);
     const failing = () => Promise.reject(new Error('mất kết nối'));
-    s.h.siteDeps.refreshCache = failing;
     s.h.siteDeps.referenceData = s.h.buildReferenceData({ refreshCache: failing });
 
     const dto = await s.toggle(false);
