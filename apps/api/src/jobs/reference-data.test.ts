@@ -4,7 +4,7 @@ import { FIXTURE_EMPLOYEES, vn } from '../bot/testing/fixtures.js';
 import { unitOf } from '../reports/testing/fixtures.js';
 import { recordIdOf } from '../shared/model/attendance.js';
 import { parseLocalDate, type LocalDate } from '../shared/time.js';
-import type { ReferenceDataWriter } from './reference-data.js';
+import type { ReferenceDataWriter } from '../shared/ports/reference-data.js';
 import { createHarness, type Harness } from './testing/harness.js';
 
 // 07/12 09:00, go-live 01/11: tháng 11 đã chốt lúc 10:30 ngày 01/12 nhưng ngày của tháng 11 vẫn sửa được.
@@ -184,21 +184,14 @@ describe('Nhân viên', () => {
     let refreshes = 0;
     const data = h.buildReferenceData({ refreshCache: () => (refreshes++, h.cache.refresh()) });
 
-    const saved = await data.saveEmployees([
-      newcomer('TNM100', 'tnm100@tenomad.test'),
-      { ...tnm001, fullName: 'Tên mới' },
-      newcomer('TNM101', 'tnm101@tenomad.test'),
-    ]);
+    await expect(
+      data.saveEmployees([newcomer('TNM100', 'tnm100@tenomad.test'), { ...tnm001, fullName: 'Tên mới' }, newcomer('TNM101', 'tnm101@tenomad.test')]),
+    ).resolves.toBeUndefined();
 
-    expect(saved.map((e) => [e.personnelId, e.fullName])).toEqual([
-      ['TNM100', 'Người TNM100'],
-      ['TNM001', 'Tên mới'],
-      ['TNM101', 'Người TNM101'],
-    ]);
     expect(refreshes).toBe(1);
     expect((await cachedEmployee(h, 'TNM001'))?.fullName).toBe('Tên mới');
-    expect(await cachedEmployee(h, 'TNM100')).toEqual(saved[0]);
-    expect(await cachedEmployee(h, 'TNM101')).toEqual(saved[2]);
+    expect((await cachedEmployee(h, 'TNM100'))?.fullName).toBe('Người TNM100');
+    expect((await cachedEmployee(h, 'TNM101'))?.fullName).toBe('Người TNM101');
   });
 
   test('lưu danh sách rỗng: không ghi, không làm mới cache, không lỗi', async () => {
@@ -207,7 +200,7 @@ describe('Nhân viên', () => {
     const data = h.buildReferenceData({ refreshCache: () => (refreshes++, h.cache.refresh()) });
     const before = await h.repos.employees.list();
 
-    expect(await data.saveEmployees([])).toEqual([]);
+    await expect(data.saveEmployees([])).resolves.toBeUndefined();
 
     expect(refreshes).toBe(0);
     expect(await h.repos.employees.list()).toEqual(before);
@@ -253,11 +246,9 @@ describe('Nhân viên', () => {
     const { h } = await setup();
     const data = h.buildReferenceData({ refreshCache: () => Promise.reject(new Error('mất kết nối')) });
 
-    const written = await write(data);
+    await write(data);
 
-    const saved = [written].flat() as { personnelId: string }[];
-    expect(saved.map((e) => e.personnelId)).toEqual(personnelIds);
-    expect((await h.repos.employees.list()).filter((e) => personnelIds.includes(e.personnelId))).toEqual(saved);
+    expect((await h.repos.employees.list()).filter((e) => personnelIds.includes(e.personnelId)).map((e) => e.personnelId)).toEqual(personnelIds);
     expect(h.logger.lines.filter((l) => l.startsWith('ERROR'))).toEqual([
       `ERROR Làm mới cache sau khi lưu Nhân viên lỗi {"personnelIds":${JSON.stringify(personnelIds)},"error":"Error: mất kết nối"}`,
     ]);
@@ -352,6 +343,19 @@ describe('DB đã ghi mà làm mới cache hoặc quét lại lỗi: vẫn trả
     const date = what.endsWith('Ngày lễ') && !what.startsWith('thêm') ? FAR : SATURDAY;
     expect(h.logger.lines.filter((l) => l.startsWith('ERROR'))).toEqual([
       `ERROR ${message} {"dates":["${date}"],"error":"Error: mất kết nối"}`,
+    ]);
+  });
+
+  test('thêm Ngày lễ của tháng trước đã chốt, tính lại các ngày đã chốt lỗi: vẫn trả kết quả ghi, ghi log kèm ngày', async () => {
+    const { h } = await setup();
+    // Chỉ lượt tính lại ngày đã chốt đọc bản ghi công qua bản này; lượt quét của harness dùng repo gốc.
+    const attendance = Object.create(h.repos.attendance, { listInRange: { value: failing } }) as typeof h.repos.attendance;
+    const data = h.buildReferenceData({ attendance });
+
+    expect(await data.addHolidays([CLOSED_DAY], 'Lễ')).toEqual({ added: [expect.objectContaining({ date: CLOSED_DAY, name: 'Lễ' })] });
+
+    expect(h.logger.lines.filter((l) => l.startsWith('ERROR'))).toEqual([
+      `ERROR Tính lại công sau khi thêm Ngày lễ lỗi {"dates":["${CLOSED_DAY}"],"error":"Error: mất kết nối"}`,
     ]);
   });
 });

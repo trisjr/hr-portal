@@ -6,14 +6,13 @@ import { promisify } from 'node:util';
 import type { ActionResultDto, HolidayDto, MeDto, SwapWorkdayDto, UnitDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
-import { createReferenceData } from '../src/jobs/reference-data.js';
 import { createEventHub } from '../src/realtime/hub.js';
 import { createReportBuilder, createReportDatasetLoader } from '../src/reports/index.js';
 import { recordIdOf } from '../src/shared/model/attendance.js';
 import { parseLocalDate } from '../src/shared/time.js';
 import { createServer } from '../src/server.js';
 import type { SiteDeps } from '../src/site/deps.js';
-import { InMemoryEmployeeWriter } from '../src/shared/fakes/in-memory-employee-writer.js';
+import { createInMemoryReferenceData } from '../src/shared/fakes/in-memory-reference-data.js';
 import { InMemoryExportStore } from '../src/shared/fakes/in-memory-export-store.js';
 import { stubLogin } from '../src/site/testing.js';
 import { assertDevelopment, createDevFakeApp, DEV_ROLES } from './dev-fake-app.js';
@@ -226,7 +225,7 @@ describe('production không có /dev-login', () => {
       loader: createReportDatasetLoader(t.repos),
       exportReader: new InMemoryExportStore(),
       units: t.repos.units,
-      referenceData: createReferenceData({ ...t.deps, hrWriter: new InMemoryEmployeeWriter(t.repos.employees), holidayWriter: t.repos.holidays, swapWorkdayWriter: t.repos.swapWorkdays, units: t.repos.units, refreshCache: () => Promise.resolve() }),
+      referenceData: createInMemoryReferenceData(t.deps, t.repos),
       employeeRepo: t.repos.employees,
       clickUp: null,
       clickUpArchives: t.repos.clickUpArchives,
