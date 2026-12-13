@@ -6,6 +6,12 @@ import type {
   ActionVerb,
   ApiError,
   ApprovalListItemDto,
+  ApprovalStateDto,
+  CheckInStateDto,
+  CheckInViewDto,
+  CheckOutStateDto,
+  CheckOutViewDto,
+  ApprovalViewDto,
   LeaveType,
   LogworkEditorDto,
   MeDto,
@@ -49,36 +55,29 @@ describe('contract DTO types', () => {
     >();
   });
 
-  it('ViewDto checkIn: every state', () => {
-    const open: ViewDto = {
-      kind: 'checkIn',
-      view: { personnelId: 'E1', workDate: DAY, shift: 'MORNING', state: { kind: 'open' } },
-    };
-    const expired: ViewDto = {
-      kind: 'checkIn',
-      view: { personnelId: 'E1', workDate: DAY, shift: 'AFTERNOON', state: { kind: 'expired', inAt: null, outAt: ISO } },
-    };
-    const done: ViewDto = {
-      kind: 'checkIn',
-      view: {
-        personnelId: 'E1',
-        workDate: DAY,
-        shift: 'MORNING',
-        state: { kind: 'done', inAt: ISO, late: { kind: 'askReason', lateMinutes: 5 }, outAt: null, note: null, acceptsNote: false },
-      },
-    };
-    const lates = [
-      { kind: 'none' },
-      { kind: 'askReason', lateMinutes: 1 },
-      { kind: 'ineligible', lateMinutes: 1, why: 'TOO_LATE' },
-      { kind: 'ineligible', lateMinutes: 1, why: 'WEEK_USED' },
-      { kind: 'graceRequested', lateMinutes: 1 },
-      { kind: 'reasonSkipped', lateMinutes: 1 },
-    ] as const;
-    expectTypeOf([open, expired, done, lates]).not.toBeAny();
+  it('trạng thái màn hình: Time mặc định là chuỗi ISO, API dùng Date', () => {
+    expectTypeOf<CheckInViewDto['state']>().toEqualTypeOf<CheckInStateDto>();
+    expectTypeOf<CheckOutViewDto['state']>().toEqualTypeOf<CheckOutStateDto>();
+    expectTypeOf<ApprovalViewDto['state']>().toEqualTypeOf<ApprovalStateDto>();
+
+    expectTypeOf<Extract<CheckInStateDto, { kind: 'notOpen' }>['opensAt']>().toEqualTypeOf<string>();
+    expectTypeOf<Extract<CheckInStateDto, { kind: 'expired' }>['inAt']>().toEqualTypeOf<string | null>();
+    expectTypeOf<Extract<CheckInStateDto, { kind: 'expired' }>['outAt']>().toEqualTypeOf<string | null>();
+    expectTypeOf<Extract<CheckInStateDto, { kind: 'done' }>['inAt']>().toEqualTypeOf<string>();
+    expectTypeOf<Extract<CheckInStateDto, { kind: 'done' }>['outAt']>().toEqualTypeOf<string | null>();
+    expectTypeOf<Extract<CheckInStateDto<Date>, { kind: 'notOpen' }>['opensAt']>().toEqualTypeOf<Date>();
+    expectTypeOf<Extract<CheckInStateDto<Date>, { kind: 'expired' }>['inAt']>().toEqualTypeOf<Date | null>();
+    expectTypeOf<Extract<CheckInStateDto<Date>, { kind: 'done' }>['inAt']>().toEqualTypeOf<Date>();
+    expectTypeOf<Extract<CheckInStateDto<Date>, { kind: 'done' }>['outAt']>().toEqualTypeOf<Date | null>();
+
+    expectTypeOf<Extract<CheckOutStateDto<Date>, { kind: 'early' }>['endsAt']>().toEqualTypeOf<Date>();
+    expectTypeOf<Extract<CheckOutStateDto<Date>, { kind: 'done' }>['outAt']>().toEqualTypeOf<Date>();
+
+    expectTypeOf<Extract<ApprovalStateDto<Date>, { kind: 'decided' }>['decidedAt']>().toEqualTypeOf<Date>();
+    expectTypeOf<Extract<ApprovalStateDto<Date>, { kind: 'pending' }>['heldBy']>().toEqualTypeOf<{ name: string; at: Date } | null>();
   });
 
-  it('ViewDto checkOut: every state, logwork editor', () => {
+  it('ViewDto checkOut: logwork editor', () => {
     const base = { personnelId: 'E1', workDate: DAY, shift: 'AFTERNOON' } as const;
     const logworkEditor: LogworkEditorDto = {
       required: true,
@@ -87,15 +86,12 @@ describe('contract DTO types', () => {
     };
     const views: ViewDto[] = [
       { kind: 'checkOut', view: { ...base, logworkEditor: null, state: { kind: 'open' } } },
-      { kind: 'checkOut', view: { ...base, logworkEditor: null, state: { kind: 'early', endsAt: ISO } } },
-      { kind: 'checkOut', view: { ...base, logworkEditor: null, state: { kind: 'expired', outAt: null } } },
       { kind: 'checkOut', view: { ...base, logworkEditor, state: { kind: 'done', outAt: ISO, note: null } } },
-      { kind: 'checkOut', view: { ...base, logworkEditor, state: { kind: 'done', outAt: ISO, note: 'đi khám bệnh' } } },
     ];
     expectTypeOf(views).toEqualTypeOf<ViewDto[]>();
   });
 
-  it('ViewDto approval: every state, request and punches', () => {
+  it('ViewDto approval: request and punches', () => {
     const request = {
       requestId: 'REQ-1',
       type: 'LATE_GRACE',
@@ -116,12 +112,6 @@ describe('contract DTO types', () => {
     const requester = { personnelId: 'E1', fullName: 'A', unit: null } as const;
     const punches = { inMorning: ISO, outMorning: null, inAfternoon: null, outAfternoon: null } as const;
     const views: ViewDto[] = [
-      { kind: 'approval', view: { request, requester, punches: null, state: { kind: 'pending', approveBlocked: null, heldBy: null } } },
-      { kind: 'approval', view: { request, requester, punches, state: { kind: 'pending', approveBlocked: 'WEEK_USED', heldBy: { name: 'B', at: ISO } } } },
-      {
-        kind: 'approval',
-        view: { request, requester, punches, state: { kind: 'decided', status: 'ACCEPTED', decidedByName: 'B', decidedAt: ISO, retry: true, canReopen: true } },
-      },
       { kind: 'approval', view: { request, requester, punches, state: { kind: 'forbidden' } } },
     ];
     expectTypeOf(views).toEqualTypeOf<ViewDto[]>();

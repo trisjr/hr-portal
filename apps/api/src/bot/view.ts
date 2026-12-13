@@ -1,31 +1,21 @@
-import type { AttendanceRecord, PunchNote, ShiftName } from '../shared/model/attendance.js';
+import type { ApprovalStateDto, CheckInStateDto, CheckOutStateDto, LatePromptDto } from '@hr-portal/contract';
+import type { AttendanceRecord, ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { LogworkCategoryOption, LogworkEntry } from '../shared/model/logwork.js';
-import type { HrRequest, RequestStatus } from '../shared/model/request.js';
+import type { HrRequest } from '../shared/model/request.js';
 import type { LocalDate } from '../shared/time.js';
 
-export type LatePrompt =
-  | { kind: 'none' }
-  | { kind: 'askReason'; lateMinutes: number }
-  | { kind: 'ineligible'; lateMinutes: number; why: 'TOO_LATE' | 'WEEK_USED' }
-  | { kind: 'graceRequested'; lateMinutes: number }
-  | { kind: 'reasonSkipped'; lateMinutes: number };
+// Hình dạng trạng thái của từng màn hình định nghĩa ở contract; phía API dùng `Date` thay cho chuỗi ISO.
+export type LatePrompt = LatePromptDto;
+export type CheckInState = CheckInStateDto<Date>;
+export type CheckOutState = CheckOutStateDto<Date>;
+export type ApprovalState = ApprovalStateDto<Date>;
 
 export interface CheckInView {
   personnelId: string;
   workDate: LocalDate;
   shift: ShiftName;
-  state:
-    /** Ô chưa có mốc, trước giờ mở khung In. `opensAt`: giờ mở khung. */
-    | { kind: 'notOpen'; opensAt: Date }
-    | { kind: 'open' }
-    /** `outAt`: chỉ Out trước khi khung Check-in đóng (Admin chấm hộ về sớm). */
-    | { kind: 'expired'; inAt: Date | null; outAt: Date | null }
-    /**
-     * `note`: ghi chú mốc của In (In muộn không được ân hạn, ADR 0009), `null` khi không có.
-     * `acceptsNote`: thẻ còn nhận ghi chú In muộn (`ineligible`, chưa có ghi chú, trước giờ đóng khung In).
-     */
-    | { kind: 'done'; inAt: Date; late: LatePrompt; outAt: Date | null; note: PunchNote | null; acceptsNote: boolean };
+  state: CheckInState;
 }
 
 /** Logwork người xem nhập ngay trên màn Check-out chiều (ADR 0003). */
@@ -50,15 +40,7 @@ export interface CheckOutView {
    * và mọi giờ trong ngày. Còn lại `null`: không có form, không có cảnh báo.
    */
   logworkEditor: LogworkEditor | null;
-  state:
-    /** Ca chưa có In, chưa có Out, trước giờ hết ca. `opensAt`: giờ mở khung Out (giờ hết ca). */
-    | { kind: 'notOpen'; opensAt: Date }
-    | { kind: 'open' }
-    /** Trước giờ hết ca, ca đã có In, chưa có Out: bấm Out sớm, bắt buộc ghi chú mốc (ADR 0009). `endsAt`: giờ hết ca. */
-    | { kind: 'early'; endsAt: Date }
-    | { kind: 'expired'; outAt: Date | null }
-    /** `note`: ghi chú mốc của Out, `null` khi không có. */
-    | { kind: 'done'; outAt: Date; note: PunchNote | null };
+  state: CheckOutState;
 }
 
 export type ApprovalPunches = Pick<AttendanceRecord, 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon'>;
@@ -67,15 +49,7 @@ export interface ApprovalView {
   request: HrRequest;
   requester: Pick<Employee, 'personnelId' | 'fullName' | 'unit'>;
   punches: ApprovalPunches | null;
-  state:
-    /** Đơn còn mở. `heldBy`: Admin đã chọn Pending (đơn `PENDING`), `null` khi chưa ai xử lý. */
-    | { kind: 'pending'; approveBlocked: 'WEEK_USED' | null; heldBy: { name: string; at: Date } | null }
-    /**
-     * `retry`: đơn đã duyệt nhưng chưa cập nhật được bản ghi; bấm lại để thử.
-     * `canReopen`: người xem là Admin quyết được đơn này và đơn mở lại được.
-     */
-    | { kind: 'decided'; status: RequestStatus; decidedByName: string; decidedAt: Date; retry?: boolean; canReopen: boolean }
-    | { kind: 'forbidden' };
+  state: ApprovalState;
 }
 
 /** Nội dung một lượt hiển thị, không gắn với kênh nào: site dựng HTML từ đây. */

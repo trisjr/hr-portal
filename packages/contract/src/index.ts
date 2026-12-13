@@ -3,6 +3,8 @@
  * verb thao tác và các câu 403), không import từ `apps/api`.
  * Mỗi kiểu phản chiếu một kiểu trong `apps/api/src`, với `Date` → chuỗi ISO 8601 và
  * `LocalDate` (`YYYY-MM-DD`) / `LocalTime` (`HH:MM`) → `string`.
+ * Riêng các union trạng thái màn hình (`…StateDto<Time>`, `LatePromptDto`) đi chiều ngược lại: định nghĩa một lần ở đây,
+ * `Time` mặc định là chuỗi ISO, API dùng bản `<Date>`.
  */
 
 /** Chuỗi ISO 8601, bản JSON của `Date`. */
@@ -249,6 +251,7 @@ export interface ApprovalPunchesDto {
   outAfternoon: IsoDateTime | null;
 }
 
+/** Lời nhắc In muộn trên thẻ Check-in, dùng chung cho cả hai phía (không có field thời gian). */
 export type LatePromptDto =
   | { kind: 'none' }
   | { kind: 'askReason'; lateMinutes: number }
@@ -256,18 +259,39 @@ export type LatePromptDto =
   | { kind: 'graceRequested'; lateMinutes: number }
   | { kind: 'reasonSkipped'; lateMinutes: number };
 
+/**
+ * Trạng thái thẻ Check-in, định nghĩa một lần cho cả hai phía: `Time` mặc định là chuỗi ISO (JSON),
+ * API dùng `CheckInStateDto<Date>`.
+ */
+export type CheckInStateDto<Time = IsoDateTime> =
+  /** Ô chưa có mốc, trước giờ mở khung In: hiện giờ mở, không có nút. `opensAt`: giờ mở khung. */
+  | { kind: 'notOpen'; opensAt: Time }
+  | { kind: 'open' }
+  /** `outAt`: chỉ Out trước khi khung Check-in đóng (Admin chấm hộ về sớm). */
+  | { kind: 'expired'; inAt: Time | null; outAt: Time | null }
+  /**
+   * `note`: ghi chú mốc của In (In muộn không được ân hạn, ADR 0009), `null` khi không có.
+   * `acceptsNote`: thẻ còn nhận ghi chú In muộn (`ineligible`, chưa có ghi chú, trước giờ đóng khung In); web hiện form theo cờ này.
+   */
+  | { kind: 'done'; inAt: Time; late: LatePromptDto; outAt: Time | null; note: string | null; acceptsNote: boolean };
+
 export interface CheckInViewDto {
   personnelId: string;
   workDate: LocalDateStr;
   shift: ShiftName;
-  state:
-    /** Ô chưa có mốc, trước giờ mở khung In: hiện giờ mở, không có nút. */
-    | { kind: 'notOpen'; opensAt: IsoDateTime }
-    | { kind: 'open' }
-    | { kind: 'expired'; inAt: IsoDateTime | null; outAt: IsoDateTime | null }
-    /** `note`: ghi chú mốc của In, `null` khi không có. `acceptsNote`: thẻ còn nhận ghi chú In muộn, web hiện form theo cờ này. */
-    | { kind: 'done'; inAt: IsoDateTime; late: LatePromptDto; outAt: IsoDateTime | null; note: string | null; acceptsNote: boolean };
+  state: CheckInStateDto;
 }
+
+/** Trạng thái thẻ Check-out; `Time` như `CheckInStateDto`. */
+export type CheckOutStateDto<Time = IsoDateTime> =
+  /** Ca chưa có In, chưa có Out, trước giờ hết ca: hiện giờ mở khung Out, không có nút. `opensAt`: giờ hết ca. */
+  | { kind: 'notOpen'; opensAt: Time }
+  | { kind: 'open' }
+  /** Trước giờ hết ca, ca đã có In, chưa có Out: form Out sớm, bắt buộc ghi chú mốc (ADR 0009). `endsAt`: giờ hết ca. */
+  | { kind: 'early'; endsAt: Time }
+  | { kind: 'expired'; outAt: Time | null }
+  /** `note`: ghi chú mốc của Out, `null` khi không có. */
+  | { kind: 'done'; outAt: Time; note: string | null };
 
 export interface CheckOutViewDto {
   personnelId: string;
@@ -275,33 +299,26 @@ export interface CheckOutViewDto {
   shift: ShiftName;
   /** Ca chiều, người phải logwork: dòng sửa được ngay trên màn. `null`: không có form, không cảnh báo. */
   logworkEditor: LogworkEditorDto | null;
-  state:
-    /** Ca chưa có In, trước giờ hết ca: hiện giờ mở khung Out, không có nút. */
-    | { kind: 'notOpen'; opensAt: IsoDateTime }
-    | { kind: 'open' }
-    /** Trước giờ hết ca, ca đã có In, chưa có Out: form Out sớm, bắt buộc ghi chú mốc. `endsAt`: giờ hết ca. */
-    | { kind: 'early'; endsAt: IsoDateTime }
-    | { kind: 'expired'; outAt: IsoDateTime | null }
-    /** `note`: ghi chú mốc của Out, `null` khi không có. */
-    | { kind: 'done'; outAt: IsoDateTime; note: string | null };
+  state: CheckOutStateDto;
 }
+
+/** Trạng thái màn duyệt đơn; `Time` như `CheckInStateDto`. */
+export type ApprovalStateDto<Time = IsoDateTime> =
+  /** Đơn còn mở. `heldBy`: Admin đã chọn Pending (đơn `PENDING`), `null` khi chưa ai xử lý. */
+  | { kind: 'pending'; approveBlocked: 'WEEK_USED' | null; heldBy: { name: string; at: Time } | null }
+  /**
+   * `retry`: đơn đã duyệt nhưng chưa cập nhật được bản ghi; bấm lại để thử.
+   * `canReopen`: người xem là Admin quyết được đơn này và đơn mở lại được.
+   */
+  | { kind: 'decided'; status: RequestStatus; decidedByName: string; decidedAt: Time; retry?: boolean; canReopen: boolean }
+  | { kind: 'forbidden' };
 
 export interface ApprovalViewDto {
   request: HrRequestDto;
   /** `unit` là tên Unit. */
   requester: { personnelId: string; fullName: string; unit: string | null };
   punches: ApprovalPunchesDto | null;
-  state:
-    | { kind: 'pending'; approveBlocked: 'WEEK_USED' | null; heldBy: { name: string; at: IsoDateTime } | null }
-    | {
-        kind: 'decided';
-        status: RequestStatus;
-        decidedByName: string;
-        decidedAt: IsoDateTime;
-        retry?: boolean;
-        canReopen: boolean;
-      }
-    | { kind: 'forbidden' };
+  state: ApprovalStateDto;
 }
 
 /** Bản JSON của `View` (`apps/api/src/bot/view.ts`), khớp từng `kind`. */
