@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
 import { LogworkEditorBlock } from './LogworkEditor';
 import { busyProps, dateLine, Mark, shiftLabel, type Act, type PunchTone } from './shared';
 
-/** Tiêu đề thẻ chấm công, dùng chung với khối "chưa mở" của trang Hôm nay. */
+/** Tiêu đề thẻ chấm công, dùng cho cả thẻ đầy đủ và mốc trong panel ca của trang Hôm nay. */
 export const punchTitle = (kind: 'checkIn' | 'checkOut', shift: 'MORNING' | 'AFTERNOON') =>
   `${shiftLabel(shift).charAt(0).toUpperCase() + shiftLabel(shift).slice(1)} ${kind === 'checkIn' ? 'Check-in' : 'Check-out'}`;
 
@@ -147,6 +147,9 @@ function LateBlock({ late }: { late: LatePromptDto }) {
 /** Toast khi form người xem đang gõ biến mất vì việc đã xong ở nơi khác (tải lại ngầm theo realtime). */
 export const UPDATED_ELSEWHERE = 'Updated from another device.';
 
+/** Toast khi form lý do muộn đang có chữ chưa gửi mà biến mất vì khung In đã đóng (tải lại ngầm theo giờ). */
+export const REASON_NOT_SENT = 'Check-in window closed. Your reason was not sent.';
+
 /**
  * Form một ô chữ (tối đa 500 ký tự) và nút gửi, dùng cho lý do muộn và ghi chú mốc. `required`: nút khóa tới khi ô có chữ
  * (khoảng trắng không tính). `onSubmit` nhận chữ đúng như đã gõ.
@@ -248,13 +251,15 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
   const base = { verb: 'punch', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, card: 'CHECK_IN' };
   const s = v.state;
 
-  // Form lý do đang có chữ chưa gửi mà biến mất (lý do đã gửi ở thiết bị khác): báo bằng toast.
+  // Form lý do đang có chữ chưa gửi mà biến mất: báo bằng toast. `reasonSkipped` không được lưu, nên thẻ tải lại mang
+  // `reasonSkipped` chỉ có nghĩa khung In đã đóng, lý do chưa gửi; còn lại là lý do đã gửi ở thiết bị khác.
   const asking = s.kind === 'done' && s.late.kind === 'askReason';
+  const windowClosed = s.kind === 'done' && s.late.kind === 'reasonSkipped';
   const draft = useRef('');
   useEffect(() => {
-    if (!asking && draft.current.trim() !== '') toast.info(UPDATED_ELSEWHERE);
+    if (!asking && draft.current.trim() !== '') toast.info(windowClosed ? REASON_NOT_SENT : UPDATED_ELSEWHERE);
     if (!asking) draft.current = '';
-  }, [asking]);
+  }, [asking, windowClosed]);
 
   const badge =
     s.kind === 'notOpen' ? (

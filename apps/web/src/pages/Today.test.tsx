@@ -67,7 +67,7 @@ function setup(todayBody: TodayDto | (() => Response), me: MeDto = memberMe, ext
   });
 }
 
-test('hiển thị khối chấm công theo thứ tự', async () => {
+test('hiển thị thẻ chấm công theo thứ tự', async () => {
   setup(
     today({
       punches: [
@@ -100,7 +100,7 @@ test('khung chưa mở hiện "Opens at 12:00" và không có nút', async () =>
   expect(mainButtons()).toHaveLength(0);
 });
 
-test('không có khối nào thì hiện không có ca', async () => {
+test('không có thẻ nào thì hiện không có ca', async () => {
   setup(today());
   renderRoute('/');
   expect(await screen.findByText('You have no attendance shifts today.')).toBeInTheDocument();
@@ -215,7 +215,7 @@ test.each([
   expect(within(block).getByText('Nothing to handle')).toBeInTheDocument();
 });
 
-test('khối chấm công đứng trước Needs action', async () => {
+test('thẻ chấm công đứng trước Needs action', async () => {
   setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], pending: PENDING }), headMe);
   renderRoute('/');
   const block = await needsAction();
@@ -242,7 +242,7 @@ test('owner không có hồ sơ vào / thì tới Overview, không còn màn hai
   expect(callsTo(mock, 'GET /api/today')).toHaveLength(0);
 });
 
-test('owner có hồ sơ vẫn thấy khối chấm công ở /', async () => {
+test('owner có hồ sơ vẫn thấy thẻ chấm công ở /', async () => {
   setup(today({ punches: [checkIn('MORNING', { kind: 'open' })] }), {
     upn: 'o@x.vn',
     isOwner: true,
@@ -852,7 +852,9 @@ describe('đang gõ lý do đi muộn khi trang tải lại ngầm', () => {
   });
   const ASK = lateIn({ kind: 'askReason', lateMinutes: 20 });
   const SENT = lateIn({ kind: 'graceRequested', lateMinutes: 20 });
+  const SKIPPED = lateIn({ kind: 'reasonSkipped', lateMinutes: 20 });
   const ELSEWHERE = 'Updated from another device.';
+  const NOT_SENT = 'Check-in window closed. Your reason was not sent.';
 
   // Toast của sonner nằm trong store dùng chung: dọn để không lọt sang test sau.
   afterEach(() => {
@@ -894,6 +896,16 @@ describe('đang gõ lý do đi muộn khi trang tải lại ngầm', () => {
     await typeReason('Kẹt xe ở cầu');
     act(() => liveEvents().emit('today'));
     expect(await screen.findByText(ELSEWHERE)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /Reason for being late/ })).toBeNull();
+  });
+
+  test('khung In đóng khi đang gõ lý do: form biến mất, toast báo lý do chưa gửi, không báo thiết bị khác', async () => {
+    setupLate(SKIPPED);
+    renderRoute('/');
+    await typeReason('Kẹt xe ở cầu');
+    act(() => liveEvents().emit('today'));
+    expect(await screen.findByText(NOT_SENT)).toBeInTheDocument();
+    expect(screen.queryByText(ELSEWHERE)).toBeNull();
     expect(screen.queryByRole('textbox', { name: /Reason for being late/ })).toBeNull();
   });
 
