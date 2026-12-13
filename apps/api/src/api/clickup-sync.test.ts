@@ -10,8 +10,11 @@ import { CLICKUP_NO_FOLDER, CLICKUP_NO_UNIT } from './clickup-sync.js';
 const MEMBER = 'tnm001@tenomad.test';
 const FOLDER = '901813005462';
 
-/** Thứ 4 của tuần 2026-W50 (07/12 – 13/12), Sprint 24 đang chạy. */
-async function setup(options: { now?: Date; clickUpArchiveEnabled?: boolean } = {}) {
+/**
+ * Thứ 4 của tuần 2026-W50 (07/12 – 13/12), Sprint 24 đang chạy. `refreshFails`: làm mới cache sau khi ghi luôn lỗi (DB
+ * vẫn ghi được), như mất kết nối lúc đọc lại.
+ */
+async function setup(options: { now?: Date; clickUpArchiveEnabled?: boolean; refreshFails?: boolean } = {}) {
   const h = createHarness({ now: options.now ?? vn('2026-12-09', '10:00'), clickUpArchiveEnabled: options.clickUpArchiveEnabled });
   h.clickUp.addFolder(FOLDER, [
     { id: 'L23', name: 'Sprint 23 (16/11 - 29/11)', status: 'closed' },
@@ -21,6 +24,11 @@ async function setup(options: { now?: Date; clickUpArchiveEnabled?: boolean } = 
   const ocean = (await h.repos.units.list()).find((u) => u.name === 'Ocean')!;
   await h.repos.units.setClickUpFolder(ocean.id, FOLDER);
   await h.cache.refresh();
+  if (options.refreshFails === true) {
+    const failing = () => Promise.reject(new Error('mất kết nối'));
+    h.siteDeps.refreshCache = failing;
+    h.siteDeps.referenceData = h.buildReferenceData({ refreshCache: failing });
+  }
   const app = createApi(h.siteDeps);
   const origin = new URL(h.siteDeps.config.site.baseUrl).origin;
   const cookie = (upn: string) => sessionCookie(h.siteDeps, upn);
@@ -159,6 +167,30 @@ describe('công tắc', () => {
     expect(dto.lastSync?.outcome).toBe('synced');
     expect(dto.tasks).toEqual([]);
     expect(s.tasks()).toEqual([]);
+  });
+});
+
+describe('DB đã ghi mà làm mới cache lỗi', () => {
+  test('bật: vẫn 200, cờ bật, sync tuần hiện tại', async () => {
+    const s = await setup({ refreshFails: true });
+    await s.addLine('2026-12-07', '09:15', 'MS', 'Fix login');
+
+    const dto = await s.toggle(true);
+
+    expect(dto).toMatchObject({ enabled: true, canSync: true, lastSync: { outcome: 'synced' } });
+    expect(s.tasks().map((t) => t.name)).toEqual(['MS - Nguyễn Văn A - 2026-W50 - Logwork']);
+  });
+
+  test('tắt: vẫn 200, cờ tắt', async () => {
+    const s = await setup();
+    await s.toggle(true);
+    const failing = () => Promise.reject(new Error('mất kết nối'));
+    s.h.siteDeps.refreshCache = failing;
+    s.h.siteDeps.referenceData = s.h.buildReferenceData({ refreshCache: failing });
+
+    const dto = await s.toggle(false);
+
+    expect(dto).toMatchObject({ enabled: false, canSync: false });
   });
 });
 

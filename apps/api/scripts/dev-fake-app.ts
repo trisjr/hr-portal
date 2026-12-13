@@ -98,11 +98,11 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(t.repos),
     exportReader: new InMemoryExportStore(),
-    hrWriter: new InMemoryEmployeeWriter(t.repos.employees),
     units: t.repos.units,
     referenceData: createReferenceData({
       ...deps,
       ...signalled,
+      hrWriter: new InMemoryEmployeeWriter(t.repos.employees),
       holidayWriter: t.repos.holidays,
       swapWorkdayWriter: t.repos.swapWorkdays,
       refreshCache: () => Promise.resolve(),

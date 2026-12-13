@@ -61,9 +61,7 @@ export async function setClickUpSync(
     const blocked = await blockedReason(deps, employee);
     if (blocked !== null) return { kind: 'invalid', error: blocked };
   }
-  await deps.hrWriter.upsertEmployee({ ...employee, clickUpSyncEnabled: enabled });
-  await deps.refreshCache();
-  const fresh = (await deps.employees.list()).find((e) => e.personnelId === employee.personnelId)!;
+  const fresh = await deps.referenceData.saveEmployee({ ...employee, clickUpSyncEnabled: enabled });
   const week = currentIsoWeek(deps);
   if (enabled) await syncWeek(deps, fresh, week, 'enable');
   return { kind: 'ok', value: await clickUpWeek(deps, fresh, week) };

@@ -1,8 +1,10 @@
-// Ghi dữ liệu nền (Ngày lễ, Ngày làm thay) qua service rồi tự làm mới cache và tự quyết khi nào tính lại công (#255).
+// Ghi dữ liệu nền (Nhân viên, Ngày lễ, Ngày làm thay) qua service rồi tự làm mới cache và tự quyết khi nào tính lại công (#255).
 //
 // Ghi vào DB được là thành công: lỗi làm mới cache, quét lại hay tính lại công sau đó chỉ ghi log, không ném. Vòng làm
 // mới 5 phút sẽ sửa sau; còn báo lỗi thì Admin thử lại sẽ bị trùng (thêm) hoặc nhận 404 (đổi tên, xóa) dù dữ liệu đã lưu.
+import type { Employee } from '../shared/model/employee.js';
 import type { Holiday, SwapWorkday } from '../shared/model/leave.js';
+import type { HrDataWriter } from '../shared/ports/hr-writer.js';
 import type { CalendarClash, HolidayWriter, SwapWorkdayWriter } from '../shared/ports/repos.js';
 import type { LocalDate } from '../shared/time.js';
 import { refreshRecords, type RefreshContext } from './refresh.js';
@@ -11,12 +13,20 @@ import type { JobContext } from './types.js';
 
 export type ReferenceDataDeps = RefreshContext &
   Pick<JobContext, 'clock' | 'rescanLeaves' | 'refreshCache'> & {
+    hrWriter: Pick<HrDataWriter, 'upsertEmployee'>;
     holidayWriter: HolidayWriter;
     swapWorkdayWriter: SwapWorkdayWriter;
   };
 
 /** Mọi lượt ghi dữ liệu nền từ site. Kiểu trả về giữ nguyên của writer gốc; ghi bị từ chối thì không làm mới gì. */
 export interface ReferenceDataWriter {
+  /** Như `HrDataWriter.upsertEmployee`; ghi xong chỉ làm mới cache, không tính lại công. */
+  saveEmployee(row: Omit<Employee, 'id'>): Promise<Employee>;
+  /**
+   * Ghi lần lượt từng dòng rồi làm mới cache đúng một lần; trả các Nhân viên đã ghi theo thứ tự. Một dòng ném lỗi thì
+   * dừng, vẫn làm mới cache cho các dòng đã ghi rồi mới ném tiếp. Danh sách rỗng thì không ghi, không làm mới gì.
+   */
+  saveEmployees(rows: Omit<Employee, 'id'>[]): Promise<Employee[]>;
   /** Như `HolidayWriter.addDates`; ghi xong quét lại và tính lại công các ngày vừa thêm. */
   addHolidays(dates: LocalDate[], name: string): Promise<{ added: Holiday[] } | CalendarClash>;
   /** Như `HolidayWriter.renameDates`; ghi xong chỉ làm mới cache, không tính lại công. */
@@ -55,16 +65,30 @@ export function createReferenceData(deps: ReferenceDataDeps): ReferenceDataWrite
     }
   };
 
-  /** Chỉ làm mới cache (đổi tên không đổi công); lỗi chỉ ghi log. */
-  const refresh = async (dates: LocalDate[], what: string) => {
+  /** Chỉ làm mới cache (đổi tên, ghi Nhân viên không đổi công); lỗi chỉ ghi log kèm `written` (thứ vừa ghi). */
+  const refresh = async (written: Record<string, unknown>, what: string) => {
     try {
       await deps.refreshCache();
     } catch (e) {
-      deps.logger.error(`Làm mới cache sau khi ${what} lỗi`, { dates, error: String(e) });
+      deps.logger.error(`Làm mới cache sau khi ${what} lỗi`, { ...written, error: String(e) });
     }
   };
 
   return {
+    async saveEmployee(row) {
+      const saved = await deps.hrWriter.upsertEmployee(row);
+      await refresh({ personnelIds: [saved.personnelId] }, 'lưu Nhân viên');
+      return saved;
+    },
+    async saveEmployees(rows) {
+      const saved: Employee[] = [];
+      try {
+        for (const row of rows) saved.push(await deps.hrWriter.upsertEmployee(row));
+      } finally {
+        if (saved.length > 0) await refresh({ personnelIds: saved.map((e) => e.personnelId) }, 'lưu Nhân viên');
+      }
+      return saved;
+    },
     async addHolidays(dates, name) {
       const result = await deps.holidayWriter.addDates(dates, name);
       if ('clash' in result) return result;
@@ -74,7 +98,7 @@ export function createReferenceData(deps: ReferenceDataDeps): ReferenceDataWrite
     async renameHolidays(dates, name) {
       const result = await deps.holidayWriter.renameDates(dates, name);
       if ('missing' in result) return result;
-      await refresh(result.renamed.map((h) => h.date), 'đổi tên Ngày lễ');
+      await refresh({ dates: result.renamed.map((h) => h.date) }, 'đổi tên Ngày lễ');
       return result;
     },
     async deleteHolidays(dates) {
@@ -91,7 +115,7 @@ export function createReferenceData(deps: ReferenceDataDeps): ReferenceDataWrite
     },
     async renameSwapWorkday(date, name) {
       const renamed = await deps.swapWorkdayWriter.renameDate(date, name);
-      if (renamed !== null) await refresh([date], 'đổi tên Ngày làm thay');
+      if (renamed !== null) await refresh({ dates: [date] }, 'đổi tên Ngày làm thay');
       return renamed;
     },
     async deleteSwapWorkday(date) {
