@@ -95,7 +95,6 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
       clock,
     },
   );
-  const siteDeps = core.siteDeps;
 
   const emailOf = (personnelId: string) => people.find((p) => p.personnelId === personnelId)!.email;
   const upns: Record<DevRole, string> = {
@@ -112,7 +111,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
   app.get('/dev-login', async (c) => {
     const role = (c.req.query('as') ?? 'member').toLowerCase();
     if (!isDevRole(role)) return c.text(`Vai không hợp lệ. Chọn một trong: ${DEV_ROLES.join(', ')}.`, 400);
-    await startSession(c, siteDeps.config.site, siteDeps.clock, upns[role]);
+    await startSession(c, core.siteDeps.config.site, core.siteDeps.clock, upns[role]);
     // `theme` chuyển tiếp cho SPA ép theme khi chụp màn hình (chỉ dev).
     const theme = c.req.query('theme');
     return c.redirect(theme === 'light' || theme === 'dark' ? `/?theme=${theme}` : '/', 302);
@@ -143,6 +142,6 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     const rows = [...timesheet.rows.values()].sort((a, b) => a.date.localeCompare(b.date) || a.employeeId.localeCompare(b.employeeId));
     return c.json({ workDate, rows });
   });
-  app.route('/', createServer(siteDeps, stubLogin, { distDir: webDistDir(env) }));
-  return { app, deps: siteDeps, baseUrl };
+  app.route('/', createServer(core.siteDeps, stubLogin, { distDir: webDistDir(env) }));
+  return { app, deps: core.siteDeps, baseUrl };
 }
