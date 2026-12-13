@@ -49,7 +49,7 @@ describe('contract DTO types', () => {
         personnelId: 'E1',
         workDate: DAY,
         shift: 'MORNING',
-        state: { kind: 'done', inAt: ISO, late: { kind: 'askReason', lateMinutes: 5 }, outAt: null, note: null },
+        state: { kind: 'done', inAt: ISO, late: { kind: 'askReason', lateMinutes: 5 }, outAt: null, note: null, acceptsNote: false },
       },
     };
     const lates = [

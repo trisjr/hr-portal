@@ -14,8 +14,8 @@ const recordWith = (patch: Partial<AttendanceRecord> | null): AttendanceRecord |
 type Row = [name: string, card: 'CHECK_IN' | 'CHECK_OUT', shift: ShiftName, record: Partial<AttendanceRecord> | null, now: Date, expected: PunchCardState];
 
 const open = (next: string): PunchCardState => ({ phase: { kind: 'open' }, earlyOutAt: null, nextChangeAt: at(next) });
-const done = (punch: string, earlyOut: string | null = null): PunchCardState => ({
-  phase: { kind: 'done', at: at(punch) },
+const done = (punch: string, earlyOut: string | null = null, inputClosesAt: string | null = null): PunchCardState => ({
+  phase: { kind: 'done', at: at(punch), inputClosesAt: inputClosesAt === null ? null : at(inputClosesAt) },
   earlyOutAt: earlyOut === null ? null : at(earlyOut),
   nextChangeAt: null,
 });
@@ -35,8 +35,8 @@ const rows: Row[] = [
   ['trước khung In chiều: open, đổi lúc khung mở', 'CHECK_IN', 'AFTERNOON', null, at('13:00'), open('13:15')],
 
   // Thẻ Check-in đã có In: done ở mọi thời điểm, kể cả mốc chấm hộ ngoài khung.
-  ['In trong khung: done', 'CHECK_IN', 'MORNING', { inMorning: at('08:05') }, at('09:00'), done('08:05')],
-  ['In chấm hộ trước giờ mở khung: done', 'CHECK_IN', 'MORNING', { inMorning: at('07:20') }, at('07:30'), done('07:20')],
+  ['In trong khung: done', 'CHECK_IN', 'MORNING', { inMorning: at('08:05') }, at('09:00'), done('08:05', null, '12:00')],
+  ['In chấm hộ trước giờ mở khung: done', 'CHECK_IN', 'MORNING', { inMorning: at('07:20') }, at('07:30'), done('07:20', null, '12:00')],
   ['In chấm hộ sau giờ đóng khung: done', 'CHECK_IN', 'MORNING', { inMorning: at('12:30') }, at('13:00'), done('12:30')],
   ['In có trước, xem sau giờ đóng khung: done', 'CHECK_IN', 'MORNING', { inMorning: at('08:05') }, at('12:30'), done('08:05')],
 
@@ -59,6 +59,13 @@ const rows: Row[] = [
   ['Out sớm đã ghi, trước khung: done', 'CHECK_OUT', 'MORNING', { inMorning: at('08:05'), outMorning: at('10:30') }, at('11:00'), done('10:30')],
   ['Out trong khung, xem sau giờ đóng: done', 'CHECK_OUT', 'MORNING', { outMorning: at('12:05') }, at('13:40'), done('12:05')],
   ['Out chấm hộ sau giờ đóng khung: done', 'CHECK_OUT', 'MORNING', { outMorning: at('14:00') }, at('15:00'), done('14:00')],
+
+  // Ô nhập của thẻ Check-in (lý do muộn, ghi chú In muộn): chỉ còn trước giờ đóng khung In, kể cả In chấm hộ.
+  ['In muộn, trước giờ đóng khung In: còn ô nhập tới 12:00', 'CHECK_IN', 'MORNING', { inMorning: at('08:20') }, at('11:59'), done('08:20', null, '12:00')],
+  ['In muộn, đúng giờ đóng khung In: hết ô nhập', 'CHECK_IN', 'MORNING', { inMorning: at('08:20') }, at('12:00'), done('08:20')],
+  ['In chiều, trước giờ đóng khung In chiều: còn ô nhập tới 17:30', 'CHECK_IN', 'AFTERNOON', { inAfternoon: at('13:50') }, at('14:00'), done('13:50', null, '17:30')],
+  ['In chiều, sau giờ đóng khung In chiều: hết ô nhập', 'CHECK_IN', 'AFTERNOON', { inAfternoon: at('13:50') }, at('17:31'), done('13:50')],
+  ['Out đã ghi trong khung In: thẻ Check-out không có ô nhập', 'CHECK_OUT', 'MORNING', { inMorning: at('08:05'), outMorning: at('10:30') }, at('10:40'), done('10:30')],
 ];
 
 describe('punchCardStateOf: (thẻ, ca, bản ghi, now) → (phase, giờ đổi tiếp theo)', () => {

@@ -19,8 +19,11 @@ export interface CheckInView {
     | { kind: 'open' }
     /** `outAt`: chỉ Out trước khi khung Check-in đóng (Admin chấm hộ về sớm). */
     | { kind: 'expired'; inAt: Date | null; outAt: Date | null }
-    /** `note`: ghi chú mốc của In (In muộn không được ân hạn, ADR 0009), `null` khi không có. */
-    | { kind: 'done'; inAt: Date; late: LatePrompt; outAt: Date | null; note: PunchNote | null };
+    /**
+     * `note`: ghi chú mốc của In (In muộn không được ân hạn, ADR 0009), `null` khi không có.
+     * `acceptsNote`: thẻ còn nhận ghi chú In muộn (`ineligible`, chưa có ghi chú, trước giờ đóng khung In).
+     */
+    | { kind: 'done'; inAt: Date; late: LatePrompt; outAt: Date | null; note: PunchNote | null; acceptsNote: boolean };
 }
 
 /** Logwork người xem nhập ngay trên màn Check-out chiều (ADR 0003). */

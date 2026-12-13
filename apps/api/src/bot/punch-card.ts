@@ -12,15 +12,24 @@ import { punchWindow } from './windows.js';
 /**
  * Pha của thẻ chấm công. Chưa có pha "chưa mở": thẻ chưa có mốc trước giờ mở khung vẫn là `open`.
  * `done.at`: mốc của ô (In của thẻ Check-in, Out của thẻ Check-out).
+ * `done.inputClosesAt`: thẻ Check-in trước giờ đóng khung In: giờ đóng khung In, lúc thẻ hết ô nhập (lý do muộn, ghi chú In
+ * muộn); còn lại `null`. Thẻ có ô nhập hay không còn tuỳ đánh giá In muộn và ghi chú, do `punchCardOf` xét.
  * `early`: thẻ Check-out trước giờ hết ca, ca đã có In: Out sớm kèm ghi chú mốc (ADR 0009). `endsAt`: giờ hết ca.
  */
-export type PunchCardPhase = { kind: 'open' } | { kind: 'early'; endsAt: Date } | { kind: 'done'; at: Date } | { kind: 'expired' };
+export type PunchCardPhase =
+  | { kind: 'open' }
+  | { kind: 'early'; endsAt: Date }
+  | { kind: 'done'; at: Date; inputClosesAt: Date | null }
+  | { kind: 'expired' };
 
 export interface PunchCardState {
   phase: PunchCardPhase;
   /** Thẻ Check-in: Out trước giờ đóng khung In (Admin chấm hộ về sớm), `null` khi không có. Thẻ Check-out luôn `null`. */
   earlyOutAt: Date | null;
-  /** Giờ sớm nhất sau `now` mà thẻ đổi theo giờ; `null` khi thẻ không còn đổi theo giờ. */
+  /**
+   * Giờ sớm nhất sau `now` mà thẻ đổi theo Khung bấm; `null` khi không còn. Giờ hết ô nhập của thẻ Check-in nằm ở
+   * `done.inputClosesAt`, `punchCardOf` mới biết thẻ có ô nhập hay không.
+   */
   nextChangeAt: Date | null;
 }
 
@@ -39,7 +48,10 @@ export function punchCardStateOf(i: {
   const w = punchWindow(i.workDate, i.card, i.shift, i.shifts);
   const punchAt = i.record?.[slotOf(i.card, i.shift)] ?? null;
   const earlyOutAt = i.card === 'CHECK_IN' ? earlyOutOf(i) : null;
-  if (punchAt !== null) return { phase: { kind: 'done', at: punchAt }, earlyOutAt, nextChangeAt: null };
+  if (punchAt !== null) {
+    const inputClosesAt = i.card === 'CHECK_IN' && i.now < w.end ? w.end : null;
+    return { phase: { kind: 'done', at: punchAt, inputClosesAt }, earlyOutAt, nextChangeAt: null };
+  }
   if (i.now >= w.end) return { phase: { kind: 'expired' }, earlyOutAt, nextChangeAt: null };
   const inAt = i.record?.[slotOf('CHECK_IN', i.shift)] ?? null;
   if (i.card === 'CHECK_OUT' && i.now < w.start && inAt !== null) {
@@ -119,7 +131,10 @@ export type PunchCardDeps = Pick<
   'config' | 'attendance' | 'employees' | 'rules' | 'requests' | 'logworkEntries' | 'logworkCategories'
 >;
 
-/** Thẻ chấm công dựng xong: view để hiện và giờ thẻ đổi theo giờ tiếp theo (`PunchCardState.nextChangeAt`). */
+/**
+ * Thẻ chấm công dựng xong: view để hiện và giờ thẻ đổi theo giờ tiếp theo: `PunchCardState.nextChangeAt`, hoặc giờ đóng
+ * khung In khi thẻ Check-in còn ô nhập (đang hỏi lý do muộn, hoặc còn nhận ghi chú In muộn).
+ */
 export interface PunchCard {
   view: Extract<View, { kind: 'checkIn' | 'checkOut' }>;
   nextChangeAt: Date | null;
@@ -138,7 +153,10 @@ export async function punchCardOf(
   const base = { personnelId: i.personnelId, workDate: i.workDate, shift: i.shift };
   if (i.card === 'CHECK_IN') {
     const state = await checkInStateOf(deps, base, record, s);
-    return { view: { kind: 'checkIn', view: { ...base, state } }, nextChangeAt: s.nextChangeAt };
+    // Thẻ Check-in còn ô nhập thì đổi lúc khung In đóng: form lý do hoặc ghi chú biến mất.
+    const hasInput = state.kind === 'done' && (state.late.kind === 'askReason' || state.acceptsNote);
+    const nextChangeAt = hasInput && s.phase.kind === 'done' ? s.phase.inputClosesAt : s.nextChangeAt;
+    return { view: { kind: 'checkIn', view: { ...base, state } }, nextChangeAt };
   }
   const employee = (await deps.employees.list()).find((e) => e.personnelId === i.personnelId);
   const logworkEditor = employee === undefined ? null : await logworkEditorOf(deps, employee, i.workDate, i.shift);
@@ -154,8 +172,13 @@ async function checkInStateOf(
 ): Promise<CheckInView['state']> {
   switch (s.phase.kind) {
     case 'done': {
-      const late = await assessLate(deps, { ...v, inAt: s.phase.at });
-      return { kind: 'done', inAt: s.phase.at, late, outAt: s.earlyOutAt, note: punchNoteOf(record, slotOf('CHECK_IN', v.shift)) };
+      const assessed = await assessLate(deps, { ...v, inAt: s.phase.at });
+      const note = punchNoteOf(record, slotOf('CHECK_IN', v.shift));
+      const inputOpen = s.phase.inputClosesAt !== null;
+      // Khung In đóng thì không gửi lý do được nữa: thẻ đọc như đã bỏ qua lý do.
+      const late = assessed.kind === 'askReason' && !inputOpen ? { kind: 'reasonSkipped' as const, lateMinutes: assessed.lateMinutes } : assessed;
+      const acceptsNote = inputOpen && late.kind === 'ineligible' && note === null;
+      return { kind: 'done', inAt: s.phase.at, late, outAt: s.earlyOutAt, note, acceptsNote };
     }
     case 'expired':
       return { kind: 'expired', inAt: null, outAt: s.earlyOutAt };

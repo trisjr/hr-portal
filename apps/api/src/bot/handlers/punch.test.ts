@@ -101,7 +101,7 @@ describe('Check-in', () => {
     const t = makeTestDeps(at('08:05'));
     await press(t, at('08:05'), action('CHECK_IN', 'MORNING'));
     const v = await pressIn(t, at('12:10'), action('CHECK_IN', 'MORNING'));
-    expect(v.state).toEqual({ kind: 'done', inAt: at('08:05'), late: { kind: 'none' }, outAt: null, note: null });
+    expect(v.state).toEqual({ kind: 'done', inAt: at('08:05'), late: { kind: 'none' }, outAt: null, note: null, acceptsNote: false });
     expect((await recordOf(t, 'TNM001'))?.outMorning).toBeNull();
   });
 
@@ -116,6 +116,7 @@ describe('Check-in', () => {
       late: { kind: 'ineligible', lateMinutes: 40, why: 'TOO_LATE' },
       outAt: at('10:30'),
       note: 'Xe hỏng',
+      acceptsNote: false,
     });
     const read = await viewOfIntent(t.deps, 'TNM001', { kind: 'CHECK_IN', workDate: D, shift: 'MORNING' }, at('12:30'));
     expect(v).toEqual(expectView(read, 'checkIn').view);
@@ -208,12 +209,12 @@ describe('Check-in muộn: view trả về từ handlePunch', () => {
     expect(v.state).toMatchObject({ kind: 'done', late: { kind: 'askReason', lateMinutes: 10 } });
   });
 
-  test('muộn không đủ điều kiện vì quá 30 phút: view nói lý do', async () => {
+  test('muộn không đủ điều kiện vì quá 30 phút: view nói lý do, còn nhận ghi chú trong khung In', async () => {
     const t = makeTestDeps(at('08:50'));
     t.rules.lateMinutes = () => 35;
     const v = await pressIn(t, at('08:50'), action('CHECK_IN', 'MORNING'));
     expect((await recordOf(t, 'TNM001'))?.inMorning).toEqual(at('08:50'));
-    expect(v.state).toMatchObject({ kind: 'done', late: { kind: 'ineligible', lateMinutes: 35, why: 'TOO_LATE' } });
+    expect(v.state).toMatchObject({ kind: 'done', late: { kind: 'ineligible', lateMinutes: 35, why: 'TOO_LATE' }, acceptsNote: true });
     expect(await t.repos.requests.get(GRACE_MORNING)).toBeNull();
   });
 

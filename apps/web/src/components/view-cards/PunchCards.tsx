@@ -261,7 +261,7 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
     <>
       <LateBlock late={s.late} />
       {s.late.kind === 'askReason' && <LateReasonForm v={v} act={act} onDraft={(text) => (draft.current = text)} />}
-      {s.late.kind === 'ineligible' && !s.note && <LateNoteForm v={v} act={act} />}
+      {s.acceptsNote && <LateNoteForm v={v} act={act} />}
       {s.note && <PunchNoteLine note={s.note} />}
       {s.outAt !== null && <Mark size="small" label="Left early at" iso={s.outAt} />}
     </>

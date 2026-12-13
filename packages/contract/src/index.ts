@@ -247,8 +247,8 @@ export interface CheckInViewDto {
   state:
     | { kind: 'open' }
     | { kind: 'expired'; inAt: IsoDateTime | null; outAt: IsoDateTime | null }
-    /** `note`: ghi chú mốc của In, `null` khi không có. */
-    | { kind: 'done'; inAt: IsoDateTime; late: LatePromptDto; outAt: IsoDateTime | null; note: string | null };
+    /** `note`: ghi chú mốc của In, `null` khi không có. `acceptsNote`: thẻ còn nhận ghi chú In muộn, web hiện form theo cờ này. */
+    | { kind: 'done'; inAt: IsoDateTime; late: LatePromptDto; outAt: IsoDateTime | null; note: string | null; acceptsNote: boolean };
 }
 
 export interface CheckOutViewDto {

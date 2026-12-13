@@ -56,6 +56,7 @@ const doneIn = (shift: 'MORNING' | 'AFTERNOON'): CheckInViewDto['state'] => ({
   late: { kind: 'none' },
   outAt: null,
   note: null,
+  acceptsNote: false,
 });
 
 function setup(todayBody: TodayDto | (() => Response), me: MeDto = memberMe, extra: Parameters<typeof mockApi>[0] = {}) {
@@ -832,6 +833,7 @@ describe('đang gõ lý do đi muộn khi trang tải lại ngầm', () => {
     late,
     outAt: null,
     note: null,
+    acceptsNote: false,
   });
   const ASK = lateIn({ kind: 'askReason', lateMinutes: 20 });
   const SENT = lateIn({ kind: 'graceRequested', lateMinutes: 20 });
@@ -906,18 +908,23 @@ describe('đang gõ lý do đi muộn khi trang tải lại ngầm', () => {
 
 describe('Ghi chú mốc cho In muộn không được ân hạn', () => {
   const NOTE_BOX = { name: /Note for Admin/ };
-  const lateIn = (late: Extract<CheckInViewDto['state'], { kind: 'done' }>['late'], note: string | null = null): CheckInViewDto['state'] => ({
+  const lateIn = (
+    late: Extract<CheckInViewDto['state'], { kind: 'done' }>['late'],
+    note: string | null = null,
+    acceptsNote = false,
+  ): CheckInViewDto['state'] => ({
     kind: 'done',
     inAt: '2026-12-01T01:40:00.000Z',
     late,
     outAt: null,
     note,
+    acceptsNote,
   });
   const morning = (state: CheckInViewDto['state']) => today({ punches: [checkIn('MORNING', state), checkOut('MORNING', { kind: 'open' })] });
 
   test('ô ghi chú tùy chọn chỉ hiện khi muộn không được ân hạn (ineligible)', async () => {
     for (const why of ['TOO_LATE', 'WEEK_USED'] as const) {
-      setup(morning(lateIn({ kind: 'ineligible', lateMinutes: 40, why })));
+      setup(morning(lateIn({ kind: 'ineligible', lateMinutes: 40, why }, null, true)));
       const { unmount } = renderRoute('/');
       const region = await screen.findByRole('region', { name: 'Morning shift' });
       expect(within(region).getByRole('textbox', NOTE_BOX)).toBeInTheDocument();
@@ -933,6 +940,15 @@ describe('Ghi chú mốc cho In muộn không được ân hạn', () => {
     }
   });
 
+  test('thẻ báo không còn nhận ghi chú (khung In đã đóng): ô ghi chú ẩn, thẻ vẫn hiện muộn không được ân hạn', async () => {
+    setup(morning(lateIn({ kind: 'ineligible', lateMinutes: 40, why: 'TOO_LATE' }, null, false)));
+    renderRoute('/');
+    const region = await screen.findByRole('region', { name: 'Morning shift' });
+    expect(within(region).getByText(/Arrivals 30\+ minutes late are not eligible for grace/)).toBeInTheDocument();
+    expect(within(region).queryByRole('textbox', NOTE_BOX)).not.toBeInTheDocument();
+    expect(within(region).queryByRole('button', { name: 'Save note' })).not.toBeInTheDocument();
+  });
+
   test('lưu ghi chú: gửi lateReason; ghi chú đã lưu hiện ra, ô nhập biến mất', async () => {
     const saved: ActionResultDto = {
       kind: 'view',
@@ -943,7 +959,7 @@ describe('Ghi chú mốc cho In muộn không được ân hạn', () => {
     };
     // Sau lượt gửi, trang tải lại /api/today: trả ghi chú đã lưu.
     let note: string | null = null;
-    const mock = setup(() => json(morning(lateIn({ kind: 'ineligible', lateMinutes: 40, why: 'TOO_LATE' }, note))), memberMe, {
+    const mock = setup(() => json(morning(lateIn({ kind: 'ineligible', lateMinutes: 40, why: 'TOO_LATE' }, note, note === null))), memberMe, {
       'POST /api/actions': () => {
         note = 'Kẹt xe';
         return json(saved);

@@ -52,7 +52,7 @@ test('checkIn: Date → ISO, null giữ null, LocalDate giữ nguyên', () => {
       personnelId: 'TNM001',
       workDate: DAY,
       shift: 'AFTERNOON',
-      state: { kind: 'done', inAt: AT, late: { kind: 'askReason', lateMinutes: 12 }, outAt: null, note: 'kẹt xe' },
+      state: { kind: 'done', inAt: AT, late: { kind: 'askReason', lateMinutes: 12 }, outAt: null, note: 'kẹt xe', acceptsNote: false },
     },
   });
   expect(done).toEqual({
@@ -61,7 +61,7 @@ test('checkIn: Date → ISO, null giữ null, LocalDate giữ nguyên', () => {
       personnelId: 'TNM001',
       workDate: '2026-12-07',
       shift: 'AFTERNOON',
-      state: { kind: 'done', inAt: AT_ISO, late: { kind: 'askReason', lateMinutes: 12 }, outAt: null, note: 'kẹt xe' },
+      state: { kind: 'done', inAt: AT_ISO, late: { kind: 'askReason', lateMinutes: 12 }, outAt: null, note: 'kẹt xe', acceptsNote: false },
     },
   });
 });
@@ -157,7 +157,7 @@ test('kết quả toDto là JSON thuần: không còn Date ở bất kỳ đâu'
       personnelId: 'TNM001',
       workDate: DAY,
       shift: 'MORNING',
-      state: { kind: 'done', inAt: AT, late: { kind: 'none' }, outAt: LATER, note: null },
+      state: { kind: 'done', inAt: AT, late: { kind: 'none' }, outAt: LATER, note: null, acceptsNote: false },
     },
   };
   const dto: ViewDto = toDto(view);
