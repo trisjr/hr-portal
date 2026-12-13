@@ -1,4 +1,5 @@
 import type {
+  ActionRequestDto,
   ActionResultDto,
   ApprovalListItemDto,
   ApprovalViewDto,
@@ -221,8 +222,8 @@ const path =
 const scene = DETAIL[state] ?? DETAIL.pending!;
 let shown: ViewDto = scene.view;
 
-/** Trả kết quả của một lượt bấm như server: đơn đổi trạng thái và tăng phiên bản. */
-function act(fields: Record<string, string>): ActionResultDto {
+/** Trả kết quả của một thao tác như server: đơn đổi trạng thái và tăng phiên bản. */
+function act(fields: ActionRequestDto): ActionResultDto {
   const base = shown.kind === 'approval' ? shown.view : null;
   if (base === null) return { kind: 'message', text: 'Recorded.' };
   const req = { ...base.request, version: base.request.version + 1 };
@@ -232,7 +233,7 @@ function act(fields: Record<string, string>): ActionResultDto {
   });
   if (fields.verb === 'reopen') shown = next(PENDING, { status: 'OPEN', absence: null });
   else if (fields.verb === 'decideAbsence') {
-    const code = fields.decision as 'P' | 'KL' | 'Ro' | 'pending';
+    const code = fields.decision;
     shown =
       code === 'pending'
         ? next({ kind: 'pending', approveBlocked: null, heldBy: { name: 'Trần Thị Admin', at: new Date().toISOString() } })
@@ -240,10 +241,10 @@ function act(fields: Record<string, string>): ActionResultDto {
             status: 'ACCEPTED',
             absence: { code, fullDay: fields.fullDay === 'true', ruleBreach: fields.ruleBreach === 'true' },
           });
-  } else if (fields.decision === 'pending') {
+  } else if (fields.verb === 'decide' && fields.decision === 'pending') {
     shown = next({ kind: 'pending', approveBlocked: null, heldBy: { name: 'Trần Thị Admin', at: new Date().toISOString() } }, { status: 'PENDING' });
   } else {
-    const status = fields.decision === 'reject' ? 'REJECTED' : 'ACCEPTED';
+    const status = fields.verb === 'decide' && fields.decision === 'reject' ? 'REJECTED' : 'ACCEPTED';
     shown = next(decided(status, { decidedAt: new Date().toISOString(), canReopen: true }), { status });
   }
   return { kind: 'view', view: shown };
@@ -271,7 +272,7 @@ window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   }
   if (p === '/api/actions' && init?.method === 'POST') {
     if (scene.postFails === true) return json({ error: 'Bot encountered an error processing your action. Please try again in a few minutes.' }, 500);
-    return json(act(JSON.parse(init.body as string) as Record<string, string>));
+    return json(act(JSON.parse(init.body as string) as ActionRequestDto));
   }
   if (p === '/api/employees') return json(EMPLOYEES);
   if (p.startsWith('/api/reports/')) return json(REPORT);

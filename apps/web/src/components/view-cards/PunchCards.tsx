@@ -1,4 +1,4 @@
-import type { CheckInViewDto, CheckOutViewDto, LatePromptDto } from '@hr-portal/contract';
+import type { ActionRequestDto, CheckInViewDto, CheckOutViewDto, LatePromptDto } from '@hr-portal/contract';
 import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
 import CheckCircle2Icon from '~icons/solar/check-circle-linear';
 import LogInIcon from '~icons/solar/login-2-linear';
@@ -19,6 +19,9 @@ import { EXPIRED_TEXT } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import { LogworkEditorBlock } from './LogworkEditor';
 import { busyProps, dateLine, Mark, shiftLabel, type Act, type PunchTone } from './shared';
+
+/** Phần chung của thao tác bấm mốc trên một thẻ; nút nào gửi thì thêm `choice` (và `note`). */
+type PunchBase = Omit<Extract<ActionRequestDto, { verb: 'punch' }>, 'choice' | 'note'>;
 
 /** Tiêu đề thẻ chấm công, dùng cho cả thẻ đầy đủ và mốc trong panel ca của trang Hôm nay. */
 export const punchTitle = (kind: 'checkIn' | 'checkOut', shift: 'MORNING' | 'AFTERNOON') =>
@@ -248,7 +251,7 @@ function LateNoteForm({ v, act }: { v: CheckInViewDto; act: Act }) {
  */
 export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInViewDto; act: Act; inPanel?: boolean }) {
   const title = punchTitle('checkIn', v.shift);
-  const base = { verb: 'punch', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, card: 'CHECK_IN' };
+  const base: PunchBase = { verb: 'punch', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, card: 'CHECK_IN' };
   const s = v.state;
 
   // Form lý do đang có chữ chưa gửi mà biến mất: báo bằng toast. `reasonSkipped` không được lưu, nên thẻ tải lại mang
@@ -392,9 +395,9 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
 
 /**
  * Form Out trước giờ hết ca (ADR 0009): ghi chú mốc bắt buộc, nút khóa tới khi ô có chữ (khoảng trắng không tính).
- * Ghi chú gửi kèm lượt bấm Check-out, đã bỏ khoảng trắng hai đầu.
+ * Ghi chú gửi kèm thao tác Check-out, đã bỏ khoảng trắng hai đầu.
  */
-function EarlyOutForm({ base, endsAt, act }: { base: Record<string, string>; endsAt: string; act: Act }) {
+function EarlyOutForm({ base, endsAt, act }: { base: PunchBase; endsAt: string; act: Act }) {
   return (
     <TextNoteForm
       act={act}
@@ -428,7 +431,7 @@ function PunchNoteLine({ note }: { note: string }) {
 /** Thẻ Check-out. `inPanel` như ở `CheckInCard`. */
 export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOutViewDto; act: Act; inPanel?: boolean }) {
   const title = punchTitle('checkOut', v.shift);
-  const base = { verb: 'punch', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, card: 'CHECK_OUT' };
+  const base: PunchBase = { verb: 'punch', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, card: 'CHECK_OUT' };
   const s = v.state;
   // Thẻ còn thao tác được: khung Check-out đang mở, hoặc trước giờ hết ca mà ca đã có In (Out sớm).
   const actionable = s.kind === 'open' || s.kind === 'early';

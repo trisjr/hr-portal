@@ -1,4 +1,5 @@
 import type {
+  ActionRequestDto,
   ActionResultDto,
   AdminEmployeeOptionDto,
   AttendanceDetailDto,
@@ -149,7 +150,7 @@ const SLOT_TEXT: Record<PunchSlotDto, string> = { inMorning: 'Morning In', outMo
 const ddmmyyyy = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
 
 /** Trả kết quả chấm hộ như server và ghi mốc vào dữ liệu giả để lượt tải lại thấy mốc mới. */
-function act(body: { mode: string; personnelId: string; slot: PunchSlotDto; workDate: string; time: string }): ActionResultDto {
+function act(body: Extract<ActionRequestDto, { verb: 'proxy' }>): ActionResultDto {
   if (state === 'refused') return { kind: 'message', text: 'Cannot record a proxy punch for a future date.' };
   const what = `${SLOT_TEXT[body.slot]} at ${body.time} on ${ddmmyyyy(body.workDate)}`;
   if (body.mode === 'one') {
@@ -205,7 +206,8 @@ window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     return detail === null ? json({ error: 'No attendance record for this day.' }, 404) : json(detail);
   }
   if (p === '/api/actions' && init?.method === 'POST') {
-    return json(act(JSON.parse(init.body as string) as Parameters<typeof act>[0]));
+    const body = JSON.parse(init.body as string) as ActionRequestDto;
+    if (body.verb === 'proxy') return json(act(body));
   }
   return json({ error: 'Not found.' }, 404);
 };

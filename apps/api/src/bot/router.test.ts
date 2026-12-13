@@ -16,7 +16,6 @@ import {
 } from './testing/fixtures.js';
 
 const at = (t: string) => vn('2026-12-07', t);
-const SAT = parseLocalDate('2026-12-12');
 
 const route = (t: TestDeps, who: string, verb: string, data: Record<string, unknown>) =>
   routeAction(t.deps, { actor: t.employee(who), verb, data });
@@ -35,22 +34,6 @@ describe('routeAction', () => {
     const t = makeTestDeps(at('08:05'));
     expect(messageOf(await route(t, 'TNM001', 'punch', { ...checkIn, workDate: '07/12/2026' }))).toContain('This card is invalid');
     expect(await recordsOn(t)).toEqual([]);
-  });
-
-  test('routeAction: verb OT, báo trước đi muộn, giải trình và Kiểm tra lại logwork đã gỡ thì báo không hỗ trợ, không ghi', async () => {
-    const t = makeTestDeps(vn('2026-12-12', '09:05'));
-    const cases: [string, Record<string, unknown>][] = [
-      ['otPunch', { personnelId: 'TNM001', requestId: 'REQ-1', punch: 'In' }],
-      ['otRequest', { workDate: '2026-12-12', start: '09:00', end: '12:00', reason: 'release' }],
-      ['lateNotice', { workDate: '2026-12-14', shift: 'MORNING', reason: 'đi khám' }],
-      ['explain', { personnelId: 'TNM001', workDate: '2026-12-12', requestType: 'MISSING_PUNCH', shift: 'AFTERNOON', reasonChoice: 'Quên bấm' }],
-      ['recheckLogwork', { personnelId: 'TNM001', workDate: '2026-12-12' }],
-    ];
-    for (const [verb, data] of cases) {
-      expect(await route(t, 'TNM001', verb, data)).toEqual(notice('This action is no longer supported.'));
-    }
-    expect(await t.repos.requests.listInRange(parseLocalDate('2026-12-01'), parseLocalDate('2026-12-31'))).toEqual([]);
-    expect(await recordOf(t, 'TNM001', SAT)).toBeNull();
   });
 
   describe('routeAction chuyển đúng handler cho mỗi verb', () => {

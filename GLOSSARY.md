@@ -32,6 +32,12 @@ _Avoid_: nickname, mã nhân viên
 Unit không còn nhân viên đang hoạt động nào và đã được Admin, CEO hoặc owner ngừng dùng. Không gán được cho nhân viên nữa nhưng vẫn hiện trong báo cáo các ngày cũ; có thể dùng lại.
 _Avoid_: Unit đã xóa (chỉ Unit chưa từng dùng mới xóa được)
 
+## Thao tác trên site
+
+**Thao tác** (`Action`):
+Một việc người dùng làm trên site để thay đổi dữ liệu, như tự bấm mốc, ghi logwork, duyệt đơn hay chấm hộ. Mỗi thao tác có một verb nói nó là việc gì.
+_Avoid_: lượt bấm (dễ lẫn với Mốc), action card
+
 ## Chấm công
 
 **Ca** (`Shift`):

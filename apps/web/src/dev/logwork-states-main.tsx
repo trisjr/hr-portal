@@ -1,4 +1,5 @@
 import type {
+  ActionRequestDto,
   ActionResultDto,
   LogworkDayDto,
   LogworkEntryDto,
@@ -97,16 +98,16 @@ const page = (): LogworkMonthDto => {
   return { ...base, required: true, days: [...days].reverse() };
 };
 
-function write(fields: Record<string, string>): ActionResultDto {
+function write(fields: Extract<ActionRequestDto, { verb: 'addLogwork' | 'editLogwork' | 'deleteLogwork' }>): ActionResultDto {
   const day = days.find((d) => d.date === fields.workDate)!;
-  const lineId = fields.lineId ?? `L${++seq}`;
+  const lineId = fields.verb === 'addLogwork' ? `L${++seq}` : fields.lineId;
   const line: LogworkEntryDto = {
     lineId,
     // Sửa giữ giờ thêm như server.
     addedAt: day.entries.find((e) => e.lineId === lineId)?.addedAt ?? new Date().toISOString(),
-    category: fields.category ?? '',
-    content: fields.content ?? '',
-    links: (fields.links ?? '').split('\n').filter((l) => l !== ''),
+    category: fields.verb === 'deleteLogwork' ? '' : fields.category,
+    content: fields.verb === 'deleteLogwork' ? '' : (fields.content ?? ''),
+    links: fields.verb === 'deleteLogwork' ? [] : fields.links.split('\n').filter((l) => l !== ''),
   };
   day.entries =
     fields.verb === 'addLogwork'
@@ -166,7 +167,10 @@ window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     if (state === 'error' && failures++ < 2) return json({ error: 'Server did not respond. Check your network and try again.' }, 500);
     return json(url.pathname === `/api/logwork/${month}` ? page() : { ...page(), month: url.pathname.slice(-7), days: [] });
   }
-  if (url.pathname === '/api/actions' && init?.method === 'POST') return json(write(JSON.parse(init.body as string) as Record<string, string>));
+  if (url.pathname === '/api/actions' && init?.method === 'POST') {
+    const body = JSON.parse(init.body as string) as ActionRequestDto;
+    if (body.verb === 'addLogwork' || body.verb === 'editLogwork' || body.verb === 'deleteLogwork') return json(write(body));
+  }
   return json({ error: 'Not found.' }, 404);
 };
 

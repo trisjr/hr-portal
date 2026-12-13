@@ -1,3 +1,4 @@
+import { ACTION_VERBS } from '@hr-portal/contract';
 import type {
   AdminEmployeeOptionDto,
   AdminTimesheetSyncDto,
@@ -59,7 +60,6 @@ import {
   ACTION_FAILED,
   LOGWORK_FORBIDDEN,
   OVERVIEW_FORBIDDEN,
-  PHASE1_VERBS,
   REPORT_FORBIDDEN,
   UNKNOWN_ACTION,
   UNKNOWN_VIEWER,
@@ -288,7 +288,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     if (typeof body.verb === 'string' && REMOVED_VERBS.has(body.verb)) {
       return c.json({ error: REMOVED_VERB_MESSAGE } satisfies ApiError, 400);
     }
-    if (typeof body.verb !== 'string' || !PHASE1_VERBS.has(body.verb)) {
+    if (typeof body.verb !== 'string' || !(ACTION_VERBS as readonly string[]).includes(body.verb)) {
       return c.json({ error: UNKNOWN_ACTION } satisfies ApiError, 400);
     }
     // Như site: chỉ nhận giá trị chuỗi, bỏ qua số/object/mảng/null.
@@ -299,7 +299,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       const device = { ip: clientIp(c, site.trustPrivateProxy), userAgent: c.req.header('User-Agent') ?? null };
       return c.json(toActionDto(await routeAction(deps, { actor: employee, verb: body.verb, data, device })));
     } catch (e) {
-      deps.logger.error('Lỗi xử lý lượt bấm', {
+      deps.logger.error('Lỗi xử lý thao tác', {
         actor: employee.personnelId,
         verb: body.verb,
         message: e instanceof Error ? e.message : String(e),

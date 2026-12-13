@@ -7,10 +7,10 @@ import InfoIcon from '~icons/solar/info-circle-linear';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import { api } from '@/api';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useAction } from '@/lib/use-action';
 import { cn } from '@/lib/utils';
 import { ApprovalCard } from './view-cards/ApprovalCard';
 import { CheckInCard, CheckOutCard } from './view-cards/PunchCards';
@@ -33,10 +33,6 @@ const decidedState = (view: ViewDto) =>
   view.kind === 'approval' && view.view.state.kind === 'decided' ? view.view.state : null;
 const isRetry = (view: ViewDto) => decidedState(view)?.retry === true;
 
-function errorText(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 /**
  * Dựng một `ViewDto`. Gửi `POST /api/actions` rồi cập nhật thẻ bằng `view` trả về (hoặc hiện `message`),
  * đồng thời thông báo nhẹ qua toast. Khi `view` prop đổi từ ngoài, dữ liệu mới thay cho bản giữ tạm.
@@ -45,7 +41,7 @@ export function ViewCard({ view, onResult, onError, inPanel = false }: ViewCardP
   const [kept, setKept] = useState<{ from: ViewDto; view: ViewDto } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const action = useAction();
 
   // Cờ `retry` chỉ có trong kết quả POST: đơn vẫn đã quyết thì giữ bản có nút thử lại dù `view` đổi từ ngoài (tải lại
   // ngầm do tín hiệu dội về từ chính lượt quyết, về trước hoặc sau kết quả POST).
@@ -53,32 +49,28 @@ export function ViewCard({ view, onResult, onError, inPanel = false }: ViewCardP
   const shown = kept !== null && (kept.from === view || keepRetry) ? kept.view : view;
 
   const act: Act = {
-    busy,
-    run: (key, fields) => {
-      if (busy !== null) return;
-      setBusy(key);
+    busy: action.busy,
+    run: (key, payload) => {
+      const sent = action.run(key, payload);
+      if (sent === null) return;
       setError(null);
       setMessage(null);
-      api.post<ActionResultDto>('/api/actions', fields).then(
-        (result) => {
-          setBusy(null);
-          if (result.kind === 'view') {
-            setKept({ from: view, view: result.view });
-            toast.success('Status updated.');
-          } else {
-            setMessage(result.text);
-            toast.info(result.text);
-          }
-          onResult(result);
-        },
-        (e: unknown) => {
-          const msg = errorText(e);
-          setBusy(null);
-          setError(msg);
-          toast.error(msg);
+      void sent.then((result) => {
+        if (result.kind === 'error') {
+          setError(result.text);
+          toast.error(result.text);
           onError?.();
-        },
-      );
+          return;
+        }
+        if (result.kind === 'view') {
+          setKept({ from: view, view: result.view });
+          toast.success('Status updated.');
+        } else {
+          setMessage(result.text);
+          toast.info(result.text);
+        }
+        onResult(result);
+      });
     },
   };
 

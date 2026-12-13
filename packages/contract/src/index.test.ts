@@ -1,6 +1,9 @@
 import { describe, expectTypeOf, it } from 'vitest';
+import { ACTION_VERBS } from './index.js';
 import type {
+  ActionRequestDto,
   ActionResultDto,
+  ActionVerb,
   ApiError,
   ApprovalListItemDto,
   LeaveType,
@@ -164,6 +167,47 @@ describe('contract DTO types', () => {
       { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null
     >();
     expectTypeOf(today.shiftsOnLeave).toEqualTypeOf<{ shift: 'MORNING' | 'AFTERNOON'; type: LeaveType }[]>();
+  });
+
+  it('ActionVerb khớp phần tử của ACTION_VERBS', () => {
+    expectTypeOf<ActionVerb>().toEqualTypeOf<(typeof ACTION_VERBS)[number]>();
+    expectTypeOf<ActionVerb>().toEqualTypeOf<
+      | 'punch'
+      | 'lateReason'
+      | 'addLogwork'
+      | 'editLogwork'
+      | 'deleteLogwork'
+      | 'confirmDraft'
+      | 'confirmDrafts'
+      | 'editDraft'
+      | 'discardDraft'
+      | 'decide'
+      | 'decideAbsence'
+      | 'reopen'
+      | 'proxy'
+    >();
+  });
+
+  it('ActionRequestDto: mọi giá trị là chuỗi, field có tập giá trị đóng là literal union', () => {
+    const requests: ActionRequestDto[] = [
+      { verb: 'punch', personnelId: 'E1', workDate: DAY, card: 'CHECK_OUT', shift: 'AFTERNOON', choice: 'confirm', note: 'về sớm' },
+      { verb: 'lateReason', personnelId: 'E1', workDate: DAY, shift: 'MORNING' },
+      { verb: 'addLogwork', personnelId: 'E1', workDate: DAY, category: 'HR Portal', links: 'https://a.b\nhttps://c.d' },
+      { verb: 'decide', requestId: 'R1', decision: 'approve', from: 'report', version: '3' },
+      { verb: 'decideAbsence', requestId: 'R1', decision: 'Ro', version: '0' },
+      { verb: 'proxy', mode: 'all', personnelId: '', slot: 'outAfternoon', workDate: DAY, time: '17:30' },
+    ];
+    expectTypeOf(requests).not.toBeAny();
+    expectTypeOf<Extract<ActionRequestDto, { verb: 'punch' }>['card']>().toEqualTypeOf<'CHECK_IN' | 'CHECK_OUT'>();
+    expectTypeOf<Extract<ActionRequestDto, { verb: 'punch' }>['choice']>().toEqualTypeOf<'confirm'>();
+    expectTypeOf<Extract<ActionRequestDto, { verb: 'decide' }>['decision']>().toEqualTypeOf<'approve' | 'pending' | 'reject'>();
+    expectTypeOf<Extract<ActionRequestDto, { verb: 'decide' }>['from']>().toEqualTypeOf<'approval' | 'report'>();
+    expectTypeOf<Extract<ActionRequestDto, { verb: 'decideAbsence' }>['decision']>().toEqualTypeOf<'P' | 'KL' | 'Ro' | 'pending'>();
+    expectTypeOf<Extract<ActionRequestDto, { verb: 'decideAbsence' }>['fullDay']>().toEqualTypeOf<'true' | 'false' | undefined>();
+    expectTypeOf<Extract<ActionRequestDto, { verb: 'decideAbsence' }>['ruleBreach']>().toEqualTypeOf<'true' | 'false' | undefined>();
+    expectTypeOf<Extract<ActionRequestDto, { verb: 'proxy' }>['mode']>().toEqualTypeOf<'one' | 'all'>();
+    expectTypeOf<Extract<ActionRequestDto, { verb: 'proxy' }>['slot']>().toEqualTypeOf<'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon'>();
+    expectTypeOf<Extract<ActionRequestDto, { verb: 'lateReason' }>['shift']>().toEqualTypeOf<'MORNING' | 'AFTERNOON'>();
   });
 
   it('ReportDto and ApiError', () => {
