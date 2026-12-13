@@ -1,3 +1,4 @@
+import { EMPLOYEES_FORBIDDEN } from '@hr-portal/contract';
 import type { EmployeeDto, EmployeeImportResultDto, EmployeeUpdateDto, NewEmployeeDto, Role, UnitDto } from '@hr-portal/contract';
 import DownloadIcon from '~icons/solar/download-minimalistic-linear';
 import FileUpIcon from '~icons/solar/upload-minimalistic-linear';
@@ -25,13 +26,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { formatDate, todayVn } from '@/lib/format';
 import { ROLE_LABELS } from '@/lib/labels';
-import { hasAdminRights } from '@/lib/roles';
 import { useApi } from '@/lib/use-api';
 import { useMe } from '@/session';
 import { Forbidden } from './Forbidden';
-
-/** Câu 403 của trang (khớp `EMPLOYEES_FORBIDDEN` của API). */
-export const EMPLOYEES_FORBIDDEN = 'Only owner, Admin and CEO can access this page.';
 
 const ROLES: Role[] = ['Member', 'Head', 'Admin', 'CEO'];
 
@@ -587,6 +584,6 @@ function EmployeesContent() {
 
 export function EmployeesPage() {
   const me = useMe();
-  if (!me.isOwner && !hasAdminRights(me.employee?.role)) return <Forbidden message={EMPLOYEES_FORBIDDEN} />;
+  if (!me.can.manageHrData) return <Forbidden message={EMPLOYEES_FORBIDDEN} />;
   return <EmployeesContent />;
 }

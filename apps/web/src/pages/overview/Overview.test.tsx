@@ -2,7 +2,7 @@
 import type { MeDto, OverviewDto } from '@hr-portal/contract';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { callsTo, json, liveEvents, memberMe, mockApi, renderRoute } from '@/test-utils';
+import { callsTo, json, liveEvents, mockApi, renderRoute } from '@/test-utils';
 import { FakeEventSource } from '@/test-event-source';
 import { adminMe, ceoMe, headMe, overviewDto, ownerMe } from './testing';
 
@@ -44,9 +44,9 @@ test('Head thấy phạm vi là Unit mình; Admin và CEO thấy toàn công ty'
   }
 });
 
-test('Member nhận trang 403 với câu server trả', async () => {
+test('server vẫn trả 403 dù /api/me có seeReports: trang 403 với câu server trả', async () => {
   mockApi({
-    'GET /api/me': () => json(memberMe),
+    'GET /api/me': () => json(headMe),
     'GET /api/overview': () => json({ error: 'You do not have permission to view the overview.' }, 403),
   });
   renderRoute('/tong-quan');

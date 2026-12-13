@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '@/App';
 import { formatDate, todayVn } from '@/lib/format';
 import { SessionProvider } from '@/session';
+import { ALL_RIGHTS, HEAD_RIGHTS, OWNER_RIGHTS } from '@/test-permissions';
 import '@/styles/index.css';
 
 /**
@@ -567,10 +568,10 @@ const STRESS: ReportDto = {
 };
 
 const ROLE: Record<string, MeDto> = {
-  admin: { upn: 'admin@tenomad.vn', isOwner: false, employee: { personnelId: 'TNM002', fullName: 'Trần Thị Admin', role: 'Admin', unit: null } },
-  head: { upn: 'head@tenomad.vn', isOwner: false, employee: { personnelId: 'TNM010', fullName: 'Nguyễn Văn Ánh', role: 'Head', unit: 'Ocean' } },
-  ceo: { upn: 'ceo@tenomad.vn', isOwner: false, employee: { personnelId: 'TNM001', fullName: 'Phạm Quốc Bảo', role: 'CEO', unit: null } },
-  owner: { upn: 'owner@tenomad.vn', isOwner: true, employee: null },
+  admin: { upn: 'admin@tenomad.vn', isOwner: false, can: ALL_RIGHTS, employee: { personnelId: 'TNM002', fullName: 'Trần Thị Admin', role: 'Admin', unit: null } },
+  head: { upn: 'head@tenomad.vn', isOwner: false, can: HEAD_RIGHTS, employee: { personnelId: 'TNM010', fullName: 'Nguyễn Văn Ánh', role: 'Head', unit: 'Ocean' } },
+  ceo: { upn: 'ceo@tenomad.vn', isOwner: false, can: ALL_RIGHTS, employee: { personnelId: 'TNM001', fullName: 'Phạm Quốc Bảo', role: 'CEO', unit: null } },
+  owner: { upn: 'owner@tenomad.vn', isOwner: true, can: OWNER_RIGHTS, employee: null },
 };
 
 const SCENES: Record<string, { period: 'ngay' | 'tuan'; report: ReportDto; me: MeDto }> = {

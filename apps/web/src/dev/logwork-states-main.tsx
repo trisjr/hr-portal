@@ -14,6 +14,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '@/App';
 import { todayVn } from '@/lib/format';
 import { SessionProvider } from '@/session';
+import { NO_RIGHTS } from '@/test-permissions';
 import '@/styles/index.css';
 
 /**
@@ -122,6 +123,7 @@ const me: MeDto = {
   upn: 'anh@tenomad.vn',
   isOwner: false,
   logworkMcpEnabled: true,
+  can: NO_RIGHTS,
   employee: { personnelId: 'TNM001', fullName: 'Nguyễn Văn Ánh', role: 'Member', unit: 'Kỹ thuật' },
 };
 

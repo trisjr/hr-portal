@@ -1,6 +1,6 @@
 import type { MeDto } from '@hr-portal/contract';
-import { expect, test } from 'vitest';
-import { OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
+import { describe, expect, test } from 'vitest';
+import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { createHarness } from '../jobs/testing/harness.js';
 import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
 import { createApi } from './app.js';
@@ -42,7 +42,31 @@ test('GET /api/me với owner không có trong HR_Employees: isOwner true, emplo
     clickUpArchiveEnabled: false,
     logworkMcpEnabled: false,
     timesheetSyncEnabled: false,
+    can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false },
     employee: null,
+  });
+});
+
+describe('GET /api/me: quyền của người xem (can)', () => {
+  const OWNER_MEMBER = 'tnm001@tenomad.test';
+  const HEAD_NO_UNIT = 'tnm019@tenomad.test';
+  const none = { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false };
+
+  test.each([
+    ['Member', 'tnm003@tenomad.test', none],
+    ['Head có Unit', 'tnm010@tenomad.test', { ...none, seeReports: true, seeAttendanceDetail: true }],
+    ['Head không có Unit', HEAD_NO_UNIT, { ...none, seeAttendanceDetail: true }],
+    ['Admin', 'tnm020@tenomad.test', { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true }],
+    ['CEO', 'tnm030@tenomad.test', { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true }],
+    ['owner không có hồ sơ nhân viên', OWNER_EMAIL, { ...none, manageHrData: true, seeReports: true }],
+    ['owner có hồ sơ Member', OWNER_MEMBER, { ...none, manageHrData: true, seeReports: true }],
+  ])('%s', async (_viewer, upn, can) => {
+    const head = FIXTURE_EMPLOYEES.find((e) => e.personnelId === 'TNM010')!;
+    const headNoUnit = { ...head, personnelId: 'TNM019', fullName: 'Head không Unit', email: HEAD_NO_UNIT, unit: null };
+    // Owner thứ hai là nhân viên Member: harness chỉ có một owner, nên owner không hồ sơ chạy harness riêng.
+    const t = createHarness({ now: NOW, employees: [...FIXTURE_EMPLOYEES, headNoUnit], ownerEmail: upn === OWNER_MEMBER ? OWNER_MEMBER : OWNER_EMAIL });
+    const res = await createApi(t.siteDeps).request('/api/me', { headers: { Cookie: await sessionCookie(t.siteDeps, upn) } });
+    expect(((await res.json()) as MeDto).can).toEqual(can);
   });
 });
 
@@ -98,6 +122,7 @@ test('GET /api/me với UPN không khớp ai và không phải owner: employee n
     clickUpArchiveEnabled: false,
     logworkMcpEnabled: false,
     timesheetSyncEnabled: false,
+    can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false },
     employee: null,
   });
 });

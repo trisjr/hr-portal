@@ -1,3 +1,4 @@
+import { OVERVIEW_FORBIDDEN } from '@hr-portal/contract';
 import type { LiveSignal, OverviewDto } from '@hr-portal/contract';
 
 import { ApiHttpError } from '@/api';
@@ -39,6 +40,11 @@ function OverviewBody({ data }: { data: OverviewDto }) {
  * chỉ còn hai cách sau.
  */
 export function OverviewPage() {
+  if (!useMe().can.seeReports) return <Forbidden message={OVERVIEW_FORBIDDEN} />;
+  return <OverviewContent />;
+}
+
+function OverviewContent() {
   const me = useMe();
   const { state, retry, refresh } = useApi<OverviewDto>('/api/overview');
   const signals: LiveSignal[] = me.employee === null ? [] : ['attendance', 'approvals'];

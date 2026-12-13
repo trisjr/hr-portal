@@ -1,3 +1,4 @@
+import { REPORT_FORBIDDEN } from '@hr-portal/contract';
 import type { ReportDto, ReportFigureDto, ReportSectionDto } from '@hr-portal/contract';
 import CalendarDaysIcon from '~icons/solar/calendar-date-linear';
 import CalendarRangeIcon from '~icons/solar/calendar-range-linear';
@@ -681,10 +682,12 @@ function ReportLoader({ period, date, ymd }: { period: Period; date: string; ymd
 
 /** `/bao-cao/ngay/:date` và `/bao-cao/tuan/:date`; vai nào xem báo cáo nào do server quyết (`audienceFor`). */
 function ReportPage({ period }: { period: Period }) {
+  const me = useMe();
   const { date = '' } = useParams();
   const { pathname } = useLocation();
   const ymd = parseDate(date);
   if (ymd === null) return <NotFoundPage />;
+  if (!me.can.seeReports) return <Forbidden message={REPORT_FORBIDDEN} />;
   return <ReportLoader key={pathname} period={period} date={date} ymd={ymd} />;
 }
 

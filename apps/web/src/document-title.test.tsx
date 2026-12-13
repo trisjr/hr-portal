@@ -12,6 +12,7 @@ afterEach(() => vi.unstubAllGlobals());
 const headMe: MeDto = {
   upn: 'h@x.vn',
   isOwner: false,
+  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'H1', fullName: 'Trần Thị Admin', role: 'Admin', unit: null },
 };
 

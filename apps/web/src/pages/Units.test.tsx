@@ -7,8 +7,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 const PATH = '/admin/don-vi';
 const API = '/api/units';
-const adminMe: MeDto = { upn: 'a@x.vn', isOwner: false, employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null } };
-const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, employee: null };
+const adminMe: MeDto = {
+  upn: 'a@x.vn',
+  isOwner: false,
+  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
+  employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null },
+};
+const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null };
 /** Server có `CLICKUP_ARCHIVE_TOKEN`: Unit có ô Folder ClickUp. */
 const clickUpAdminMe: MeDto = { ...adminMe, clickUpArchiveEnabled: true };
 const clickUpOwnerMe: MeDto = { ...ownerMe, clickUpArchiveEnabled: true };
@@ -78,12 +83,6 @@ test('mỗi Unit hiện Head và số nhân viên Active; cảnh báo khi Unit c
 
 test('owner không có hồ sơ vào được', async () => {
   setup([unit('1', 'Ocean')], ownerMe);
-  renderRoute(PATH);
-  expect(await table()).toBeInTheDocument();
-});
-
-test('CEO vào được như Admin', async () => {
-  setup([unit('1', 'Ocean')], { ...adminMe, employee: { ...adminMe.employee!, role: 'CEO' } });
   renderRoute(PATH);
   expect(await table()).toBeInTheDocument();
 });
@@ -336,7 +335,7 @@ describe('Folder ClickUp', () => {
 describe('Admin sync ClickUp một tuần (ADR 0005)', () => {
   const withFolder = { ...unit('1', 'Ocean'), clickUpFolderId: '901813005462' };
 
-  test('chỉ Admin, khi server bật bản lưu ClickUp, thấy nút sync ở Unit có Folder', async () => {
+  test('có adminRights, khi server bật bản lưu ClickUp: thấy nút sync ở Unit có Folder', async () => {
     setup([withFolder, unit('2', 'Pixel')], clickUpAdminMe);
     renderRoute(PATH);
     expect(within(await rowOf('Ocean')).getByRole('button', { name: 'Sync Ocean to ClickUp' })).toBeInTheDocument();
@@ -344,9 +343,10 @@ describe('Admin sync ClickUp một tuần (ADR 0005)', () => {
   });
 
   test.each([
-    ['owner', clickUpOwnerMe],
-    ['Admin khi server tắt bản lưu ClickUp', adminMe],
-  ])('%s: không có nút sync', async (_who, me) => {
+    ['owner không có adminRights', clickUpOwnerMe],
+    ['người xem có hồ sơ nhưng không có adminRights', { ...clickUpAdminMe, can: { ...adminMe.can, adminRights: false } }],
+    ['có adminRights khi server tắt bản lưu ClickUp', adminMe],
+  ] satisfies [string, MeDto][])('%s: không có nút sync', async (_who, me) => {
     setup([withFolder], me);
     renderRoute(PATH);
     expect(within(await rowOf('Ocean')).queryByRole('button', { name: /ClickUp/ })).not.toBeInTheDocument();

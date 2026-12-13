@@ -1,3 +1,4 @@
+import { ADMIN_ONLY } from '@hr-portal/contract';
 import type { ActionResultDto, AdminTimesheetSyncDto } from '@hr-portal/contract';
 import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
 import CalendarIcon from '~icons/solar/calendar-linear';
@@ -19,9 +20,8 @@ import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { Separator } from '@/components/ui/separator';
 import { todayVn } from '@/lib/format';
-import { hasAdminRights } from '@/lib/roles';
 import { useMe } from '@/session';
-import { ADMIN_ONLY, Forbidden } from './Forbidden';
+import { Forbidden } from './Forbidden';
 
 const BAD_MONTH = 'Month must be in MM/YYYY format, e.g. 11/2026.';
 
@@ -289,7 +289,7 @@ function TimesheetSyncCard() {
 /** `/admin/xuat-cong`: chỉ Admin. FE gửi tháng tường minh `{month: 'YYYY-MM'}`; kết quả là link file hoặc câu báo lỗi. */
 export function ExportPage() {
   const me = useMe();
-  if (!hasAdminRights(me.employee?.role)) return <Forbidden message={ADMIN_ONLY} />;
+  if (!me.can.adminRights) return <Forbidden message={ADMIN_ONLY} />;
   return (
     <section>
       <PageHeader

@@ -9,6 +9,7 @@ afterEach(() => vi.unstubAllGlobals());
 const adminMe: MeDto = {
   upn: 'a@x.vn',
   isOwner: false,
+  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'A1', fullName: 'Trần Thị Admin', role: 'Admin', unit: null },
 };
 
@@ -247,7 +248,7 @@ test('mã đơn được encode trong đường dẫn API', async () => {
 });
 
 test('người xem không có hồ sơ nhân viên hiện lời nhắn liên hệ HR, không gọi API', async () => {
-  const mock = mockApi({ 'GET /api/me': () => json({ upn: 'o@x.vn', isOwner: true, employee: null } satisfies MeDto) });
+  const mock = mockApi({ 'GET /api/me': () => json({ upn: 'o@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null } satisfies MeDto) });
   renderRoute(PATH);
   expect(await screen.findByText('Account not recognized. Please contact HR.')).toBeInTheDocument();
   expect(callsTo(mock, GET)).toHaveLength(0);

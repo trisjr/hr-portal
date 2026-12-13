@@ -18,12 +18,14 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/1
 const adminMe: MeDto = {
   upn: 'admin@x.vn',
   isOwner: false,
+  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'TNM020', fullName: 'Trần Admin', role: 'Admin', unit: null },
 };
 
 const headMe: MeDto = {
   upn: 'head@x.vn',
   isOwner: false,
+  can: { adminRights: false, manageHrData: false, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'TNM010', fullName: 'Phạm Head Ocean', role: 'Head', unit: 'Ocean' },
 };
 
@@ -367,14 +369,32 @@ test('Head thấy trang và trạng thái trống khi ngày không có ai thuộ
   expect(within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('link', { name: 'Attendance detail' })).toBeInTheDocument();
 });
 
-test('Member mở thẳng URL: trang Forbidden', async () => {
-  const text = 'You do not have permission to view attendance details.';
-  mockApi({
-    'GET /api/me': () => json(memberMe),
-    [range(DAY)]: () => json({ error: text }, 403),
-    [`GET /api/attendance-detail/${DAY}/TNM001`]: () => json({ error: text }, 403),
-  });
+test('Head không có Unit (chỉ có seeAttendanceDetail): có mục trong nav và trạng thái trống, không phải Forbidden', async () => {
+  const headNoUnitMe: MeDto = {
+    upn: 'head2@x.vn',
+    isOwner: false,
+    can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true },
+    employee: { personnelId: 'TNM011', fullName: 'Võ Head', role: 'Head', unit: null },
+  };
+  mockApi({ 'GET /api/me': () => json(headNoUnitMe), [range(DAY)]: () => json(EMPTY) });
+  renderAt(`${PATH}?date=${DAY}`);
+  expect(await screen.findByText('No one to show on this day')).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Access denied' })).not.toBeInTheDocument();
+  expect(within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('link', { name: 'Attendance detail' })).toBeInTheDocument();
+});
+
+test('Member mở thẳng URL: trang Forbidden ngay, không gọi API', async () => {
+  const mock = mockApi({ 'GET /api/me': () => json(memberMe) });
   renderAt(`${PATH}?date=${DAY}&person=TNM001`);
+  expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeInTheDocument();
+  expect(screen.getByText('You do not have permission to view attendance details.')).toBeInTheDocument();
+  expect(mock.mock.calls).toHaveLength(callsTo(mock, 'GET /api/me').length);
+});
+
+test('server vẫn trả 403 dù /api/me có seeAttendanceDetail: trang Forbidden với câu server trả', async () => {
+  const text = 'You do not have permission to view attendance details.';
+  mockApi({ 'GET /api/me': () => json(headMe), [range(DAY)]: () => json({ error: text }, 403) });
+  renderAt(`${PATH}?date=${DAY}`);
   expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeInTheDocument();
   expect(screen.getByText(text)).toBeInTheDocument();
 });

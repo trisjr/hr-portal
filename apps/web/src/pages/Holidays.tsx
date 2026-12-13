@@ -1,3 +1,4 @@
+import { EMPLOYEES_FORBIDDEN } from '@hr-portal/contract';
 import type {
   HolidayAddDto,
   HolidayDeleteDto,
@@ -41,11 +42,9 @@ import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { formatDate, formatLongDate, todayVn } from '@/lib/format';
-import { hasAdminRights } from '@/lib/roles';
 import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
-import { EMPLOYEES_FORBIDDEN } from './Employees';
 import { Forbidden } from './Forbidden';
 import { STACK_ICON_ACTION } from './Units';
 
@@ -873,6 +872,6 @@ function HolidaysContent() {
 
 export function HolidaysPage() {
   const me = useMe();
-  if (!me.isOwner && !hasAdminRights(me.employee?.role)) return <Forbidden message={EMPLOYEES_FORBIDDEN} />;
+  if (!me.can.manageHrData) return <Forbidden message={EMPLOYEES_FORBIDDEN} />;
   return <HolidaysContent />;
 }

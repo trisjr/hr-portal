@@ -19,16 +19,28 @@ const DAY = '2026-11-30';
 
 describe('contract DTO types', () => {
   it('MeDto', () => {
-    const owner: MeDto = { upn: 'a@b.c', isOwner: true, employee: null };
+    const owner: MeDto = {
+      upn: 'a@b.c',
+      isOwner: true,
+      can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false },
+      employee: null,
+    };
     const member: MeDto = {
       upn: 'a@b.c',
       isOwner: false,
+      can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true },
       employee: { personnelId: 'E1', fullName: 'A', role: 'Head', unit: null },
     };
     expectTypeOf(owner.employee).toEqualTypeOf<MeDto['employee']>();
     expectTypeOf(member).toEqualTypeOf<MeDto>();
     expectTypeOf<NonNullable<MeDto['employee']>['role']>().toEqualTypeOf<'Member' | 'Head' | 'Admin' | 'CEO'>();
     expectTypeOf<NonNullable<MeDto['employee']>['unit']>().toEqualTypeOf<string | null>();
+    expectTypeOf<MeDto['can']>().toEqualTypeOf<{
+      adminRights: boolean;
+      manageHrData: boolean;
+      seeReports: boolean;
+      seeAttendanceDetail: boolean;
+    }>();
   });
 
   it('ViewDto kinds', () => {

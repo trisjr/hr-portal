@@ -61,7 +61,6 @@ import {
 import { Toaster } from '@/components/ui/sonner';
 import { initialsOf } from '@/lib/format';
 import { ROLE_LABELS } from '@/lib/labels';
-import { hasAdminRights } from '@/lib/roles';
 import { useColorScheme, type ColorSchemePreference } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
@@ -75,16 +74,8 @@ export interface NavItem {
   end?: boolean;
 }
 
-/** Người xem vào được báo cáo: owner, Admin, CEO, hoặc Head có Unit (khớp `audienceFor` của API). */
-function canSeeReports(me: MeDto): boolean {
-  if (me.isOwner) return true;
-  const e = me.employee;
-  if (e === null) return false;
-  return e.role === 'Admin' || e.role === 'CEO' || (e.role === 'Head' && e.unit !== null);
-}
-
 export function navItemsFor(me: MeDto): NavItem[] {
-  const role = me.employee?.role;
+  const { can } = me;
   const items: NavItem[] = [
     { to: '/', label: 'Today', shortLabel: 'Today', group: 'Personal', Icon: Clock3Icon, end: true },
   ];
@@ -92,33 +83,30 @@ export function navItemsFor(me: MeDto): NavItem[] {
   if (me.employee !== null) {
     items.push({ to: '/logwork', label: 'Logwork', shortLabel: 'Logwork', group: 'Personal', Icon: ClipboardListIcon });
   }
-  if (canSeeReports(me)) {
+  if (can.seeReports) {
     items.push({ to: '/tong-quan', label: 'Overview', shortLabel: 'Overview', group: 'Management', Icon: BuildingIcon });
   }
-  // Mọi đơn do Admin hoặc CEO quyết; Head không duyệt gì.
-  if (hasAdminRights(role)) {
+  if (can.adminRights) {
     items.push({ to: '/duyet', label: 'Approvals', shortLabel: 'Approvals', group: 'Management', Icon: ClipboardCheckIcon });
   }
-  // Khớp `attendanceScope` của API: Admin, CEO và Head tra Thiết bị bấm (ADR 0007); Head không có Unit thì thấy trạng thái trống.
-  if (hasAdminRights(role) || role === 'Head') {
+  if (can.seeAttendanceDetail) {
     items.push({ to: '/chi-tiet-cham-cong', label: 'Attendance detail', shortLabel: 'Attendance', group: 'Management', Icon: FingerprintIcon });
   }
-  if (hasAdminRights(role)) {
+  if (can.adminRights) {
     items.push(
       { to: '/admin/cham-ho', label: 'Proxy punch', shortLabel: 'Proxy', group: 'HR Admin', Icon: UserCheckIcon },
       { to: '/admin/xuat-cong', label: 'Export timesheet', shortLabel: 'Export', group: 'HR Admin', Icon: FileSpreadsheetIcon },
     );
   }
-  // Khớp `canManageEmployees` của API: owner (kể cả khi không có hồ sơ), Admin và CEO.
-  if (me.isOwner || hasAdminRights(role)) {
+  if (can.manageHrData) {
     items.push({ to: '/admin/nhan-vien', label: 'Employees', shortLabel: 'Employees', group: 'HR Admin', Icon: UsersIcon });
     items.push({ to: '/admin/don-vi', label: 'Units', shortLabel: 'Units', group: 'HR Admin', Icon: Building2Icon });
     items.push({ to: '/admin/ngay-le', label: 'Holidays', shortLabel: 'Holidays', group: 'HR Admin', Icon: CalendarDaysIcon });
   }
-  if (hasAdminRights(role)) {
+  if (can.adminRights) {
     items.push({ to: '/admin/hang-muc-logwork', label: 'Logwork categories', shortLabel: 'Categories', group: 'HR Admin', Icon: TagsIcon });
   }
-  if (canSeeReports(me)) {
+  if (can.seeReports) {
     items.push({ to: '/bao-cao', label: 'Reports', shortLabel: 'Reports', group: 'Analytics', Icon: BarChart3Icon });
   }
   return items;

@@ -15,6 +15,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '@/App';
 import { todayVn } from '@/lib/format';
 import { SessionProvider } from '@/session';
+import { ALL_RIGHTS } from '@/test-permissions';
 import '@/styles/index.css';
 
 /**
@@ -35,6 +36,7 @@ const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`).to
 const me: MeDto = {
   upn: 'admin@tenomad.vn',
   isOwner: false,
+  can: ALL_RIGHTS,
   employee: { personnelId: 'TNM002', fullName: 'Trần Thị Admin', role: 'Admin', unit: null },
 };
 

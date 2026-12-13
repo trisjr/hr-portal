@@ -1,3 +1,4 @@
+import { EMPLOYEES_FORBIDDEN } from '@hr-portal/contract';
 import type { AdminClickUpSyncDto, ClickUpSyncOutcomeDto, EmployeeDto, UnitDto } from '@hr-portal/contract';
 import AlertCircleIcon from '~icons/solar/danger-circle-linear';
 import Building2Icon from '~icons/solar/buildings-2-linear';
@@ -33,11 +34,9 @@ import { Switch } from '@/components/ui/switch';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { isoWeekOf, todayVn } from '@/lib/format';
-import { hasAdminRights } from '@/lib/roles';
 import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
-import { EMPLOYEES_FORBIDDEN } from './Employees';
 import { Forbidden } from './Forbidden';
 
 const API = '/api/units';
@@ -404,8 +403,8 @@ function UnitActions({
 function UnitsContent() {
   const me = useMe();
   const clickUpArchiveEnabled = me.clickUpArchiveEnabled === true;
-  // `/api/admin/*` chỉ cho Admin và CEO (owner không có hồ sơ thì không), nên chỉ họ thấy nút sync ClickUp.
-  const canSync = clickUpArchiveEnabled && hasAdminRights(me.employee?.role);
+  // Sync ClickUp gọi `/api/admin/*`, nên cần quyền Admin.
+  const canSync = clickUpArchiveEnabled && me.can.adminRights;
   const [syncing, setSyncing] = useState<UnitDto | null>(null);
   const { state, retry, refresh } = useApi<UnitDto[]>(API);
   const [dialog, setDialog] = useState<UnitTarget | null>(null);
@@ -503,6 +502,6 @@ function UnitsContent() {
 
 export function UnitsPage() {
   const me = useMe();
-  if (!me.isOwner && !hasAdminRights(me.employee?.role)) return <Forbidden message={EMPLOYEES_FORBIDDEN} />;
+  if (!me.can.manageHrData) return <Forbidden message={EMPLOYEES_FORBIDDEN} />;
   return <UnitsContent />;
 }

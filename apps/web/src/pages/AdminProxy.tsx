@@ -1,3 +1,4 @@
+import { ADMIN_ONLY } from '@hr-portal/contract';
 import type {
   ActionResultDto,
   AdminEmployeeOptionDto,
@@ -41,6 +42,7 @@ import { SHIFT_LABELS, SHIFT_STATUS_BADGES, SLOT_LABELS } from '@/lib/labels';
 import { useAction } from '@/lib/use-action';
 import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
+import { useMe } from '@/session';
 import { Forbidden } from './Forbidden';
 
 type Mode = 'one' | 'all';
@@ -1163,8 +1165,13 @@ function ProxyScreen({ people }: { people: AdminEmployeeOptionDto[] | null }) {
   );
 }
 
-/** `/admin/cham-ho`: chỉ Admin và CEO; server trả 403 cho người khác. Kết quả hiện ngay trong panel ghi mốc, không tải lại. */
+/** `/admin/cham-ho`: cần quyền Admin; server vẫn trả 403 cho người khác. Kết quả hiện ngay trong panel ghi mốc, không tải lại. */
 export function AdminProxyPage() {
+  if (!useMe().can.adminRights) return <Forbidden message={ADMIN_ONLY} />;
+  return <AdminProxyContent />;
+}
+
+function AdminProxyContent() {
   const { state, retry } = useApi<AdminEmployeeOptionDto[]>('/api/admin/employees');
   if (state.status === 'error' && state.error instanceof ApiHttpError && state.error.status === 403) {
     return <Forbidden message={state.error.message} />;

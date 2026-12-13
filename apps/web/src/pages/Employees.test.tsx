@@ -8,8 +8,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const adminMe: MeDto = { upn: 'a@x.vn', isOwner: false, employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null } };
-const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, employee: null };
+const adminMe: MeDto = {
+  upn: 'a@x.vn',
+  isOwner: false,
+  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
+  employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null },
+};
+const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null };
 
 const unit = (id: string, name: string, active = true): UnitDto => ({
   id,
@@ -63,12 +68,6 @@ test('hiện danh sách: mã, tên, email, đơn vị, vai trò, ngày, trạng 
 
 test('owner không có hồ sơ vào được', async () => {
   setup([person('P1')], {}, ownerMe);
-  renderRoute('/admin/nhan-vien');
-  expect(await table()).toBeInTheDocument();
-});
-
-test('CEO vào được như Admin', async () => {
-  setup([person('P1')], {}, { ...adminMe, employee: { ...adminMe.employee!, role: 'CEO' } });
   renderRoute('/admin/nhan-vien');
   expect(await table()).toBeInTheDocument();
 });

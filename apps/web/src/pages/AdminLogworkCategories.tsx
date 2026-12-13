@@ -1,3 +1,4 @@
+import { ADMIN_ONLY } from '@hr-portal/contract';
 import type { LogworkCategoryDto } from '@hr-portal/contract';
 import ArrowDownIcon from '~icons/solar/arrow-down-linear';
 import ArrowUpIcon from '~icons/solar/arrow-up-linear';
@@ -21,10 +22,9 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { hasAdminRights } from '@/lib/roles';
 import { useApi } from '@/lib/use-api';
 import { useMe } from '@/session';
-import { ADMIN_ONLY, Forbidden } from './Forbidden';
+import { Forbidden } from './Forbidden';
 
 const API = '/api/admin/logwork-categories';
 /** Khớp `MAX_CATEGORY_NAME` của API. */
@@ -259,6 +259,6 @@ function CategoriesContent() {
 
 export function LogworkCategoriesPage() {
   const me = useMe();
-  if (!hasAdminRights(me.employee?.role)) return <Forbidden message={ADMIN_ONLY} />;
+  if (!me.can.adminRights) return <Forbidden message={ADMIN_ONLY} />;
   return <CategoriesContent />;
 }

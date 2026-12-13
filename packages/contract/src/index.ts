@@ -1,6 +1,6 @@
 /**
- * DTO dùng chung giữa `apps/api` và `apps/web`: chỉ kiểu JSON thuần (cùng danh sách tên tín hiệu realtime và danh sách
- * verb thao tác), không import từ `apps/api`.
+ * DTO dùng chung giữa `apps/api` và `apps/web`: chỉ kiểu JSON thuần (cùng danh sách tên tín hiệu realtime, danh sách
+ * verb thao tác và các câu 403), không import từ `apps/api`.
  * Mỗi kiểu phản chiếu một kiểu trong `apps/api/src`, với `Date` → chuỗi ISO 8601 và
  * `LocalDate` (`YYYY-MM-DD`) / `LocalTime` (`HH:MM`) → `string`.
  */
@@ -28,6 +28,20 @@ export interface AbsenceDecisionDto {
   ruleBreach: boolean;
 }
 
+/**
+ * Người xem được làm gì, server tính từ đúng các quy tắc nó dùng để chặn route (`permissionsOf` của API).
+ */
+export interface ViewerPermissions {
+  /** Quyền Admin: Admin và CEO (ADR 0012). */
+  adminRights: boolean;
+  /** Quản lý dữ liệu nhân sự (nhân viên, Unit, ngày lễ): owner, Admin, CEO. */
+  manageHrData: boolean;
+  /** Xem Overview và báo cáo: owner, Admin, CEO, Head có Unit. */
+  seeReports: boolean;
+  /** Xem Attendance detail: Admin, CEO, Head (Head không có Unit thấy danh sách rỗng). */
+  seeAttendanceDetail: boolean;
+}
+
 export interface MeDto {
   upn: string;
   isOwner: boolean;
@@ -39,6 +53,8 @@ export interface MeDto {
   timesheetSyncEnabled?: boolean;
   /** Agent AI ghi logwork qua MCP đang bật (server có `MCP_ENABLED=true`, ADR 0010). API luôn gửi; thiếu thì coi như tắt. */
   logworkMcpEnabled?: boolean;
+  /** Bắt buộc, khác các cờ môi trường ở trên: bản web do chính API này phục vụ nên luôn đi cùng nhau. */
+  can: ViewerPermissions;
   /** `unit` là tên Unit. */
   employee: { personnelId: string; fullName: string; role: Role; unit: string | null } | null;
 }
@@ -496,6 +512,15 @@ export interface ReportDto {
 export interface ApiError {
   error: string;
 }
+
+// Câu 403 (`ApiError.error`) API trả, web dùng lại khi chặn sớm theo `MeDto.can` mà chưa cần hỏi server.
+/** Trang và route chỉ dành cho quyền Admin (`/api/admin/*`, Duyệt đơn). */
+export const ADMIN_ONLY = 'Only Admin and CEO can access this page.';
+/** Nhân viên, Unit, ngày lễ, ngày làm bù. */
+export const EMPLOYEES_FORBIDDEN = 'Only owner, Admin and CEO can access this page.';
+export const REPORT_FORBIDDEN = 'You do not have permission to view this report.';
+export const OVERVIEW_FORBIDDEN = 'You do not have permission to view the overview.';
+export const ATTENDANCE_DETAIL_FORBIDDEN = 'You do not have permission to view attendance details.';
 
 /** Một dòng của `GET /api/approvals`; `date` là ngày công của đơn. */
 export interface ApprovalListItemDto {

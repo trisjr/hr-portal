@@ -1,15 +1,18 @@
 import type { MeDto } from '@hr-portal/contract';
 import { screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { json, memberMe, mockApi, renderRoute } from '@/test-utils';
+import { callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
 
 afterEach(() => vi.unstubAllGlobals());
 
 const adminMe: MeDto = {
   upn: 'ad@x.vn',
   isOwner: false,
+  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null },
 };
+
+const ALL: MeDto['can'] = { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true };
 
 function expectNotFound() {
   expect(screen.getByRole('heading', { level: 1, name: 'Not found' })).toBeInTheDocument();
@@ -75,4 +78,23 @@ test('403 của trang admin và của báo cáo dùng cùng một Forbidden', as
   renderRoute('/bao-cao/ngay/2026-11-30');
   await screen.findByRole('heading', { level: 1, name: 'Access denied' });
   expectForbidden('You do not have permission to view this report.');
+});
+
+test.each([
+  ['/duyet', 'adminRights', 'Only Admin and CEO can access this page.'],
+  ['/admin/cham-ho', 'adminRights', 'Only Admin and CEO can access this page.'],
+  ['/admin/xuat-cong', 'adminRights', 'Only Admin and CEO can access this page.'],
+  ['/admin/hang-muc-logwork', 'adminRights', 'Only Admin and CEO can access this page.'],
+  ['/admin/nhan-vien', 'manageHrData', 'Only owner, Admin and CEO can access this page.'],
+  ['/admin/don-vi', 'manageHrData', 'Only owner, Admin and CEO can access this page.'],
+  ['/admin/ngay-le', 'manageHrData', 'Only owner, Admin and CEO can access this page.'],
+  ['/tong-quan', 'seeReports', 'You do not have permission to view the overview.'],
+  ['/bao-cao/ngay/2026-11-30', 'seeReports', 'You do not have permission to view this report.'],
+  ['/chi-tiet-cham-cong?date=2026-12-07', 'seeAttendanceDetail', 'You do not have permission to view attendance details.'],
+] satisfies [string, keyof MeDto['can'], string][])('%s thiếu quyền %s: Forbidden ngay, không gọi API của trang', async (path, flag, message) => {
+  const mock = mockApi({ 'GET /api/me': () => json({ ...adminMe, can: { ...ALL, [flag]: false } }) });
+  renderRoute(path);
+  await screen.findByRole('heading', { level: 1, name: 'Access denied' });
+  expectForbidden(message);
+  expect(mock.mock.calls).toHaveLength(callsTo(mock, 'GET /api/me').length);
 });

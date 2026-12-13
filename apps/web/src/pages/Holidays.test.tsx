@@ -15,8 +15,13 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
 
 const PATH = '/admin/ngay-le';
-const adminMe: MeDto = { upn: 'a@x.vn', isOwner: false, employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null } };
-const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, employee: null };
+const adminMe: MeDto = {
+  upn: 'a@x.vn',
+  isOwner: false,
+  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
+  employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null },
+};
+const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null };
 
 const day = (date: string, name: string, editable = true): HolidayDto => ({ date, name, editable });
 const swap = (date: string, name: string, editable = true): SwapWorkdayDto => ({ date, name, editable });
@@ -197,17 +202,8 @@ test('owner không có hồ sơ vào được', async () => {
   expect(await table()).toBeInTheDocument();
 });
 
-test('CEO vào được trang Ngày lễ như Admin', async () => {
-  setup({ '2026': [day('2026-12-31', 'Tất niên')] }, { ...memberMe, employee: { ...memberMe.employee!, role: 'CEO' } });
-  renderRoute(PATH);
-  expect(await table()).toBeInTheDocument();
-});
-
-test.each([
-  ['Member', memberMe],
-  ['Head', { ...memberMe, employee: { ...memberMe.employee!, role: 'Head' } }],
-] satisfies [string, MeDto][])('%s nhận 403, không gọi API Ngày lễ', async (_role, me) => {
-  const mock = setup({}, me);
+test('Member nhận 403, không gọi API Ngày lễ', async () => {
+  const mock = setup({}, memberMe);
   renderRoute(PATH);
   expect(await screen.findByText('Only owner, Admin and CEO can access this page.')).toBeInTheDocument();
   expect(mock.mock.calls.filter(([url]) => typeof url === 'string' && url.startsWith('/api/holidays'))).toHaveLength(0);
