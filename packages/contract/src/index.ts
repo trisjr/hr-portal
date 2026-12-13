@@ -1,6 +1,6 @@
 /**
- * DTO dùng chung giữa `apps/api` và `apps/web`: chỉ kiểu JSON thuần (cùng danh sách tên tín hiệu realtime), không
- * import từ `apps/api`.
+ * DTO dùng chung giữa `apps/api` và `apps/web`: chỉ kiểu JSON thuần (cùng danh sách tên tín hiệu realtime và danh sách
+ * verb thao tác), không import từ `apps/api`.
  * Mỗi kiểu phản chiếu một kiểu trong `apps/api/src`, với `Date` → chuỗi ISO 8601 và
  * `LocalDate` (`YYYY-MM-DD`) / `LocalTime` (`HH:MM`) → `string`.
  */
