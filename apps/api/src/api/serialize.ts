@@ -51,11 +51,11 @@ function checkInDto(v: CheckInView): CheckInViewDto {
   const { state } = v;
   switch (state.kind) {
     case 'notOpen':
-      return { ...v, state: { kind: 'notOpen', opensAt: iso(state.opensAt) } };
+      return { ...v, state: { ...state, opensAt: iso(state.opensAt) } };
     case 'open':
       return { ...v, state };
     case 'expired':
-      return { ...v, state: { kind: 'expired', inAt: isoOrNull(state.inAt), outAt: isoOrNull(state.outAt) } };
+      return { ...v, state: { ...state, inAt: isoOrNull(state.inAt), outAt: isoOrNull(state.outAt) } };
     case 'done':
       return { ...v, state: { ...state, inAt: iso(state.inAt), outAt: isoOrNull(state.outAt) } };
   }
@@ -88,15 +88,15 @@ function checkOutDto(v: CheckOutView): CheckOutViewDto {
   const base = { ...v, logworkEditor: v.logworkEditor === null ? null : logworkEditorDto(v.logworkEditor) };
   switch (state.kind) {
     case 'notOpen':
-      return { ...base, state: { kind: 'notOpen', opensAt: iso(state.opensAt) } };
+      return { ...base, state: { ...state, opensAt: iso(state.opensAt) } };
     case 'open':
       return { ...base, state };
     case 'early':
-      return { ...base, state: { kind: 'early', endsAt: iso(state.endsAt) } };
+      return { ...base, state: { ...state, endsAt: iso(state.endsAt) } };
     case 'expired':
-      return { ...base, state: { kind: 'expired', outAt: isoOrNull(state.outAt) } };
+      return { ...base, state: { ...state, outAt: isoOrNull(state.outAt) } };
     case 'done':
-      return { ...base, state: { kind: 'done', outAt: iso(state.outAt), note: state.note } };
+      return { ...base, state: { ...state, outAt: iso(state.outAt) } };
   }
 }
 
