@@ -106,6 +106,7 @@ describe('handleLateReason', () => {
       late: { kind: 'graceRequested', lateMinutes: 20 },
       outAt: null,
       note: null,
+      acceptsNote: false,
     });
   });
 
@@ -119,16 +120,16 @@ describe('handleLateReason', () => {
     expect(expectView(reload, 'checkIn').view.state).toMatchObject({ kind: 'done', late: { kind: 'askReason', lateMinutes: 20 } });
   });
 
-  test('gửi lý do sau 12:00: không tạo đơn, đúng thẻ đã ghi mà trang Hôm nay đọc', async () => {
+  test('gửi lý do sau 12:00: không tạo đơn, thẻ reasonSkipped không còn ô nhập, đúng thẻ trang Hôm nay đọc', async () => {
     const t = await checkedIn('12:00');
     const v = expectView(await handleLateReason(t.deps, t.employee('TNM001'), reasonAction('kẹt xe')), 'checkIn').view;
-    expect(v.state).toMatchObject({ kind: 'done', inAt: at('08:20') });
+    expect(v.state).toMatchObject({ kind: 'done', inAt: at('08:20'), late: { kind: 'reasonSkipped', lateMinutes: 20 }, acceptsNote: false });
     expect(await t.repos.requests.get(GRACE_ID)).toBeNull();
     const read = await viewOfIntent(t.deps, 'TNM001', { kind: 'CHECK_IN', workDate: D, shift: 'MORNING' }, at('12:00'));
     expect(v).toEqual(expectView(read, 'checkIn').view);
   });
 
-  test('gửi ghi chú In muộn sau 12:00: không ghi ghi chú, thẻ đã ghi', async () => {
+  test('gửi ghi chú In muộn sau 12:00: không ghi ghi chú, thẻ không còn nhận ghi chú', async () => {
     const t = await checkedIn('12:00');
     late(t, 40);
     const v = expectView(await handleLateReason(t.deps, t.employee('TNM001'), reasonAction('xe hỏng')), 'checkIn').view;
@@ -138,6 +139,7 @@ describe('handleLateReason', () => {
       late: { kind: 'ineligible', lateMinutes: 40, why: 'TOO_LATE' },
       outAt: null,
       note: null,
+      acceptsNote: false,
     });
   });
 
