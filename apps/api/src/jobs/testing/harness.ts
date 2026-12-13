@@ -20,6 +20,7 @@ import type { ShiftConfig } from '../../shared/ports/attendance-rules.js';
 import { parseLocalDate, type LocalDate } from '../../shared/time.js';
 import { createRepoCache } from '../cache.js';
 import { createJobs } from '../index.js';
+import { createReferenceData } from '../reference-data.js';
 import type { JobDeps, Jobs } from '../types.js';
 import { FaultyCardSender } from './faulty-card-sender.js';
 
@@ -164,8 +165,13 @@ export function createHarness(options: HarnessOptions) {
     exportReader: exportStore,
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
-    holidayWriter: repos.holidays,
-    swapWorkdayWriter: repos.swapWorkdays,
+    // `rescanLeaves` của `botDeps` trỏ tới `harness.jobs` hiện tại, kể cả sau `restart()`.
+    referenceData: createReferenceData({
+      ...harness.botDeps,
+      holidayWriter: repos.holidays,
+      swapWorkdayWriter: repos.swapWorkdays,
+      refreshCache: () => cache.refresh(),
+    }),
     employeeRepo: repos.employees,
     refreshCache: () => cache.refresh(),
     clickUp: options.clickUpArchiveEnabled === false ? null : clickUp,

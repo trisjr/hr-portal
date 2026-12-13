@@ -14,7 +14,8 @@ export const FAKE_WORK_DATE = parseLocalDate('2026-12-08'); // Thứ 3
 
 /**
  * Đúng một instance: service chạy một process (spec mục 3), nên không giả lập nhiều process cùng ghi.
- * `instances` vẫn là mảng để `runStress`, `runCrowd`, `runSameRecord` không phải đổi. `writer` để test nạp ngày lễ.
+ * `instances` vẫn là mảng để `runStress`, `runCrowd`, `runSameRecord` không phải đổi. `writer` để test nạp ngày lễ; `repos` là repo
+ * Postgres gốc, để test dựng module dữ liệu nền.
  */
 export async function pgStressWorld() {
   const clock = new FakeClock(new Date('2026-12-07T01:00:00Z'));
@@ -40,5 +41,5 @@ export async function pgStressWorld() {
       ownerEmail: 'owner@tenomad.test',
     },
   });
-  return { instances: [deps], lines, clock, writer: pg.writer };
+  return { instances: [deps], lines, clock, writer: pg.writer, repos: pg.repos };
 }

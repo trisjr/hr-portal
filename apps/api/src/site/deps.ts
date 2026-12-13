@@ -1,18 +1,12 @@
 import type { BotDeps } from '../bot/deps.js';
+import type { ReferenceDataWriter } from '../jobs/reference-data.js';
 import type { TimesheetSyncStart } from '../jobs/types.js';
 import type { ClickUpPort } from '../shared/ports/clickup.js';
 import type { EventHub } from '../shared/ports/events.js';
 import type { ExportReader } from '../shared/ports/export-store.js';
 import type { HrDataWriter } from '../shared/ports/hr-writer.js';
 import type { PersonalAccessTokenStore } from '../shared/ports/personal-access-tokens.js';
-import type {
-  ClickUpArchiveRepo,
-  EmployeeRepo,
-  HolidayWriter,
-  LogworkDraftRepo,
-  SwapWorkdayWriter,
-  UnitRepo,
-} from '../shared/ports/repos.js';
+import type { ClickUpArchiveRepo, EmployeeRepo, LogworkDraftRepo, UnitRepo } from '../shared/ports/repos.js';
 import type { ReportBuilder, ReportDatasetLoader } from '../shared/ports/reports.js';
 
 /**
@@ -26,10 +20,8 @@ export type SiteDeps = BotDeps & {
   exportReader: ExportReader;
   hrWriter: Pick<HrDataWriter, 'upsertEmployee'>;
   units: UnitRepo;
-  /** Trang Ngày lễ ghi thẳng repo gốc; đọc vẫn qua cache (`holidays`). */
-  holidayWriter: HolidayWriter;
-  /** Ngày làm thay cũng ghi thẳng repo gốc, đọc qua cache (`swapWorkdays`). */
-  swapWorkdayWriter: SwapWorkdayWriter;
+  /** Ghi Ngày lễ, Ngày làm thay: tự làm mới cache và tính lại công; đọc vẫn qua cache (`holidays`, `swapWorkdays`). */
+  referenceData: ReferenceDataWriter;
   /** Repo nhân viên gốc, không qua cache: `/mcp` đọc chủ token ở đây mỗi request, để người vừa bị `import:hr` cho nghỉ bị chặn ngay. */
   employeeRepo: EmployeeRepo;
   refreshCache: () => Promise<void>;

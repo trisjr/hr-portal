@@ -6,6 +6,7 @@ import { Hono } from 'hono';
 import { FIXTURE_EMPLOYEES, makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
 import { DEFAULT_SCHEDULER_OPTIONS } from '../src/jobs/scheduler.js';
 import { syncTimesheet, type TimesheetSyncTrigger } from '../src/jobs/timesheet-sync.js';
+import { createReferenceData } from '../src/jobs/reference-data.js';
 import { createEventHub } from '../src/realtime/hub.js';
 import { withSignals } from '../src/realtime/signalling-repos.js';
 import { createReportBuilder, createReportDatasetLoader } from '../src/reports/index.js';
@@ -97,8 +98,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     exportReader: new InMemoryExportStore(),
     hrWriter: new InMemoryEmployeeWriter(t.repos.employees),
     units: t.repos.units,
-    holidayWriter: t.repos.holidays,
-    swapWorkdayWriter: t.repos.swapWorkdays,
+    referenceData: createReferenceData({ ...deps, holidayWriter: t.repos.holidays, swapWorkdayWriter: t.repos.swapWorkdays, refreshCache: () => Promise.resolve() }),
     employeeRepo: t.repos.employees,
     // Repo trong bộ nhớ không qua cache: ghi xong là đọc thấy ngay.
     refreshCache: () => Promise.resolve(),
