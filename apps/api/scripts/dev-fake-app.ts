@@ -81,24 +81,32 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
       { ...siteDeps, timesheet, timesheetHashes: t.repos.timesheetHashes },
       { workDate: localDateOf(t.clock.now()), mode: 'tick', now: t.clock.now(), budgetMs: DEFAULT_SCHEDULER_OPTIONS.timesheetSlotTimeoutMs, trigger },
     );
+  // Bản ghi phát tín hiệu realtime; module dữ liệu nền cũng ghi qua đây khi tính lại công.
+  const signalled = withSignals(
+    {
+      attendance: deps.attendance,
+      requests: deps.requests,
+      logworkEntries: deps.logworkEntries,
+      logworkDrafts: t.repos.logworkDrafts,
+    },
+    events,
+  );
   const siteDeps: SiteDeps = {
     ...deps,
-    ...withSignals(
-      {
-        attendance: deps.attendance,
-        requests: deps.requests,
-        logworkEntries: deps.logworkEntries,
-        logworkDrafts: t.repos.logworkDrafts,
-      },
-      events,
-    ),
+    ...signalled,
     config: { ...deps.config, site: { ...deps.config.site, baseUrl } },
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(t.repos),
     exportReader: new InMemoryExportStore(),
     hrWriter: new InMemoryEmployeeWriter(t.repos.employees),
     units: t.repos.units,
-    referenceData: createReferenceData({ ...deps, holidayWriter: t.repos.holidays, swapWorkdayWriter: t.repos.swapWorkdays, refreshCache: () => Promise.resolve() }),
+    referenceData: createReferenceData({
+      ...deps,
+      ...signalled,
+      holidayWriter: t.repos.holidays,
+      swapWorkdayWriter: t.repos.swapWorkdays,
+      refreshCache: () => Promise.resolve(),
+    }),
     employeeRepo: t.repos.employees,
     // Repo trong bộ nhớ không qua cache: ghi xong là đọc thấy ngay.
     refreshCache: () => Promise.resolve(),
