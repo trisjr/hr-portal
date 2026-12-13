@@ -1,4 +1,5 @@
-import { expect, onTestFinished, test } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
+import { todayPage } from '../../api/today.js';
 import { handlePunch } from '../../bot/handlers/punch.js';
 import { cardKey } from '../../shared/ports/card-sender.js';
 import { ATTENDANCE_TOPIC, todayTopic, type Signal } from '../../shared/ports/events.js';
@@ -50,4 +51,71 @@ test('createHarness: Check-in qua handler trên h.siteDeps thì h.siteDeps.event
 
   expect(signals).toContain('today');
   expect(signals).toContain('attendance');
+});
+
+test('createHarness: ghi thẳng qua h.repos (như import:hr) không phát tín hiệu, trang Today chỉ thấy Ngày lễ sau cache.refresh()', async () => {
+  const h = createHarness({ now: vn('2026-12-07', '08:05') });
+  await h.cache.refresh();
+  const signals = listen(h, 'TNM001');
+  const actor = h.employee('TNM001');
+
+  h.repos.holidays.seed([{ date: parseLocalDate('2026-12-07'), name: 'Lễ thử' }]);
+  const before = await todayPage(h.siteDeps, actor, h.clock.now());
+
+  expect(signals).toEqual([]);
+  expect(before.dayOff).toBeNull();
+  await h.cache.refresh();
+  const after = await todayPage(h.siteDeps, actor, h.clock.now());
+  expect(after.dayOff).toEqual({ kind: 'holiday', name: 'Lễ thử' });
+});
+
+test('createHarness: sau restart(), rescanLeaves của site, ghi Ngày lễ và sync Bảng giờ tay chạy trên Jobs mới', async () => {
+  const h = createHarness({ now: vn('2026-12-07', '09:00') });
+  const old = h.jobs;
+  const fresh = h.restart();
+  expect(fresh).not.toBe(old);
+  const calls: string[] = [];
+  vi.spyOn(old, 'rescanLeaves').mockImplementation(() => {
+    calls.push('rescan cũ');
+    return Promise.resolve();
+  });
+  vi.spyOn(fresh, 'rescanLeaves').mockImplementation(() => {
+    calls.push('rescan mới');
+    return Promise.resolve();
+  });
+  vi.spyOn(fresh, 'syncTimesheetNow').mockImplementation((requestedBy) => {
+    calls.push(`sync ${requestedBy}`);
+    return { kind: 'busy' };
+  });
+
+  await h.siteDeps.rescanLeaves();
+  await h.siteDeps.referenceData.addHolidays([parseLocalDate('2026-12-24')], 'Giáng sinh');
+  const started = h.siteDeps.syncTimesheetNow?.('TNM020');
+
+  expect(h.jobs).toBe(fresh);
+  expect(started).toEqual({ kind: 'busy' });
+  expect(calls).toEqual(['rescan mới', 'rescan mới', 'sync TNM020']);
+});
+
+test('createHarness: gán thẳng h.jobs thì site gọi vào Jobs vừa gán', async () => {
+  const h = createHarness({ now: vn('2026-12-07', '09:00') });
+  const calls: string[] = [];
+  h.jobs = {
+    ...h.jobs,
+    rescanLeaves: () => {
+      calls.push('rescan');
+      return Promise.resolve();
+    },
+  };
+
+  await h.siteDeps.rescanLeaves();
+
+  expect(calls).toEqual(['rescan']);
+});
+
+test('createHarness: employee() tra nhân viên fixture theo personnelId, mã không có thì ném lỗi', () => {
+  const h = createHarness({ now: vn('2026-12-07', '09:00') });
+
+  expect(h.employee('TNM001').personnelId).toBe('TNM001');
+  expect(() => h.employee('TNM999')).toThrow('Không có TNM999 trong fixture');
 });
