@@ -69,7 +69,7 @@ import { loadOverview } from '../overview/overview.js';
 import { clientIp } from '../site/client-ip.js';
 import { recordIdOf } from '../shared/model/attendance.js';
 import { canUsePersonalAccessTokens } from '../shared/model/personal-access-token.js';
-import { nextChangeAt, punchOpensAt, todayPage } from './today.js';
+import { punchOpensAt, todayPage } from './today.js';
 import { addHolidays, BAD_YEAR, deleteHolidays, holidayList, parseYear, renameHolidays, type HolidayWrite } from './holidays.js';
 import { addSwapWorkday, deleteSwapWorkday, renameSwapWorkday, swapWorkdayList } from './swap-workdays.js';
 import { addUnit, removeUnit, renameUnit, setUnitActive, unitList, type UnitWrite } from './units.js';
@@ -181,7 +181,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       shiftsOnLeave: page.shiftsOnLeave,
       sources: page.sources,
       ...day,
-      nextChangeAt: nextChangeAt(deps, page.punches, now)?.toISOString() ?? null,
+      nextChangeAt: page.nextChangeAt?.toISOString() ?? null,
     };
     return c.json(today);
   });

@@ -161,7 +161,7 @@ describe('GET /api/logwork-people', () => {
 });
 
 describe('GET /api/today', () => {
-  test('TNM001 lúc 09:00: bốn khối chấm công, check-in sáng đang mở', async () => {
+  test('TNM001 lúc 09:00: bốn thẻ chấm công, check-in sáng đang mở', async () => {
     const { get } = setup();
     const res = await get('/api/today');
     expect(res.status).toBe(200);
@@ -306,7 +306,7 @@ describe('GET /api/today', () => {
     ]);
   });
 
-  test('nghỉ cả ngày hoặc cuối tuần: không có khối chấm công', async () => {
+  test('nghỉ cả ngày hoặc cuối tuần: không có thẻ chấm công', async () => {
     const { h, get } = setup('08:05');
     h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type: 'P', half: 'FULL_DAY' }]);
     await h.cache.refresh();
@@ -318,7 +318,7 @@ describe('GET /api/today', () => {
     expect(((await res.json()) as TodayDto).punches).toEqual([]);
   });
 
-  test('ngày lễ: dayOff là ngày lễ kèm tên, không có khối chấm công', async () => {
+  test('ngày lễ: dayOff là ngày lễ kèm tên, không có thẻ chấm công', async () => {
     const { h, get } = setup('08:05');
     h.repos.holidays.seed([{ date: D, name: 'Giỗ Tổ' }]);
     await h.cache.refresh();
@@ -794,6 +794,22 @@ describe('GET /api/today: nextChangeAt', () => {
     expect(await nextOf(get)).toBe(vn(DAY, '07:45').toISOString());
   });
 
+  test('khung Check-in sáng chưa mở (07:30): lúc khung mở (07:45)', async () => {
+    const { get } = setup('07:30');
+    expect(await nextOf(get)).toBe(vn(DAY, '07:45').toISOString());
+  });
+
+  test('đúng giờ mở khung Check-in sáng (07:45), chưa Check-in: lúc ca sáng thành ca vắng (08:30)', async () => {
+    const { get } = setup('07:45');
+    expect(await nextOf(get)).toBe(vn(DAY, '08:30').toISOString());
+  });
+
+  test('In sáng chấm hộ trước giờ mở khung: bỏ qua khung In sáng, lúc khung Check-out sáng mở (12:00)', async () => {
+    const { get, seed } = setup('07:30');
+    await seed('TNM001', { inMorning: vn(DAY, '07:20') });
+    expect(await nextOf(get)).toBe(vn(DAY, '12:00').toISOString());
+  });
+
   test('khung sáng đang mở, chưa Check-in: lúc ca sáng thành ca vắng (08:30)', async () => {
     const { get } = setup('08:10');
     expect(await nextOf(get)).toBe(vn(DAY, '08:30').toISOString());
@@ -853,5 +869,61 @@ describe('GET /api/today: nextChangeAt', () => {
     expect(((await res.json()) as TodayDto).nextChangeAt).toBeNull();
 
     expect(await nextOf(setup('07:00').get, STRANGER)).toBeNull();
+  });
+});
+
+describe('GET /api/today: opensAt của từng thẻ', () => {
+  /** `opensAt` theo thẻ, khóa `checkIn MORNING`... */
+  const opensOf = async (get: ReturnType<typeof setup>['get']) => {
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    return Object.fromEntries(
+      today.punches.map((p) => {
+        if (p.view.kind !== 'checkIn' && p.view.kind !== 'checkOut') throw new Error(`không phải thẻ chấm công: ${p.view.kind}`);
+        return [`${p.view.kind} ${p.view.view.shift}`, p.opensAt];
+      }),
+    );
+  };
+  const iso = (t: string) => vn(DAY, t).toISOString();
+
+  test('07:00 chưa có mốc: mọi thẻ chưa mở, kèm giờ mở khung', async () => {
+    const { get } = setup('07:00');
+    expect(await opensOf(get)).toEqual({
+      'checkIn MORNING': iso('07:45'),
+      'checkOut MORNING': iso('12:00'),
+      'checkIn AFTERNOON': iso('13:15'),
+      'checkOut AFTERNOON': iso('17:30'),
+    });
+  });
+
+  test('11:00 đã có In sáng: thẻ Check-in sáng đã ghi và Check-out sáng Out sớm không có giờ mở', async () => {
+    const { get, seed } = setup('11:00');
+    await seed('TNM001', { inMorning: vn(DAY, '08:05') });
+    expect(await opensOf(get)).toEqual({
+      'checkIn MORNING': null,
+      'checkOut MORNING': null,
+      'checkIn AFTERNOON': iso('13:15'),
+      'checkOut AFTERNOON': iso('17:30'),
+    });
+  });
+
+  test('12:30 chưa có mốc: thẻ hết hạn và thẻ đang mở không có giờ mở', async () => {
+    const { get } = setup('12:30');
+    expect(await opensOf(get)).toEqual({
+      'checkIn MORNING': null,
+      'checkOut MORNING': null,
+      'checkIn AFTERNOON': iso('13:15'),
+      'checkOut AFTERNOON': iso('17:30'),
+    });
+  });
+
+  test('07:30, In sáng chấm hộ lúc 07:20: thẻ Check-in sáng đã ghi, không có giờ mở', async () => {
+    const { get, seed } = setup('07:30');
+    await seed('TNM001', { inMorning: vn(DAY, '07:20') });
+    expect(await opensOf(get)).toEqual({
+      'checkIn MORNING': null,
+      'checkOut MORNING': null,
+      'checkIn AFTERNOON': iso('13:15'),
+      'checkOut AFTERNOON': iso('17:30'),
+    });
   });
 });

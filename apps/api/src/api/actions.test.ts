@@ -679,13 +679,13 @@ describe('POST /api/actions: Ghi chú mốc cho In muộn không được ân h�
     expect(await requests()).toMatchObject([{ type: 'LATE_GRACE', reason: 'kẹt xe' }]);
   });
 
-  test('khung Check-in đã đóng: trả view hết hạn, không lưu gì', async () => {
+  test('khung Check-in đã đóng: trả thẻ đã ghi không có ghi chú, không lưu gì', async () => {
     const { h, post, recordOf, json } = setupVerbs('08:40');
     await post(PUNCH);
     const before = await recordOf('TNM001');
     h.clock.set(vn(DAY, '12:01'));
     const view = viewOf(await json(await post({ ...LATE, reason: 'kẹt xe' })));
-    expect(view).toMatchObject({ kind: 'checkIn', view: { state: { kind: 'expired' } } });
+    expect(view).toMatchObject({ kind: 'checkIn', view: { state: { kind: 'done', note: null } } });
     expect(await recordOf('TNM001')).toEqual(before);
   });
 
