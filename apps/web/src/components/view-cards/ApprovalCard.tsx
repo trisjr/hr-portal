@@ -174,8 +174,8 @@ function AbsentDecision({ request: r, act, version }: { request: ApprovalViewDto
       verb: 'decideAbsence',
       requestId: r.requestId,
       decision,
-      fullDay: String(morning && fullDay),
-      ruleBreach: String(code !== 'Ro' && ruleBreach),
+      fullDay: morning && fullDay ? 'true' : 'false',
+      ruleBreach: code !== 'Ro' && ruleBreach ? 'true' : 'false',
       version,
     });
 
@@ -230,7 +230,7 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
   const r = v.request;
   const s = v.state;
   const who = `${v.requester.fullName} (${v.requester.personnelId})${v.requester.unit ? ` · ${v.requester.unit}` : ''}`;
-  // Server so phiên bản: Admin kia đã quyết hoặc mở lại từ lúc trang này mở thì lượt bấm bị từ chối kèm lời nhắn.
+  // Server so phiên bản: Admin kia đã quyết hoặc mở lại từ lúc trang này mở thì thao tác bị từ chối kèm lời nhắn.
   const version = String(r.version);
   const blocked = s.kind === 'pending' && s.approveBlocked === 'WEEK_USED';
   // Panel có nút amber đang mời bấm (Accept hoặc Confirm của ca vắng) thì viền Amber Edge, như ca đang mở ở trang Hôm nay.

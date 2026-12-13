@@ -1,5 +1,6 @@
 import type { ActionResultDto, CheckInViewDto, CheckOutViewDto, ViewDto } from '@hr-portal/contract';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { toast, Toaster } from 'sonner';
 import { afterEach, expect, test, vi } from 'vitest';
 import { ViewCard } from './ViewCard';
 
@@ -209,6 +210,42 @@ test('lỗi gửi hiện alert', async () => {
   expect(onResult).not.toHaveBeenCalled();
   expect(onError).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('button', { name: 'Check-in' })).toBeEnabled();
+});
+
+test('bấm lần hai khi lần đầu còn đang gửi thì chỉ có một request', async () => {
+  let release: (r: Response) => void = () => undefined;
+  const mock = vi.fn().mockReturnValue(new Promise<Response>((r) => (release = r)));
+  vi.stubGlobal('fetch', mock);
+  renderCard(checkIn({ kind: 'open' }));
+  const button = screen.getByRole('button', { name: 'Check-in' });
+  // Hai click liền nhau trước khi React kịp vẽ lại nút bị khóa (fireEvent bọc act nên vẽ lại giữa hai lần).
+  button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  release(json({ kind: 'message', text: 'Done' }));
+  await screen.findByText('Done');
+  expect(mock).toHaveBeenCalledTimes(1);
+});
+
+test('lỗi mạng hiện alert lỗi và toast lỗi', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+  onError.mockClear();
+  const { container } = render(
+    <>
+      <ViewCard view={checkIn({ kind: 'open' })} returnTo="/" onResult={onResult} onError={onError} />
+      <Toaster />
+    </>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Check-in' }));
+  const toasts = await waitFor(() => {
+    const list = container.querySelector('[data-sonner-toaster]');
+    expect(list).not.toBeNull();
+    return list as HTMLElement;
+  });
+  expect(await within(toasts).findByText('Failed to fetch')).toBeInTheDocument();
+  expect(container.querySelector('[data-sonner-toast]')).toHaveAttribute('data-type', 'error');
+  expect(screen.getAllByRole('alert').some((a) => a.textContent === 'Failed to fetch')).toBe(true);
+  expect(onError).toHaveBeenCalledTimes(1);
+  toast.dismiss();
 });
 
 test('verb lạ hiện thẻ không hợp lệ', async () => {

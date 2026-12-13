@@ -1,12 +1,12 @@
-import type { RequestType, ShiftName } from '@hr-portal/contract';
+import type { ActionRequestDto, RequestType, ShiftName } from '@hr-portal/contract';
 
 import { formatDate, formatTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-/** Gửi một lượt bấm tới `/api/actions`. `busy` là khóa nút đang gửi; mọi nút khác khóa chung cho tới khi xong. */
+/** Gửi một thao tác tới `/api/actions`. `busy` là khóa nút đang gửi; mọi nút khác khóa chung cho tới khi xong. */
 export interface Act {
   busy: string | null;
-  run: (key: string, fields: Record<string, string>) => void;
+  run: (key: string, payload: ActionRequestDto) => void;
 }
 
 /** Thuộc tính khóa/xoay của nút có khóa `key`. */

@@ -1,5 +1,4 @@
 import type {
-  ActionResultDto,
   ClickUpSyncWeekDto,
   LogworkCategoryOptionDto,
   LogworkDayDto,
@@ -47,6 +46,7 @@ import { Switch } from '@/components/ui/switch';
 import { EntryBody, EntryRow, entryKey, LineDialog, LineForm } from '@/components/view-cards/LogworkEditor';
 import { busyProps, type Act } from '@/components/view-cards/shared';
 import { formatDate, formatDateTime, formatLongDate, isoWeekOf, todayVn } from '@/lib/format';
+import { useAction } from '@/lib/use-action';
 import { useApi } from '@/lib/use-api';
 import { useLiveReload } from '@/lib/use-live-reload';
 import { cn } from '@/lib/utils';
@@ -224,34 +224,27 @@ interface Notice {
  * nhưng trang không dùng: xong thì tải lại cả tháng (kể cả khi lỗi, vì server có thể đã ghi). Thông báo hay lỗi hiện ở ngày vừa ghi.
  */
 function useLogworkWrites(onChanged: () => void) {
-  const [busy, setBusy] = useState<string | null>(null);
+  const action = useAction();
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const actFor = (date: string): Act => ({
-    busy,
-    run: (key, fields) => {
-      if (busy !== null) return;
-      setBusy(key);
+    busy: action.busy,
+    run: (key, payload) => {
+      const sent = action.run(key, payload);
+      if (sent === null) return;
       setNotice(null);
-      api.post<ActionResultDto>('/api/actions', fields).then(
-        (result) => {
-          setBusy(null);
-          if (result.kind === 'message') {
-            setNotice({ date, tone: 'info', text: result.text });
-            toast.info(result.text);
-          } else {
-            toast.success('Logwork updated.');
-          }
-          onChanged();
-        },
-        (e: unknown) => {
-          const text = e instanceof Error ? e.message : String(e);
-          setBusy(null);
-          setNotice({ date, tone: 'error', text });
-          toast.error(text);
-          onChanged();
-        },
-      );
+      void sent.then((result) => {
+        if (result.kind === 'message') {
+          setNotice({ date, tone: 'info', text: result.text });
+          toast.info(result.text);
+        } else if (result.kind === 'error') {
+          setNotice({ date, tone: 'error', text: result.text });
+          toast.error(result.text);
+        } else {
+          toast.success('Logwork updated.');
+        }
+        onChanged();
+      });
     },
   });
 
