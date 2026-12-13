@@ -1,16 +1,12 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, test } from 'vitest';
-import { makeTestDeps, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
+import { describe, expect, onTestFinished, test } from 'vitest';
+import { OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { createPgRepos } from '../data/postgres/index.js';
 import { openTestDatabase } from '../data/testing/pglite.js';
-import { createEventHub } from '../realtime/hub.js';
-import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
+import { createHarness } from '../jobs/testing/harness.js';
 import { createServer } from '../server.js';
-import { createInMemoryReferenceData } from '../shared/fakes/in-memory-reference-data.js';
-import { InMemoryExportStore } from '../shared/fakes/in-memory-export-store.js';
-import type { SiteDeps } from './deps.js';
 import { createLoginService } from './login-service.js';
 import { pathOf, safeReturnTo } from './return-to.js';
 import { cookieOptions } from './session.js';
@@ -23,38 +19,26 @@ const HOUR = 3600 * 1000;
 const XLSX = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]);
 
 async function setup() {
-  const t = makeTestDeps(NOW);
-  const { deps, repos } = t;
-  const exportReader = new InMemoryExportStore();
-  const siteDeps: SiteDeps = {
-    ...deps,
-    reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
-    loader: createReportDatasetLoader(repos),
-    exportReader,
-    units: repos.units,
-    referenceData: createInMemoryReferenceData(deps, repos),
-    employeeRepo: repos.employees,
-    clickUp: null,
-    clickUpArchives: repos.clickUpArchives,
-    logworkDrafts: repos.logworkDrafts,
-    events: createEventHub(),
-  };
+  const t = createHarness({ now: NOW, ownerEmail: OWNER_EMAIL, clickUpArchiveEnabled: false, timesheetSyncEnabled: false });
+  const siteDeps = t.siteDeps;
+  const db = await openTestDatabase();
+  onTestFinished(() => db.close());
   const pg = await createPgRepos({
-    db: await openTestDatabase(),
+    db,
     exportsDir: mkdtempSync(path.join(tmpdir(), 'hr-login-app-')),
-    baseUrl: deps.config.site.baseUrl,
-    clock: deps.clock,
+    baseUrl: t.config.site.baseUrl,
+    clock: t.clock,
   });
   const login = createLoginService({
     store: pg.loginStore,
     outbox: pg.outbox,
-    employees: repos.employees,
-    clock: deps.clock,
-    baseUrl: deps.config.site.baseUrl,
-    ownerEmail: deps.config.ownerEmail,
+    employees: t.repos.employees,
+    clock: t.clock,
+    baseUrl: t.config.site.baseUrl,
+    ownerEmail: t.config.ownerEmail,
   });
   const app = createServer(siteDeps, login, { distDir: path.join(tmpdir(), 'khong-co-dist-login') });
-  const pending = () => pg.outbox.listPending(1000, deps.clock.now());
+  const pending = () => pg.outbox.listPending(1000, t.clock.now());
   /** Token trong link đang chờ gửi của `email` (mỗi email chỉ còn một dòng: link mới hủy link cũ). */
   const lastToken = async (email = MEMBER) => {
     const row = (await pending()).find((r) => r.recipient === email)!;
@@ -66,7 +50,7 @@ async function setup() {
       headers: { Origin: origin, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ token, returnTo }).toString(),
     });
-  return { t, deps: siteDeps, pg, app, exportReader, pending, lastToken, verify };
+  return { t, deps: siteDeps, pg, app, exportReader: t.exportStore, pending, lastToken, verify };
 }
 
 const cookieNamed = (res: Response, name: string) => res.headers.getSetCookie().find((c) => c.startsWith(`${name}=`));
