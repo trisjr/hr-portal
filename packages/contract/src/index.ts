@@ -302,6 +302,11 @@ export type ActionResultDto = { kind: 'view'; view: ViewDto } | { kind: 'message
 /** Một thẻ chấm công hôm nay. Khung chưa mở là trạng thái `notOpen` của chính thẻ. */
 export interface TodayPunchDto {
   view: ViewDto;
+  /**
+   * Chỉ để tab web mở từ trước #249 (chưa tải lại) vẫn chạy: giờ mở của thẻ `notOpen`, ngoài ra `null`. Web mới không
+   * đọc trường này. Bỏ ở release sau.
+   */
+  opensAt?: IsoDateTime | null;
 }
 
 export interface TodayDto {

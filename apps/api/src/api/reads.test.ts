@@ -211,11 +211,23 @@ describe('GET /api/today', () => {
     expect((await opens('09:00'))[0]).toBeNull();
   });
 
+  test('opensAt cạnh view (cho tab web cũ): giờ mở của thẻ notOpen, null với thẻ khác', async () => {
+    const { get } = setup('07:45');
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.punches.map((p) => p.opensAt)).toEqual([
+      null,
+      vn(DAY, '12:00').toISOString(),
+      vn(DAY, '13:15').toISOString(),
+      vn(DAY, '17:30').toISOString(),
+    ]);
+  });
+
   test('ca sáng đã có In, trước 12:00: thẻ Check-out sáng là Out sớm (early, hết ca 12:00), không phải notOpen', async () => {
     const { get, seed } = setup('10:00');
     await seed('TNM001', { inMorning: vn(DAY, '08:00') });
     const today = (await (await get('/api/today')).json()) as TodayDto;
     expect(today.punches[1]).toEqual({
+      opensAt: null,
       view: {
         kind: 'checkOut',
         view: {

@@ -153,7 +153,7 @@ describe('contract DTO types', () => {
       now: ISO,
       nextChangeAt: null,
     };
-    expectTypeOf(today.punches).toEqualTypeOf<{ view: ViewDto }[]>();
+    expectTypeOf(today.punches).toEqualTypeOf<{ view: ViewDto; opensAt?: string | null }[]>();
     expectTypeOf(today.pending).toEqualTypeOf<ApprovalListItemDto[]>();
     expectTypeOf(today.sources).toEqualTypeOf<{ hasProxyPunch: boolean }>();
     expectTypeOf(today.shifts.morning).toEqualTypeOf<{ start: string; end: string }>();
