@@ -13,15 +13,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MeDto } from '@hr-portal/contract';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { SHIFTS, vn } from '../../src/bot/testing/fixtures.js';
+import { vn } from '../../src/bot/testing/fixtures.js';
 import type { Database } from '../../src/data/postgres/db.js';
 import { createPgRepos, type PgRepos } from '../../src/data/postgres/index.js';
 import { openTestDatabase } from '../../src/data/testing/pglite.js';
 import { createFlowClient } from '../../src/notify/flow-client.js';
 import { createServer } from '../../src/server.js';
 import { buildService, type Service } from '../../src/service.js';
-import type { Config } from '../../src/shared/config.js';
 import { FakeClock } from '../../src/shared/fakes/fake-clock.js';
+import { testConfig } from '../../src/shared/testing/config.js';
 import { parseLocalDate } from '../../src/shared/time.js';
 import { loadReport } from '../../src/site/reports.js';
 import { postForm, TEST_ORIGIN } from '../../src/site/testing.js';
@@ -34,20 +34,12 @@ const MEMBER = 'tnm001@tenomad.test';
 const ADMIN = 'tnm020@tenomad.test';
 const MIN = 60_000;
 
-const config: Config = {
-  appEnv: 'development',
-  port: 3978,
+// Site gốc của `testConfig` là `TEST_ORIGIN` (= `BASE`).
+const config = testConfig({
   goLiveDate: D,
-  shifts: SHIFTS,
-  site: { baseUrl: BASE, sessionSecret: 'uat-17-session-secret-0123456789abcdef' },
   ownerEmail: 'owner@tenomad.test',
-  data: { dir: './khong-dung', databaseUrl: 'postgres://khong-dung/db' },
   notify: { flowUrls: [], flowSecret: SECRET, adminChatId: null },
-  devClockStart: null,
-  clickUp: { archiveToken: null },
-  timesheet: null,
-  mcp: { enabled: false },
-};
+});
 
 interface FlowCall {
   secret: string | undefined;
