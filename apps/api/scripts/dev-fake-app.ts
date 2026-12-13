@@ -6,14 +6,13 @@ import { Hono } from 'hono';
 import { FIXTURE_EMPLOYEES, makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
 import { DEFAULT_SCHEDULER_OPTIONS } from '../src/jobs/scheduler.js';
 import { syncTimesheet, type TimesheetSyncTrigger } from '../src/jobs/timesheet-sync.js';
-import { createReferenceData } from '../src/jobs/reference-data.js';
 import { createEventHub } from '../src/realtime/hub.js';
 import { withSignals } from '../src/realtime/signalling-repos.js';
 import { createReportBuilder, createReportDatasetLoader } from '../src/reports/index.js';
 import { createServer, webDistDir } from '../src/server.js';
 import { FakeClickUp } from '../src/shared/fakes/fake-clickup.js';
 import { FakeTimesheetList } from '../src/shared/fakes/fake-timesheet-list.js';
-import { InMemoryEmployeeWriter } from '../src/shared/fakes/in-memory-employee-writer.js';
+import { createInMemoryReferenceData } from '../src/shared/fakes/in-memory-reference-data.js';
 import { InMemoryExportStore } from '../src/shared/fakes/in-memory-export-store.js';
 import { instantAt, localDateOf, parseLocalDate, parseLocalTime } from '../src/shared/time.js';
 import type { SiteDeps } from '../src/site/deps.js';
@@ -99,15 +98,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     loader: createReportDatasetLoader(t.repos),
     exportReader: new InMemoryExportStore(),
     units: t.repos.units,
-    referenceData: createReferenceData({
-      ...deps,
-      ...signalled,
-      hrWriter: new InMemoryEmployeeWriter(t.repos.employees),
-      holidayWriter: t.repos.holidays,
-      swapWorkdayWriter: t.repos.swapWorkdays,
-      units: t.repos.units,
-      refreshCache: () => Promise.resolve(),
-    }),
+    referenceData: createInMemoryReferenceData({ ...deps, ...signalled }, t.repos),
     employeeRepo: t.repos.employees,
     clickUp,
     clickUpArchives: t.repos.clickUpArchives,

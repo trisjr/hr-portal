@@ -1,10 +1,9 @@
 import type { MeDto } from '@hr-portal/contract';
 import { expect, test } from 'vitest';
 import { makeTestDeps, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
-import { createReferenceData } from '../jobs/reference-data.js';
 import { createEventHub } from '../realtime/hub.js';
 import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
-import { InMemoryEmployeeWriter } from '../shared/fakes/in-memory-employee-writer.js';
+import { createInMemoryReferenceData } from '../shared/fakes/in-memory-reference-data.js';
 import { InMemoryExportStore } from '../shared/fakes/in-memory-export-store.js';
 import type { SiteDeps } from '../site/deps.js';
 import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
@@ -21,7 +20,7 @@ function setup() {
     loader: createReportDatasetLoader(repos),
     exportReader: new InMemoryExportStore(),
     units: repos.units,
-    referenceData: createReferenceData({ ...deps, hrWriter: new InMemoryEmployeeWriter(repos.employees), holidayWriter: repos.holidays, swapWorkdayWriter: repos.swapWorkdays, units: repos.units, refreshCache: () => Promise.resolve() }),
+    referenceData: createInMemoryReferenceData(deps, repos),
     employeeRepo: repos.employees,
     clickUp: null,
     clickUpArchives: repos.clickUpArchives,

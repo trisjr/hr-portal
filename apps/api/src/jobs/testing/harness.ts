@@ -17,10 +17,11 @@ import { createInMemoryRepos } from '../../shared/fakes/in-memory-repos.js';
 import { RecordingCardSender } from '../../shared/fakes/recording-card-sender.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { ShiftConfig } from '../../shared/ports/attendance-rules.js';
+import type { ReferenceDataWriter } from '../../shared/ports/reference-data.js';
 import { parseLocalDate, type LocalDate } from '../../shared/time.js';
 import { createRepoCache } from '../cache.js';
 import { createJobs } from '../index.js';
-import { createReferenceData, type ReferenceDataDeps, type ReferenceDataWriter } from '../reference-data.js';
+import { createReferenceData, type ReferenceDataDeps } from '../reference-data.js';
 import type { JobDeps, Jobs } from '../types.js';
 import { FaultyCardSender } from './faulty-card-sender.js';
 

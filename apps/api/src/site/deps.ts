@@ -1,10 +1,10 @@
 import type { BotDeps } from '../bot/deps.js';
-import type { ReferenceDataWriter } from '../jobs/reference-data.js';
 import type { TimesheetSyncStart } from '../jobs/types.js';
 import type { ClickUpPort } from '../shared/ports/clickup.js';
 import type { EventHub } from '../shared/ports/events.js';
 import type { ExportReader } from '../shared/ports/export-store.js';
 import type { PersonalAccessTokenStore } from '../shared/ports/personal-access-tokens.js';
+import type { ReferenceDataWriter } from '../shared/ports/reference-data.js';
 import type { ClickUpArchiveRepo, EmployeeRepo, LogworkDraftRepo, UnitRepo } from '../shared/ports/repos.js';
 import type { ReportBuilder, ReportDatasetLoader } from '../shared/ports/reports.js';
 

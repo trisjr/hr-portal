@@ -1,7 +1,7 @@
 import type { ClickUpSyncWeekDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { vn } from '../bot/testing/fixtures.js';
-import { createHarness } from '../jobs/testing/harness.js';
+import { createHarness, type Harness } from '../jobs/testing/harness.js';
 import { parseLocalDate } from '../shared/time.js';
 import { sessionCookie } from '../site/testing.js';
 import { createApi } from './app.js';
@@ -9,6 +9,11 @@ import { CLICKUP_NO_FOLDER, CLICKUP_NO_UNIT } from './clickup-sync.js';
 
 const MEMBER = 'tnm001@tenomad.test';
 const FOLDER = '901813005462';
+
+/** Từ giờ làm mới cache sau khi ghi luôn lỗi (DB vẫn ghi được), như mất kết nối lúc đọc lại. */
+const failRefresh = (h: Harness) => {
+  h.siteDeps.referenceData = h.buildReferenceData({ refreshCache: () => Promise.reject(new Error('mất kết nối')) });
+};
 
 /**
  * Thứ 4 của tuần 2026-W50 (07/12 – 13/12), Sprint 24 đang chạy. `refreshFails`: làm mới cache sau khi ghi luôn lỗi (DB
@@ -24,10 +29,7 @@ async function setup(options: { now?: Date; clickUpArchiveEnabled?: boolean; ref
   const ocean = (await h.repos.units.list()).find((u) => u.name === 'Ocean')!;
   await h.repos.units.setClickUpFolder(ocean.id, FOLDER);
   await h.cache.refresh();
-  if (options.refreshFails === true) {
-    const failing = () => Promise.reject(new Error('mất kết nối'));
-    h.siteDeps.referenceData = h.buildReferenceData({ refreshCache: failing });
-  }
+  if (options.refreshFails === true) failRefresh(h);
   const app = createApi(h.siteDeps);
   const origin = new URL(h.siteDeps.config.site.baseUrl).origin;
   const cookie = (upn: string) => sessionCookie(h.siteDeps, upn);
@@ -183,8 +185,7 @@ describe('DB đã ghi mà làm mới cache lỗi', () => {
   test('tắt: vẫn 200, cờ tắt', async () => {
     const s = await setup();
     await s.toggle(true);
-    const failing = () => Promise.reject(new Error('mất kết nối'));
-    s.h.siteDeps.referenceData = s.h.buildReferenceData({ refreshCache: failing });
+    failRefresh(s.h);
 
     const dto = await s.toggle(false);
 
