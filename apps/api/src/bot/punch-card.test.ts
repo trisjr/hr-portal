@@ -13,18 +13,18 @@ const recordWith = (patch: Partial<AttendanceRecord> | null): AttendanceRecord |
 
 type Row = [name: string, card: 'CHECK_IN' | 'CHECK_OUT', shift: ShiftName, record: Partial<AttendanceRecord> | null, now: Date, expected: PunchCardState];
 
-const open = (next: string): PunchCardState => ({ phase: { kind: 'open' }, earlyOutAt: null, nextChangeAt: at(next) });
+const open = (next: string): PunchCardState => ({ phase: { kind: 'open' }, earlyOutAt: null, nextWindowEdgeAt: at(next) });
 /** Khung chưa mở: thẻ ghi giờ mở và đổi đúng lúc đó. */
-const notOpen = (opens: string): PunchCardState => ({ phase: { kind: 'notOpen', opensAt: at(opens) }, earlyOutAt: null, nextChangeAt: at(opens) });
+const notOpen = (opens: string): PunchCardState => ({ phase: { kind: 'notOpen', opensAt: at(opens) }, earlyOutAt: null, nextWindowEdgeAt: at(opens) });
 const done = (punch: string, earlyOut: string | null = null, inputClosesAt: string | null = null): PunchCardState => ({
   phase: { kind: 'done', at: at(punch), inputClosesAt: inputClosesAt === null ? null : at(inputClosesAt) },
   earlyOutAt: earlyOut === null ? null : at(earlyOut),
-  nextChangeAt: null,
+  nextWindowEdgeAt: null,
 });
 const expired = (earlyOut: string | null = null): PunchCardState => ({
   phase: { kind: 'expired' },
   earlyOutAt: earlyOut === null ? null : at(earlyOut),
-  nextChangeAt: null,
+  nextWindowEdgeAt: null,
 });
 
 // Khung (cấu hình test): In sáng [07:45, 12:00), Out sáng [12:00, 13:30), In chiều [13:15, 17:30), Out chiều [17:30, 23:59).
@@ -53,8 +53,9 @@ const rows: Row[] = [
   ['trước khung Out, ca chưa có In: notOpen, mở và đổi lúc hết ca', 'CHECK_OUT', 'MORNING', null, at('11:00'), notOpen('12:00')],
   ['trước khung Out chiều, ca chưa có In: notOpen, mở lúc 17:30', 'CHECK_OUT', 'AFTERNOON', null, at('16:00'), notOpen('17:30')],
   ['đúng giờ mở khung Out, ca chưa có In: open', 'CHECK_OUT', 'MORNING', null, at('12:00'), open('13:30')],
-  ['trước khung Out, ca có In: Out sớm, đổi lúc hết ca', 'CHECK_OUT', 'MORNING', { inMorning: at('08:05') }, at('11:00'), { phase: { kind: 'early', endsAt: at('12:00') }, earlyOutAt: null, nextChangeAt: at('12:00') }],
-  ['Out sớm chiều, ca có In: đổi lúc hết ca', 'CHECK_OUT', 'AFTERNOON', { inAfternoon: at('13:30') }, at('16:00'), { phase: { kind: 'early', endsAt: at('17:30') }, earlyOutAt: null, nextChangeAt: at('17:30') }],
+  ['trước khung Out, ca có In: Out sớm, đổi lúc hết ca', 'CHECK_OUT', 'MORNING', { inMorning: at('08:05') }, at('11:00'), { phase: { kind: 'early', endsAt: at('12:00') }, earlyOutAt: null, nextWindowEdgeAt: at('12:00') }],
+  ['Out sớm chiều, ca có In: đổi lúc hết ca', 'CHECK_OUT', 'AFTERNOON', { inAfternoon: at('13:30') }, at('16:00'), { phase: { kind: 'early', endsAt: at('17:30') }, earlyOutAt: null, nextWindowEdgeAt: at('17:30') }],
+  ['trước khung Out chiều, chỉ có In sáng: notOpen, không phải Out sớm', 'CHECK_OUT', 'AFTERNOON', { inMorning: at('08:05') }, at('16:00'), notOpen('17:30')],
   ['đúng giờ mở khung Out, ca có In: open, đổi lúc khung đóng', 'CHECK_OUT', 'MORNING', { inMorning: at('08:05') }, at('12:00'), open('13:30')],
   ['đúng giờ đóng khung Out, chưa có Out: expired', 'CHECK_OUT', 'MORNING', { inMorning: at('08:05') }, at('13:30'), expired()],
   ['Out chiều 23:58:59: còn mở, đổi lúc 23:59', 'CHECK_OUT', 'AFTERNOON', null, new Date(at('23:58').getTime() + 59_000), open('23:59')],

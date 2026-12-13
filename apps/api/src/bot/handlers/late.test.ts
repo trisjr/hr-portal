@@ -5,7 +5,7 @@ import { addDays, parseLocalDate } from '../../shared/time.js';
 import { D, makeTestDeps, messageOf, newRequest, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
 import { expectView } from '../testing/views.js';
 import { viewOfIntent } from '../views.js';
-import { assessLate } from '../punch-card.js';
+import { assessLate } from '../assess-late.js';
 import { handleLateReason } from './late.js';
 
 const at = (t: string) => vn('2026-12-07', t);

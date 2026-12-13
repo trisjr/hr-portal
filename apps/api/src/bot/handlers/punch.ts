@@ -66,8 +66,8 @@ async function writeSelfPunch(
 
 /** Thẻ chấm công `card` của người bấm lúc `now`, đọc lại qua `punchCardOf` (sau lượt ghi nếu có). */
 async function cardResult(deps: BotDeps, actor: Employee, a: PunchAction, now: Date): Promise<ActionResult> {
-  const card = await punchCardOf(deps, { personnelId: actor.personnelId, card: a.card, workDate: a.workDate, shift: a.shift, now });
-  return viewResult(card.view);
+  const punchCard = await punchCardOf(deps, { personnelId: actor.personnelId, card: a.card, workDate: a.workDate, shift: a.shift, now });
+  return viewResult(punchCard.view);
 }
 
 /**
@@ -96,10 +96,11 @@ async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, no
   const early = now < window.start;
   const existing = await deps.attendance.get(id);
 
-  // Đã có Out (kể cả Out sớm, Out chấm hộ ở ca chưa có In) hoặc khung đã đóng: không ghi, không đọc lại logwork.
-  if ((existing?.[slot] ?? null) !== null || now >= window.end) return cardResult(deps, actor, a, now);
-
-  if (early && (existing?.[slotOf('CHECK_IN', a.shift)] ?? null) === null) return cardResult(deps, actor, a, now);
+  const hasOut = (existing?.[slot] ?? null) !== null;
+  const hasIn = (existing?.[slotOf('CHECK_IN', a.shift)] ?? null) !== null;
+  // Không ghi, không đọc lại logwork: đã có Out (kể cả Out sớm, Out chấm hộ ở ca chưa có In), khung đã đóng, hoặc trước
+  // giờ hết ca mà ca chưa có In (thẻ `notOpen`).
+  if (hasOut || now >= window.end || (early && !hasIn)) return cardResult(deps, actor, a, now);
 
   // Ghi chú chỉ đi cùng Out sớm; Out từ giờ hết ca không lưu ghi chú.
   const note = early ? (a.note ?? null) : null;
