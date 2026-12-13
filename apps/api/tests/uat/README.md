@@ -54,7 +54,7 @@ thông báo tới điện thoại, link mở đúng trang, đăng nhập Entra t
 ## 3. Stress test (UAT #7, DoD P2 D9)
 
 - Lõi: `scripts/stress/stress.ts` (`runStress(instances, workDate)` trả báo cáo kiểm được). Test: `scripts/stress/stress.test.ts`
-  và `uat-07-stress-25-nguoi.test.ts`, chạy trên một instance Postgres trong bộ nhớ (PGlite, `pgStressWorld` trong `scripts/stress/testing.ts`).
+  và `uat-07-stress-25-nguoi.test.ts`, chạy trên một instance dựng bằng lõi lắp ráp (`buildCore`, qua `stressCore`) và Postgres trong bộ nhớ (PGlite, `pgStressWorld` trong `scripts/stress/testing.ts`).
 - CLI: `pnpm stress [--date YYYY-MM-DD]` (`scripts/stress/run.ts`), đọc `.env` bằng `loadConfig`, chạy trên một Postgres tạm
   trong bộ nhớ (PGlite), không đụng `DATABASE_URL`; file xuất vào thư mục tạm, xóa khi xong. Không có `--date` thì lấy ngày làm việc đầu tiên, từ khoảng 10 năm sau
   ngày chạy, chưa có bản ghi STRESS nào.

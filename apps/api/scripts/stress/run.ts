@@ -1,17 +1,18 @@
 // Stress test trên Postgres (UAT #7). Chạy: `pnpm stress [--date YYYY-MM-DD]`.
 //
-// Ghi vào một Postgres trong bộ nhớ (PGlite), không đụng `DATABASE_URL`; file xuất vào thư mục tạm, xóa khi xong. Nhân viên STRESS-01..25 và nhật ký thẻ chỉ
-// nằm trong bộ nhớ; không gửi thẻ đi đâu.
+// Ghi vào một Postgres trong bộ nhớ (PGlite), không đụng `DATABASE_URL`; file xuất vào thư mục tạm, xóa khi xong. Nhân viên STRESS-01..25 và nhật ký thẻ
+// nằm trong DB đó; không gửi thẻ đi đâu. Service dựng qua lõi lắp ráp (`buildCore`) như production.
 // Định nghĩa "lượt" và thước đo: tests/uat/README.md.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPgRepos } from '../../src/data/postgres/index.js';
 import { openMemoryDatabase } from '../../src/data/testing/pglite-database.js';
+import { consoleLogger } from '../../src/service.js';
 import { systemClock } from '../../src/shared/clock.js';
 import { ConfigError, loadConfig } from '../../src/shared/config.js';
 import { addDays, localDateOf, parseLocalDate, type LocalDate } from '../../src/shared/time.js';
-import { findFreshWorkDate, formatReport, runStress, stressDeps, stressIdentities, createStressUnit } from './stress.js';
+import { createStressUnit, findFreshWorkDate, formatReport, runStress, seedStressEmployees, stressCore } from './stress.js';
 
 /** Không có `--date` thì tìm ngày làm việc trống từ khoảng 10 năm sau ngày chạy. */
 const DEFAULT_OFFSET_DAYS = 3653;
@@ -35,15 +36,8 @@ async function main(dir: string): Promise<boolean> {
       clock: systemClock,
       create: true,
     });
-    const shared = stressIdentities(systemClock, config.goLiveDate, await createStressUnit(pg.repos.units));
-    const deps = stressDeps(pg.repos, shared, {
-      clock: systemClock,
-      config,
-      logger: {
-        info: (msg, meta) => console.log(msg, JSON.stringify(meta ?? {})),
-        error: (msg, meta) => console.error(msg, JSON.stringify(meta ?? {})),
-      },
-    });
+    await seedStressEmployees(pg.writer, config.goLiveDate, await createStressUnit(pg.repos.units));
+    const { deps } = stressCore(pg, { config, clock: systemClock, logger: consoleLogger });
     const workDate =
       dateArg(process.argv.slice(2)) ??
       (await findFreshWorkDate(deps, addDays(localDateOf(systemClock.now()), DEFAULT_OFFSET_DAYS)));

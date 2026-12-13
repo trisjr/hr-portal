@@ -8,21 +8,24 @@
  * "lượt" và thước đo ở tests/uat/README.md. Lõi stress (`scripts/stress/stress.ts`) gọi thẳng handler `routeAction`,
  * ở đây trên Postgres (PGlite); `pnpm stress` chạy cùng lõi trên một PGlite trong bộ nhớ.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { formatReport, runStress, STRESS_IDS } from '../../scripts/stress/stress.js';
 import { FAKE_WORK_DATE, pgStressWorld } from '../../scripts/stress/testing.js';
 import { vn } from '../../src/bot/testing/fixtures.js';
-import type { ExportReader } from '../../src/shared/ports/export-store.js';
-import type { ReportBuilder, ReportDatasetLoader } from '../../src/shared/ports/reports.js';
 import { createApi } from '../../src/api/app.js';
-import { createReferenceData } from '../../src/jobs/reference-data.js';
-import { createEventHub } from '../../src/realtime/hub.js';
-import type { SiteDeps } from '../../src/site/deps.js';
+import { ATTENDANCE_TOPIC, type Signal } from '../../src/shared/ports/events.js';
 import { sessionCookie } from '../../src/site/testing.js';
 
 describe('UAT #7: 25 người bấm đồng thời, store Postgres', () => {
+  const cleanups: (() => Promise<void> | void)[] = [];
+  afterEach(async () => {
+    for (const c of cleanups.splice(0).reverse()) await c();
+  });
+
   it('25 bản ghi mới đủ In sáng; 25 lượt vào 1 bản ghi đủ mốc, đủ 24 dòng log; 0 reject, 0 notice', async () => {
-    const { instances } = await pgStressWorld();
+    const world = await pgStressWorld();
+    cleanups.push(world.close);
+    const { instances } = world;
 
     const r = await runStress(instances, FAKE_WORK_DATE);
 
@@ -32,30 +35,14 @@ describe('UAT #7: 25 người bấm đồng thời, store Postgres', () => {
     expect(await instances[0]!.attendance.listInRange(FAKE_WORK_DATE, FAKE_WORK_DATE)).toHaveLength(25);
   });
 
-  it('25 POST /api/actions punch confirm song song qua createApi: đúng 25 bản ghi, không lượt nào lỗi', async () => {
-    const { instances, lines, clock, repos, writer } = await pgStressWorld();
+  it('25 POST /api/actions punch confirm song song qua createApi trên lõi: đúng 25 bản ghi, không lượt nào lỗi, có tín hiệu realtime', async () => {
+    const world = await pgStressWorld();
+    cleanups.push(world.close);
+    const { cores, lines, clock } = world;
     clock.set(vn(FAKE_WORK_DATE, '08:00'));
-    // Chỉ route chấm công được gọi, nên bộ dựng báo cáo không bị dùng tới.
-    const deps: SiteDeps = {
-      ...instances[0]!,
-      reports: {} as ReportBuilder,
-      loader: {} as ReportDatasetLoader,
-      exportReader: {} as ExportReader,
-      units: {} as SiteDeps['units'],
-      referenceData: createReferenceData({
-        ...instances[0]!,
-        hrWriter: writer,
-        units: repos.units,
-        holidayWriter: repos.holidays,
-        swapWorkdayWriter: repos.swapWorkdays,
-        refreshCache: () => Promise.resolve(),
-      }),
-      employeeRepo: {} as SiteDeps['employeeRepo'],
-      clickUp: null,
-      clickUpArchives: {} as SiteDeps['clickUpArchives'],
-      logworkDrafts: {} as SiteDeps['logworkDrafts'],
-      events: createEventHub(),
-    };
+    const deps = cores[0]!.siteDeps;
+    const signals: Signal[] = [];
+    cleanups.push(deps.events.connect('STRESS-25', [ATTENDANCE_TOPIC], { send: (s) => signals.push(s), close: () => undefined }));
     const app = createApi(deps);
     const origin = new URL(deps.config.site.baseUrl).origin;
 
@@ -86,5 +73,6 @@ describe('UAT #7: 25 người bấm đồng thời, store Postgres', () => {
     const stored = await deps.attendance.listInRange(FAKE_WORK_DATE, FAKE_WORK_DATE);
     expect(stored.map((r) => r.personnelId).sort()).toEqual([...STRESS_IDS].sort());
     expect(stored.every((r) => r.inMorning?.getTime() === vn(FAKE_WORK_DATE, '08:00').getTime())).toBe(true);
+    expect(signals.length).toBeGreaterThanOrEqual(25);
   });
 });
