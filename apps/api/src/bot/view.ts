@@ -5,7 +5,7 @@ import type { LogworkCategoryOption, LogworkEntry } from '../shared/model/logwor
 import type { HrRequest } from '../shared/model/request.js';
 import type { LocalDate } from '../shared/time.js';
 
-// Hình dạng trạng thái của từng thẻ định nghĩa ở contract; phía API dùng `Date` thay cho chuỗi ISO.
+// Hình dạng trạng thái của từng màn hình định nghĩa ở contract; phía API dùng `Date` thay cho chuỗi ISO.
 export type LatePrompt = LatePromptDto;
 export type CheckInState = CheckInStateDto<Date>;
 export type CheckOutState = CheckOutStateDto<Date>;

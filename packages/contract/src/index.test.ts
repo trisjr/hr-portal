@@ -61,7 +61,10 @@ describe('contract DTO types', () => {
     expectTypeOf<ApprovalViewDto['state']>().toEqualTypeOf<ApprovalStateDto>();
 
     expectTypeOf<Extract<CheckInStateDto, { kind: 'notOpen' }>['opensAt']>().toEqualTypeOf<string>();
+    expectTypeOf<Extract<CheckInStateDto, { kind: 'expired' }>['inAt']>().toEqualTypeOf<string | null>();
+    expectTypeOf<Extract<CheckInStateDto, { kind: 'expired' }>['outAt']>().toEqualTypeOf<string | null>();
     expectTypeOf<Extract<CheckInStateDto, { kind: 'done' }>['inAt']>().toEqualTypeOf<string>();
+    expectTypeOf<Extract<CheckInStateDto, { kind: 'done' }>['outAt']>().toEqualTypeOf<string | null>();
     expectTypeOf<Extract<CheckInStateDto<Date>, { kind: 'notOpen' }>['opensAt']>().toEqualTypeOf<Date>();
     expectTypeOf<Extract<CheckInStateDto<Date>, { kind: 'expired' }>['inAt']>().toEqualTypeOf<Date | null>();
     expectTypeOf<Extract<CheckInStateDto<Date>, { kind: 'done' }>['inAt']>().toEqualTypeOf<Date>();
@@ -109,7 +112,6 @@ describe('contract DTO types', () => {
     const requester = { personnelId: 'E1', fullName: 'A', unit: null } as const;
     const punches = { inMorning: ISO, outMorning: null, inAfternoon: null, outAfternoon: null } as const;
     const views: ViewDto[] = [
-      { kind: 'approval', view: { request, requester, punches: null, state: { kind: 'forbidden' } } },
       { kind: 'approval', view: { request, requester, punches, state: { kind: 'forbidden' } } },
     ];
     expectTypeOf(views).toEqualTypeOf<ViewDto[]>();

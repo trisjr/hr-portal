@@ -3,6 +3,8 @@
  * verb thao tác và các câu 403), không import từ `apps/api`.
  * Mỗi kiểu phản chiếu một kiểu trong `apps/api/src`, với `Date` → chuỗi ISO 8601 và
  * `LocalDate` (`YYYY-MM-DD`) / `LocalTime` (`HH:MM`) → `string`.
+ * Riêng các union trạng thái màn hình (`…StateDto<Time>`, `LatePromptDto`) đi chiều ngược lại: định nghĩa một lần ở đây,
+ * `Time` mặc định là chuỗi ISO, API dùng bản `<Date>`.
  */
 
 /** Chuỗi ISO 8601, bản JSON của `Date`. */
@@ -300,7 +302,7 @@ export interface CheckOutViewDto {
   state: CheckOutStateDto;
 }
 
-/** Trạng thái thẻ duyệt đơn; `Time` như `CheckInStateDto`. */
+/** Trạng thái màn duyệt đơn; `Time` như `CheckInStateDto`. */
 export type ApprovalStateDto<Time = IsoDateTime> =
   /** Đơn còn mở. `heldBy`: Admin đã chọn Pending (đơn `PENDING`), `null` khi chưa ai xử lý. */
   | { kind: 'pending'; approveBlocked: 'WEEK_USED' | null; heldBy: { name: string; at: Time } | null }
