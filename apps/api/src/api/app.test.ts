@@ -1,33 +1,15 @@
 import type { MeDto } from '@hr-portal/contract';
 import { expect, test } from 'vitest';
-import { makeTestDeps, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
-import { createEventHub } from '../realtime/hub.js';
-import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
-import { createInMemoryReferenceData } from '../shared/fakes/in-memory-reference-data.js';
-import { InMemoryExportStore } from '../shared/fakes/in-memory-export-store.js';
-import type { SiteDeps } from '../site/deps.js';
+import { OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
+import { createHarness } from '../jobs/testing/harness.js';
 import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
 import { createApi } from './app.js';
 
 const NOW = vn('2026-12-07', '09:00');
 
 function setup() {
-  const t = makeTestDeps(NOW);
-  const { deps, repos } = t;
-  const siteDeps: SiteDeps = {
-    ...deps,
-    reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
-    loader: createReportDatasetLoader(repos),
-    exportReader: new InMemoryExportStore(),
-    units: repos.units,
-    referenceData: createInMemoryReferenceData(deps, repos),
-    employeeRepo: repos.employees,
-    clickUp: null,
-    clickUpArchives: repos.clickUpArchives,
-    logworkDrafts: repos.logworkDrafts,
-    events: createEventHub(),
-  };
-  return { t, deps: siteDeps, app: createApi(siteDeps) };
+  const t = createHarness({ now: NOW, ownerEmail: OWNER_EMAIL, clickUpArchiveEnabled: false, timesheetSyncEnabled: false });
+  return { t, deps: t.siteDeps, app: createApi(t.siteDeps) };
 }
 
 test('GET /api/me không có phiên: 401 JSON, không redirect', async () => {

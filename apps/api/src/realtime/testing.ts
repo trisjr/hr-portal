@@ -4,33 +4,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Hono } from 'hono';
 import { onTestFinished } from 'vitest';
-import { SHIFTS, vn } from '../bot/testing/fixtures.js';
+import { vn } from '../bot/testing/fixtures.js';
 import { createPgRepos } from '../data/postgres/index.js';
 import { openTestDatabase } from '../data/testing/pglite.js';
 import { createServer } from '../server.js';
 import { buildService } from '../service.js';
-import type { Config } from '../shared/config.js';
 import { FakeClock } from '../shared/fakes/fake-clock.js';
 import type { Employee } from '../shared/model/employee.js';
+import { testConfig } from '../shared/testing/config.js';
 import { parseLocalDate, type LocalDate } from '../shared/time.js';
 import { sessionCookie, stubLogin, TEST_ORIGIN } from '../site/testing.js';
 
 export const REALTIME_DAY: LocalDate = parseLocalDate('2026-12-07');
 
-const config: Config = {
-  appEnv: 'development',
-  port: 3978,
-  goLiveDate: parseLocalDate('2026-12-01'),
-  shifts: SHIFTS,
-  site: { baseUrl: TEST_ORIGIN, sessionSecret: 'realtime-test-session-secret-0123456789' },
-  ownerEmail: 'owner@tenomad.com',
-  data: { dir: './khong-dung', databaseUrl: 'postgres://khong-dung/db' },
-  notify: { flowUrls: [], flowSecret: null, adminChatId: null },
-  devClockStart: null,
-  clickUp: { archiveToken: null },
-  timesheet: null,
-  mcp: { enabled: false },
-};
 
 type Person = Pick<Employee, 'personnelId' | 'fullName' | 'role'>;
 
@@ -147,7 +133,8 @@ export async function realtimeSetup(at = '08:05') {
     clickUpSyncEnabled: false,
   });
   for (const p of PEOPLE) await pg.writer.upsertEmployee(employee(p));
-  const service = await buildService(config, {
+  // Site gốc của `testConfig` là `TEST_ORIGIN`; Ngày go-live 2026-12-01.
+  const service = await buildService(testConfig(), {
     repos: pg.repos,
     outbox: pg.outbox,
     loginStore: pg.loginStore,

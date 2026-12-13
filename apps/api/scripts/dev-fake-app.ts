@@ -1,19 +1,19 @@
 // Chỉ dùng để dev. Không import từ `src/` production và không được nối vào `src/main.ts`.
 //
-// Dựng một server giả dữ liệu cho FE chạy thử khi chưa có `.env` thật (Entra, SharePoint): repo trong bộ nhớ
-// của `makeTestDeps`, đăng nhập giả bằng `/dev-login`. Từ chối chạy khi `APP_ENV` khác `development`.
+// Dựng một server giả dữ liệu cho FE chạy thử khi chưa có `.env` thật (Entra, SharePoint): lõi `buildCore` của production
+// trên repo trong bộ nhớ, đăng nhập giả bằng `/dev-login`. Từ chối chạy khi `APP_ENV` khác `development`.
 import { Hono } from 'hono';
-import { FIXTURE_EMPLOYEES, makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
-import { DEFAULT_SCHEDULER_OPTIONS } from '../src/jobs/scheduler.js';
-import { syncTimesheet, type TimesheetSyncTrigger } from '../src/jobs/timesheet-sync.js';
-import { createEventHub } from '../src/realtime/hub.js';
-import { withSignals } from '../src/realtime/signalling-repos.js';
-import { createReportBuilder, createReportDatasetLoader } from '../src/reports/index.js';
+import { FIXTURE_EMPLOYEES, OWNER_EMAIL, SHIFTS, vn } from '../src/bot/testing/fixtures.js';
 import { createServer, webDistDir } from '../src/server.js';
+import { buildCore } from '../src/service.js';
 import { FakeClickUp } from '../src/shared/fakes/fake-clickup.js';
+import { FakeClock } from '../src/shared/fakes/fake-clock.js';
 import { FakeTimesheetList } from '../src/shared/fakes/fake-timesheet-list.js';
-import { createInMemoryReferenceData } from '../src/shared/fakes/in-memory-reference-data.js';
+import { InMemoryEmployeeWriter } from '../src/shared/fakes/in-memory-employee-writer.js';
 import { InMemoryExportStore } from '../src/shared/fakes/in-memory-export-store.js';
+import { createInMemoryRepos } from '../src/shared/fakes/in-memory-repos.js';
+import { RecordingCardSender } from '../src/shared/fakes/recording-card-sender.js';
+import { testConfig } from '../src/shared/testing/config.js';
 import { instantAt, localDateOf, parseLocalDate, parseLocalTime } from '../src/shared/time.js';
 import type { SiteDeps } from '../src/site/deps.js';
 import { startSession } from '../src/site/session.js';
@@ -37,7 +37,7 @@ export function assertDevelopment(env: Record<string, string | undefined>): void
   }
 }
 
-/** Vai trong `/dev-login?as=<vai>`, ứng với người trong fixture của `makeTestDeps`. */
+/** Vai trong `/dev-login?as=<vai>`, ứng với người trong `FIXTURE_EMPLOYEES` (owner là `OWNER_EMAIL`). */
 export const DEV_ROLES = ['member', 'head', 'admin', 'ceo', 'owner', 'unknown'] as const;
 export type DevRole = (typeof DEV_ROLES)[number];
 
@@ -50,18 +50,19 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
   const start = startRaw ? new Date(startRaw) : DEFAULT_NOW;
   if (Number.isNaN(start.getTime())) throw new Error(`DEV_CLOCK_START không hợp lệ: ${startRaw}`);
 
-  const t = makeTestDeps(start);
-  const { deps } = t;
+  const clock = new FakeClock(start);
+  const repos = createInMemoryRepos(clock);
+  const people = repos.employees.seed(FIXTURE_EMPLOYEES);
   // Danh mục Unit gồm các Unit người giả đang thuộc, để trang Units và form Nhân viên có dữ liệu.
-  t.repos.units.seedFromEmployees(FIXTURE_EMPLOYEES);
+  repos.units.seedFromEmployees(people);
   // Ngày lễ để thử trang Ngày lễ: một chuỗi nhiều ngày đã khóa và một ngày lẻ còn sửa được, xa ngày đồng hồ đứng (07/12).
-  t.repos.holidays.seed([
+  repos.holidays.seed([
     { date: parseLocalDate('2026-09-01'), name: 'Quốc khánh' },
     { date: parseLocalDate('2026-09-02'), name: 'Quốc khánh' },
     { date: parseLocalDate('2026-12-31'), name: 'Tất niên' },
   ]);
   // Ngày làm thay để thử mục Ngày làm thay của trang Ngày lễ: một Thứ 7 đã khóa, một Thứ 7 còn sửa được.
-  t.repos.swapWorkdays.seed([
+  repos.swapWorkdays.seed([
     { date: parseLocalDate('2026-10-10'), name: 'Làm bù Quốc khánh' },
     { date: parseLocalDate('2026-12-19'), name: 'Làm bù Tết Dương lịch' },
   ]);
@@ -71,50 +72,37 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     { id: '901800000001', name: 'Sprint 24 (30/11 - 13/12)', status: 'active' },
     { id: '901800000002', name: 'Backlog' },
   ]);
-  // Như `service.ts`: repo ghi phát tín hiệu realtime để thử trang Today tự cập nhật giữa hai tab.
-  const events = createEventHub();
-  // List Bảng giờ giả: dev-fake không chạy lịch jobs, nên `/dev-timesheet` thay cho slot 23:00 và nút sync tay chạy thẳng job.
+  const exportStore = new InMemoryExportStore();
+  // List Bảng giờ giả: không có lịch jobs, nên `/dev-timesheet` chạy một lượt sync tay qua `jobs` của lõi thay cho slot 23:00.
   const timesheet = new FakeTimesheetList();
-  const runTimesheetSync = (trigger: TimesheetSyncTrigger) =>
-    syncTimesheet(
-      { ...siteDeps, units: t.repos.units, refreshCache: () => Promise.resolve(), timesheet, timesheetHashes: t.repos.timesheetHashes },
-      { workDate: localDateOf(t.clock.now()), mode: 'tick', now: t.clock.now(), budgetMs: DEFAULT_SCHEDULER_OPTIONS.timesheetSlotTimeoutMs, trigger },
-    );
-  // Bản ghi phát tín hiệu realtime; module dữ liệu nền cũng ghi qua đây khi tính lại công.
-  const signalled = withSignals(
-    {
-      attendance: deps.attendance,
-      requests: deps.requests,
-      logworkEntries: deps.logworkEntries,
-      logworkDrafts: t.repos.logworkDrafts,
-    },
-    events,
-  );
-  const siteDeps: SiteDeps = {
-    ...deps,
-    ...signalled,
-    config: { ...deps.config, site: { ...deps.config.site, baseUrl } },
-    reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
-    loader: createReportDatasetLoader(t.repos),
-    exportReader: new InMemoryExportStore(),
-    units: t.repos.units,
-    referenceData: createInMemoryReferenceData({ ...deps, ...signalled }, t.repos),
-    employeeRepo: t.repos.employees,
-    clickUp,
-    clickUpArchives: t.repos.clickUpArchives,
-    events,
-    syncTimesheetNow: (requestedBy) => ({
-      kind: 'started',
-      done: runTimesheetSync({ kind: 'manual', requestedBy }).catch((e: unknown) => deps.logger.error('Sync Bảng giờ tay lỗi', { error: String(e) })),
+  // Lắp như production (luật tính công, module dữ liệu nền, cache và tín hiệu realtime thật), chỉ thay adapter: thẻ chỉ
+  // được thu lại, List Bảng giờ giả. Không khởi động lịch jobs: đồng hồ giả đứng yên nên lịch không chạy như thật.
+  const core = buildCore(
+    testConfig({
+      shifts: SHIFTS,
+      site: { ...testConfig().site, baseUrl },
+      ownerEmail: OWNER_EMAIL,
+      // Có mục `timesheet` là bật sync Bảng giờ; cổng thật được thay bằng List giả bên dưới.
+      timesheet: { flowUrl: 'https://flow.example.com/timesheet', flowSecret: 'dev-timesheet-secret' },
     }),
-  };
+    {
+      repos: { ...repos, exportStore },
+      cards: new RecordingCardSender(clock),
+      exportReader: exportStore,
+      hrWriter: new InMemoryEmployeeWriter(repos.employees),
+      clickUp,
+      timesheet,
+      clock,
+    },
+  );
 
+  const emailOf = (personnelId: string) => people.find((p) => p.personnelId === personnelId)!.email;
   const upns: Record<DevRole, string> = {
-    member: t.employee('TNM001').email,
-    head: t.employee('TNM010').email,
-    admin: t.employee('TNM020').email,
-    ceo: t.employee('TNM030').email,
-    owner: deps.config.ownerEmail,
+    member: emailOf('TNM001'),
+    head: emailOf('TNM010'),
+    admin: emailOf('TNM020'),
+    ceo: emailOf('TNM030'),
+    owner: OWNER_EMAIL,
     unknown: 'khong.quen@example.com',
   };
 
@@ -123,7 +111,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
   app.get('/dev-login', async (c) => {
     const role = (c.req.query('as') ?? 'member').toLowerCase();
     if (!isDevRole(role)) return c.text(`Vai không hợp lệ. Chọn một trong: ${DEV_ROLES.join(', ')}.`, 400);
-    await startSession(c, siteDeps.config.site, siteDeps.clock, upns[role]);
+    await startSession(c, core.siteDeps.config.site, core.siteDeps.clock, upns[role]);
     // `theme` chuyển tiếp cho SPA ép theme khi chụp màn hình (chỉ dev).
     const theme = c.req.query('theme');
     return c.redirect(theme === 'light' || theme === 'dark' ? `/?theme=${theme}` : '/', 302);
@@ -135,22 +123,25 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     const invalid = () => c.text('at không hợp lệ. Dùng HH:MM (giờ VN) hoặc ISO, vd 07:59 hoặc 2026-12-07T13:29:50+07:00.', 400);
     let target: Date;
     try {
-      target = /^\d{2}:\d{2}$/.test(at) ? instantAt(localDateOf(t.clock.now()), parseLocalTime(at)) : new Date(at);
+      target = /^\d{2}:\d{2}$/.test(at) ? instantAt(localDateOf(clock.now()), parseLocalTime(at)) : new Date(at);
     } catch {
       return invalid();
     }
     if (Number.isNaN(target.getTime())) return invalid();
-    t.clock.set(target);
-    t.clock.run();
+    clock.set(target);
+    clock.run();
     return c.redirect('/', 302);
   });
-  // Chạy job sync Bảng giờ (slot 23:00, ADR 0008) cho ngày đang giả vào List giả, rồi trả mọi dòng List đang giữ.
+  // Chạy sync Bảng giờ (ADR 0008) qua `jobs` của lõi như nút sync tay, cho ngày đang giả vào List giả, rồi trả mọi
+  // dòng List đang giữ.
   app.get('/dev-timesheet', async (c) => {
-    const workDate = localDateOf(t.clock.now());
-    await runTimesheetSync({ kind: 'scheduled' });
+    const workDate = localDateOf(clock.now());
+    const run = core.jobs.syncTimesheetNow('dev-timesheet');
+    if (run.kind !== 'started') return c.text(`Không chạy được sync Bảng giờ (${run.kind}).`, 409);
+    await run.done;
     const rows = [...timesheet.rows.values()].sort((a, b) => a.date.localeCompare(b.date) || a.employeeId.localeCompare(b.employeeId));
     return c.json({ workDate, rows });
   });
-  app.route('/', createServer(siteDeps, stubLogin, { distDir: webDistDir(env) }));
-  return { app, deps: siteDeps, baseUrl };
+  app.route('/', createServer(core.siteDeps, stubLogin, { distDir: webDistDir(env) }));
+  return { app, deps: core.siteDeps, baseUrl };
 }

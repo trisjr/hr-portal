@@ -2,11 +2,11 @@
 import type { Hono } from 'hono';
 import { serializeSigned } from 'hono/utils/cookie';
 import type { LoginService } from '../shared/ports/login.js';
+import { TEST_ORIGIN } from '../shared/testing/config.js';
 import type { SiteDeps } from './deps.js';
 import { SESSION_COOKIE, sessionValue } from './session.js';
 
-/** Origin của `SITE_BASE_URL` trong `makeTestDeps`. */
-export const TEST_ORIGIN = 'https://hr.example.com';
+export { TEST_ORIGIN };
 
 /** `LoginService` không làm gì: không gửi link, mọi token đều không hợp lệ. */
 export const stubLogin: LoginService = {

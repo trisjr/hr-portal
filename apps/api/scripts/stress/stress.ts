@@ -1,31 +1,23 @@
 // Lõi stress test cho UAT #7 và DoD P2 D9. Design mục 2: "mất lượt bấm khi nhiều người bấm cùng lúc" là thất bại;
 // mục 5: mọi lượt ghi một bản ghi đi qua hàng đợi theo RecordID và ETag.
 //
-// Gọi thẳng handler bấm thẻ (`routeAction`) trong process. Store nào là do nơi gọi dựng `BotDeps`:
+// Gọi thẳng handler bấm thẻ (`routeAction`) trong process, trên `BotDeps` của lõi lắp ráp (`stressCore`):
 // `run.ts` và test đều dùng Postgres trong bộ nhớ (PGlite). Định nghĩa "lượt" và thước đo: tests/uat/README.md.
 import { loadDayContext } from '../../src/bot/day-write.js';
-import type { BotDeps } from '../../src/bot/deps.js';
+import type { BotDeps, BotLogger } from '../../src/bot/deps.js';
 import { routeAction } from '../../src/bot/router.js';
-import { attendanceRules } from '../../src/domain/index.js';
-import { createLogworkSource } from '../../src/data/logwork-source.js';
-import { InMemoryBotStateRepo, InMemoryEmployeeRepo, InMemoryLogworkDraftRepo } from '../../src/shared/fakes/in-memory-repos.js';
+import type { PgRepos } from '../../src/data/postgres/index.js';
+import { buildCore, type Core } from '../../src/service.js';
+import { InMemoryLogworkDraftRepo } from '../../src/shared/fakes/in-memory-repos.js';
 import { RecordingCardSender } from '../../src/shared/fakes/recording-card-sender.js';
 import { loadCalendar } from '../../src/shared/calendar.js';
+import type { Config } from '../../src/shared/config.js';
 import type { Clock } from '../../src/shared/ports/clock.js';
 import { recordIdOf, type AttendanceRecord } from '../../src/shared/model/attendance.js';
 import type { Employee } from '../../src/shared/model/employee.js';
 import type { Unit } from '../../src/shared/model/unit.js';
-import type {
-  AdjustmentLogRepo,
-  AttendanceRepo,
-  HolidayRepo,
-  LeaveRepo,
-  LogworkCategoryRepo,
-  LogworkEntryRepo,
-  RequestRepo,
-  SwapWorkdayRepo,
-  UnitRepo,
-} from '../../src/shared/ports/repos.js';
+import type { HrDataWriter } from '../../src/shared/ports/hr-writer.js';
+import type { UnitRepo } from '../../src/shared/ports/repos.js';
 import { addDays, instantAt, parseLocalTime, type LocalDate } from '../../src/shared/time.js';
 
 export const STRESS_SIZE = 25;
@@ -41,7 +33,7 @@ const pid = (i: number) => `STRESS-${String(i + 1).padStart(2, '0')}`;
 export const STRESS_IDS: string[] = Array.from({ length: STRESS_SIZE }, (_, i) => pid(i));
 
 /**
- * 25 nhân viên giả, chỉ dùng trong repo nhân viên trong bộ nhớ (không ghi `HR_Employees` thật).
+ * 25 nhân viên giả, ghi vào `HR_Employees` của DB stress (Postgres trong bộ nhớ, không phải DB thật).
  * STRESS-01..23 là Member của Unit STRESS, STRESS-24 là Head, STRESS-25 là Admin.
  */
 export function stressEmployees(startDate: LocalDate, unit: Unit): Omit<Employee, 'id'>[] {
@@ -62,47 +54,19 @@ export function stressEmployees(startDate: LocalDate, unit: Unit): Omit<Employee
   }));
 }
 
-export interface StressStores {
-  attendance: AttendanceRepo;
-  requests: RequestRepo;
-  logs: AdjustmentLogRepo;
-  leaves: LeaveRepo;
-  holidays: HolidayRepo;
-  swapWorkdays: SwapWorkdayRepo;
-  logworkEntries: LogworkEntryRepo;
-  logworkCategories: LogworkCategoryRepo;
-}
-
 /**
- * `BotDeps` cho stress: bản ghi, đơn, log, nghỉ phép, ngày lễ đi qua `stores` (repo Postgres);
- * nhân viên STRESS và nhật ký thẻ nằm trong bộ nhớ (`shared`, dùng chung giữa các instance); thẻ chỉ ghi lại trong
- * bộ nhớ, không gửi đi đâu; logwork đọc dòng trong `stores` (người STRESS không phải logwork).
+ * Một "process" stress: lõi lắp ráp của service (`buildCore`) trên repo Postgres dùng chung, nên có cache, tín hiệu
+ * realtime và module dữ liệu nền thật. Thẻ chỉ ghi lại trong bộ nhớ (`RecordingCardSender`), không gửi đi đâu.
  */
-export function stressDeps(
-  stores: StressStores,
-  shared: { employees: InMemoryEmployeeRepo; botState: InMemoryBotStateRepo },
-  o: { clock: Clock; config: BotDeps['config']; logger: BotDeps['logger'] },
-): BotDeps {
-  return {
-    clock: o.clock,
-    rules: attendanceRules,
-    logwork: createLogworkSource(stores.logworkEntries),
+export function stressCore(pg: PgRepos, o: { config: Config; clock: Clock; logger: BotLogger }): Core {
+  return buildCore(o.config, {
+    repos: pg.repos,
     cards: new RecordingCardSender(o.clock),
-    exporter: { export: () => Promise.reject(new Error('Stress test không xuất bảng công')) },
-    rescanLeaves: () => Promise.resolve(),
+    exportReader: pg.exportReader,
+    hrWriter: pg.writer,
+    clock: o.clock,
     logger: o.logger,
-    employees: shared.employees,
-    botState: shared.botState,
-    config: o.config,
-    attendance: stores.attendance,
-    requests: stores.requests,
-    logs: stores.logs,
-    leaves: stores.leaves,
-    holidays: stores.holidays,
-    swapWorkdays: stores.swapWorkdays,
-    logworkEntries: stores.logworkEntries,
-    logworkCategories: stores.logworkCategories,
-  };
+  });
 }
 
 /** Tạo Unit STRESS trong catalogue Postgres: bản ghi chấm công có khóa ngoại `unit_id` tới `units`. */
@@ -112,11 +76,9 @@ export async function createStressUnit(units: UnitRepo): Promise<Unit> {
   return { id: added.id, name: added.name };
 }
 
-/** Repo nhân viên và nhật ký thẻ trong bộ nhớ, đã có 25 người STRESS. */
-export function stressIdentities(clock: Clock, startDate: LocalDate, unit: Unit) {
-  const employees = new InMemoryEmployeeRepo();
-  employees.seed(stressEmployees(startDate, unit));
-  return { employees, botState: new InMemoryBotStateRepo(clock) };
+/** Ghi 25 người STRESS vào `HR_Employees`. */
+export async function seedStressEmployees(writer: Pick<HrDataWriter, 'upsertEmployee'>, startDate: LocalDate, unit: Unit): Promise<void> {
+  for (const e of stressEmployees(startDate, unit)) await writer.upsertEmployee(e);
 }
 
 /**
@@ -188,17 +150,14 @@ const punchData = (
   choice: 'confirm',
 });
 
-/**
- * Chạy mọi lượt cùng lúc. Lượt thứ i dùng `instances[i % n]` (n > 1 giả lập nhiều process cùng ghi một list).
- * Mỗi lượt có giờ riêng: handler đọc giờ qua `deps.clock`, còn repo dùng chung.
- */
-async function burst(instances: BotDeps[], turns: Turn[]): Promise<TurnOutcome[]> {
-  const employees = await instances[0]!.employees.list();
+/** Chạy mọi lượt cùng lúc. Mỗi lượt có giờ riêng: handler đọc giờ qua `deps.clock`, còn repo dùng chung. */
+async function burst(base: BotDeps, turns: Turn[]): Promise<TurnOutcome[]> {
+  const employees = await base.employees.list();
   // Stress chỉ bấm thẻ, không có bản nháp logwork: một kho rỗng cho cả đợt.
   const logworkDrafts = new InMemoryLogworkDraftRepo();
   return Promise.all(
-    turns.map(async (t, i): Promise<TurnOutcome> => {
-      const deps: BotDeps = { ...instances[i % instances.length]!, clock: { now: () => t.at } };
+    turns.map(async (t): Promise<TurnOutcome> => {
+      const deps: BotDeps = { ...base, clock: { now: () => t.at } };
       try {
         const actor = employees.find((e) => e.personnelId === t.personnelId);
         if (actor === undefined) throw new Error(`Không có nhân viên ${t.personnelId}`);
@@ -231,15 +190,14 @@ function report(name: string, outcomes: TurnOutcome[], problems: string[], logLi
 const sameTime = (a: Date | null, b: Date | null) => (a?.getTime() ?? null) === (b?.getTime() ?? null);
 
 /** Kịch bản 1: 25 người cùng bấm Check-in sáng, mỗi người một bản ghi mới. */
-export async function runCrowd(instances: BotDeps[], workDate: LocalDate): Promise<ScenarioReport> {
-  const deps = instances[0]!;
+export async function runCrowd(deps: BotDeps, workDate: LocalDate): Promise<ScenarioReport> {
   const problems: string[] = [];
   const before = (await deps.attendance.listInRange(workDate, workDate)).filter((r) => STRESS_IDS.includes(r.personnelId));
   if (before.length > 0) problems.push(`Đã có ${before.length} bản ghi STRESS trước khi chạy; chọn ngày khác`);
 
   const expected = new Map(STRESS_IDS.map((p, i) => [p, at(workDate, '08:00', i)]));
   const outcomes = await burst(
-    instances,
+    deps,
     STRESS_IDS.map((p) => ({
       label: `Check-in sáng ${p}`,
       personnelId: p,
@@ -276,14 +234,13 @@ export const PROXY_TURNS = STRESS_SIZE - 2;
  * hộ "1 nhân viên" ghi đè In chiều với 23 giờ khác nhau. Mỗi mốc chỉ do một loại lượt ghi, nên kết quả cuối không phụ
  * thuộc thứ tự; 23 dòng log chấm hộ In chiều phải nối thành một chuỗi giá trị cũ → mới duy nhất (không ai ghi đè mất ai).
  */
-export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): Promise<ScenarioReport> {
-  const deps = instances[0]!;
+export async function runSameRecord(deps: BotDeps, workDate: LocalDate): Promise<ScenarioReport> {
   const owner = SAME_RECORD_PERSON;
   const recordId = recordIdOf(workDate, owner);
   const problems: string[] = [];
 
   // Chuẩn bị, tuần tự.
-  const setup = await burst([deps], [
+  const setup = await burst(deps, [
     { label: 'Chuẩn bị: Check-in sáng', personnelId: owner, at: at(workDate, '08:10'), verb: 'punch', data: punchData(owner, workDate, 'CHECK_IN', 'MORNING') },
   ]);
   const prepared = await deps.attendance.get(recordId);
@@ -319,7 +276,7 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
       data: { mode: 'one', personnelId: owner, slot: 'inAfternoon', workDate, time: hhmm(k), reason: `stress lượt ${k + 1}` },
     })),
   ];
-  const outcomes = await burst(instances, turns);
+  const outcomes = await burst(deps, turns);
 
   const final = await deps.attendance.get(recordId);
   const logs = (await deps.logs.listInRange(workDate, workDate)).filter((l) => l.recordId === recordId);
@@ -396,11 +353,10 @@ async function checkComputed(deps: BotDeps, r: AttendanceRecord, now: Date): Pro
   return diff.length === 0 ? [] : [`${r.recordId}: cột tính toán lệch computeDay ở ${diff.join(', ')}`];
 }
 
-/** Chạy kịch bản 1 rồi kịch bản 2 trên cùng `workDate`. `instances[0]` dùng để chuẩn bị và kiểm. */
-export async function runStress(instances: BotDeps[], workDate: LocalDate): Promise<StressReport> {
-  const crowd = await runCrowd(instances, workDate);
-  const sameRecord = await runSameRecord(instances, workDate);
-  const deps = instances[0]!;
+/** Chạy kịch bản 1 rồi kịch bản 2 trên cùng `workDate`. */
+export async function runStress(deps: BotDeps, workDate: LocalDate): Promise<StressReport> {
+  const crowd = await runCrowd(deps, workDate);
+  const sameRecord = await runSameRecord(deps, workDate);
   const records = (await deps.attendance.listInRange(workDate, workDate)).filter((r) => STRESS_IDS.includes(r.personnelId));
   const requests = (await deps.requests.listInRange(workDate, workDate)).filter((r) => STRESS_IDS.includes(r.personnelId));
   const recordIds = records.map((r) => r.recordId).sort();

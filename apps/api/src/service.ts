@@ -1,12 +1,13 @@
-// Ghép các module thành service (plan P2 mục 3). `main.ts` gọi với Postgres và flow thật; test gọi trên
-// Postgres trong bộ nhớ (PGlite) và flow giả.
+// Ghép các module thành service (plan P2 mục 3). `buildCore` là chỗ lắp chung của mọi môi trường; `buildService` thêm
+// phần riêng của production. `main.ts` gọi `buildService` với Postgres và flow thật; test gọi trên Postgres trong bộ
+// nhớ (PGlite) và flow giả.
 import type { BotDeps, BotLogger } from './bot/deps.js';
 import { LoggingCardSender } from './bot/logging-card-sender.js';
 import type { ViewDeps } from './bot/views.js';
 import { attendanceRules } from './domain/index.js';
 import { createLogworkSource } from './data/logwork-source.js';
 import { createMonthlyExporter } from './export/index.js';
-import { createJobs, createRepoCache, type Jobs, type RepoCache } from './jobs/index.js';
+import { createJobs, createRepoCache, type JobDeps, type Jobs, type RepoCache } from './jobs/index.js';
 import { createReferenceData } from './jobs/reference-data.js';
 import { createDispatcher, type Dispatcher } from './notify/dispatcher.js';
 import type { FlowClient } from './notify/flow-client.js';
@@ -19,34 +20,26 @@ import { clockFromConfig } from './shared/clock.js';
 import { createTimesheetFlowClient } from './timesheet/flow-client.js';
 import type { Config } from './shared/config.js';
 import type { AppRepos } from './shared/ports/app-repos.js';
+import type { CardSender } from './shared/ports/card-sender.js';
 import type { ClickUpPort } from './shared/ports/clickup.js';
 import type { Clock } from './shared/ports/clock.js';
+import type { EventHub } from './shared/ports/events.js';
 import type { ExportReader } from './shared/ports/export-store.js';
 import type { HrDataWriter } from './shared/ports/hr-writer.js';
 import type { LoginService, LoginStore } from './shared/ports/login.js';
 import type { NotificationOutbox } from './shared/ports/outbox.js';
 import type { PersonalAccessTokenStore } from './shared/ports/personal-access-tokens.js';
+import type { TimesheetPort } from './shared/ports/timesheet.js';
+import type { EmployeeRepo } from './shared/ports/repos.js';
 import type { SiteDeps } from './site/deps.js';
 import { createLoginService } from './site/login-service.js';
 
-export interface ServicePorts {
-  repos: AppRepos;
+/** Adapter chung của lõi (trừ kênh gửi thẻ và cổng Bảng giờ, `buildService` tự dựng) cộng phần riêng của production. */
+export interface ServicePorts extends Omit<CoreAdapters, 'cards' | 'timesheet'> {
   outbox: NotificationOutbox;
   loginStore: LoginStore;
-  /** Kho token cá nhân; chỉ dùng khi `MCP_ENABLED` bật. */
-  personalAccessTokens?: PersonalAccessTokenStore;
-  exportReader: ExportReader;
-  /** Trang Nhân viên ghi qua đây. */
-  hrWriter: Pick<HrDataWriter, 'upsertEmployee'>;
   /** Các bản flow gửi thông báo; ít nhất một. */
   flows: FlowClient[];
-  /** Ghi bản lưu ClickUp; bỏ trống hoặc `null` khi chưa có `CLICKUP_ARCHIVE_TOKEN` (tính năng tắt). */
-  clickUp?: ClickUpPort | null;
-  /** `fetch` của client flow Bảng giờ; mặc định `fetch` toàn cục. Test truyền bản giả. */
-  timesheetFetch?: typeof fetch;
-  /** Mặc định: `clockFromConfig(config)` (giờ dev khi có `DEV_CLOCK_START`). */
-  clock?: Clock;
-  logger?: BotLogger;
 }
 
 export interface Service {
@@ -70,16 +63,56 @@ export const consoleLogger: BotLogger = {
 };
 
 /**
- * Repo (Postgres) → cache (`HR_Employees`, `HR_Leaves`, `HR_Holidays`; G2) → domain →
- * logwork → báo cáo, exporter → `NotificationSender` bọc bởi `LoggingCardSender` → `createJobs` →
- * `BotDeps.rescanLeaves = jobs.rescanLeaves`. `NotificationSender` báo `dispatcher` gửi ngay sau mỗi lần ghi.
+ * Bộ adapter mỗi môi trường tự chọn; lõi dựng phần còn lại. `cards` là kênh gửi thẻ, lõi luôn bọc `LoggingCardSender`
+ * (nhật ký thẻ trong `botState`). Kênh cần đọc nhân viên qua cache của lõi (`NotificationSender`) thì truyền dạng hàm.
  */
-export function buildService(config: Config, ports: ServicePorts): Promise<Service> {
-  const clock = ports.clock ?? clockFromConfig(config);
-  const logger = ports.logger ?? consoleLogger;
+export interface CoreAdapters {
+  repos: AppRepos;
+  cards: CardSender | ((data: { employees: EmployeeRepo }) => CardSender);
+  exportReader: ExportReader;
+  /** Trang Nhân viên ghi qua đây. */
+  hrWriter: Pick<HrDataWriter, 'upsertEmployee'>;
+  /** Ghi bản lưu ClickUp; bỏ trống hoặc `null` khi chưa có `CLICKUP_ARCHIVE_TOKEN` (tính năng tắt). */
+  clickUp?: ClickUpPort | null;
+  /** `fetch` của client flow Bảng giờ; mặc định `fetch` toàn cục. Test truyền bản giả. */
+  timesheetFetch?: typeof fetch;
+  /** Cổng Bảng giờ dựng sẵn (test truyền List giả); bỏ trống thì dựng client flow từ `config.timesheet`. `config.timesheet = null` thì luôn không có cổng. */
+  timesheet?: TimesheetPort;
+  /** Kho token cá nhân; chỉ dùng khi `config.mcp.enabled` (`MCP_ENABLED` bật). */
+  personalAccessTokens?: PersonalAccessTokenStore;
+  /** Mặc định: `clockFromConfig(config)` (giờ dev khi có `DEV_CLOCK_START`). */
+  clock?: Clock;
+  logger?: BotLogger;
+}
+
+/** Phần dùng chung của mọi môi trường (production, harness, server giả dữ liệu của `pnpm dev`, test). */
+export interface Core {
+  deps: BotDeps;
+  siteDeps: SiteDeps;
+  jobDeps: JobDeps;
+  /** `Jobs` hiện tại; `deps.rescanLeaves` và `siteDeps.syncTimesheetNow` luôn gọi vào bản này. */
+  readonly jobs: Jobs;
+  /** Thay `Jobs` hiện tại (test giả lập khởi động lại); production không bao giờ gọi. */
+  replaceJobs(jobs: Jobs): void;
+  /** `cards` của adapter đã bọc `LoggingCardSender`, cũng là `deps.cards`, `jobDeps.cards`. */
+  cards: LoggingCardSender;
+  /** Cache đã bọc tín hiệu realtime. */
+  cache: RepoCache;
+  events: EventHub;
+  clock: Clock;
+  logger: BotLogger;
+}
+
+/**
+ * Repo (bọc tín hiệu) → cache (`HR_Employees`, `HR_Leaves`, `HR_Holidays`; G2) → domain → logwork → báo cáo, exporter →
+ * `cards` bọc bởi `LoggingCardSender` → `createJobs`. `rescanLeaves` và `syncTimesheetNow` trỏ tới `Jobs` hiện tại.
+ */
+export function buildCore(config: Config, adapters: CoreAdapters): Core {
+  const clock = adapters.clock ?? clockFromConfig(config);
+  const logger = adapters.logger ?? consoleLogger;
   // Repo ghi được bọc để phát tín hiệu realtime sau mỗi lần ghi (ADR 0006); mọi handler và job dùng bản bọc.
   const events = createEventHub();
-  const repos = withSignals(ports.repos, events);
+  const repos = withSignals(adapters.repos, events);
   const cache = withCacheSignals(createRepoCache(repos, clock), events, clock);
   const rules = attendanceRules;
   const { shifts, goLiveDate } = config;
@@ -108,24 +141,15 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     ...data,
     config: { shifts, goLiveDate, site: config.site, ownerEmail: config.ownerEmail },
   };
-  const dispatcher = createDispatcher({ outbox: ports.outbox, flows: ports.flows, clock, logger });
-  const cards = new LoggingCardSender(
-    new NotificationSender({
-      employees: data.employees,
-      notifications: repos.notifications,
-      baseUrl: config.site.baseUrl,
-      adminChatId: config.notify.adminChatId,
-      kick: () => dispatcher.kick(),
-    }),
-    data.botState,
-  );
+  const channel = typeof adapters.cards === 'function' ? adapters.cards({ employees: data.employees }) : adapters.cards;
+  const cards = new LoggingCardSender(channel, data.botState);
 
-  const jobs = createJobs({
+  const jobDeps: JobDeps = {
     ...viewDeps,
     cards,
     exporter,
     refreshCache: () => cache.refresh(),
-    clickUp: ports.clickUp ?? null,
+    clickUp: adapters.clickUp ?? null,
     units: repos.units,
     timesheetHashes: repos.timesheetHashes,
     clickUpArchives: repos.clickUpArchives,
@@ -133,41 +157,88 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     timesheet:
       config.timesheet === null
         ? null
-        : createTimesheetFlowClient({ url: config.timesheet.flowUrl, secret: config.timesheet.flowSecret, fetch: ports.timesheetFetch }),
-  });
-  const deps: BotDeps = { ...viewDeps, cards, exporter, rescanLeaves: jobs.rescanLeaves };
+        : (adapters.timesheet ??
+          createTimesheetFlowClient({ url: config.timesheet.flowUrl, secret: config.timesheet.flowSecret, fetch: adapters.timesheetFetch })),
+  };
+  let current = createJobs(jobDeps);
+  const deps: BotDeps = { ...viewDeps, cards, exporter, rescanLeaves: () => current.rescanLeaves() };
   const reports = createReportBuilder({ rules, shifts });
   const siteDeps: SiteDeps = {
     ...deps,
     reports,
     loader,
-    exportReader: ports.exportReader,
+    exportReader: adapters.exportReader,
     units: repos.units,
     // `cache` là bản đã bọc tín hiệu realtime: làm mới sau khi ghi vẫn báo trang Today (ADR 0006).
     referenceData: createReferenceData({
       ...deps,
-      hrWriter: ports.hrWriter,
+      hrWriter: adapters.hrWriter,
       holidayWriter: repos.holidays,
       swapWorkdayWriter: repos.swapWorkdays,
       units: repos.units,
       refreshCache: () => cache.refresh(),
     }),
     employeeRepo: repos.employees,
-    clickUp: ports.clickUp ?? null,
+    clickUp: adapters.clickUp ?? null,
     clickUpArchives: repos.clickUpArchives,
     logworkDrafts: repos.logworkDrafts,
     events,
-    personalAccessTokens: config.mcp.enabled ? (ports.personalAccessTokens ?? null) : null,
-    syncTimesheetNow: config.timesheet === null ? null : (requestedBy) => jobs.syncTimesheetNow(requestedBy),
+    personalAccessTokens: config.mcp.enabled ? (adapters.personalAccessTokens ?? null) : null,
+    syncTimesheetNow: config.timesheet === null ? null : (requestedBy) => current.syncTimesheetNow(requestedBy),
   };
+  return {
+    deps,
+    siteDeps,
+    jobDeps,
+    get jobs() {
+      return current;
+    },
+    replaceJobs(jobs) {
+      current = jobs;
+    },
+    cards,
+    cache,
+    events,
+    clock,
+    logger,
+  };
+}
+
+/**
+ * Lõi (`buildCore`) cộng phần riêng của production: `dispatcher` gửi outbox qua flow, `NotificationSender` làm kênh
+ * gửi thẻ (báo `dispatcher` gửi ngay sau mỗi lần ghi) và dịch vụ đăng nhập.
+ */
+export function buildService(config: Config, ports: ServicePorts): Promise<Service> {
+  const clock = ports.clock ?? clockFromConfig(config);
+  const logger = ports.logger ?? consoleLogger;
+  const dispatcher = createDispatcher({ outbox: ports.outbox, flows: ports.flows, clock, logger });
+  const core = buildCore(config, {
+    repos: ports.repos,
+    cards: ({ employees }) =>
+      new NotificationSender({
+        employees,
+        notifications: ports.repos.notifications,
+        baseUrl: config.site.baseUrl,
+        adminChatId: config.notify.adminChatId,
+        kick: () => dispatcher.kick(),
+      }),
+    exportReader: ports.exportReader,
+    hrWriter: ports.hrWriter,
+    clickUp: ports.clickUp,
+    timesheetFetch: ports.timesheetFetch,
+    personalAccessTokens: ports.personalAccessTokens,
+    clock,
+    logger,
+  });
   const login = createLoginService({
     store: ports.loginStore,
     outbox: ports.outbox,
-    employees: repos.employees,
+    employees: ports.repos.employees,
     clock,
     baseUrl: config.site.baseUrl,
     ownerEmail: config.ownerEmail,
     kick: () => dispatcher.kick(),
   });
-  return Promise.resolve({ deps, siteDeps, jobs, dispatcher, login, cache, clock, logger });
+  // Production không bao giờ thay `Jobs`, nên chép `core.jobs` một lần là đủ.
+  return Promise.resolve({ deps: core.deps, siteDeps: core.siteDeps, jobs: core.jobs, dispatcher, login, cache: core.cache, clock, logger });
 }
