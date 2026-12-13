@@ -245,6 +245,8 @@ export interface CheckInViewDto {
   workDate: LocalDateStr;
   shift: ShiftName;
   state:
+    /** Ô chưa có mốc, trước giờ mở khung In: hiện giờ mở, không có nút. */
+    | { kind: 'notOpen'; opensAt: IsoDateTime }
     | { kind: 'open' }
     | { kind: 'expired'; inAt: IsoDateTime | null; outAt: IsoDateTime | null }
     /** `note`: ghi chú mốc của In, `null` khi không có. `acceptsNote`: thẻ còn nhận ghi chú In muộn, web hiện form theo cờ này. */
@@ -258,6 +260,8 @@ export interface CheckOutViewDto {
   /** Ca chiều, người phải logwork: dòng sửa được ngay trên màn. `null`: không có form, không cảnh báo. */
   logworkEditor: LogworkEditorDto | null;
   state:
+    /** Ca chưa có In, trước giờ hết ca: hiện giờ mở khung Out, không có nút. */
+    | { kind: 'notOpen'; opensAt: IsoDateTime }
     | { kind: 'open' }
     /** Trước giờ hết ca, ca đã có In, chưa có Out: form Out sớm, bắt buộc ghi chú mốc. `endsAt`: giờ hết ca. */
     | { kind: 'early'; endsAt: IsoDateTime }
@@ -295,13 +299,9 @@ export type ViewDto =
 /** Bản JSON của `ActionResult`. */
 export type ActionResultDto = { kind: 'view'; view: ViewDto } | { kind: 'message'; text: string };
 
-/**
- * Một khối chấm công hôm nay. `opensAt` khác null khi khung check-in/check-out chưa mở:
- * hiện tiêu đề và giờ mở, không có nút (spec 6.2). `view.state` vẫn là `open` trong trường hợp này.
- */
+/** Một thẻ chấm công hôm nay. Khung chưa mở là trạng thái `notOpen` của chính thẻ. */
 export interface TodayPunchDto {
   view: ViewDto;
-  opensAt: IsoDateTime | null;
 }
 
 export interface TodayDto {
@@ -313,9 +313,9 @@ export interface TodayDto {
    * theo bản ghi, không theo từng mốc. Chưa có bản ghi thì `false`.
    */
   sources: { hasProxyPunch: boolean };
-  /** Lý do cả ngày không có khối chấm công; `null` là ngày làm việc bình thường hoặc người xem không phải chấm công hôm nay. */
+  /** Lý do cả ngày không có thẻ chấm công; `null` là ngày làm việc bình thường hoặc người xem không phải chấm công hôm nay. */
   dayOff: { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null;
-  /** Ca nghỉ nửa ngày: không có khối chấm công cho ca đó. */
+  /** Ca nghỉ nửa ngày: không có thẻ chấm công cho ca đó. */
   shiftsOnLeave: { shift: ShiftName; type: LeaveType }[];
   /** Giờ ca theo cấu hình, `HH:MM` giờ VN. */
   shifts: { morning: { start: string; end: string }; afternoon: { start: string; end: string } };

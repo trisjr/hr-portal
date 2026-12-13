@@ -25,7 +25,7 @@ const hm = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 /** Các mốc của ngày từ dữ liệu trang Hôm nay, cùng trạng thái với thẻ chấm công. */
 export function daySlots(punches: TodayPunchDto[], shifts: TodayDto['shifts']): DaySlot[] {
   const slots: DaySlot[] = [];
-  for (const { view, opensAt } of punches) {
+  for (const { view } of punches) {
     if (view.kind !== 'checkIn' && view.kind !== 'checkOut') continue;
     const { shift } = view.view;
     const isIn = view.kind === 'checkIn';
@@ -38,6 +38,7 @@ export function daySlots(punches: TodayPunchDto[], shifts: TodayDto['shifts']): 
       at = view.view.state.outAt;
     }
     const kind = view.view.state.kind;
+    const opensAt = view.view.state.kind === 'notOpen' ? view.view.state.opensAt : null;
     // Out sớm (`early`): khung Out chưa mở nên vẫn là mốc sắp tới, dù đã bấm được kèm ghi chú.
     const endsAt = view.kind === 'checkOut' && view.view.state.kind === 'early' ? view.view.state.endsAt : null;
     const tone: PunchTone =

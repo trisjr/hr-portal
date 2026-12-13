@@ -551,10 +551,13 @@ describe('POST /api/actions: Out trước giờ hết ca kèm Ghi chú mốc', (
     expect(await recordOf('TNM001')).toEqual(before);
   });
 
-  test('Out 10:00 khi ca chưa có In: báo Check-out opens at 12:00, không ghi gì, kể cả có ghi chú', async () => {
+  test('Out 10:00 khi ca chưa có In: trả thẻ notOpen mở lúc 12:00, không ghi gì, kể cả có ghi chú', async () => {
     const { post, recordOf, json } = setupVerbs('10:00');
     for (const body of [OUT, { ...OUT, note: 'đi khám bệnh' }]) {
-      expect(await json(await post(body))).toEqual({ kind: 'message', text: 'Check-out opens at 12:00.' });
+      expect(await json(await post(body))).toMatchObject({
+        kind: 'view',
+        view: { kind: 'checkOut', view: { shift: 'MORNING', state: { kind: 'notOpen', opensAt: vn(DAY, '12:00').toISOString() } } },
+      });
     }
     expect(await recordOf('TNM001')).toBeNull();
   });

@@ -178,11 +178,13 @@ describe('GET /api/today', () => {
     expect(today.pending).toEqual([]);
   });
 
-  test('opensAt: khung chưa mở có giờ mở, khung đang mở thì null', async () => {
+  test('notOpen: khung chưa mở là thẻ notOpen kèm giờ mở, khung đang mở thì không', async () => {
     const opens = async (at: string) => {
       const { get } = setup(at);
       const today = (await (await get('/api/today')).json()) as TodayDto;
-      return today.punches.map((p) => p.opensAt);
+      return today.punches.map(({ view: v }) =>
+        (v.kind === 'checkIn' || v.kind === 'checkOut') && v.view.state.kind === 'notOpen' ? v.view.state.opensAt : null,
+      );
     };
     // 07:44: Check-in sáng chưa mở (Khung bấm In mở 07:45); Check-in chiều mở 13:15; các khung Out mở lúc hết ca.
     expect(await opens('07:44')).toEqual([
@@ -191,7 +193,7 @@ describe('GET /api/today', () => {
       vn(DAY, '13:15').toISOString(),
       vn(DAY, '17:30').toISOString(),
     ]);
-    // Từ 07:45: Check-in sáng đã mở -> null; các khung sau vẫn chưa mở.
+    // Từ 07:45: Check-in sáng đã mở -> không còn notOpen; các khung sau vẫn chưa mở.
     expect(await opens('07:45')).toEqual([
       null,
       vn(DAY, '12:00').toISOString(),
@@ -209,7 +211,7 @@ describe('GET /api/today', () => {
     expect((await opens('09:00'))[0]).toBeNull();
   });
 
-  test('ca sáng đã có In, trước 12:00: khối Check-out sáng là Out sớm (early, hết ca 12:00), không có opensAt', async () => {
+  test('ca sáng đã có In, trước 12:00: thẻ Check-out sáng là Out sớm (early, hết ca 12:00), không phải notOpen', async () => {
     const { get, seed } = setup('10:00');
     await seed('TNM001', { inMorning: vn(DAY, '08:00') });
     const today = (await (await get('/api/today')).json()) as TodayDto;
@@ -224,7 +226,6 @@ describe('GET /api/today', () => {
           state: { kind: 'early', endsAt: vn(DAY, '12:00').toISOString() },
         },
       },
-      opensAt: null,
     });
   });
 
@@ -872,14 +873,15 @@ describe('GET /api/today: nextChangeAt', () => {
   });
 });
 
-describe('GET /api/today: opensAt của từng thẻ', () => {
-  /** `opensAt` theo thẻ, khóa `checkIn MORNING`... */
+describe('GET /api/today: thẻ notOpen và giờ mở của từng thẻ', () => {
+  /** Giờ mở của thẻ `notOpen` theo thẻ, khóa `checkIn MORNING`...; thẻ ở trạng thái khác thì `null`. */
   const opensOf = async (get: ReturnType<typeof setup>['get']) => {
     const today = (await (await get('/api/today')).json()) as TodayDto;
     return Object.fromEntries(
       today.punches.map((p) => {
         if (p.view.kind !== 'checkIn' && p.view.kind !== 'checkOut') throw new Error(`không phải thẻ chấm công: ${p.view.kind}`);
-        return [`${p.view.kind} ${p.view.view.shift}`, p.opensAt];
+        const { state } = p.view.view;
+        return [`${p.view.kind} ${p.view.view.shift}`, state.kind === 'notOpen' ? state.opensAt : null];
       }),
     );
   };

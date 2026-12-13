@@ -55,23 +55,17 @@ const EDITOR: LogworkEditorDto = {
   ],
 };
 
-const checkIn = (shift: ShiftName, s: CheckInViewDto['state'], opensAt: string | null = null): TodayPunchDto => ({
+const checkIn = (shift: ShiftName, s: CheckInViewDto['state']): TodayPunchDto => ({
   view: { kind: 'checkIn', view: { personnelId: 'TNM001', workDate: DAY, shift, state: s } },
-  opensAt,
 });
-const checkOut = (
-  shift: ShiftName,
-  s: CheckOutViewDto['state'],
-  opensAt: string | null = null,
-  logworkEditor: LogworkEditorDto | null = null,
-): TodayPunchDto => ({
+const checkOut = (shift: ShiftName, s: CheckOutViewDto['state'], logworkEditor: LogworkEditorDto | null = null): TodayPunchDto => ({
   view: { kind: 'checkOut', view: { personnelId: 'TNM001', workDate: DAY, shift, logworkEditor, state: s } },
-  opensAt,
 });
 const doneIn = (hhmm: string, late: Extract<CheckInViewDto['state'], { kind: 'done' }>['late'] = NONE) =>
   ({ kind: 'done', inAt: at(hhmm), late, outAt: null, note: null, acceptsNote: false }) as const;
 const doneOut = (hhmm: string) => ({ kind: 'done', outAt: at(hhmm), note: null }) as const;
 const OPEN = { kind: 'open' } as const;
+const notOpenAt = (hhmm: string) => ({ kind: 'notOpen', opensAt: at(hhmm) }) as const;
 
 const morningDone = [checkIn('MORNING', doneIn('08:04')), checkOut('MORNING', doneOut('12:01'))];
 
@@ -99,27 +93,27 @@ const SCENES: Record<string, Scene> = {
     now: '08:05',
     punches: [
       checkIn('MORNING', OPEN),
-      checkOut('MORNING', OPEN, at('12:00')),
-      checkIn('AFTERNOON', OPEN, at('13:30')),
-      checkOut('AFTERNOON', OPEN, at('17:30')),
+      checkOut('MORNING', notOpenAt('12:00')),
+      checkIn('AFTERNOON', notOpenAt('13:30')),
+      checkOut('AFTERNOON', notOpenAt('17:30')),
     ],
   },
   'checked-in': {
     now: '09:10',
     punches: [
       checkIn('MORNING', doneIn('08:04')),
-      checkOut('MORNING', OPEN, at('12:00')),
-      checkIn('AFTERNOON', OPEN, at('13:30')),
-      checkOut('AFTERNOON', OPEN, at('17:30')),
+      checkOut('MORNING', notOpenAt('12:00')),
+      checkIn('AFTERNOON', notOpenAt('13:30')),
+      checkOut('AFTERNOON', notOpenAt('17:30')),
     ],
   },
   late: {
     now: '08:42',
     punches: [
       checkIn('MORNING', doneIn('08:41', { kind: 'askReason', lateMinutes: 26 })),
-      checkOut('MORNING', OPEN, at('12:00')),
-      checkIn('AFTERNOON', OPEN, at('13:30')),
-      checkOut('AFTERNOON', OPEN, at('17:30')),
+      checkOut('MORNING', notOpenAt('12:00')),
+      checkIn('AFTERNOON', notOpenAt('13:30')),
+      checkOut('AFTERNOON', notOpenAt('17:30')),
     ],
   },
   afternoon: {
@@ -128,12 +122,12 @@ const SCENES: Record<string, Scene> = {
       checkIn('MORNING', doneIn('08:04')),
       checkOut('MORNING', { kind: 'expired', outAt: null }),
       checkIn('AFTERNOON', OPEN),
-      checkOut('AFTERNOON', OPEN, at('17:30')),
+      checkOut('AFTERNOON', notOpenAt('17:30')),
     ],
   },
   'in-shift': {
     now: '15:20',
-    punches: [...morningDone, checkIn('AFTERNOON', doneIn('13:52', { kind: 'graceRequested', lateMinutes: 7 })), checkOut('AFTERNOON', OPEN, at('17:30'))],
+    punches: [...morningDone, checkIn('AFTERNOON', doneIn('13:52', { kind: 'graceRequested', lateMinutes: 7 })), checkOut('AFTERNOON', notOpenAt('17:30'))],
   },
   checkout: {
     now: '17:40',
@@ -141,11 +135,11 @@ const SCENES: Record<string, Scene> = {
   },
   'logwork-editor-empty': {
     now: '17:40',
-    punches: [...morningDone, checkIn('AFTERNOON', doneIn('13:28')), checkOut('AFTERNOON', OPEN, null, EDITOR_EMPTY)],
+    punches: [...morningDone, checkIn('AFTERNOON', doneIn('13:28')), checkOut('AFTERNOON', OPEN, EDITOR_EMPTY)],
   },
   'logwork-editor': {
     now: '17:45',
-    punches: [...morningDone, checkIn('AFTERNOON', doneIn('13:28')), checkOut('AFTERNOON', OPEN, null, EDITOR)],
+    punches: [...morningDone, checkIn('AFTERNOON', doneIn('13:28')), checkOut('AFTERNOON', OPEN, EDITOR)],
   },
   'after-18': {
     now: '18:30',
@@ -166,7 +160,7 @@ const SCENES: Record<string, Scene> = {
   },
   halfday: {
     now: '13:42',
-    punches: [checkIn('AFTERNOON', OPEN), checkOut('AFTERNOON', OPEN, at('17:30'))],
+    punches: [checkIn('AFTERNOON', OPEN), checkOut('AFTERNOON', notOpenAt('17:30'))],
     shiftsOnLeave: [{ shift: 'MORNING', type: 'P' }],
   },
   proxy: {
@@ -175,7 +169,7 @@ const SCENES: Record<string, Scene> = {
       checkIn('MORNING', doneIn('08:04')),
       checkOut('MORNING', doneOut('12:00')),
       checkIn('AFTERNOON', doneIn('13:35')),
-      checkOut('AFTERNOON', OPEN, at('17:30')),
+      checkOut('AFTERNOON', notOpenAt('17:30')),
     ],
     sources: { hasProxyPunch: true },
   },
@@ -190,7 +184,7 @@ const SCENES: Record<string, Scene> = {
       checkIn('MORNING', doneIn('08:04')),
       checkOut('MORNING', doneOut('12:01')),
       checkIn('AFTERNOON', OPEN),
-      checkOut('AFTERNOON', OPEN, at('17:30')),
+      checkOut('AFTERNOON', notOpenAt('17:30')),
     ],
     pending: PENDING,
   },
@@ -228,7 +222,7 @@ function punch(fields: Record<string, string>): ActionResultDto {
     old.view.kind === 'checkIn'
       ? checkIn(old.view.view.shift, doneIn(scene.now))
       : old.view.kind === 'checkOut'
-        ? checkOut(old.view.view.shift, doneOut(scene.now), null, old.view.view.logworkEditor)
+        ? checkOut(old.view.view.shift, doneOut(scene.now), old.view.view.logworkEditor)
         : old;
   scene.punches = scene.punches.map((p, j) => (j === i ? next : p));
   return { kind: 'view', view: next.view };
@@ -254,7 +248,7 @@ function logworkAction(fields: Record<string, string>): ActionResultDto {
       : fields.verb === 'editLogwork'
         ? editor.entries.map((e) => (e.lineId === line.lineId ? line : e))
         : editor.entries.filter((e) => e.lineId !== line.lineId);
-  const next: TodayPunchDto = { view: { kind: 'checkOut', view: { ...old.view, logworkEditor: { ...editor, entries } } }, opensAt: null };
+  const next: TodayPunchDto = { view: { kind: 'checkOut', view: { ...old.view, logworkEditor: { ...editor, entries } } } };
   scene.punches = scene.punches.map((p, j) => (j === i ? next : p));
   return { kind: 'view', view: next.view };
 }

@@ -70,15 +70,14 @@ async function cardResult(deps: BotDeps, actor: Employee, a: PunchAction, now: D
   return viewResult(card.view);
 }
 
-/** Check-in. Ngoài khung In không ghi: đã có In thì trả thẻ đã ghi, khung đã đóng mà chưa có In thì thẻ hết hạn. */
+/**
+ * Check-in. Ngoài khung In không ghi: đã có In thì trả thẻ đã ghi, khung chưa mở thì thẻ `notOpen`, khung đã đóng mà
+ * chưa có In thì thẻ hết hạn.
+ */
 async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now: Date, device: PunchDevice): Promise<ActionResult> {
   const inSlot = slotOf('CHECK_IN', a.shift);
   const window = punchWindow(a.workDate, 'CHECK_IN', a.shift, deps.config.shifts);
-  if (!isOpen(window, now)) {
-    const existing = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
-    if (now < window.start && (existing?.[inSlot] ?? null) === null) return notice(`Check-in opens at ${formatTime(window.start)}.`);
-    return cardResult(deps, actor, a, now);
-  }
+  if (!isOpen(window, now)) return cardResult(deps, actor, a, now);
   const record = await writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot: inSlot, at: now, now, daily: null, device });
   const inAt = record[inSlot]!;
   await voidAbsentShift(deps, { person: actor, workDate: a.workDate, shift: a.shift, inAt, actor: actor.personnelId, now });
@@ -87,7 +86,7 @@ async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now
 
 /**
  * Check-out. Đã có Out thì bấm lại không ghi đè, trả thẻ đã ghi (kể cả Out chấm hộ ở ca chưa có In, kể cả sau giờ đóng
- * khung). Từ giờ hết ca: như thường, không cần ghi chú. Trước giờ hết ca (ADR 0009): ca chưa có In thì báo giờ mở; ca đã
+ * khung). Từ giờ hết ca: như thường, không cần ghi chú. Trước giờ hết ca (ADR 0009): ca chưa có In thì trả thẻ `notOpen`; ca đã
  * có In thì là Out sớm, ghi ở giờ thật và bắt buộc kèm ghi chú mốc.
  */
 async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, now: Date, device: PunchDevice): Promise<ActionResult> {
@@ -100,9 +99,7 @@ async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, no
   // Đã có Out (kể cả Out sớm, Out chấm hộ ở ca chưa có In) hoặc khung đã đóng: không ghi, không đọc lại logwork.
   if ((existing?.[slot] ?? null) !== null || now >= window.end) return cardResult(deps, actor, a, now);
 
-  if (early && (existing?.[slotOf('CHECK_IN', a.shift)] ?? null) === null) {
-    return notice(`Check-out opens at ${formatTime(window.start)}.`);
-  }
+  if (early && (existing?.[slotOf('CHECK_IN', a.shift)] ?? null) === null) return cardResult(deps, actor, a, now);
 
   // Ghi chú chỉ đi cùng Out sớm; Out từ giờ hết ca không lưu ghi chú.
   const note = early ? (a.note ?? null) : null;

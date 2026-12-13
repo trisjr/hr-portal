@@ -14,6 +14,8 @@ const recordWith = (patch: Partial<AttendanceRecord> | null): AttendanceRecord |
 type Row = [name: string, card: 'CHECK_IN' | 'CHECK_OUT', shift: ShiftName, record: Partial<AttendanceRecord> | null, now: Date, expected: PunchCardState];
 
 const open = (next: string): PunchCardState => ({ phase: { kind: 'open' }, earlyOutAt: null, nextChangeAt: at(next) });
+/** Khung chưa mở: thẻ ghi giờ mở và đổi đúng lúc đó. */
+const notOpen = (opens: string): PunchCardState => ({ phase: { kind: 'notOpen', opensAt: at(opens) }, earlyOutAt: null, nextChangeAt: at(opens) });
 const done = (punch: string, earlyOut: string | null = null, inputClosesAt: string | null = null): PunchCardState => ({
   phase: { kind: 'done', at: at(punch), inputClosesAt: inputClosesAt === null ? null : at(inputClosesAt) },
   earlyOutAt: earlyOut === null ? null : at(earlyOut),
@@ -27,12 +29,13 @@ const expired = (earlyOut: string | null = null): PunchCardState => ({
 
 // Khung (cấu hình test): In sáng [07:45, 12:00), Out sáng [12:00, 13:30), In chiều [13:15, 17:30), Out chiều [17:30, 23:59).
 const rows: Row[] = [
-  // Thẻ Check-in sáng chưa có In. Chưa có trạng thái "chưa mở": trước khung vẫn là `open`, đổi lúc khung mở.
-  ['trước khung In: open, đổi lúc khung mở', 'CHECK_IN', 'MORNING', null, at('07:30'), open('07:45')],
+  // Thẻ Check-in sáng chưa có In: trước khung là `notOpen` kèm giờ mở, đổi lúc khung mở.
+  ['trước khung In: notOpen, mở và đổi lúc 07:45', 'CHECK_IN', 'MORNING', null, at('07:30'), notOpen('07:45')],
+  ['1 giây trước giờ mở khung In: notOpen', 'CHECK_IN', 'MORNING', null, new Date(at('07:44').getTime() + 59_000), notOpen('07:45')],
   ['đúng giờ mở khung In: open, đổi lúc khung đóng', 'CHECK_IN', 'MORNING', null, at('07:45'), open('12:00')],
   ['trong khung In: open, đổi lúc khung đóng', 'CHECK_IN', 'MORNING', null, at('09:00'), open('12:00')],
   ['đúng giờ đóng khung In, chưa có In: expired', 'CHECK_IN', 'MORNING', null, at('12:00'), expired()],
-  ['trước khung In chiều: open, đổi lúc khung mở', 'CHECK_IN', 'AFTERNOON', null, at('13:00'), open('13:15')],
+  ['trước khung In chiều: notOpen, mở và đổi lúc 13:15', 'CHECK_IN', 'AFTERNOON', null, at('13:00'), notOpen('13:15')],
 
   // Thẻ Check-in đã có In: done ở mọi thời điểm, kể cả mốc chấm hộ ngoài khung.
   ['In trong khung: done', 'CHECK_IN', 'MORNING', { inMorning: at('08:05') }, at('09:00'), done('08:05', null, '12:00')],
@@ -47,7 +50,9 @@ const rows: Row[] = [
   ['Out sớm chấm hộ, ca chưa có In, trong khung: open', 'CHECK_IN', 'MORNING', { outMorning: at('10:30') }, at('11:00'), { ...open('12:00'), earlyOutAt: at('10:30') }],
 
   // Thẻ Check-out chưa có Out.
-  ['trước khung Out, ca chưa có In: open, đổi lúc khung mở', 'CHECK_OUT', 'MORNING', null, at('11:00'), open('12:00')],
+  ['trước khung Out, ca chưa có In: notOpen, mở và đổi lúc hết ca', 'CHECK_OUT', 'MORNING', null, at('11:00'), notOpen('12:00')],
+  ['trước khung Out chiều, ca chưa có In: notOpen, mở lúc 17:30', 'CHECK_OUT', 'AFTERNOON', null, at('16:00'), notOpen('17:30')],
+  ['đúng giờ mở khung Out, ca chưa có In: open', 'CHECK_OUT', 'MORNING', null, at('12:00'), open('13:30')],
   ['trước khung Out, ca có In: Out sớm, đổi lúc hết ca', 'CHECK_OUT', 'MORNING', { inMorning: at('08:05') }, at('11:00'), { phase: { kind: 'early', endsAt: at('12:00') }, earlyOutAt: null, nextChangeAt: at('12:00') }],
   ['Out sớm chiều, ca có In: đổi lúc hết ca', 'CHECK_OUT', 'AFTERNOON', { inAfternoon: at('13:30') }, at('16:00'), { phase: { kind: 'early', endsAt: at('17:30') }, earlyOutAt: null, nextChangeAt: at('17:30') }],
   ['đúng giờ mở khung Out, ca có In: open, đổi lúc khung đóng', 'CHECK_OUT', 'MORNING', { inMorning: at('08:05') }, at('12:00'), open('13:30')],

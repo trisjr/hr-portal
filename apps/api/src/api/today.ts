@@ -1,5 +1,4 @@
 import { punchCardOf, type PunchCard } from '../bot/punch-card.js';
-import { punchWindow, type PunchWindow } from '../bot/windows.js';
 import type { View } from '../bot/view.js';
 import { isScheduled, leaveFor } from '../jobs/recipients.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
@@ -108,24 +107,4 @@ function nextChangeOf(cards: PunchCard[], now: Date): Date | null {
   }
   const future = times.filter((t) => t > now).sort((a, b) => a.getTime() - b.getTime());
   return future[0] ?? null;
-}
-
-/**
- * Giờ mở của thẻ chấm công chưa mở, `null` nếu thẻ không phải check-in/check-out `open` hoặc đã tới giờ.
- * `punchCardOf` coi mọi lúc trước `end` là `open`, nên khung chưa mở phải tách ra ở đây (spec mục 6.2).
- */
-export function punchOpensAt(deps: SiteDeps, v: View, now: Date): Date | null {
-  if ((v.kind !== 'checkIn' && v.kind !== 'checkOut') || v.view.state.kind !== 'open') return null;
-  const w = openWindowOf(deps, v);
-  return w !== null && now < w.start ? w.start : null;
-}
-
-/**
- * Khung của thẻ check-in/check-out còn `open` (chưa mở hoặc đang mở) hoặc Check-out `early` (Out sớm trước khung);
- * thẻ khác hoặc đã xong, hết hạn thì `null`.
- */
-function openWindowOf(deps: SiteDeps, v: View): PunchWindow | null {
-  if ((v.kind !== 'checkIn' && v.kind !== 'checkOut') || (v.view.state.kind !== 'open' && v.view.state.kind !== 'early')) return null;
-  const card = v.kind === 'checkIn' ? 'CHECK_IN' : 'CHECK_OUT';
-  return punchWindow(v.view.workDate, card, v.view.shift, deps.config.shifts);
 }

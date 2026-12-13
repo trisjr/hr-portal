@@ -10,12 +10,11 @@ import { Link, Navigate } from 'react-router';
 
 import { DayRing, daySlots, type DaySlot } from '@/components/DayRing';
 import { UnknownViewer } from '@/components/UnknownViewer';
-import { punchTitle, ViewCard } from '@/components/ViewCard';
+import { ViewCard } from '@/components/ViewCard';
 import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
-import { PunchHead } from '@/components/view-cards/PunchCards';
-import { formatDate, formatLongDate, formatTime, todayVn } from '@/lib/format';
+import { formatDate, formatLongDate, todayVn } from '@/lib/format';
 import { REQUEST_TITLE, SHIFT_LABELS } from '@/lib/labels';
 import { hasAdminRights } from '@/lib/roles';
 import { useApi } from '@/lib/use-api';
@@ -54,22 +53,6 @@ function subscribeWide(onChange: () => void): () => void {
 /** Từ `lg` vòng ngày có cột riêng bên trái, đủ chỗ cho bản cao hơn. */
 function useWide(): boolean {
   return useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => false);
-}
-
-/** Khung chưa mở: chỉ hiện tiêu đề và giờ mở, tuyệt đối không có nút (spec mục 6.2). */
-function NotOpenRow({ view, opensAt }: { view: PunchView; opensAt: string }) {
-  return (
-    <div className="px-3.5 py-2.5">
-      <PunchHead title={punchTitle(view.kind, view.view.shift)} tone="upcoming">
-        <p className="text-[13px] text-muted-foreground">
-          <span className="font-medium">Opens at</span>{' '}
-          <time dateTime={opensAt} className="text-base font-bold text-foreground">
-            {formatTime(opensAt)}
-          </time>
-        </p>
-      </PunchHead>
-    </div>
-  );
 }
 
 function shiftStatus(slots: DaySlot[]): { text: string; tone: string } {
@@ -129,7 +112,7 @@ function LeavePanel({ label, hours, type }: { label: string; hours: { start: str
   );
 }
 
-/** Tiêu đề khi cả ngày không có khối chấm công: lý do nếu server biết, không thì câu chung. */
+/** Tiêu đề khi cả ngày không có thẻ chấm công: lý do nếu server biết, không thì câu chung. */
 function emptyTitle(dayOff: TodayDto['dayOff']): string {
   if (dayOff === null) return 'You have no attendance shifts today.';
   switch (dayOff.kind) {
@@ -272,10 +255,8 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
             if (own.length === 0) return null;
             return (
               <ShiftPanel key={shift} label={label} hours={data.shifts[key]} slots={own}>
-                {data.punches.map(({ view, opensAt }) =>
-                  !isPunch(view) || view.view.shift !== shift ? null : opensAt !== null ? (
-                    <NotOpenRow key={`${view.kind}-${shift}`} view={view} opensAt={opensAt} />
-                  ) : (
+                {data.punches.map(({ view }) =>
+                  !isPunch(view) || view.view.shift !== shift ? null : (
                     <ViewCard
                       key={`${view.kind}-${shift}`}
                       view={view}
