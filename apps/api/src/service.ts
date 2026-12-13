@@ -30,6 +30,7 @@ import type { HrDataWriter } from './shared/ports/hr-writer.js';
 import type { LoginService, LoginStore } from './shared/ports/login.js';
 import type { NotificationOutbox } from './shared/ports/outbox.js';
 import type { PersonalAccessTokenStore } from './shared/ports/personal-access-tokens.js';
+import type { TimesheetPort } from './shared/ports/timesheet.js';
 import type { EmployeeRepo } from './shared/ports/repos.js';
 import type { SiteDeps } from './site/deps.js';
 import { createLoginService } from './site/login-service.js';
@@ -89,6 +90,8 @@ export interface CoreAdapters {
   clickUp?: ClickUpPort | null;
   /** `fetch` của client flow Bảng giờ; mặc định `fetch` toàn cục. */
   timesheetFetch?: typeof fetch;
+  /** Cổng Bảng giờ dựng sẵn (test truyền List giả); bỏ trống thì dựng client flow từ `config.timesheet`. `config.timesheet = null` thì luôn không có cổng. */
+  timesheet?: TimesheetPort;
   /** Chỉ dùng khi `config.mcp.enabled`. */
   personalAccessTokens?: PersonalAccessTokenStore;
   /** Mặc định: `clockFromConfig(config)`. */
@@ -168,7 +171,8 @@ export function buildCore(config: Config, adapters: CoreAdapters): Core {
     timesheet:
       config.timesheet === null
         ? null
-        : createTimesheetFlowClient({ url: config.timesheet.flowUrl, secret: config.timesheet.flowSecret, fetch: adapters.timesheetFetch }),
+        : (adapters.timesheet ??
+          createTimesheetFlowClient({ url: config.timesheet.flowUrl, secret: config.timesheet.flowSecret, fetch: adapters.timesheetFetch })),
   };
   let current = createJobs(jobDeps);
   const deps: BotDeps = { ...viewDeps, cards, exporter, rescanLeaves: () => current.rescanLeaves() };
