@@ -73,7 +73,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     { id: '901800000002', name: 'Backlog' },
   ]);
   const exportStore = new InMemoryExportStore();
-  // List Bảng giờ giả: không có lịch jobs, nên `/dev-timesheet` thay cho slot 23:00.
+  // List Bảng giờ giả: không có lịch jobs, nên `/dev-timesheet` chạy một lượt sync tay qua `jobs` của lõi thay cho slot 23:00.
   const timesheet = new FakeTimesheetList();
   // Lắp như production (luật tính công, module dữ liệu nền, cache và tín hiệu realtime thật), chỉ thay adapter: thẻ chỉ
   // được thu lại, List Bảng giờ giả. Không khởi động lịch jobs: đồng hồ giả đứng yên nên lịch không chạy như thật.
