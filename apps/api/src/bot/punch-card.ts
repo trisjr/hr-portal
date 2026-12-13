@@ -12,8 +12,8 @@ import { punchWindow } from './windows.js';
 /**
  * Pha của thẻ chấm công. `notOpen`: ô chưa có mốc, trước giờ mở khung; `opensAt`: giờ mở khung.
  * `done.at`: mốc của ô (In của thẻ Check-in, Out của thẻ Check-out).
- * `done.inputClosesAt`: thẻ Check-in trước giờ đóng khung In: giờ đóng khung In, lúc thẻ hết ô nhập (lý do muộn, ghi chú In
- * muộn); còn lại `null`. Thẻ có ô nhập hay không còn tuỳ đánh giá In muộn và ghi chú, do `checkInStateOf` xét.
+ * `done.inputClosesAt`: thẻ Check-in trước giờ đóng khung In: giờ đóng khung In, hạn chót của ô nhập (lý do muộn, ghi chú
+ * In muộn) nếu thẻ có; còn lại `null`. Thẻ có ô nhập hay không còn tuỳ đánh giá In muộn và ghi chú, do `checkInStateOf` xét.
  * `early`: thẻ Check-out trước giờ hết ca, ca đã có In: Out sớm kèm ghi chú mốc (ADR 0009). `endsAt`: giờ hết ca.
  */
 export type PunchCardPhase =
@@ -118,9 +118,9 @@ export async function punchCardOf(
   const s = punchCardStateOf({ ...i, record, shifts: deps.config.shifts });
   const base = { personnelId: i.personnelId, workDate: i.workDate, shift: i.shift };
   if (i.card === 'CHECK_IN') {
-    const { state, inputClosesAt } = await checkInStateOf(deps, base, record, s);
+    const { state, inputOpenUntil } = await checkInStateOf(deps, base, record, s);
     // Thẻ Check-in còn ô nhập thì đổi lúc ô nhập hết: form lý do hoặc ghi chú biến mất.
-    return { view: { kind: 'checkIn', view: { ...base, state } }, nextChangeAt: inputClosesAt ?? s.nextWindowEdgeAt };
+    return { view: { kind: 'checkIn', view: { ...base, state } }, nextChangeAt: inputOpenUntil ?? s.nextWindowEdgeAt };
   }
   const employee = (await deps.employees.list()).find((e) => e.personnelId === i.personnelId);
   const logworkEditor = employee === undefined ? null : await logworkEditorOf(deps, employee, i.workDate, i.shift);
@@ -130,7 +130,7 @@ export async function punchCardOf(
 
 /**
  * Trạng thái thẻ Check-in và giờ hết ô nhập của thẻ. Thẻ có ô nhập hay không chỉ xét ở đây: In muộn còn ân hạn (form lý
- * do) hoặc không được ân hạn mà chưa có ghi chú (form ghi chú), và khung In còn mở. `inputClosesAt`: giờ đóng khung In
+ * do) hoặc không được ân hạn mà chưa có ghi chú (form ghi chú), và khung In còn mở. `inputOpenUntil`: giờ đóng khung In
  * khi thẻ có ô nhập, còn lại `null`.
  */
 async function checkInStateOf(
@@ -138,25 +138,25 @@ async function checkInStateOf(
   v: { personnelId: string; workDate: LocalDate; shift: ShiftName },
   record: AttendanceRecord | null,
   s: PunchCardState,
-): Promise<{ state: CheckInView['state']; inputClosesAt: Date | null }> {
+): Promise<{ state: CheckInView['state']; inputOpenUntil: Date | null }> {
   switch (s.phase.kind) {
     case 'done': {
       const assessed = await assessLate(deps, { ...v, inAt: s.phase.at });
       const note = punchNoteOf(record, slotOf('CHECK_IN', v.shift));
       const wantsInput = assessed.kind === 'askReason' || (assessed.kind === 'ineligible' && note === null);
-      const inputClosesAt = wantsInput ? s.phase.inputClosesAt : null;
+      const inputOpenUntil = wantsInput ? s.phase.inputClosesAt : null;
       // Khung In đóng thì không gửi lý do được nữa: thẻ đọc như đã bỏ qua lý do.
-      const late = assessed.kind === 'askReason' && inputClosesAt === null ? { kind: 'reasonSkipped' as const, lateMinutes: assessed.lateMinutes } : assessed;
-      const acceptsNote = late.kind === 'ineligible' && inputClosesAt !== null;
-      return { state: { kind: 'done', inAt: s.phase.at, late, outAt: s.earlyOutAt, note, acceptsNote }, inputClosesAt };
+      const late = assessed.kind === 'askReason' && inputOpenUntil === null ? { kind: 'reasonSkipped' as const, lateMinutes: assessed.lateMinutes } : assessed;
+      const acceptsNote = late.kind === 'ineligible' && inputOpenUntil !== null;
+      return { state: { kind: 'done', inAt: s.phase.at, late, outAt: s.earlyOutAt, note, acceptsNote }, inputOpenUntil };
     }
     case 'expired':
-      return { state: { kind: 'expired', inAt: null, outAt: s.earlyOutAt }, inputClosesAt: null };
+      return { state: { kind: 'expired', inAt: null, outAt: s.earlyOutAt }, inputOpenUntil: null };
     case 'notOpen':
-      return { state: { kind: 'notOpen', opensAt: s.phase.opensAt }, inputClosesAt: null };
+      return { state: { kind: 'notOpen', opensAt: s.phase.opensAt }, inputOpenUntil: null };
     case 'open':
     case 'early':
-      return { state: { kind: 'open' }, inputClosesAt: null };
+      return { state: { kind: 'open' }, inputOpenUntil: null };
   }
 }
 
