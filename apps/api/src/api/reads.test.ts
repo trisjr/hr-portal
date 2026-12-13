@@ -161,7 +161,7 @@ describe('GET /api/logwork-people', () => {
 });
 
 describe('GET /api/today', () => {
-  test('TNM001 lúc 09:00: bốn khối chấm công, check-in sáng đang mở', async () => {
+  test('TNM001 lúc 09:00: bốn thẻ chấm công, check-in sáng đang mở', async () => {
     const { get } = setup();
     const res = await get('/api/today');
     expect(res.status).toBe(200);
@@ -306,7 +306,7 @@ describe('GET /api/today', () => {
     ]);
   });
 
-  test('nghỉ cả ngày hoặc cuối tuần: không có khối chấm công', async () => {
+  test('nghỉ cả ngày hoặc cuối tuần: không có thẻ chấm công', async () => {
     const { h, get } = setup('08:05');
     h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type: 'P', half: 'FULL_DAY' }]);
     await h.cache.refresh();
@@ -318,7 +318,7 @@ describe('GET /api/today', () => {
     expect(((await res.json()) as TodayDto).punches).toEqual([]);
   });
 
-  test('ngày lễ: dayOff là ngày lễ kèm tên, không có khối chấm công', async () => {
+  test('ngày lễ: dayOff là ngày lễ kèm tên, không có thẻ chấm công', async () => {
     const { h, get } = setup('08:05');
     h.repos.holidays.seed([{ date: D, name: 'Giỗ Tổ' }]);
     await h.cache.refresh();

@@ -115,6 +115,8 @@ describe('handleLateReason', () => {
     expect(await t.repos.requests.get(GRACE_ID)).toBeNull();
     expect(t.cards.sent).toEqual([]);
     expect(v.state).toMatchObject({ kind: 'done', late: { kind: 'reasonSkipped', lateMinutes: 20 } });
+    const reload = await viewOfIntent(t.deps, 'TNM001', { kind: 'CHECK_IN', workDate: D, shift: 'MORNING' }, at('08:25'));
+    expect(expectView(reload, 'checkIn').view.state).toMatchObject({ kind: 'done', late: { kind: 'askReason', lateMinutes: 20 } });
   });
 
   test('gửi lý do sau 12:00: không tạo đơn, đúng thẻ đã ghi mà trang Hôm nay đọc', async () => {
