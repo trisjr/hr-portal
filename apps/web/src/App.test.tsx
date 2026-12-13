@@ -6,7 +6,12 @@ import { todayVn } from './lib/format';
 import { SessionProvider } from './session';
 import { callsTo, json, mockApi, renderRoute } from './test-utils';
 
-const me = { upn: 'a@x.vn', isOwner: false, employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Member', unit: null } };
+const me = {
+  upn: 'a@x.vn',
+  isOwner: false,
+  can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false },
+  employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Member', unit: null },
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -51,7 +56,7 @@ test('/bao-cao redirect sang /bao-cao/ngay/<hôm nay>', async () => {
 
 test('/tong-quan là trang Overview, không còn chuyển sang báo cáo ngày', async () => {
   const mock = mockApi({
-    'GET /api/me': () => json({ ...me, employee: { ...me.employee, role: 'Admin' } }),
+    'GET /api/me': () => json({ ...me, can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true }, employee: { ...me.employee, role: 'Admin' } }),
     'GET /api/overview': () =>
       json({ date: '2027-01-01', generatedAt: '2026-12-31T20:00:00.000Z', unit: null, rightNow: { kind: 'nonWorking', reason: 'holiday', holidayName: null }, trend: { onTime: { value: null } }, repeatViolators: [] }),
   });

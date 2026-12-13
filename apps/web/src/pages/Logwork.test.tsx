@@ -347,7 +347,7 @@ test('ghi tự nguyện (required false): liệt kê ngày và dòng, ghi chú l
 
 test('ghi tự nguyện, xem logwork người khác: ghi chú nêu tên người đó', async () => {
   mockApi({
-    'GET /api/me': () => json({ ...memberMe, employee: { ...memberMe.employee!, role: 'Head' } }),
+    'GET /api/me': () => json({ ...memberMe, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true }, employee: { ...memberMe.employee!, role: 'Head' } }),
     'GET /api/logwork-people': () => json([]),
     [`${PAGE}?person=P2`]: () => json(month({ required: false, person: { personnelId: 'P2', fullName: 'Trần Thị B' } })),
   });
@@ -396,6 +396,7 @@ test('tháng sai định dạng: trang không tìm thấy, không gọi API', as
 const headMe: MeDto = {
   upn: 'h@x.vn',
   isOwner: false,
+  can: { adminRights: false, manageHrData: false, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'H1', fullName: 'Phạm Head', role: 'Head', unit: 'Ocean' },
 };
 const PEOPLE: LogworkPersonDto[] = [
@@ -749,7 +750,7 @@ describe('Sync ClickUp', () => {
   test('xem logwork người khác: không có công tắc', async () => {
     const other = month({ person: { personnelId: 'P2', fullName: 'Trần Thị B' } });
     const mock = mockApi({
-      'GET /api/me': () => json({ ...clickUpMe, employee: { ...memberMe.employee!, role: 'Head' } }),
+      'GET /api/me': () => json({ ...clickUpMe, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true }, employee: { ...memberMe.employee!, role: 'Head' } }),
       'GET /api/logwork-people': () => json([]),
       [`${PAGE}?person=P2`]: () => json(other),
     });
@@ -921,7 +922,7 @@ describe('Connect an AI agent', () => {
   test('xem logwork người khác: không có nút, không gọi API token', async () => {
     const other = month({ person: { personnelId: 'P2', fullName: 'Trần Thị B' } });
     const mock = mockApi({
-      'GET /api/me': () => json({ ...mcpMe, employee: { ...memberMe.employee!, role: 'Head' } }),
+      'GET /api/me': () => json({ ...mcpMe, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true }, employee: { ...memberMe.employee!, role: 'Head' } }),
       'GET /api/logwork-people': () => json([]),
       [`${PAGE}?person=P2`]: () => json(other),
     });

@@ -7,9 +7,19 @@ import { AppShell } from './app-shell';
 
 afterEach(() => vi.unstubAllGlobals());
 
+/** Quyền server gửi cho từng vai trong các test dưới (`/api/me`). */
+const CAN: Record<'Member' | 'Head' | 'HeadNoUnit' | 'Admin' | 'CEO', MeDto['can']> = {
+  Member: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false },
+  Head: { adminRights: false, manageHrData: false, seeReports: true, seeAttendanceDetail: true },
+  HeadNoUnit: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true },
+  Admin: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
+  CEO: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
+};
+
 const employee = (role: 'Member' | 'Head' | 'Admin' | 'CEO', unit: string | null = 'Kỹ thuật'): MeDto => ({
   upn: 'a@x.vn',
   isOwner: false,
+  can: CAN[role === 'Head' && unit === null ? 'HeadNoUnit' : role],
   employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role, unit },
 });
 
@@ -54,7 +64,7 @@ test('Attendance detail trỏ tới /chi-tiet-cham-cong, breadcrumb Attendance d
 });
 
 test('owner không có employee vẫn thấy Employees và Reports, hiện UPN thay tên', async () => {
-  const names = await renderShell({ upn: 'owner@x.vn', isOwner: true, employee: null });
+  const names = await renderShell({ upn: 'owner@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null });
   expect(names).toEqual(['Today', 'Overview', 'Employees', 'Units', 'Holidays', 'Reports']);
   expect(screen.getByText('owner@x.vn')).toBeInTheDocument();
 });

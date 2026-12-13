@@ -7,8 +7,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 const PATH = '/admin/don-vi';
 const API = '/api/units';
-const adminMe: MeDto = { upn: 'a@x.vn', isOwner: false, employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null } };
-const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, employee: null };
+const adminMe: MeDto = {
+  upn: 'a@x.vn',
+  isOwner: false,
+  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
+  employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null },
+};
+const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null };
 /** Server có `CLICKUP_ARCHIVE_TOKEN`: Unit có ô Folder ClickUp. */
 const clickUpAdminMe: MeDto = { ...adminMe, clickUpArchiveEnabled: true };
 const clickUpOwnerMe: MeDto = { ...ownerMe, clickUpArchiveEnabled: true };

@@ -20,6 +20,7 @@ afterEach(() => {
 const adminMe: MeDto = {
   upn: 'a@x.vn',
   isOwner: false,
+  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null },
 };
 
@@ -404,6 +405,7 @@ test('không phải Admin hiện 403', async () => {
       json({
         upn: 'm@x.vn',
         isOwner: false,
+        can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false },
         employee: { personnelId: 'P1', fullName: 'A', role: 'Member', unit: null },
       } satisfies MeDto),
     'GET /api/admin/employees': () => json({ error: 'Only Admin and CEO can access this page.' }, 403),

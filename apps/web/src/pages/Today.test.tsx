@@ -153,11 +153,13 @@ test.each([
 
 const headMe: MeDto = {
   ...memberMe,
+  can: { adminRights: false, manageHrData: false, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Head', unit: 'Kỹ thuật' },
 };
 
 const adminMe: MeDto = {
   ...memberMe,
+  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Admin', unit: null },
 };
 
@@ -224,14 +226,14 @@ test('thẻ chấm công đứng trước Needs action', async () => {
 });
 
 test('employee null hiện lời nhắn liên hệ HR', async () => {
-  const mock = setup(today(), { upn: 'la@x.vn', isOwner: false, employee: null });
+  const mock = setup(today(), { upn: 'la@x.vn', isOwner: false, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false }, employee: null });
   renderRoute('/');
   expect(await screen.findByText('Account not recognized. Please contact HR.')).toBeInTheDocument();
   expect(callsTo(mock, 'GET /api/today')).toHaveLength(0);
 });
 
 test('owner không có hồ sơ vào / thì tới Overview, không còn màn hai nút', async () => {
-  const mock = setup(today(), { upn: 'o@x.vn', isOwner: true, employee: null }, {
+  const mock = setup(today(), { upn: 'o@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null }, {
     'GET /api/overview': () =>
       json({ date: '2026-12-01', generatedAt: '2026-12-01T05:00:00.000Z', unit: null, rightNow: { kind: 'nonWorking', reason: 'weekend', holidayName: null }, trend: { onTime: { value: null } }, repeatViolators: [] }),
   });
@@ -246,6 +248,7 @@ test('owner có hồ sơ vẫn thấy thẻ chấm công ở /', async () => {
   setup(today({ punches: [checkIn('MORNING', { kind: 'open' })] }), {
     upn: 'o@x.vn',
     isOwner: true,
+    can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false },
     employee: { personnelId: 'P9', fullName: 'Chủ A', role: 'Member', unit: null },
   });
   renderRoute('/');

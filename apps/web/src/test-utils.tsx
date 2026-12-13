@@ -13,6 +13,7 @@ export const json = (body: unknown, status = 200) => new Response(JSON.stringify
 export const memberMe: MeDto = {
   upn: 'a@x.vn',
   isOwner: false,
+  can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false },
   employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Member', unit: null },
 };
 

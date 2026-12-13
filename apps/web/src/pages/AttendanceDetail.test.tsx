@@ -18,12 +18,14 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/1
 const adminMe: MeDto = {
   upn: 'admin@x.vn',
   isOwner: false,
+  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'TNM020', fullName: 'Trần Admin', role: 'Admin', unit: null },
 };
 
 const headMe: MeDto = {
   upn: 'head@x.vn',
   isOwner: false,
+  can: { adminRights: false, manageHrData: false, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'TNM010', fullName: 'Phạm Head Ocean', role: 'Head', unit: 'Ocean' },
 };
 

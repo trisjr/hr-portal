@@ -11,6 +11,7 @@ afterEach(() => {
 const adminMe: MeDto = {
   upn: 'a@x.vn',
   isOwner: false,
+  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null },
 };
 
@@ -110,7 +111,7 @@ test('lượt sau thay kết quả lượt trước', async () => {
 
 test('không phải Admin hiện 403, không có form', async () => {
   const mock = mockApi({
-    'GET /api/me': () => json({ upn: 'm@x.vn', isOwner: false, employee: { personnelId: 'P1', fullName: 'A', role: 'Member', unit: null } } satisfies MeDto),
+    'GET /api/me': () => json({ upn: 'm@x.vn', isOwner: false, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false }, employee: { personnelId: 'P1', fullName: 'A', role: 'Member', unit: null } } satisfies MeDto),
   });
   renderRoute('/admin/xuat-cong');
   expect(await screen.findByText('Only Admin and CEO can access this page.')).toBeInTheDocument();
@@ -120,7 +121,7 @@ test('không phải Admin hiện 403, không có form', async () => {
 });
 
 test('owner không có hồ sơ cũng nhận 403', async () => {
-  mockApi({ 'GET /api/me': () => json({ upn: 'o@x.vn', isOwner: true, employee: null } satisfies MeDto) });
+  mockApi({ 'GET /api/me': () => json({ upn: 'o@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null } satisfies MeDto) });
   renderRoute('/admin/xuat-cong');
   expect(await screen.findByText('Only Admin and CEO can access this page.')).toBeInTheDocument();
 });

@@ -4,20 +4,23 @@ import type { MeDto, OverviewDto } from '@hr-portal/contract';
 export const adminMe: MeDto = {
   upn: 'admin@x.vn',
   isOwner: false,
+  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'TNM020', fullName: 'Hoàng Admin 1', role: 'Admin', unit: null },
 };
 export const ceoMe: MeDto = {
   upn: 'ceo@x.vn',
   isOwner: false,
+  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'TNM030', fullName: 'Ngô CEO', role: 'CEO', unit: null },
 };
 export const headMe: MeDto = {
   upn: 'head@x.vn',
   isOwner: false,
+  can: { adminRights: false, manageHrData: false, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'TNM010', fullName: 'Phạm Head Ocean', role: 'Head', unit: 'Ocean' },
 };
 /** Owner không có hồ sơ nhân viên: không có SSE, không quyết được đơn, không vào được Attendance detail. */
-export const ownerMe: MeDto = { upn: 'owner@x.vn', isOwner: true, employee: null };
+export const ownerMe: MeDto = { upn: 'owner@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null };
 
 type Working = Extract<OverviewDto['rightNow'], { kind: 'working' }>;
 

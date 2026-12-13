@@ -9,6 +9,7 @@ afterEach(() => vi.unstubAllGlobals());
 const adminMe: MeDto = {
   upn: 'a@x.vn',
   isOwner: false,
+  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'A1', fullName: 'Trần Thị Admin', role: 'Admin', unit: null },
 };
 
@@ -84,7 +85,7 @@ test('đang tải hiện trạng thái đang tải', async () => {
 });
 
 test('người xem không có hồ sơ nhân viên hiện lời nhắn liên hệ HR, không gọi API', async () => {
-  const owner: MeDto = { upn: 'o@x.vn', isOwner: true, employee: null };
+  const owner: MeDto = { upn: 'o@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null };
   const mock = mockApi({ 'GET /api/me': () => json(owner) });
   renderRoute('/duyet');
   expect(await screen.findByText('Account not recognized. Please contact HR.')).toBeInTheDocument();
@@ -100,8 +101,12 @@ test('CEO thấy danh sách đơn chờ như Admin', async () => {
 });
 
 test('Member và Head: trang 403, không gọi API', async () => {
-  for (const role of ['Member', 'Head'] as const) {
-    const me: MeDto = { ...memberMe, employee: { ...memberMe.employee!, role } };
+  const viewers = [
+    { role: 'Member', can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false } },
+    { role: 'Head', can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true } },
+  ] as const;
+  for (const { role, can } of viewers) {
+    const me: MeDto = { ...memberMe, can, employee: { ...memberMe.employee!, role } };
     const mock = mockApi({ 'GET /api/me': () => json(me), 'GET /api/approvals': () => json({ items: [] }) });
     const { unmount } = renderRoute('/duyet');
     expect(await screen.findByText('Only Admin and CEO can access this page.')).toBeInTheDocument();

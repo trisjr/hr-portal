@@ -122,6 +122,7 @@ const me: MeDto = {
   upn: 'anh@tenomad.vn',
   isOwner: false,
   logworkMcpEnabled: true,
+  can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false },
   employee: { personnelId: 'TNM001', fullName: 'Nguyễn Văn Ánh', role: 'Member', unit: 'Kỹ thuật' },
 };
 

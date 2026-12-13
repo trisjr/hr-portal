@@ -7,8 +7,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 const PATH = '/admin/hang-muc-logwork';
 const API = '/api/admin/logwork-categories';
-const adminMe: MeDto = { upn: 'a@x.vn', isOwner: false, employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null } };
-const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, employee: null };
+const adminMe: MeDto = {
+  upn: 'a@x.vn',
+  isOwner: false,
+  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
+  employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null },
+};
+const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null };
 
 const cat = (
   id: string,

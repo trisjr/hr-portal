@@ -567,10 +567,10 @@ const STRESS: ReportDto = {
 };
 
 const ROLE: Record<string, MeDto> = {
-  admin: { upn: 'admin@tenomad.vn', isOwner: false, employee: { personnelId: 'TNM002', fullName: 'Trần Thị Admin', role: 'Admin', unit: null } },
-  head: { upn: 'head@tenomad.vn', isOwner: false, employee: { personnelId: 'TNM010', fullName: 'Nguyễn Văn Ánh', role: 'Head', unit: 'Ocean' } },
-  ceo: { upn: 'ceo@tenomad.vn', isOwner: false, employee: { personnelId: 'TNM001', fullName: 'Phạm Quốc Bảo', role: 'CEO', unit: null } },
-  owner: { upn: 'owner@tenomad.vn', isOwner: true, employee: null },
+  admin: { upn: 'admin@tenomad.vn', isOwner: false, can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true }, employee: { personnelId: 'TNM002', fullName: 'Trần Thị Admin', role: 'Admin', unit: null } },
+  head: { upn: 'head@tenomad.vn', isOwner: false, can: { adminRights: false, manageHrData: false, seeReports: true, seeAttendanceDetail: true }, employee: { personnelId: 'TNM010', fullName: 'Nguyễn Văn Ánh', role: 'Head', unit: 'Ocean' } },
+  ceo: { upn: 'ceo@tenomad.vn', isOwner: false, can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true }, employee: { personnelId: 'TNM001', fullName: 'Phạm Quốc Bảo', role: 'CEO', unit: null } },
+  owner: { upn: 'owner@tenomad.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null },
 };
 
 const SCENES: Record<string, { period: 'ngay' | 'tuan'; report: ReportDto; me: MeDto }> = {

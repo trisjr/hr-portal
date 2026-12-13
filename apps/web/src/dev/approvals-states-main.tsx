@@ -35,6 +35,7 @@ const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`).to
 const me: MeDto = {
   upn: 'admin@tenomad.vn',
   isOwner: false,
+  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'TNM002', fullName: 'Trần Thị Admin', role: 'Admin', unit: null },
 };
 

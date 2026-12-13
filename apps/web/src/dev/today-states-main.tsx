@@ -195,8 +195,13 @@ const scene = SCENES[state] ?? SCENES.afternoon!;
 const employee = { personnelId: 'TNM001', fullName: 'Nguyễn Văn Ánh', role: scene.role ?? 'Member', unit: 'Kỹ thuật' } as const;
 const me: MeDto =
   state === 'unknown'
-    ? { upn: 'la@tenomad.vn', isOwner: false, employee: null }
-    : { upn: 'anh@tenomad.vn', isOwner: false, employee };
+    ? { upn: 'la@tenomad.vn', isOwner: false, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false }, employee: null }
+    : {
+        upn: 'anh@tenomad.vn',
+        isOwner: false,
+        can: employee.role === 'Head' ? { adminRights: false, manageHrData: false, seeReports: true, seeAttendanceDetail: true } : { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false },
+        employee,
+      };
 
 const today = (): TodayDto => ({
   punches: scene.punches,

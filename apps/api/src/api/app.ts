@@ -44,6 +44,7 @@ import {
 } from './attendance-detail.js';
 import { openEvents } from './events.js';
 import { canReadLogwork, logworkMonth, logworkPeople, parseMonth } from './logwork.js';
+import { permissionsOf } from './permissions.js';
 import { createPersonalAccessToken, listPersonalAccessTokens, PERSONAL_ACCESS_TOKENS_FORBIDDEN } from './personal-access-tokens.js';
 import { CLICKUP_OWN_ONLY, clickUpWeek, currentIsoWeek, setClickUpSync, syncOwnWeek, type ClickUpSiteDeps } from './clickup-sync.js';
 import { addCategory, categoryList, reorderCategories, updateCategory, type CategoryWrite } from './logwork-categories.js';
@@ -132,13 +133,15 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
   });
 
   app.get('/api/me', (c) => {
-    const { upn, employee, isOwner } = c.get('viewer');
+    const viewer = c.get('viewer');
+    const { upn, employee, isOwner } = viewer;
     const me: MeDto = {
       upn,
       isOwner,
       clickUpArchiveEnabled: deps.clickUp !== null,
       logworkMcpEnabled: (deps.personalAccessTokens ?? null) !== null,
       timesheetSyncEnabled: (deps.syncTimesheetNow ?? null) !== null,
+      can: permissionsOf(viewer),
       employee: employee && {
         personnelId: employee.personnelId,
         fullName: employee.fullName,

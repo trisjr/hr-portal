@@ -9,17 +9,20 @@ afterEach(() => vi.unstubAllGlobals());
 const adminMe: MeDto = {
   upn: 'ad@x.vn',
   isOwner: false,
+  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null },
 };
 const headMe: MeDto = {
   upn: 'h@x.vn',
   isOwner: false,
+  can: { adminRights: false, manageHrData: false, seeReports: true, seeAttendanceDetail: true },
   employee: { personnelId: 'H1', fullName: 'Trần Thị Head', role: 'Head', unit: 'Dev' },
 };
-const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, employee: null };
+const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null };
 const memberMe: MeDto = {
   upn: 'm@x.vn',
   isOwner: false,
+  can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false },
   employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Member', unit: null },
 };
 
@@ -143,7 +146,7 @@ test('403 hiện không có quyền, không có điều hướng ngày', async (
 });
 
 test('người xem không có hồ sơ và không phải owner nhận 403 của API', async () => {
-  const stranger: MeDto = { upn: 's@x.vn', isOwner: false, employee: null };
+  const stranger: MeDto = { upn: 's@x.vn', isOwner: false, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false }, employee: null };
   setup(stranger, { [DAY_KEY]: () => json({ error: 'You do not have permission to view this report.' }, 403) });
   renderRoute(`/bao-cao/ngay/${DAY}`);
   expect(await screen.findByText('You do not have permission to view this report.')).toBeInTheDocument();
