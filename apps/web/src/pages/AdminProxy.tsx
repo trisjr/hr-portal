@@ -22,7 +22,7 @@ import UsersIcon from '~icons/solar/users-group-rounded-linear';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
-import { api, ApiHttpError } from '@/api';
+import { ApiHttpError } from '@/api';
 import { FormField } from '@/components/FormField';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -38,6 +38,7 @@ import { ErrorState, LoadingState } from '@/components/ui/states';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDate, formatTime, todayVn } from '@/lib/format';
 import { SHIFT_LABELS, SHIFT_STATUS_BADGES, SLOT_LABELS } from '@/lib/labels';
+import { useAction } from '@/lib/use-action';
 import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
 import { Forbidden } from './Forbidden';
@@ -566,7 +567,6 @@ function DoneAlert({ lines }: { lines: string[] }) {
 }
 
 const linkClass = 'font-medium text-primary-ink underline-offset-4 hover:underline';
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const linesOf = (result: Extract<ActionResultDto, { kind: 'view' }>, fallback: string) =>
   result.view.kind === 'notice' && result.view.lines.length > 0 ? result.view.lines : [fallback];
 
@@ -655,7 +655,7 @@ function OnePersonPanels({
   refresh: () => void;
 }) {
   const [edited, setEdited] = useState<{ slot: Slot; time: string } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const action = useAction();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   // Mốc vừa ghi ở trang này: chỉ client biết ai ghi và lúc nào, bản ghi không trả người chấm hộ.
   const [justRecorded, setJustRecorded] = useState<{ slot: Slot; time: string } | null>(null);
@@ -674,28 +674,20 @@ function OnePersonPanels({
 
   const submit = () => {
     if (slot === null) return;
-    setBusy(true);
+    const sent = action.run('proxy', { verb: 'proxy', mode: 'one', personnelId, slot, workDate, time, reason });
+    if (sent === null) return;
     setOutcome(null);
-    api
-      .post<ActionResultDto>('/api/actions', { verb: 'proxy', mode: 'one', personnelId, slot, workDate, time, reason })
-      .then(
-        (result) => {
-          if (result.kind === 'view') {
-            setOutcome({ kind: 'done', slot, lines: linesOf(result, `Recorded ${SLOT_LABELS[slot]} at ${time}.`) });
-            setJustRecorded({ slot, time });
-            setEdited(null);
-            onSlot(null);
-          } else {
-            setOutcome({ kind: 'problem', text: result.text });
-          }
-          refresh();
-        },
-        (e: unknown) => {
-          setOutcome({ kind: 'problem', text: errorText(e) });
-          refresh();
-        },
-      )
-      .finally(() => setBusy(false));
+    void sent.then((result) => {
+      if (result.kind === 'view') {
+        setOutcome({ kind: 'done', slot, lines: linesOf(result, `Recorded ${SLOT_LABELS[slot]} at ${time}.`) });
+        setJustRecorded({ slot, time });
+        setEdited(null);
+        onSlot(null);
+      } else {
+        setOutcome({ kind: 'problem', text: result.text });
+      }
+      refresh();
+    });
   };
 
   const description =
@@ -786,7 +778,7 @@ function OnePersonPanels({
             )
           }
           problem={outcome?.kind === 'problem' ? outcome.text : null}
-          busy={busy}
+          busy={action.busy !== null}
           submitLabel={old !== null ? `Replace ${SLOT_LABELS[slot]} with ${time || '--:--'}` : `Record ${SLOT_LABELS[slot]} at ${time || '--:--'}`}
           submitIcon={<UserCheckIcon aria-hidden="true" />}
           onSubmit={submit}
@@ -878,7 +870,7 @@ function Everyone({
   refreshTable,
 }: Selection & { table: AttendanceTableDto; refreshTable: () => void }) {
   const [edited, setEdited] = useState<{ slot: Slot; time: string } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const action = useAction();
   const [confirming, setConfirming] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
@@ -902,27 +894,19 @@ function Everyone({
   const run = () => {
     if (chosen === null) return;
     setConfirming(false);
-    setBusy(true);
+    const sent = action.run('proxy', { verb: 'proxy', mode: 'all', personnelId: '', slot: chosen, workDate, time, reason });
+    if (sent === null) return;
     setOutcome(null);
-    api
-      .post<ActionResultDto>('/api/actions', { verb: 'proxy', mode: 'all', personnelId: '', slot: chosen, workDate, time, reason })
-      .then(
-        (result) => {
-          if (result.kind === 'view') {
-            setOutcome({ kind: 'done', slot: chosen, lines: linesOf(result, `Recorded ${SLOT_LABELS[chosen]} at ${time}.`) });
-            setEdited(null);
-            onSlot(null);
-          } else {
-            setOutcome({ kind: 'problem', text: result.text });
-          }
-          refreshTable();
-        },
-        (e: unknown) => {
-          setOutcome({ kind: 'problem', text: errorText(e) });
-          refreshTable();
-        },
-      )
-      .finally(() => setBusy(false));
+    void sent.then((result) => {
+      if (result.kind === 'view') {
+        setOutcome({ kind: 'done', slot: chosen, lines: linesOf(result, `Recorded ${SLOT_LABELS[chosen]} at ${time}.`) });
+        setEdited(null);
+        onSlot(null);
+      } else {
+        setOutcome({ kind: 'problem', text: result.text });
+      }
+      refreshTable();
+    });
   };
 
   const onDay = `On ${longDay(workDate)}`;
@@ -969,7 +953,7 @@ function Everyone({
           onReason={onReason}
           warning={timeWarning(chosen, time, table.shifts, workDate, today)}
           problem={outcome?.kind === 'problem' ? outcome.text : null}
-          busy={busy}
+          busy={action.busy !== null}
           submitLabel={`Record ${SLOT_LABELS[chosen]} at ${time || '--:--'}`}
           submitIcon={<UsersIcon aria-hidden="true" />}
           note="You confirm on the next step."
