@@ -43,7 +43,7 @@ async function main(dir: string): Promise<boolean> {
       (await findFreshWorkDate(deps, addDays(localDateOf(systemClock.now()), DEFAULT_OFFSET_DAYS)));
     console.log(`DB tạm trong bộ nhớ, ngày làm việc ${workDate}.`);
 
-    const report = await runStress([deps], workDate);
+    const report = await runStress(deps, workDate);
     console.log(formatReport(report));
     return report.ok;
   } finally {
