@@ -16,7 +16,6 @@ import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { formatDate, formatLongDate, todayVn } from '@/lib/format';
 import { REQUEST_TITLE, SHIFT_LABELS } from '@/lib/labels';
-import { hasAdminRights } from '@/lib/roles';
 import { useApi } from '@/lib/use-api';
 import { useLiveReload } from '@/lib/use-live-reload';
 import { cn } from '@/lib/utils';
@@ -41,6 +40,8 @@ function useServerNow(serverIso: string): Date {
   }, [serverIso]);
   return now;
 }
+
+const TODAY_SIGNALS = ['today', 'approvals'] as const;
 
 const WIDE = '(min-width: 64rem)';
 
@@ -140,12 +141,10 @@ function RowChevron() {
 }
 
 /**
- * Mọi việc người xem phải xử lý, luôn hiện: đơn còn mở chờ Admin quyết (chỉ Admin và CEO, tối đa 5 đơn chờ lâu nhất kèm
- * "View all (n)"). Không có gì thì một dòng "Nothing to handle".
+ * Mọi việc người xem phải xử lý, luôn hiện: đơn còn mở chờ Admin quyết (server chỉ gửi cho Admin và CEO, tối đa 5 đơn
+ * chờ lâu nhất kèm "View all (n)"). Không có gì thì một dòng "Nothing to handle".
  */
-function NeedsActionPanel({ pending }: { pending: TodayDto['pending'] }) {
-  const me = useMe();
-  const approvals = hasAdminRights(me.employee?.role) ? pending : [];
+function NeedsActionPanel({ pending: approvals }: { pending: TodayDto['pending'] }) {
   const total = approvals.length;
   return (
     <section aria-label="Needs action" className="rounded-md border bg-card">
@@ -281,12 +280,12 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
 const RELOAD_MARGIN_MS = 3000;
 
 /**
- * Tải lại ngầm khi trang đổi theo giờ (`nextChangeAt` của server) và khi dữ liệu đổi ở nơi khác (tín hiệu `today`,
- * thêm `approvals` cho Admin vì Needs action, tab hiện lại, có mạng lại, SSE nối lại: `useLiveReload`).
+ * Tải lại ngầm khi trang đổi theo giờ (`nextChangeAt` của server) và khi dữ liệu đổi ở nơi khác (tín hiệu `today` và
+ * `approvals` cho Needs action, server chỉ gửi chủ đề người xem được nhận; tab hiện lại, có mạng lại, SSE nối lại:
+ * `useLiveReload`).
  * Hẹn theo khoảng cách giữa hai giờ của server, nên đồng hồ máy lệch bao nhiêu cũng không ảnh hưởng.
  */
 function useTodayAutoRefresh(data: TodayDto | null, refresh: () => void) {
-  const me = useMe();
   const nextChangeAt = data?.nextChangeAt ?? null;
   const serverNow = data?.now ?? null;
   useEffect(() => {
@@ -296,7 +295,7 @@ function useTodayAutoRefresh(data: TodayDto | null, refresh: () => void) {
     return () => window.clearTimeout(id);
   }, [nextChangeAt, serverNow, refresh]);
 
-  useLiveReload(hasAdminRights(me.employee?.role) ? ['today', 'approvals'] : ['today'], refresh);
+  useLiveReload(TODAY_SIGNALS, refresh);
 }
 
 function PersonalToday() {
