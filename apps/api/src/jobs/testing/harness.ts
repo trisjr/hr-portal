@@ -20,7 +20,7 @@ import type { ShiftConfig } from '../../shared/ports/attendance-rules.js';
 import { parseLocalDate, type LocalDate } from '../../shared/time.js';
 import { createRepoCache } from '../cache.js';
 import { createJobs } from '../index.js';
-import { createReferenceData } from '../reference-data.js';
+import { createReferenceData, type ReferenceDataDeps, type ReferenceDataWriter } from '../reference-data.js';
 import type { JobDeps, Jobs } from '../types.js';
 import { FaultyCardSender } from './faulty-card-sender.js';
 
@@ -156,6 +156,18 @@ export function createHarness(options: HarnessOptions) {
     cache,
     /** Bật, tắt lỗi gửi theo người nhận (nằm giữa `cards` và `recorder`). */
     faults,
+    /** Module ghi dữ liệu nền trên repo và cache của harness, như `siteDeps.referenceData`; `overrides` thay một phần phụ thuộc (vd. làm mới cache lỗi). */
+    buildReferenceData(overrides: Partial<ReferenceDataDeps> = {}): ReferenceDataWriter {
+      // `rescanLeaves` của `botDeps` trỏ tới `harness.jobs` hiện tại, kể cả sau `restart()`.
+      return createReferenceData({
+        ...harness.botDeps,
+        hrWriter: new InMemoryEmployeeWriter(repos.employees),
+        holidayWriter: repos.holidays,
+        swapWorkdayWriter: repos.swapWorkdays,
+        refreshCache: () => cache.refresh(),
+        ...overrides,
+      });
+    },
   };
   harness.botDeps = { ...jobDeps, rescanLeaves: () => harness.jobs.rescanLeaves() };
   harness.siteDeps = {
@@ -163,15 +175,8 @@ export function createHarness(options: HarnessOptions) {
     reports: harness.reportBuilder,
     loader,
     exportReader: exportStore,
-    hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
-    // `rescanLeaves` của `botDeps` trỏ tới `harness.jobs` hiện tại, kể cả sau `restart()`.
-    referenceData: createReferenceData({
-      ...harness.botDeps,
-      holidayWriter: repos.holidays,
-      swapWorkdayWriter: repos.swapWorkdays,
-      refreshCache: () => cache.refresh(),
-    }),
+    referenceData: harness.buildReferenceData(),
     employeeRepo: repos.employees,
     refreshCache: () => cache.refresh(),
     clickUp: options.clickUpArchiveEnabled === false ? null : clickUp,

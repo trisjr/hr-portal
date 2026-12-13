@@ -55,11 +55,11 @@ export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?:
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(repos),
     exportReader: new InMemoryExportStore(),
-    hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
     referenceData: createReferenceData({
       ...deps,
       ...signalled,
+      hrWriter: new InMemoryEmployeeWriter(repos.employees),
       holidayWriter: repos.holidays,
       swapWorkdayWriter: repos.swapWorkdays,
       refreshCache: () => Promise.resolve(),

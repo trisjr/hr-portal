@@ -142,11 +142,11 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     reports,
     loader,
     exportReader: ports.exportReader,
-    hrWriter: ports.hrWriter,
     units: repos.units,
     // `cache` là bản đã bọc tín hiệu realtime: làm mới sau khi ghi vẫn báo trang Today (ADR 0006).
     referenceData: createReferenceData({
       ...deps,
+      hrWriter: ports.hrWriter,
       holidayWriter: repos.holidays,
       swapWorkdayWriter: repos.swapWorkdays,
       refreshCache: () => cache.refresh(),

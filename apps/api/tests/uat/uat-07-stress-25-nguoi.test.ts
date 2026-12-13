@@ -15,7 +15,7 @@ import { vn } from '../../src/bot/testing/fixtures.js';
 import type { ExportReader } from '../../src/shared/ports/export-store.js';
 import type { ReportBuilder, ReportDatasetLoader } from '../../src/shared/ports/reports.js';
 import { createApi } from '../../src/api/app.js';
-import { createReferenceData } from '../../src/jobs/reference-data.js';
+import { createReferenceData, type ReferenceDataDeps } from '../../src/jobs/reference-data.js';
 import { createEventHub } from '../../src/realtime/hub.js';
 import type { SiteDeps } from '../../src/site/deps.js';
 import { sessionCookie } from '../../src/site/testing.js';
@@ -41,10 +41,10 @@ describe('UAT #7: 25 người bấm đồng thời, store Postgres', () => {
       reports: {} as ReportBuilder,
       loader: {} as ReportDatasetLoader,
       exportReader: {} as ExportReader,
-      hrWriter: {} as SiteDeps['hrWriter'],
       units: {} as SiteDeps['units'],
       referenceData: createReferenceData({
         ...instances[0]!,
+        hrWriter: {} as ReferenceDataDeps['hrWriter'],
         holidayWriter: repos.holidays,
         swapWorkdayWriter: repos.swapWorkdays,
         refreshCache: () => Promise.resolve(),

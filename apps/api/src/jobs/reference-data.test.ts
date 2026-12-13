@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { emptyRecord } from '../bot/punches.js';
-import { vn } from '../bot/testing/fixtures.js';
+import { FIXTURE_EMPLOYEES, vn } from '../bot/testing/fixtures.js';
 import { recordIdOf } from '../shared/model/attendance.js';
 import { parseLocalDate, type LocalDate } from '../shared/time.js';
-import { createReferenceData, type ReferenceDataWriter } from './reference-data.js';
+import type { ReferenceDataWriter } from './reference-data.js';
 import { createHarness, type Harness } from './testing/harness.js';
 
 // 07/12 09:00, go-live 01/11: tháng 11 đã chốt lúc 10:30 ngày 01/12 nhưng ngày của tháng 11 vẫn sửa được.
@@ -155,6 +155,114 @@ describe('Ngày làm thay', () => {
   });
 });
 
+describe('Nhân viên', () => {
+  /** Dòng ghi của TNM001 như trong DB (fixture, chưa có `id`). */
+  const tnm001 = FIXTURE_EMPLOYEES.find((p) => p.personnelId === 'TNM001')!;
+  /** Người mới chưa có trong DB, dựng từ TNM001. */
+  const newcomer = (personnelId: string, email: string) => ({
+    ...tnm001,
+    personnelId,
+    email,
+    fullName: `Người ${personnelId}`,
+    shortName: null,
+  });
+  const cachedEmployee = async (h: Harness, personnelId: string) => (await h.cache.employees.list()).find((e) => e.personnelId === personnelId);
+
+  test('lưu một người: trả Nhân viên vừa ghi, đọc qua cache thấy ngay', async () => {
+    const { h, data } = await setup();
+    const row = newcomer('TNM100', 'tnm100@tenomad.test');
+
+    const saved = await data.saveEmployee(row);
+
+    expect(saved).toEqual({ ...row, id: expect.any(String) as string });
+    expect(await cachedEmployee(h, 'TNM100')).toEqual(saved);
+  });
+
+  test('lưu nhiều người: ghi lần lượt, làm mới cache đúng một lần, đọc qua cache thấy ngay', async () => {
+    const { h } = await setup();
+    let refreshes = 0;
+    const data = h.buildReferenceData({ refreshCache: () => (refreshes++, h.cache.refresh()) });
+
+    const saved = await data.saveEmployees([
+      newcomer('TNM100', 'tnm100@tenomad.test'),
+      { ...tnm001, fullName: 'Tên mới' },
+      newcomer('TNM101', 'tnm101@tenomad.test'),
+    ]);
+
+    expect(saved.map((e) => [e.personnelId, e.fullName])).toEqual([
+      ['TNM100', 'Người TNM100'],
+      ['TNM001', 'Tên mới'],
+      ['TNM101', 'Người TNM101'],
+    ]);
+    expect(refreshes).toBe(1);
+    expect((await cachedEmployee(h, 'TNM001'))?.fullName).toBe('Tên mới');
+    expect(await cachedEmployee(h, 'TNM100')).toEqual(saved[0]);
+    expect(await cachedEmployee(h, 'TNM101')).toEqual(saved[2]);
+  });
+
+  test('lưu danh sách rỗng: không ghi, không làm mới cache, không lỗi', async () => {
+    const { h } = await setup();
+    let refreshes = 0;
+    const data = h.buildReferenceData({ refreshCache: () => (refreshes++, h.cache.refresh()) });
+    const before = await h.repos.employees.list();
+
+    expect(await data.saveEmployees([])).toEqual([]);
+
+    expect(refreshes).toBe(0);
+    expect(await h.repos.employees.list()).toEqual(before);
+  });
+
+  test('lưu nhiều người, một dòng lỗi giữa chừng: ném lỗi, các dòng đã ghi đọc qua cache thấy ngay', async () => {
+    const { h, data } = await setup();
+    const tnm002 = (await cachedEmployee(h, 'TNM002'))!;
+
+    await expect(
+      data.saveEmployees([
+        newcomer('TNM100', 'tnm100@tenomad.test'),
+        newcomer('TNM101', tnm002.email),
+        newcomer('TNM102', 'tnm102@tenomad.test'),
+      ]),
+    ).rejects.toThrow('Email đã thuộc về TNM002');
+
+    expect((await cachedEmployee(h, 'TNM100'))?.fullName).toBe('Người TNM100');
+    expect(await cachedEmployee(h, 'TNM101')).toBeUndefined();
+    expect(await cachedEmployee(h, 'TNM102')).toBeUndefined();
+  });
+
+  test('lưu Nhân viên không tính lại công', async () => {
+    const { h, data } = await setup();
+    await punched(h, OPEN_DAY, 'Z');
+    await punched(h, CLOSED_DAY, 'Z');
+
+    await data.saveEmployee({ ...tnm001, fullName: 'Tên mới' });
+    await data.saveEmployees([{ ...tnm001, attendanceRequired: false }]);
+
+    expect(await codeOf(h, OPEN_DAY)).toBe('Z');
+    expect(await codeOf(h, CLOSED_DAY)).toBe('Z');
+  });
+
+  test.each<[string, (data: ReferenceDataWriter) => Promise<unknown>, string[]]>([
+    ['lưu một người', (d) => d.saveEmployee(newcomer('TNM100', 'tnm100@tenomad.test')), ['TNM100']],
+    [
+      'lưu nhiều người',
+      (d) => d.saveEmployees([newcomer('TNM100', 'tnm100@tenomad.test'), newcomer('TNM101', 'tnm101@tenomad.test')]),
+      ['TNM100', 'TNM101'],
+    ],
+  ])('%s, làm mới cache lỗi: vẫn trả kết quả ghi, ghi log kèm mã nhân viên', async (_, write, personnelIds) => {
+    const { h } = await setup();
+    const data = h.buildReferenceData({ refreshCache: () => Promise.reject(new Error('mất kết nối')) });
+
+    const written = await write(data);
+
+    const saved = [written].flat() as { personnelId: string }[];
+    expect(saved.map((e) => e.personnelId)).toEqual(personnelIds);
+    expect((await h.repos.employees.list()).filter((e) => personnelIds.includes(e.personnelId))).toEqual(saved);
+    expect(h.logger.lines.filter((l) => l.startsWith('ERROR'))).toEqual([
+      `ERROR Làm mới cache sau khi lưu Nhân viên lỗi {"personnelIds":${JSON.stringify(personnelIds)},"error":"Error: mất kết nối"}`,
+    ]);
+  });
+});
+
 describe('ghi bị từ chối: không làm mới cache, không tính lại công', () => {
   const OTHER = parseLocalDate('2027-01-02');
   test.each<[string, (data: ReferenceDataWriter) => Promise<unknown>, unknown]>([
@@ -193,13 +301,7 @@ describe('DB đã ghi mà làm mới cache hoặc quét lại lỗi: vẫn trả
       h.repos.holidays.seed([{ date: FAR, name: 'Tết Dương lịch' }]);
       h.repos.swapWorkdays.seed([{ date: SATURDAY, name: 'Làm bù' }]);
     }
-    const data = createReferenceData({
-      ...h.botDeps,
-      holidayWriter: h.repos.holidays,
-      swapWorkdayWriter: h.repos.swapWorkdays,
-      refreshCache: () => h.cache.refresh(),
-      [broken]: failing,
-    });
+    const data = h.buildReferenceData({ [broken]: failing });
 
     expect(await write(data)).toEqual(written);
 
