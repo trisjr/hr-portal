@@ -1,26 +1,27 @@
 // Chỉ test dùng: dữ liệu mẫu cho các test của trang Overview, mỗi khối một file test.
 import type { MeDto, OverviewDto } from '@hr-portal/contract';
+import { ALL_RIGHTS, HEAD_RIGHTS, OWNER_RIGHTS } from '@/test-permissions';
 
 export const adminMe: MeDto = {
   upn: 'admin@x.vn',
   isOwner: false,
-  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
+  can: ALL_RIGHTS,
   employee: { personnelId: 'TNM020', fullName: 'Hoàng Admin 1', role: 'Admin', unit: null },
 };
 export const ceoMe: MeDto = {
   upn: 'ceo@x.vn',
   isOwner: false,
-  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
+  can: ALL_RIGHTS,
   employee: { personnelId: 'TNM030', fullName: 'Ngô CEO', role: 'CEO', unit: null },
 };
 export const headMe: MeDto = {
   upn: 'head@x.vn',
   isOwner: false,
-  can: { adminRights: false, manageHrData: false, seeReports: true, seeAttendanceDetail: true },
+  can: HEAD_RIGHTS,
   employee: { personnelId: 'TNM010', fullName: 'Phạm Head Ocean', role: 'Head', unit: 'Ocean' },
 };
 /** Owner không có hồ sơ nhân viên: không có SSE, không quyết được đơn, không vào được Attendance detail. */
-export const ownerMe: MeDto = { upn: 'owner@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null };
+export const ownerMe: MeDto = { upn: 'owner@x.vn', isOwner: true, can: OWNER_RIGHTS, employee: null };
 
 type Working = Extract<OverviewDto['rightNow'], { kind: 'working' }>;
 

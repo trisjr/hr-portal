@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { routes } from './App';
 import { SessionProvider } from './session';
+import { NO_RIGHTS } from './test-permissions';
 import { FakeEventSource } from './test-event-source';
 
 export { FakeEventSource };
@@ -13,7 +14,7 @@ export const json = (body: unknown, status = 200) => new Response(JSON.stringify
 export const memberMe: MeDto = {
   upn: 'a@x.vn',
   isOwner: false,
-  can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false },
+  can: NO_RIGHTS,
   employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Member', unit: null },
 };
 

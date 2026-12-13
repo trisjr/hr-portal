@@ -17,6 +17,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '@/App';
 import { todayVn } from '@/lib/format';
 import { SessionProvider } from '@/session';
+import { HEAD_RIGHTS, NO_RIGHTS } from '@/test-permissions';
 import '@/styles/index.css';
 
 /**
@@ -90,7 +91,6 @@ interface Scene {
   viewer?: MeDto;
 }
 
-const NO_RIGHTS: MeDto['can'] = { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false };
 /** Nhân viên không có quyền quản lý nào. */
 const memberMe: MeDto = {
   upn: 'anh@tenomad.vn',
@@ -102,7 +102,7 @@ const memberMe: MeDto = {
 const headMe: MeDto = {
   upn: 'anh@tenomad.vn',
   isOwner: false,
-  can: { ...NO_RIGHTS, seeReports: true, seeAttendanceDetail: true },
+  can: HEAD_RIGHTS,
   employee: { personnelId: 'TNM001', fullName: 'Nguyễn Văn Ánh', role: 'Head', unit: 'Kỹ thuật' },
 };
 

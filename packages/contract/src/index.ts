@@ -28,6 +28,20 @@ export interface AbsenceDecisionDto {
   ruleBreach: boolean;
 }
 
+/**
+ * Người xem được làm gì, server tính từ đúng các quy tắc nó dùng để chặn route (`permissionsOf` của API).
+ */
+export interface ViewerPermissions {
+  /** Quyền Admin: Admin và CEO (ADR 0012). */
+  adminRights: boolean;
+  /** Quản lý dữ liệu nhân sự (nhân viên, Unit, ngày lễ): owner, Admin, CEO. */
+  manageHrData: boolean;
+  /** Xem Overview và báo cáo: owner, Admin, CEO, Head có Unit. */
+  seeReports: boolean;
+  /** Xem Attendance detail: Admin, CEO, Head (Head không có Unit thấy danh sách rỗng). */
+  seeAttendanceDetail: boolean;
+}
+
 export interface MeDto {
   upn: string;
   isOwner: boolean;
@@ -39,20 +53,8 @@ export interface MeDto {
   timesheetSyncEnabled?: boolean;
   /** Agent AI ghi logwork qua MCP đang bật (server có `MCP_ENABLED=true`, ADR 0010). API luôn gửi; thiếu thì coi như tắt. */
   logworkMcpEnabled?: boolean;
-  /**
-   * Người xem được làm gì, server tính từ đúng các quy tắc nó dùng để chặn route. Bắt buộc, khác các cờ môi trường ở trên:
-   * bản web do chính API này phục vụ nên luôn đi cùng nhau.
-   */
-  can: {
-    /** Quyền Admin: Admin và CEO (ADR 0012). */
-    adminRights: boolean;
-    /** Quản lý dữ liệu nhân sự (nhân viên, Unit, ngày lễ): owner, Admin, CEO. */
-    manageHrData: boolean;
-    /** Xem Overview và báo cáo: owner, Admin, CEO, Head có Unit. */
-    seeReports: boolean;
-    /** Xem Attendance detail: Admin, CEO, Head (Head không có Unit thấy danh sách rỗng). */
-    seeAttendanceDetail: boolean;
-  };
+  /** Bắt buộc, khác các cờ môi trường ở trên: bản web do chính API này phục vụ nên luôn đi cùng nhau. */
+  can: ViewerPermissions;
   /** `unit` là tên Unit. */
   employee: { personnelId: string; fullName: string; role: Role; unit: string | null } | null;
 }
