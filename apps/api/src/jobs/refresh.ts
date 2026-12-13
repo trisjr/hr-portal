@@ -12,8 +12,11 @@ import { addDays, instantAt, localDateOf, type LocalDate } from '../shared/time.
 import { isScheduled, mustPunch } from './recipients.js';
 import type { JobContext } from './types.js';
 
-/** Làm mới bản ghi không cần Bảng giờ, nên trang Ngày lễ gọi được với deps của site. */
-type RefreshContext = Omit<JobContext, 'timesheet' | 'timesheetHashes'>;
+/** Phần `JobContext` mà làm mới bản ghi đọc: `BotDeps` đủ, nên module dữ liệu nền gọi được ngoài jobs. */
+export type RefreshContext = Pick<
+  JobContext,
+  'config' | 'rules' | 'logger' | 'logwork' | 'employees' | 'leaves' | 'requests' | 'holidays' | 'swapWorkdays' | 'attendance'
+>;
 
 const COMPUTED: (keyof DayResult)[] = [
   'shift1Status',

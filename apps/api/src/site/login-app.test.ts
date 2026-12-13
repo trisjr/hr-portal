@@ -8,7 +8,7 @@ import { openTestDatabase } from '../data/testing/pglite.js';
 import { createEventHub } from '../realtime/hub.js';
 import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
 import { createServer } from '../server.js';
-import { InMemoryEmployeeWriter } from '../shared/fakes/in-memory-employee-writer.js';
+import { createInMemoryReferenceData } from '../shared/fakes/in-memory-reference-data.js';
 import { InMemoryExportStore } from '../shared/fakes/in-memory-export-store.js';
 import type { SiteDeps } from './deps.js';
 import { createLoginService } from './login-service.js';
@@ -31,12 +31,9 @@ async function setup() {
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(repos),
     exportReader,
-    hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
-    holidayWriter: repos.holidays,
-    swapWorkdayWriter: repos.swapWorkdays,
+    referenceData: createInMemoryReferenceData(deps, repos),
     employeeRepo: repos.employees,
-    refreshCache: () => Promise.resolve(),
     clickUp: null,
     clickUpArchives: repos.clickUpArchives,
     logworkDrafts: repos.logworkDrafts,

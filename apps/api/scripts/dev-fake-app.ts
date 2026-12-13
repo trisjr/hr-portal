@@ -12,7 +12,7 @@ import { createReportBuilder, createReportDatasetLoader } from '../src/reports/i
 import { createServer, webDistDir } from '../src/server.js';
 import { FakeClickUp } from '../src/shared/fakes/fake-clickup.js';
 import { FakeTimesheetList } from '../src/shared/fakes/fake-timesheet-list.js';
-import { InMemoryEmployeeWriter } from '../src/shared/fakes/in-memory-employee-writer.js';
+import { createInMemoryReferenceData } from '../src/shared/fakes/in-memory-reference-data.js';
 import { InMemoryExportStore } from '../src/shared/fakes/in-memory-export-store.js';
 import { instantAt, localDateOf, parseLocalDate, parseLocalTime } from '../src/shared/time.js';
 import type { SiteDeps } from '../src/site/deps.js';
@@ -77,31 +77,29 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
   const timesheet = new FakeTimesheetList();
   const runTimesheetSync = (trigger: TimesheetSyncTrigger) =>
     syncTimesheet(
-      { ...siteDeps, timesheet, timesheetHashes: t.repos.timesheetHashes },
+      { ...siteDeps, units: t.repos.units, refreshCache: () => Promise.resolve(), timesheet, timesheetHashes: t.repos.timesheetHashes },
       { workDate: localDateOf(t.clock.now()), mode: 'tick', now: t.clock.now(), budgetMs: DEFAULT_SCHEDULER_OPTIONS.timesheetSlotTimeoutMs, trigger },
     );
+  // Bản ghi phát tín hiệu realtime; module dữ liệu nền cũng ghi qua đây khi tính lại công.
+  const signalled = withSignals(
+    {
+      attendance: deps.attendance,
+      requests: deps.requests,
+      logworkEntries: deps.logworkEntries,
+      logworkDrafts: t.repos.logworkDrafts,
+    },
+    events,
+  );
   const siteDeps: SiteDeps = {
     ...deps,
-    ...withSignals(
-      {
-        attendance: deps.attendance,
-        requests: deps.requests,
-        logworkEntries: deps.logworkEntries,
-        logworkDrafts: t.repos.logworkDrafts,
-      },
-      events,
-    ),
+    ...signalled,
     config: { ...deps.config, site: { ...deps.config.site, baseUrl } },
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(t.repos),
     exportReader: new InMemoryExportStore(),
-    hrWriter: new InMemoryEmployeeWriter(t.repos.employees),
     units: t.repos.units,
-    holidayWriter: t.repos.holidays,
-    swapWorkdayWriter: t.repos.swapWorkdays,
+    referenceData: createInMemoryReferenceData({ ...deps, ...signalled }, t.repos),
     employeeRepo: t.repos.employees,
-    // Repo trong bộ nhớ không qua cache: ghi xong là đọc thấy ngay.
-    refreshCache: () => Promise.resolve(),
     clickUp,
     clickUpArchives: t.repos.clickUpArchives,
     events,

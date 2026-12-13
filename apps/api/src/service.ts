@@ -7,6 +7,7 @@ import { attendanceRules } from './domain/index.js';
 import { createLogworkSource } from './data/logwork-source.js';
 import { createMonthlyExporter } from './export/index.js';
 import { createJobs, createRepoCache, type Jobs, type RepoCache } from './jobs/index.js';
+import { createReferenceData } from './jobs/reference-data.js';
 import { createDispatcher, type Dispatcher } from './notify/dispatcher.js';
 import type { FlowClient } from './notify/flow-client.js';
 import { NotificationSender } from './notify/notification-sender.js';
@@ -141,12 +142,17 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     reports,
     loader,
     exportReader: ports.exportReader,
-    hrWriter: ports.hrWriter,
     units: repos.units,
-    holidayWriter: repos.holidays,
-    swapWorkdayWriter: repos.swapWorkdays,
+    // `cache` là bản đã bọc tín hiệu realtime: làm mới sau khi ghi vẫn báo trang Today (ADR 0006).
+    referenceData: createReferenceData({
+      ...deps,
+      hrWriter: ports.hrWriter,
+      holidayWriter: repos.holidays,
+      swapWorkdayWriter: repos.swapWorkdays,
+      units: repos.units,
+      refreshCache: () => cache.refresh(),
+    }),
     employeeRepo: repos.employees,
-    refreshCache: () => cache.refresh(),
     clickUp: ports.clickUp ?? null,
     clickUpArchives: repos.clickUpArchives,
     logworkDrafts: repos.logworkDrafts,

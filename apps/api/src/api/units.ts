@@ -123,7 +123,7 @@ export async function addUnit(deps: UnitDeps & FolderDeps, body: Record<string, 
  * Có `clickUpFolderId` thì đặt hoặc xóa Folder ClickUp; Folder sai thì không đổi gì, kể cả tên.
  */
 export async function renameUnit(
-  deps: UnitDeps & FolderDeps & Pick<SiteDeps, 'refreshCache'>,
+  deps: UnitDeps & FolderDeps & Pick<SiteDeps, 'referenceData'>,
   id: string,
   body: Record<string, unknown>,
 ): Promise<UnitWrite> {
@@ -133,13 +133,11 @@ export async function renameUnit(
   if (current === undefined) return { kind: 'not-found' };
   const folder = await folderChange(deps, body, current.clickUpFolderId);
   if (folder.kind === 'invalid') return folder;
-  const result = await deps.units.rename(id, parsed.name);
+  const result = await deps.referenceData.renameUnit(id, parsed.name);
   if (result === 'not-found') return { kind: 'not-found' };
   if (result === 'duplicate') return { kind: 'invalid', error: duplicate(parsed.name) };
   const saved = await applyFolder(deps, result, folder);
   if (saved === 'not-found') return { kind: 'not-found' };
-  // Cache nhân viên giữ tên Unit cũ; nạp lại để danh sách, báo cáo, bảng công thấy tên mới ngay.
-  await deps.refreshCache();
   return { kind: 'ok', value: await dtoOf(deps, saved) };
 }
 

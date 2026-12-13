@@ -17,9 +17,11 @@ import { createInMemoryRepos } from '../../shared/fakes/in-memory-repos.js';
 import { RecordingCardSender } from '../../shared/fakes/recording-card-sender.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { ShiftConfig } from '../../shared/ports/attendance-rules.js';
+import type { ReferenceDataWriter } from '../../shared/ports/reference-data.js';
 import { parseLocalDate, type LocalDate } from '../../shared/time.js';
 import { createRepoCache } from '../cache.js';
 import { createJobs } from '../index.js';
+import { createReferenceData, type ReferenceDataDeps } from '../reference-data.js';
 import type { JobDeps, Jobs } from '../types.js';
 import { FaultyCardSender } from './faulty-card-sender.js';
 
@@ -155,6 +157,19 @@ export function createHarness(options: HarnessOptions) {
     cache,
     /** Bật, tắt lỗi gửi theo người nhận (nằm giữa `cards` và `recorder`). */
     faults,
+    /** Module ghi dữ liệu nền trên repo và cache của harness, như `siteDeps.referenceData`; `overrides` thay một phần phụ thuộc (vd. làm mới cache lỗi). */
+    buildReferenceData(overrides: Partial<ReferenceDataDeps> = {}): ReferenceDataWriter {
+      // `rescanLeaves` của `botDeps` trỏ tới `harness.jobs` hiện tại, kể cả sau `restart()`.
+      return createReferenceData({
+        ...harness.botDeps,
+        hrWriter: new InMemoryEmployeeWriter(repos.employees),
+        holidayWriter: repos.holidays,
+        swapWorkdayWriter: repos.swapWorkdays,
+        units: repos.units,
+        refreshCache: () => cache.refresh(),
+        ...overrides,
+      });
+    },
   };
   harness.botDeps = { ...jobDeps, rescanLeaves: () => harness.jobs.rescanLeaves() };
   harness.siteDeps = {
@@ -162,12 +177,9 @@ export function createHarness(options: HarnessOptions) {
     reports: harness.reportBuilder,
     loader,
     exportReader: exportStore,
-    hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
-    holidayWriter: repos.holidays,
-    swapWorkdayWriter: repos.swapWorkdays,
+    referenceData: harness.buildReferenceData(),
     employeeRepo: repos.employees,
-    refreshCache: () => cache.refresh(),
     clickUp: options.clickUpArchiveEnabled === false ? null : clickUp,
     clickUpArchives: repos.clickUpArchives,
     logworkDrafts: repos.logworkDrafts,

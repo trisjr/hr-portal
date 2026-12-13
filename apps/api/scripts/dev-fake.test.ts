@@ -12,7 +12,7 @@ import { recordIdOf } from '../src/shared/model/attendance.js';
 import { parseLocalDate } from '../src/shared/time.js';
 import { createServer } from '../src/server.js';
 import type { SiteDeps } from '../src/site/deps.js';
-import { InMemoryEmployeeWriter } from '../src/shared/fakes/in-memory-employee-writer.js';
+import { createInMemoryReferenceData } from '../src/shared/fakes/in-memory-reference-data.js';
 import { InMemoryExportStore } from '../src/shared/fakes/in-memory-export-store.js';
 import { stubLogin } from '../src/site/testing.js';
 import { assertDevelopment, createDevFakeApp, DEV_ROLES } from './dev-fake-app.js';
@@ -224,12 +224,9 @@ describe('production không có /dev-login', () => {
       reports: createReportBuilder({ rules: t.deps.rules, shifts: t.deps.config.shifts }),
       loader: createReportDatasetLoader(t.repos),
       exportReader: new InMemoryExportStore(),
-      hrWriter: new InMemoryEmployeeWriter(t.repos.employees),
       units: t.repos.units,
-      holidayWriter: t.repos.holidays,
-      swapWorkdayWriter: t.repos.swapWorkdays,
+      referenceData: createInMemoryReferenceData(t.deps, t.repos),
       employeeRepo: t.repos.employees,
-      refreshCache: () => Promise.resolve(),
       clickUp: null,
       clickUpArchives: t.repos.clickUpArchives,
       logworkDrafts: t.repos.logworkDrafts,

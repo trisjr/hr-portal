@@ -12,9 +12,14 @@ import { createApi } from './app.js';
 const ADMIN = 'tnm020@tenomad.test';
 const FOLDER = '901813005462';
 
-async function setup(options: { clickUpArchiveEnabled?: boolean } = {}) {
+/** `refreshFails`: làm mới cache sau khi ghi luôn lỗi (DB vẫn ghi được), như mất kết nối lúc đọc lại. */
+async function setup({ refreshFails, ...options }: { clickUpArchiveEnabled?: boolean; refreshFails?: boolean } = {}) {
   const h = createHarness({ now: vn('2026-12-07', '09:00'), ownerEmail: OWNER_EMAIL, ...options });
   await h.cache.refresh();
+  if (refreshFails === true) {
+    const failing = () => Promise.reject(new Error('mất kết nối'));
+    h.siteDeps.referenceData = h.buildReferenceData({ refreshCache: failing });
+  }
   const app = createApi(h.siteDeps);
   const origin = new URL(h.siteDeps.config.site.baseUrl).origin;
   const cookie = (upn: string) => sessionCookie(h.siteDeps, upn);
@@ -255,6 +260,15 @@ describe('PUT /api/units/:id', () => {
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: 'Unit "ocean" already exists.' } satisfies ApiError);
     expect((await h.repos.units.list()).map((u) => u.name)).toEqual(['Ocean', 'Pixel']);
+  });
+
+  test('làm mới cache lỗi sau khi DB đã ghi: vẫn 200 với tên mới, không 500', async () => {
+    const { h, rename, unitId } = await setup({ refreshFails: true });
+    const id = await unitId('Ocean');
+    const res = await rename(id, { name: 'Biển' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ id, name: 'Biển' } satisfies Partial<UnitDto>);
+    expect((await h.repos.units.list()).map((u) => u.name)).toEqual(['Biển', 'Pixel']);
   });
 
   test('Unit không có: 404', async () => {

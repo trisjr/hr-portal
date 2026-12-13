@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { makeTestDeps, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { createEventHub } from '../realtime/hub.js';
 import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
-import { InMemoryEmployeeWriter } from '../shared/fakes/in-memory-employee-writer.js';
+import { createInMemoryReferenceData } from '../shared/fakes/in-memory-reference-data.js';
 import { InMemoryExportStore } from '../shared/fakes/in-memory-export-store.js';
 import type { SiteDeps } from '../site/deps.js';
 import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
@@ -19,12 +19,9 @@ function setup() {
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(repos),
     exportReader: new InMemoryExportStore(),
-    hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
-    holidayWriter: repos.holidays,
-    swapWorkdayWriter: repos.swapWorkdays,
+    referenceData: createInMemoryReferenceData(deps, repos),
     employeeRepo: repos.employees,
-    refreshCache: () => Promise.resolve(),
     clickUp: null,
     clickUpArchives: repos.clickUpArchives,
     logworkDrafts: repos.logworkDrafts,

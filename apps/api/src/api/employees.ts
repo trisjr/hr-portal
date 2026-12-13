@@ -47,21 +47,23 @@ export const canManageEmployees = (v: Viewer) => v.isOwner || (v.employee !== nu
 
 export const byPersonnelId = (a: Pick<Employee, 'personnelId'>, b: Pick<Employee, 'personnelId'>) => (a.personnelId < b.personnelId ? -1 : a.personnelId > b.personnelId ? 1 : 0);
 
+const toEmployeeDto = (e: Employee): EmployeeDto => ({
+  personnelId: e.personnelId,
+  fullName: e.fullName,
+  email: e.email,
+  unit: e.unit,
+  role: e.role,
+  attendanceRequired: e.attendanceRequired,
+  logworkRequired: e.logworkRequired,
+  active: e.active,
+  startDate: e.startDate,
+  endDate: e.endDate,
+  shortName: e.shortName,
+});
+
 export async function employeeList(deps: SiteDeps): Promise<EmployeeDto[]> {
-  // Đọc qua cache như các trang khác; ghi xong luôn `refreshCache` nên danh sách thấy ngay người mới.
-  return (await deps.employees.list()).sort(byPersonnelId).map((e) => ({
-    personnelId: e.personnelId,
-    fullName: e.fullName,
-    email: e.email,
-    unit: e.unit,
-    role: e.role,
-    attendanceRequired: e.attendanceRequired,
-    logworkRequired: e.logworkRequired,
-    active: e.active,
-    startDate: e.startDate,
-    endDate: e.endDate,
-    shortName: e.shortName,
-  }));
+  // Đọc qua cache như các trang khác; `referenceData` ghi xong tự làm mới cache nên danh sách thấy ngay người mới.
+  return (await deps.employees.list()).sort(byPersonnelId).map(toEmployeeDto);
 }
 
 /** Email đã thuộc người khác trong DB (không tính người cùng mã, vì cùng mã là ghi đè). */
@@ -122,7 +124,7 @@ function parseFormBody(
   return { kind: 'ok', value: { ...row, unit: unit && { id: unit.id, name: unit.name } } };
 }
 
-/** Ghi một hàng từ form nếu email và tên ngắn không thuộc người khác, rồi trả bản mới qua cache. */
+/** Ghi một hàng từ form nếu email và tên ngắn không thuộc người khác, rồi trả bản vừa ghi (không đọc lại cache). */
 async function saveFormRow(deps: SiteDeps, row: NewEmployee, existing: Employee[]): Promise<EmployeeWrite<EmployeeDto>> {
   const holder = shortNameHolder(row, existing);
   const conflicts = [
@@ -130,9 +132,7 @@ async function saveFormRow(deps: SiteDeps, row: NewEmployee, existing: Employee[
     ...(holder === undefined ? [] : [`Short name "${row.shortName}" is already assigned to ${holder}`]),
   ];
   if (conflicts.length > 0) return { kind: 'invalid', errors: conflicts };
-  await deps.hrWriter.upsertEmployee(row);
-  await deps.refreshCache();
-  return { kind: 'ok', value: (await employeeList(deps)).find((e) => e.personnelId === row.personnelId)! };
+  return { kind: 'ok', value: toEmployeeDto(await deps.referenceData.saveEmployee(row)) };
 }
 
 /** Thêm một người từ form. Mã đã có thì báo lỗi, không ghi đè (ghi đè dùng import). */
@@ -239,8 +239,7 @@ export async function importEmployees(deps: SiteDeps, file: File): Promise<Emplo
     return holder === undefined ? [] : [`${i + 2}: ShortName "${r.shortName}" đã thuộc về ${holder}`];
   });
   if (shortNameErrors.length > 0) return { kind: 'invalid', errors: shortNameErrors };
-  for (const row of merged) await deps.hrWriter.upsertEmployee(row);
-  await deps.refreshCache();
+  await deps.referenceData.saveEmployees(merged);
   const updated = parsed.rows.filter((r) => known.has(r.personnelId)).length;
   return { kind: 'ok', value: { created: parsed.rows.length - updated, updated } };
 }

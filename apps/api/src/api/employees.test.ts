@@ -9,10 +9,15 @@ import { createApi } from './app.js';
 
 const ADMIN = 'tnm020@tenomad.test';
 
-async function setup() {
+/** `refreshFails`: làm mới cache sau khi ghi luôn lỗi (DB vẫn ghi được), như mất kết nối lúc đọc lại. */
+async function setup(options: { refreshFails?: boolean } = {}) {
   const h = createHarness({ now: vn('2026-12-07', '09:00'), ownerEmail: OWNER_EMAIL });
   await h.cache.refresh();
   const deps = h.siteDeps;
+  if (options.refreshFails === true) {
+    const failing = () => Promise.reject(new Error('mất kết nối'));
+    deps.referenceData = h.buildReferenceData({ refreshCache: failing });
+  }
   const app = createApi(deps);
   const origin = new URL(deps.config.site.baseUrl).origin;
   const cookie = (upn: string) => sessionCookie(deps, upn);
@@ -461,6 +466,47 @@ describe('Unit ngừng dùng', () => {
     expect(res.status).toBe(400);
     expect(((await res.json()) as EmployeeErrorDto).errors).toEqual(['3: Unit "Moon" đã ngừng dùng']);
     expect((await h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!.active).toBe(false);
+  });
+});
+
+describe('DB đã ghi mà làm mới cache lỗi: vẫn 200, trả đúng dữ liệu vừa ghi', () => {
+  test('thêm từ form', async () => {
+    const { add } = await setup({ refreshFails: true });
+    const res = await add({});
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      personnelId: 'TNM100',
+      fullName: 'Người Mới',
+      email: 'moi@tenomad.test',
+      unit: expect.objectContaining({ name: 'Ocean' }) as unknown,
+      role: 'Member',
+      attendanceRequired: true,
+      logworkRequired: true,
+      active: true,
+      startDate: '2026-12-01',
+      endDate: null,
+      shortName: null,
+    });
+  });
+
+  test('sửa từ form', async () => {
+    const { edit } = await setup({ refreshFails: true });
+    const res = await edit('TNM001', { fullName: 'Nguyễn Văn A (đổi)' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ personnelId: 'TNM001', fullName: 'Nguyễn Văn A (đổi)', unit: { name: 'Ocean' } });
+  });
+
+  test('import', async () => {
+    const { h, upload } = await setup({ refreshFails: true });
+    const res = await upload(
+      csv(
+        'TNM100,Người Mới,moi@tenomad.test,Ocean,Member,true,true,true,2026-12-01',
+        'TNM001,Nguyễn Văn A (đổi),tnm001@tenomad.test,Pixel,Member,true,true,true,2026-01-01',
+      ),
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()) as EmployeeImportResultDto).toEqual({ created: 1, updated: 1 });
+    expect((await h.repos.employees.list()).map((e) => e.personnelId)).toContain('TNM100');
   });
 });
 

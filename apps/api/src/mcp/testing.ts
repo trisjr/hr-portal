@@ -11,7 +11,7 @@ import { withSignals } from '../realtime/signalling-repos.js';
 import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
 import { createServer } from '../server.js';
 import { createMcpApp } from './app.js';
-import { InMemoryEmployeeWriter } from '../shared/fakes/in-memory-employee-writer.js';
+import { createInMemoryReferenceData } from '../shared/fakes/in-memory-reference-data.js';
 import { InMemoryExportStore } from '../shared/fakes/in-memory-export-store.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import { parseLocalDate } from '../shared/time.js';
@@ -37,27 +37,26 @@ export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?:
   onTestFinished(() => events.closeAll());
   const cache = createRepoCache(repos, t.clock);
   if (o.cachedEmployees === true) await cache.refresh();
+  // Bản ghi phát tín hiệu realtime; module dữ liệu nền cũng ghi qua đây khi tính lại công.
+  const signalled = withSignals(
+    {
+      attendance: deps.attendance,
+      requests: deps.requests,
+      logworkEntries: deps.logworkEntries,
+      logworkDrafts: repos.logworkDrafts,
+    },
+    events,
+  );
   const siteDeps: SiteDeps = {
     ...deps,
-    ...withSignals(
-      {
-        attendance: deps.attendance,
-        requests: deps.requests,
-        logworkEntries: deps.logworkEntries,
-        logworkDrafts: repos.logworkDrafts,
-      },
-      events,
-    ),
+    ...signalled,
     ...(o.cachedEmployees === true ? { employees: cache.employees } : {}),
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(repos),
     exportReader: new InMemoryExportStore(),
-    hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
-    holidayWriter: repos.holidays,
-    swapWorkdayWriter: repos.swapWorkdays,
+    referenceData: createInMemoryReferenceData({ ...deps, ...signalled }, repos),
     employeeRepo: repos.employees,
-    refreshCache: () => Promise.resolve(),
     clickUp: null,
     clickUpArchives: repos.clickUpArchives,
     events,
