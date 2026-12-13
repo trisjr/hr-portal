@@ -1,6 +1,5 @@
 import type { HolidayDeleteDto, HolidayDto, HolidayErrorDto } from '@hr-portal/contract';
-import { refreshRecords } from '../jobs/refresh.js';
-import { calendarWindow, openRange } from '../jobs/schedule.js';
+import { calendarWindow } from '../jobs/schedule.js';
 import { formatDate } from '../shared/format.js';
 import type { CalendarClash } from '../shared/ports/repos.js';
 import { addDays, parseLocalDate, type LocalDate } from '../shared/time.js';
@@ -56,19 +55,6 @@ export function nameOf(
   return { name };
 }
 
-/**
- * Lượt quét chỉ tính lại từ đầu khoảng còn mở; tháng trước đã chốt thì ngày của tháng đó (vẫn sửa được) nằm ngoài. Tính
- * lại riêng các ngày đó, chỉ chính ngày bị đổi: quy tắc ngày chỉ xét Ngày lễ của chính ngày (R31).
- */
-export async function recomputeClosedDays(deps: SiteDeps, dates: LocalDate[]): Promise<void> {
-  const now = deps.clock.now();
-  const openFrom = openRange(now, deps.config.goLiveDate).from;
-  const closed = dates.filter((d) => d < openFrom).sort();
-  if (closed.length === 0) return;
-  const set = new Set(closed);
-  await refreshRecords(deps, { from: closed[0]!, to: closed.at(-1)!, only: (_, d) => set.has(d) }, now);
-}
-
 /** Ngày `YYYY-MM-DD` có thật; sai dạng hoặc không phải chuỗi thì `null`. */
 export function dateOf(value: unknown): LocalDate | null {
   if (typeof value !== 'string') return null;
@@ -84,11 +70,11 @@ export type HolidayAdd = { kind: 'ok'; value: HolidayDto[] } | { kind: 'invalid'
 /**
  * Thêm Ngày lễ `name` cho mọi ngày trong [`from`, `to`], kể cả thứ Bảy, Chủ nhật (#116). Tên cắt khoảng trắng, không
  * trống, tối đa 100 ký tự; khoảng tối đa 31 ngày, không có ngày trước ngày 1 tháng trước (giờ VN) và không trùng Ngày
- * lễ đã có. Lỗi thì không ghi gì. Ghi xong quét lại ngay để công của các ngày đã qua thành L, không chờ vòng 5 phút;
- * không gửi thông báo.
+ * lễ đã có. Lỗi thì không ghi gì. Module dữ liệu nền tính lại công ngay để các ngày đã qua thành L, không chờ vòng 5
+ * phút; không gửi thông báo.
  */
 export async function addHolidays(
-  deps: SiteDeps,
+  deps: Pick<SiteDeps, 'referenceData' | 'clock'>,
   body: Record<string, unknown>,
 ): Promise<HolidayAdd> {
   const invalid = (field: HolidayErrorDto['field'], error: string): HolidayAdd => ({ kind: 'invalid', error: { error, field } });
@@ -104,16 +90,8 @@ export async function addHolidays(
   const windowFrom = calendarWindow(deps.clock.now()).from;
   if (from < windowFrom) return invalid('dates', locked(windowFrom));
 
-  const result = await deps.holidayWriter.addDates(dates, name.name);
+  const result = await deps.referenceData.addHolidays(dates, name.name);
   if ('clash' in result) return invalid('dates', clashMessage(result));
-  try {
-    // Làm mới cache rồi tính lại các ngày bị ảnh hưởng (lượt quét tự làm mới cache trước).
-    await deps.rescanLeaves();
-    await recomputeClosedDays(deps, dates);
-  } catch (e) {
-    // Ngày lễ đã lưu: báo lỗi thì Admin thêm lại sẽ bị trùng. Vòng quét 5 phút sẽ tính lại sau.
-    deps.logger.error('Tính lại công sau khi thêm Ngày lễ lỗi', { from, to, error: String(e) });
-  }
   return { kind: 'ok', value: result.added.map(toDto(windowFrom)) };
 }
 
@@ -142,43 +120,29 @@ function editableDates(
  * được thì 400, có ngày không phải Ngày lễ thì 404. Chỉ làm mới cache, không tính lại công.
  */
 export async function renameHolidays(
-  deps: Pick<SiteDeps, 'holidayWriter' | 'clock' | 'refreshCache' | 'logger'>,
+  deps: Pick<SiteDeps, 'referenceData' | 'clock'>,
   body: Record<string, unknown>,
 ): Promise<HolidayWrite<HolidayDto[]>> {
   const name = nameOf(body.name);
   if ('error' in name) return { kind: 'invalid', error: { error: name.error, field: 'name' } };
   const parsed = editableDates(deps, body.dates);
   if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
-  const result = await deps.holidayWriter.renameDates(parsed.dates, name.name);
+  const result = await deps.referenceData.renameHolidays(parsed.dates, name.name);
   if ('missing' in result) return { kind: 'not-found', error: { error: notHolidays(result.missing), field: 'dates' } };
-  try {
-    await deps.refreshCache();
-  } catch (e) {
-    // Tên đã lưu: vòng làm mới cache 5 phút sẽ đọc lại sau.
-    deps.logger.error('Làm mới cache sau khi đổi tên Ngày lễ lỗi', { dates: parsed.dates, error: String(e) });
-  }
   return { kind: 'ok', value: result.renamed.map(toDto(parsed.windowFrom)) };
 }
 
 /**
- * Xóa mọi Ngày lễ trong `dates`, tất cả hoặc không như khi đổi tên. Xóa xong quét lại ngay để các ngày đã qua trở về
- * cách tính thường, không chờ vòng 5 phút; không gửi thông báo.
+ * Xóa mọi Ngày lễ trong `dates`, tất cả hoặc không như khi đổi tên. Module dữ liệu nền tính lại công ngay để các ngày
+ * đã qua trở về cách tính thường, không chờ vòng 5 phút; không gửi thông báo.
  */
 export async function deleteHolidays(
-  deps: SiteDeps,
+  deps: Pick<SiteDeps, 'referenceData' | 'clock'>,
   body: Record<string, unknown>,
 ): Promise<HolidayWrite<HolidayDeleteDto>> {
   const parsed = editableDates(deps, body.dates);
   if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
-  const result = await deps.holidayWriter.deleteDates(parsed.dates);
+  const result = await deps.referenceData.deleteHolidays(parsed.dates);
   if ('missing' in result) return { kind: 'not-found', error: { error: notHolidays(result.missing), field: 'dates' } };
-  try {
-    // Làm mới cache rồi tính lại các ngày bị ảnh hưởng (lượt quét tự làm mới cache trước).
-    await deps.rescanLeaves();
-    await recomputeClosedDays(deps, result.deleted);
-  } catch (e) {
-    // Ngày lễ đã xóa: báo lỗi thì Admin xóa lại sẽ nhận 404. Vòng quét 5 phút sẽ tính lại sau.
-    deps.logger.error('Tính lại công sau khi xóa Ngày lễ lỗi', { dates: result.deleted, error: String(e) });
-  }
   return { kind: 'ok', value: { dates: result.deleted } };
 }

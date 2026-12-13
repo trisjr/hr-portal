@@ -1,6 +1,7 @@
 import type { MeDto } from '@hr-portal/contract';
 import { expect, test } from 'vitest';
 import { makeTestDeps, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
+import { createReferenceData } from '../jobs/reference-data.js';
 import { createEventHub } from '../realtime/hub.js';
 import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
 import { InMemoryEmployeeWriter } from '../shared/fakes/in-memory-employee-writer.js';
@@ -21,8 +22,7 @@ function setup() {
     exportReader: new InMemoryExportStore(),
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
-    holidayWriter: repos.holidays,
-    swapWorkdayWriter: repos.swapWorkdays,
+    referenceData: createReferenceData({ ...deps, holidayWriter: repos.holidays, swapWorkdayWriter: repos.swapWorkdays, refreshCache: () => Promise.resolve() }),
     employeeRepo: repos.employees,
     refreshCache: () => Promise.resolve(),
     clickUp: null,

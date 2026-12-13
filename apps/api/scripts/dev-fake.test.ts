@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import type { ActionResultDto, HolidayDto, MeDto, SwapWorkdayDto, UnitDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
+import { createReferenceData } from '../src/jobs/reference-data.js';
 import { createEventHub } from '../src/realtime/hub.js';
 import { createReportBuilder, createReportDatasetLoader } from '../src/reports/index.js';
 import { recordIdOf } from '../src/shared/model/attendance.js';
@@ -226,8 +227,7 @@ describe('production không có /dev-login', () => {
       exportReader: new InMemoryExportStore(),
       hrWriter: new InMemoryEmployeeWriter(t.repos.employees),
       units: t.repos.units,
-      holidayWriter: t.repos.holidays,
-      swapWorkdayWriter: t.repos.swapWorkdays,
+      referenceData: createReferenceData({ ...t.deps, holidayWriter: t.repos.holidays, swapWorkdayWriter: t.repos.swapWorkdays, refreshCache: () => Promise.resolve() }),
       employeeRepo: t.repos.employees,
       refreshCache: () => Promise.resolve(),
       clickUp: null,

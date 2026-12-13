@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { makeTestDeps, OWNER_EMAIL, vn } from './bot/testing/fixtures.js';
 import { createPgRepos } from './data/postgres/index.js';
 import { openTestDatabase } from './data/testing/pglite.js';
+import { createReferenceData } from './jobs/reference-data.js';
 import { createEventHub } from './realtime/hub.js';
 import { createReportBuilder, createReportDatasetLoader } from './reports/index.js';
 import { createServer, webDistDir } from './server.js';
@@ -58,8 +59,7 @@ async function setup(distDir = dist) {
     exportReader: new InMemoryExportStore(),
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
-    holidayWriter: repos.holidays,
-    swapWorkdayWriter: repos.swapWorkdays,
+    referenceData: createReferenceData({ ...deps, holidayWriter: repos.holidays, swapWorkdayWriter: repos.swapWorkdays, refreshCache: () => Promise.resolve() }),
     employeeRepo: repos.employees,
     refreshCache: () => Promise.resolve(),
     clickUp: null,

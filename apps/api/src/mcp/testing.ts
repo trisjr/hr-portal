@@ -6,6 +6,7 @@ import { makeTestDeps } from '../bot/testing/fixtures.js';
 import { PgPersonalAccessTokenStore } from '../data/postgres/personal-access-token-store.js';
 import { openTestDatabase } from '../data/testing/pglite.js';
 import { createRepoCache } from '../jobs/cache.js';
+import { createReferenceData } from '../jobs/reference-data.js';
 import { createEventHub } from '../realtime/hub.js';
 import { withSignals } from '../realtime/signalling-repos.js';
 import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
@@ -37,25 +38,32 @@ export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?:
   onTestFinished(() => events.closeAll());
   const cache = createRepoCache(repos, t.clock);
   if (o.cachedEmployees === true) await cache.refresh();
+  // Bản ghi phát tín hiệu realtime; module dữ liệu nền cũng ghi qua đây khi tính lại công.
+  const signalled = withSignals(
+    {
+      attendance: deps.attendance,
+      requests: deps.requests,
+      logworkEntries: deps.logworkEntries,
+      logworkDrafts: repos.logworkDrafts,
+    },
+    events,
+  );
   const siteDeps: SiteDeps = {
     ...deps,
-    ...withSignals(
-      {
-        attendance: deps.attendance,
-        requests: deps.requests,
-        logworkEntries: deps.logworkEntries,
-        logworkDrafts: repos.logworkDrafts,
-      },
-      events,
-    ),
+    ...signalled,
     ...(o.cachedEmployees === true ? { employees: cache.employees } : {}),
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(repos),
     exportReader: new InMemoryExportStore(),
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
     units: repos.units,
-    holidayWriter: repos.holidays,
-    swapWorkdayWriter: repos.swapWorkdays,
+    referenceData: createReferenceData({
+      ...deps,
+      ...signalled,
+      holidayWriter: repos.holidays,
+      swapWorkdayWriter: repos.swapWorkdays,
+      refreshCache: () => Promise.resolve(),
+    }),
     employeeRepo: repos.employees,
     refreshCache: () => Promise.resolve(),
     clickUp: null,

@@ -15,6 +15,7 @@ import { vn } from '../../src/bot/testing/fixtures.js';
 import type { ExportReader } from '../../src/shared/ports/export-store.js';
 import type { ReportBuilder, ReportDatasetLoader } from '../../src/shared/ports/reports.js';
 import { createApi } from '../../src/api/app.js';
+import { createReferenceData } from '../../src/jobs/reference-data.js';
 import { createEventHub } from '../../src/realtime/hub.js';
 import type { SiteDeps } from '../../src/site/deps.js';
 import { sessionCookie } from '../../src/site/testing.js';
@@ -32,7 +33,7 @@ describe('UAT #7: 25 người bấm đồng thời, store Postgres', () => {
   });
 
   it('25 POST /api/actions punch confirm song song qua createApi: đúng 25 bản ghi, không lượt nào lỗi', async () => {
-    const { instances, lines, clock } = await pgStressWorld();
+    const { instances, lines, clock, repos } = await pgStressWorld();
     clock.set(vn(FAKE_WORK_DATE, '08:00'));
     // Chỉ route chấm công được gọi, nên bộ dựng báo cáo không bị dùng tới.
     const deps: SiteDeps = {
@@ -42,8 +43,12 @@ describe('UAT #7: 25 người bấm đồng thời, store Postgres', () => {
       exportReader: {} as ExportReader,
       hrWriter: {} as SiteDeps['hrWriter'],
       units: {} as SiteDeps['units'],
-      holidayWriter: {} as SiteDeps['holidayWriter'],
-      swapWorkdayWriter: {} as SiteDeps['swapWorkdayWriter'],
+      referenceData: createReferenceData({
+        ...instances[0]!,
+        holidayWriter: repos.holidays,
+        swapWorkdayWriter: repos.swapWorkdays,
+        refreshCache: () => Promise.resolve(),
+      }),
       employeeRepo: {} as SiteDeps['employeeRepo'],
       refreshCache: () => Promise.resolve(),
       clickUp: null,
