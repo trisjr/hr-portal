@@ -3,17 +3,13 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import type { ActionResultDto, HolidayDto, MeDto, SwapWorkdayDto, UnitDto } from '@hr-portal/contract';
+import type { ActionResultDto, HolidayDto, MeDto, SwapWorkdayDto, TodayDto, UnitDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
-import { makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
-import { createEventHub } from '../src/realtime/hub.js';
-import { createReportBuilder, createReportDatasetLoader } from '../src/reports/index.js';
+import { vn } from '../src/bot/testing/fixtures.js';
+import { createHarness } from '../src/jobs/testing/harness.js';
 import { recordIdOf } from '../src/shared/model/attendance.js';
 import { parseLocalDate } from '../src/shared/time.js';
 import { createServer } from '../src/server.js';
-import type { SiteDeps } from '../src/site/deps.js';
-import { createInMemoryReferenceData } from '../src/shared/fakes/in-memory-reference-data.js';
-import { InMemoryExportStore } from '../src/shared/fakes/in-memory-export-store.js';
 import { stubLogin } from '../src/site/testing.js';
 import { assertDevelopment, createDevFakeApp, DEV_ROLES } from './dev-fake-app.js';
 
@@ -190,6 +186,56 @@ describe('/dev-login', () => {
   });
 });
 
+describe('trạng thái công thật', () => {
+  const post = (app: ReturnType<typeof createDevFakeApp>['app'], cookie: string, path: string, body: unknown) =>
+    app.request(path, {
+      method: 'POST',
+      headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify(body),
+    });
+
+  test('check-in muộn 20 phút qua /api/actions: trang Today hiện muộn 20 phút và hỏi lý do ân hạn', async () => {
+    const { app } = createDevFakeApp({ ...DEV_ENV, DEV_CLOCK_START: '2026-12-07T08:20:00+07:00' });
+    const cookie = sessionOf(await app.request('/dev-login?as=member'));
+    const punch = await post(app, cookie, '/api/actions', {
+      verb: 'punch',
+      personnelId: 'TNM001',
+      workDate: '2026-12-07',
+      card: 'CHECK_IN',
+      shift: 'MORNING',
+      choice: 'confirm',
+    });
+    expect(punch.status).toBe(200);
+
+    const today = (await (await app.request('/api/today', { headers: { Cookie: cookie } })).json()) as TodayDto;
+    const morningIn = today.punches.map((p) => p.view).find((v) => v.kind === 'checkIn' && v.view.shift === 'MORNING');
+    expect(morningIn).toMatchObject({ view: { state: { kind: 'done', late: { kind: 'askReason', lateMinutes: 20 } } } });
+  });
+
+  test('thêm Ngày lễ qua /api/holidays: công của ngày đã chấm được tính lại thành L như production', async () => {
+    const { app, deps } = createDevFakeApp(DEV_ENV);
+    const member = sessionOf(await app.request('/dev-login?as=member'));
+    const day = '2026-12-07';
+    const punch = await post(app, member, '/api/actions', {
+      verb: 'punch',
+      personnelId: 'TNM001',
+      workDate: day,
+      card: 'CHECK_IN',
+      shift: 'MORNING',
+      choice: 'confirm',
+    });
+    expect(punch.status).toBe(200);
+    const codeOf = async () => (await deps.attendance.get(recordIdOf(parseLocalDate(day), 'TNM001')))?.dailyCode ?? null;
+    expect(await codeOf()).not.toBe('L');
+
+    const admin = sessionOf(await app.request('/dev-login?as=admin'));
+    const added = await post(app, admin, '/api/holidays', { name: 'Nghỉ công ty', from: day, to: day });
+    expect(added.status).toBe(200);
+
+    expect(await codeOf()).toBe('L');
+  });
+});
+
 describe('/dev-timesheet', () => {
   test('chạy sync Bảng giờ của ngày đang giả vào List giả và trả các dòng List đang giữ', async () => {
     const { app } = createDevFakeApp(DEV_ENV);
@@ -218,21 +264,8 @@ describe('/dev-timesheet', () => {
 
 describe('production không có /dev-login', () => {
   test('createServer thật: /dev-login là route SPA (chưa phiên thì 302 sang đăng nhập), không đặt cookie', async () => {
-    const t = makeTestDeps(vn('2026-12-07', '09:00'));
-    const deps: SiteDeps = {
-      ...t.deps,
-      reports: createReportBuilder({ rules: t.deps.rules, shifts: t.deps.config.shifts }),
-      loader: createReportDatasetLoader(t.repos),
-      exportReader: new InMemoryExportStore(),
-      units: t.repos.units,
-      referenceData: createInMemoryReferenceData(t.deps, t.repos),
-      employeeRepo: t.repos.employees,
-      clickUp: null,
-      clickUpArchives: t.repos.clickUpArchives,
-      logworkDrafts: t.repos.logworkDrafts,
-      events: createEventHub(),
-    };
-    const app = createServer(deps, stubLogin, { distDir: path.join(API_DIR, 'không-có-dist') });
+    const h = createHarness({ now: vn('2026-12-07', '09:00') });
+    const app = createServer(h.siteDeps, stubLogin, { distDir: path.join(API_DIR, 'không-có-dist') });
     for (const as of ['admin', 'member']) {
       const res = await app.request(`/dev-login?as=${as}`);
       expect(res.status).toBe(302);
