@@ -23,20 +23,20 @@ const DAY = '2026-12-01';
 // 05:00Z = 12:00 giờ VN
 const NOON = '2026-12-01T05:00:00.000Z';
 
-const checkIn = (shift: 'MORNING' | 'AFTERNOON', state: CheckInViewDto['state'], opensAt: string | null = null): TodayPunchDto => ({
+const checkIn = (shift: 'MORNING' | 'AFTERNOON', state: CheckInViewDto['state']): TodayPunchDto => ({
   view: { kind: 'checkIn', view: { personnelId: 'P1', workDate: DAY, shift, state } },
-  opensAt,
 });
 
 const checkOut = (
   shift: 'MORNING' | 'AFTERNOON',
   state: CheckOutViewDto['state'],
-  opensAt: string | null = null,
   logworkEditor: LogworkEditorDto | null = null,
 ): TodayPunchDto => ({
   view: { kind: 'checkOut', view: { personnelId: 'P1', workDate: DAY, shift, logworkEditor, state } },
-  opensAt,
 });
+
+/** Thẻ chưa mở, mở lúc `opensAt`. */
+const notOpen = (opensAt: string) => ({ kind: 'notOpen', opensAt }) as const;
 
 const today = (over: Partial<TodayDto> = {}): TodayDto => ({
   punches: [],
@@ -73,7 +73,7 @@ test('hiển thị khối chấm công theo thứ tự', async () => {
         checkIn('MORNING', { kind: 'expired', inAt: null, outAt: null }),
         checkOut('MORNING', { kind: 'expired', outAt: null }),
         checkIn('AFTERNOON', { kind: 'open' }),
-        checkOut('AFTERNOON', { kind: 'open' }, NOON),
+        checkOut('AFTERNOON', notOpen(NOON)),
       ],
     }),
   );
@@ -90,7 +90,7 @@ test('khung đang mở có nút Check-in', async () => {
 });
 
 test('khung chưa mở hiện "Opens at 12:00" và không có nút', async () => {
-  setup(today({ punches: [checkIn('AFTERNOON', { kind: 'open' }, NOON)] }));
+  setup(today({ punches: [checkIn('AFTERNOON', notOpen(NOON))] }));
   renderRoute('/');
   await screen.findByRole('heading', { name: 'Afternoon Check-in' });
   expect(
@@ -108,7 +108,7 @@ test('không có khối nào thì hiện không có ca', async () => {
 test.each(['P', 'Ô', 'KL'] as const)('ca sáng nghỉ phép %s hiện panel mờ ghi loại nghỉ, không có mốc', async (type) => {
   setup(
     today({
-      punches: [checkIn('AFTERNOON', { kind: 'open' }), checkOut('AFTERNOON', { kind: 'open' }, NOON)],
+      punches: [checkIn('AFTERNOON', { kind: 'open' }), checkOut('AFTERNOON', notOpen(NOON))],
       shiftsOnLeave: [{ shift: 'MORNING', type }],
     }),
   );
@@ -292,6 +292,21 @@ test('bấm Check-in gọi POST /api/actions đúng body và hiện view trả v
   await waitFor(() => expect(callsTo(mock, 'GET /api/today')).toHaveLength(2));
 });
 
+test('trang cũ bấm Check-in khi khung chưa mở: thẻ thay bằng thẻ chưa mở server trả, hiện giờ mở, không còn nút', async () => {
+  const stale = checkIn('AFTERNOON', { kind: 'open' });
+  const fresh = checkIn('AFTERNOON', notOpen(NOON));
+  let n = 0;
+  setup(() => json(today({ punches: [n++ === 0 ? stale : fresh] })), memberMe, {
+    'POST /api/actions': () => json({ kind: 'view', view: fresh.view } satisfies ActionResultDto),
+  });
+  renderRoute('/');
+  fireEvent.click(await screen.findByRole('button', { name: 'Check-in' }));
+  expect(
+    await screen.findByText((_, el) => el instanceof HTMLElement && el.tagName === 'P' && el.textContent === 'Opens at 12:00'),
+  ).toBeInTheDocument();
+  expect(mainButtons()).toHaveLength(0);
+});
+
 test('sau lượt bấm tải lại /api/today và thẻ Check-out sáng hiện mốc server trả (12:00)', async () => {
   const afterNoon = (): TodayDto =>
     today({
@@ -411,7 +426,7 @@ const afternoonCheckOut = (state: CheckOutViewDto['state'], lw: LogworkEditorDto
       checkIn('MORNING', doneIn('MORNING')),
       checkOut('MORNING', { kind: 'done', outAt: NOON, note: null }),
       checkIn('AFTERNOON', doneIn('AFTERNOON')),
-      checkOut('AFTERNOON', state, null, lw),
+      checkOut('AFTERNOON', state, lw),
     ],
   });
 const checkOutResult = (lw: LogworkEditorDto): ActionResultDto => ({
@@ -624,7 +639,7 @@ describe('Out trước giờ hết ca kèm ghi chú mốc', () => {
     expect(within(region).getByRole('button', { name: 'Check out early' })).toBeInTheDocument();
     unmount();
 
-    setup(today({ now: TEN, punches: [checkIn('MORNING', { kind: 'expired', inAt: null, outAt: null }), checkOut('MORNING', { kind: 'open' }, NOON)] }));
+    setup(today({ now: TEN, punches: [checkIn('MORNING', { kind: 'expired', inAt: null, outAt: null }), checkOut('MORNING', notOpen(NOON))] }));
     renderRoute('/');
     await screen.findByRole('region', { name: 'Morning shift' });
     expect(screen.queryByRole('textbox', NOTE_BOX)).not.toBeInTheDocument();
@@ -688,7 +703,7 @@ describe('tự tải lại theo giờ của server', () => {
     return setup(() => {
       calls++;
       return calls === 1
-        ? json(today({ now: SERVER_NOW, punches: [checkIn('MORNING', { kind: 'open' }, OPENS)], nextChangeAt: OPENS }))
+        ? json(today({ now: SERVER_NOW, punches: [checkIn('MORNING', notOpen(OPENS))], nextChangeAt: OPENS }))
         : json(today({ now: OPENS, punches: [checkIn('MORNING', { kind: 'open' })], nextChangeAt: '2026-12-01T01:30:00.000Z' }));
     });
   }

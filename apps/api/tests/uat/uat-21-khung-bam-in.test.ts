@@ -1,14 +1,14 @@
 /**
  * UAT #21. Issue #142 (spec #141): Khung bấm In mở trước giờ bắt đầu ca 15 phút (07:45 sáng, 13:15 chiều), vẫn đóng lúc hết ca.
  * Bấm In trong 15 phút đó chỉ là đúng giờ: mốc ghi giờ thật, muộn 0, không được cộng phút nào (ADR 0002).
- * Bấm trước giờ mở thì báo "Check-in opens at HH:MM", không ghi gì.
+ * Bấm trước giờ mở thì nhận thẻ `notOpen` kèm giờ mở HH:MM, không ghi gì.
  */
 import { describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
 import { runClock, vnAt } from '../../src/jobs/testing/day.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
 import type { ShiftName } from '../../src/shared/model/attendance.js';
-import { checkInOf, checkOutOf, d, messageIn, SiteSim } from './support.js';
+import { checkInOf, checkOutOf, d, SiteSim } from './support.js';
 
 const DAY = '2026-12-07'; // Thứ 2
 
@@ -31,15 +31,15 @@ function pressAt(sim: SiteSim, personnelId: string, card: 'CHECK_IN' | 'CHECK_OU
 const pressIn = (sim: SiteSim, personnelId: string, shift: ShiftName, time: string) => pressAt(sim, personnelId, 'CHECK_IN', shift, time);
 
 describe('UAT #21: Khung bấm In mở trước giờ bắt đầu ca 15 phút', () => {
-  it('In sáng lúc 07:44:59: không ghi gì, báo Check-in opens at 07:45', async () => {
+  it('In sáng lúc 07:44:59: không ghi gì, nhận thẻ notOpen mở lúc 07:45', async () => {
     const { h, sim } = setup('07:40');
-    expect(messageIn(await pressIn(sim, 'TNM001', 'MORNING', '07:44:59'))).toBe('Check-in opens at 07:45.');
+    expect(checkInOf(await pressIn(sim, 'TNM001', 'MORNING', '07:44:59')).state).toEqual({ kind: 'notOpen', opensAt: vn(DAY, '07:45') });
     expect(await h.repos.attendance.listInRange(d(DAY), d(DAY))).toEqual([]);
   });
 
-  it('In chiều lúc 13:14:59: không ghi gì, báo Check-in opens at 13:15', async () => {
+  it('In chiều lúc 13:14:59: không ghi gì, nhận thẻ notOpen mở lúc 13:15', async () => {
     const { h, sim } = setup('13:10');
-    expect(messageIn(await pressIn(sim, 'TNM001', 'AFTERNOON', '13:14:59'))).toBe('Check-in opens at 13:15.');
+    expect(checkInOf(await pressIn(sim, 'TNM001', 'AFTERNOON', '13:14:59')).state).toEqual({ kind: 'notOpen', opensAt: vn(DAY, '13:15') });
     expect(await h.repos.attendance.listInRange(d(DAY), d(DAY))).toEqual([]);
   });
 

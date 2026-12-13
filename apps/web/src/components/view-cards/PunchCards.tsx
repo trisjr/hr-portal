@@ -44,6 +44,33 @@ export function PunchHead({ title, tone, children }: { title: string; tone: Punc
   );
 }
 
+/** Khung chưa mở trong panel ca: chỉ tiêu đề và giờ mở, tuyệt đối không có nút (spec mục 6.2). */
+function NotOpenHead({ title, opensAt }: { title: string; opensAt: string }) {
+  return (
+    <PunchHead title={title} tone="upcoming">
+      <NotOpenLine opensAt={opensAt} />
+    </PunchHead>
+  );
+}
+
+function NotOpenLine({ opensAt }: { opensAt: string }) {
+  return (
+    <p className="text-[13px] text-muted-foreground">
+      <span className="font-medium">Opens at</span>{' '}
+      <time dateTime={opensAt} className="text-base font-bold text-foreground">
+        {formatTime(opensAt)}
+      </time>
+    </p>
+  );
+}
+
+const notOpenBadge = (
+  <Badge variant="secondary">
+    <span className="size-1.5 rounded-full border border-current" aria-hidden="true" />
+    Not open
+  </Badge>
+);
+
 /** Dòng hết hạn trong panel ca, thẳng hàng với tiêu đề (bỏ qua chấm trạng thái). */
 function ExpiredHead({ title }: { title: string }) {
   return (
@@ -230,7 +257,9 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
   }, [asking]);
 
   const badge =
-    s.kind === 'open' ? (
+    s.kind === 'notOpen' ? (
+      notOpenBadge
+    ) : s.kind === 'open' ? (
       <Badge variant="primary">
         <span className="size-1.5 rounded-full bg-primary-ink" aria-hidden="true" />
         Open
@@ -277,6 +306,7 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
   if (inPanel) {
     return (
       <div className={cn('flex flex-col gap-3 px-3.5', s.kind === 'open' ? 'py-3.5' : 'py-2.5')}>
+        {s.kind === 'notOpen' && <NotOpenHead title={title} opensAt={s.opensAt} />}
         {s.kind === 'open' && (
           <>
             <PunchHead title={title} tone="open" />
@@ -302,7 +332,13 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
   }
 
   const cardTone =
-    s.kind === 'open' ? 'border-primary-edge' : s.kind === 'done' ? 'border-info-border' : 'border-destructive-border';
+    s.kind === 'notOpen'
+      ? 'border-border'
+      : s.kind === 'open'
+        ? 'border-primary-edge'
+        : s.kind === 'done'
+          ? 'border-info-border'
+          : 'border-destructive-border';
 
   return (
     <Card className={cn('gap-4 py-5', cardTone)}>
@@ -331,6 +367,8 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
             {expiredMarks}
           </div>
         )}
+
+        {s.kind === 'notOpen' && <NotOpenLine opensAt={s.opensAt} />}
 
         {s.kind === 'open' && checkIn}
 
@@ -391,7 +429,9 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
   const actionable = s.kind === 'open' || s.kind === 'early';
 
   const badge =
-    s.kind === 'open' ? (
+    s.kind === 'notOpen' ? (
+      notOpenBadge
+    ) : s.kind === 'open' ? (
       <Badge variant="primary">
         <span className="size-1.5 rounded-full bg-primary-ink" aria-hidden="true" />
         Open
@@ -439,6 +479,7 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
   if (inPanel) {
     return (
       <div className={cn('flex flex-col gap-3 px-3.5', actionable ? 'py-3.5' : 'py-2.5')}>
+        {s.kind === 'notOpen' && <NotOpenHead title={title} opensAt={s.opensAt} />}
         {s.kind === 'open' && <PunchHead title={title} tone="open" />}
         {s.kind === 'open' && checkOut}
         {s.kind === 'early' && (
@@ -473,7 +514,13 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
     );
   }
 
-  const cardTone = actionable ? 'border-primary-edge' : s.kind === 'done' ? 'border-info-border' : 'border-destructive-border';
+  const cardTone = actionable
+    ? 'border-primary-edge'
+    : s.kind === 'notOpen'
+      ? 'border-border'
+      : s.kind === 'done'
+        ? 'border-info-border'
+        : 'border-destructive-border';
 
   return (
     <Card className={cn('gap-4 py-5', cardTone)}>
@@ -502,6 +549,8 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
             {s.outAt !== null && <Mark size="small" label="Checked out at" iso={s.outAt} />}
           </div>
         )}
+
+        {s.kind === 'notOpen' && <NotOpenLine opensAt={s.opensAt} />}
 
         {s.kind === 'open' && checkOut}
 

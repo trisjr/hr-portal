@@ -97,6 +97,16 @@ describe('Check-in', () => {
     expect(await recordOf(t, 'TNM001')).toBeNull();
   });
 
+  test('bấm Check-in lúc 07:44:59, khung In chưa mở: không ghi, nhận thẻ notOpen mở lúc 07:45, đúng thẻ trang Hôm nay đọc', async () => {
+    const now = new Date(at('07:44').getTime() + 59_000);
+    const t = makeTestDeps(now);
+    const v = await pressIn(t, now, action('CHECK_IN', 'MORNING'));
+    expect(v.state).toEqual({ kind: 'notOpen', opensAt: at('07:45') });
+    expect(await recordOf(t, 'TNM001')).toBeNull();
+    const read = await viewOfIntent(t.deps, 'TNM001', { kind: 'CHECK_IN', workDate: D, shift: 'MORNING' }, now);
+    expect(v).toEqual(expectView(read, 'checkIn').view);
+  });
+
   test('check-in 08:05 rồi 12:10 bấm lại Check-in: thẻ đã ghi giờ In 08:05, không ghi Out', async () => {
     const t = makeTestDeps(at('08:05'));
     await press(t, at('08:05'), action('CHECK_IN', 'MORNING'));
@@ -271,6 +281,17 @@ describe('Check-out', () => {
       expect(t.rules.callsOf('logworkStatusOf')).toEqual([]);
     });
   }
+
+  test('bấm Check-out sáng lúc 10:00, ca chưa có In: không ghi, nhận thẻ notOpen mở lúc 12:00, kể cả có ghi chú', async () => {
+    const t = makeTestDeps(at('10:00'));
+    for (const a of [action('CHECK_OUT', 'MORNING'), { ...action('CHECK_OUT', 'MORNING'), note: 'Đi khám' }]) {
+      const v = await pressOut(t, at('10:00'), a);
+      expect(v.state).toEqual({ kind: 'notOpen', opensAt: at('12:00') });
+      const read = await viewOfIntent(t.deps, 'TNM001', { kind: 'CHECK_OUT', workDate: D, shift: 'MORNING' }, at('10:00'));
+      expect(v).toEqual(expectView(read, 'checkOut').view);
+    }
+    expect(await recordOf(t, 'TNM001')).toBeNull();
+  });
 
   test('Check-out sáng lúc 13:30: hết hạn', async () => {
     const t = makeTestDeps(at('13:30'));

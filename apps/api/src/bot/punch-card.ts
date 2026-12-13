@@ -10,11 +10,16 @@ import type { CheckInView, CheckOutView, LatePrompt, LogworkEditor, View } from 
 import { punchWindow } from './windows.js';
 
 /**
- * Pha của thẻ chấm công. Chưa có pha "chưa mở": thẻ chưa có mốc trước giờ mở khung vẫn là `open`.
+ * Pha của thẻ chấm công. `notOpen`: ô chưa có mốc, trước giờ mở khung; `opensAt`: giờ mở khung.
  * `done.at`: mốc của ô (In của thẻ Check-in, Out của thẻ Check-out).
  * `early`: thẻ Check-out trước giờ hết ca, ca đã có In: Out sớm kèm ghi chú mốc (ADR 0009). `endsAt`: giờ hết ca.
  */
-export type PunchCardPhase = { kind: 'open' } | { kind: 'early'; endsAt: Date } | { kind: 'done'; at: Date } | { kind: 'expired' };
+export type PunchCardPhase =
+  | { kind: 'notOpen'; opensAt: Date }
+  | { kind: 'open' }
+  | { kind: 'early'; endsAt: Date }
+  | { kind: 'done'; at: Date }
+  | { kind: 'expired' };
 
 export interface PunchCardState {
   phase: PunchCardPhase;
@@ -26,7 +31,8 @@ export interface PunchCardState {
 
 /**
  * Trạng thái thẻ chấm công, không I/O. Có mốc thì `done` ở mọi thời điểm (kể cả mốc chấm hộ ngoài khung). Chưa có mốc:
- * từ giờ đóng khung là `expired`; trước giờ mở khung của thẻ Check-out mà ca đã có In là `early`; còn lại `open`.
+ * từ giờ đóng khung là `expired`; trước giờ mở khung của thẻ Check-out mà ca đã có In là `early`, còn lại trước giờ mở
+ * khung là `notOpen`; trong khung là `open`.
  */
 export function punchCardStateOf(i: {
   card: 'CHECK_IN' | 'CHECK_OUT';
@@ -45,7 +51,8 @@ export function punchCardStateOf(i: {
   if (i.card === 'CHECK_OUT' && i.now < w.start && inAt !== null) {
     return { phase: { kind: 'early', endsAt: w.start }, earlyOutAt, nextChangeAt: w.start };
   }
-  return { phase: { kind: 'open' }, earlyOutAt, nextChangeAt: i.now < w.start ? w.start : w.end };
+  if (i.now < w.start) return { phase: { kind: 'notOpen', opensAt: w.start }, earlyOutAt, nextChangeAt: w.start };
+  return { phase: { kind: 'open' }, earlyOutAt, nextChangeAt: w.end };
 }
 
 /**
@@ -159,6 +166,8 @@ async function checkInStateOf(
     }
     case 'expired':
       return { kind: 'expired', inAt: null, outAt: s.earlyOutAt };
+    case 'notOpen':
+      return { kind: 'notOpen', opensAt: s.phase.opensAt };
     case 'open':
     case 'early':
       return { kind: 'open' };
@@ -173,6 +182,8 @@ function checkOutStateOf(record: AttendanceRecord | null, shift: ShiftName, s: P
       return { kind: 'expired', outAt: null };
     case 'early':
       return { kind: 'early', endsAt: s.phase.endsAt };
+    case 'notOpen':
+      return { kind: 'notOpen', opensAt: s.phase.opensAt };
     case 'open':
       return { kind: 'open' };
   }
