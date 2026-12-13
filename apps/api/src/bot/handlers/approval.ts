@@ -12,7 +12,7 @@ import { notice, type BotDeps } from '../deps.js';
 import { REQUEST_STATUS_LABELS, REQUEST_TITLE } from '../labels.js';
 import { emptyRecord } from '../punches.js';
 import { viewResult, type ActionResult, type ApprovalView, type View } from '../view.js';
-import { weekRequestsOf } from './late.js';
+import { weekRequestsOf } from '../punch-card.js';
 
 export { canDecide };
 

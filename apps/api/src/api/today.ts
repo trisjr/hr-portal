@@ -1,6 +1,6 @@
+import { punchCardOf, type PunchCard } from '../bot/punch-card.js';
 import { punchWindow, type PunchWindow } from '../bot/windows.js';
 import type { View } from '../bot/view.js';
-import { viewOfIntent } from '../bot/views.js';
 import { isScheduled, leaveFor } from '../jobs/recipients.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
@@ -17,14 +17,14 @@ export interface TodaySources {
   hasProxyPunch: boolean;
 }
 
-/** Lý do cả ngày không có khối chấm công; `null` là ngày làm việc bình thường hoặc người đó không phải chấm công hôm nay. */
+/** Lý do cả ngày không có thẻ chấm công; `null` là ngày làm việc bình thường hoặc người đó không phải chấm công hôm nay. */
 export type DayOff = { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null;
 
 const SHIFTS: ShiftName[] = ['MORNING', 'AFTERNOON'];
 
 /**
- * Các khối chấm công hôm nay, lý do ngày hoặc ca không có khối, nguồn mốc hôm nay và đơn chờ
- * `employee` duyệt tại `now`: đơn nộp sớm nhất trước, kèm tên người nộp (rơi về mã nhân viên nếu không tìm thấy).
+ * Các thẻ chấm công hôm nay, lý do ngày hoặc ca không có thẻ, nguồn mốc hôm nay, đơn chờ `employee` duyệt tại `now`
+ * (đơn nộp sớm nhất trước, kèm tên người nộp, rơi về mã nhân viên nếu không tìm thấy) và lần tới trang đổi theo giờ.
  */
 export async function todayPage(
   deps: SiteDeps,
@@ -36,6 +36,7 @@ export async function todayPage(
   shiftsOnLeave: { shift: ShiftName; type: LeaveType }[];
   pending: { request: HrRequest; requesterName: string }[];
   sources: TodaySources;
+  nextChangeAt: Date | null;
 }> {
   const today = localDateOf(now);
   const { goLiveDate } = deps.config;
@@ -57,7 +58,7 @@ export async function todayPage(
   const scheduled = isScheduled(employee, today, goLiveDate);
   const workingDay = deps.rules.isWorkingDay(today, calendar);
   const holiday = holidays.find((h) => h.date === today);
-  // Vắng không phép không phải nghỉ, nên người đó vẫn có khối chấm công (mốc In luôn thắng).
+  // Vắng không phép không phải nghỉ, nên người đó vẫn có thẻ chấm công (mốc In luôn thắng).
   const leaveTypeOn = (shift: ShiftName) => leaveFor(leaves, requests, pid, today, shift)?.type;
   const morning = leaveFor(leaves, requests, pid, today, 'MORNING');
   const fullDayType = morning?.half === 'FULL_DAY' ? morning.type : undefined;
@@ -79,12 +80,12 @@ export async function todayPage(
         })
       : [];
 
-  const punches: View[] = [];
+  const cards: PunchCard[] = [];
   if (scheduled && workingDay) {
     for (const shift of SHIFTS) {
       if (leaveTypeOn(shift) !== undefined) continue;
-      punches.push(await viewOfIntent(deps, pid, { kind: 'CHECK_IN', workDate: today, shift }, now));
-      punches.push(await viewOfIntent(deps, pid, { kind: 'CHECK_OUT', workDate: today, shift }, now));
+      cards.push(await punchCardOf(deps, { personnelId: pid, card: 'CHECK_IN', workDate: today, shift, now }));
+      cards.push(await punchCardOf(deps, { personnelId: pid, card: 'CHECK_OUT', workDate: today, shift, now }));
     }
   }
 
@@ -92,29 +93,26 @@ export async function todayPage(
     (a, b) => a.request.createdAt.getTime() - b.request.createdAt.getTime() || a.request.requestId.localeCompare(b.request.requestId),
   );
   const sources: TodaySources = { hasProxyPunch: own?.sourceAudit.includes('ADMIN_PROXY') ?? false };
-  return { punches, dayOff, shiftsOnLeave, pending, sources };
+  return { punches: cards.map((c) => c.view), dayOff, shiftsOnLeave, pending, sources, nextChangeAt: nextChangeOf(cards, now) };
 }
 
 /**
- * Lần tới trang Today đổi theo giờ: khung của khối còn `open` (hoặc Check-out `early`) mở hoặc đóng, ca chưa Check-in thành ca vắng
- * (giờ của job ca vắng). `null` khi không còn gì đổi hôm nay,
- * kể cả ngày không có khối nào. Luôn sau `now` để web không tải lại liên tục.
+ * Lần tới trang Today đổi theo giờ: giờ đổi tiếp theo của từng thẻ, và lúc ca chưa Check-in thành ca vắng (giờ của job
+ * ca vắng). `null` khi không còn gì đổi hôm nay, kể cả ngày không có thẻ nào. Luôn sau `now` để web không tải lại liên tục.
  */
-export function nextChangeAt(deps: SiteDeps, punches: View[], now: Date): Date | null {
+function nextChangeOf(cards: PunchCard[], now: Date): Date | null {
   const times: Date[] = [];
-  for (const v of punches) {
-    const w = openWindowOf(deps, v);
-    if (w === null) continue;
-    times.push(w.start, w.end);
-    if (v.kind === 'checkIn') times.push(absentAt(v.view.workDate, v.view.shift));
+  for (const { view: v, nextChangeAt } of cards) {
+    if (nextChangeAt !== null) times.push(nextChangeAt);
+    if (v.kind === 'checkIn' && v.view.state.kind !== 'done') times.push(absentAt(v.view.workDate, v.view.shift));
   }
   const future = times.filter((t) => t > now).sort((a, b) => a.getTime() - b.getTime());
   return future[0] ?? null;
 }
 
 /**
- * Giờ mở của khối chấm công chưa mở, `null` nếu khối không phải check-in/check-out `open` hoặc đã tới giờ.
- * `viewOfIntent` coi mọi lúc trước `end` là `open`, nên khung chưa mở phải tách ra ở đây (spec mục 6.2).
+ * Giờ mở của thẻ chấm công chưa mở, `null` nếu thẻ không phải check-in/check-out `open` hoặc đã tới giờ.
+ * `punchCardOf` coi mọi lúc trước `end` là `open`, nên khung chưa mở phải tách ra ở đây (spec mục 6.2).
  */
 export function punchOpensAt(deps: SiteDeps, v: View, now: Date): Date | null {
   if ((v.kind !== 'checkIn' && v.kind !== 'checkOut') || v.view.state.kind !== 'open') return null;
@@ -123,8 +121,8 @@ export function punchOpensAt(deps: SiteDeps, v: View, now: Date): Date | null {
 }
 
 /**
- * Khung của khối check-in/check-out còn `open` (chưa mở hoặc đang mở) hoặc Check-out `early` (Out sớm trước khung);
- * khối khác hoặc đã xong, hết hạn thì `null`.
+ * Khung của thẻ check-in/check-out còn `open` (chưa mở hoặc đang mở) hoặc Check-out `early` (Out sớm trước khung);
+ * thẻ khác hoặc đã xong, hết hạn thì `null`.
  */
 function openWindowOf(deps: SiteDeps, v: View): PunchWindow | null {
   if ((v.kind !== 'checkIn' && v.kind !== 'checkOut') || (v.view.state.kind !== 'open' && v.view.state.kind !== 'early')) return null;
