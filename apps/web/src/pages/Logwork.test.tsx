@@ -190,7 +190,7 @@ test('thêm dòng cho một ngày: gửi addLogwork với ngày đó rồi tải
 test('chọn hạng mục có mô tả: mô tả hiện dưới ô chọn, đổi theo hạng mục; hạng mục không có mô tả thì không hiện gì', async () => {
   setup(
     month({
-      categories: LOGWORK_CATEGORIES,
+      categories: LOGWORK_CATEGORIES.map((c) => (c.name === 'Dev' ? { ...c, description: 'Viết và sửa code' } : c)),
     }),
   );
   renderRoute(`/logwork/${MONTH}`);

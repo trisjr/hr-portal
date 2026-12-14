@@ -5,7 +5,7 @@ import { routes } from './App';
 import { todayVn } from './lib/format';
 import { SessionProvider } from './session';
 import { callsTo, json, mockApi, renderRoute } from './test-utils';
-import { meDto, memberMe } from './testing/me';
+import { meDto, memberMe } from '@/testing/me';
 
 afterEach(() => {
   vi.unstubAllGlobals();
