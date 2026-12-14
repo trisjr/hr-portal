@@ -1,27 +1,18 @@
 import { describe, expect, test } from 'vitest';
 import type { AttendanceRecord } from '../shared/model/attendance.js';
-import type { Employee } from '../shared/model/employee.js';
+import { makeEmployee } from '../shared/testing/fixtures.js';
 import { parseLocalDate } from '../shared/time.js';
 import { applyPunch, emptyRecord, type ApplyPunchInput } from './punches.js';
 import { vn } from './testing/fixtures.js';
 
 const D = parseLocalDate('2026-12-07');
-const EMP: Employee = {
+const EMP = makeEmployee({
   id: 'EMP-1',
   personnelId: 'TNM001',
   fullName: 'Nguyễn Văn A',
   email: 'a@tenomad.com',
   unit: { id: 'UNIT-Ocean', name: 'Ocean' },
-  role: 'Member',
-  attendanceRequired: true,
-  logworkRequired: true,
-  active: true,
-  startDate: parseLocalDate('2026-01-01'),
-  endDate: null,
-  unitHistory: null,
-  shortName: null,
-  clickUpSyncEnabled: false,
-};
+});
 const at = (t: string) => vn('2026-12-07', t);
 
 function deepFreeze<T>(o: T): T {

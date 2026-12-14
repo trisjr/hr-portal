@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { workCalendar } from '../../shared/calendar.js';
 import type { DayInput } from '../../shared/ports/attendance-rules.js';
 import { parseLocalDate as d } from '../../shared/time.js';
-import { GO_LIVE, makeEmployee, punch, SHIFTS } from './fixtures.js';
+import { GO_LIVE, makeEmployee, punch, SHIFTS, unitOf } from './fixtures.js';
 import { scriptedRules, SHIFT, scriptedDay } from './scripted-rules.js';
 
 function input(date: string, over: Partial<DayInput> = {}): DayInput {
@@ -10,7 +10,7 @@ function input(date: string, over: Partial<DayInput> = {}): DayInput {
     now: new Date('2026-12-30T00:00:00Z'),
     workDate: d(date),
     goLiveDate: GO_LIVE,
-    employee: makeEmployee(),
+    employee: makeEmployee({ unit: unitOf('Mountain') }),
     record: null,
     leaves: [],
     calendar: workCalendar([]),
@@ -31,7 +31,7 @@ test('scriptedRules: mặc định thứ 2 đến thứ 6 là X/X và cuối tu�
 test('scriptedRules: ngày trước go-live và ngoài StartDate–EndDate là —', () => {
   const rules = scriptedRules();
   expect(rules.describeDay(input('2026-12-04')).morning.cell).toBe('—');
-  const left = makeEmployee({ endDate: d('2026-12-08') });
+  const left = makeEmployee({ unit: unitOf('Mountain'), endDate: d('2026-12-08') });
   expect(rules.describeDay(input('2026-12-09', { employee: left })).afternoon.cell).toBe('—');
   expect(rules.describeDay(input('2026-12-08', { employee: left })).afternoon.cell).toBe('X');
 });
