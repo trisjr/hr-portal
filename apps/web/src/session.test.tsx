@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { SessionProvider, useMe } from './session';
-import { callsTo, json, memberMe, mockApi } from './test-utils';
+import { callsTo, json, mockApi } from './test-utils';
+import { memberMe } from './testing/me';
 
 afterEach(() => vi.unstubAllGlobals());
 

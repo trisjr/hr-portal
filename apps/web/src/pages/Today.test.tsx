@@ -12,9 +12,9 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { act } from 'react';
 import { toast } from 'sonner';
-import { bodyOf, callsTo, json, liveEvents, mainButtons, memberMe, mockApi, renderRoute } from '@/test-utils';
+import { bodyOf, callsTo, json, liveEvents, mainButtons, mockApi, renderRoute } from '@/test-utils';
 import { logworkEditor } from '@/testing/logwork';
-import { adminMe, headMe, meDto, ownerMe } from '@/testing/me';
+import { adminMe, headMe, meDto, memberMe, ownerMe } from '@/testing/me';
 import { checkIn, checkOut, doneIn, doneOut, notOpen, todayDto as today } from '@/testing/today';
 
 afterEach(() => {

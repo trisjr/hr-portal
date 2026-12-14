@@ -1,12 +1,15 @@
-import type { ActionResultDto, ApprovalViewDto, HrRequestDto, ViewDto } from '@hr-portal/contract';
+import type { ActionResultDto, ApprovalViewDto, HrRequestDto, RequestStatus, ViewDto } from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { act } from 'react';
 import { bodyOf, callsTo, json, liveEvents, mainButtons, mockApi, renderRoute } from '@/test-utils';
-import { approvalView, decided as decidedState, hrRequest, PENDING } from '@/testing/approvals';
-import { adminMe, ownerMe } from '@/testing/me';
+import { approvalView, decidedState, hrRequest, PENDING } from '@/testing/approvals';
+import { meDto, ownerMe } from '@/testing/me';
 
 afterEach(() => vi.unstubAllGlobals());
+
+// Người xem là A1, người duyệt của đơn (`approver`), cùng tên với người quyết mặc định của `decidedState`.
+const adminMe = meDto('Admin', { employee: { personnelId: 'A1', fullName: 'Trần Thị Admin', role: 'Admin', unit: null } });
 
 const PATH = '/duyet/R1';
 const GET = 'GET /api/approvals/R1';
@@ -25,7 +28,7 @@ const setup = (view: ViewDto, extra: Parameters<typeof mockApi>[0] = {}) =>
   mockApi({ 'GET /api/me': () => json(adminMe), [GET]: () => json(view), ...extra });
 
 const result = (view: ViewDto): ActionResultDto => ({ kind: 'view', view });
-const decided = (status: 'ACCEPTED' | 'REJECTED', over: Parameters<typeof decidedState>[1] = {}) => approval(decidedState(status, over));
+const decided = (status: RequestStatus, over: Parameters<typeof decidedState>[1] = {}) => approval(decidedState(status, over));
 
 test('hiện tóm tắt đơn', async () => {
   setup(approval(undefined, {}, { shift: 'MORNING' }));

@@ -6,7 +6,6 @@ import { SessionProvider } from './session';
 import { FakeEventSource } from './test-event-source';
 
 export { FakeEventSource };
-export { memberMe } from './testing/me';
 
 export const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 

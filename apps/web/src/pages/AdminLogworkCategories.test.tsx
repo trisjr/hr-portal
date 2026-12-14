@@ -1,19 +1,13 @@
 import type { LogworkCategoryDto, MeDto } from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { bodyOf, callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
+import { bodyOf, callsTo, json, mockApi, renderRoute } from '@/test-utils';
+import { adminMe, memberMe, ownerMe } from '@/testing/me';
 
 afterEach(() => vi.unstubAllGlobals());
 
 const PATH = '/admin/hang-muc-logwork';
 const API = '/api/admin/logwork-categories';
-const adminMe: MeDto = {
-  upn: 'a@x.vn',
-  isOwner: false,
-  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
-  employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null },
-};
-const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null };
 
 const cat = (
   id: string,

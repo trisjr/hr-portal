@@ -4,7 +4,7 @@ import type { LogworkCategoryOptionDto, LogworkEditorDto } from '@hr-portal/cont
 
 /** Hạng mục đang dùng, theo thứ tự Admin đặt; hai hạng mục đầu có mô tả. */
 export const LOGWORK_CATEGORIES: LogworkCategoryOptionDto[] = [
-  { name: 'Dev', description: 'Viết, sửa và kiểm thử code' },
+  { name: 'Dev', description: 'Viết và sửa code' },
   { name: 'Review', description: 'Đọc và góp ý PR của người khác' },
   { name: 'Meeting', description: null },
   { name: 'Support', description: null },

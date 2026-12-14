@@ -6,6 +6,7 @@ import type {
   EmployeeDto,
   HrRequestDto,
   ReportDto,
+  RequestStatus,
   ViewDto,
 } from '@hr-portal/contract';
 import { StrictMode } from 'react';
@@ -14,7 +15,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '@/App';
 import { todayVn } from '@/lib/format';
 import { SessionProvider } from '@/session';
-import { approvalView, decided as decidedState, hrRequest, PENDING } from '@/testing/approvals';
+import { approvalView, decidedState, hrRequest, PENDING } from '@/testing/approvals';
 import { meDto } from '@/testing/me';
 import '@/styles/index.css';
 
@@ -68,7 +69,7 @@ const PUNCHES: NonNullable<ApprovalViewDto['punches']> = {
 };
 
 /** Đơn đã quyết, mặc định lúc 10:30 hôm nay. */
-const decided = (status: 'ACCEPTED' | 'REJECTED', over: Parameters<typeof decidedState>[1] = {}): ApprovalViewDto['state'] =>
+const decided = (status: RequestStatus, over: Parameters<typeof decidedState>[1] = {}): ApprovalViewDto['state'] =>
   decidedState(status, { decidedAt: at(DAY, '10:30'), ...over });
 
 const approval = (
