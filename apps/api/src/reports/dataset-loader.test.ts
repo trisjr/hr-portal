@@ -5,7 +5,7 @@ import { createInMemoryRepos, type InMemoryRepos } from '../shared/fakes/in-memo
 import { addDays, parseLocalDate as d } from '../shared/time.js';
 import { isHoliday, isWorkingDay } from '../shared/calendar.js';
 import { createReportDatasetLoader, datasetCalendar } from './dataset-loader.js';
-import { makeEmployee, makeRecord } from './testing/fixtures.js';
+import { makeEmployee, makeRecord, unitOf } from './testing/fixtures.js';
 
 const FROM = d('2026-12-07');
 const TO = d('2026-12-11');
@@ -80,8 +80,8 @@ test('loader: employees gồm cả người không Active', async () => {
   const repos = setup();
   // `seed` đặt lại `id`, nên truyền thẳng Employee đầy đủ là đủ.
   repos.employees.seed([
-    makeEmployee({ personnelId: 'TNM001' }),
-    makeEmployee({ personnelId: 'TNM002', active: false, endDate: d('2026-11-30') }),
+    makeEmployee({ personnelId: 'TNM001', unit: unitOf('Mountain') }),
+    makeEmployee({ personnelId: 'TNM002', unit: unitOf('Mountain'), active: false, endDate: d('2026-11-30') }),
   ]);
   const ds = await createReportDatasetLoader(repos).load(FROM, TO);
   expect(ds.employees.map((e) => e.personnelId).sort()).toEqual(['TNM001', 'TNM002']);
