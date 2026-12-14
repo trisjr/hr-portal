@@ -5,7 +5,8 @@ import { createInMemoryRepos, type InMemoryRepos } from '../shared/fakes/in-memo
 import { addDays, parseLocalDate as d } from '../shared/time.js';
 import { isHoliday, isWorkingDay } from '../shared/calendar.js';
 import { createReportDatasetLoader, datasetCalendar } from './dataset-loader.js';
-import { makeEmployee, makeRecord, unitOf } from './testing/fixtures.js';
+import { makeRecord } from './testing/fixtures.js';
+import { makeEmployee, unitOf } from '../shared/testing/fixtures.js';
 
 const FROM = d('2026-12-07');
 const TO = d('2026-12-11');

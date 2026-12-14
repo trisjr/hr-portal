@@ -20,6 +20,7 @@ import { SessionProvider } from '@/session';
 import { logworkEditor } from '@/testing/logwork';
 import { meDto } from '@/testing/me';
 import * as build from '@/testing/today';
+import { OPEN } from '@/testing/today';
 import '@/styles/index.css';
 
 /**
@@ -56,7 +57,6 @@ const checkOut = (shift: ShiftName, s: CheckOutViewDto['state'], logworkEditor: 
   build.checkOut(shift, s, { ...CARD, logworkEditor });
 const doneIn = (hhmm: string, late: Extract<CheckInViewDto['state'], { kind: 'done' }>['late'] = NONE) => build.doneIn({ inAt: at(hhmm), late });
 const doneOut = (hhmm: string) => build.doneOut({ outAt: at(hhmm) });
-const OPEN = build.OPEN;
 const notOpenAt = (hhmm: string) => build.notOpen(at(hhmm));
 
 const morningDone = [checkIn('MORNING', doneIn('08:04')), checkOut('MORNING', doneOut('12:01'))];

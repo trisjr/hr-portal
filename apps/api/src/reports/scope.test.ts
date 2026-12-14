@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { parseLocalDate as d } from '../shared/time.js';
 import { buildFacts } from './facts.js';
 import { scopeFacts } from './scope.js';
-import { ctxAt, makeRecord, PEOPLE, SHIFTS, unitOf, world } from './testing/fixtures.js';
+import { ctxAt, makeRecord, PEOPLE, world } from './testing/fixtures.js';
+import { SHIFTS, unitOf } from '../shared/testing/fixtures.js';
 import { scriptedRules } from './testing/scripted-rules.js';
 
 const WEEK = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'].map(d);

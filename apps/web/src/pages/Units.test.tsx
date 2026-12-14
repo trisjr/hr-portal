@@ -1,22 +1,16 @@
 import type { MeDto, UnitDto, UnitErrorDto } from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { bodyOf, callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
+import { bodyOf, callsTo, json, mockApi, renderRoute } from '@/test-utils';
+import { adminMe, meDto, memberMe, ownerMe } from '@/testing/me';
 
 afterEach(() => vi.unstubAllGlobals());
 
 const PATH = '/admin/don-vi';
 const API = '/api/units';
-const adminMe: MeDto = {
-  upn: 'a@x.vn',
-  isOwner: false,
-  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
-  employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null },
-};
-const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null };
 /** Server có `CLICKUP_ARCHIVE_TOKEN`: Unit có ô Folder ClickUp. */
-const clickUpAdminMe: MeDto = { ...adminMe, clickUpArchiveEnabled: true };
-const clickUpOwnerMe: MeDto = { ...ownerMe, clickUpArchiveEnabled: true };
+const clickUpAdminMe = meDto('Admin', { clickUpArchiveEnabled: true });
+const clickUpOwnerMe = meDto('owner', { clickUpArchiveEnabled: true });
 
 const unit = (
   id: string,
@@ -344,7 +338,7 @@ describe('Admin sync ClickUp một tuần (ADR 0005)', () => {
 
   test.each([
     ['owner không có adminRights', clickUpOwnerMe],
-    ['người xem có hồ sơ nhưng không có adminRights', { ...clickUpAdminMe, can: { ...adminMe.can, adminRights: false } }],
+    ['người xem có hồ sơ nhưng không có adminRights', meDto('Admin', { clickUpArchiveEnabled: true, can: { ...adminMe.can, adminRights: false } })],
     ['có adminRights khi server tắt bản lưu ClickUp', adminMe],
   ] satisfies [string, MeDto][])('%s: không có nút sync', async (_who, me) => {
     setup([withFolder], me);

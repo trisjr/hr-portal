@@ -3,28 +3,9 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { todayVn } from '@/lib/format';
 import { callsTo, json, mockApi, renderRoute } from '@/test-utils';
+import { adminMe, headMe, memberMe, ownerMe } from '@/testing/me';
 
 afterEach(() => vi.unstubAllGlobals());
-
-const adminMe: MeDto = {
-  upn: 'ad@x.vn',
-  isOwner: false,
-  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
-  employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null },
-};
-const headMe: MeDto = {
-  upn: 'h@x.vn',
-  isOwner: false,
-  can: { adminRights: false, manageHrData: false, seeReports: true, seeAttendanceDetail: true },
-  employee: { personnelId: 'H1', fullName: 'Trần Thị Head', role: 'Head', unit: 'Dev' },
-};
-const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null };
-const memberMe: MeDto = {
-  upn: 'm@x.vn',
-  isOwner: false,
-  can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false },
-  employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Member', unit: null },
-};
 
 const DAY = '2026-11-30';
 const DAY_KEY = `GET /api/reports/ngay/${DAY}`;

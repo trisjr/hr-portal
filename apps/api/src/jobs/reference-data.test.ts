@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { emptyRecord } from '../bot/punches.js';
 import { FIXTURE_EMPLOYEES, vn } from '../bot/testing/fixtures.js';
-import { unitOf } from '../reports/testing/fixtures.js';
+import { unitOf } from '../shared/testing/fixtures.js';
 import { recordIdOf } from '../shared/model/attendance.js';
 import { parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { ReferenceDataWriter } from '../shared/ports/reference-data.js';

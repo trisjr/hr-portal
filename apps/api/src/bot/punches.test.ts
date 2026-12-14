@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { AttendanceRecord } from '../shared/model/attendance.js';
-import { makeEmployee } from '../shared/testing/fixtures.js';
+import { makeEmployee, unitOf } from '../shared/testing/fixtures.js';
 import { parseLocalDate } from '../shared/time.js';
 import { applyPunch, emptyRecord, type ApplyPunchInput } from './punches.js';
 import { vn } from './testing/fixtures.js';
@@ -11,7 +11,7 @@ const EMP = makeEmployee({
   personnelId: 'TNM001',
   fullName: 'Nguyễn Văn A',
   email: 'a@tenomad.com',
-  unit: { id: 'UNIT-Ocean', name: 'Ocean' },
+  unit: unitOf('Ocean'),
 });
 const at = (t: string) => vn('2026-12-07', t);
 

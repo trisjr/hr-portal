@@ -8,7 +8,7 @@ type Decided = Extract<ApprovalViewDto['state'], { kind: 'decided' }>;
 export const PENDING: ApprovalViewDto['state'] = { kind: 'pending', approveBlocked: null, heldBy: null };
 
 /** Đơn đã quyết lúc 10:30 giờ VN (03:30Z). */
-export const decided = (status: Decided['status'], over: Partial<Omit<Decided, 'kind' | 'status'>> = {}): Decided => ({
+export const decidedState = (status: Decided['status'], over: Partial<Omit<Decided, 'kind' | 'status'>> = {}): Decided => ({
   kind: 'decided',
   status,
   decidedByName: 'Trần Thị Admin',

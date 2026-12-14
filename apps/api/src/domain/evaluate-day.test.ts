@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { workCalendar } from '../shared/calendar.js';
 import type { DayInput, DayResult } from '../shared/ports/attendance-rules.js';
 import { computeDay } from './evaluate-day.js';
-import { D, SCENARIOS, SHIFTS, at, d, dayInput, employee, fullDay, leave, record, request } from './fixtures.js';
+import { D, SCENARIOS, at, d, dayInput, employee, fullDay, leave, record, request } from './fixtures.js';
+import { SHIFTS } from '../shared/testing/fixtures.js';
 import { shiftLateMinutes } from './shift.js';
 
 const run = (overrides: Partial<DayInput> = {}) => computeDay(dayInput(overrides));

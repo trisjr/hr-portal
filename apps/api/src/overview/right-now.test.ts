@@ -5,7 +5,7 @@ import { vn } from '../bot/testing/fixtures.js';
 import { parseLocalDate } from '../shared/time.js';
 import { FIXTURE_EMPLOYEES } from '../bot/testing/fixtures.js';
 import { emptyRecord } from '../bot/punches.js';
-import { unitOf } from '../reports/testing/fixtures.js';
+import { unitOf } from '../shared/testing/fixtures.js';
 import type { AttendanceRecord } from '../shared/model/attendance.js';
 import { ADMIN, DAY, HEAD, overviewSetup, type OverviewSetup } from './testing.js';
 

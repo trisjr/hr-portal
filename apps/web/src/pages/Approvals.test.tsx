@@ -1,17 +1,11 @@
-import type { ApprovalListDto, MeDto } from '@hr-portal/contract';
+import type { ApprovalListDto } from '@hr-portal/contract';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { act } from 'react';
-import { callsTo, json, liveEvents, memberMe, mockApi, renderRoute } from '@/test-utils';
+import { callsTo, json, liveEvents, mockApi, renderRoute } from '@/test-utils';
+import { adminMe, memberMe, ownerMe } from '@/testing/me';
 
 afterEach(() => vi.unstubAllGlobals());
-
-const adminMe: MeDto = {
-  upn: 'a@x.vn',
-  isOwner: false,
-  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
-  employee: { personnelId: 'A1', fullName: 'Trần Thị Admin', role: 'Admin', unit: null },
-};
 
 const list: ApprovalListDto = {
   items: [
@@ -85,8 +79,7 @@ test('đang tải hiện trạng thái đang tải', async () => {
 });
 
 test('owner không có hồ sơ: trang 403 của Admin, không gọi API', async () => {
-  const owner: MeDto = { upn: 'o@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null };
-  const mock = mockApi({ 'GET /api/me': () => json(owner) });
+  const mock = mockApi({ 'GET /api/me': () => json(ownerMe) });
   renderRoute('/duyet');
   expect(await screen.findByText('Only Admin and CEO can access this page.')).toBeInTheDocument();
   expect(screen.getByRole('heading', { level: 1, name: 'Access denied' })).toBeInTheDocument();

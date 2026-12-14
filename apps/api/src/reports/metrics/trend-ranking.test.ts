@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { formatPercent } from '../format.js';
-import { makeEmployee, makeFact, unitOf } from '../testing/fixtures.js';
+import { makeFact } from '../testing/fixtures.js';
+import { makeEmployee, unitOf } from '../../shared/testing/fixtures.js';
 import { rateFacts } from '../testing/rate-facts.js';
 import { attendanceRate } from './rates.js';
 import { rankUnits } from './ranking.js';

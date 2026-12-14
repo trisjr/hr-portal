@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { parseLocalDate as d } from '../../shared/time.js';
-import { makeDataset, makeRequest, PEOPLE, unitOf, world } from '../testing/fixtures.js';
+import { makeDataset, makeRequest, PEOPLE, world } from '../testing/fixtures.js';
+import { unitOf } from '../../shared/testing/fixtures.js';
 import { pendingApprovals, pendingFor, waitsForAdmin } from './pending.js';
 
 const id = (p: keyof typeof PEOPLE) => PEOPLE[p].personnelId;

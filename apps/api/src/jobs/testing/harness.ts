@@ -1,5 +1,6 @@
 // Chỉ test dùng. Chữ ký `createHarness` cố định: jobs, UAT và stress cùng dùng.
-import { FIXTURE_EMPLOYEES, SHIFTS, type TestLogger } from '../../bot/testing/fixtures.js';
+import { FIXTURE_EMPLOYEES, type TestLogger } from '../../bot/testing/fixtures.js';
+import { SHIFTS } from '../../shared/testing/fixtures.js';
 import { buildCore } from '../../service.js';
 import { FakeClickUp } from '../../shared/fakes/fake-clickup.js';
 import { FakeClock } from '../../shared/fakes/fake-clock.js';

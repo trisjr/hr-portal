@@ -4,18 +4,8 @@ import { parseLocalDate as d } from '../shared/time.js';
 import { isEligible } from '../shared/model/employee.js';
 import { buildFacts, type FactsInput } from './facts.js';
 import { onTimeRate } from './metrics/rates.js';
-import {
-  ctxAt,
-  makeDataset,
-  makeEmployee,
-  makeRecord,
-  makeRequest,
-  PEOPLE,
-  punch,
-  SHIFTS,
-  unitOf,
-  world,
-} from './testing/fixtures.js';
+import { ctxAt, makeDataset, makeRecord, makeRequest, PEOPLE, punch, world } from './testing/fixtures.js';
+import { makeEmployee, SHIFTS, unitOf } from '../shared/testing/fixtures.js';
 import { scriptedRules } from './testing/scripted-rules.js';
 
 function input(over: Partial<FactsInput> = {}): FactsInput {

@@ -5,7 +5,8 @@ import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
 import type { ReportDataset } from '../../shared/ports/reports.js';
 import { parseLocalDate, type IsoWeek } from '../../shared/time.js';
 import type { WeeklyInput } from '../input.js';
-import { ctxAt, makeDataset, makeEmployee, makeRecord, makeRequest, PEOPLE, punch, SHIFTS, unitOf, world } from './fixtures.js';
+import { ctxAt, makeDataset, makeRecord, makeRequest, PEOPLE, punch, world } from './fixtures.js';
+import { makeEmployee, SHIFTS, unitOf } from '../../shared/testing/fixtures.js';
 import { SHIFT, scriptedDay, scriptedRules } from './scripted-rules.js';
 
 /** Tuần W50 2026 (thứ 2 12/07 đến thứ 6 12/11), `now` thứ 6 18:15 giờ VN. */

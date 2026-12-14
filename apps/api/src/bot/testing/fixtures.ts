@@ -23,8 +23,6 @@ export function vn(date: string, time: string): Date {
 /** Ngày test mặc định, Thứ 2. */
 export const D = parseLocalDate('2026-12-07');
 
-export { SHIFTS };
-
 /** Email owner trong test; owner không có trong `FIXTURE_EMPLOYEES`. */
 export const OWNER_EMAIL = 'owner@tenomad.test';
 

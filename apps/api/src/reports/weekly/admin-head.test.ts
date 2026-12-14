@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { ctxAt, makeEmployee, makeLogworkLine, PEOPLE, unitOf } from '../testing/fixtures.js';
+import { ctxAt, makeLogworkLine, PEOPLE } from '../testing/fixtures.js';
+import { makeEmployee, unitOf } from '../../shared/testing/fixtures.js';
 import { LABELS } from '../labels.js';
 import type { ReportDocument } from '../../shared/ports/reports.js';
 import { parseLocalDate } from '../../shared/time.js';

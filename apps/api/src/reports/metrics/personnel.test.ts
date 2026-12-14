@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { parseLocalDate as d } from '../../shared/time.js';
-import { makeEmployee, makeFact, unitOf } from '../testing/fixtures.js';
+import { makeFact } from '../testing/fixtures.js';
+import { makeEmployee, unitOf } from '../../shared/testing/fixtures.js';
 import { personnelChanges } from './personnel.js';
 
 test('personnelChanges: vào làm, nghỉ việc và chuyển Unit trong tuần', () => {

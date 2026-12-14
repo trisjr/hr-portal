@@ -3,13 +3,15 @@ import type {
   ClickUpSyncWeekDto,
   LogworkMonthDto,
   LogworkPersonDto,
-  MeDto,
   PersonalAccessTokenCreatedDto,
   PersonalAccessTokenDto,
 } from '@hr-portal/contract';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { bodyOf, callsTo, json, liveEvents, memberMe, mockApi, renderRoute } from '@/test-utils';
+import { bodyOf, callsTo, json, liveEvents, mockApi, renderRoute } from '@/test-utils';
+import { LOGWORK_CATEGORIES } from '@/testing/logwork';
+import { meDto, memberMe } from '@/testing/me';
+import { checkOutView } from '@/testing/today';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -65,7 +67,7 @@ const saved: ActionResultDto = {
   kind: 'view',
   view: {
     kind: 'checkOut',
-    view: { personnelId: 'P1', workDate: '2026-12-07', shift: 'AFTERNOON', logworkEditor: null, state: { kind: 'open' } },
+    view: checkOutView({ workDate: '2026-12-07', shift: 'AFTERNOON' }),
   },
 };
 
@@ -188,11 +190,7 @@ test('thêm dòng cho một ngày: gửi addLogwork với ngày đó rồi tải
 test('chọn hạng mục có mô tả: mô tả hiện dưới ô chọn, đổi theo hạng mục; hạng mục không có mô tả thì không hiện gì', async () => {
   setup(
     month({
-      categories: [
-        { name: 'Dev', description: 'Viết và sửa code' },
-        { name: 'Review', description: 'Đọc và góp ý PR của người khác' },
-        { name: 'Meeting', description: null },
-      ],
+      categories: LOGWORK_CATEGORIES.map((c) => (c.name === 'Dev' ? { ...c, description: 'Viết và sửa code' } : c)),
     }),
   );
   renderRoute(`/logwork/${MONTH}`);
@@ -347,7 +345,7 @@ test('ghi tự nguyện (required false): liệt kê ngày và dòng, ghi chú l
 
 test('ghi tự nguyện, xem logwork người khác: ghi chú nêu tên người đó', async () => {
   mockApi({
-    'GET /api/me': () => json({ ...memberMe, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true } }),
+    'GET /api/me': () => json(meDto('Member', { can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true } })),
     'GET /api/logwork-people': () => json([]),
     [`${PAGE}?person=P2`]: () => json(month({ required: false, person: { personnelId: 'P2', fullName: 'Trần Thị B' } })),
   });
@@ -393,12 +391,8 @@ test('tháng sai định dạng: trang không tìm thấy, không gọi API', as
   expect(await screen.findByText('Page not found.')).toBeInTheDocument();
 });
 
-const headMe: MeDto = {
-  upn: 'h@x.vn',
-  isOwner: false,
-  can: { adminRights: false, manageHrData: false, seeReports: true, seeAttendanceDetail: true },
-  employee: { personnelId: 'H1', fullName: 'Phạm Head', role: 'Head', unit: 'Ocean' },
-};
+// Người xem là H1, có trong `PEOPLE` và là người của tháng `mine`.
+const headMe = meDto('Head', { employee: { personnelId: 'H1', fullName: 'Phạm Head', role: 'Head', unit: 'Ocean' } });
 const PEOPLE: LogworkPersonDto[] = [
   { personnelId: 'H1', label: 'H1 - Phạm Head (Ocean)' },
   { personnelId: 'P1', label: 'P1 - Nguyễn Văn A (Ocean)' },
@@ -413,7 +407,7 @@ test('Member: không có bộ chọn người', async () => {
 });
 
 test('có seeAttendanceDetail: có bộ chọn người, tải danh sách người đọc được', async () => {
-  const viewer: MeDto = { ...memberMe, can: { ...memberMe.can, seeAttendanceDetail: true } };
+  const viewer = meDto('Member', { can: { ...memberMe.can, seeAttendanceDetail: true } });
   const mock = mockApi({ 'GET /api/me': () => json(viewer), 'GET /api/logwork-people': () => json(PEOPLE), [PAGE]: () => json(month()) });
   renderRoute(`/logwork/${MONTH}`);
   await screen.findByRole('region', { name: DEC_9 });
@@ -624,7 +618,7 @@ describe('Sync ClickUp', () => {
   });
 
   const SYNC = 'GET /api/clickup-sync/2026-W50';
-  const clickUpMe: MeDto = { ...memberMe, clickUpArchiveEnabled: true };
+  const clickUpMe = meDto('Member', { clickUpArchiveEnabled: true });
   const week = (over: Partial<ClickUpSyncWeekDto> = {}): ClickUpSyncWeekDto => ({
     week: '2026-W50',
     enabled: false,
@@ -759,7 +753,7 @@ describe('Sync ClickUp', () => {
   test('xem logwork người khác: không có công tắc', async () => {
     const other = month({ person: { personnelId: 'P2', fullName: 'Trần Thị B' } });
     const mock = mockApi({
-      'GET /api/me': () => json({ ...clickUpMe, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true } }),
+      'GET /api/me': () => json(meDto('Member', { clickUpArchiveEnabled: true, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true } })),
       'GET /api/logwork-people': () => json([]),
       [`${PAGE}?person=P2`]: () => json(other),
     });
@@ -882,7 +876,7 @@ describe('Sync ClickUp', () => {
 
 describe('Connect an AI agent', () => {
   const TOKENS = 'GET /api/personal-tokens';
-  const mcpMe: MeDto = { ...memberMe, logworkMcpEnabled: true };
+  const mcpMe = meDto('Member', { logworkMcpEnabled: true });
   const token = (over: Partial<PersonalAccessTokenDto> = {}): PersonalAccessTokenDto => ({
     id: 'T1',
     name: 'Claude Code laptop',
@@ -931,7 +925,7 @@ describe('Connect an AI agent', () => {
   test('xem logwork người khác: không có nút, không gọi API token', async () => {
     const other = month({ person: { personnelId: 'P2', fullName: 'Trần Thị B' } });
     const mock = mockApi({
-      'GET /api/me': () => json({ ...mcpMe, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true } }),
+      'GET /api/me': () => json(meDto('Member', { logworkMcpEnabled: true, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true } })),
       'GET /api/logwork-people': () => json([]),
       [`${PAGE}?person=P2`]: () => json(other),
     });

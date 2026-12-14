@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { workCalendar } from '../../shared/calendar.js';
 import type { DayInput } from '../../shared/ports/attendance-rules.js';
 import { parseLocalDate as d } from '../../shared/time.js';
-import { GO_LIVE, makeEmployee, punch, SHIFTS, unitOf } from './fixtures.js';
+import { GO_LIVE, punch } from './fixtures.js';
+import { makeEmployee, SHIFTS, unitOf } from '../../shared/testing/fixtures.js';
 import { scriptedRules, SHIFT, scriptedDay } from './scripted-rules.js';
 
 function input(date: string, over: Partial<DayInput> = {}): DayInput {

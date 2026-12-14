@@ -1,16 +1,10 @@
 import type { MeDto } from '@hr-portal/contract';
 import { screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
+import { callsTo, json, mockApi, renderRoute } from '@/test-utils';
+import { adminMe, meDto, memberMe } from '@/testing/me';
 
 afterEach(() => vi.unstubAllGlobals());
-
-const adminMe: MeDto = {
-  upn: 'ad@x.vn',
-  isOwner: false,
-  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
-  employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null },
-};
 
 const ALL: MeDto['can'] = { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true };
 
@@ -92,7 +86,7 @@ test.each([
   ['/bao-cao/ngay/2026-11-30', 'seeReports', 'You do not have permission to view this report.'],
   ['/chi-tiet-cham-cong?date=2026-12-07', 'seeAttendanceDetail', 'You do not have permission to view attendance details.'],
 ] satisfies [string, keyof MeDto['can'], string][])('%s thiếu quyền %s: Forbidden ngay, không gọi API của trang', async (path, flag, message) => {
-  const mock = mockApi({ 'GET /api/me': () => json({ ...adminMe, can: { ...ALL, [flag]: false } }) });
+  const mock = mockApi({ 'GET /api/me': () => json(meDto('Admin', { can: { ...ALL, [flag]: false } })) });
   renderRoute(path);
   await screen.findByRole('heading', { level: 1, name: 'Access denied' });
   expectForbidden(message);

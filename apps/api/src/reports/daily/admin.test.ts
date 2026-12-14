@@ -5,15 +5,8 @@ import { parseLocalDate as d } from '../../shared/time.js';
 import { formatDate } from '../format.js';
 import type { ReportInput } from '../input.js';
 import { LABELS } from '../labels.js';
-import {
-  ctxAt,
-  makeRecord,
-  makeRequest,
-  PEOPLE,
-  punch,
-  SHIFTS,
-  world,
-} from '../testing/fixtures.js';
+import { ctxAt, makeRecord, makeRequest, PEOPLE, punch, world } from '../testing/fixtures.js';
+import { SHIFTS } from '../../shared/testing/fixtures.js';
 import { MATRIX_CTX, MATRIX_DATE, matrixDataset, matrixRules } from '../testing/matrix.js';
 import { SHIFT, scriptedDay, scriptedRules } from '../testing/scripted-rules.js';
 import { adminDailyData, renderAdminDaily } from './admin.js';

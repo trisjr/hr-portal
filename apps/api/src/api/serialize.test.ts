@@ -2,7 +2,7 @@ import type { RequestStatus as RequestStatusDto, ViewDto } from '@hr-portal/cont
 import { expect, expectTypeOf, test } from 'vitest';
 import type { ActionResult, View } from '../bot/view.js';
 import type { HrRequest, RequestStatus } from '../shared/model/request.js';
-import { makeEmployee } from '../shared/testing/fixtures.js';
+import { makeEmployee, unitOf } from '../shared/testing/fixtures.js';
 import { parseLocalDate } from '../shared/time.js';
 import { toActionDto, toDto } from './serialize.js';
 
@@ -124,7 +124,7 @@ test('approval: requester là Employee đầy đủ (handler đưa nguyên objec
     personnelId: 'TNM001',
     fullName: 'A',
     email: 'tnm001@tenomad.test',
-    unit: { id: 'UNIT-Ocean', name: 'Ocean' },
+    unit: unitOf('Ocean'),
     startDate: DAY,
     unitHistory: 'x',
   });
