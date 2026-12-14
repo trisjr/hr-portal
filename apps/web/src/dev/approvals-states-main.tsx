@@ -5,7 +5,6 @@ import type {
   ApprovalViewDto,
   EmployeeDto,
   HrRequestDto,
-  MeDto,
   ReportDto,
   ViewDto,
 } from '@hr-portal/contract';
@@ -15,7 +14,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '@/App';
 import { todayVn } from '@/lib/format';
 import { SessionProvider } from '@/session';
-import { ALL_RIGHTS } from '@/test-permissions';
+import { approvalView, decided as decidedState, hrRequest, PENDING } from '@/testing/approvals';
+import { meDto } from '@/testing/me';
 import '@/styles/index.css';
 
 /**
@@ -33,12 +33,10 @@ const DAY = todayVn();
 const daysAgo = (n: number) => new Date(Date.parse(`${DAY}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`).toISOString();
 
-const me: MeDto = {
+const me = meDto('Admin', {
   upn: 'admin@tenomad.vn',
-  isOwner: false,
-  can: ALL_RIGHTS,
   employee: { personnelId: 'TNM002', fullName: 'Trần Thị Admin', role: 'Admin', unit: null },
-};
+});
 
 const LIST: ApprovalListItemDto[] = [
   { requestId: 'R101', requesterName: 'Trần Thị Bích Ngọc', type: 'LATE_GRACE', date: daysAgo(0), shift: 'MORNING' },
@@ -51,24 +49,16 @@ const LIST: ApprovalListItemDto[] = [
 ];
 
 const WORK_DAY = daysAgo(1);
-const request = (over: Partial<HrRequestDto> = {}): HrRequestDto => ({
-  requestId: 'R101',
-  type: 'LATE_GRACE',
-  personnelId: 'TNM014',
-  workDate: WORK_DAY,
-  shift: 'MORNING',
-  reason: 'Kẹt xe trên cầu Sài Gòn, đã nhắn trưởng nhóm lúc 08:20.',
-  note: null,
-  status: 'OPEN',
-  approver: 'TNM002',
-  decidedBy: null,
-  decidedAt: null,
-  submitDeadline: null,
-  createdAt: at(WORK_DAY, '08:42'),
-  version: 3,
-  absence: null,
-  ...over,
-});
+const request = (over: Partial<HrRequestDto> = {}): HrRequestDto =>
+  hrRequest({
+    requestId: 'R101',
+    personnelId: 'TNM014',
+    workDate: WORK_DAY,
+    reason: 'Kẹt xe trên cầu Sài Gòn, đã nhắn trưởng nhóm lúc 08:20.',
+    approver: 'TNM002',
+    createdAt: at(WORK_DAY, '08:42'),
+    ...over,
+  });
 
 const PUNCHES: NonNullable<ApprovalViewDto['punches']> = {
   inMorning: at(WORK_DAY, '08:41'),
@@ -77,18 +67,9 @@ const PUNCHES: NonNullable<ApprovalViewDto['punches']> = {
   outAfternoon: at(WORK_DAY, '17:36'),
 };
 
-const PENDING: ApprovalViewDto['state'] = { kind: 'pending', approveBlocked: null, heldBy: null };
-const decided = (
-  status: 'ACCEPTED' | 'REJECTED',
-  over: Partial<Extract<ApprovalViewDto['state'], { kind: 'decided' }>> = {},
-): ApprovalViewDto['state'] => ({
-  kind: 'decided',
-  status,
-  decidedByName: 'Trần Thị Admin',
-  decidedAt: at(DAY, '10:30'),
-  canReopen: false,
-  ...over,
-});
+/** Đơn đã quyết, mặc định lúc 10:30 hôm nay. */
+const decided = (status: 'ACCEPTED' | 'REJECTED', over: Parameters<typeof decidedState>[1] = {}): ApprovalViewDto['state'] =>
+  decidedState(status, { decidedAt: at(DAY, '10:30'), ...over });
 
 const approval = (
   s: ApprovalViewDto['state'] = PENDING,
@@ -96,13 +77,13 @@ const approval = (
   over: Partial<ApprovalViewDto> = {},
 ): ViewDto => ({
   kind: 'approval',
-  view: {
+  view: approvalView({
     request: request(req),
     requester: { personnelId: 'TNM014', fullName: 'Trần Thị Bích Ngọc', unit: 'Ocean' },
     punches: PUNCHES,
     state: s,
     ...over,
-  },
+  }),
 });
 
 const ABSENT_PUNCHES = { inMorning: null, outMorning: null, inAfternoon: at(WORK_DAY, '13:31'), outAfternoon: at(WORK_DAY, '17:34') };

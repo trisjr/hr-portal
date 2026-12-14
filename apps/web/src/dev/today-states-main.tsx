@@ -17,7 +17,9 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '@/App';
 import { todayVn } from '@/lib/format';
 import { SessionProvider } from '@/session';
-import { HEAD_RIGHTS, NO_RIGHTS } from '@/test-permissions';
+import { logworkEditor } from '@/testing/logwork';
+import { meDto } from '@/testing/me';
+import * as build from '@/testing/today';
 import '@/styles/index.css';
 
 /**
@@ -33,18 +35,8 @@ if (theme === 'light' || theme === 'dark') window.localStorage.setItem('color-sc
 const DAY = todayVn();
 const at = (hhmm: string) => new Date(`${DAY}T${hhmm}:00+07:00`).toISOString();
 const NONE = { kind: 'none' } as const;
-const EDITOR_EMPTY: LogworkEditorDto = {
-  required: true,
-  categories: [
-    { name: 'Dev', description: 'Viết, sửa và kiểm thử code' },
-    { name: 'Review', description: 'Đọc và góp ý PR của người khác' },
-    { name: 'Meeting', description: null },
-    { name: 'Support', description: null },
-  ],
-  entries: [],
-};
-const EDITOR: LogworkEditorDto = {
-  ...EDITOR_EMPTY,
+const EDITOR_EMPTY = logworkEditor();
+const EDITOR = logworkEditor({
   entries: [
     {
       lineId: 'L1',
@@ -55,19 +47,17 @@ const EDITOR: LogworkEditorDto = {
     },
     { lineId: 'L2', addedAt: at('16:40'), category: 'Review', content: 'Day ring states with HR', links: [] },
   ],
-};
+});
 
-const checkIn = (shift: ShiftName, s: CheckInViewDto['state']): TodayPunchDto => ({
-  view: { kind: 'checkIn', view: { personnelId: 'TNM001', workDate: DAY, shift, state: s } },
-});
-const checkOut = (shift: ShiftName, s: CheckOutViewDto['state'], logworkEditor: LogworkEditorDto | null = null): TodayPunchDto => ({
-  view: { kind: 'checkOut', view: { personnelId: 'TNM001', workDate: DAY, shift, logworkEditor, state: s } },
-});
-const doneIn = (hhmm: string, late: Extract<CheckInViewDto['state'], { kind: 'done' }>['late'] = NONE) =>
-  ({ kind: 'done', inAt: at(hhmm), late, outAt: null, note: null, acceptsNote: false }) as const;
-const doneOut = (hhmm: string) => ({ kind: 'done', outAt: at(hhmm), note: null }) as const;
-const OPEN = { kind: 'open' } as const;
-const notOpenAt = (hhmm: string) => ({ kind: 'notOpen', opensAt: at(hhmm) }) as const;
+// Thẻ của TNM001 hôm nay; giờ `HH:MM` là giờ VN của hôm nay.
+const CARD = { personnelId: 'TNM001', workDate: DAY };
+const checkIn = (shift: ShiftName, s: CheckInViewDto['state']): TodayPunchDto => build.checkIn(shift, s, CARD);
+const checkOut = (shift: ShiftName, s: CheckOutViewDto['state'], logworkEditor: LogworkEditorDto | null = null): TodayPunchDto =>
+  build.checkOut(shift, s, { ...CARD, logworkEditor });
+const doneIn = (hhmm: string, late: Extract<CheckInViewDto['state'], { kind: 'done' }>['late'] = NONE) => build.doneIn({ inAt: at(hhmm), late });
+const doneOut = (hhmm: string) => build.doneOut({ outAt: at(hhmm) });
+const OPEN = build.OPEN;
+const notOpenAt = (hhmm: string) => build.notOpen(at(hhmm));
 
 const morningDone = [checkIn('MORNING', doneIn('08:04')), checkOut('MORNING', doneOut('12:01'))];
 
@@ -92,19 +82,15 @@ interface Scene {
 }
 
 /** Nhân viên không có quyền quản lý nào. */
-const memberMe: MeDto = {
+const memberMe = meDto('Member', {
   upn: 'anh@tenomad.vn',
-  isOwner: false,
-  can: NO_RIGHTS,
   employee: { personnelId: 'TNM001', fullName: 'Nguyễn Văn Ánh', role: 'Member', unit: 'Kỹ thuật' },
-};
+});
 /** Head có Unit: xem được Overview, Reports và Attendance detail. */
-const headMe: MeDto = {
+const headMe = meDto('Head', {
   upn: 'anh@tenomad.vn',
-  isOwner: false,
-  can: HEAD_RIGHTS,
   employee: { personnelId: 'TNM001', fullName: 'Nguyễn Văn Ánh', role: 'Head', unit: 'Kỹ thuật' },
-};
+});
 
 const SCENES: Record<string, Scene> = {
   morning: {
@@ -210,19 +196,19 @@ const SCENES: Record<string, Scene> = {
 
 const scene = SCENES[state] ?? SCENES.afternoon!;
 const me: MeDto =
-  state === 'unknown' ? { upn: 'la@tenomad.vn', isOwner: false, can: NO_RIGHTS, employee: null } : (scene.viewer ?? memberMe);
+  state === 'unknown' ? meDto('Member', { upn: 'la@tenomad.vn', employee: null }) : (scene.viewer ?? memberMe);
 
-const today = (): TodayDto => ({
-  punches: scene.punches,
-  pending: scene.pending ?? [],
-  dayOff: scene.dayOff ?? null,
-  shiftsOnLeave: scene.shiftsOnLeave ?? [],
-  sources: scene.sources ?? { hasProxyPunch: false },
-  shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
-  now: at(scene.now),
-  // Cảnh chụp màn hình đứng yên: không hẹn giờ tải lại.
-  nextChangeAt: null,
-});
+const today = (): TodayDto =>
+  build.todayDto({
+    punches: scene.punches,
+    pending: scene.pending ?? [],
+    dayOff: scene.dayOff ?? null,
+    shiftsOnLeave: scene.shiftsOnLeave ?? [],
+    sources: scene.sources ?? { hasProxyPunch: false },
+    now: at(scene.now),
+    // Cảnh chụp màn hình đứng yên: không hẹn giờ tải lại.
+    nextChangeAt: null,
+  });
 
 /** Bấm mốc: ghi mốc đó ở giờ giả của trạng thái rồi trả view mới, như server. */
 function punch(fields: Extract<ActionRequestDto, { verb: 'punch' }>): ActionResultDto {

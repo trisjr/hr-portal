@@ -4,7 +4,8 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { callsTo, json, liveEvents, mockApi, renderRoute } from '@/test-utils';
 import { FakeEventSource } from '@/test-event-source';
-import { adminMe, ceoMe, headMe, overviewDto, ownerMe } from './testing';
+import { adminMe, ceoMe, headMe, ownerMe } from '@/testing/me';
+import { overviewDto } from './testing';
 
 afterEach(() => {
   vi.unstubAllGlobals();

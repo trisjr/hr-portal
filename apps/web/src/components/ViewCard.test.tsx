@@ -2,6 +2,7 @@ import type { ActionResultDto, CheckInViewDto, CheckOutViewDto, ViewDto } from '
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { toast, Toaster } from 'sonner';
 import { afterEach, expect, test, vi } from 'vitest';
+import { checkInView, checkOutView, doneIn, doneOut } from '@/testing/today';
 import { ViewCard } from './ViewCard';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -34,14 +35,15 @@ function renderCard(view: ViewDto) {
 const line = (text: string) =>
   screen.getByText((_, el) => el instanceof HTMLElement && el.tagName === 'P' && el.textContent === text);
 
+// Thẻ của ngày 30/11/2026; Check-out mặc định là ca chiều.
 const checkIn = (state: CheckInViewDto['state'], over: Partial<CheckInViewDto> = {}): ViewDto => ({
   kind: 'checkIn',
-  view: { personnelId: 'P1', workDate: '2026-11-30', shift: 'MORNING', state, ...over },
+  view: checkInView({ workDate: '2026-11-30', state, ...over }),
 });
 
 const checkOut = (state: CheckOutViewDto['state'], over: Partial<CheckOutViewDto> = {}): ViewDto => ({
   kind: 'checkOut',
-  view: { personnelId: 'P1', workDate: '2026-11-30', shift: 'AFTERNOON', logworkEditor: null, state, ...over },
+  view: checkOutView({ workDate: '2026-11-30', shift: 'AFTERNOON', state, ...over }),
 });
 
 // 01:05Z = 08:05 giờ VN
@@ -49,7 +51,7 @@ const IN_AT = '2026-11-30T01:05:00.000Z';
 const OUT_AT = '2026-11-30T10:30:00.000Z';
 
 test('bấm Check-in gọi POST /api/actions với workDate của view', async () => {
-  const done = checkIn({ kind: 'done', inAt: IN_AT, late: { kind: 'none' }, outAt: null, note: null, acceptsNote: false });
+  const done = checkIn(doneIn({ inAt: IN_AT }));
   const mock = stubFetch(json({ kind: 'view', view: done } satisfies ActionResultDto));
   renderCard(checkIn({ kind: 'open' }, { workDate: '2026-11-27' }));
   expect(line('Click to record your shift check-in.')).toBeInTheDocument();
@@ -88,20 +90,20 @@ test('kết quả message hiện ngay, thẻ giữ nguyên', async () => {
 });
 
 test('inAt null không hiện Invalid Date', () => {
-  renderCard(checkIn({ kind: 'done', inAt: null as unknown as string, late: { kind: 'none' }, outAt: null, note: null, acceptsNote: false }));
+  renderCard(checkIn(doneIn({ inAt: null as unknown as string })));
   expect(line('Checked in at —')).toBeInTheDocument();
   expect(document.body).not.toHaveTextContent('Invalid Date');
 });
 
 test('check-in xong: giờ VN, <time> có dateTime', () => {
-  renderCard(checkIn({ kind: 'done', inAt: IN_AT, late: { kind: 'none' }, outAt: null, note: null, acceptsNote: false }));
+  renderCard(checkIn(doneIn({ inAt: IN_AT })));
   expect(line('Checked in at 08:05')).toBeInTheDocument();
   expect(screen.getByText('08:05')).toHaveAttribute('datetime', IN_AT);
 });
 
 test('hỏi lý do muộn gửi verb=lateReason', async () => {
   const mock = stubFetch(json({ kind: 'message', text: 'Submitted.' }));
-  renderCard(checkIn({ kind: 'done', inAt: IN_AT, late: { kind: 'askReason', lateMinutes: 12 }, outAt: null, note: null, acceptsNote: false }));
+  renderCard(checkIn(doneIn({ inAt: IN_AT, late: { kind: 'askReason', lateMinutes: 12 } })));
   expect(line('You are 12 minutes late. Enter a reason to request grace from Admin (optional).')).toBeInTheDocument();
   const box = screen.getByLabelText('Reason for being late');
   expect(box).toHaveAttribute('maxlength', '500');
@@ -118,14 +120,7 @@ test('hỏi lý do muộn gửi verb=lateReason', async () => {
 });
 
 test('late ineligible hai lý do', () => {
-  const state = (why: 'TOO_LATE' | 'WEEK_USED'): CheckInViewDto['state'] => ({
-    kind: 'done',
-    inAt: IN_AT,
-    late: { kind: 'ineligible', lateMinutes: 40, why },
-    outAt: null,
-    note: null,
-    acceptsNote: true,
-  });
+  const state = (why: 'TOO_LATE' | 'WEEK_USED') => doneIn({ inAt: IN_AT, late: { kind: 'ineligible', lateMinutes: 40, why }, acceptsNote: true });
   const { unmount } = renderCard(checkIn(state('TOO_LATE')));
   expect(line('You are 40 minutes late. Arrivals 30+ minutes late are not eligible for grace.')).toBeInTheDocument();
   unmount();
@@ -134,14 +129,7 @@ test('late ineligible hai lý do', () => {
 });
 
 test('late graceRequested và reasonSkipped', () => {
-  const state = (late: Extract<CheckInViewDto['state'], { kind: 'done' }>['late']): CheckInViewDto['state'] => ({
-    kind: 'done',
-    inAt: IN_AT,
-    late,
-    outAt: null,
-    note: null,
-    acceptsNote: false,
-  });
+  const state = (late: Extract<CheckInViewDto['state'], { kind: 'done' }>['late']) => doneIn({ inAt: IN_AT, late });
   const b = renderCard(checkIn(state({ kind: 'graceRequested', lateMinutes: 10 })));
   expect(line('You are 10 minutes late. Your reason has been sent to Admin for grace approval.')).toBeInTheDocument();
   b.unmount();
@@ -151,7 +139,7 @@ test('late graceRequested và reasonSkipped', () => {
 });
 
 test('check-in xong không có nút Leave early', () => {
-  renderCard(checkIn({ kind: 'done', inAt: IN_AT, late: { kind: 'none' }, outAt: null, note: null, acceptsNote: false }));
+  renderCard(checkIn(doneIn({ inAt: IN_AT })));
   expect(screen.queryByRole('button', { name: 'Leave early' })).not.toBeInTheDocument();
 });
 
@@ -178,7 +166,7 @@ test('Out sớm (trước giờ hết ca): huy hiệu "Early", không phải "Op
 });
 
 test('check-out xong: giờ ra, không nút', () => {
-  renderCard(checkOut({ kind: 'done', outAt: OUT_AT, note: null }));
+  renderCard(checkOut(doneOut({ outAt: OUT_AT })));
   expect(line('Checked out at 17:30')).toBeInTheDocument();
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });
@@ -256,7 +244,7 @@ test('verb lạ hiện thẻ không hợp lệ', async () => {
 });
 
 test('đổi view từ ngoài (tải lại) thay cho kết quả đã giữ', async () => {
-  const done = checkIn({ kind: 'done', inAt: IN_AT, late: { kind: 'none' }, outAt: null, note: null, acceptsNote: false });
+  const done = checkIn(doneIn({ inAt: IN_AT }));
   stubFetch(json({ kind: 'view', view: done } satisfies ActionResultDto));
   const open = checkIn({ kind: 'open' });
   const { rerender } = renderCard(open);

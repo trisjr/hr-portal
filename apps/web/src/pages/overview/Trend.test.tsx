@@ -3,7 +3,8 @@ import type { MeDto, OverviewDto, OverviewTrendDto, ReportFigureDto } from '@hr-
 import { screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { json, mockApi, renderRoute } from '@/test-utils';
-import { adminMe, headMe, overviewDto } from './testing';
+import { adminMe, headMe } from '@/testing/me';
+import { overviewDto } from './testing';
 
 afterEach(() => {
   vi.unstubAllGlobals();

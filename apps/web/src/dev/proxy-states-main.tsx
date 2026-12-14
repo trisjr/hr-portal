@@ -6,7 +6,6 @@ import type {
   AttendanceSlotDto,
   AttendanceTableDto,
   AttendanceTableRowDto,
-  MeDto,
   PunchSlotDto,
   ShiftStatusDto,
 } from '@hr-portal/contract';
@@ -16,7 +15,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '@/App';
 import { todayVn } from '@/lib/format';
 import { SessionProvider } from '@/session';
-import { ALL_RIGHTS } from '@/test-permissions';
+import { meDto } from '@/testing/me';
 import '@/styles/index.css';
 
 /**
@@ -43,12 +42,10 @@ const HOLIDAY = addDays(WORK_DAY, -7);
 const SATURDAY = before(TODAY, (d) => dow(d) === 6);
 const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`).toISOString();
 
-const me: MeDto = {
+const me = meDto('Admin', {
   upn: 'admin@tenomad.vn',
-  isOwner: false,
-  can: ALL_RIGHTS,
   employee: { personnelId: 'TNM020', fullName: 'Hoàng Admin', role: 'Admin', unit: null },
-};
+});
 
 type Times = Partial<Record<PunchSlotDto, string>>;
 type Status = { MORNING?: ShiftStatusDto; AFTERNOON?: ShiftStatusDto };
