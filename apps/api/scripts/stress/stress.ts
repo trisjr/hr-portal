@@ -18,6 +18,7 @@ import type { Employee } from '../../src/shared/model/employee.js';
 import type { Unit } from '../../src/shared/model/unit.js';
 import type { HrDataWriter } from '../../src/shared/ports/hr-writer.js';
 import type { UnitRepo } from '../../src/shared/ports/repos.js';
+import { newEmployee } from '../../src/shared/testing/fixtures.js';
 import { addDays, instantAt, parseLocalTime, type LocalDate } from '../../src/shared/time.js';
 
 export const STRESS_SIZE = 25;
@@ -37,21 +38,17 @@ export const STRESS_IDS: string[] = Array.from({ length: STRESS_SIZE }, (_, i) =
  * STRESS-01..23 là Member của Unit STRESS, STRESS-24 là Head, STRESS-25 là Admin.
  */
 export function stressEmployees(startDate: LocalDate, unit: Unit): Omit<Employee, 'id'>[] {
-  return STRESS_IDS.map((personnelId) => ({
-    personnelId,
-    fullName: `Stress ${personnelId.slice(-2)}`,
-    email: `${personnelId.toLowerCase()}@stress.invalid`,
-    unit: personnelId === STRESS_ADMIN ? null : unit,
-    role: personnelId === STRESS_HEAD ? 'Head' : personnelId === STRESS_ADMIN ? 'Admin' : 'Member',
-    attendanceRequired: true,
-    logworkRequired: false,
-    active: true,
-    startDate,
-    endDate: null,
-    unitHistory: null,
-    shortName: null,
-    clickUpSyncEnabled: false,
-  }));
+  return STRESS_IDS.map((personnelId) =>
+    newEmployee({
+      personnelId,
+      fullName: `Stress ${personnelId.slice(-2)}`,
+      email: `${personnelId.toLowerCase()}@stress.invalid`,
+      unit: personnelId === STRESS_ADMIN ? null : unit,
+      role: personnelId === STRESS_HEAD ? 'Head' : personnelId === STRESS_ADMIN ? 'Admin' : 'Member',
+      logworkRequired: false,
+      startDate,
+    }),
+  );
 }
 
 /**
