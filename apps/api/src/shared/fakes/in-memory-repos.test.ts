@@ -3,6 +3,7 @@ import { recordIdOf, type AttendanceRecord } from '../model/attendance.js';
 import type { CardLogEntry } from '../model/bot-state.js';
 import type { Employee } from '../model/employee.js';
 import { requestIdOf, type NewHrRequest } from '../model/request.js';
+import { newEmployee } from '../testing/fixtures.js';
 import { parseLocalDate, type LocalDate } from '../time.js';
 import { FakeClock } from './fake-clock.js';
 import { createInMemoryRepos, type InMemoryRepos } from './in-memory-repos.js';
@@ -54,21 +55,13 @@ function request(patch: Partial<NewHrRequest> = {}): NewHrRequest {
   };
 }
 
-const employee: Omit<Employee, 'id'> = {
+const employee: Omit<Employee, 'id'> = newEmployee({
   personnelId: 'TNM001',
   fullName: 'Nguyễn Văn A',
   email: 'a@tenomad.com',
   unit: { id: 'UNIT-Ocean', name: 'Ocean' },
-  role: 'Member',
-  attendanceRequired: true,
-  logworkRequired: true,
-  active: true,
   startDate: d('2025-01-01'),
-  endDate: null,
-  unitHistory: null,
-  shortName: null,
-  clickUpSyncEnabled: false,
-};
+});
 
 let clock: FakeClock;
 let repos: InMemoryRepos;

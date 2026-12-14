@@ -3,8 +3,7 @@
 // tháng, người ngoài phạm vi (CEO không phải chấm công, người Active = Không mà thiếu EndDate).
 // Bản ghi chấm công là bản jobs sẽ ghi: mốc giờ cộng cột tính toán của `computeDay` thật.
 import { emptyRecord } from '../../src/bot/punches.js';
-import { SHIFTS, vn } from '../../src/bot/testing/fixtures.js';
-import { unitOf } from '../../src/reports/testing/fixtures.js';
+import { vn } from '../../src/bot/testing/fixtures.js';
 import { attendanceRules } from '../../src/domain/index.js';
 import { calendarWithin, workCalendar } from '../../src/shared/calendar.js';
 import type { AdjustmentLog } from '../../src/shared/model/adjustment-log.js';
@@ -12,6 +11,7 @@ import type { AttendanceRecord } from '../../src/shared/model/attendance.js';
 import type { Employee, Role } from '../../src/shared/model/employee.js';
 import type { Holiday, Leave } from '../../src/shared/model/leave.js';
 import { requestIdOf, type HrRequest } from '../../src/shared/model/request.js';
+import { newEmployee, SHIFTS, unitOf } from '../../src/shared/testing/fixtures.js';
 import { addDays, parseLocalDate, type LocalDate } from '../../src/shared/time.js';
 
 const d = parseLocalDate;
@@ -24,22 +24,14 @@ export const ADMIN = 'TNM501';
 type Person = Omit<Employee, 'id'>;
 
 function person(personnelId: string, fullName: string, role: Role, unitName: string | null, patch: Partial<Person> = {}): Person {
-  return {
+  return newEmployee({
     personnelId,
     fullName,
-    email: `${personnelId.toLowerCase()}@tenomad.test`,
-    unit: unitName === null ? null : unitOf(unitName),
     role,
-    attendanceRequired: true,
+    unit: unitName === null ? null : unitOf(unitName),
     logworkRequired: false,
-    active: true,
-    startDate: d('2026-01-01'),
-    endDate: null,
-    unitHistory: null,
-    shortName: null,
-    clickUpSyncEnabled: false,
     ...patch,
-  };
+  });
 }
 
 const UNITS: [string, string, number][] = [

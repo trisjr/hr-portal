@@ -1,28 +1,18 @@
 import type { AttendanceRecord, ShiftName } from '../../shared/model/attendance.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import type { DayFact, ShiftFact } from '../facts.js';
-import type { Employee, Role } from '../../shared/model/employee.js';
+import type { Role } from '../../shared/model/employee.js';
 import type { LogworkEntry } from '../../shared/model/logwork.js';
 import type { HrRequest } from '../../shared/model/request.js';
 import type { Unit } from '../../shared/model/unit.js';
 import { requestIdOf } from '../../shared/model/request.js';
-import type { ShiftConfig } from '../../shared/ports/attendance-rules.js';
 import type { ReportContext, ReportDataset } from '../../shared/ports/reports.js';
+import { makeEmployee, SHIFTS, unitOf } from '../../shared/testing/fixtures.js';
 import { instantAt, parseLocalDate, parseLocalTime, type LocalDate } from '../../shared/time.js';
 
 export const GO_LIVE = parseLocalDate('2026-12-07');
 
-export const SHIFTS: ShiftConfig = {
-  morning: { start: parseLocalTime('08:00'), end: parseLocalTime('12:00') },
-  afternoon: { start: parseLocalTime('13:30'), end: parseLocalTime('17:30') },
-  onTimeWindowMinutes: 15,
-  checkInOpensBeforeMinutes: 15,
-};
-
-/**
- * Unit theo tên, id suy từ tên. Mỗi lần gọi trả object mới, để code so Unit theo tham chiếu thay vì theo id thì test đỏ.
- */
-export const unitOf = (name: string): Unit => ({ id: `UNIT-${name}`, name });
+export { makeEmployee, SHIFTS, unitOf };
 
 /** `unitOf`, giữ `null`. */
 const unitOrNull = (name: string | null): Unit | null => (name === null ? null : unitOf(name));
@@ -50,30 +40,6 @@ export const PEOPLE = {
 } satisfies Record<string, PersonDef>;
 
 const ALL_PEOPLE: PersonDef[] = Object.values(PEOPLE);
-
-let employeeSeq = 0;
-
-export function makeEmployee(over: Partial<Employee> = {}): Employee {
-  employeeSeq += 1;
-  const personnelId = over.personnelId ?? `TNM9${String(employeeSeq).padStart(2, '0')}`;
-  return {
-    id: `EMP-${personnelId}`,
-    personnelId,
-    fullName: `Người thử ${personnelId}`,
-    email: `${personnelId.toLowerCase()}@example.test`,
-    unit: unitOf('Mountain'),
-    role: 'Member',
-    attendanceRequired: true,
-    logworkRequired: true,
-    active: true,
-    startDate: parseLocalDate('2026-01-01'),
-    endDate: null,
-    unitHistory: null,
-    shortName: null,
-    clickUpSyncEnabled: false,
-    ...over,
-  };
-}
 
 /** Giờ VN `HH:mm` của một ngày thành instant UTC. */
 export function punch(date: LocalDate | string, time: string): Date {

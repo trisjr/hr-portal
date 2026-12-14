@@ -1,16 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import type { ShiftConfig } from '../shared/ports/attendance-rules.js';
+import { SHIFTS } from '../shared/testing/fixtures.js';
 import { parseLocalDate, parseLocalTime } from '../shared/time.js';
 import { vn } from './testing/fixtures.js';
 import { isOpen, punchWindow } from './windows.js';
 
 const D = parseLocalDate('2026-12-07');
-const SHIFTS: ShiftConfig = {
-  morning: { start: parseLocalTime('08:00'), end: parseLocalTime('12:00') },
-  afternoon: { start: parseLocalTime('13:30'), end: parseLocalTime('17:30') },
-  onTimeWindowMinutes: 15,
-  checkInOpensBeforeMinutes: 15,
-};
 const at = (t: string) => vn('2026-12-07', t);
 
 describe('khung bấm', () => {

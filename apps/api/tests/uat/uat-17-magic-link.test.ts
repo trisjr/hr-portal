@@ -22,6 +22,7 @@ import { createServer } from '../../src/server.js';
 import { buildService, type Service } from '../../src/service.js';
 import { FakeClock } from '../../src/shared/fakes/fake-clock.js';
 import { testConfig } from '../../src/shared/testing/config.js';
+import { newEmployee } from '../../src/shared/testing/fixtures.js';
 import { parseLocalDate } from '../../src/shared/time.js';
 import { loadReport } from '../../src/site/reports.js';
 import { postForm, TEST_ORIGIN } from '../../src/site/testing.js';
@@ -105,18 +106,9 @@ async function startService(dir: string, flowUrl: string, clock: FakeClock, exis
     // employees.unit_id có khóa ngoại tới units: tạo Unit trước rồi dùng id thật.
     const ocean = await pg.repos.units.add('Ocean');
     for (const p of PEOPLE) {
-      await pg.writer.upsertEmployee({
-        ...p,
-        unit: p.unit === null ? null : { id: ocean!.id, name: ocean!.name },
-        attendanceRequired: true,
-        logworkRequired: false,
-        active: true,
-        startDate: parseLocalDate('2026-01-01'),
-        endDate: null,
-        unitHistory: null,
-        shortName: null,
-        clickUpSyncEnabled: false,
-      });
+      await pg.writer.upsertEmployee(
+        newEmployee({ ...p, unit: p.unit === null ? null : { id: ocean!.id, name: ocean!.name }, logworkRequired: false }),
+      );
     }
   }
   const service: Service = await buildService(config, {
