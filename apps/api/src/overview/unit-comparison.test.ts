@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import { emptyRecord } from '../bot/punches.js';
 import { FIXTURE_EMPLOYEES, vn } from '../bot/testing/fixtures.js';
-import { unitOf } from '../reports/testing/fixtures.js';
+import { unitOf } from '../shared/testing/fixtures.js';
 import type { AttendanceRecord } from '../shared/model/attendance.js';
 import { parseLocalDate } from '../shared/time.js';
 import { ADMIN, CEO, HEAD, OWNER, overviewSetup } from './testing.js';

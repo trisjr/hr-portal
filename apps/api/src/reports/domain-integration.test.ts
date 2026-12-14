@@ -16,7 +16,8 @@ import type { ReportInput } from './input.js';
 import { LABELS } from './labels.js';
 import { attendanceRate } from './metrics/rates.js';
 import { violationsOf } from './metrics/violations.js';
-import { ctxAt, GO_LIVE, makeDataset, makeEmployee, makeRecord, makeRequest, punch, SHIFTS, unitOf } from './testing/fixtures.js';
+import { ctxAt, GO_LIVE, makeDataset, makeRecord, makeRequest, punch } from './testing/fixtures.js';
+import { makeEmployee, SHIFTS, unitOf } from '../shared/testing/fixtures.js';
 import { MATRIX_CTX, MATRIX_DATE, matrixDataset, matrixRules } from './testing/matrix.js';
 import { adminWeeklyData } from './weekly/admin.js';
 

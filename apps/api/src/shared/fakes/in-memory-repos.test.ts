@@ -3,7 +3,7 @@ import { recordIdOf, type AttendanceRecord } from '../model/attendance.js';
 import type { CardLogEntry } from '../model/bot-state.js';
 import type { Employee } from '../model/employee.js';
 import { requestIdOf, type NewHrRequest } from '../model/request.js';
-import { newEmployee } from '../testing/fixtures.js';
+import { newEmployee, unitOf } from '../testing/fixtures.js';
 import { parseLocalDate, type LocalDate } from '../time.js';
 import { FakeClock } from './fake-clock.js';
 import { createInMemoryRepos, type InMemoryRepos } from './in-memory-repos.js';
@@ -59,7 +59,7 @@ const employee: Omit<Employee, 'id'> = newEmployee({
   personnelId: 'TNM001',
   fullName: 'Nguyễn Văn A',
   email: 'a@tenomad.com',
-  unit: { id: 'UNIT-Ocean', name: 'Ocean' },
+  unit: unitOf('Ocean'),
   startDate: d('2025-01-01'),
 });
 

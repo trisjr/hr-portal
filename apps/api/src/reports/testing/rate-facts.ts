@@ -1,5 +1,6 @@
 import type { DayFact } from '../facts.js';
-import { makeFact, unitOf } from './fixtures.js';
+import { makeFact } from './fixtures.js';
+import { unitOf } from '../../shared/testing/fixtures.js';
 
 /**
  * `n` fact của một Unit, mỗi fact chỉ có ca sáng tính vào tỷ lệ (ca chiều đang mở nên bị loại):

@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { FIXTURE_EMPLOYEES, vn } from '../../src/bot/testing/fixtures.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
-import { unitOf } from '../../src/reports/testing/fixtures.js';
+import { unitOf } from '../../src/shared/testing/fixtures.js';
 import { workCalendar } from '../../src/shared/calendar.js';
 import type { Employee } from '../../src/shared/model/employee.js';
 import { loadReport } from '../../src/site/reports.js';

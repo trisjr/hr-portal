@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest';
 import type { AttendanceRecord, ShiftName } from '../shared/model/attendance.js';
 import { punchCardStateOf, type PunchCardState } from './punch-card.js';
 import { emptyRecord } from './punches.js';
-import { D, fixtureEmployees, SHIFTS, vn } from './testing/fixtures.js';
+import { D, fixtureEmployees, vn } from './testing/fixtures.js';
+import { SHIFTS } from '../shared/testing/fixtures.js';
 
 const at = (t: string) => vn('2026-12-07', t);
 const TNM001 = fixtureEmployees().find((e) => e.personnelId === 'TNM001')!;

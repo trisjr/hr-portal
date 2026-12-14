@@ -1,7 +1,8 @@
 // D1 (plan P2 mục 5): mọi mốc giờ có job; 4 kịch bản ngày, tua `FakeClock` theo nhịp 30 giây, so khớp toàn bộ
 // danh sách thẻ (giờ, người nhận, loại). Thẻ gửi ở nhịp `tick` đầu tiên của slot, nên giờ gửi đúng bằng `slot.at`.
 import { describe, expect, test } from 'vitest';
-import { SHIFTS, vn } from '../bot/testing/fixtures.js';
+import { vn } from '../bot/testing/fixtures.js';
+import { SHIFTS } from '../shared/testing/fixtures.js';
 import { attendanceRules } from '../domain/index.js';
 import { workCalendar } from '../shared/calendar.js';
 import { recordIdOf } from '../shared/model/attendance.js';

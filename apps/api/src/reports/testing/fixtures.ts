@@ -7,12 +7,10 @@ import type { HrRequest } from '../../shared/model/request.js';
 import type { Unit } from '../../shared/model/unit.js';
 import { requestIdOf } from '../../shared/model/request.js';
 import type { ReportContext, ReportDataset } from '../../shared/ports/reports.js';
-import { makeEmployee, SHIFTS, unitOf } from '../../shared/testing/fixtures.js';
+import { makeEmployee, unitOf } from '../../shared/testing/fixtures.js';
 import { instantAt, parseLocalDate, parseLocalTime, type LocalDate } from '../../shared/time.js';
 
 export const GO_LIVE = parseLocalDate('2026-12-07');
-
-export { makeEmployee, SHIFTS, unitOf };
 
 /** `unitOf`, giữ `null`. */
 const unitOrNull = (name: string | null): Unit | null => (name === null ? null : unitOf(name));

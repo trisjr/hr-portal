@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { at, D, SHIFTS } from './fixtures.js';
+import { at, D } from './fixtures.js';
+import { SHIFTS } from '../shared/testing/fixtures.js';
 import { workedHours } from './worked-hours.js';
 
 const punches = (inMorning: string | null, outMorning: string | null, inAfternoon: string | null, outAfternoon: string | null) => ({

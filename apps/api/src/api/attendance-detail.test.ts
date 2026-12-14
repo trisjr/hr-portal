@@ -4,7 +4,7 @@ import { emptyRecord } from '../bot/punches.js';
 import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { vnAt } from '../jobs/testing/day.js';
 import { createHarness } from '../jobs/testing/harness.js';
-import { unitOf } from '../reports/testing/fixtures.js';
+import { unitOf } from '../shared/testing/fixtures.js';
 import { parseLocalDate } from '../shared/time.js';
 import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';

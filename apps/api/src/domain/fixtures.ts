@@ -21,8 +21,6 @@ export const D = d('2026-12-08');
 export const GO_LIVE = d('2026-12-07');
 export const PID = 'TNM001';
 
-export { SHIFTS };
-
 /** `HH:MM` hoặc `HH:MM:SS` giờ VN của ngày `date`. */
 export function at(date: LocalDate | string, time: string): Date {
   const [hh, mm, ss] = time.split(':');

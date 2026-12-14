@@ -1,16 +1,8 @@
 import { expect, test } from 'vitest';
 import type { AdjustmentLog } from '../shared/model/adjustment-log.js';
 import { parseLocalDate as d } from '../shared/time.js';
-import {
-  makeEmployee,
-  makeRecord,
-  makeRequest,
-  PEOPLE,
-  punch,
-  SHIFTS,
-  unitOf,
-  world,
-} from '../reports/testing/fixtures.js';
+import { makeRecord, makeRequest, PEOPLE, punch, world } from '../reports/testing/fixtures.js';
+import { makeEmployee, SHIFTS, unitOf } from '../shared/testing/fixtures.js';
 import { SHIFT, scriptedDay, scriptedRules } from '../reports/testing/scripted-rules.js';
 import type { AttendanceRules, DayInput } from '../shared/ports/attendance-rules.js';
 import type { ReportDataset } from '../shared/ports/reports.js';

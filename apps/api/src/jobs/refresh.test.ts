@@ -4,7 +4,7 @@ import { emptyRecord } from '../bot/punches.js';
 import { vn } from '../bot/testing/fixtures.js';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import type { AttendanceRepo } from '../shared/ports/repos.js';
-import { newEmployee } from '../shared/testing/fixtures.js';
+import { newEmployee, unitOf } from '../shared/testing/fixtures.js';
 import { parseLocalDate, type LocalDate } from '../shared/time.js';
 import { refreshLogwork, refreshRecords } from './refresh.js';
 import { createHarness, type Harness } from './testing/harness.js';
@@ -172,7 +172,7 @@ describe('refreshLogwork (Q17)', () => {
       now: vn(D, '18:00'),
       goLiveDate: D,
       employees: ['TNM001', 'TNM002', 'TNM003', 'TNM010'].map((p) =>
-        newEmployee({ personnelId: p, fullName: p, unit: { id: 'UNIT-Ocean', name: 'Ocean' } }),
+        newEmployee({ personnelId: p, fullName: p, unit: unitOf('Ocean') }),
       ),
     });
     await seed(h, 'TNM001', D, { logworkStatus: 'MISSING' });

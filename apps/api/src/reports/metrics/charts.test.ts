@@ -4,7 +4,8 @@ import { parseLocalDate as d } from '../../shared/time.js';
 import type { ShiftFact } from '../facts.js';
 import { formatDate, formatPercent } from '../format.js';
 import { LABELS } from '../labels.js';
-import { makeFact, unitOf } from '../testing/fixtures.js';
+import { makeFact } from '../testing/fixtures.js';
+import { unitOf } from '../../shared/testing/fixtures.js';
 import {
   alertFigure,
   attendanceGrid,

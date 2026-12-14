@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { SHIFTS, vn } from '../bot/testing/fixtures.js';
+import { vn } from '../bot/testing/fixtures.js';
+import { SHIFTS } from '../shared/testing/fixtures.js';
 import { attendanceRules } from '../domain/index.js';
 import { workCalendar } from '../shared/calendar.js';
 import { parseLocalDate, parseLocalTime, type LocalDate } from '../shared/time.js';
