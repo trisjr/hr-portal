@@ -13,6 +13,7 @@ import type { FlowClient } from './notify/flow-client.js';
 import { buildService } from './service.js';
 import { FakeClock } from './shared/fakes/fake-clock.js';
 import { testConfig } from './shared/testing/config.js';
+import { newEmployee } from './shared/testing/fixtures.js';
 import type { Config } from './shared/config.js';
 import type { Employee } from './shared/model/employee.js';
 import type { Unit } from './shared/model/unit.js';
@@ -75,21 +76,7 @@ async function pgWithPeople() {
     units.set(name, { id: added!.id, name: added!.name });
   }
   for (const p of PEOPLE) {
-    await pg.writer.upsertEmployee({
-      personnelId: p.personnelId!,
-      fullName: p.fullName!,
-      email: `${p.personnelId!.toLowerCase()}@tenomad.test`,
-      unit: p.unit ? units.get(p.unit)! : null,
-      role: p.role!,
-      attendanceRequired: p.attendanceRequired ?? true,
-      logworkRequired: p.logworkRequired ?? true,
-      active: true,
-      startDate: parseLocalDate('2026-01-01'),
-      endDate: null,
-      unitHistory: null,
-      shortName: null,
-      clickUpSyncEnabled: false,
-    });
+    await pg.writer.upsertEmployee(newEmployee({ ...p, unit: p.unit ? units.get(p.unit)! : null }));
   }
   const flow = heldFlow();
   const ports = {

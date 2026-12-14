@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest';
 import type { NotificationEntry } from '../../shared/model/notification.js';
 import { instantAt, parseLocalDate as d, parseLocalTime } from '../../shared/time.js';
 import { LABELS } from '../labels.js';
-import { makeDataset, makeEmployee, makeRecord, PEOPLE, punch, unitOf, world } from '../testing/fixtures.js';
+import { makeDataset, makeRecord, PEOPLE, punch, world } from '../testing/fixtures.js';
+import { makeEmployee, unitOf } from '../../shared/testing/fixtures.js';
 import { scriptedRules } from '../testing/scripted-rules.js';
 import { dataErrors, notificationFailures } from './data-errors.js';
 
@@ -107,7 +108,7 @@ test('dataErrors: Head không có Unit', () => {
 test('dataErrors: Active = Không mà EndDate = null', () => {
   const ds = world();
   ds.employees.push(
-    makeEmployee({ personnelId: 'TNM813', fullName: 'Nghỉ chưa ngày', active: false, endDate: null }),
+    makeEmployee({ personnelId: 'TNM813', fullName: 'Nghỉ chưa ngày', unit: unitOf('Mountain'), active: false, endDate: null }),
   );
   expect(dataErrors(ds, DAY, rules)).toEqual([
     { kind: 'INACTIVE_NO_END_DATE', text: L.inactiveNoEndDate('Nghỉ chưa ngày') },

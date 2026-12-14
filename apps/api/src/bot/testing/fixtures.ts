@@ -7,14 +7,13 @@ import { RecordingMonthlyExporter } from '../../shared/fakes/recording-monthly-e
 import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance.js';
 import type { Employee, Role } from '../../shared/model/employee.js';
 import type { NewHrRequest } from '../../shared/model/request.js';
-import type { ShiftConfig } from '../../shared/ports/attendance-rules.js';
 import type { AttendanceRepo } from '../../shared/ports/repos.js';
+import { newEmployee, SHIFTS, unitOf } from '../../shared/testing/fixtures.js';
 import { instantAt, parseLocalDate, parseLocalTime, type LocalDate } from '../../shared/time.js';
 import type { BotLogger, DraftDeps } from '../deps.js';
 import { emptyRecord } from '../punches.js';
 import type { ActionResult } from '../view.js';
 import { StubRules } from './stub-rules.js';
-import { unitOf } from '../../reports/testing/fixtures.js';
 
 /** Thời điểm theo giờ VN: `vn('2026-12-07', '08:05')`. */
 export function vn(date: string, time: string): Date {
@@ -24,33 +23,11 @@ export function vn(date: string, time: string): Date {
 /** Ngày test mặc định, Thứ 2. */
 export const D = parseLocalDate('2026-12-07');
 
-export const SHIFTS: ShiftConfig = {
-  morning: { start: parseLocalTime('08:00'), end: parseLocalTime('12:00') },
-  afternoon: { start: parseLocalTime('13:30'), end: parseLocalTime('17:30') },
-  onTimeWindowMinutes: 15,
-  checkInOpensBeforeMinutes: 15,
-};
-
 /** Email owner trong test; owner không có trong `FIXTURE_EMPLOYEES`. */
 export const OWNER_EMAIL = 'owner@tenomad.test';
 
 function person(personnelId: string, fullName: string, role: Role, unitName: string | null, patch: Partial<Employee> = {}) {
-  return {
-    personnelId,
-    fullName,
-    email: `${personnelId.toLowerCase()}@tenomad.test`,
-    unit: unitName === null ? null : unitOf(unitName),
-    role,
-    attendanceRequired: true,
-    logworkRequired: role === 'Member' || role === 'Head',
-    active: true,
-    startDate: parseLocalDate('2026-01-01'),
-    endDate: null,
-    unitHistory: null,
-    shortName: null,
-    clickUpSyncEnabled: false,
-    ...patch,
-  } satisfies Omit<Employee, 'id'>;
+  return newEmployee({ personnelId, fullName, role, unit: unitName === null ? null : unitOf(unitName), ...patch });
 }
 
 export const FIXTURE_EMPLOYEES: Omit<Employee, 'id'>[] = [
@@ -60,9 +37,9 @@ export const FIXTURE_EMPLOYEES: Omit<Employee, 'id'>[] = [
   person('TNM010', 'Phạm Head Ocean', 'Head', 'Ocean'),
   person('TNM011', 'Võ Head Pixel 1', 'Head', 'Pixel'),
   person('TNM012', 'Đỗ Head Pixel 2', 'Head', 'Pixel'),
-  person('TNM020', 'Hoàng Admin 1', 'Admin', null),
-  person('TNM021', 'Bùi Admin 2', 'Admin', null),
-  person('TNM030', 'Ngô CEO', 'CEO', null, { attendanceRequired: false }),
+  person('TNM020', 'Hoàng Admin 1', 'Admin', null, { logworkRequired: false }),
+  person('TNM021', 'Bùi Admin 2', 'Admin', null, { logworkRequired: false }),
+  person('TNM030', 'Ngô CEO', 'CEO', null, { attendanceRequired: false, logworkRequired: false }),
 ];
 
 /** `FIXTURE_EMPLOYEES` kèm `id`, dùng cho hàm thuần không đi qua repo. */

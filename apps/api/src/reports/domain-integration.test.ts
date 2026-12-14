@@ -16,7 +16,8 @@ import type { ReportInput } from './input.js';
 import { LABELS } from './labels.js';
 import { attendanceRate } from './metrics/rates.js';
 import { violationsOf } from './metrics/violations.js';
-import { ctxAt, GO_LIVE, makeDataset, makeEmployee, makeRecord, makeRequest, punch, SHIFTS } from './testing/fixtures.js';
+import { ctxAt, GO_LIVE, makeDataset, makeRecord, makeRequest, punch } from './testing/fixtures.js';
+import { makeEmployee, SHIFTS, unitOf } from '../shared/testing/fixtures.js';
 import { MATRIX_CTX, MATRIX_DATE, matrixDataset, matrixRules } from './testing/matrix.js';
 import { adminWeeklyData } from './weekly/admin.js';
 
@@ -43,9 +44,9 @@ describe('attendanceRules thật', () => {
   }
 
   test('domain thật: ngày trước GoLiveDate và ngoài StartDate–EndDate có cell —', () => {
-    const joiner = makeEmployee({ personnelId: 'TNM801', startDate: d('2026-12-09') });
-    const leaver = makeEmployee({ personnelId: 'TNM802', active: false, endDate: d('2026-12-10') });
-    const regular = makeEmployee({ personnelId: 'TNM803' });
+    const joiner = makeEmployee({ personnelId: 'TNM801', unit: unitOf('Mountain'), startDate: d('2026-12-09') });
+    const leaver = makeEmployee({ personnelId: 'TNM802', unit: unitOf('Mountain'), active: false, endDate: d('2026-12-10') });
+    const regular = makeEmployee({ personnelId: 'TNM803', unit: unitOf('Mountain') });
     const dataset = makeDataset({ employees: [joiner, leaver, regular] });
     const now = '2026-12-11T13:00:00Z';
 
@@ -69,7 +70,7 @@ describe('attendanceRules thật', () => {
     const ids = ['TNM811', 'TNM812', 'TNM813', 'TNM814', 'TNM815'] as const;
     const [late, early, waiting, absent, noLogwork] = ids;
     const dataset = makeDataset({
-      employees: ids.map((personnelId) => makeEmployee({ personnelId })),
+      employees: ids.map((personnelId) => makeEmployee({ personnelId, unit: unitOf('Mountain') })),
       records: ids.flatMap((id) => [
         fullDay(id, '2026-12-07'),
         fullDay(id, '2026-12-10'),
@@ -110,8 +111,8 @@ describe('attendanceRules thật', () => {
   });
 
   test('domain thật: người vi phạm lặp lại chỉ đếm vi phạm mới; hai ca thiếu Out không tính, Reject ngày thiếu logwork thì tính', () => {
-    const missingOut = makeEmployee({ personnelId: 'TNM831' });
-    const lateAndLogwork = makeEmployee({ personnelId: 'TNM832' });
+    const missingOut = makeEmployee({ personnelId: 'TNM831', unit: unitOf('Mountain') });
+    const lateAndLogwork = makeEmployee({ personnelId: 'TNM832', unit: unitOf('Mountain') });
     const dataset = makeDataset({
       employees: [missingOut, lateAndLogwork],
       records: [
@@ -145,9 +146,9 @@ describe('attendanceRules thật', () => {
   });
 
   test('domain thật: Missing Data bỏ ca Ro của ca vắng (cả ca chiều khi quyết "Full day"), giữ ca Ro thiếu Out', () => {
-    const absent = makeEmployee({ personnelId: 'TNM851' });
-    const pending = makeEmployee({ personnelId: 'TNM852' });
-    const missingOut = makeEmployee({ personnelId: 'TNM853' });
+    const absent = makeEmployee({ personnelId: 'TNM851', unit: unitOf('Mountain') });
+    const pending = makeEmployee({ personnelId: 'TNM852', unit: unitOf('Mountain') });
+    const missingOut = makeEmployee({ personnelId: 'TNM853', unit: unitOf('Mountain') });
     const day = '2026-12-08';
     const dataset = makeDataset({
       employees: [absent, pending, missingOut],
@@ -178,7 +179,7 @@ describe('attendanceRules thật', () => {
   });
 
   test('domain thật: ca Muộn có LATE_GRACE chờ có cell Chờ nhưng status Muộn', () => {
-    const em = makeEmployee({ personnelId: 'TNM821' });
+    const em = makeEmployee({ personnelId: 'TNM821', unit: unitOf('Mountain') });
     const dataset = makeDataset({
       employees: [em],
       records: [fullDay(em.personnelId, '2026-12-08', { inAfternoon: punch('2026-12-08', '13:50'), outAfternoon: punch('2026-12-08', '17:40') })],
@@ -224,7 +225,7 @@ describe('attendanceRules thật', () => {
 
   test('domain thật: tổng mã theo ca bằng dailyCode của computeDay', () => {
     const [an, binh, chi, em] = ['TNM831', 'TNM832', 'TNM833', 'TNM834'].map((personnelId) =>
-      makeEmployee({ personnelId }),
+      makeEmployee({ personnelId, unit: unitOf('Mountain') }),
     );
     const week = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'];
     const leave = (personnelId: string, date: string, type: 'P' | 'Ô' | 'KL', half: 'FULL_DAY' | 'MORNING' | 'AFTERNOON') => ({
@@ -321,7 +322,7 @@ describe('attendanceRules thật', () => {
       { total: 179, days: [60, 60, 59], deduction: 0.25 },
       { total: 180, days: [60, 60, 60], deduction: 0.5 },
     ];
-    const employees = cases.map((_, i) => makeEmployee({ personnelId: `TNM84${i}` }));
+    const employees = cases.map((_, i) => makeEmployee({ personnelId: `TNM84${i}`, unit: unitOf('Mountain') }));
     const dates = ['2026-12-08', '2026-12-09', '2026-12-10'];
     const dataset = makeDataset({
       employees,
@@ -355,7 +356,7 @@ describe('attendanceRules thật', () => {
 
   describe('báo cáo ngày 18:00 chạy trên domain thật', () => {
     const day = '2026-12-08';
-    const mk = (personnelId: string, over: Partial<Employee> = {}) => makeEmployee({ personnelId, ...over });
+    const mk = (personnelId: string, over: Partial<Employee> = {}) => makeEmployee({ personnelId, unit: unitOf('Mountain'), ...over });
     const [nam, bich, khanh, yen, thao, minh, head, admin] = [
       mk('TNM851'),
       mk('TNM852'),

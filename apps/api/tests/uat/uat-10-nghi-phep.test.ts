@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
-import { unitOf } from '../../src/reports/testing/fixtures.js';
+import { unitOf } from '../../src/shared/testing/fixtures.js';
 import { runClock, type ClockEvent } from '../../src/jobs/testing/day.js';
 import { createHarness, type Harness } from '../../src/jobs/testing/harness.js';
 import { loadReport } from '../../src/site/reports.js';

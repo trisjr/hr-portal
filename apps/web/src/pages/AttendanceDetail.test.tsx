@@ -1,10 +1,11 @@
-import type { AttendanceDetailDto, AttendanceTableDto, AttendanceTablePunchDto, AttendanceTableRowDto, MeDto } from '@hr-portal/contract';
+import type { AttendanceDetailDto, AttendanceTableDto, AttendanceTablePunchDto, AttendanceTableRowDto } from '@hr-portal/contract';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import { routes } from '@/App';
 import { SessionProvider } from '@/session';
-import { callsTo, json, liveEvents, memberMe, mockApi } from '@/test-utils';
+import { callsTo, json, liveEvents, mockApi } from '@/test-utils';
+import { adminMe, headMe, meDto, memberMe } from '@/testing/me';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -14,20 +15,6 @@ afterEach(() => {
 const PATH = '/chi-tiet-cham-cong';
 const DAY = '2026-12-07';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile/15E148 Safari/604.1';
-
-const adminMe: MeDto = {
-  upn: 'admin@x.vn',
-  isOwner: false,
-  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
-  employee: { personnelId: 'TNM020', fullName: 'Trần Admin', role: 'Admin', unit: null },
-};
-
-const headMe: MeDto = {
-  upn: 'head@x.vn',
-  isOwner: false,
-  can: { adminRights: false, manageHrData: false, seeReports: true, seeAttendanceDetail: true },
-  employee: { personnelId: 'TNM010', fullName: 'Phạm Head Ocean', role: 'Head', unit: 'Ocean' },
-};
 
 const NONE: AttendanceTablePunchDto = { time: null, proxyPunch: false, hasPunchNote: false, device: null };
 const punch = (time: string, flags: Partial<AttendanceTablePunchDto> = {}) => ({ ...NONE, time, ...flags });
@@ -370,12 +357,10 @@ test('Head thấy trang và trạng thái trống khi ngày không có ai thuộ
 });
 
 test('Head không có Unit (chỉ có seeAttendanceDetail): có mục trong nav và trạng thái trống, không phải Forbidden', async () => {
-  const headNoUnitMe: MeDto = {
-    upn: 'head2@x.vn',
-    isOwner: false,
+  const headNoUnitMe = meDto('Head', {
     can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true },
     employee: { personnelId: 'TNM011', fullName: 'Võ Head', role: 'Head', unit: null },
-  };
+  });
   mockApi({ 'GET /api/me': () => json(headNoUnitMe), [range(DAY)]: () => json(EMPTY) });
   renderAt(`${PATH}?date=${DAY}`);
   expect(await screen.findByText('No one to show on this day')).toBeInTheDocument();

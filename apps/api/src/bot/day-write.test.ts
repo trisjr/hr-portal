@@ -5,7 +5,8 @@ import type { AdjustmentLogRepo, AttendanceRepo, RequestRepo } from '../shared/p
 import { parseLocalDate, type LocalDate } from '../shared/time.js';
 import { MAX_RECOMPUTE_PASSES, toLogEntries, writeDay, type DayWrite } from './day-write.js';
 import { applyPunch, emptyRecord } from './punches.js';
-import { D, makeTestDeps, OWNER_EMAIL, RetryingAttendanceRepo, SHIFTS, vn, type TestDeps } from './testing/fixtures.js';
+import { D, makeTestDeps, OWNER_EMAIL, RetryingAttendanceRepo, vn, type TestDeps } from './testing/fixtures.js';
+import { SHIFTS } from '../shared/testing/fixtures.js';
 
 const at = (t: string) => vn('2026-12-07', t);
 

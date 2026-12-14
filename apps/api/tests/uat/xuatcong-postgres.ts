@@ -7,7 +7,7 @@ import { performance } from 'node:perf_hooks';
 import { exportMonth } from '../../src/bot/commands/export.js';
 import type { BotDeps } from '../../src/bot/deps.js';
 import { LoggingCardSender } from '../../src/bot/logging-card-sender.js';
-import { SHIFTS } from '../../src/bot/testing/fixtures.js';
+import { SHIFTS } from '../../src/shared/testing/fixtures.js';
 import { createLogworkSource } from '../../src/data/logwork-source.js';
 import { createPgRepos } from '../../src/data/postgres/index.js';
 import { openTestDatabase } from '../../src/data/testing/pglite.js';

@@ -3,7 +3,8 @@ import type { MeDto, OverviewAwaitingDecisionDto, OverviewDto } from '@hr-portal
 import { screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { json, mockApi, renderRoute } from '@/test-utils';
-import { adminMe, headMe, overviewDto, ownerMe } from './testing';
+import { adminMe, headMe, meDto, ownerMe } from '@/testing/me';
+import { overviewDto } from './testing';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -36,7 +37,7 @@ test('có adminRights: thấy số theo loại kèm ngày công cũ nhất, và 
 
 test.each([
   ['owner không có hồ sơ', ownerMe],
-  ['người xem có hồ sơ', { ...adminMe, can: { ...adminMe.can, adminRights: false } }],
+  ['người xem có hồ sơ', meDto('Admin', { can: { ...adminMe.can, adminRights: false } })],
 ] satisfies [string, MeDto][])('không có adminRights (%s): thấy số, không có nút', async (_, me) => {
   const block = (await show(me, overviewDto({ awaitingDecision: QUEUE })))!;
   expect(rows(block)).toHaveLength(3);

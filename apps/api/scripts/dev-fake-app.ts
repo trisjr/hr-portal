@@ -3,7 +3,8 @@
 // Dựng một server giả dữ liệu cho FE chạy thử khi chưa có `.env` thật (Entra, SharePoint): lõi `buildCore` của production
 // trên repo trong bộ nhớ, đăng nhập giả bằng `/dev-login`. Từ chối chạy khi `APP_ENV` khác `development`.
 import { Hono } from 'hono';
-import { FIXTURE_EMPLOYEES, OWNER_EMAIL, SHIFTS, vn } from '../src/bot/testing/fixtures.js';
+import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../src/bot/testing/fixtures.js';
+import { SHIFTS } from '../src/shared/testing/fixtures.js';
 import { createServer, webDistDir } from '../src/server.js';
 import { buildCore } from '../src/service.js';
 import { FakeClickUp } from '../src/shared/fakes/fake-clickup.js';

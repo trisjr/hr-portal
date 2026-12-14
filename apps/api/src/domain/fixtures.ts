@@ -9,7 +9,8 @@ import type { Employee } from '../shared/model/employee.js';
 import type { Leave, LeaveHalf, LeaveType } from '../shared/model/leave.js';
 import { requestIdOf, type HrRequest, type RequestStatus, type RequestType } from '../shared/model/request.js';
 import { workCalendar } from '../shared/calendar.js';
-import type { DayInput, ShiftConfig } from '../shared/ports/attendance-rules.js';
+import type { DayInput } from '../shared/ports/attendance-rules.js';
+import { makeEmployee, SHIFTS, unitOf } from '../shared/testing/fixtures.js';
 import { addDays, instantAt, parseLocalDate, parseLocalTime, type LocalDate } from '../shared/time.js';
 
 export const d = parseLocalDate;
@@ -20,13 +21,6 @@ export const D = d('2026-12-08');
 export const GO_LIVE = d('2026-12-07');
 export const PID = 'TNM001';
 
-export const SHIFTS: ShiftConfig = {
-  morning: { start: t('08:00'), end: t('12:00') },
-  afternoon: { start: t('13:30'), end: t('17:30') },
-  onTimeWindowMinutes: 15,
-  checkInOpensBeforeMinutes: 15,
-};
-
 /** `HH:MM` hoặc `HH:MM:SS` giờ VN của ngày `date`. */
 export function at(date: LocalDate | string, time: string): Date {
   const [hh, mm, ss] = time.split(':');
@@ -35,23 +29,14 @@ export function at(date: LocalDate | string, time: string): Date {
 }
 
 export function employee(overrides: Partial<Employee> = {}): Employee {
-  return {
+  return makeEmployee({
     id: '1',
     personnelId: PID,
     fullName: 'Nguyễn Văn A',
     email: 'a@tenomad.vn',
-    unit: { id: 'UNIT-Mountain', name: 'Mountain' },
-    role: 'Member',
-    attendanceRequired: true,
-    logworkRequired: true,
-    active: true,
-    startDate: d('2026-01-01'),
-    endDate: null,
-    unitHistory: null,
-    shortName: null,
-    clickUpSyncEnabled: false,
+    unit: unitOf('Mountain'),
     ...overrides,
-  };
+  });
 }
 
 export interface Punches {

@@ -1,67 +1,34 @@
-import type { ActionResultDto, ApprovalViewDto, HrRequestDto, MeDto, ViewDto } from '@hr-portal/contract';
+import type { ActionResultDto, ApprovalViewDto, HrRequestDto, RequestStatus, ViewDto } from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { act } from 'react';
 import { bodyOf, callsTo, json, liveEvents, mainButtons, mockApi, renderRoute } from '@/test-utils';
+import { approvalView, decidedState, hrRequest, PENDING } from '@/testing/approvals';
+import { meDto, ownerMe } from '@/testing/me';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const adminMe: MeDto = {
-  upn: 'a@x.vn',
-  isOwner: false,
-  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
-  employee: { personnelId: 'A1', fullName: 'Trần Thị Admin', role: 'Admin', unit: null },
-};
+// Người xem là A1, người duyệt của đơn (`approver`), cùng tên với người quyết mặc định của `decidedState`.
+const adminMe = meDto('Admin', { employee: { personnelId: 'A1', fullName: 'Trần Thị Admin', role: 'Admin', unit: null } });
 
 const PATH = '/duyet/R1';
 const GET = 'GET /api/approvals/R1';
 
-// 02:15Z = 09:15 giờ VN
-const request = (over: Partial<HrRequestDto> = {}): HrRequestDto => ({
-  requestId: 'R1',
-  type: 'LATE_GRACE',
-  personnelId: 'P1',
-  workDate: '2026-11-30',
-  shift: 'MORNING',
-  reason: 'Kẹt xe',
-  note: null,
-  status: 'OPEN',
-  approver: 'A1',
-  decidedBy: null,
-  decidedAt: null,
-  submitDeadline: null,
-  createdAt: '2026-11-30T01:00:00.000Z',
-  version: 3,
-  absence: null,
-  ...over,
-});
-
+// Mốc In sáng mặc định của đơn: 02:15Z = 09:15 giờ VN
 const approval = (
-  state: ApprovalViewDto['state'] = { kind: 'pending', approveBlocked: null, heldBy: null },
+  state: ApprovalViewDto['state'] = PENDING,
   over: Partial<ApprovalViewDto> = {},
   req: Partial<HrRequestDto> = {},
 ): ViewDto => ({
   kind: 'approval',
-  view: {
-    request: request(req),
-    requester: { personnelId: 'P1', fullName: 'Nguyễn Văn A', unit: 'Dev' },
-    punches: {
-      inMorning: '2026-11-30T02:15:00.000Z',
-      outMorning: null,
-      inAfternoon: null,
-      outAfternoon: null,
-    },
-    state,
-    ...over,
-  },
+  view: approvalView({ request: hrRequest(req), state, ...over }),
 });
 
 const setup = (view: ViewDto, extra: Parameters<typeof mockApi>[0] = {}) =>
   mockApi({ 'GET /api/me': () => json(adminMe), [GET]: () => json(view), ...extra });
 
 const result = (view: ViewDto): ActionResultDto => ({ kind: 'view', view });
-const decided = (status: 'ACCEPTED' | 'REJECTED', over: Partial<Extract<ApprovalViewDto['state'], { kind: 'decided' }>> = {}) =>
-  approval({ kind: 'decided', status, decidedByName: 'Trần Thị Admin', decidedAt: '2026-11-30T03:30:00.000Z', canReopen: false, ...over });
+const decided = (status: RequestStatus, over: Parameters<typeof decidedState>[1] = {}) => approval(decidedState(status, over));
 
 test('hiện tóm tắt đơn', async () => {
   setup(approval(undefined, {}, { shift: 'MORNING' }));
@@ -248,7 +215,7 @@ test('mã đơn được encode trong đường dẫn API', async () => {
 });
 
 test('người xem không có hồ sơ nhân viên hiện lời nhắn liên hệ HR, không gọi API', async () => {
-  const mock = mockApi({ 'GET /api/me': () => json({ upn: 'o@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null } satisfies MeDto) });
+  const mock = mockApi({ 'GET /api/me': () => json(ownerMe) });
   renderRoute(PATH);
   expect(await screen.findByText('Account not recognized. Please contact HR.')).toBeInTheDocument();
   expect(callsTo(mock, GET)).toHaveLength(0);

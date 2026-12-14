@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { parseLocalDate as d } from '../../shared/time.js';
 import { buildFacts, type DayFact } from '../facts.js';
 import { formatPercent } from '../format.js';
-import { makeFact, makeEmployee, makeDataset, PEOPLE, SHIFTS } from '../testing/fixtures.js';
+import { makeFact, makeDataset, PEOPLE } from '../testing/fixtures.js';
+import { makeEmployee, SHIFTS, unitOf } from '../../shared/testing/fixtures.js';
 import { MATRIX_CTX, MATRIX_DATE, matrixDataset, matrixRules } from '../testing/matrix.js';
 import { absenceRate, attendanceRate, onTimeRate } from './rates.js';
 
@@ -56,7 +57,7 @@ test('attendanceRate: KL và Ro nằm trong mẫu số, không nằm trong tử 
 });
 
 test('attendanceRate: ngày trước GoLiveDate không vào tử số và mẫu số', () => {
-  const dataset = makeDataset({ employees: [makeEmployee()] });
+  const dataset = makeDataset({ employees: [makeEmployee({ unit: unitOf('Mountain') })] });
   const facts = buildFacts({
     dataset,
     dates: [d('2026-12-04')],

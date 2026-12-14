@@ -12,7 +12,10 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { act } from 'react';
 import { toast } from 'sonner';
-import { bodyOf, callsTo, json, liveEvents, mainButtons, memberMe, mockApi, renderRoute } from '@/test-utils';
+import { bodyOf, callsTo, json, liveEvents, mainButtons, mockApi, renderRoute } from '@/test-utils';
+import { logworkEditor } from '@/testing/logwork';
+import { adminMe, headMe, meDto, memberMe, ownerMe } from '@/testing/me';
+import { checkIn, checkOut, doneIn, doneOut, notOpen, todayDto as today } from '@/testing/today';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -23,41 +26,8 @@ const DAY = '2026-12-01';
 // 05:00Z = 12:00 giờ VN
 const NOON = '2026-12-01T05:00:00.000Z';
 
-const checkIn = (shift: 'MORNING' | 'AFTERNOON', state: CheckInViewDto['state']): TodayPunchDto => ({
-  view: { kind: 'checkIn', view: { personnelId: 'P1', workDate: DAY, shift, state } },
-});
-
-const checkOut = (
-  shift: 'MORNING' | 'AFTERNOON',
-  state: CheckOutViewDto['state'],
-  logworkEditor: LogworkEditorDto | null = null,
-): TodayPunchDto => ({
-  view: { kind: 'checkOut', view: { personnelId: 'P1', workDate: DAY, shift, logworkEditor, state } },
-});
-
-/** Thẻ chưa mở, mở lúc `opensAt`. */
-const notOpen = (opensAt: string) => ({ kind: 'notOpen', opensAt }) as const;
-
-const today = (over: Partial<TodayDto> = {}): TodayDto => ({
-  punches: [],
-  pending: [],
-  dayOff: null,
-  shiftsOnLeave: [],
-  sources: { hasProxyPunch: false },
-  shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
-  now: NOON,
-  nextChangeAt: null,
-  ...over,
-});
-
-const doneIn = (shift: 'MORNING' | 'AFTERNOON'): CheckInViewDto['state'] => ({
-  kind: 'done',
-  inAt: shift === 'MORNING' ? '2026-12-01T01:05:00.000Z' : '2026-12-01T06:05:00.000Z',
-  late: { kind: 'none' },
-  outAt: null,
-  note: null,
-  acceptsNote: false,
-});
+// 06:05Z = 13:05 giờ VN: giờ In chiều; In sáng lấy mặc định của `doneIn` (08:05).
+const AFTERNOON_IN = '2026-12-01T06:05:00.000Z';
 
 function setup(todayBody: TodayDto | (() => Response), me: MeDto = memberMe, extra: Parameters<typeof mockApi>[0] = {}) {
   return mockApi({
@@ -151,18 +121,6 @@ test.each([
   expect(screen.queryByText('You have no attendance shifts today.')).not.toBeInTheDocument();
 });
 
-const headMe: MeDto = {
-  ...memberMe,
-  can: { adminRights: false, manageHrData: false, seeReports: true, seeAttendanceDetail: true },
-  employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Head', unit: 'Kỹ thuật' },
-};
-
-const adminMe: MeDto = {
-  ...memberMe,
-  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
-  employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Admin', unit: null },
-};
-
 const PENDING: ApprovalListItemDto[] = [
   { requestId: 'R1', requesterName: 'Lê Thị B', type: 'LATE_GRACE', date: '2026-11-30', shift: 'MORNING' },
   { requestId: 'R/2', requesterName: 'Trần Văn C', type: 'NO_LOGWORK', date: '2026-12-01', shift: null },
@@ -231,14 +189,14 @@ test('thẻ chấm công đứng trước Needs action', async () => {
 });
 
 test('employee null hiện lời nhắn liên hệ HR', async () => {
-  const mock = setup(today(), { upn: 'la@x.vn', isOwner: false, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false }, employee: null });
+  const mock = setup(today(), meDto('Member', { upn: 'la@x.vn', employee: null }));
   renderRoute('/');
   expect(await screen.findByText('Account not recognized. Please contact HR.')).toBeInTheDocument();
   expect(callsTo(mock, 'GET /api/today')).toHaveLength(0);
 });
 
 test('owner không có hồ sơ vào / thì tới Overview, không còn màn hai nút', async () => {
-  const mock = setup(today(), { upn: 'o@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null }, {
+  const mock = setup(today(), ownerMe, {
     'GET /api/overview': () =>
       json({ date: '2026-12-01', generatedAt: '2026-12-01T05:00:00.000Z', unit: null, rightNow: { kind: 'nonWorking', reason: 'weekend', holidayName: null }, trend: { onTime: { value: null } }, repeatViolators: [] }),
   });
@@ -250,12 +208,10 @@ test('owner không có hồ sơ vào / thì tới Overview, không còn màn hai
 });
 
 test('owner có hồ sơ vẫn thấy thẻ chấm công ở /', async () => {
-  setup(today({ punches: [checkIn('MORNING', { kind: 'open' })] }), {
-    upn: 'o@x.vn',
-    isOwner: true,
-    can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false },
-    employee: { personnelId: 'P9', fullName: 'Chủ A', role: 'Member', unit: null },
-  });
+  setup(
+    today({ punches: [checkIn('MORNING', { kind: 'open' })] }),
+    meDto('owner', { employee: { personnelId: 'P9', fullName: 'Chủ A', role: 'Member', unit: null } }),
+  );
   renderRoute('/');
   expect(await screen.findByRole('button', { name: 'Check-in' })).toBeInTheDocument();
 });
@@ -280,9 +236,9 @@ test('lỗi tải hiện Retry', async () => {
 });
 
 test('bấm Check-in gọi POST /api/actions đúng body và hiện view trả về, rồi tải lại /api/today', async () => {
-  const done = { kind: 'checkIn', view: { personnelId: 'P1', workDate: DAY, shift: 'MORNING', state: doneIn('MORNING') } } as const;
+  const done = checkIn('MORNING', doneIn()).view;
   let n = 0;
-  const mock = setup(() => json(n++ === 0 ? today({ punches: [checkIn('MORNING', { kind: 'open' })] }) : today({ punches: [checkIn('MORNING', doneIn('MORNING'))] })), memberMe, {
+  const mock = setup(() => json(n++ === 0 ? today({ punches: [checkIn('MORNING', { kind: 'open' })] }) : today({ punches: [checkIn('MORNING', doneIn())] })), memberMe, {
     'POST /api/actions': () => json({ kind: 'view', view: done } satisfies ActionResultDto),
   });
   renderRoute('/');
@@ -320,9 +276,9 @@ test('sau lượt bấm tải lại /api/today và thẻ Check-out sáng hiện 
   const afterNoon = (): TodayDto =>
     today({
       punches: [
-        checkIn('MORNING', doneIn('MORNING')),
-        checkOut('MORNING', { kind: 'done', outAt: NOON, note: null }),
-        checkIn('AFTERNOON', doneIn('AFTERNOON')),
+        checkIn('MORNING', doneIn()),
+        checkOut('MORNING', doneOut()),
+        checkIn('AFTERNOON', doneIn({ inAt: AFTERNOON_IN })),
         checkOut('AFTERNOON', { kind: 'open' }),
       ],
     });
@@ -333,7 +289,7 @@ test('sau lượt bấm tải lại /api/today và thẻ Check-out sáng hiện 
         n++ === 0
           ? today({
               punches: [
-                checkIn('MORNING', doneIn('MORNING')),
+                checkIn('MORNING', doneIn()),
                 checkOut('MORNING', { kind: 'expired', outAt: null }),
                 checkIn('AFTERNOON', { kind: 'open' }),
                 checkOut('AFTERNOON', { kind: 'open' }),
@@ -346,7 +302,7 @@ test('sau lượt bấm tải lại /api/today và thẻ Check-out sáng hiện 
       'POST /api/actions': () =>
         json({
           kind: 'view',
-          view: { kind: 'checkIn', view: { personnelId: 'P1', workDate: DAY, shift: 'AFTERNOON', state: doneIn('AFTERNOON') } },
+          view: checkIn('AFTERNOON', doneIn({ inAt: AFTERNOON_IN })).view,
         } satisfies ActionResultDto),
     },
   );
@@ -365,7 +321,7 @@ test('bấm khi khung vừa đóng hiện hết hạn kèm các mốc đã ghi',
   const expiredState: CheckInViewDto['state'] = { kind: 'expired', inAt: '2026-12-01T01:05:00.000Z', outAt: null };
   const expired: ActionResultDto = {
     kind: 'view',
-    view: { kind: 'checkIn', view: { personnelId: 'P1', workDate: DAY, shift: 'MORNING', state: expiredState } },
+    view: checkIn('MORNING', expiredState).view,
   };
   let n = 0;
   setup(() => json(today({ punches: [checkIn('MORNING', n++ === 0 ? { kind: 'open' } : expiredState)] })), memberMe, {
@@ -392,7 +348,7 @@ test('lỗi khi gửi vẫn tải lại /api/today (server có thể đã ghi m�
   // Server ghi mốc check-in rồi bước sau ném lỗi: POST trả 500 nhưng lần tải lại thấy đã check-in.
   let n = 0;
   const mock = setup(
-    () => json(today({ punches: [checkIn('MORNING', n++ === 0 ? { kind: 'open' } : doneIn('MORNING'))] })),
+    () => json(today({ punches: [checkIn('MORNING', n++ === 0 ? { kind: 'open' } : doneIn())] })),
     memberMe,
     { 'POST /api/actions': () => json({ error: ERROR }, 500) },
   );
@@ -405,10 +361,10 @@ test('lỗi khi gửi vẫn tải lại /api/today (server có thể đã ghi m�
 });
 
 const fullDay = [
-  checkIn('MORNING', doneIn('MORNING')),
-  checkOut('MORNING', { kind: 'done', outAt: NOON, note: null }),
-  checkIn('AFTERNOON', doneIn('AFTERNOON')),
-  checkOut('AFTERNOON', { kind: 'done', outAt: '2026-12-01T10:30:00.000Z', note: null }),
+  checkIn('MORNING', doneIn()),
+  checkOut('MORNING', doneOut()),
+  checkIn('AFTERNOON', doneIn({ inAt: AFTERNOON_IN })),
+  checkOut('AFTERNOON', doneOut({ outAt: '2026-12-01T10:30:00.000Z' })),
 ];
 
 test('ngày có mốc Admin chấm hộ: hiện ghi chú, không cờ thì không', async () => {
@@ -423,24 +379,19 @@ test('ngày có mốc Admin chấm hộ: hiện ghi chú, không cờ thì khôn
   expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
 });
 
-const CATEGORIES = [
-  { name: 'Dev', description: null },
-  { name: 'Review', description: null },
-  { name: 'Meeting', description: null },
-];
-const editor = (entries: LogworkEditorDto['entries'] = [], required = true): LogworkEditorDto => ({ required, categories: CATEGORIES, entries });
+const editor = (entries: LogworkEditorDto['entries'] = [], required = true) => logworkEditor({ required, entries });
 const afternoonCheckOut = (state: CheckOutViewDto['state'], lw: LogworkEditorDto | null) =>
   today({
     punches: [
-      checkIn('MORNING', doneIn('MORNING')),
-      checkOut('MORNING', { kind: 'done', outAt: NOON, note: null }),
-      checkIn('AFTERNOON', doneIn('AFTERNOON')),
-      checkOut('AFTERNOON', state, lw),
+      checkIn('MORNING', doneIn()),
+      checkOut('MORNING', doneOut()),
+      checkIn('AFTERNOON', doneIn({ inAt: AFTERNOON_IN })),
+      checkOut('AFTERNOON', state, { logworkEditor: lw }),
     ],
   });
 const checkOutResult = (lw: LogworkEditorDto): ActionResultDto => ({
   kind: 'view',
-  view: { kind: 'checkOut', view: { personnelId: 'P1', workDate: DAY, shift: 'AFTERNOON', logworkEditor: lw, state: { kind: 'open' } } },
+  view: checkOut('AFTERNOON', { kind: 'open' }, { logworkEditor: lw }).view,
 });
 const NO_LOGWORK_YET = 'No logwork for today yet. Add at least one line.';
 const LINE = {
@@ -495,7 +446,7 @@ test('form logwork của Check-out chiều: chọn hạng mục có mô tả th�
     { name: 'Dev', description: 'Viết và sửa code' },
     { name: 'Meeting', description: null },
   ];
-  setup(afternoonCheckOut({ kind: 'open' }, { required: true, categories, entries: [] }));
+  setup(afternoonCheckOut({ kind: 'open' }, logworkEditor({ categories })));
   renderRoute('/');
   const form = within(await screen.findByRole('form', { name: 'Add logwork' }));
   const pick = async (name: string) => {
@@ -596,7 +547,7 @@ test('xóa dòng logwork gửi deleteLogwork với lineId sau khi xác nhận', 
 });
 
 test('không có hạng mục đang dùng: form hiện thông báo, không thêm được dòng (#67)', async () => {
-  setup(afternoonCheckOut({ kind: 'open' }, { required: true, categories: [], entries: [] }));
+  setup(afternoonCheckOut({ kind: 'open' }, logworkEditor({ categories: [] })));
   renderRoute('/');
   const form = await screen.findByRole('form', { name: 'Add logwork' });
   expect(within(form).getByText('No logwork categories yet. Ask Admin to add one.')).toBeInTheDocument();
@@ -622,7 +573,7 @@ test('sửa dòng có hạng mục ngừng dùng: form giữ hạng mục đó v
 });
 
 test('đã check-out: khối logwork vẫn hiện để thêm dòng; dòng có giờ và link PR rút gọn', async () => {
-  setup(afternoonCheckOut({ kind: 'done', outAt: '2026-12-01T10:30:00.000Z', note: null }, editor([LINE])));
+  setup(afternoonCheckOut(doneOut({ outAt: '2026-12-01T10:30:00.000Z' }), editor([LINE])));
   renderRoute('/');
   fireEvent.click(await screen.findByRole('button', { name: /Today's logwork/ }));
   const list = await screen.findByRole('list', { name: "Today's logwork" });
@@ -638,7 +589,7 @@ describe('Out trước giờ hết ca kèm ghi chú mốc', () => {
   const TEN = '2026-12-01T03:00:00.000Z';
   const EARLY = { kind: 'early', endsAt: NOON } as const;
   const NOTE_BOX = { name: /Reason for leaving early/ };
-  const morning = (out: TodayPunchDto) => today({ now: TEN, punches: [checkIn('MORNING', doneIn('MORNING')), out] });
+  const morning = (out: TodayPunchDto) => today({ now: TEN, punches: [checkIn('MORNING', doneIn()), out] });
 
   test('ca đã có In, trước giờ hết ca: có form Out sớm; ca chưa có In thì chỉ có giờ mở, không form', async () => {
     setup(morning(checkOut('MORNING', EARLY)));
@@ -658,10 +609,7 @@ describe('Out trước giờ hết ca kèm ghi chú mốc', () => {
   test('nút Out sớm khóa tới khi gõ ghi chú (khoảng trắng không tính); gửi punch Check-out kèm ghi chú', async () => {
     const done: ActionResultDto = {
       kind: 'view',
-      view: {
-        kind: 'checkOut',
-        view: { personnelId: 'P1', workDate: DAY, shift: 'MORNING', logworkEditor: null, state: { kind: 'done', outAt: TEN, note: 'Đi khám bệnh' } },
-      },
+      view: checkOut('MORNING', doneOut({ outAt: TEN, note: 'Đi khám bệnh' })).view,
     };
     const mock = setup(morning(checkOut('MORNING', EARLY)), memberMe, { 'POST /api/actions': () => json(done) });
     renderRoute('/');
@@ -693,7 +641,7 @@ describe('Out trước giờ hết ca kèm ghi chú mốc', () => {
   });
 
   test('đã Out sớm: hiện giờ Out và ghi chú, không còn form', async () => {
-    setup(morning(checkOut('MORNING', { kind: 'done', outAt: TEN, note: 'Đi khám bệnh' })));
+    setup(morning(checkOut('MORNING', doneOut({ outAt: TEN, note: 'Đi khám bệnh' }))));
     renderRoute('/');
     const region = await screen.findByRole('region', { name: 'Morning shift' });
     expect(within(region).getByText('Đi khám bệnh')).toBeInTheDocument();
@@ -763,7 +711,7 @@ describe('tải lại theo tín hiệu realtime', () => {
     let calls = 0;
     return setup(() => {
       calls++;
-      return json(today({ punches: [checkIn('MORNING', calls === 1 ? { kind: 'open' } : doneIn('MORNING'))] }));
+      return json(today({ punches: [checkIn('MORNING', calls === 1 ? { kind: 'open' } : doneIn())] }));
     });
   }
 
@@ -862,14 +810,7 @@ describe('tải lại theo tín hiệu realtime', () => {
 });
 
 describe('đang gõ lý do đi muộn khi trang tải lại ngầm', () => {
-  const lateIn = (late: Extract<CheckInViewDto['state'], { kind: 'done' }>['late']): CheckInViewDto['state'] => ({
-    kind: 'done',
-    inAt: '2026-12-01T01:20:00.000Z',
-    late,
-    outAt: null,
-    note: null,
-    acceptsNote: false,
-  });
+  const lateIn = (late: Extract<CheckInViewDto['state'], { kind: 'done' }>['late']) => doneIn({ inAt: '2026-12-01T01:20:00.000Z', late });
   const ASK = lateIn({ kind: 'askReason', lateMinutes: 20 });
   const SENT = lateIn({ kind: 'graceRequested', lateMinutes: 20 });
   const SKIPPED = lateIn({ kind: 'reasonSkipped', lateMinutes: 20 });
@@ -940,7 +881,7 @@ describe('đang gõ lý do đi muộn khi trang tải lại ngầm', () => {
   });
 
   test('tự gửi lý do trên thiết bị này: không báo cập nhật từ thiết bị khác', async () => {
-    const sent: ActionResultDto = { kind: 'view', view: { kind: 'checkIn', view: { personnelId: 'P1', workDate: DAY, shift: 'MORNING', state: SENT } } };
+    const sent: ActionResultDto = { kind: 'view', view: checkIn('MORNING', SENT).view };
     const mock = setupLate(SENT, { 'POST /api/actions': () => json(sent) });
     renderRoute('/');
     await typeReason('Kẹt xe ở cầu');
@@ -959,14 +900,7 @@ describe('Ghi chú mốc cho In muộn không được ân hạn', () => {
     late: Extract<CheckInViewDto['state'], { kind: 'done' }>['late'],
     note: string | null = null,
     acceptsNote = false,
-  ): CheckInViewDto['state'] => ({
-    kind: 'done',
-    inAt: '2026-12-01T01:40:00.000Z',
-    late,
-    outAt: null,
-    note,
-    acceptsNote,
-  });
+  ) => doneIn({ inAt: '2026-12-01T01:40:00.000Z', late, note, acceptsNote });
   const morning = (state: CheckInViewDto['state']) => today({ punches: [checkIn('MORNING', state), checkOut('MORNING', { kind: 'open' })] });
 
   test('ô ghi chú tùy chọn chỉ hiện khi muộn không được ân hạn (ineligible)', async () => {
@@ -999,10 +933,7 @@ describe('Ghi chú mốc cho In muộn không được ân hạn', () => {
   test('lưu ghi chú: gửi lateReason; ghi chú đã lưu hiện ra, ô nhập biến mất', async () => {
     const saved: ActionResultDto = {
       kind: 'view',
-      view: {
-        kind: 'checkIn',
-        view: { personnelId: 'P1', workDate: DAY, shift: 'MORNING', state: lateIn({ kind: 'ineligible', lateMinutes: 40, why: 'TOO_LATE' }, 'Kẹt xe') },
-      },
+      view: checkIn('MORNING', lateIn({ kind: 'ineligible', lateMinutes: 40, why: 'TOO_LATE' }, 'Kẹt xe')).view,
     };
     // Sau lượt gửi, trang tải lại /api/today: trả ghi chú đã lưu.
     let note: string | null = null;

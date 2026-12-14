@@ -4,25 +4,18 @@ import type {
   AttendanceDetailDto,
   AttendanceTableDto,
   AttendanceTableRowDto,
-  MeDto,
   PunchSlotDto,
   ShiftStatusDto,
 } from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, mockApi, renderRoute } from '@/test-utils';
+import { adminMe } from '@/testing/me';
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-
-const adminMe: MeDto = {
-  upn: 'a@x.vn',
-  isOwner: false,
-  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
-  employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null },
-};
 
 const people: AdminEmployeeOptionDto[] = [
   { personnelId: 'P1', label: 'P1 - Nguyễn Văn A (Dev)' },

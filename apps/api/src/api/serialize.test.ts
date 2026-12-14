@@ -1,8 +1,8 @@
 import type { RequestStatus as RequestStatusDto, ViewDto } from '@hr-portal/contract';
 import { expect, expectTypeOf, test } from 'vitest';
 import type { ActionResult, View } from '../bot/view.js';
-import type { Employee } from '../shared/model/employee.js';
 import type { HrRequest, RequestStatus } from '../shared/model/request.js';
+import { makeEmployee, unitOf } from '../shared/testing/fixtures.js';
 import { parseLocalDate } from '../shared/time.js';
 import { toActionDto, toDto } from './serialize.js';
 
@@ -119,22 +119,15 @@ test('approval: request, punches (có null và null cả khối) và mọi state
 });
 
 test('approval: requester là Employee đầy đủ (handler đưa nguyên object vào) thì DTO chỉ còn 3 trường, không lộ PII', () => {
-  const fullEmployee: Employee = {
+  const fullEmployee = makeEmployee({
     id: 'sp-1',
     personnelId: 'TNM001',
     fullName: 'A',
     email: 'tnm001@tenomad.test',
-    unit: { id: 'UNIT-Ocean', name: 'Ocean' },
-    role: 'Member',
-    attendanceRequired: true,
-    logworkRequired: true,
-    active: true,
+    unit: unitOf('Ocean'),
     startDate: DAY,
-    endDate: null,
     unitHistory: 'x',
-    shortName: null,
-    clickUpSyncEnabled: false,
-  };
+  });
   const dto = toDto({
     kind: 'approval',
     view: { request, requester: fullEmployee, punches: null, state: { kind: 'forbidden' } },

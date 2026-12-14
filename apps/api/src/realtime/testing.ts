@@ -12,6 +12,7 @@ import { buildService } from '../service.js';
 import { FakeClock } from '../shared/fakes/fake-clock.js';
 import type { Employee } from '../shared/model/employee.js';
 import { testConfig } from '../shared/testing/config.js';
+import { newEmployee } from '../shared/testing/fixtures.js';
 import { parseLocalDate, type LocalDate } from '../shared/time.js';
 import { sessionCookie, stubLogin, TEST_ORIGIN } from '../site/testing.js';
 
@@ -119,19 +120,8 @@ export async function realtimeSetup(at = '08:05') {
     baseUrl: TEST_ORIGIN,
     clock,
   });
-  const employee = (p: Person, active = true) => ({
-    ...p,
-    email: upnOf(p.personnelId),
-    unit: null,
-    attendanceRequired: true,
-    logworkRequired: p.role !== 'Admin',
-    active,
-    startDate: parseLocalDate('2026-01-01'),
-    endDate: null,
-    unitHistory: null,
-    shortName: null,
-    clickUpSyncEnabled: false,
-  });
+  const employee = (p: Person, active = true) =>
+    newEmployee({ ...p, email: upnOf(p.personnelId), unit: null, logworkRequired: p.role !== 'Admin', active });
   for (const p of PEOPLE) await pg.writer.upsertEmployee(employee(p));
   // Site gốc của `testConfig` là `TEST_ORIGIN`; Ngày go-live 2026-12-01.
   const service = await buildService(testConfig(), {

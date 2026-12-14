@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Employee } from '../../shared/model/employee.js';
+import { makeEmployee } from '../../shared/testing/fixtures.js';
 import { keepExistingFields, parseEmployees, parseHolidayDates, parseHolidays, parseLeaves } from './hr-csv.js';
 
 /** Danh mục Unit của các ca test: Dev đang dùng, Old đã ngừng dùng. */
@@ -218,22 +219,15 @@ describe('parseHolidayDates', () => {
 describe('keepExistingFields (import:hr)', () => {
   /** TNM001 đã có trong DB, có tên ngắn và đã bật Sync ClickUp. */
   const EXISTING: Employee[] = [
-    {
+    makeEmployee({
       id: '7',
       personnelId: 'TNM001',
       fullName: 'Nguyễn An',
       email: 'an@tenomad.com',
-      unit: null,
-      role: 'Member',
-      attendanceRequired: true,
-      logworkRequired: true,
-      active: true,
       startDate: '2026-01-05' as Employee['startDate'],
-      endDate: null,
-      unitHistory: null,
       shortName: 'An.N',
       clickUpSyncEnabled: true,
-    },
+    }),
   ];
   const rowsOf = (text: string) => parseEmployees(text, null).rows;
 

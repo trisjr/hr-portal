@@ -4,6 +4,7 @@ import { emptyRecord } from '../bot/punches.js';
 import { vn } from '../bot/testing/fixtures.js';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import type { AttendanceRepo } from '../shared/ports/repos.js';
+import { newEmployee, unitOf } from '../shared/testing/fixtures.js';
 import { parseLocalDate, type LocalDate } from '../shared/time.js';
 import { refreshLogwork, refreshRecords } from './refresh.js';
 import { createHarness, type Harness } from './testing/harness.js';
@@ -170,21 +171,9 @@ describe('refreshLogwork (Q17)', () => {
     const h = createHarness({
       now: vn(D, '18:00'),
       goLiveDate: D,
-      employees: ['TNM001', 'TNM002', 'TNM003', 'TNM010'].map((p) => ({
-        personnelId: p,
-        fullName: p,
-        email: `${p.toLowerCase()}@tenomad.test`,
-        unit: { id: 'UNIT-Ocean', name: 'Ocean' },
-        role: 'Member' as const,
-        attendanceRequired: true,
-        logworkRequired: true,
-        active: true,
-        startDate: d('2026-01-01'),
-        endDate: null,
-        unitHistory: null,
-        shortName: null,
-        clickUpSyncEnabled: false,
-      })),
+      employees: ['TNM001', 'TNM002', 'TNM003', 'TNM010'].map((p) =>
+        newEmployee({ personnelId: p, fullName: p, unit: unitOf('Ocean') }),
+      ),
     });
     await seed(h, 'TNM001', D, { logworkStatus: 'MISSING' });
     await seed(h, 'TNM002', D, { logworkStatus: 'LOGGED', clickUpTasks: 'cũ' });

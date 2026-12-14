@@ -4,7 +4,6 @@ import type {
   LogworkDayDto,
   LogworkEntryDto,
   LogworkMonthDto,
-  MeDto,
   PersonalAccessTokenCreatedDto,
   PersonalAccessTokenDto,
 } from '@hr-portal/contract';
@@ -14,7 +13,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '@/App';
 import { todayVn } from '@/lib/format';
 import { SessionProvider } from '@/session';
-import { NO_RIGHTS } from '@/test-permissions';
+import { LOGWORK_CATEGORIES } from '@/testing/logwork';
+import { meDto } from '@/testing/me';
 import '@/styles/index.css';
 
 /**
@@ -31,12 +31,6 @@ const TODAY = todayVn();
 const THIS_MONTH = TODAY.slice(0, 7);
 const LAST_MONTH = new Date(Date.UTC(Number(THIS_MONTH.slice(0, 4)), Number(THIS_MONTH.slice(5)) - 2, 1)).toISOString().slice(0, 7);
 const month = state === 'open' || state === 'loading' || state === 'error' ? THIS_MONTH : LAST_MONTH;
-const CATEGORIES = [
-  { name: 'Dev', description: 'Viết, sửa và kiểm thử code' },
-  { name: 'Review', description: 'Đọc và góp ý PR của người khác' },
-  { name: 'Meeting', description: null },
-  { name: 'Support', description: null },
-];
 
 /** Mẫu dòng của một ngày; `at` là giờ thêm `HH:MM` trong chính ngày đó. */
 const LINES: (Omit<LogworkEntryDto, 'lineId' | 'addedAt'> & { at: string })[][] = [
@@ -91,7 +85,7 @@ const page = (): LogworkMonthDto => {
     person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn Ánh' },
     closesAt,
     closed: state === 'closed',
-    categories: CATEGORIES,
+    categories: LOGWORK_CATEGORIES,
     drafts: [],
   };
   if (state === 'optional') return { ...base, required: false, days: [...days].reverse() };
@@ -119,13 +113,11 @@ function write(fields: Extract<ActionRequestDto, { verb: 'addLogwork' | 'editLog
   return { kind: 'message', text: 'Saved.' };
 }
 
-const me: MeDto = {
+const me = meDto('Member', {
   upn: 'anh@tenomad.vn',
-  isOwner: false,
   logworkMcpEnabled: true,
-  can: NO_RIGHTS,
   employee: { personnelId: 'TNM001', fullName: 'Nguyễn Văn Ánh', role: 'Member', unit: 'Kỹ thuật' },
-};
+});
 
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
 

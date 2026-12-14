@@ -1,19 +1,13 @@
-import type { ActionResultDto, MeDto } from '@hr-portal/contract';
+import type { ActionResultDto } from '@hr-portal/contract';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, mockApi, renderRoute } from '@/test-utils';
+import { adminMe, meDto, memberMe, ownerMe } from '@/testing/me';
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-
-const adminMe: MeDto = {
-  upn: 'a@x.vn',
-  isOwner: false,
-  can: { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true },
-  employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null },
-};
 
 const ready = (month: string): ActionResultDto => ({
   kind: 'view',
@@ -111,7 +105,7 @@ test('lượt sau thay kết quả lượt trước', async () => {
 
 test('không phải Admin hiện 403, không có form', async () => {
   const mock = mockApi({
-    'GET /api/me': () => json({ upn: 'm@x.vn', isOwner: false, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false }, employee: { personnelId: 'P1', fullName: 'A', role: 'Member', unit: null } } satisfies MeDto),
+    'GET /api/me': () => json(memberMe),
   });
   renderRoute('/admin/xuat-cong');
   expect(await screen.findByText('Only Admin and CEO can access this page.')).toBeInTheDocument();
@@ -121,7 +115,7 @@ test('không phải Admin hiện 403, không có form', async () => {
 });
 
 test('owner không có hồ sơ cũng nhận 403', async () => {
-  mockApi({ 'GET /api/me': () => json({ upn: 'o@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null } satisfies MeDto) });
+  mockApi({ 'GET /api/me': () => json(ownerMe) });
   renderRoute('/admin/xuat-cong');
   expect(await screen.findByText('Only Admin and CEO can access this page.')).toBeInTheDocument();
 });
@@ -137,7 +131,7 @@ test('nút chọn nhanh Last month điền đúng tháng liền trước', async
 });
 
 describe('Sync Bảng giờ tay', () => {
-  const syncMe: MeDto = { ...adminMe, timesheetSyncEnabled: true };
+  const syncMe = meDto('Admin', { timesheetSyncEnabled: true });
   const setupSync = (extra: Parameters<typeof mockApi>[0] = {}) => mockApi({ 'GET /api/me': () => json(syncMe), ...extra });
   const syncButton = () => screen.findByRole('button', { name: 'Sync now' });
 

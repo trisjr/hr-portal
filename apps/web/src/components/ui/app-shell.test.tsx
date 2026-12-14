@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import { SessionProvider } from '@/session';
+import { meDto, ownerMe } from '@/testing/me';
 import { AppShell } from './app-shell';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -11,12 +12,7 @@ const NONE: MeDto['can'] = { adminRights: false, manageHrData: false, seeReports
 const ALL: MeDto['can'] = { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true };
 
 /** Người xem có hồ sơ nhân viên, mô tả bằng quyền server gửi; vai trong hồ sơ không ảnh hưởng nav. */
-const viewer = (can: Partial<MeDto['can']> = {}): MeDto => ({
-  upn: 'a@x.vn',
-  isOwner: false,
-  can: { ...NONE, ...can },
-  employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Member', unit: null },
-});
+const viewer = (can: Partial<MeDto['can']> = {}): MeDto => meDto('Member', { can: { ...NONE, ...can } });
 
 async function renderShell(me: MeDto, path = '/') {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(me), { status: 200 })));
@@ -67,7 +63,7 @@ test('Attendance detail trỏ tới /chi-tiet-cham-cong, breadcrumb Attendance d
 });
 
 test('owner không có employee vẫn thấy Employees và Reports, hiện UPN thay tên', async () => {
-  const names = await renderShell({ upn: 'owner@x.vn', isOwner: true, can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false }, employee: null });
+  const names = await renderShell(ownerMe);
   expect(names).toEqual(['Today', 'Overview', 'Employees', 'Units', 'Holidays', 'Reports']);
   expect(screen.getByText('owner@x.vn')).toBeInTheDocument();
 });

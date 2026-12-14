@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { D, SHIFTS, at, fullDay, record, t } from './fixtures.js';
+import { D, at, fullDay, record, t } from './fixtures.js';
+import { SHIFTS } from '../shared/testing/fixtures.js';
 import { isOnShift, isShiftClosed, shiftEarlyMinutes, shiftLateMinutes } from './shift.js';
 
 describe('shiftLateMinutes', () => {

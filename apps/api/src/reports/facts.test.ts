@@ -4,18 +4,8 @@ import { parseLocalDate as d } from '../shared/time.js';
 import { isEligible } from '../shared/model/employee.js';
 import { buildFacts, type FactsInput } from './facts.js';
 import { onTimeRate } from './metrics/rates.js';
-import {
-  ctxAt,
-  makeDataset,
-  makeEmployee,
-  makeRecord,
-  makeRequest,
-  PEOPLE,
-  punch,
-  SHIFTS,
-  unitOf,
-  world,
-} from './testing/fixtures.js';
+import { ctxAt, makeDataset, makeRecord, makeRequest, PEOPLE, punch, world } from './testing/fixtures.js';
+import { makeEmployee, SHIFTS, unitOf } from '../shared/testing/fixtures.js';
 import { scriptedRules } from './testing/scripted-rules.js';
 
 function input(over: Partial<FactsInput> = {}): FactsInput {
@@ -53,8 +43,8 @@ test('buildFacts: Unit theo record.unit, ngày không có bản ghi theo Employe
 
 test('buildFacts: Active = Không mà EndDate = null bị loại', () => {
   const dataset = world();
-  dataset.employees.push(makeEmployee({ personnelId: 'TNM800', active: false, endDate: null }));
-  dataset.employees.push(makeEmployee({ personnelId: 'TNM801', active: false, endDate: d('2026-12-01') }));
+  dataset.employees.push(makeEmployee({ personnelId: 'TNM800', unit: unitOf('Mountain'), active: false, endDate: null }));
+  dataset.employees.push(makeEmployee({ personnelId: 'TNM801', unit: unitOf('Mountain'), active: false, endDate: d('2026-12-01') }));
   const ids = buildFacts(input({ dataset })).map((f) => f.personnelId);
   expect(ids).not.toContain('TNM800');
   expect(ids).toContain('TNM801');
@@ -62,7 +52,7 @@ test('buildFacts: Active = Không mà EndDate = null bị loại', () => {
 
 test('buildFacts: ngoài StartDate–EndDate vẫn có fact nhưng eligible = false', () => {
   const dataset = world();
-  dataset.employees.push(makeEmployee({ personnelId: 'TNM801', active: false, endDate: d('2026-12-01') }));
+  dataset.employees.push(makeEmployee({ personnelId: 'TNM801', unit: unitOf('Mountain'), active: false, endDate: d('2026-12-01') }));
   const fact = buildFacts(input({ dataset })).find((f) => f.personnelId === 'TNM801')!;
   expect(fact.eligible).toBe(false);
   expect(fact.shifts.map((s) => s.cell)).toEqual(['—', '—']);
@@ -155,7 +145,7 @@ test('buildFacts: status từ computeDay, cell và vi phạm từ describeDay', 
     shortfall: 15,
     dayViolations: ['NO_LOGWORK'],
   }));
-  const fact = buildFacts(input({ rules, dataset: makeDataset({ employees: [makeEmployee()] }) }))[0]!;
+  const fact = buildFacts(input({ rules, dataset: makeDataset({ employees: [makeEmployee({ unit: unitOf('Mountain') })] }) }))[0]!;
   expect(fact.shifts[0].status).toBe('LATE');
   expect(fact.shifts[0].cell).toBe('PENDING');
   expect(fact.shifts[0].graced).toBe(true);
@@ -165,10 +155,10 @@ test('buildFacts: status từ computeDay, cell và vi phạm từ describeDay', 
 });
 
 test('isEligible: StartDate và EndDate lấy cả hai đầu', () => {
-  const e = makeEmployee({ startDate: d('2026-12-07'), endDate: d('2026-12-15') });
+  const e = makeEmployee({ unit: unitOf('Mountain'), startDate: d('2026-12-07'), endDate: d('2026-12-15') });
   expect(isEligible(e, d('2026-12-06'))).toBe(false);
   expect(isEligible(e, d('2026-12-07'))).toBe(true);
   expect(isEligible(e, d('2026-12-15'))).toBe(true);
   expect(isEligible(e, d('2026-12-16'))).toBe(false);
-  expect(isEligible(makeEmployee({ attendanceRequired: false }), d('2026-12-08'))).toBe(false);
+  expect(isEligible(makeEmployee({ unit: unitOf('Mountain'), attendanceRequired: false }), d('2026-12-08'))).toBe(false);
 });

@@ -18,8 +18,9 @@ export default tseslint.config(
   },
   {
     // Chữ hiện trên UI viết tiếng Anh; giá trị domain là mã (`MORNING`, `ACCEPTED`, mã HR như `Ô`), chỉ dùng để so sánh và tra nhãn.
+    // Dữ liệu mẫu của test và trang dev (`src/testing`) không phải chữ của UI.
     files: ['src/**/*.tsx', 'src/**/*.ts'],
-    ignores: ['**/*.test.ts', '**/*.test.tsx', 'src/dev/**'],
+    ignores: ['**/*.test.ts', '**/*.test.tsx', 'src/dev/**', 'src/testing/**'],
     rules: {
       'no-restricted-syntax': ['error', ...uiCopySelectors()],
     },

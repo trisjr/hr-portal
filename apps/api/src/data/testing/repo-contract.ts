@@ -29,6 +29,7 @@ import type {
   TimesheetHashRepo,
   UnitRepo,
 } from '../../shared/ports/repos.js';
+import { newEmployee } from '../../shared/testing/fixtures.js';
 import { parseLocalDate, type LocalDate } from '../../shared/time.js';
 
 const d = parseLocalDate;
@@ -76,21 +77,12 @@ export type ContractGroup =
   | 'timesheetHashes'
   | 'exports';
 
-export const employee: Omit<Employee, 'id'> = {
+export const employee: Omit<Employee, 'id'> = newEmployee({
   personnelId: 'TNM001',
   fullName: 'Nguyễn Văn A',
   email: 'a@tenomad.com',
-  unit: null,
-  role: 'Member',
-  attendanceRequired: true,
-  logworkRequired: true,
-  active: true,
   startDate: d('2025-01-01'),
-  endDate: null,
-  unitHistory: null,
-  shortName: null,
-  clickUpSyncEnabled: false,
-};
+});
 
 export function request(patch: Partial<NewHrRequest> = {}): NewHrRequest {
   return {
