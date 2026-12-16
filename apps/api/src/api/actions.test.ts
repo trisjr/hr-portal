@@ -1,11 +1,12 @@
 import type { ActionResultDto, ViewDto } from '@hr-portal/contract';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, onTestFinished, test } from 'vitest';
 import { emptyRecord } from '../bot/punches.js';
 import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { runClock } from '../jobs/testing/day.js';
 import { createHarness, type Harness } from '../jobs/testing/harness.js';
 import { buildFacts } from '../reports/facts.js';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
+import { APPROVALS_TOPIC, ATTENDANCE_TOPIC, type Signal } from '../shared/ports/events.js';
 import { parseLocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
@@ -511,6 +512,20 @@ describe('POST /api/actions: Xóa mốc', () => {
     expect((await personRecord(h, 'TNM001'))?.inMorning).toBeNull();
     const rows = await h.repos.logs.listInRange(D, D);
     expect(rows.at(-1)).toMatchObject({ source: 'ADMIN_PROXY', field: 'InMorning', newValue: null, reason: 'chấm nhầm người' });
+  });
+
+  test('xóa In chấm hộ làm phát sinh ca vắng: Attendance detail nhận tín hiệu sau khi ca vắng đổi', async () => {
+    const { h, as } = setupVerbs('15:00');
+    await as(ADMIN)({ verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: DAY, time: '08:00', reason: 'quên bấm' });
+    const signals: Signal[] = [];
+    const detach = h.siteDeps.events.connect('TNM020', [APPROVALS_TOPIC, ATTENDANCE_TOPIC], {
+      send: (signal) => signals.push(signal),
+      close: () => undefined,
+    });
+    onTestFinished(detach);
+    await as(ADMIN)(removal);
+    expect(signals).toContain('approvals');
+    expect(signals.lastIndexOf('attendance')).toBeGreaterThan(signals.indexOf('approvals'));
   });
 
   test('Member gửi removePunch: bị từ chối, mốc giữ nguyên', async () => {
