@@ -1,4 +1,5 @@
 import { datasetCalendar } from '../dataset-loader.js';
+import { isProxyPunchLog } from '../../shared/model/adjustment-log.js';
 import type { LeaveHalf, LeaveType } from '../../shared/model/leave.js';
 import type { RequestType } from '../../shared/model/request.js';
 import type { ReportDocument } from '../../shared/ports/reports.js';
@@ -115,7 +116,7 @@ export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyD
     leaves: leaveEntries(eligible),
     missing,
     exceptions: {
-      proxyCases: countDistinct(logsOfDay.filter((l) => l.source === 'ADMIN_PROXY').map((l) => l.recordId)),
+      proxyCases: countDistinct(logsOfDay.filter(isProxyPunchLog).map((l) => l.recordId)),
       dataErrors: errors.length,
     },
     pending,

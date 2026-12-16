@@ -5,15 +5,12 @@ import { addDays, instantAt, localDateOf, type LocalDate } from '../../shared/ti
 import type { ActionData } from '../action-data.js';
 import { writeDay } from '../day-write.js';
 import { voidAbsentShift } from '../handlers/absence.js';
-import type { BotDeps } from '../deps.js';
-import { SLOT_LABELS } from '../labels.js';
-import { applyPunch, shiftOf } from '../punches.js';
+import { notice, type BotDeps } from '../deps.js';
+import { PROXY_ADMIN_ONLY, SLOT_LABELS } from '../labels.js';
+import { applyPunch, inShiftOf, shiftOf } from '../punches.js';
 import { viewResult, type ActionResult } from '../view.js';
 
 type Proxy = Extract<ActionData, { verb: 'proxy' }>;
-
-const ADMIN_ONLY = 'Only Admin and CEO can access the Proxy punch page.';
-const refuse = (text: string): ActionResult => ({ kind: 'message', text });
 
 const inScope = (e: Employee, date: LocalDate) =>
   e.active && e.attendanceRequired && e.startDate <= date && (e.endDate === null || e.endDate >= date);
@@ -39,8 +36,8 @@ async function proxyWrite(deps: BotDeps, actor: Employee, a: Proxy, employee: Em
         overwrite,
       }),
   });
-  if (written.changes.length > 0 && (a.slot === 'inMorning' || a.slot === 'inAfternoon')) {
-    const shift = shiftOf(a.slot);
+  const shift = inShiftOf(a.slot);
+  if (written.changes.length > 0 && shift !== null) {
     await voidAbsentShift(deps, { person: employee, workDate: a.workDate, shift, inAt: at, actor: actor.personnelId, now });
   }
   return written;
@@ -49,15 +46,15 @@ async function proxyWrite(deps: BotDeps, actor: Employee, a: Proxy, employee: Em
 /** Chấm hộ, trang `/admin/cham-ho` (design mục 9, C13). */
 export async function submitProxy(deps: BotDeps, actor: Employee, a: Proxy): Promise<ActionResult> {
   const now = deps.clock.now();
-  if (!hasAdminRights(actor.role)) return refuse(ADMIN_ONLY);
-  if (a.reason.trim() === '') return refuse('Reason is required.');
-  if (a.workDate > localDateOf(now)) return refuse('Cannot record a proxy punch for a future date.');
+  if (!hasAdminRights(actor.role)) return notice(PROXY_ADMIN_ONLY);
+  if (a.reason.trim() === '') return notice('Reason is required.');
+  if (a.workDate > localDateOf(now)) return notice('Cannot record a proxy punch for a future date.');
   const what = `${SLOT_LABELS[a.slot]} at ${a.time} on ${formatDate(a.workDate)}`;
 
   const employees = await deps.employees.list();
   if (a.mode === 'one') {
     const employee = employees.find((e) => e.personnelId === a.personnelId);
-    if (!employee) return refuse('Select an employee.');
+    if (!employee) return notice('Select an employee.');
     const { changes } = await proxyWrite(deps, actor, a, employee, now, true);
     return viewResult({
       kind: 'notice',
@@ -72,7 +69,7 @@ export async function submitProxy(deps: BotDeps, actor: Employee, a: Proxy): Pro
 
   const calendar = await loadCalendar(deps, a.workDate, addDays(a.workDate, 31));
   if (!deps.rules.isWorkingDay(a.workDate, calendar)) {
-    return refuse('Company-wide mode does not apply to holidays or weekends.');
+    return notice('Company-wide mode does not apply to holidays or weekends.');
   }
   const shift = shiftOf(a.slot);
   const leaves = await deps.leaves.listInRange(a.workDate, a.workDate);

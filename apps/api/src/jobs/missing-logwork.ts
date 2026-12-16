@@ -4,7 +4,7 @@ import { recordIdOf, type AttendanceRecord, type ShiftStatus } from '../shared/m
 import { mustLogwork } from '../shared/model/employee.js';
 import { isOpenRequest } from '../shared/model/request.js';
 import type { LocalDate } from '../shared/time.js';
-import { isScheduled } from './recipients.js';
+import { isScheduled } from '../domain/schedule.js';
 import type { SendItem } from './send.js';
 import type { JobContext } from './types.js';
 

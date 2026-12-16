@@ -24,11 +24,11 @@ export type { PunchTrigger };
 /** Thiết bị bấm của lượt tự bấm không qua HTTP (test, script): không biết IP lẫn User-Agent. */
 export const UNKNOWN_DEVICE: PunchDevice = { ip: 'unknown', userAgent: null };
 
-/** `source = null`: nhân viên tự bấm, không ghi log điều chỉnh. */
+/** `source = null`: nhân viên tự bấm, không ghi log điều chỉnh. `newValue = null`: mốc bị xóa (Xóa mốc). */
 export interface PunchChange {
   slot: PunchSlot;
   oldValue: Date | null;
-  newValue: Date;
+  newValue: Date | null;
   source: AdjustmentSource | null;
 }
 
@@ -82,6 +82,11 @@ export function shiftOf(slot: PunchSlot): ShiftName {
   return slot === 'inMorning' || slot === 'outMorning' ? 'MORNING' : 'AFTERNOON';
 }
 
+/** Ca của mốc In `slot`; `null` nếu `slot` là mốc Out. */
+export function inShiftOf(slot: PunchSlot): ShiftName | null {
+  return slot === 'inMorning' || slot === 'inAfternoon' ? shiftOf(slot) : null;
+}
+
 const withItem = <T>(list: T[], item: T): T[] => (list.includes(item) ? list : [...list, item]);
 
 export interface ApplyPunchInput {
@@ -124,4 +129,21 @@ export function applyPunch(i: ApplyPunchInput): { record: AttendanceRecord; chan
   ];
 
   return { record, changes };
+}
+
+/**
+ * Xóa mốc, hàm thuần: slot về `null`, nguồn và Ghi chú mốc của slot mất theo; Nguồn mốc của bản ghi giữ nguyên vì là tập
+ * mọi nguồn đã từng ghi. Chỉ xóa mốc chấm hộ: slot trống hoặc không còn là mốc chấm hộ (vừa bị ghi khác) thì không đổi gì.
+ */
+export function removePunch(current: AttendanceRecord, slot: PunchSlot): { record: AttendanceRecord; changes: PunchChange[] } {
+  const old = current[slot];
+  if (old === null || current.punchOrigins[slot]?.trigger !== 'proxy') return { record: { ...current }, changes: [] };
+  const punchOrigins = { ...current.punchOrigins };
+  const punchNotes = { ...current.punchNotes };
+  delete punchOrigins[slot];
+  delete punchNotes[slot];
+  return {
+    record: { ...current, [slot]: null, punchOrigins, punchNotes },
+    changes: [{ slot, oldValue: old, newValue: null, source: LOG_SOURCE.proxy }],
+  };
 }

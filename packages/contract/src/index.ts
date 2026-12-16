@@ -398,7 +398,9 @@ export type ActionRequestDto =
       workDate: LocalDateStr;
       time: string;
       reason?: string;
-    };
+    }
+  /** Xóa mốc: gỡ một mốc do chấm hộ ghi trên trang Chấm hộ, chế độ một người. */
+  | { verb: 'removePunch'; personnelId: string; slot: PunchSlotDto; workDate: LocalDateStr; reason?: string };
 
 export type ActionVerb = ActionRequestDto['verb'];
 
@@ -417,6 +419,7 @@ export const ACTION_VERBS = [
   'decideAbsence',
   'reopen',
   'proxy',
+  'removePunch',
 ] as const satisfies readonly ActionVerb[];
 
 /** Một thẻ chấm công hôm nay. Khung chưa mở là trạng thái `notOpen` của chính thẻ. */
