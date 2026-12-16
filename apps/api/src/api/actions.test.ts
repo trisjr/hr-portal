@@ -446,10 +446,12 @@ describe('POST /api/actions: duyệt đơn', () => {
 const personRecord = async (h: ReturnType<typeof setup>['h'], id: string) =>
   (await h.repos.attendance.listInRange(D, D)).find((r) => r.personnelId === id);
 
+/** Chấm hộ một người: In sáng 08:00 ngày `DAY` cho TNM001. */
+const proxy = (patch: Record<string, string> = {}) => ({
+  verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: DAY, time: '08:00', reason: 'lỗi mạng sáng nay', ...patch,
+});
+
 describe('POST /api/actions: chấm hộ', () => {
-  const proxy = (patch: Record<string, string> = {}) => ({
-    verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: DAY, time: '08:00', reason: 'lỗi mạng sáng nay', ...patch,
-  });
 
   test('one: ghi đè mốc đã có và tạo log ADMIN_PROXY', async () => {
     const { h, as, seed, json } = setupVerbs('15:00');
@@ -501,7 +503,7 @@ describe('POST /api/actions: Xóa mốc', () => {
 
   test('Admin xóa mốc chấm hộ: slot trống, 1 dòng log giá trị mới null', async () => {
     const { h, as, json } = setupVerbs('15:00');
-    await as(ADMIN)({ verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: DAY, time: '08:00', reason: 'quên bấm' });
+    await as(ADMIN)(proxy());
     const res = await as(ADMIN)(removal);
     expect(res.status).toBe(200);
     expect(viewOf(await json(res))).toEqual({
@@ -516,7 +518,7 @@ describe('POST /api/actions: Xóa mốc', () => {
 
   test('xóa In chấm hộ làm phát sinh ca vắng: Attendance detail nhận tín hiệu sau khi ca vắng đổi', async () => {
     const { h, as } = setupVerbs('15:00');
-    await as(ADMIN)({ verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: DAY, time: '08:00', reason: 'quên bấm' });
+    await as(ADMIN)(proxy());
     const signals: Signal[] = [];
     const detach = h.siteDeps.events.connect('TNM020', [APPROVALS_TOPIC, ATTENDANCE_TOPIC], {
       send: (signal) => signals.push(signal),
@@ -530,7 +532,7 @@ describe('POST /api/actions: Xóa mốc', () => {
 
   test('Member gửi removePunch: bị từ chối, mốc giữ nguyên', async () => {
     const { h, as, post } = setupVerbs('15:00');
-    await as(ADMIN)({ verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: DAY, time: '08:00', reason: 'quên bấm' });
+    await as(ADMIN)(proxy());
     expect(await (await post(removal)).text()).toContain('Only Admin and CEO can access the Proxy punch page.');
     expect((await personRecord(h, 'TNM001'))?.inMorning).toEqual(vn(DAY, '08:00'));
     expect(await h.repos.logs.listInRange(D, D)).toHaveLength(1);

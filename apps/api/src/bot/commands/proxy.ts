@@ -6,7 +6,7 @@ import type { ActionData } from '../action-data.js';
 import { writeDay } from '../day-write.js';
 import { voidAbsentShift } from '../handlers/absence.js';
 import { notice, type BotDeps } from '../deps.js';
-import { ADMIN_ONLY, SLOT_LABELS } from '../labels.js';
+import { PROXY_ADMIN_ONLY, SLOT_LABELS } from '../labels.js';
 import { applyPunch, inShiftOf, shiftOf } from '../punches.js';
 import { viewResult, type ActionResult } from '../view.js';
 
@@ -46,7 +46,7 @@ async function proxyWrite(deps: BotDeps, actor: Employee, a: Proxy, employee: Em
 /** Chấm hộ, trang `/admin/cham-ho` (design mục 9, C13). */
 export async function submitProxy(deps: BotDeps, actor: Employee, a: Proxy): Promise<ActionResult> {
   const now = deps.clock.now();
-  if (!hasAdminRights(actor.role)) return notice(ADMIN_ONLY);
+  if (!hasAdminRights(actor.role)) return notice(PROXY_ADMIN_ONLY);
   if (a.reason.trim() === '') return notice('Reason is required.');
   if (a.workDate > localDateOf(now)) return notice('Cannot record a proxy punch for a future date.');
   const what = `${SLOT_LABELS[a.slot]} at ${a.time} on ${formatDate(a.workDate)}`;

@@ -106,6 +106,7 @@ function parsed<T>(parse: (s: string) => T) {
 
 const localDate = parsed(parseLocalDate);
 const localTime = parsed(parseLocalTime);
+const punchSlot = z.enum(['inMorning', 'outMorning', 'inAfternoon', 'outAfternoon']);
 const shift = z.enum(['MORNING', 'AFTERNOON']);
 const id = z.string().min(1);
 /** Ô nhập bỏ trống thì form trên site có thể không gửi khóa đó. */
@@ -182,7 +183,7 @@ const schema = z.discriminatedUnion('verb', [
     verb: z.literal('proxy'),
     mode: z.enum(['one', 'all']),
     personnelId: optionalId,
-    slot: z.enum(['inMorning', 'outMorning', 'inAfternoon', 'outAfternoon']),
+    slot: punchSlot,
     workDate: localDate,
     time: localTime,
     reason: input,
@@ -190,7 +191,7 @@ const schema = z.discriminatedUnion('verb', [
   z.object({
     verb: z.literal('removePunch'),
     personnelId: id,
-    slot: z.enum(['inMorning', 'outMorning', 'inAfternoon', 'outAfternoon']),
+    slot: punchSlot,
     workDate: localDate,
     reason: input,
   }),

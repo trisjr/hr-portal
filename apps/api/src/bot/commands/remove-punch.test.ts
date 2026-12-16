@@ -166,12 +166,7 @@ describe('Xóa mốc', () => {
 
   test('mốc chấm hộ đã đè mốc tự bấm: xóa thì slot trống, không khôi phục mốc tự bấm', async () => {
     const t = setup(NOW);
-    await seedRecord(t, 'TNM001', {
-      inMorning: at('08:00'),
-      outMorning: at('12:00'),
-      sourceAudit: ['SELF', 'ADMIN_PROXY'],
-      punchOrigins: { inMorning: SELF, outMorning: PROXY },
-    });
+    await seedProxyOut(t);
     await submit(t, removal());
     const r = await recordOf(t, 'TNM001');
     expect(r?.outMorning).toBeNull();
@@ -279,42 +274,29 @@ describe('Xóa mốc In và ca vắng', () => {
     expect(t.cards.updates).toEqual([]);
   });
 
-  test('ngày đã qua: mở lại ca vắng rồi tính lại công ngày đó', async () => {
-    const t = setup(vn('2026-12-08', '09:00'));
-    await seedCancelledAbsence(t);
-    await seedRecord(t, 'TNM001', {
-      inMorning: at('08:40'),
-      inAfternoon: at('13:30'),
-      outAfternoon: at('17:30'),
-      punchOrigins: { inMorning: PROXY, inAfternoon: SELF, outAfternoon: SELF },
+  for (const [what, seedAbsence, inMorning] of [
+    ['mở lại', seedCancelledAbsence, '08:40'],
+    ['tạo', () => Promise.resolve(), '08:00'],
+  ] as const) {
+    test(`ngày đã qua: ${what} ca vắng rồi tính lại công ngày đó`, async () => {
+      const t = setup(vn('2026-12-08', '09:00'));
+      await seedAbsence(t);
+      await seedRecord(t, 'TNM001', {
+        inMorning: at(inMorning),
+        inAfternoon: at('13:30'),
+        outAfternoon: at('17:30'),
+        punchOrigins: { inMorning: PROXY, inAfternoon: SELF, outAfternoon: SELF },
+      });
+      await submit(t, removal({ slot: 'inMorning' }));
+      expect(await t.repos.requests.get(AM)).toMatchObject({ status: 'OPEN' });
+      expect(await recordOf(t, 'TNM001')).toMatchObject({
+        inMorning: null,
+        shift1Status: 'Ro',
+        shift2Status: 'ON_TIME',
+        dailyCode: '0.5X+0.5Ro',
+      });
     });
-    await submit(t, removal({ slot: 'inMorning' }));
-    expect(await t.repos.requests.get(AM)).toMatchObject({ status: 'OPEN' });
-    expect(await recordOf(t, 'TNM001')).toMatchObject({
-      inMorning: null,
-      shift1Status: 'Ro',
-      shift2Status: 'ON_TIME',
-      dailyCode: '0.5X+0.5Ro',
-    });
-  });
-
-  test('ngày đã qua: tạo ca vắng rồi tính lại công ngày đó', async () => {
-    const t = setup(vn('2026-12-08', '09:00'));
-    await seedRecord(t, 'TNM001', {
-      inMorning: at('08:00'),
-      inAfternoon: at('13:30'),
-      outAfternoon: at('17:30'),
-      punchOrigins: { inMorning: PROXY, inAfternoon: SELF, outAfternoon: SELF },
-    });
-    await submit(t, removal({ slot: 'inMorning' }));
-    expect(await t.repos.requests.get(AM)).toMatchObject({ status: 'OPEN' });
-    expect(await recordOf(t, 'TNM001')).toMatchObject({
-      inMorning: null,
-      shift1Status: 'Ro',
-      shift2Status: 'ON_TIME',
-      dailyCode: '0.5X+0.5Ro',
-    });
-  });
+  }
 
   test('tạo được ca vắng nhưng đăng thẻ lỗi: báo Admin là thẻ lỗi, ca vắng vẫn Chờ, mốc vẫn bị xóa', async () => {
     const t = setup(NOW);
