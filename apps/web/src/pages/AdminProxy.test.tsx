@@ -194,6 +194,57 @@ test('link Chấm hộ từ ca vắng mở đúng người, ngày và mốc; ghi
   expect(button('Replace Afternoon In with 13:30')).toBeEnabled();
 });
 
+test('Xóa mốc: mốc chấm hộ có nút xóa kèm lời nhắc sai giờ thì chấm hộ lại, dùng chung ô lý do và gửi removePunch', async () => {
+  let detail = P1_DETAIL;
+  const mock = setup({
+    [`GET /api/attendance-detail/${DAY}/P1`]: () => json(detail),
+    'POST /api/actions': () => {
+      detail = {
+        ...P1_DETAIL,
+        slots: P1_DETAIL.slots.map((s) => (s.slot === 'inAfternoon' ? { ...s, time: null, source: null } : s)),
+      };
+      return json(notice('Remove punch', ['Removed Afternoon In (13:28) on 07/12/2026 for Nguyễn Văn A (P1).']));
+    },
+  });
+  renderRoute(`/admin/cham-ho?personnelId=P1&workDate=${DAY}&slot=inAfternoon`);
+  expect(await radio('Afternoon In, 13:28, Proxy punch')).toBeChecked();
+  expect(screen.getByText('Wrong time? Replace it with the right time instead of removing it.')).toBeInTheDocument();
+
+  fireEvent.click(button('Remove Afternoon In'));
+  expect(await screen.findByText('Reason is required.')).toBeInTheDocument();
+  expect(screen.getByLabelText('Reason')).toHaveFocus();
+  expect(callsTo(mock, 'POST /api/actions')).toHaveLength(0);
+
+  fill('Reason', 'Proxy-punched the wrong person');
+  fireEvent.click(button('Remove Afternoon In'));
+  expect(await screen.findByText('Removed Afternoon In (13:28) on 07/12/2026 for Nguyễn Văn A (P1).')).toBeInTheDocument();
+  expect(bodyOf(callsTo(mock, 'POST /api/actions')[0]!)).toEqual({
+    verb: 'removePunch',
+    personnelId: 'P1',
+    slot: 'inAfternoon',
+    workDate: DAY,
+    reason: 'Proxy-punched the wrong person',
+  });
+  expect(await radio('Afternoon In, not recorded')).not.toBeChecked();
+  expect(callsTo(mock, `GET ${tableUrl(DAY)}`)).toHaveLength(2);
+});
+
+test('Xóa mốc: không có nút cho mốc tự bấm, slot trống và chế độ Everyone', async () => {
+  setup({ [`GET ${tableUrl(DAY)}`]: () => json(BULK_TABLE) });
+  renderRoute(`/admin/cham-ho?personnelId=P1&workDate=${DAY}&slot=inMorning`);
+  expect(await radio(/^Morning In, 08:47/)).toBeChecked();
+  expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('radio', { name: 'Morning Out, not recorded' }));
+  expect(screen.getByLabelText('Reason')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('link', { name: 'Everyone' }));
+  fireEvent.click(await radio('Afternoon In, 3 missing, 1 recorded'));
+  expect(screen.getByLabelText('Reason')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
+  expect(screen.queryByText(/instead of removing it/)).not.toBeInTheDocument();
+});
+
 test('chưa có bản ghi thì cả 4 mốc thiếu; giờ lệch ca chỉ cảnh báo, vẫn gửi được', async () => {
   const mock = setup({
     'POST /api/actions': () => json(notice('Proxy punch', ['Recorded Morning In at 15:00 on 07/12/2026 for Lê Thị B (P2).'])),

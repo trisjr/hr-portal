@@ -133,8 +133,10 @@ export function applyPunch(i: ApplyPunchInput): { record: AttendanceRecord; chan
 export function clearPunch(current: AttendanceRecord, slot: PunchSlot): { record: AttendanceRecord; changes: PunchChange[] } {
   const old = current[slot];
   if (old === null || current.punchOrigins[slot]?.trigger !== 'proxy') return { record: { ...current }, changes: [] };
-  const { [slot]: _origin, ...punchOrigins } = current.punchOrigins;
-  const { [slot]: _note, ...punchNotes } = current.punchNotes;
+  const punchOrigins = { ...current.punchOrigins };
+  const punchNotes = { ...current.punchNotes };
+  delete punchOrigins[slot];
+  delete punchNotes[slot];
   return {
     record: { ...current, [slot]: null, punchOrigins, punchNotes },
     changes: [{ slot, oldValue: old, newValue: null, source: LOG_SOURCE.proxy }],
