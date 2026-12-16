@@ -8,6 +8,9 @@ import { refuseDecision, statusLogEntry } from '../admin-item.js';
 import { canDecide } from '../approver.js';
 import { alertAdmin, writeDay } from '../day-write.js';
 import { notice, type BotDeps } from '../deps.js';
+import { createAbsentShift, isAbsentShift } from '../../jobs/absent.js';
+import { loadCalendar } from '../../shared/calendar.js';
+import { absentAt } from '../../shared/shift-times.js';
 import { emptyRecord } from '../punches.js';
 import { viewResult, type ActionResult } from '../view.js';
 import {
@@ -169,6 +172,64 @@ export async function voidAbsentShift(
       deps,
       `ABSENT-VOID-${requestId}-${i.now.getTime()}`,
       `${i.person.fullName} checked in, but closing absent shift ${requestId} failed: ${String(e)}`,
+      i.now,
+    );
+  }
+}
+
+/**
+ * Mốc In của ca `shift` bị xóa mốc: ca đó lại là ca vắng chờ Admin xác nhận, như thể mốc In chưa từng được ghi. Ca vắng
+ * đã bị mốc In đó hủy thì mở lại, quyết định cũ không giữ; thẻ trong Nhóm Admin về trạng thái chờ. Lỗi thì báo Admin,
+ * mốc vẫn bị xóa.
+ */
+export async function restoreAbsentShift(
+  deps: BotDeps,
+  i: { person: Employee; workDate: LocalDate; shift: ShiftName; actor: string; reason: string; now: Date },
+): Promise<void> {
+  if (i.now < absentAt(i.workDate, i.shift)) return;
+  const requestId = requestIdOf('ABSENT_SHIFT', i.workDate, i.person.personnelId, i.shift);
+  try {
+    const [calendar, leaves, records, requests, employees] = await Promise.all([
+      loadCalendar(deps, i.workDate, i.workDate),
+      deps.leaves.listInRange(i.workDate, i.workDate),
+      deps.attendance.listInRange(i.workDate, i.workDate),
+      deps.requests.listInRange(i.workDate, i.workDate),
+      deps.employees.list(),
+    ]);
+    if (!deps.rules.isWorkingDay(i.workDate, calendar)) return;
+    if (!isAbsentShift(i.person, i.workDate, i.shift, { leaves, records, requests }, deps.config.goLiveDate)) return;
+    const request = requests.find((r) => r.requestId === requestId) ?? null;
+    if (request === null) {
+      const created = await createAbsentShift(deps.requests, i.person, employees, i.workDate, i.shift);
+      await deps.cards.send({ kind: 'adminChat' }, absentCardIntent(created, employees, null));
+      return;
+    }
+    if (request.status !== 'CANCELLED') return;
+    let previous: RequestStatus = request.status;
+    const reopened = await deps.requests.mutate(requestId, (current) => {
+      previous = current.status;
+      return { ...current, status: 'OPEN', absence: null, decidedBy: null, decidedAt: null, version: current.version + 1 };
+    });
+    await appendStatusLog(
+      deps,
+      statusLogEntry({
+        at: i.now,
+        actor: i.actor,
+        subject: i.person.personnelId,
+        itemId: requestId,
+        source: 'REOPENED',
+        from: previous,
+        to: reopened.status,
+        reason: i.reason,
+      }),
+    );
+    await updateGroupCard(deps, reopened, absentCardIntent(reopened, employees, null), 'pending', i.now);
+  } catch (e) {
+    deps.logger.error('Không mở lại được ca vắng sau khi xóa mốc In', { requestId, error: String(e) });
+    await alertAdmin(
+      deps,
+      `ABSENT-RESTORE-${requestId}-${i.now.getTime()}`,
+      `A punch of ${i.person.fullName} was removed, but putting absent shift ${requestId} back to pending failed: ${String(e)}`,
       i.now,
     );
   }

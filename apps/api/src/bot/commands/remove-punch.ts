@@ -4,9 +4,10 @@ import { recordIdOf } from '../../shared/model/attendance.js';
 import { hasAdminRights, type Employee } from '../../shared/model/employee.js';
 import type { ActionData } from '../action-data.js';
 import { writeDay } from '../day-write.js';
+import { restoreAbsentShift } from '../handlers/absence.js';
 import type { BotDeps } from '../deps.js';
 import { SLOT_LABELS } from '../labels.js';
-import { clearPunch } from '../punches.js';
+import { clearPunch, shiftOf } from '../punches.js';
 import { viewResult, type ActionResult } from '../view.js';
 import { ADMIN_ONLY } from './proxy.js';
 
@@ -42,6 +43,10 @@ export async function submitRemovePunch(deps: BotDeps, actor: Employee, a: Remov
     reason,
     apply: (record) => (record === null ? { record: current, changes: [] } : clearPunch(record, a.slot)),
   });
+  if (changes.length > 0 && (a.slot === 'inMorning' || a.slot === 'inAfternoon')) {
+    const shift = shiftOf(a.slot);
+    await restoreAbsentShift(deps, { person: employee, workDate: a.workDate, shift, actor: actor.personnelId, reason, now });
+  }
   const removed = changes[0]?.oldValue ?? old;
   return viewResult({
     kind: 'notice',
