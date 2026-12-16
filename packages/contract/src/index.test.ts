@@ -187,6 +187,7 @@ describe('contract DTO types', () => {
       | 'decideAbsence'
       | 'reopen'
       | 'proxy'
+      | 'removePunch'
     >();
   });
 
@@ -198,6 +199,7 @@ describe('contract DTO types', () => {
       { verb: 'decide', requestId: 'R1', decision: 'approve', from: 'report', version: '3' },
       { verb: 'decideAbsence', requestId: 'R1', decision: 'Ro', version: '0' },
       { verb: 'proxy', mode: 'all', personnelId: '', slot: 'outAfternoon', workDate: DAY, time: '17:30' },
+      { verb: 'removePunch', personnelId: 'E1', slot: 'inAfternoon', workDate: DAY, reason: 'chấm nhầm slot' },
     ];
     expectTypeOf(requests).not.toBeAny();
     expectTypeOf<Extract<ActionRequestDto, { verb: 'punch' }>['card']>().toEqualTypeOf<'CHECK_IN' | 'CHECK_OUT'>();

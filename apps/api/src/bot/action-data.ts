@@ -83,7 +83,9 @@ export type ActionData =
       workDate: LocalDate;
       time: LocalTime;
       reason: string;
-    };
+    }
+  /** Xóa mốc: gỡ một mốc do chấm hộ ghi, slot trống lại. */
+  | { verb: 'removePunch'; personnelId: string; slot: PunchSlot; workDate: LocalDate; reason: string };
 
 export type ActionVerb = ActionData['verb'];
 
@@ -183,6 +185,13 @@ const schema = z.discriminatedUnion('verb', [
     slot: z.enum(['inMorning', 'outMorning', 'inAfternoon', 'outAfternoon']),
     workDate: localDate,
     time: localTime,
+    reason: input,
+  }),
+  z.object({
+    verb: z.literal('removePunch'),
+    personnelId: id,
+    slot: z.enum(['inMorning', 'outMorning', 'inAfternoon', 'outAfternoon']),
+    workDate: localDate,
     reason: input,
   }),
 ]);

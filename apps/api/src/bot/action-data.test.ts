@@ -19,6 +19,10 @@ const samples: Record<string, { data: Record<string, unknown>; required: string;
     data: { mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: '2026-12-07', time: '08:00', reason: 'lỗi mạng' },
     required: 'slot',
   },
+  removePunch: {
+    data: { personnelId: 'TNM001', slot: 'outMorning', workDate: '2026-12-07', reason: 'chấm nhầm slot' },
+    required: 'slot',
+  },
 };
 
 describe('parseActionData', () => {
