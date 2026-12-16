@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { ctxAt, makeLogworkLine, PEOPLE } from '../testing/fixtures.js';
 import { makeEmployee, unitOf } from '../../shared/testing/fixtures.js';
 import { LABELS } from '../labels.js';
+import { recordIdOf } from '../../shared/model/attendance.js';
 import type { ReportDocument } from '../../shared/ports/reports.js';
 import { parseLocalDate } from '../../shared/time.js';
 import { weekDataset, weeklyInput } from '../testing/week.js';
@@ -55,6 +56,26 @@ test('adminWeekly: ca Ro thiếu dữ liệu và đơn theo tuần', () => {
 
 test('adminWeekly: chấm hộ đếm theo recordId, kèm người thực hiện', () => {
   const data = adminWeeklyData(weeklyInput());
+  expect(data.adjustments.cases).toBe(3);
+  expect(data.adjustments.byActor).toEqual({
+    [PEOPLE.giang.fullName]: 2,
+    [PEOPLE.em.fullName]: 1,
+  });
+});
+
+test('adminWeekly: dòng Xóa mốc không tính vào chấm hộ, kể cả theo người thực hiện', () => {
+  const dataset = weekDataset();
+  const proxyLine = dataset.logs[0]!;
+  dataset.logs.push({
+    ...proxyLine,
+    id: 'removal',
+    actor: id('chi'),
+    subject: id('chi'),
+    recordId: recordIdOf(parseLocalDate('2026-12-09'), id('chi')),
+    oldValue: '2026-12-09T01:00:00.000Z',
+    newValue: null,
+  });
+  const data = adminWeeklyData(weeklyInput({ dataset }));
   expect(data.adjustments.cases).toBe(3);
   expect(data.adjustments.byActor).toEqual({
     [PEOPLE.giang.fullName]: 2,
