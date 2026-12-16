@@ -1,5 +1,6 @@
 import { ADMIN_ONLY } from '@hr-portal/contract';
 import type {
+  ActionRequestDto,
   ActionResultDto,
   AdminEmployeeOptionDto,
   AttendanceDetailDto,
@@ -17,6 +18,7 @@ import CheckIcon from '~icons/solar/check-linear';
 import ChevronDownIcon from '~icons/solar/alt-arrow-down-linear';
 import LockIcon from '~icons/solar/lock-keyhole-minimalistic-linear';
 import SearchIcon from '~icons/solar/magnifier-linear';
+import TrashIcon from '~icons/solar/trash-bin-trash-linear';
 import UserCheckIcon from '~icons/solar/user-check-linear';
 import UserIcon from '~icons/solar/user-linear';
 import UsersIcon from '~icons/solar/users-group-rounded-linear';
@@ -462,6 +464,7 @@ function PunchForm({
   submitIcon,
   note,
   onSubmit,
+  remove,
 }: {
   hint: string;
   time: string;
@@ -477,22 +480,29 @@ function PunchForm({
   submitIcon: ReactNode;
   note?: string;
   onSubmit: () => void;
+  /** Xóa mốc: chỉ có khi slot đang chọn là mốc chấm hộ; dùng chung ô lý do, không cần giờ. */
+  remove?: { label: string; onRemove: () => void };
 }) {
   const [errors, setErrors] = useState<{ time?: string; reason?: string }>({});
   const timeRef = useRef<HTMLInputElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  /** Kiểm ô lý do (và ô giờ nếu cần), báo lỗi ở ô đầu tiên thiếu; đủ thì `send`. */
+  const check = (needsTime: boolean, send: () => void) => {
     if (busy) return;
     const found = {
-      time: time === '' ? 'Time is required.' : undefined,
+      time: needsTime && time === '' ? 'Time is required.' : undefined,
       reason: reason.trim() === '' ? 'Reason is required.' : undefined,
     };
     setErrors(found);
     if (found.time !== undefined) timeRef.current?.focus();
     else if (found.reason !== undefined) reasonRef.current?.focus();
-    else onSubmit();
+    else send();
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    check(true, onSubmit);
   };
 
   return (
@@ -546,6 +556,15 @@ function PunchForm({
         {submitLabel}
       </Button>
       {note !== undefined && <p className="text-[13px] text-muted-foreground">{note}</p>}
+      {remove !== undefined && (
+        <>
+          <Button type="button" variant="outline" size="lg" disabled={busy} className="w-full" onClick={() => check(false, remove.onRemove)}>
+            <TrashIcon aria-hidden="true" />
+            {remove.label}
+          </Button>
+          <p className="text-[13px] text-muted-foreground">Wrong time? Replace it with the right time instead of removing it.</p>
+        </>
+      )}
     </form>
   );
 }
@@ -674,21 +693,35 @@ function OnePersonPanels({
     onSlot(s);
   };
 
-  const submit = () => {
-    if (slot === null) return;
-    const sent = action.run('proxy', { verb: 'proxy', mode: 'one', personnelId, slot, workDate, time, reason });
+  /** Gửi lệnh cho slot `s`; xong thì báo kết quả, bỏ chọn slot (`onDone` cho phần riêng của từng lệnh) và tải lại. */
+  const send = (s: Slot, payload: ActionRequestDto, fallback: string, onDone: () => void) => {
+    const sent = action.run(payload.verb, payload);
     if (sent === null) return;
     setOutcome(null);
     void sent.then((result) => {
       if (result.kind === 'view') {
-        setOutcome({ kind: 'done', slot, lines: linesOf(result, `Recorded ${SLOT_LABELS[slot]} at ${time}.`) });
-        setJustRecorded({ slot, time });
+        setOutcome({ kind: 'done', slot: s, lines: linesOf(result, fallback) });
+        onDone();
         setEdited(null);
         onSlot(null);
       } else {
         setOutcome({ kind: 'problem', text: result.text });
       }
       refresh();
+    });
+  };
+
+  const submit = () => {
+    if (slot === null) return;
+    send(slot, { verb: 'proxy', mode: 'one', personnelId, slot, workDate, time, reason }, `Recorded ${SLOT_LABELS[slot]} at ${time}.`, () =>
+      setJustRecorded({ slot, time }),
+    );
+  };
+
+  const remove = () => {
+    if (slot === null) return;
+    send(slot, { verb: 'removePunch', personnelId, slot, workDate, reason }, `Removed ${SLOT_LABELS[slot]}.`, () => {
+      if (justRecorded?.slot === slot) setJustRecorded(null);
     });
   };
 
@@ -784,6 +817,7 @@ function OnePersonPanels({
           submitLabel={old !== null ? `Replace ${SLOT_LABELS[slot]} with ${time || '--:--'}` : `Record ${SLOT_LABELS[slot]} at ${time || '--:--'}`}
           submitIcon={<UserCheckIcon aria-hidden="true" />}
           onSubmit={submit}
+          remove={old !== null && current?.source === 'proxy' ? { label: `Remove ${SLOT_LABELS[slot]}`, onRemove: remove } : undefined}
         />
       </DecisionPanel>
     );

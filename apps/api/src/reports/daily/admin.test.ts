@@ -275,6 +275,28 @@ test('adminDaily: chấm hộ đếm theo recordId, không theo dòng log', () =
   expect(data.exceptions.proxyCases).toBe(2);
 });
 
+test('adminDaily: dòng Xóa mốc (ADMIN_PROXY, giá trị mới null) không tính là chấm hộ', () => {
+  const dataset = world();
+  const line = (who: keyof typeof PEOPLE, newValue: string | null): AdjustmentLog => ({
+    id: who,
+    at: new Date('2026-12-08T04:00:00Z'),
+    actor: id('giang'),
+    subject: id(who),
+    source: 'ADMIN_PROXY',
+    recordId: recordIdOf(d('2026-12-08'), id(who)),
+    field: 'InMorning',
+    oldValue: newValue === null ? '2026-12-08T01:00:00.000Z' : null,
+    newValue,
+    reason: 'chấm nhầm người',
+  });
+  dataset.logs = [line('an', '08:00'), line('binh', null)];
+  const data = adminDailyData(
+    { audience: { role: 'Admin' }, dataset, ctx: ctxAt('2026-12-08T11:00:00Z'), rules: scriptedRules(), shifts: SHIFTS },
+    d('2026-12-08'),
+  );
+  expect(data.exceptions.proxyCases).toBe(1);
+});
+
 test('adminDaily: đơn không có người duyệt vào danh sách chờ và Cần xử lý ngay của Admin', () => {
   const dataset = matrixDataset();
   dataset.requests.push(

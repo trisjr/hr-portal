@@ -83,7 +83,9 @@ export type ActionData =
       workDate: LocalDate;
       time: LocalTime;
       reason: string;
-    };
+    }
+  /** Xóa mốc: gỡ một mốc do chấm hộ ghi, slot trống lại. */
+  | { verb: 'removePunch'; personnelId: string; slot: PunchSlot; workDate: LocalDate; reason: string };
 
 export type ActionVerb = ActionData['verb'];
 
@@ -104,6 +106,7 @@ function parsed<T>(parse: (s: string) => T) {
 
 const localDate = parsed(parseLocalDate);
 const localTime = parsed(parseLocalTime);
+const punchSlot = z.enum(['inMorning', 'outMorning', 'inAfternoon', 'outAfternoon']);
 const shift = z.enum(['MORNING', 'AFTERNOON']);
 const id = z.string().min(1);
 /** Ô nhập bỏ trống thì form trên site có thể không gửi khóa đó. */
@@ -180,9 +183,16 @@ const schema = z.discriminatedUnion('verb', [
     verb: z.literal('proxy'),
     mode: z.enum(['one', 'all']),
     personnelId: optionalId,
-    slot: z.enum(['inMorning', 'outMorning', 'inAfternoon', 'outAfternoon']),
+    slot: punchSlot,
     workDate: localDate,
     time: localTime,
+    reason: input,
+  }),
+  z.object({
+    verb: z.literal('removePunch'),
+    personnelId: id,
+    slot: punchSlot,
+    workDate: localDate,
     reason: input,
   }),
 ]);

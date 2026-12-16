@@ -156,7 +156,7 @@ export function toLogEntries(
         recordId: c.recordId,
         field: PUNCH_COLUMN[ch.slot],
         oldValue: ch.oldValue?.toISOString() ?? null,
-        newValue: ch.newValue.toISOString(),
+        newValue: ch.newValue?.toISOString() ?? null,
         reason: c.reason,
       },
     ];

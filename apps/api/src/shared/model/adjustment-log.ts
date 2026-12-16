@@ -21,3 +21,6 @@ export interface AdjustmentLog {
   newValue: string | null;
   reason: string | null;
 }
+
+/** Dòng log của một mốc chấm hộ ghi vào; dòng Xóa mốc (cũng `ADMIN_PROXY`, giá trị mới `null`) không tính. */
+export const isProxyPunchLog = (l: AdjustmentLog): boolean => l.source === 'ADMIN_PROXY' && l.newValue !== null;

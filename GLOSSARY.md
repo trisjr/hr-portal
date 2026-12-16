@@ -77,8 +77,12 @@ Cách một mốc được ghi: tự bấm hoặc chấm hộ. Một bản ghi c
 _Avoid_: audit, `PunchSource`
 
 **Chấm hộ** (`ProxyPunch`):
-Mốc do Admin hoặc CEO ghi thay cho nhân viên, bắt buộc có lý do. Là cách duy nhất để bổ sung mốc bị thiếu sau khi khung bấm đã đóng.
+Mốc do Admin hoặc CEO ghi thay cho nhân viên, bắt buộc có lý do. Là cách duy nhất để bổ sung mốc bị thiếu sau khi khung bấm đã đóng. Chấm hộ sai giờ thì chấm hộ lại đè lên; chấm hộ nhầm slot, nhầm người hoặc nhầm ngày thì gỡ bằng xóa mốc.
 _Avoid_: ADMIN_PROXY (đó là giá trị lưu, không phải tên khái niệm)
+
+**Xóa mốc** (`RemovePunch`):
+Admin hoặc CEO gỡ một mốc do chấm hộ ghi, bắt buộc có lý do, để slot đó trống lại. Không khôi phục mốc trước khi chấm hộ, kể cả mốc tự bấm đã bị chấm hộ đè. Không xóa được mốc tự bấm, không làm được với tháng đã chốt. Gỡ mốc In sau giờ thành ca vắng thì ca đó lại là ca vắng chờ Admin xác nhận.
+_Avoid_: hủy chấm hộ, undo (dễ hiểu là khôi phục trạng thái trước khi chấm hộ)
 
 **Ghi chú mốc** (`PunchNote`):
 Lời nhân viên tự ghi kèm một mốc mình tự bấm (In muộn hoặc Out sớm), chỉ để Admin đọc. Không ai duyệt, không đổi cách tính công. Mỗi mốc có tối đa một ghi chú; bấm Out trước giờ hết ca thì bắt buộc có. Chấm hộ đè giờ mốc thì ghi chú giữ nguyên; mốc bị xóa thì ghi chú mất theo.
@@ -149,7 +153,7 @@ Group Chat trên Teams gồm các Admin và bot, nơi bot gửi mọi việc c�
 _Avoid_: group HR, kênh duyệt
 
 **Ca vắng** (`AbsentShift`):
-Ca mà đến 08:30 (sáng) hoặc 14:00 (chiều) người đó chưa có mốc In, chờ Admin xác nhận. Ca thôi là ca vắng ngay khi người đó tự bấm In.
+Ca mà đến 08:30 (sáng) hoặc 14:00 (chiều) người đó chưa có mốc In, chờ Admin xác nhận. Ca thôi là ca vắng ngay khi người đó có mốc In (tự bấm hoặc chấm hộ); mốc In đó bị xóa mốc thì ca lại là ca vắng chờ Admin xác nhận, quyết định cũ không giữ.
 _Avoid_: nghỉ (đó là mã P hoặc KL), absent
 
 **Quyết định ca vắng** (`AbsenceDecision`):

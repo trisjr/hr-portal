@@ -1,22 +1,12 @@
 // Ca vắng lúc 08:30 và 14:00 (issue #36): tạo việc cho Admin, thẻ vào Nhóm Admin, tin gộp cho Head.
-import { resolveApprover } from '../bot/approver.js';
+import { createAbsentShift } from '../bot/handlers/absence.js';
 import { absentCardIntent } from '../bot/handlers/approval.js';
-import { slotOf } from '../bot/punches.js';
-import { recordIdOf, type AttendanceRecord, type ShiftName } from '../shared/model/attendance.js';
+import { isAbsentShift } from '../domain/absent-shift.js';
+import type { ShiftName } from '../shared/model/attendance.js';
 import { sameUnit } from '../shared/model/unit.js';
-import { isFullDayAbsence, type HrRequest } from '../shared/model/request.js';
 import type { LocalDate } from '../shared/time.js';
-import { isScheduled, leaveFor } from './recipients.js';
 import type { SendItem } from './send.js';
 import type { JobContext } from './types.js';
-
-/** Người `personnelId` đã có mốc In của ca `shift` ngày `date` trong `records`. */
-export const hasIn = (records: AttendanceRecord[], date: LocalDate, personnelId: string, shift: ShiftName) =>
-  records.find((r) => r.recordId === recordIdOf(date, personnelId))?.[slotOf('CHECK_IN', shift)] != null;
-
-/** Ca sáng đã được quyết "Full day": ca chiều không thành ca vắng nữa. */
-export const coveredByFullDay = (requests: HrRequest[], personnelId: string) =>
-  requests.some((r) => r.personnelId === personnelId && isFullDayAbsence(r));
 
 /**
  * Tạo ca vắng ca `shift` ngày `date` cho mỗi người phải chấm công chưa có In, không nghỉ P/KL và chưa được quyết
@@ -31,31 +21,12 @@ export async function absentShiftItems(ctx: JobContext, date: LocalDate, shift: 
     ctx.requests.listInRange(date, date),
   ]);
   const absent = employees
-    .filter(
-      (e) =>
-        isScheduled(e, date, ctx.config.goLiveDate) &&
-        !leaveFor(leaves, requests, e.personnelId, date, shift) &&
-        !hasIn(records, date, e.personnelId, shift) &&
-        !(shift === 'AFTERNOON' && coveredByFullDay(requests, e.personnelId)),
-    )
+    .filter((e) => isAbsentShift(e, date, shift, { leaves, records, requests }, ctx.config.goLiveDate))
     .sort((a, b) => a.personnelId.localeCompare(b.personnelId));
 
   const items: SendItem[] = [];
   for (const e of absent) {
-    const request = await ctx.requests.create({
-      type: 'ABSENT_SHIFT',
-      personnelId: e.personnelId,
-      workDate: date,
-      shift,
-      reason: '',
-      note: null,
-      status: 'OPEN',
-      approver: resolveApprover(e, employees)?.personnelId ?? null,
-      decidedBy: null,
-      decidedAt: null,
-      submitDeadline: null,
-      absence: null,
-    });
+    const request = await createAbsentShift(ctx.requests, e, employees, date, shift);
     items.push({ target: { kind: 'adminChat' }, intent: absentCardIntent(request, employees, null) });
   }
 
