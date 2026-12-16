@@ -1,11 +1,12 @@
 import type { ActionResultDto, ViewDto } from '@hr-portal/contract';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, onTestFinished, test } from 'vitest';
 import { emptyRecord } from '../bot/punches.js';
 import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { runClock } from '../jobs/testing/day.js';
 import { createHarness, type Harness } from '../jobs/testing/harness.js';
 import { buildFacts } from '../reports/facts.js';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
+import { APPROVALS_TOPIC, ATTENDANCE_TOPIC, type Signal } from '../shared/ports/events.js';
 import { parseLocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
@@ -441,12 +442,14 @@ describe('POST /api/actions: duyệt đơn', () => {
   });
 });
 
+/** Bản ghi ngày `D` của một người. */
+const personRecord = async (h: ReturnType<typeof setup>['h'], id: string) =>
+  (await h.repos.attendance.listInRange(D, D)).find((r) => r.personnelId === id);
+
 describe('POST /api/actions: chấm hộ', () => {
   const proxy = (patch: Record<string, string> = {}) => ({
     verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: DAY, time: '08:00', reason: 'lỗi mạng sáng nay', ...patch,
   });
-  const recordOfAll = async (h: ReturnType<typeof setup>['h'], id: string) =>
-    (await h.repos.attendance.listInRange(D, D)).find((r) => r.personnelId === id);
 
   test('one: ghi đè mốc đã có và tạo log ADMIN_PROXY', async () => {
     const { h, as, seed, json } = setupVerbs('15:00');
@@ -458,7 +461,7 @@ describe('POST /api/actions: chấm hộ', () => {
       title: 'Proxy punch',
       lines: ['Recorded Morning In at 08:00 on 07/12/2026 for Nguyễn Văn A (TNM001).'],
     });
-    const r = await recordOfAll(h, 'TNM001');
+    const r = await personRecord(h, 'TNM001');
     expect(r?.inMorning).toEqual(vn(DAY, '08:00'));
     expect(r?.sourceAudit).toEqual(['SELF', 'ADMIN_PROXY']);
     const rows = await h.repos.logs.listInRange(D, D);
@@ -475,28 +478,26 @@ describe('POST /api/actions: chấm hộ', () => {
     await seed('TNM001', { inMorning: vn(DAY, '08:10') });
     const res = await as(ADMIN)(proxy({ mode: 'all', personnelId: '' }));
     expect(JSON.stringify(viewOf(await json(res)))).toContain('Recorded: 2 people.');
-    expect((await recordOfAll(h, 'TNM001'))?.inMorning).toEqual(vn(DAY, '08:10'));
-    expect((await recordOfAll(h, 'TNM002'))?.inMorning).toEqual(vn(DAY, '08:00'));
+    expect((await personRecord(h, 'TNM001'))?.inMorning).toEqual(vn(DAY, '08:10'));
+    expect((await personRecord(h, 'TNM002'))?.inMorning).toEqual(vn(DAY, '08:00'));
     expect((await h.repos.logs.listInRange(D, D)).map((l) => l.subject).sort()).toEqual(['TNM002', 'TNM003']);
   });
 
   test('reason rỗng: Reason is required., không ghi', async () => {
     const { h, as } = setupVerbs('15:00');
     expect(await (await as(ADMIN)(proxy({ reason: '' }))).text()).toContain('Reason is required.');
-    expect(await recordOfAll(h, 'TNM001')).toBeUndefined();
+    expect(await personRecord(h, 'TNM001')).toBeUndefined();
   });
 
   test('Member bấm proxy: bị từ chối, không ghi', async () => {
     const { h, post } = setupVerbs('15:00');
     expect(await (await post(proxy())).text()).toContain('Only Admin and CEO can access the Proxy punch page.');
-    expect(await recordOfAll(h, 'TNM001')).toBeUndefined();
+    expect(await personRecord(h, 'TNM001')).toBeUndefined();
   });
 });
 
 describe('POST /api/actions: Xóa mốc', () => {
   const removal = { verb: 'removePunch', personnelId: 'TNM001', slot: 'inMorning', workDate: DAY, reason: 'chấm nhầm người' };
-  const recordOfAll = async (h: ReturnType<typeof setup>['h'], id: string) =>
-    (await h.repos.attendance.listInRange(D, D)).find((r) => r.personnelId === id);
 
   test('Admin xóa mốc chấm hộ: slot trống, 1 dòng log giá trị mới null', async () => {
     const { h, as, json } = setupVerbs('15:00');
@@ -508,16 +509,30 @@ describe('POST /api/actions: Xóa mốc', () => {
       title: 'Remove punch',
       lines: ['Removed Morning In (08:00) on 07/12/2026 for Nguyễn Văn A (TNM001).'],
     });
-    expect((await recordOfAll(h, 'TNM001'))?.inMorning).toBeNull();
+    expect((await personRecord(h, 'TNM001'))?.inMorning).toBeNull();
     const rows = await h.repos.logs.listInRange(D, D);
     expect(rows.at(-1)).toMatchObject({ source: 'ADMIN_PROXY', field: 'InMorning', newValue: null, reason: 'chấm nhầm người' });
+  });
+
+  test('xóa In chấm hộ làm phát sinh ca vắng: Attendance detail nhận tín hiệu sau khi ca vắng đổi', async () => {
+    const { h, as } = setupVerbs('15:00');
+    await as(ADMIN)({ verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: DAY, time: '08:00', reason: 'quên bấm' });
+    const signals: Signal[] = [];
+    const detach = h.siteDeps.events.connect('TNM020', [APPROVALS_TOPIC, ATTENDANCE_TOPIC], {
+      send: (signal) => signals.push(signal),
+      close: () => undefined,
+    });
+    onTestFinished(detach);
+    await as(ADMIN)(removal);
+    expect(signals).toContain('approvals');
+    expect(signals.lastIndexOf('attendance')).toBeGreaterThan(signals.indexOf('approvals'));
   });
 
   test('Member gửi removePunch: bị từ chối, mốc giữ nguyên', async () => {
     const { h, as, post } = setupVerbs('15:00');
     await as(ADMIN)({ verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: DAY, time: '08:00', reason: 'quên bấm' });
     expect(await (await post(removal)).text()).toContain('Only Admin and CEO can access the Proxy punch page.');
-    expect((await recordOfAll(h, 'TNM001'))?.inMorning).toEqual(vn(DAY, '08:00'));
+    expect((await personRecord(h, 'TNM001'))?.inMorning).toEqual(vn(DAY, '08:00'));
     expect(await h.repos.logs.listInRange(D, D)).toHaveLength(1);
   });
 });

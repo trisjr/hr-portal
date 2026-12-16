@@ -4,7 +4,8 @@ import { fixtureEmployees, vn } from '../bot/testing/fixtures.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { Leave } from '../shared/model/leave.js';
 import { parseLocalDate } from '../shared/time.js';
-import { adminTargets, isScheduled, punchCardRecipients, reportTargets } from './recipients.js';
+import { isScheduled } from '../domain/schedule.js';
+import { adminTargets, punchCardRecipients, reportTargets } from './recipients.js';
 import { runClock, sentCards } from './testing/day.js';
 import { createHarness } from './testing/harness.js';
 

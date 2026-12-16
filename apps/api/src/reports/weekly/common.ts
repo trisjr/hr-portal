@@ -1,5 +1,5 @@
 import type { LeaveType } from '../../shared/model/leave.js';
-import type { AdjustmentLog } from '../../shared/model/adjustment-log.js';
+import { isProxyPunchLog, type AdjustmentLog } from '../../shared/model/adjustment-log.js';
 import { isOpenRequest, type HrRequest } from '../../shared/model/request.js';
 import { datasetCalendar } from '../dataset-loader.js';
 import type { ReportDataset } from '../../shared/ports/reports.js';
@@ -71,14 +71,14 @@ export function auditCounts(requests: HrRequest[]): AuditCounts {
   };
 }
 
-/** Log chấm hộ trong tuần, theo ngày VN của `at`. */
+/** Log chấm hộ trong tuần, theo ngày VN của `at`; bỏ dòng Xóa mốc. */
 export function proxyLogsOf(logs: AdjustmentLog[], week: IsoWeek, now: Date): AdjustmentLog[] {
   const monday = mondayOf(week);
   const lastDay = addDays(monday, 6);
   const today = localDateOf(now);
   return logs.filter((l) => {
     const day = localDateOf(l.at);
-    return l.source === 'ADMIN_PROXY' && day >= monday && day <= lastDay && day <= today;
+    return isProxyPunchLog(l) && day >= monday && day <= lastDay && day <= today;
   });
 }
 

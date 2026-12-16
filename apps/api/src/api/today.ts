@@ -1,6 +1,6 @@
 import { punchCardOf, type PunchCard } from '../bot/punch-card.js';
 import type { View } from '../bot/view.js';
-import { isScheduled, leaveFor } from '../jobs/recipients.js';
+import { isScheduled, leaveFor } from '../domain/schedule.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { LeaveType } from '../shared/model/leave.js';

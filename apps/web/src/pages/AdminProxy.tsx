@@ -1,5 +1,6 @@
 import { ADMIN_ONLY } from '@hr-portal/contract';
 import type {
+  ActionRequestDto,
   ActionResultDto,
   AdminEmployeeOptionDto,
   AttendanceDetailDto,
@@ -486,25 +487,22 @@ function PunchForm({
   const timeRef = useRef<HTMLInputElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  /** Kiểm ô lý do (và ô giờ nếu cần), báo lỗi ở ô đầu tiên thiếu; đủ thì `send`. */
+  const check = (needsTime: boolean, send: () => void) => {
     if (busy) return;
     const found = {
-      time: time === '' ? 'Time is required.' : undefined,
+      time: needsTime && time === '' ? 'Time is required.' : undefined,
       reason: reason.trim() === '' ? 'Reason is required.' : undefined,
     };
     setErrors(found);
     if (found.time !== undefined) timeRef.current?.focus();
     else if (found.reason !== undefined) reasonRef.current?.focus();
-    else onSubmit();
+    else send();
   };
 
-  const submitRemove = () => {
-    if (busy || remove === undefined) return;
-    const reasonError = reason.trim() === '' ? 'Reason is required.' : undefined;
-    setErrors({ reason: reasonError });
-    if (reasonError !== undefined) reasonRef.current?.focus();
-    else remove.onRemove();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    check(true, onSubmit);
   };
 
   return (
@@ -560,7 +558,7 @@ function PunchForm({
       {note !== undefined && <p className="text-[13px] text-muted-foreground">{note}</p>}
       {remove !== undefined && (
         <>
-          <Button type="button" variant="outline" size="lg" disabled={busy} className="w-full" onClick={submitRemove}>
+          <Button type="button" variant="outline" size="lg" disabled={busy} className="w-full" onClick={() => check(false, remove.onRemove)}>
             <TrashIcon aria-hidden="true" />
             {remove.label}
           </Button>
@@ -695,15 +693,15 @@ function OnePersonPanels({
     onSlot(s);
   };
 
-  const submit = () => {
-    if (slot === null) return;
-    const sent = action.run('proxy', { verb: 'proxy', mode: 'one', personnelId, slot, workDate, time, reason });
+  /** Gửi lệnh cho slot `s`; xong thì báo kết quả, bỏ chọn slot (`onDone` cho phần riêng của từng lệnh) và tải lại. */
+  const send = (s: Slot, payload: ActionRequestDto, fallback: string, onDone: () => void) => {
+    const sent = action.run(payload.verb, payload);
     if (sent === null) return;
     setOutcome(null);
     void sent.then((result) => {
       if (result.kind === 'view') {
-        setOutcome({ kind: 'done', slot, lines: linesOf(result, `Recorded ${SLOT_LABELS[slot]} at ${time}.`) });
-        setJustRecorded({ slot, time });
+        setOutcome({ kind: 'done', slot: s, lines: linesOf(result, fallback) });
+        onDone();
         setEdited(null);
         onSlot(null);
       } else {
@@ -713,21 +711,17 @@ function OnePersonPanels({
     });
   };
 
+  const submit = () => {
+    if (slot === null) return;
+    send(slot, { verb: 'proxy', mode: 'one', personnelId, slot, workDate, time, reason }, `Recorded ${SLOT_LABELS[slot]} at ${time}.`, () =>
+      setJustRecorded({ slot, time }),
+    );
+  };
+
   const remove = () => {
     if (slot === null) return;
-    const sent = action.run('removePunch', { verb: 'removePunch', personnelId, slot, workDate, reason });
-    if (sent === null) return;
-    setOutcome(null);
-    void sent.then((result) => {
-      if (result.kind === 'view') {
-        setOutcome({ kind: 'done', slot, lines: linesOf(result, `Removed ${SLOT_LABELS[slot]}.`) });
-        if (justRecorded?.slot === slot) setJustRecorded(null);
-        setEdited(null);
-        onSlot(null);
-      } else {
-        setOutcome({ kind: 'problem', text: result.text });
-      }
-      refresh();
+    send(slot, { verb: 'removePunch', personnelId, slot, workDate, reason }, `Removed ${SLOT_LABELS[slot]}.`, () => {
+      if (justRecorded?.slot === slot) setJustRecorded(null);
     });
   };
 

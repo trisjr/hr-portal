@@ -2,7 +2,7 @@
 import type { ShiftName } from '../shared/model/attendance.js';
 import type { CardIntent, CardTarget } from '../shared/ports/card-sender.js';
 import type { LocalDate } from '../shared/time.js';
-import { coveredByFullDay, hasIn } from './absent.js';
+import { coveredByFullDay, hasIn } from '../domain/absent-shift.js';
 import { punchCardRecipients } from './recipients.js';
 import type { SendItem } from './send.js';
 import type { JobContext } from './types.js';

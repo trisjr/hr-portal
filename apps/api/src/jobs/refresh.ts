@@ -9,7 +9,8 @@ import type { HrRequest } from '../shared/model/request.js';
 import { calendarWithin, loadCalendar, type WorkCalendar } from '../shared/calendar.js';
 import type { DayInput, DayResult } from '../shared/ports/attendance-rules.js';
 import { addDays, instantAt, localDateOf, type LocalDate } from '../shared/time.js';
-import { isScheduled, mustPunch } from './recipients.js';
+import { isScheduled } from '../domain/schedule.js';
+import { mustPunch } from './recipients.js';
 import type { JobContext } from './types.js';
 
 /** Phần `JobContext` mà làm mới bản ghi đọc: `BotDeps` đủ, nên module dữ liệu nền gọi được ngoài jobs. */
