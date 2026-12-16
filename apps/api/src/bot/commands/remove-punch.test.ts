@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { attendanceRules } from '../../domain/index.js';
+import { requestIdOf } from '../../shared/model/request.js';
 import { parseLocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
-import { D, makeTestDeps, recordOf, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
+import { D, makeTestDeps, newRequest, recordOf, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
 import { expectView } from '../testing/views.js';
 import { submitRemovePunch } from './remove-punch.js';
 
@@ -175,5 +176,117 @@ describe('Xóa mốc', () => {
     const r = await recordOf(t, 'TNM001');
     expect(r?.outMorning).toBeNull();
     expect(r?.punchOrigins.outMorning).toBeUndefined();
+  });
+});
+
+describe('Xóa mốc In và ca vắng', () => {
+  const AM = requestIdOf('ABSENT_SHIFT', D, 'TNM001', 'MORNING');
+  /** In sáng chấm hộ lúc 08:40, sau giờ thành ca vắng: ca vắng (Admin đã quyết P) bị mốc In đó hủy. */
+  async function seedCancelledAbsence(t: TestDeps) {
+    await seedRecord(t, 'TNM001', { inMorning: at('08:40'), sourceAudit: ['ADMIN_PROXY'], punchOrigins: { inMorning: PROXY } });
+    await t.repos.requests.create(
+      newRequest({
+        type: 'ABSENT_SHIFT',
+        personnelId: 'TNM001',
+        shift: 'MORNING',
+        reason: '',
+        status: 'CANCELLED',
+        decidedBy: 'TNM001',
+        decidedAt: at('08:40'),
+        absence: { code: 'P', fullDay: false, ruleBreach: false },
+      }),
+    );
+  }
+
+  test('xóa In chấm hộ đã hủy ca vắng: ca vắng về Chờ, quyết định cũ mất, một dòng log, thẻ Nhóm Admin về chờ', async () => {
+    const t = setup(NOW);
+    await seedCancelledAbsence(t);
+    await submit(t, removal({ slot: 'inMorning' }));
+    expect(await t.repos.requests.get(AM)).toMatchObject({ status: 'OPEN', absence: null, decidedBy: null, decidedAt: null });
+    const statusLines = (await logs(t)).filter((l) => l.recordId === AM);
+    expect(statusLines).toEqual([
+      expect.objectContaining({ actor: 'TNM020', subject: 'TNM001', source: 'REOPENED', field: 'Status', oldValue: 'CANCELLED', newValue: 'OPEN', reason: 'chấm nhầm slot' }),
+    ]);
+    expect(t.cards.updates).toMatchObject([
+      { target: { kind: 'adminChat' }, intent: { kind: 'ABSENT_SHIFT', requestId: AM, outcome: null } },
+    ]);
+  });
+
+  /** In sáng chấm hộ lúc 08:00, trước giờ thành ca vắng: job 08:30 không tạo ca vắng. */
+  const seedEarlyProxyIn = (t: TestDeps, personnelId = 'TNM001', date = D) =>
+    seedRecord(t, personnelId, { inMorning: vn(date, '08:00'), sourceAudit: ['ADMIN_PROXY'], punchOrigins: { inMorning: PROXY } }, date);
+  const adminCards = (t: TestDeps) => t.cards.sent.filter((s) => s.target.kind === 'adminChat');
+
+  test('xóa In chấm hộ ghi trước giờ thành ca vắng, giờ đã qua và chưa có ca vắng: tạo ca vắng Chờ và đăng thẻ', async () => {
+    const t = setup(NOW);
+    await seedEarlyProxyIn(t);
+    await submit(t, removal({ slot: 'inMorning' }));
+    expect(await t.repos.requests.get(AM)).toMatchObject({
+      type: 'ABSENT_SHIFT',
+      personnelId: 'TNM001',
+      workDate: D,
+      shift: 'MORNING',
+      status: 'OPEN',
+      absence: null,
+    });
+    expect(adminCards(t)).toMatchObject([
+      { intent: { kind: 'ABSENT_SHIFT', requestId: AM, personnelId: 'TNM001', shift: 'MORNING', outcome: null } },
+    ]);
+  });
+
+  test('xóa In trước giờ thành ca vắng: không tạo ca vắng nào', async () => {
+    const t = setup(at('08:20'));
+    await seedEarlyProxyIn(t);
+    await submit(t, removal({ slot: 'inMorning' }));
+    await seedRecord(t, 'TNM002', { inAfternoon: at('13:20'), punchOrigins: { inAfternoon: PROXY } });
+    t.clock.set(at('13:50'));
+    await submit(t, removal({ personnelId: 'TNM002', slot: 'inAfternoon' }));
+    expect(await t.repos.requests.listInRange(D, D)).toEqual([]);
+    expect(adminCards(t)).toEqual([]);
+  });
+
+  test('không tạo ca vắng ngày không phải ngày làm việc, người không thuộc diện chấm công, hoặc nghỉ phép ca đó', async () => {
+    const t = setup(NOW);
+    const sat = parseLocalDate('2026-12-05');
+    await seedEarlyProxyIn(t, 'TNM001', sat);
+    await submit(t, removal({ slot: 'inMorning', workDate: sat }));
+    await seedEarlyProxyIn(t, 'TNM030');
+    await submit(t, removal({ personnelId: 'TNM030', slot: 'inMorning' }));
+    t.repos.leaves.seed([
+      { personnelId: 'TNM002', date: D, type: 'P', half: 'FULL_DAY' },
+      { personnelId: 'TNM003', date: D, type: 'KL', half: 'MORNING' },
+    ]);
+    for (const personnelId of ['TNM002', 'TNM003']) {
+      await seedEarlyProxyIn(t, personnelId);
+      await submit(t, removal({ personnelId, slot: 'inMorning' }));
+    }
+    expect(await t.repos.requests.listInRange(sat, D)).toEqual([]);
+    expect(adminCards(t)).toEqual([]);
+    expect((await recordOf(t, 'TNM003'))?.inMorning).toBeNull();
+  });
+
+  test('xóa mốc Out không đụng tới ca vắng', async () => {
+    const t = setup(NOW);
+    await seedCancelledAbsence(t);
+    await seedRecord(t, 'TNM001', {
+      inMorning: at('08:40'),
+      outMorning: at('12:00'),
+      punchOrigins: { inMorning: PROXY, outMorning: PROXY },
+    });
+    const before = await t.repos.requests.get(AM);
+    await submit(t, removal({ slot: 'outMorning' }));
+    expect(await t.repos.requests.get(AM)).toEqual(before);
+    expect(t.cards.updates).toEqual([]);
+  });
+
+  test('mở lại hoặc tạo ca vắng lỗi: báo Admin, mốc vẫn bị xóa', async () => {
+    const t = setup(NOW);
+    await seedEarlyProxyIn(t);
+    t.deps.requests.create = () => Promise.reject(new Error('SharePoint sập'));
+    expect((await submit(t, removal({ slot: 'inMorning' }))).kind).toBe('view');
+    expect((await recordOf(t, 'TNM001'))?.inMorning).toBeNull();
+    const alerts = t.cards.sent.filter((s) => s.intent.kind === 'ADMIN_ALERT');
+    expect(alerts.length).toBeGreaterThan(0);
+    expect(alerts[0]?.intent.kind === 'ADMIN_ALERT' && alerts[0].intent.message).toContain('SharePoint sập');
   });
 });
