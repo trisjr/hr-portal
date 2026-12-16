@@ -82,6 +82,11 @@ export function shiftOf(slot: PunchSlot): ShiftName {
   return slot === 'inMorning' || slot === 'outMorning' ? 'MORNING' : 'AFTERNOON';
 }
 
+/** Ca của mốc In `slot`; `null` nếu `slot` là mốc Out. */
+export function inShiftOf(slot: PunchSlot): ShiftName | null {
+  return slot === 'inMorning' || slot === 'inAfternoon' ? shiftOf(slot) : null;
+}
+
 const withItem = <T>(list: T[], item: T): T[] => (list.includes(item) ? list : [...list, item]);
 
 export interface ApplyPunchInput {
@@ -130,7 +135,7 @@ export function applyPunch(i: ApplyPunchInput): { record: AttendanceRecord; chan
  * Xóa mốc, hàm thuần: slot về `null`, nguồn và Ghi chú mốc của slot mất theo; Nguồn mốc của bản ghi giữ nguyên vì là tập
  * mọi nguồn đã từng ghi. Chỉ xóa mốc chấm hộ: slot trống hoặc không còn là mốc chấm hộ (vừa bị ghi khác) thì không đổi gì.
  */
-export function clearPunch(current: AttendanceRecord, slot: PunchSlot): { record: AttendanceRecord; changes: PunchChange[] } {
+export function removePunch(current: AttendanceRecord, slot: PunchSlot): { record: AttendanceRecord; changes: PunchChange[] } {
   const old = current[slot];
   if (old === null || current.punchOrigins[slot]?.trigger !== 'proxy') return { record: { ...current }, changes: [] };
   const punchOrigins = { ...current.punchOrigins };

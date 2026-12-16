@@ -279,6 +279,58 @@ describe('Xóa mốc In và ca vắng', () => {
     expect(t.cards.updates).toEqual([]);
   });
 
+  test('ngày đã qua: mở lại ca vắng rồi tính lại công ngày đó', async () => {
+    const t = setup(vn('2026-12-08', '09:00'));
+    await seedCancelledAbsence(t);
+    await seedRecord(t, 'TNM001', {
+      inMorning: at('08:40'),
+      inAfternoon: at('13:30'),
+      outAfternoon: at('17:30'),
+      punchOrigins: { inMorning: PROXY, inAfternoon: SELF, outAfternoon: SELF },
+    });
+    await submit(t, removal({ slot: 'inMorning' }));
+    expect(await t.repos.requests.get(AM)).toMatchObject({ status: 'OPEN' });
+    expect(await recordOf(t, 'TNM001')).toMatchObject({
+      inMorning: null,
+      shift1Status: 'Ro',
+      shift2Status: 'ON_TIME',
+      dailyCode: '0.5X+0.5Ro',
+    });
+  });
+
+  test('ngày đã qua: tạo ca vắng rồi tính lại công ngày đó', async () => {
+    const t = setup(vn('2026-12-08', '09:00'));
+    await seedRecord(t, 'TNM001', {
+      inMorning: at('08:00'),
+      inAfternoon: at('13:30'),
+      outAfternoon: at('17:30'),
+      punchOrigins: { inMorning: PROXY, inAfternoon: SELF, outAfternoon: SELF },
+    });
+    await submit(t, removal({ slot: 'inMorning' }));
+    expect(await t.repos.requests.get(AM)).toMatchObject({ status: 'OPEN' });
+    expect(await recordOf(t, 'TNM001')).toMatchObject({
+      inMorning: null,
+      shift1Status: 'Ro',
+      shift2Status: 'ON_TIME',
+      dailyCode: '0.5X+0.5Ro',
+    });
+  });
+
+  test('tạo được ca vắng nhưng đăng thẻ lỗi: báo Admin là thẻ lỗi, ca vắng vẫn Chờ, mốc vẫn bị xóa', async () => {
+    const t = setup(NOW);
+    await seedEarlyProxyIn(t);
+    const send = t.deps.cards.send.bind(t.deps.cards);
+    t.deps.cards.send = (target, intent) =>
+      target.kind === 'adminChat' ? Promise.reject(new Error('Teams sập')) : send(target, intent);
+    expect((await submit(t, removal({ slot: 'inMorning' }))).kind).toBe('view');
+    expect((await recordOf(t, 'TNM001'))?.inMorning).toBeNull();
+    expect(await t.repos.requests.get(AM)).toMatchObject({ status: 'OPEN' });
+    const messages = t.cards.sent.flatMap((s) => (s.intent.kind === 'ADMIN_ALERT' ? [s.intent.message] : []));
+    expect(messages.length).toBeGreaterThan(0);
+    expect(messages[0]).toContain(`absent shift ${AM} was created, but posting its card to the Admin group chat failed: Error: Teams sập`);
+    expect(messages[0]).not.toContain('back to pending');
+  });
+
   test('mở lại hoặc tạo ca vắng lỗi: báo Admin, mốc vẫn bị xóa', async () => {
     const t = setup(NOW);
     await seedEarlyProxyIn(t);
