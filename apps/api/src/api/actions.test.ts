@@ -493,6 +493,35 @@ describe('POST /api/actions: chấm hộ', () => {
   });
 });
 
+describe('POST /api/actions: Xóa mốc', () => {
+  const removal = { verb: 'removePunch', personnelId: 'TNM001', slot: 'inMorning', workDate: DAY, reason: 'chấm nhầm người' };
+  const recordOfAll = async (h: ReturnType<typeof setup>['h'], id: string) =>
+    (await h.repos.attendance.listInRange(D, D)).find((r) => r.personnelId === id);
+
+  test('Admin xóa mốc chấm hộ: slot trống, 1 dòng log giá trị mới null', async () => {
+    const { h, as, json } = setupVerbs('15:00');
+    await as(ADMIN)({ verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: DAY, time: '08:00', reason: 'quên bấm' });
+    const res = await as(ADMIN)(removal);
+    expect(res.status).toBe(200);
+    expect(viewOf(await json(res))).toEqual({
+      kind: 'notice',
+      title: 'Remove punch',
+      lines: ['Removed Morning In (08:00) on 07/12/2026 for Nguyễn Văn A (TNM001).'],
+    });
+    expect((await recordOfAll(h, 'TNM001'))?.inMorning).toBeNull();
+    const rows = await h.repos.logs.listInRange(D, D);
+    expect(rows.at(-1)).toMatchObject({ source: 'ADMIN_PROXY', field: 'InMorning', newValue: null, reason: 'chấm nhầm người' });
+  });
+
+  test('Member gửi removePunch: bị từ chối, mốc giữ nguyên', async () => {
+    const { h, as, post } = setupVerbs('15:00');
+    await as(ADMIN)({ verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: DAY, time: '08:00', reason: 'quên bấm' });
+    expect(await (await post(removal)).text()).toContain('Only Admin and CEO can access the Proxy punch page.');
+    expect((await recordOfAll(h, 'TNM001'))?.inMorning).toEqual(vn(DAY, '08:00'));
+    expect(await h.repos.logs.listInRange(D, D)).toHaveLength(1);
+  });
+});
+
 describe('POST /api/admin/export: đồng thời', () => {
   test('hai lượt cùng tháng song song: 2 file khác tên', async () => {
     const { h, deps, postTo } = setup();

@@ -2,6 +2,7 @@ import type { PunchDevice } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import { parseActionData } from './action-data.js';
 import { submitProxy } from './commands/proxy.js';
+import { submitRemovePunch } from './commands/remove-punch.js';
 import { notice, type DraftDeps } from './deps.js';
 import { handleAbsenceDecision } from './handlers/absence.js';
 import { handleDecision, handleReopen } from './handlers/approval.js';
@@ -64,5 +65,7 @@ export async function routeAction(
       return handleReopen(deps, actor, a);
     case 'proxy':
       return submitProxy(deps, actor, a);
+    case 'removePunch':
+      return submitRemovePunch(deps, actor, a);
   }
 }

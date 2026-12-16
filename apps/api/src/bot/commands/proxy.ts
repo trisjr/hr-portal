@@ -12,7 +12,7 @@ import { viewResult, type ActionResult } from '../view.js';
 
 type Proxy = Extract<ActionData, { verb: 'proxy' }>;
 
-const ADMIN_ONLY = 'Only Admin and CEO can access the Proxy punch page.';
+export const ADMIN_ONLY = 'Only Admin and CEO can access the Proxy punch page.';
 const refuse = (text: string): ActionResult => ({ kind: 'message', text });
 
 const inScope = (e: Employee, date: LocalDate) =>
