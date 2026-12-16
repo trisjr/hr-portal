@@ -38,6 +38,8 @@ The current spec is `docs/adr/` and `GLOSSARY.md` (decisions and terms) plus the
 
 Code identifiers use the English term from `GLOSSARY.md`; docs, comments and log messages are in Vietnamese.
 
+When the user describes a domain concept loosely, name the matching `GLOSSARY.md` term in one line (or propose a new entry if none fits), and point out any related rule or edge case they did not ask about but should decide.
+
 ## Merge and deploy
 
 PRs are merged by hand; nothing merges automatically when CI is green. Every push to `main` deploys to Dokploy (`.github/workflows/deploy.yml`), so merging a PR ships it.
