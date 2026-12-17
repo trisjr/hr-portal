@@ -638,6 +638,9 @@ export function describeRepoContract(
       expect(edited).toEqual({ ...without, content: 'Có chi tiết', links: [], detail: 'Mới' });
       const cleared = await logworkEntries.update(withDetail, { category: 'HR Portal', content: 'Viết test', links: [], detail: null });
       expect(cleared).toEqual({ ...withDetail, links: [], detail: null });
+      // Không có `detail` (tab web cũ): giữ Chi tiết đang lưu.
+      const kept = await logworkEntries.update(edited!, { category: 'HR Portal', content: 'Có chi tiết', links: [] });
+      expect(kept).toEqual(edited);
       expect(await logworkEntries.listRange('TNM001', day, day)).toEqual([cleared, edited]);
       expect(await logworkEntries.listInRange(day, day)).toEqual(expect.arrayContaining([cleared, edited]));
     });

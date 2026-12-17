@@ -141,16 +141,8 @@ async function writeEntry(
       return { lineId: line.lineId, line };
     }
     case 'editLogwork': {
-      let detail: string | null;
-      if (a.detail === undefined) {
-        // Lượt sửa không có khóa `detail` (tab web cũ chưa biết Chi tiết): giữ Chi tiết đang lưu, không xóa. Đọc trong hàng
-        // đợi `logworkTurns` (xem `writeLogwork`), nên lượt sửa khác cùng lúc không bị ghi đè bằng Chi tiết cũ.
-        const current = (await deps.logworkEntries.listDay(actor.personnelId, a.workDate)).find((e) => e.lineId === a.lineId);
-        if (current === undefined) return null;
-        detail = current.detail;
-      } else {
-        detail = normalizeLogworkDetail(a.detail);
-      }
+      // Lượt sửa không có khóa `detail` (tab web cũ chưa biết Chi tiết): để `undefined`, repo giữ Chi tiết đang lưu.
+      const detail = a.detail === undefined ? undefined : normalizeLogworkDetail(a.detail);
       const line = await deps.logworkEntries.update(
         { ...key, lineId: a.lineId },
         { category: a.category, content: a.content.trim(), links: a.links, detail },
@@ -375,9 +367,7 @@ export async function writeLogwork(
 ): Promise<LogworkWriteResult> {
   const rejection = await writeRejection(deps, actor, a, now);
   if (rejection !== null) return { ok: false, message: rejection };
-  const recordId = recordIdOf(a.workDate, actor.personnelId);
-  // Ghi dòng trong hàng đợi theo RecordID: lượt sửa đọc rồi ghi Chi tiết đang lưu không xen giữa lượt ghi khác cùng ngày.
-  const written = await logworkTurns.run(recordId, () => writeEntry(deps, actor, a, now, origin));
+  const written = await writeEntry(deps, actor, a, now, origin);
   if (written === null) return { ok: false, message: 'This logwork line no longer exists.' };
   if (origin.source === 'mcp') {
     // Lần vết lượt ghi của agent (ADR 0010): không bao giờ ghi token hay hash của token.
@@ -389,7 +379,7 @@ export async function writeLogwork(
     });
   }
 
-  const lines = await logworkTurns.run(recordId, async () => {
+  const lines = await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
     const daily = await deps.logwork.getDailyLogwork(actor, a.workDate);
     await syncMissingLogwork(deps, actor, a.workDate, daily.lines.length > 0, now);
     // Người không chấm công không có bản ghi chấm công (ADR 0013): logwork của họ không lên bảng công.

@@ -37,8 +37,8 @@ export interface LogworkEntryOrigin {
 
 export const SITE_ORIGIN: LogworkEntryOrigin = { source: 'site', tokenId: null, requestId: null };
 
-/** Các trường người nhập sửa được. */
-export type LogworkEntryFields = Pick<LogworkEntry, 'category' | 'content' | 'links' | 'detail'>;
+/** Các trường người nhập sửa được. `detail` không có (`undefined`) thì giữ Chi tiết đang lưu (tab web cũ chưa biết Chi tiết). */
+export type LogworkEntryFields = Pick<LogworkEntry, 'category' | 'content' | 'links'> & { detail?: string | null };
 
 /** Khóa một dòng: chỉ khớp dòng của đúng người, đúng ngày. */
 export type LogworkEntryKey = Pick<LogworkEntry, 'lineId' | 'personnelId' | 'workDate'>;

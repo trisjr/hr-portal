@@ -371,7 +371,8 @@ export class InMemoryLogworkEntryRepo implements LogworkEntryRepo {
   update(key: LogworkEntryKey, fields: LogworkEntryFields): Promise<LogworkEntry | null> {
     const i = this.indexOf(key);
     if (i < 0) return Promise.resolve(null);
-    const next = { ...this.entries[i]!, category: fields.category, content: fields.content, links: [...fields.links], detail: fields.detail };
+    const current = this.entries[i]!;
+    const next = { ...current, category: fields.category, content: fields.content, links: [...fields.links], detail: fields.detail === undefined ? current.detail : fields.detail };
     this.entries[i] = next;
     return Promise.resolve(copy(next));
   }

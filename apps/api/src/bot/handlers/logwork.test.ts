@@ -52,17 +52,17 @@ describe('writeLogwork', () => {
     const { h, write } = await setup();
     const added = (await write('TNM001', { verb: 'addLogwork', workDate: D, ...LINE, detail: 'Cũ' })) as { line: { lineId: string } };
     const lineId = added.line.lineId;
-    // Lượt ghi lại Chi tiết cũ (tab cũ, sau khi đọc Chi tiết đang lưu) chậm lại, để tab mới chen vào nếu không xếp hàng.
+    // Lượt ghi của tab cũ chậm lại, để tab mới ghi trước: tab cũ ghi sau vẫn không được đụng tới Chi tiết.
     const repo = h.repos.logworkEntries;
     const update = repo.update.bind(repo);
     repo.update = async (key, fields) => {
-      if (fields.detail === 'Cũ') await new Promise((r) => setTimeout(r, 20));
+      if (fields.content === 'Tab cũ') await new Promise((r) => setTimeout(r, 20));
       return update(key, fields);
     };
     const oldTab = write('TNM001', { verb: 'editLogwork', workDate: D, lineId, ...LINE, content: 'Tab cũ' });
     const newTab = write('TNM001', { verb: 'editLogwork', workDate: D, lineId, ...LINE, content: 'Tab mới', detail: 'Mới' });
     await Promise.all([oldTab, newTab]);
-    expect(await repo.listDay('TNM001', D)).toMatchObject([{ lineId, content: 'Tab mới', detail: 'Mới' }]);
+    expect(await repo.listDay('TNM001', D)).toMatchObject([{ lineId, detail: 'Mới' }]);
   });
 
   test('gọi thẳng với nội dung 0 hay 501 ký tự sau khi cắt khoảng trắng: từ chối với lời báo như site, không ghi; 500 ký tự thì nhận', async () => {

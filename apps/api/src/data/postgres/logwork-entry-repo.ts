@@ -104,9 +104,9 @@ export class PgLogworkEntryRepo implements LogworkEntryRepo {
     const id = idOf(key.lineId);
     if (id === null) return null;
     const { rows } = await this.db.query<Row>(
-      `UPDATE logwork_entries SET category = $4, content = $5, links = $6, detail = $7
+      `UPDATE logwork_entries SET category = $4, content = $5, links = $6, detail = CASE WHEN $8 THEN $7 ELSE detail END
        WHERE id = $1 AND personnel_id = $2 AND work_date = $3 RETURNING *`,
-      [id, key.personnelId, key.workDate, f.category, f.content, JSON.stringify(f.links), f.detail],
+      [id, key.personnelId, key.workDate, f.category, f.content, JSON.stringify(f.links), f.detail ?? null, f.detail !== undefined],
     );
     return rows[0] ? toEntry(rows[0]) : null;
   }
