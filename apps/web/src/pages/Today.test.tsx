@@ -425,7 +425,8 @@ test('thêm dòng logwork gửi addLogwork với hạng mục, nội dung và li
   // Ô Details (Chi tiết dòng logwork, #291) nằm giữa Content và Links, có bộ đếm /5000.
   expect(within(form).getAllByRole('textbox').map((t) => t.getAttribute('name'))).toEqual(['content', 'detail', 'links']);
   fireEvent.change(within(form).getByRole('textbox', { name: 'Details' }), { target: { value: ' Session hết hạn\nĐã thêm refresh ' } });
-  expect(within(form).getByText('33/5000')).toBeInTheDocument();
+  // Bộ đếm tính chữ đã cắt khoảng trắng hai đầu, như server.
+  expect(within(form).getByText('31/5000')).toBeInTheDocument();
   expect(within(form).queryByRole('radio')).not.toBeInTheDocument();
   fireEvent.click(within(form).getByRole('button', { name: 'Add line' }));
   await waitFor(() => expect(callsTo(mock, 'GET /api/today')).toHaveLength(2));
