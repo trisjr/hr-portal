@@ -333,6 +333,44 @@ describe('Check-out', () => {
     expect(input.employee.personnelId).toBe('TNM001');
   });
 
+  test('Check-out chiều kèm dòng logwork đang gõ: lưu dòng trước rồi ghi Out, LogworkStatus và ClickUpTasks thấy dòng đó', async () => {
+    const t = makeTestDeps(at('17:45'));
+    await t.repos.logworkCategories.add('Dev');
+    t.rules.logworkStatus = 'LOGGED';
+    t.clock.set(at('17:45'));
+    const data = {
+      ...action('CHECK_OUT', 'AFTERNOON'),
+      category: 'Dev',
+      content: '  Làm API  ',
+      links: 'https://example.com/pr/1\n',
+      detail: ' Đã xong ',
+    };
+    const result = await routeAction(t.deps, { actor: t.employee('TNM001'), verb: 'punch', data });
+    expect(expectView(result, 'checkOut').view.state).toEqual({ kind: 'done', outAt: at('17:45'), note: null });
+    expect(await t.repos.logworkEntries.listDay('TNM001', D)).toMatchObject([
+      { category: 'Dev', content: 'Làm API', links: ['https://example.com/pr/1'], detail: 'Đã xong', addedAt: at('17:45') },
+    ]);
+    expect(await recordOf(t, 'TNM001')).toMatchObject({
+      outAfternoon: at('17:45'),
+      logworkStatus: 'LOGGED',
+      clickUpTasks: '[17:45] Dev — Làm API\n  https://example.com/pr/1',
+    });
+    // Lượt đọc logwork của mốc Out (lượt cuối) đã thấy dòng vừa lưu.
+    const input = t.rules.callsOf('logworkStatusOf').at(-1) as LogworkStatusInput;
+    expect(input.daily.lines).toMatchObject([{ category: 'Dev', content: 'Làm API' }]);
+  });
+
+  test('Check-out chiều kèm dòng logwork bị từ chối (hạng mục không có trong danh sách): báo lỗi, không lưu dòng, không ghi Out', async () => {
+    const t = makeTestDeps(at('17:45'));
+    await t.repos.logworkCategories.add('Dev');
+    t.clock.set(at('17:45'));
+    const data = { ...action('CHECK_OUT', 'AFTERNOON'), category: 'Không có', content: 'Làm API', links: '', detail: '' };
+    const result = await routeAction(t.deps, { actor: t.employee('TNM001'), verb: 'punch', data });
+    expect(messageOf(result)).toBe('Not checked out. Your logwork line was not saved: Choose a category from the list.');
+    expect(await t.repos.logworkEntries.listDay('TNM001', D)).toEqual([]);
+    expect((await recordOf(t, 'TNM001'))?.outAfternoon ?? null).toBeNull();
+  });
+
   test('LogworkStatus Không: ClickUpTasks giữ trống', async () => {
     const t = makeTestDeps(at('17:45'));
     t.rules.logworkStatus = 'MISSING';

@@ -351,6 +351,14 @@ export type ActionRequestDto =
       choice: 'confirm';
       /** Ghi chú mốc của Out trước giờ hết ca. */
       note?: string;
+      /**
+       * Dòng logwork đang gõ ở form Check-out, chưa bấm thêm: server lưu dòng trước rồi mới ghi mốc. Cùng nghĩa với
+       * `addLogwork` (`links` mỗi link một dòng); không gửi thì chỉ ghi mốc.
+       */
+      category?: string;
+      content?: string;
+      links?: string;
+      detail?: string;
     }
   | {
       verb: 'lateReason';
