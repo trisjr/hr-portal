@@ -82,7 +82,7 @@ describe('contract DTO types', () => {
     const logworkEditor: LogworkEditorDto = {
       required: true,
       categories: [{ name: 'HR Portal', description: null }],
-      entries: [{ lineId: '1', addedAt: ISO, category: 'HR Portal', content: 'x', links: ['https://example.com'] }],
+      entries: [{ lineId: '1', addedAt: ISO, category: 'HR Portal', content: 'x', links: ['https://example.com'], detail: null }],
     };
     const views: ViewDto[] = [
       { kind: 'checkOut', view: { ...base, logworkEditor: null, state: { kind: 'open' } } },

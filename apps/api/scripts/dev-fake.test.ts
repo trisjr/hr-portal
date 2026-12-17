@@ -3,7 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import type { ActionResultDto, HolidayDto, MeDto, SwapWorkdayDto, TodayDto, UnitDto } from '@hr-portal/contract';
+import type { ActionResultDto, HolidayDto, LogworkMonthDto, MeDto, SwapWorkdayDto, TodayDto, UnitDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { vn } from '../src/bot/testing/fixtures.js';
 import { createHarness } from '../src/jobs/testing/harness.js';
@@ -176,6 +176,15 @@ describe('/dev-login', () => {
       { date: '2026-10-10', name: 'Làm bù Quốc khánh', editable: false },
       { date: '2026-12-19', name: 'Làm bù Tết Dương lịch', editable: true },
     ]);
+  });
+
+  test('trang Logwork của Member có sẵn một dòng có Chi tiết nhiều dòng (#291)', async () => {
+    const { app } = createDevFakeApp(DEV_ENV);
+    const cookie = sessionOf(await app.request('/dev-login?as=member'));
+    const page = (await (await app.request('/api/logwork/2026-12', { headers: { Cookie: cookie } })).json()) as LogworkMonthDto;
+    const details = page.days.flatMap((d) => d.entries).map((e) => e.detail).filter((x) => x !== null);
+    expect(details).toHaveLength(1);
+    expect(details[0]!.split('\n').length).toBeGreaterThan(2);
   });
 
   test('SITE_BASE_URL đặt sẵn thì dùng; DEV_CLOCK_START đặt giờ', () => {

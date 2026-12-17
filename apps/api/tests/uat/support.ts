@@ -35,6 +35,8 @@ export interface LogworkLineInput {
   content: string;
   /** Mỗi link một dòng, như ô Links của form. */
   links?: string;
+  /** Ô Details (Chi tiết dòng logwork). Không có khóa này là form cũ, chưa biết Chi tiết. */
+  detail?: string;
   /** Khóa khác form cũ có thể gửi (như `status`). */
   [extra: string]: string | undefined;
 }

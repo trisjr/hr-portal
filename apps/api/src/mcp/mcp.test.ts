@@ -194,6 +194,7 @@ describe('list_logwork_days', () => {
       category: 'Dev',
       content: 'Sửa lỗi đăng nhập',
       links: ['https://github.com/x/y/pull/1'],
+      detail: null,
     });
     await t.repos.logworkEntries.add({
       personnelId: 'TNM002',
@@ -202,6 +203,7 @@ describe('list_logwork_days', () => {
       category: 'Dev',
       content: 'Dòng của người khác',
       links: [],
+      detail: null,
     });
     const { secret } = await createToken(MEMBER);
     const { client } = await connect(secret, '2026-07-28');
@@ -225,6 +227,7 @@ describe('list_logwork_days', () => {
         category: 'Dev',
         content: 'Sửa lỗi đăng nhập',
         links: ['https://github.com/x/y/pull/1'],
+        detail: null,
       },
     ]);
   });
@@ -323,6 +326,7 @@ describe('add_logwork_entry', () => {
       category: 'Dev',
       content: 'Sửa lỗi đăng nhập',
       links: ['https://github.com/x/y/pull/1'],
+      detail: null,
     });
     expect(out.lines.map((l) => l.lineId)).toEqual([out.line.lineId]);
 
@@ -860,7 +864,7 @@ describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () =>
     const { t, draftOf, confirm, dayOf, drafts, token } = await drafter();
     const draft = await draftOf({ requestId: 'req-x' });
     const written = await t.repos.logworkEntries.add(
-      { personnelId: 'TNM001', workDate: parseLocalDate('2026-12-07'), addedAt: vn('2026-12-07', '09:30'), category: 'Dev', content: 'Sửa lỗi đăng nhập', links: [] },
+      { personnelId: 'TNM001', workDate: parseLocalDate('2026-12-07'), addedAt: vn('2026-12-07', '09:30'), category: 'Dev', content: 'Sửa lỗi đăng nhập', links: [], detail: null },
       { source: 'mcp', tokenId: token.id, requestId: 'req-x' },
     );
     t.clock.set(vn('2026-12-07', '10:00'));

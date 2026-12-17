@@ -233,6 +233,7 @@ describe('POST /api/actions: logwork (#58)', () => {
               category: 'HR Portal',
               content: 'Viết API logwork',
               links: ['https://github.com/tenomad/hr-portal/pull/1118'],
+              detail: null,
             },
           ],
         },
@@ -240,6 +241,22 @@ describe('POST /api/actions: logwork (#58)', () => {
       },
     });
     expect((await h.repos.logworkEntries.listDay('TNM001', D)).map((e) => e.content)).toEqual(['Viết API logwork']);
+  });
+
+  test('Chi tiết qua JSON (#291): thêm giữ xuống dòng; sửa không có khóa detail (tab cũ) giữ Chi tiết; detail rỗng thì xóa', async () => {
+    const { h, post } = setup('17:40');
+    await h.repos.logworkCategories.add('HR Portal');
+    const line = { personnelId: 'TNM001', workDate: DAY, category: 'HR Portal', content: 'Viết API', links: '' };
+    expect((await post({ verb: 'addLogwork', ...line, detail: ' Bước 1\nBước 2 ' })).status).toBe(200);
+    const [added] = await h.repos.logworkEntries.listDay('TNM001', D);
+    expect(added!.detail).toBe('Bước 1\nBước 2');
+
+    const edit = { verb: 'editLogwork', ...line, lineId: added!.lineId };
+    expect((await post({ ...edit, content: 'Sửa từ tab cũ' })).status).toBe(200);
+    expect(await h.repos.logworkEntries.listDay('TNM001', D)).toEqual([{ ...added, content: 'Sửa từ tab cũ' }]);
+
+    expect((await post({ ...edit, detail: '' })).status).toBe(200);
+    expect(await h.repos.logworkEntries.listDay('TNM001', D)).toEqual([{ ...added, detail: null }]);
   });
 
   test('nội dung rỗng sau khi cắt khoảng trắng, thiếu, hoặc dài 501 ký tự: thẻ không hợp lệ, không ghi; 500 ký tự kèm khoảng trắng hai đầu thì nhận', async () => {
@@ -262,7 +279,7 @@ describe('POST /api/actions: logwork của người khác (#60)', () => {
     async (upn) => {
       const { h, post } = setup('17:40');
       await h.repos.logworkCategories.add('HR Portal');
-      await h.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: D, addedAt: h.clock.now(), category: 'HR Portal', content: 'Gốc', links: [] });
+      await h.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: D, addedAt: h.clock.now(), category: 'HR Portal', content: 'Gốc', links: [], detail: null });
       const before = await h.repos.logworkEntries.listDay('TNM001', D);
       const line = { personnelId: 'TNM001', workDate: DAY, lineId: before[0]!.lineId };
       const fields = { category: 'HR Portal', content: 'Ghi đè' };

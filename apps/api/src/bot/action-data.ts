@@ -30,6 +30,8 @@ export type ActionData =
       category: string;
       content: string;
       links: string[];
+      /** Chi tiết dòng logwork, chưa cắt khoảng trắng; không có thì dòng không có Chi tiết. */
+      detail?: string;
     }
   | {
       verb: 'editLogwork';
@@ -39,6 +41,8 @@ export type ActionData =
       category: string;
       content: string;
       links: string[];
+      /** Chi tiết dòng logwork, chưa cắt khoảng trắng. Không có khóa này (tab web cũ) thì giữ Chi tiết đang lưu; `""` thì xóa. */
+      detail?: string;
     }
   | { verb: 'deleteLogwork'; personnelId: string; workDate: LocalDate; lineId: string }
   /** Chủ xác nhận một bản nháp logwork thành dòng của hôm nay (ADR 0011). */
@@ -120,6 +124,8 @@ const logworkLinks = input.transform((s) =>
     .map((l) => l.trim())
     .filter((l) => l !== ''),
 );
+/** Chi tiết dòng logwork: thiếu khóa khác chuỗi rỗng (sửa dòng thiếu khóa thì giữ Chi tiết), nên không có `default`. */
+const logworkDetail = z.string().optional();
 const optionalId = z.preprocess((v) => (v === '' || v === undefined ? null : v), id.nullable());
 
 const schema = z.discriminatedUnion('verb', [
@@ -140,6 +146,7 @@ const schema = z.discriminatedUnion('verb', [
     category: id,
     content: input,
     links: logworkLinks,
+    detail: logworkDetail,
   }),
   z.object({
     verb: z.literal('editLogwork'),
@@ -149,6 +156,7 @@ const schema = z.discriminatedUnion('verb', [
     category: id,
     content: input,
     links: logworkLinks,
+    detail: logworkDetail,
   }),
   z.object({ verb: z.literal('deleteLogwork'), personnelId: id, workDate: localDate, lineId: id }),
   z.object({ verb: z.literal('confirmDraft'), personnelId: id, draftId: id }),

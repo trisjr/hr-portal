@@ -93,6 +93,8 @@ export interface LogworkEntryDto {
   content: string;
   /** URL `http(s)`, theo thứ tự nhập. */
   links: string[];
+  /** Chi tiết dòng logwork: chữ thuần, giữ xuống dòng; `null` khi không có. */
+  detail: string | null;
 }
 
 /** Một hạng mục đang dùng trong ô chọn của form logwork: lượt ghi gửi `name`; `description` hiện dưới ô chọn, `null` khi chưa có. */
@@ -356,7 +358,16 @@ export type ActionRequestDto =
       /** Lý do xin ân hạn, hoặc Ghi chú mốc của In muộn không được ân hạn. */
       reason?: string;
     }
-  | { verb: 'addLogwork'; personnelId: string; workDate: LocalDateStr; category: string; content?: string; links: string }
+  | {
+      verb: 'addLogwork';
+      personnelId: string;
+      workDate: LocalDateStr;
+      category: string;
+      content?: string;
+      links: string;
+      /** Chi tiết dòng logwork; không gửi thì dòng không có Chi tiết. */
+      detail?: string;
+    }
   | {
       verb: 'editLogwork';
       personnelId: string;
@@ -365,6 +376,8 @@ export type ActionRequestDto =
       category: string;
       content?: string;
       links: string;
+      /** Không gửi thì giữ Chi tiết đang lưu (tab cũ chưa biết trường này); `""` thì xóa. Web mới luôn gửi. */
+      detail?: string;
     }
   | { verb: 'deleteLogwork'; personnelId: string; workDate: LocalDateStr; lineId: string }
   | { verb: 'confirmDraft'; personnelId: string; draftId: string }

@@ -22,7 +22,7 @@ async function morningAndAfternoonIn() {
   const h = createHarness({ now: vn(DAY, '07:55') });
   const sim = new SiteSim(h);
   for (const [i, line] of LINES.entries()) {
-    await h.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: d(DAY), addedAt: vn(DAY, ADDED[i]!), ...line });
+    await h.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: d(DAY), addedAt: vn(DAY, ADDED[i]!), detail: null, ...line });
   }
   await sim.punch('TNM001', DAY, 'CHECK_IN', 'MORNING', '08:00');
   await sim.punch('TNM001', DAY, 'CHECK_OUT', 'MORNING', '12:00');
