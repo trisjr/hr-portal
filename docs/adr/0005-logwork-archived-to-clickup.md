@@ -17,3 +17,4 @@ ADR 0003 bỏ việc đọc logwork từ ClickUp, nhưng các Unit vẫn muốn 
 - Sync tự động ở job cuối ngày chỉ cho tuần hiện tại; tuần đã qua chỉ sync khi có người chủ động kích hoạt (người đó cho tuần của mình, Admin cho một Unit hoặc một người đã bật). Bật Sync ClickUp là sync luôn tuần hiện tại; tắt thì giữ nguyên các task đã tạo.
 - HR Portal chỉ sửa task do chính nó tạo, tìm theo task id đã lưu, không bao giờ theo tên. Mỗi lần sync ghi đè cả tên lẫn mô tả task: sửa tay trên ClickUp bị mất, đổi tên ngắn thì tên task đổi theo; xóa hết dòng thì task còn lại với nội dung rỗng.
 - Sync lỗi không gửi thẻ vào Nhóm Admin, trừ khi token hỏng.
+- Chi tiết dòng logwork không chép sang bản lưu: bản lưu chỉ có giờ, nội dung và link của từng dòng.
