@@ -49,6 +49,27 @@ export type LogworkWriteResult =
 const LINE_CONTENT_MAX = 500;
 const INVALID_CONTENT = `Content must be 1 to ${LINE_CONTENT_MAX} characters.`;
 
+/** Chi tiết dòng logwork sau khi cắt khoảng trắng dài tối đa 5.000 ký tự. Lời báo nêu rõ khoảng cho phép, như Nội dung. */
+const LINE_DETAIL_MAX = 5000;
+const INVALID_DETAIL = `Details must be 0 to ${LINE_DETAIL_MAX} characters.`;
+
+/**
+ * Chi tiết dòng logwork lưu từ ô nhập `raw`: cắt khoảng trắng hai đầu, giữ xuống dòng; rỗng thì `null` (không có Chi
+ * tiết), `undefined` cũng là không có Chi tiết. Chữ thuần, không đổi gì khác.
+ */
+export function normalizeLogworkDetail(raw: string | undefined): string | null {
+  const detail = raw?.trim() ?? '';
+  return detail === '' ? null : detail;
+}
+
+/**
+ * Lời báo khi Chi tiết `raw` dài quá 5.000 ký tự sau khi cắt khoảng trắng; `null` khi được, kể cả khi không có Chi tiết
+ * (`undefined`). Site và MCP dùng chung.
+ */
+export function logworkDetailRejection(raw: string | undefined): string | null {
+  return (raw?.trim().length ?? 0) > LINE_DETAIL_MAX ? INVALID_DETAIL : null;
+}
+
 const REQUEST_ID_REUSED = 'This requestId was already used for a different line. Send a new requestId to add a new line.';
 
 /** Vì sao một ngày không phải ngày nhập logwork của người đó (`logworkDayBlock`). */
@@ -114,15 +135,17 @@ async function writeEntry(
   switch (a.verb) {
     case 'addLogwork': {
       const line = await deps.logworkEntries.add(
-        { ...key, addedAt: now, category: a.category, content: a.content.trim(), links: a.links },
+        { ...key, addedAt: now, category: a.category, content: a.content.trim(), links: a.links, detail: normalizeLogworkDetail(a.detail) },
         origin,
       );
       return { lineId: line.lineId, line };
     }
     case 'editLogwork': {
+      // Lượt sửa không có khóa `detail` (tab web cũ chưa biết Chi tiết): để `undefined`, repo giữ Chi tiết đang lưu.
+      const detail = a.detail === undefined ? undefined : normalizeLogworkDetail(a.detail);
       const line = await deps.logworkEntries.update(
         { ...key, lineId: a.lineId },
-        { category: a.category, content: a.content.trim(), links: a.links },
+        { category: a.category, content: a.content.trim(), links: a.links, detail },
       );
       return line === null ? null : { lineId: line.lineId, line };
     }
@@ -195,12 +218,16 @@ async function syncMissingLogwork(deps: BotDeps, person: Employee, workDate: Loc
 
 type LogworkAdd = Extract<LogworkWrite, { verb: 'addLogwork' }>;
 
-/** Bản nháp đã có với `requestId` khớp lượt thêm `a`: cùng hạng mục, nội dung (đã cắt khoảng trắng) và link. */
-const sameFields = (existing: Pick<LogworkEntry, 'category' | 'content' | 'links'>, a: LogworkAdd) =>
+/**
+ * Bản nháp đã có với `requestId` khớp lượt thêm `a`: cùng hạng mục, nội dung (đã cắt khoảng trắng), link và Chi tiết
+ * (đã chuẩn hóa: không gửi, rỗng hay chỉ khoảng trắng đều là không có Chi tiết).
+ */
+const sameFields = (existing: Pick<LogworkEntry, 'category' | 'content' | 'links' | 'detail'>, a: LogworkAdd) =>
   existing.category === a.category &&
   existing.content === a.content.trim() &&
   existing.links.length === a.links.length &&
-  existing.links.every((l, i) => l === a.links[i]);
+  existing.links.every((l, i) => l === a.links[i]) &&
+  existing.detail === normalizeLogworkDetail(a.detail);
 
 /** Dòng đã có với `requestId` khớp lượt thêm `a`: cùng ngày và cùng các trường như bản nháp. */
 const sameAdd = (existing: LogworkEntry, a: LogworkAdd) => existing.workDate === a.workDate && sameFields(existing, a);
@@ -222,9 +249,14 @@ export async function dayRejection(deps: BotDeps, actor: Employee, workDate: Loc
  * Lời báo khi hạng mục, nội dung, link của bản nháp phạm luật ghi của site; `null` khi được. Bản nháp không mang ngày
  * nên lúc tạo, sửa chỉ kiểm các trường này (ADR 0011); xác nhận mới kiểm mọi luật cho ngày xác nhận.
  */
-export async function draftRejection(deps: BotDeps, f: Pick<LogworkEntry, 'category' | 'content' | 'links'>): Promise<string | null> {
+export async function draftRejection(
+  deps: BotDeps,
+  f: Pick<LogworkEntry, 'category' | 'content' | 'links'> & { detail?: string },
+): Promise<string | null> {
   const length = f.content.trim().length;
   if (length < 1 || length > LINE_CONTENT_MAX) return INVALID_CONTENT;
+  const detailError = logworkDetailRejection(f.detail);
+  if (detailError !== null) return detailError;
   if (!f.links.every(isLogworkLink)) return 'Links must start with http:// or https://.';
   if (!activeCategoryNames(await deps.logworkCategories.list()).includes(f.category)) return 'Choose a category from the list.';
   return null;
@@ -238,6 +270,8 @@ export async function writeRejection(deps: BotDeps, actor: Employee, a: LogworkW
   if (a.verb !== 'deleteLogwork') {
     const length = a.content.trim().length;
     if (length < 1 || length > LINE_CONTENT_MAX) return INVALID_CONTENT;
+    const detailError = logworkDetailRejection(a.detail);
+    if (detailError !== null) return detailError;
   }
   const day = await dayRejection(deps, actor, a.workDate, now);
   if (day !== null) return day;
@@ -303,6 +337,7 @@ export async function addFromAgent(
       category: a.category,
       content: a.content.trim(),
       links: a.links,
+      detail: normalizeLogworkDetail(a.detail),
       tokenId,
       requestId,
     });

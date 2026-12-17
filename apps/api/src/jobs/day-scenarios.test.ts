@@ -44,7 +44,7 @@ function fullDay(h: Harness, date: string, who: string[], times = ['08:02', '12:
 /** Mọi người trong `REQUIRED` có một dòng logwork ngày `date`: job cuối ngày không có ngày thiếu logwork. */
 async function logworkOk(h: Harness, date: LocalDate) {
   for (const personnelId of REQUIRED) {
-    await h.repos.logworkEntries.add({ personnelId, workDate: date, addedAt: h.clock.now(), category: 'Dev', content: 'Làm job', links: [] });
+    await h.repos.logworkEntries.add({ personnelId, workDate: date, addedAt: h.clock.now(), category: 'Dev', content: 'Làm job', links: [], detail: null });
   }
 }
 

@@ -24,6 +24,7 @@ async function setup(lists: (Omit<ClickUpList, 'status'> & { status?: string | n
     category: 'MS',
     content: 'Fix login',
     links: [],
+    detail: null,
   });
   await h.repos.logworkEntries.add({
     personnelId: 'TNM001',
@@ -32,6 +33,7 @@ async function setup(lists: (Omit<ClickUpList, 'status'> & { status?: string | n
     category: 'Internal',
     content: 'Sprint meeting',
     links: [],
+    detail: null,
   });
   const deps = h.siteDeps as ClickUpSyncDeps;
   const person = (await h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!;
@@ -63,6 +65,7 @@ describe('List sprint cho task mới (theo Thứ 2 của tuần)', () => {
       category: 'Tết',
       content: 'Plan',
       links: [],
+      detail: null,
     });
     const person = (await h.h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!;
     const result = await syncWeek(h.h.siteDeps as ClickUpSyncDeps, person, { year: 2027, week: 1 }, 'manual');

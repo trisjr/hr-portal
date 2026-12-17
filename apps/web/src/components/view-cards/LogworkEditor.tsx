@@ -29,8 +29,12 @@ import { formatLogworkStamp, formatLongDate, linkLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { busyProps, type Act } from './shared';
 
-/** Các ô của form một dòng. `links`: mỗi link một dòng, như lượt ghi gửi lên. */
-type LineFields = { category: string; content: string; links: string };
+/** Các ô của form một dòng. `links`: mỗi link một dòng, như lượt ghi gửi lên. `detail`: Chi tiết dòng logwork, `""` khi không có. */
+type LineFields = { category: string; content: string; links: string; detail: string };
+
+/** Độ dài tối đa của Chi tiết sau khi cắt khoảng trắng, như server; lời báo giống lời báo của server. */
+const DETAIL_MAX = 5000;
+const DETAIL_TOO_LONG = `Details must be 0 to ${DETAIL_MAX} characters.`;
 
 /** Các dòng không trống của ô Links, đã cắt khoảng trắng. */
 const linesOf = (s: string) =>
@@ -50,7 +54,9 @@ function isHttpLink(s: string): boolean {
 
 /**
  * Form một dòng logwork. Nút gửi khóa khi thiếu hạng mục, nội dung rỗng sau khi cắt khoảng trắng, có link không phải
- * `http(s)`, hoặc chưa đổi gì so với `initial`. Gửi nội dung đã cắt khoảng trắng và các link không trống, mỗi link một dòng.
+ * `http(s)`, Chi tiết quá 5.000 ký tự sau khi cắt khoảng trắng (báo lỗi dưới ô, không cắt bớt chữ đã dán), hoặc chưa đổi
+ * gì so với `initial`. Gửi nội dung đã cắt khoảng trắng và các link không trống, mỗi link một dòng.
+ * Luôn gửi `detail` đã cắt khoảng trắng, kể cả `""` khi xóa hết: server chỉ giữ Chi tiết cũ khi thiếu khóa.
  * `variant`: `panel` là khung viền nằm trong panel (màn Check-out), `dialog` là thân của `LineDialog`, nút gửi amber ở chân.
  */
 export function LineForm({
@@ -77,11 +83,22 @@ export function LineForm({
   const [category, setCategory] = useState(initial.category);
   const [content, setContent] = useState(initial.content);
   const [links, setLinks] = useState(initial.links);
+  const [detail, setDetail] = useState(initial.detail);
   const linkList = linesOf(links);
   const badLink = linkList.some((l) => !isHttpLink(l));
-  const fields = { category, content: content.trim(), links: linkList.join('\n') };
-  const unchanged = fields.category === initial.category && fields.content === initial.content && fields.links === initial.links;
-  const ready = category !== '' && fields.content !== '' && !badLink && !unchanged;
+  const fields: LineFields = {
+    category,
+    content: content.trim(),
+    links: linkList.join('\n'),
+    detail: detail.trim(),
+  };
+  const unchanged =
+    fields.category === initial.category &&
+    fields.content === initial.content &&
+    fields.links === initial.links &&
+    fields.detail === initial.detail;
+  const detailTooLong = fields.detail.length > DETAIL_MAX;
+  const ready = category !== '' && fields.content !== '' && !badLink && !detailTooLong && !unchanged;
   const busy = busyProps(act, busyKey);
   // FormField gắn id cho con trực tiếp (Select gốc không dựng phần tử), nên trigger nhận cùng id để nhãn trỏ tới nó.
   const categoryId = useId();
@@ -128,6 +145,21 @@ export function LineForm({
           autoFocus={variant === 'dialog' && initial.category !== ''}
           value={content}
           onChange={(e) => setContent(e.target.value)}
+        />
+      </FormField>
+      {/* Không đặt maxLength: dán quá dài thì vẫn thấy hết chữ kèm lỗi, không bị cắt mất mà không biết. */}
+      <FormField
+        label="Details"
+        counter={`${fields.detail.length}/${DETAIL_MAX}`}
+        hint={detailTooLong ? undefined : 'Optional. Stays on HR Portal, not copied to ClickUp.'}
+        error={detailTooLong ? DETAIL_TOO_LONG : undefined}
+      >
+        <Textarea
+          name="detail"
+          rows={3}
+          placeholder="How you did it, blockers, results, next steps"
+          value={detail}
+          onChange={(e) => setDetail(e.target.value)}
         />
       </FormField>
       <FormField
@@ -199,7 +231,7 @@ export function LineDialog({
 }
 
 /** Khóa React của một dòng theo cả nội dung: sửa thành công thì dòng dựng lại và đóng form sửa. */
-export const entryKey = (e: LogworkEntryDto) => [e.lineId, e.category, e.content, ...e.links].join('|');
+export const entryKey = (e: LogworkEntryDto) => [e.lineId, e.category, e.content, e.detail ?? '', ...e.links].join('|');
 
 /** Nhãn link được xuống dòng ngay sau dấu "/" cuối, không cắt giữa chữ như `break-all`. */
 function LinkText({ label }: { label: string }) {
@@ -213,8 +245,13 @@ function LinkText({ label }: { label: string }) {
   );
 }
 
-/** Phần chữ của một dòng logwork: giờ thêm (kèm ngày khi ghi bù), hạng mục, nội dung và link rút gọn. */
+/**
+ * Phần chữ của một dòng logwork: giờ thêm (kèm ngày khi ghi bù), hạng mục, nội dung, Chi tiết và link rút gọn. Chi tiết
+ * mặc định thu gọn (có thể rất dài), bấm "Details" để mở; dòng không có Chi tiết thì không có nút.
+ */
 export function EntryBody({ entry, workDate, actions }: { entry: LogworkEntryDto; workDate: string; actions?: ReactNode }) {
+  const [showDetail, setShowDetail] = useState(false);
+  const detailId = useId();
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1 pt-1">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -226,6 +263,28 @@ export function EntryBody({ entry, workDate, actions }: { entry: LogworkEntryDto
         {actions !== undefined && <div className="-my-2 ml-auto flex shrink-0">{actions}</div>}
       </div>
       <p className="text-sm break-words whitespace-pre-wrap text-foreground">{entry.content}</p>
+      {entry.detail !== null && (
+        <>
+          <button
+            type="button"
+            aria-expanded={showDetail}
+            aria-controls={showDetail ? detailId : undefined}
+            onClick={() => setShowDetail((s) => !s)}
+            className="-mx-1.5 flex min-h-11 items-center gap-1 self-start rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors duration-150 ease-out hover:bg-accent hover:text-foreground md:min-h-7"
+          >
+            Details
+            <ChevronDownIcon
+              aria-hidden="true"
+              className={cn('size-3.5 transition-transform duration-150 ease-out motion-reduce:transition-none', showDetail && 'rotate-180')}
+            />
+          </button>
+          {showDetail && (
+            <p id={detailId} className="border-l-2 pl-2.5 text-sm break-words whitespace-pre-wrap text-muted-foreground">
+              {entry.detail}
+            </p>
+          )}
+        </>
+      )}
       {entry.links.length > 0 && (
         <div className="flex flex-wrap gap-x-3 gap-y-1">
           {entry.links.map((url, i) => (
@@ -284,7 +343,7 @@ export function EntryRow({
           variant="dialog"
           name="Edit logwork line"
           categories={categories}
-          initial={{ category: entry.category, content: entry.content, links: entry.links.join('\n') }}
+          initial={{ category: entry.category, content: entry.content, links: entry.links.join('\n'), detail: entry.detail ?? '' }}
           submitLabel="Save"
           busyKey={editKey}
           act={act}
@@ -404,7 +463,7 @@ export function LogworkEditorBlock({ v, editor, act }: { v: CheckOutViewDto; edi
         key={entries.map((e) => e.lineId).join(' ')}
         name="Add logwork"
         categories={categories}
-        initial={{ category: '', content: '', links: '' }}
+        initial={{ category: '', content: '', links: '', detail: '' }}
         submitLabel="Add line"
         busyKey="logwork-add"
         act={act}

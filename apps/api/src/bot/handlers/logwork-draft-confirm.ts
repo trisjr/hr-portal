@@ -13,13 +13,14 @@ type ConfirmResult = { ok: false; message: string } | { ok: true };
 
 const ON_LEAVE = 'You are on leave all day today. Confirm drafts on a working day.';
 
-/** Lượt thêm dòng mà bản nháp `d` sẽ thành khi xác nhận vào ngày `workDate`. */
+/** Lượt thêm dòng mà bản nháp `d` sẽ thành khi xác nhận vào ngày `workDate`, mang theo Chi tiết của bản nháp. */
 const addOf = (d: LogworkDraft, workDate: LocalDate): LogworkWrite => ({
   verb: 'addLogwork',
   workDate,
   category: d.category,
   content: d.content,
   links: d.links,
+  detail: d.detail ?? undefined,
 });
 
 /** Tên bản nháp trong lời báo: hạng mục và đầu nội dung. */

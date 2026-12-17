@@ -52,6 +52,7 @@ const addLine = (h: Harness, personnelId: string, date: string, category: string
     category,
     content,
     links: [],
+    detail: null,
   });
 
 const tasks = (h: Harness) => [...h.clickUp.tasks.values()].map((t) => [t.listId, t.name]).sort();

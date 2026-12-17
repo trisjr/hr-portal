@@ -55,6 +55,7 @@ const month = (over: Partial<LogworkMonthDto> = {}): LogworkMonthDto => ({
           category: 'Dev',
           content: 'Build the logwork page',
           links: ['https://github.com/tenomad/hr-portal/pull/1118'],
+          detail: null,
         },
         {
           lineId: 'L2',
@@ -62,6 +63,7 @@ const month = (over: Partial<LogworkMonthDto> = {}): LogworkMonthDto => ({
           category: 'Review',
           content: 'Review the export PR',
           links: ['https://docs.example.com/specs/logwork/v2/final-design-notes'],
+          detail: null,
         },
       ],
     },
@@ -178,6 +180,120 @@ test('thêm dòng cho một ngày: gửi addLogwork với ngày đó rồi tải
     category: 'Review',
     content: 'Review the leave flow',
     links: 'https://github.com/tenomad/hr-portal/pull/7\nhttps://docs.example.com/a',
+    detail: '',
+  });
+});
+
+describe('Chi tiết dòng logwork (#291)', () => {
+  const DETAIL = 'Bước 1: dựng route\nBước 2: viết test\n\nKết quả: chờ review';
+  const withDetail = () =>
+    month({
+      days: [
+        {
+          date: '2026-12-09',
+          onLeave: false,
+          entries: [
+            { lineId: 'L9', addedAt: '2026-12-09T02:00:00.000Z', category: 'Dev', content: 'API logwork', links: [], detail: DETAIL },
+            { lineId: 'L10', addedAt: '2026-12-09T03:00:00.000Z', category: 'Dev', content: 'Họp', links: [], detail: null },
+          ],
+        },
+      ],
+    });
+
+  test('form thêm dòng có ô Details không bắt buộc giữa Content và Links, bộ đếm /5000; thêm dòng gửi detail', async () => {
+    const mock = setup(month(), { 'POST /api/actions': () => json(saved) });
+    renderRoute(`/logwork/${MONTH}`);
+    fireEvent.click(within(await screen.findByRole('region', { name: DEC_9 })).getByRole('button', { name: 'Add line' }));
+    const form = within(within(screen.getByRole('dialog', { name: 'Add logwork' })).getByRole('form', { name: 'Add logwork' }));
+    expect(form.getAllByRole('textbox').map((t) => t.getAttribute('name'))).toEqual(['content', 'detail', 'links']);
+    expect(form.getByText('0/5000')).toBeInTheDocument();
+    fireEvent.keyDown(form.getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByRole('option', { name: 'Dev' }));
+    fireEvent.change(form.getByRole('textbox', { name: 'Content' }), { target: { value: 'API logwork' } });
+    fireEvent.change(form.getByRole('textbox', { name: 'Details' }), { target: { value: `\n${DETAIL}  ` } });
+    expect(form.getByText(`${DETAIL.length}/5000`)).toBeInTheDocument();
+    fireEvent.click(form.getByRole('button', { name: 'Add line' }));
+    await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
+    expect(bodyOf(callsTo(mock, 'POST /api/actions')[0] as never)).toMatchObject({ verb: 'addLogwork', content: 'API logwork', detail: DETAIL });
+  });
+
+  test('dán Chi tiết quá 5000 ký tự sau khi cắt khoảng trắng: giữ nguyên chữ, báo lỗi dưới ô, khóa nút gửi; khoảng trắng hai đầu không tính', async () => {
+    setup(month());
+    renderRoute(`/logwork/${MONTH}`);
+    fireEvent.click(within(await screen.findByRole('region', { name: DEC_9 })).getByRole('button', { name: 'Add line' }));
+    const form = within(within(screen.getByRole('dialog', { name: 'Add logwork' })).getByRole('form', { name: 'Add logwork' }));
+    fireEvent.keyDown(form.getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByRole('option', { name: 'Dev' }));
+    fireEvent.change(form.getByRole('textbox', { name: 'Content' }), { target: { value: 'API logwork' } });
+    const details = form.getByRole('textbox', { name: 'Details' });
+    const tooLong = 'x'.repeat(5001);
+    fireEvent.change(details, { target: { value: tooLong } });
+    expect(details).toHaveValue(tooLong);
+    expect(form.getByText('5001/5000')).toBeInTheDocument();
+    expect(form.getByText('Details must be 0 to 5000 characters.')).toBeInTheDocument();
+    expect(details).toHaveAttribute('aria-invalid', 'true');
+    expect(form.getByRole('button', { name: 'Add line' })).toBeDisabled();
+
+    fireEvent.change(details, { target: { value: `  ${'x'.repeat(5000)}\n\n` } });
+    expect(form.getByText('5000/5000')).toBeInTheDocument();
+    expect(form.queryByText('Details must be 0 to 5000 characters.')).not.toBeInTheDocument();
+    expect(form.getByRole('button', { name: 'Add line' })).toBeEnabled();
+  });
+
+  test('dòng có Chi tiết mặc định thu gọn, bấm Details hiện Chi tiết giữ xuống dòng; dòng không có Chi tiết không có nút Details', async () => {
+    setup(withDetail());
+    renderRoute(`/logwork/${MONTH}`);
+    await screen.findByRole('region', { name: DEC_9 });
+    const [withLine, without] = within(screen.getByRole('list', { name: 'Logwork on 09/12/2026' })).getAllByRole('listitem').map((l) => within(l));
+    expect(without!.queryByRole('button', { name: 'Details' })).not.toBeInTheDocument();
+    const toggle = withLine!.getByRole('button', { name: 'Details' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(withLine!.queryByText(/Bước 1/)).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const shown = withLine!.getByText(/Bước 1/);
+    expect(shown.textContent).toBe(DETAIL);
+    expect(shown).toHaveClass('whitespace-pre-wrap');
+  });
+
+  test('sửa dòng: ô Details điền sẵn; chỉ đổi Chi tiết cũng lưu được; xóa hết Chi tiết thì gửi detail rỗng', async () => {
+    const mock = setup(withDetail(), { 'POST /api/actions': () => json(saved) });
+    renderRoute(`/logwork/${MONTH}`);
+    await screen.findByRole('region', { name: DEC_9 });
+    fireEvent.click(within(day(DEC_9)).getAllByRole('button', { name: 'Edit line' })[0]!);
+    const form = within(screen.getByRole('form', { name: 'Edit logwork line' }));
+    const details = form.getByRole('textbox', { name: 'Details' });
+    expect(details).toHaveValue(DETAIL);
+    expect(form.getByRole('button', { name: 'Save' })).toBeDisabled();
+    fireEvent.change(details, { target: { value: `${DETAIL}\nThêm dòng` } });
+    expect(form.getByRole('button', { name: 'Save' })).toBeEnabled();
+    fireEvent.change(details, { target: { value: '   ' } });
+    fireEvent.click(form.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
+    expect(bodyOf(callsTo(mock, 'POST /api/actions')[0] as never)).toEqual({
+      verb: 'editLogwork',
+      personnelId: 'P1',
+      workDate: '2026-12-09',
+      lineId: 'L9',
+      category: 'Dev',
+      content: 'API logwork',
+      links: '',
+      detail: '',
+    });
+  });
+
+  test('dòng không có Chi tiết: sửa mà không đụng Details vẫn gửi detail rỗng', async () => {
+    const mock = setup(withDetail(), { 'POST /api/actions': () => json(saved) });
+    renderRoute(`/logwork/${MONTH}`);
+    await screen.findByRole('region', { name: DEC_9 });
+    fireEvent.click(within(day(DEC_9)).getAllByRole('button', { name: 'Edit line' })[1]!);
+    const form = within(screen.getByRole('form', { name: 'Edit logwork line' }));
+    expect(form.getByRole('textbox', { name: 'Details' })).toHaveValue('');
+    fireEvent.change(form.getByRole('textbox', { name: 'Content' }), { target: { value: 'Họp sprint' } });
+    fireEvent.click(form.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
+    expect(bodyOf(callsTo(mock, 'POST /api/actions')[0] as never)).toMatchObject({ lineId: 'L10', content: 'Họp sprint', detail: '' });
   });
 });
 
@@ -215,7 +331,7 @@ test('sửa dòng mang hạng mục đã ngừng dùng hoặc đổi tên: form 
         {
           date: '2026-12-09',
           onLeave: false,
-          entries: [{ lineId: 'L9', addedAt: '2026-12-09T02:00:00.000Z', category: 'Development', content: 'Old work', links: [] }],
+          entries: [{ lineId: 'L9', addedAt: '2026-12-09T02:00:00.000Z', category: 'Development', content: 'Old work', links: [], detail: null }],
         },
       ],
     }),
@@ -244,7 +360,7 @@ test('thêm xong một dòng: dialog vẫn mở, form trống, giữ hạng mụ
       {
         date: '2026-12-09',
         onLeave: false,
-        entries: [{ lineId: 'L9', addedAt: '2026-12-09T02:00:00.000Z', category: 'Review', content: 'First', links: [] }],
+        entries: [{ lineId: 'L9', addedAt: '2026-12-09T02:00:00.000Z', category: 'Review', content: 'First', links: [], detail: null }],
       },
     ],
   });
@@ -394,6 +510,7 @@ describe('xem theo tuần', () => {
     category: 'Dev',
     content,
     links: [],
+    detail: null,
   });
   // Tháng 11 đã chốt, tháng 12 còn mở; Thứ 6 04/12 là ngày lễ (không có trong `days`).
   const nov = month({ month: '2026-11', closed: true, closesAt: '2026-12-01T03:30:00.000Z', days: [{ date: '2026-11-30', onLeave: false, entries: [line('N1', '2026-11-30', 'Close November')] }] });
@@ -564,7 +681,14 @@ test('link thẳng tới người không có trong bộ chọn (đã nghỉ): ô
 });
 
 describe('bản nháp logwork (ADR 0011)', () => {
-  const draft = (draftId: string, createdAt: string, content: string) => ({ draftId, createdAt, category: 'Dev', content, links: [] });
+  const draft = (draftId: string, createdAt: string, content: string, detail: string | null = null) => ({
+    draftId,
+    createdAt,
+    category: 'Dev',
+    content,
+    links: [],
+    detail,
+  });
   const withDrafts = (over: Partial<LogworkMonthDto> = {}) =>
     month({
       drafts: [draft('draft-1', '2026-12-08T14:00:00.000Z', 'Viết test buổi tối'), draft('draft-2', '2026-12-08T15:00:00.000Z', 'Review PR lúc 22:00')],
@@ -637,6 +761,61 @@ describe('bản nháp logwork (ADR 0011)', () => {
       category: 'Dev',
       content: 'Viết test e2e',
       links: 'https://github.com/x/y/pull/3',
+      detail: '',
+    });
+  });
+
+  describe('Chi tiết của bản nháp (#292)', () => {
+    const DETAIL = 'Cách làm: tách gateway\nVướng: test cũ\n\nKết quả: chờ review';
+    const detailed = () =>
+      month({
+        drafts: [draft('draft-1', '2026-12-08T14:00:00.000Z', 'Viết test buổi tối', DETAIL), draft('draft-2', '2026-12-08T15:00:00.000Z', 'Review PR')],
+      });
+
+    test('bản nháp có Chi tiết mặc định thu gọn, bấm Details hiện Chi tiết giữ xuống dòng; bản nháp không có Chi tiết không có nút Details', async () => {
+      setup(detailed());
+      renderRoute(`/logwork/${MONTH}`);
+      await screen.findByRole('region', { name: 'Awaiting confirmation' });
+      expect(within(draftItem('Review PR')).queryByRole('button', { name: 'Details' })).not.toBeInTheDocument();
+      const item = within(draftItem('Viết test buổi tối'));
+      const toggle = item.getByRole('button', { name: 'Details' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(item.queryByText(/Cách làm/)).not.toBeInTheDocument();
+      fireEvent.click(toggle);
+      const shown = item.getByText(/Cách làm/);
+      expect(shown.textContent).toBe(DETAIL);
+      expect(shown).toHaveClass('whitespace-pre-wrap');
+    });
+
+    test('sửa bản nháp: ô Details điền sẵn kèm bộ đếm /5000; chỉ đổi Chi tiết cũng lưu được; xóa hết thì gửi detail rỗng, lưu xong dialog đóng', async () => {
+      let loads = 0;
+      const cleared = month({ drafts: [draft('draft-1', '2026-12-08T14:00:00.000Z', 'Viết test buổi tối'), draft('draft-2', '2026-12-08T15:00:00.000Z', 'Review PR')] });
+      const mock = setup(detailed(), { [PAGE]: () => json(loads++ === 0 ? detailed() : cleared), 'POST /api/actions': () => json(saved) });
+      renderRoute(`/logwork/${MONTH}`);
+      await screen.findByRole('region', { name: 'Awaiting confirmation' });
+      fireEvent.click(within(draftItem('Viết test buổi tối')).getByRole('button', { name: 'Edit draft' }));
+      const form = within(within(screen.getByRole('dialog', { name: 'Edit draft' })).getByRole('form', { name: 'Edit draft' }));
+      expect(form.getAllByRole('textbox').map((t) => t.getAttribute('name'))).toEqual(['content', 'detail', 'links']);
+      const details = form.getByRole('textbox', { name: 'Details' });
+      expect(details).toHaveValue(DETAIL);
+      expect(form.getByText(`${DETAIL.length}/5000`)).toBeInTheDocument();
+      expect(form.getByRole('button', { name: 'Save' })).toBeDisabled();
+      fireEvent.change(details, { target: { value: `${DETAIL}\nThêm` } });
+      expect(form.getByRole('button', { name: 'Save' })).toBeEnabled();
+      fireEvent.change(details, { target: { value: '  ' } });
+      fireEvent.click(form.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
+      expect(bodyOf(callsTo(mock, 'POST /api/actions')[0]!)).toEqual({
+        verb: 'editDraft',
+        personnelId: 'P1',
+        draftId: 'draft-1',
+        category: 'Dev',
+        content: 'Viết test buổi tối',
+        links: '',
+        detail: '',
+      });
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit draft' })).not.toBeInTheDocument());
+      expect(within(draftItem('Viết test buổi tối')).queryByRole('button', { name: 'Details' })).not.toBeInTheDocument();
     });
   });
 

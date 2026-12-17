@@ -56,6 +56,7 @@ async function setup(options: { now?: Date; clickUpArchiveEnabled?: boolean; ref
       category,
       content,
       links,
+      detail: null,
     });
   const tasks = () => [...h.clickUp.tasks.values()];
   /** Bấm "Sync to ClickUp" cho tuần `week`. */

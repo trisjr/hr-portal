@@ -400,6 +400,7 @@ const LINE = {
   category: 'Dev',
   content: 'Build the logwork form',
   links: ['https://github.com/tenomad/hr-portal/pull/1118'],
+  detail: null,
 };
 
 test('logwork trống: hiện cảnh báo, không có Check logwork, nút Check-out vẫn bấm được', async () => {
@@ -411,7 +412,7 @@ test('logwork trống: hiện cảnh báo, không có Check logwork, nút Check-
 });
 
 test('thêm dòng logwork gửi addLogwork với hạng mục, nội dung và link đã cắt khoảng trắng; dòng mới hiện, cảnh báo mất', async () => {
-  const added = editor([{ lineId: 'L1', addedAt: '2026-12-01T09:00:00.000Z', category: 'Review', content: 'Fix login bug', links: [] }]);
+  const added = editor([{ lineId: 'L1', addedAt: '2026-12-01T09:00:00.000Z', category: 'Review', content: 'Fix login bug', links: [], detail: null }]);
   let n = 0;
   const mock = setup(() => json(afternoonCheckOut({ kind: 'open' }, n++ === 0 ? editor() : added)), memberMe, {
     'POST /api/actions': () => json(checkOutResult(added)),
@@ -421,6 +422,11 @@ test('thêm dòng logwork gửi addLogwork với hạng mục, nội dung và li
   fireEvent.keyDown(within(form).getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
   fireEvent.click(await screen.findByRole('option', { name: 'Review' }));
   fireEvent.change(within(form).getByRole('textbox', { name: 'Content' }), { target: { value: '  Fix login bug  ' } });
+  // Ô Details (Chi tiết dòng logwork, #291) nằm giữa Content và Links, có bộ đếm /5000.
+  expect(within(form).getAllByRole('textbox').map((t) => t.getAttribute('name'))).toEqual(['content', 'detail', 'links']);
+  fireEvent.change(within(form).getByRole('textbox', { name: 'Details' }), { target: { value: ' Session hết hạn\nĐã thêm refresh ' } });
+  // Bộ đếm tính chữ đã cắt khoảng trắng hai đầu, như server.
+  expect(within(form).getByText('31/5000')).toBeInTheDocument();
   expect(within(form).queryByRole('radio')).not.toBeInTheDocument();
   fireEvent.click(within(form).getByRole('button', { name: 'Add line' }));
   await waitFor(() => expect(callsTo(mock, 'GET /api/today')).toHaveLength(2));
@@ -433,6 +439,7 @@ test('thêm dòng logwork gửi addLogwork với hạng mục, nội dung và li
     category: 'Review',
     content: 'Fix login bug',
     links: '',
+    detail: 'Session hết hạn\nĐã thêm refresh',
   });
   fireEvent.click(await screen.findByRole('button', { name: /Today's logwork/ }));
   const list = await screen.findByRole('list', { name: "Today's logwork" });
@@ -509,6 +516,7 @@ test('sửa dòng logwork gửi editLogwork với lineId và các trường mớ
   expect(within(form).getByRole('combobox', { name: 'Category' })).toHaveTextContent('Dev');
   const links = within(form).getByRole('textbox', { name: 'Links' });
   expect(links).toHaveValue('https://github.com/tenomad/hr-portal/pull/1118');
+  expect(within(form).getByRole('textbox', { name: 'Details' })).toHaveValue('');
   fireEvent.change(content, { target: { value: 'Build and test the logwork form' } });
   fireEvent.change(links, { target: { value: '' } });
   fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
@@ -523,6 +531,7 @@ test('sửa dòng logwork gửi editLogwork với lineId và các trường mớ
     category: 'Dev',
     content: 'Build and test the logwork form',
     links: '',
+    detail: '',
   });
   expect(within(screen.getByRole('list', { name: "Today's logwork" })).getByText('Build and test the logwork form')).toBeInTheDocument();
   expect(screen.queryByRole('form', { name: 'Edit logwork line' })).not.toBeInTheDocument();

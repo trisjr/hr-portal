@@ -18,6 +18,11 @@ export interface LogworkEntry {
   content: string;
   /** URL `http(s)` (PR, doc, ticket), theo thứ tự nhập; có thể rỗng. Bot không mở link. */
   links: string[];
+  /**
+   * Chi tiết dòng logwork: mô tả dài, chữ thuần, giữ xuống dòng; `null` khi không có. Chỉ nằm trên HR Portal: không chép
+   * sang Bản lưu ClickUp, không vào báo cáo, không ảnh hưởng Ngày thiếu logwork.
+   */
+  detail: string | null;
 }
 
 /**
@@ -32,8 +37,8 @@ export interface LogworkEntryOrigin {
 
 export const SITE_ORIGIN: LogworkEntryOrigin = { source: 'site', tokenId: null, requestId: null };
 
-/** Các trường người nhập sửa được. */
-export type LogworkEntryFields = Pick<LogworkEntry, 'category' | 'content' | 'links'>;
+/** Các trường người nhập sửa được. `detail` không có (`undefined`) thì giữ Chi tiết đang lưu (tab web cũ chưa biết Chi tiết). */
+export type LogworkEntryFields = Pick<LogworkEntry, 'category' | 'content' | 'links'> & { detail?: string | null };
 
 /** Khóa một dòng: chỉ khớp dòng của đúng người, đúng ngày. */
 export type LogworkEntryKey = Pick<LogworkEntry, 'lineId' | 'personnelId' | 'workDate'>;
@@ -51,13 +56,15 @@ export interface LogworkDraft {
   category: string;
   content: string;
   links: string[];
+  /** Chi tiết dòng logwork của bản nháp, như `LogworkEntry.detail`; xác nhận thì đi theo sang dòng logwork. */
+  detail: string | null;
   tokenId: string;
   /** Không trùng trong bản nháp và dòng logwork của một người. */
   requestId: string;
 }
 
 /** Các trường sửa được của bản nháp. */
-export type LogworkDraftFields = Pick<LogworkDraft, 'category' | 'content' | 'links'>;
+export type LogworkDraftFields = Pick<LogworkDraft, 'category' | 'content' | 'links' | 'detail'>;
 
 /** Khóa một bản nháp: chỉ khớp bản nháp của đúng người. */
 export type LogworkDraftKey = Pick<LogworkDraft, 'draftId' | 'personnelId'>;

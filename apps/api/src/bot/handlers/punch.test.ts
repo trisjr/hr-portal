@@ -41,7 +41,7 @@ async function pressOut(t: TestDeps, time: Date, a: Punch) {
 
 /** Một dòng logwork TNM001 nhập trên site cho ngày `D`. */
 const addLine = (t: TestDeps) =>
-  t.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: D, addedAt: at('16:20'), category: 'Dev', content: 'Làm API', links: [] });
+  t.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: D, addedAt: at('16:20'), category: 'Dev', content: 'Làm API', links: [], detail: null });
 
 /** Lượt `mutate` đầu dừng trước hàng đợi cho tới khi `open()`; các lượt sau chạy ngay. */
 class GatedAttendanceRepo implements AttendanceRepo {

@@ -45,8 +45,9 @@ const EDITOR = logworkEditor({
       category: 'Dev',
       content: 'Rebuild the Today page',
       links: ['https://github.com/tenomad/hr-portal/pull/1118'],
+      detail: 'Tách DayRing thành component riêng.\nVướng: khung giờ chiều lệch 1 phút.\n\nBước tiếp: test trên mobile.',
     },
-    { lineId: 'L2', addedAt: at('16:40'), category: 'Review', content: 'Day ring states with HR', links: [] },
+    { lineId: 'L2', addedAt: at('16:40'), category: 'Review', content: 'Day ring states with HR', links: [], detail: null },
   ],
 });
 
@@ -235,13 +236,16 @@ function logworkAction(fields: Extract<ActionRequestDto, { verb: 'addLogwork' | 
   const old = scene.punches[i]!.view as Extract<TodayPunchDto['view'], { kind: 'checkOut' }>;
   const editor = old.view.logworkEditor!;
   const lineId = fields.verb === 'addLogwork' ? `L${Date.now()}` : fields.lineId;
+  const current = editor.entries.find((e) => e.lineId === lineId);
   const line: LogworkEntryDto = {
     lineId,
     // Sửa giữ giờ thêm như server.
-    addedAt: editor.entries.find((e) => e.lineId === lineId)?.addedAt ?? new Date().toISOString(),
+    addedAt: current?.addedAt ?? new Date().toISOString(),
     category: fields.verb === 'deleteLogwork' ? '' : fields.category,
     content: fields.verb === 'deleteLogwork' ? '' : (fields.content ?? ''),
     links: fields.verb === 'deleteLogwork' ? [] : fields.links.split('\n').filter((l) => l !== ''),
+    // Như server: không gửi `detail` thì giữ Chi tiết cũ, rỗng thì không có Chi tiết.
+    detail: fields.verb === 'deleteLogwork' ? null : fields.detail === undefined ? (current?.detail ?? null) : fields.detail.trim() || null,
   };
   const entries =
     fields.verb === 'addLogwork'

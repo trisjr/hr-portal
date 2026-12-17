@@ -67,6 +67,39 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     { date: parseLocalDate('2026-10-10'), name: 'Làm bù Quốc khánh' },
     { date: parseLocalDate('2026-12-19'), name: 'Làm bù Tết Dương lịch' },
   ]);
+  // Một dòng logwork có Chi tiết nhiều dòng để thử trạng thái thu gọn, mở ra của Chi tiết trên trang Logwork (#291).
+  // Repo trong bộ nhớ ghi ngay khi gọi nên không cần chờ.
+  void repos.logworkEntries.add({
+    personnelId: 'TNM001',
+    workDate: parseLocalDate('2026-12-04'),
+    addedAt: vn('2026-12-04', '17:10'),
+    category: 'Dev',
+    content: 'Rebuild the Today page',
+    links: ['https://github.com/tenomad/hr-portal/pull/1118'],
+    detail: [
+      'Cách làm: tách DayRing thành component riêng, dữ liệu lấy từ /api/today.',
+      'Vướng: khung giờ chiều lệch 1 phút khi đổi múi giờ.',
+      '',
+      'Kết quả: xong phần hiển thị, còn test trên mobile.',
+      'Bước tiếp: review với HR.',
+    ].join('\n'),
+  });
+  // Một bản nháp agent ghi ngoài ca có Chi tiết nhiều dòng, để thử Chi tiết ở khu chờ xác nhận và form sửa bản nháp (#292).
+  void repos.logworkDrafts.add({
+    personnelId: 'TNM001',
+    createdAt: vn('2026-12-06', '21:30'),
+    category: 'Dev',
+    content: 'Fix MCP draft retry',
+    links: ['https://github.com/tenomad/hr-portal/pull/1130'],
+    detail: [
+      'Cách làm: so sánh cả Chi tiết khi agent gọi lại cùng requestId.',
+      'Vướng: agent cũ không gửi detail.',
+      '',
+      'Kết quả: gọi lại khác Chi tiết thì báo lỗi, không ghi gì.',
+    ].join('\n'),
+    tokenId: 'dev-token',
+    requestId: 'dev-draft-1',
+  });
   // ClickUp giả có sẵn một Folder với List sprint, để thử ô Folder ClickUp của Unit (nhập 901813005462).
   const clickUp = new FakeClickUp();
   clickUp.addFolder('901813005462', [
