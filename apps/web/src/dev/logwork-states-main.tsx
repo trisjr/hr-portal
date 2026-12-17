@@ -56,7 +56,25 @@ const LINES: (Omit<LogworkEntryDto, 'lineId' | 'addedAt'> & { at: string })[][] 
       detail: null,
     },
   ],
-  [{ at: '15:05', category: 'Review', content: 'Review PR xuất bảng công tháng, kiểm tra cột phép năm và ngày lễ bù', links: [], detail: null }],
+  [
+    { at: '15:05', category: 'Review', content: 'Review PR xuất bảng công tháng, kiểm tra cột phép năm và ngày lễ bù', links: [], detail: null },
+    {
+      at: '18:10',
+      category: 'HR Portal',
+      content:
+        '[Logwork] Add an optional detail of up to 5,000 characters to logwork lines and drafts, editable on the site and via MCP, kept off the ClickUp archive and reports',
+      links: [
+        'https://github.com/tenomad/hr-portal/pull/295',
+        'https://github.com/tenomad/hr-portal/actions/runs/49972305186',
+        'https://github.com/tenomad/hr-portal/actions/runs/49972636849',
+        'https://github.com/tenomad/hr-portal/issues/290',
+        'https://github.com/tenomad/hr-portal/issues/291',
+      ],
+      // Chi tiết kiểu agent viết (nhãn, gạch đầu dòng có nhãn) để thử cách hiển thị Chi tiết dài.
+      detail:
+        'Goal: Let people and AI agents write a long, optional description per logwork line without bloating the 500-character content or the ClickUp archive (spec #290).\nChanges:\n- Data: nullable detail column on logwork entries and drafts via two new migrations; old rows stay NULL.\n- Rules (apps/api/src/bot/handlers/logwork.ts): trim, empty means null, over 5,000 characters is rejected with "Details must be 0 to 5000 characters.", shared by site and MCP.\n- Edits: a missing detail keeps the stored value and "" clears it on every edit path, so web tabs opened before the deploy cannot wipe details.\n- Drafts: confirming a draft carries its detail onto the new line.\n- MCP: add_logwork_entry and update_logwork_entry take detail, list_logwork_days returns it. Still 5 tools.\n- Not changed: ClickUp archive, reports, Excel timesheet, Nhóm Admin, Overview and the missing-logwork check.\nResult: pnpm lint, typecheck and test green (API 2279 passed, 4 skipped; web 534; contract 24). CI green on the PR; merged and deployed to production.\nRemaining: the UI was not checked in a running app; no screenshots.',
+    },
+  ],
 ];
 
 /** Ngày làm việc của tháng tới hôm nay; ngày thứ 2 tháng trước giả làm ngày lễ. */
@@ -95,7 +113,7 @@ let drafts: LogworkDraftDto[] = [
     content: 'Fix MCP draft retry',
     links: ['https://github.com/tenomad/hr-portal/pull/1130'],
     detail:
-      'Cách làm: so sánh cả Chi tiết khi agent gọi lại cùng requestId.\nVướng: agent cũ không gửi detail.\n\nKết quả: gọi lại khác Chi tiết thì báo lỗi, không ghi gì.',
+      'Cách làm: so sánh cả Chi tiết khi agent gọi lại cùng requestId.\nVướng:\n- agent cũ không gửi detail\n- requestId trùng giữa hai máy của cùng một người\n\nKết quả: gọi lại khác Chi tiết thì báo lỗi, không ghi gì.',
   },
   {
     draftId: 'draft-2',
