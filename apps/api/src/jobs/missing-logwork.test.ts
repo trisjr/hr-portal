@@ -82,7 +82,7 @@ describe('job cuối ngày', () => {
     }
     await h.repos.logworkDrafts.add({
       personnelId: 'TNM003', createdAt: vn(DAY, '21:00'), category: LINE.category, content: LINE.content,
-      links: [], tokenId: 'token-1', requestId: 'req-1',
+      links: [], detail: null, tokenId: 'token-1', requestId: 'req-1',
     });
     // Nhảy tới ngay trước slot 23:59 rồi mới tua qua slot.
     h.clock.set(vn(DAY, '23:58'));

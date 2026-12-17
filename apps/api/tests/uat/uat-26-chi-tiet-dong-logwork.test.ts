@@ -1,7 +1,8 @@
 /**
  * Chi tiết dòng logwork (issue #291): mô tả dài, không bắt buộc, chữ thuần giữ xuống dòng, tối đa 5.000 ký tự sau khi cắt
  * khoảng trắng. Chỉ nằm trên HR Portal: không vào `ClickUpTasks`, không ảnh hưởng Ngày thiếu logwork. Sửa dòng không gửi
- * khóa `detail` (tab web cũ) thì giữ Chi tiết đang lưu; gửi `""` thì xóa.
+ * khóa `detail` (tab web cũ) thì giữ Chi tiết đang lưu; gửi `""` thì xóa. Bản nháp logwork cũng có Chi tiết, cùng luật sửa,
+ * và xác nhận thì Chi tiết đi theo sang dòng (issue #292).
  */
 import type { LogworkMonthDto } from '@hr-portal/contract';
 import { describe, expect, it } from 'vitest';
@@ -90,6 +91,43 @@ describe('Sửa Chi tiết (#291)', () => {
     expect(entriesOn(await sim.logworkPage('TNM001', '2026-12'), MONDAY)).toEqual([
       expect.objectContaining({ lineId, content: LINE.content, detail: DETAIL }),
     ]);
+  });
+});
+
+describe('Chi tiết trên bản nháp logwork (#292)', () => {
+  /** Bản nháp agent ghi ngoài ca lúc 07:55 (chưa In), có Chi tiết `detail`. */
+  const seedDraft = (h: Awaited<ReturnType<typeof setup>>['h'], detail: string | null) =>
+    h.siteDeps.logworkDrafts.add({
+      personnelId: 'TNM001', createdAt: vn(MONDAY, '07:55'), ...LINE, links: [], detail, tokenId: '7', requestId: 'req-agent',
+    });
+  const draftsOn = async (sim: SiteSim) => (await sim.logworkPage('TNM001', '2026-12')).drafts;
+  const editDraft = (sim: SiteSim, draftId: string, extra: Record<string, unknown>) =>
+    sim.press('TNM001', 'editDraft', { personnelId: 'TNM001', draftId, ...LINE, links: '', ...extra });
+
+  it('chủ thấy Chi tiết của bản nháp; sửa có detail thì thay, không có khóa detail (tab cũ) thì giữ, detail rỗng thì xóa', async () => {
+    const { h, sim } = await setup();
+    const { draftId } = await seedDraft(h, DETAIL);
+    expect((await draftsOn(sim)).map((x) => x.detail)).toEqual([DETAIL]);
+
+    viewIn(await editDraft(sim, draftId, { detail: '  Đã viết lại\nDòng hai \n' }));
+    expect((await draftsOn(sim)).map((x) => x.detail)).toEqual(['Đã viết lại\nDòng hai']);
+    viewIn(await editDraft(sim, draftId, { content: 'Sửa từ tab cũ' }));
+    expect(await draftsOn(sim)).toEqual([expect.objectContaining({ draftId, content: 'Sửa từ tab cũ', detail: 'Đã viết lại\nDòng hai' })]);
+    viewIn(await editDraft(sim, draftId, { detail: ' ' }));
+    expect((await draftsOn(sim)).map((x) => x.detail)).toEqual([null]);
+    expect(messageIn(await editDraft(sim, draftId, { detail: 'y'.repeat(5001) }))).toBe(TOO_LONG);
+    expect((await draftsOn(sim)).map((x) => x.detail)).toEqual([null]);
+  });
+
+  it('xác nhận bản nháp: dòng logwork mới mang đúng Chi tiết của bản nháp; ClickUpTasks của ngày không chứa Chi tiết', async () => {
+    const { h, sim } = await setup();
+    await sim.fullDay('TNM001', MONDAY, { inMorning: '08:00', outMorning: '12:00', inAfternoon: '13:30', outAfternoon: '17:30' });
+    const { draftId } = await seedDraft(h, DETAIL);
+    sim.at(MONDAY, '18:00');
+    viewIn(await sim.press('TNM001', 'confirmDraft', { personnelId: 'TNM001', draftId }));
+    expect(await draftsOn(sim)).toEqual([]);
+    expect(await detailsOn(sim)).toEqual([DETAIL]);
+    expect((await sim.record('TNM001', MONDAY))?.clickUpTasks).toBe('[18:00] HR Portal — Viết API logwork');
   });
 });
 

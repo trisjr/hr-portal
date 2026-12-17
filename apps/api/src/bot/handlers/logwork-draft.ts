@@ -5,14 +5,18 @@ import { localDateOf } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
 import { notice, type DraftDeps } from '../deps.js';
 import type { ActionResult } from '../view.js';
-import { checkOutView, draftRejection } from './logwork.js';
+import { checkOutView, draftRejection, normalizeLogworkDetail } from './logwork.js';
 
-/** Lượt sửa một bản nháp logwork của chính người sửa: `content` chưa cắt khoảng trắng, `links` mỗi phần tử một link. */
+/**
+ * Lượt sửa một bản nháp logwork của chính người sửa: `content` chưa cắt khoảng trắng, `links` mỗi phần tử một link.
+ * `detail` chưa cắt khoảng trắng; không có (tab web cũ, agent cũ) thì giữ Chi tiết đang lưu, `""` thì xóa.
+ */
 export interface DraftEdit {
   draftId: string;
   category: string;
   content: string;
   links: string[];
+  detail?: string;
 }
 
 /** Kết quả sửa bản nháp: lời báo khi bị từ chối, hoặc bản nháp sau khi sửa. */
@@ -31,19 +35,22 @@ export const findDraft = async (deps: DraftDeps, personnelId: string, draftId: s
   (await deps.logworkDrafts.list(personnelId)).find((d) => d.draftId === draftId);
 
 /**
- * Sửa hạng mục, nội dung, link của bản nháp `a.draftId` của chính `actor` (ADR 0011). Bản nháp không mang ngày nên chỉ
+ * Sửa hạng mục, nội dung, link, Chi tiết của bản nháp `a.draftId` của chính `actor` (ADR 0011). Bản nháp không mang ngày nên chỉ
  * kiểm hạng mục, nội dung, link, như lúc tạo; chỉ nhận hạng mục đang dùng: bản nháp mang hạng mục đã ngừng dùng phải đổi
  * hạng mục mới xác nhận được.
  */
 export async function editDraft(deps: DraftDeps, actor: Employee, a: DraftEdit): Promise<DraftWriteResult> {
   const pid = actor.personnelId;
   return draftTurns.run(pid, async () => {
-    if ((await findDraft(deps, pid, a.draftId)) === undefined) return { ok: false, message: DRAFT_GONE };
+    const current = await findDraft(deps, pid, a.draftId);
+    if (current === undefined) return { ok: false, message: DRAFT_GONE };
     const rejection = await draftRejection(deps, a);
     if (rejection !== null) return { ok: false, message: rejection };
+    // Không có khóa `detail`: giữ Chi tiết đang lưu, không xóa.
+    const detail = a.detail === undefined ? current.detail : normalizeLogworkDetail(a.detail);
     const updated = await deps.logworkDrafts.update(
       { draftId: a.draftId, personnelId: pid },
-      { category: a.category, content: a.content.trim(), links: a.links },
+      { category: a.category, content: a.content.trim(), links: a.links, detail },
     );
     return updated === null ? { ok: false, message: DRAFT_GONE } : { ok: true, draft: updated };
   });

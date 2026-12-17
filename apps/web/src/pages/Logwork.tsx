@@ -344,7 +344,7 @@ const asEntry = (d: LogworkDraftDto) => ({
   category: d.category,
   content: d.content,
   links: d.links,
-  detail: null,
+  detail: d.detail,
 });
 
 /**
@@ -384,7 +384,7 @@ function DraftRow({
             variant="dialog"
             name="Edit draft"
             categories={categories}
-            initial={{ category: draft.category, content: draft.content, links: draft.links.join('\n') }}
+            initial={{ category: draft.category, content: draft.content, links: draft.links.join('\n'), detail: draft.detail ?? '' }}
             submitLabel="Save"
             busyKey={editKey}
             act={act}

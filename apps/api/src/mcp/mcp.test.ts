@@ -501,6 +501,7 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
       category: 'Dev',
       content: 'Sửa lỗi đăng nhập',
       links: ['https://github.com/x/y/pull/1'],
+      detail: null,
     });
     expect(out.message).toMatch(CONFIRM_ON_SITE);
     expect(JSON.stringify(result.content)).toMatch(CONFIRM_ON_SITE);
@@ -634,8 +635,8 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
     t.clock.set(vn('2026-12-07', '09:30'));
     const second = outOf(await add({ requestId: 'req-2', content: 'Việc sáng' })).draft!;
     const flagged = [
-      { draft: true, draftId: draft!.draftId, createdAt: '2026-12-07T02:00:00.000Z', category: 'Dev', content: 'Việc tối thứ 6', links: [] },
-      { draft: true, draftId: second.draftId, createdAt: '2026-12-07T02:30:00.000Z', category: 'Dev', content: 'Việc sáng', links: [] },
+      { draft: true, draftId: draft!.draftId, createdAt: '2026-12-07T02:00:00.000Z', category: 'Dev', content: 'Việc tối thứ 6', links: [], detail: null },
+      { draft: true, draftId: second.draftId, createdAt: '2026-12-07T02:30:00.000Z', category: 'Dev', content: 'Việc sáng', links: [], detail: null },
     ];
 
     const list = await client.callTool({ name: 'list_logwork_days', arguments: { month: '2026-12' } });
@@ -891,7 +892,7 @@ describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () =>
 type DayPage = { days: { date: string; entries: { lineId: string; addedAt: string; category: string; content: string; links: string[] }[] }[] };
 
 const CHANGE_ON_SITE = /^This is a Logwork line, not a draft, and it was not changed\. .*change the line on the Logwork page/;
-type DraftOut = { draftId: string; createdAt: string; category: string; content: string; links: string[] };
+type DraftOut = { draftId: string; createdAt: string; category: string; content: string; links: string[]; detail: string | null };
 
 describe('update_logwork_entry: chỉ sửa bản nháp (ADR 0011)', () => {
   test('sửa bản nháp: trả bản nháp mới; tool đọc và trang Logwork của chủ thấy nội dung mới, giờ tạo giữ nguyên', async () => {
@@ -908,10 +909,11 @@ describe('update_logwork_entry: chỉ sửa bản nháp (ADR 0011)', () => {
       category: 'Dev',
       content: 'Sửa bản nháp',
       links: ['https://github.com/x/y/pull/2'],
+      detail: null,
     };
     expect(result.structuredContent).toEqual({ draft: edited });
     const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
-    expect(page.drafts).toEqual([{ draftId, createdAt: edited.createdAt, category: 'Dev', content: 'Sửa bản nháp', links: edited.links }]);
+    expect(page.drafts).toEqual([{ draftId, createdAt: edited.createdAt, category: 'Dev', content: 'Sửa bản nháp', links: edited.links, detail: null }]);
     expect(page.days.find((d) => d.date === '2026-12-07')!.entries).toEqual([]);
     const context = await client.callTool({ name: 'get_logwork_context', arguments: {} });
     expect((context.structuredContent as { drafts: unknown[] }).drafts).toEqual([{ draft: true, ...edited }]);
@@ -986,7 +988,7 @@ describe('sửa, bỏ bản nháp của người khác', () => {
     const { t, update, remove } = await writer({ punchedIn: false });
     const theirs = await t.repos.logworkDrafts.add({
       personnelId: 'TNM002', createdAt: NOW, category: 'Dev', content: 'Bản nháp của người khác',
-      links: [], tokenId: 'token-khac', requestId: 'req-khac',
+      links: [], detail: null, tokenId: 'token-khac', requestId: 'req-khac',
     });
     for (const result of [await update({ draftId: theirs.draftId }), await remove({ draftId: theirs.draftId })]) {
       expect(result.isError).toBe(true);
@@ -1186,6 +1188,109 @@ describe('người ghi tự nguyện dùng agent (ADR 0013)', () => {
       expect.objectContaining({ content: 'Việc thứ 2', addedAt: vn('2026-12-08', '10:00') }),
     ]);
     expect(await draftIds()).toEqual([second.draftId]);
+  });
+});
+
+describe('Chi tiết dòng logwork qua MCP (#292)', () => {
+  const DETAIL = 'Cách làm: tách gateway\nVướng: test cũ\n\nKết quả: xong';
+  type Detailed = { detail: string | null };
+  type Page = { days: { date: string; entries: (Detailed & { lineId: string })[] }[]; drafts: (Detailed & { draftId: string })[] };
+  const listed = async (client: Awaited<ReturnType<typeof writer>>['client']) =>
+    (await client.callTool({ name: 'list_logwork_days', arguments: { month: '2026-12' } })).structuredContent as Page;
+
+  test('add_logwork_entry trong ca: dòng mang Chi tiết đã cắt khoảng trắng, thấy trên GET /api/logwork/:month và list_logwork_days; không gửi detail thì null', async () => {
+    const { api, client, add } = await writer();
+    const result = await add({ requestId: 'req-d', detail: `  ${DETAIL}\n ` });
+    expect(result.isError).toBeFalsy();
+    expect(outOf(result).result).toBe('recorded');
+    expect((outOf(result).line as unknown as Detailed).detail).toBe(DETAIL);
+    await add({ requestId: 'req-plain', content: 'Không chi tiết' });
+
+    const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as Page;
+    expect(page.days.find((d) => d.date === '2026-12-07')!.entries.map((e) => e.detail)).toEqual([DETAIL, null]);
+    expect((await listed(client)).days.find((d) => d.date === '2026-12-07')!.entries.map((e) => e.detail)).toEqual([DETAIL, null]);
+  });
+
+  test('add_logwork_entry ngoài ca: bản nháp mang Chi tiết; list_logwork_days, get_logwork_context và trang Logwork trả detail, null khi không có', async () => {
+    const { api, client, add } = await writer({ punchedIn: false });
+    const result = await add({ requestId: 'req-d', detail: `\n${DETAIL}  ` });
+    expect(outOf(result).result).toBe('draft');
+    expect((outOf(result).draft as unknown as Detailed).detail).toBe(DETAIL);
+    await add({ requestId: 'req-plain', content: 'Không chi tiết' });
+
+    expect((await listed(client)).drafts.map((d) => d.detail)).toEqual([DETAIL, null]);
+    const context = (await client.callTool({ name: 'get_logwork_context', arguments: {} })).structuredContent as Page;
+    expect(context.drafts.map((d) => d.detail)).toEqual([DETAIL, null]);
+    const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as Page;
+    expect(page.drafts.map((d) => d.detail)).toEqual([DETAIL, null]);
+  });
+
+  test.each([
+    ['trong ca: dòng logwork', true],
+    ['ngoài ca: bản nháp', false],
+  ])('gọi lại cùng requestId (%s): cùng Chi tiết sau khi cắt khoảng trắng thì trả cái cũ; khác Chi tiết thì isError, không ghi gì', async (_, punchedIn) => {
+    const { api, add } = await writer({ punchedIn });
+    const reused = 'This requestId was already used for a different line. Send a new requestId to add a new line.';
+    const first = outOf(await add({ requestId: 'req-d', detail: DETAIL }));
+    expect(outOf(await add({ requestId: 'req-d', detail: ` ${DETAIL}\n` }))).toEqual(first);
+    const plain = outOf(await add({ requestId: 'req-plain' }));
+    // Không gửi, chuỗi rỗng hay chỉ khoảng trắng đều là không có Chi tiết.
+    expect(outOf(await add({ requestId: 'req-plain', detail: '' }))).toEqual(plain);
+    expect(outOf(await add({ requestId: 'req-plain', detail: ' \n ' }))).toEqual(plain);
+
+    for (const [requestId, detail] of [['req-d', 'Chi tiết khác'], ['req-d', ''], ['req-plain', 'Thêm Chi tiết']]) {
+      const result = await add({ requestId, detail });
+      expect(result.isError, `${requestId} ${detail}`).toBe(true);
+      expect(result.content).toEqual([{ type: 'text', text: reused }]);
+    }
+    const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as Page;
+    const all = [...page.days.flatMap((d) => d.entries), ...page.drafts];
+    expect(all.map((x) => x.detail)).toEqual([DETAIL, null]);
+  });
+
+  test('update_logwork_entry: có detail thì thay, không có detail thì giữ, detail rỗng thì xóa; mô tả tool nói rõ detail khác links', async () => {
+    const { client, update, drafted } = await writer({ punchedIn: false });
+    const draftId = await drafted('req-d', { detail: DETAIL });
+    const detailOf = (r: { structuredContent?: unknown; isError?: unknown }) => {
+      expect(r.isError).toBeFalsy();
+      return (r.structuredContent as { draft: Detailed }).draft.detail;
+    };
+
+    expect(detailOf(await update({ draftId, detail: ' Đã viết lại\nDòng hai ' }))).toBe('Đã viết lại\nDòng hai');
+    expect(detailOf(await update({ draftId, content: 'Agent cũ không biết detail' }))).toBe('Đã viết lại\nDòng hai');
+    expect((await listed(client)).drafts.map((d) => d.detail)).toEqual(['Đã viết lại\nDòng hai']);
+    expect(detailOf(await update({ draftId, detail: '' }))).toBeNull();
+    expect((await listed(client)).drafts.map((d) => d.detail)).toEqual([null]);
+
+    const { tools } = await client.listTools();
+    const tool = tools.find((x) => x.name === 'update_logwork_entry')!;
+    expect(tool.description).toMatch(/unlike links, omitting detail keeps the current details and an empty string clears them/i);
+    expect(Object.keys((tool.inputSchema as { properties: object }).properties)).toContain('detail');
+    expect(tools).toHaveLength(5);
+  });
+
+  test('Chi tiết 5.001 ký tự sau khi cắt khoảng trắng: add (trong ca, ngoài ca) và update trả isError với lời báo của site, không ghi gì; đúng 5.000 thì nhận', async () => {
+    const tooLong = 'Details must be 0 to 5000 characters.';
+    const max = 'x'.repeat(5000);
+    for (const punchedIn of [true, false]) {
+      const { api, add } = await writer({ punchedIn });
+      const rejected = await add({ requestId: 'req-long', detail: 'x'.repeat(5001) });
+      expect(rejected.isError, String(punchedIn)).toBe(true);
+      expect(rejected.content).toEqual([{ type: 'text', text: tooLong }]);
+      const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as Page;
+      expect([...page.days.flatMap((d) => d.entries), ...page.drafts]).toEqual([]);
+      const accepted = await add({ requestId: 'req-max', detail: `  ${max}  ` });
+      expect(accepted.isError, String(punchedIn)).toBeFalsy();
+    }
+
+    const { update, drafted, client } = await writer({ punchedIn: false });
+    const draftId = await drafted('req-d', { detail: DETAIL });
+    const rejected = await update({ draftId, detail: 'x'.repeat(5001) });
+    expect(rejected.isError).toBe(true);
+    expect(rejected.content).toEqual([{ type: 'text', text: tooLong }]);
+    expect((await listed(client)).drafts.map((d) => d.detail)).toEqual([DETAIL]);
+    expect((await update({ draftId, detail: max })).isError).toBeFalsy();
+    expect((await listed(client)).drafts.map((d) => d.detail)).toEqual([max]);
   });
 });
 

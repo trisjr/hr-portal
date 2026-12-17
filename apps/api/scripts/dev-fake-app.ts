@@ -84,6 +84,22 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
       'Bước tiếp: review với HR.',
     ].join('\n'),
   });
+  // Một bản nháp agent ghi ngoài ca có Chi tiết nhiều dòng, để thử Chi tiết ở khu chờ xác nhận và form sửa bản nháp (#292).
+  void repos.logworkDrafts.add({
+    personnelId: 'TNM001',
+    createdAt: vn('2026-12-06', '21:30'),
+    category: 'Dev',
+    content: 'Fix MCP draft retry',
+    links: ['https://github.com/tenomad/hr-portal/pull/1130'],
+    detail: [
+      'Cách làm: so sánh cả Chi tiết khi agent gọi lại cùng requestId.',
+      'Vướng: agent cũ không gửi detail.',
+      '',
+      'Kết quả: gọi lại khác Chi tiết thì báo lỗi, không ghi gì.',
+    ].join('\n'),
+    tokenId: 'dev-token',
+    requestId: 'dev-draft-1',
+  });
   // ClickUp giả có sẵn một Folder với List sprint, để thử ô Folder ClickUp của Unit (nhập 901813005462).
   const clickUp = new FakeClickUp();
   clickUp.addFolder('901813005462', [

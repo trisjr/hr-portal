@@ -134,6 +134,8 @@ export interface LogworkDraftDto {
   category: string;
   content: string;
   links: string[];
+  /** Chi tiết dòng logwork của bản nháp: chữ thuần, giữ xuống dòng; `null` khi không có. Xác nhận thì đi theo sang dòng. */
+  detail: string | null;
 }
 
 /** Một ngày nhập logwork trên trang Logwork (`GET /api/logwork/:month`). */
@@ -382,7 +384,16 @@ export type ActionRequestDto =
   | { verb: 'deleteLogwork'; personnelId: string; workDate: LocalDateStr; lineId: string }
   | { verb: 'confirmDraft'; personnelId: string; draftId: string }
   | { verb: 'confirmDrafts'; personnelId: string }
-  | { verb: 'editDraft'; personnelId: string; draftId: string; category: string; content?: string; links: string }
+  | {
+      verb: 'editDraft';
+      personnelId: string;
+      draftId: string;
+      category: string;
+      content?: string;
+      links: string;
+      /** Không gửi thì giữ Chi tiết đang lưu của bản nháp (tab cũ chưa biết trường này); `""` thì xóa. Web mới luôn gửi. */
+      detail?: string;
+    }
   | { verb: 'discardDraft'; personnelId: string; draftId: string }
   | {
       verb: 'decide';

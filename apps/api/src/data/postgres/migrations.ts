@@ -426,6 +426,10 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE logwork_entries ADD COLUMN detail text;
   `,
+  // Chi tiết dòng logwork trên bản nháp (issue #292): xác nhận thì đi theo sang dòng. Bản nháp cũ để NULL.
+  `
+  ALTER TABLE logwork_drafts ADD COLUMN detail text;
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

@@ -658,7 +658,14 @@ test('link thẳng tới người không có trong bộ chọn (đã nghỉ): ô
 });
 
 describe('bản nháp logwork (ADR 0011)', () => {
-  const draft = (draftId: string, createdAt: string, content: string) => ({ draftId, createdAt, category: 'Dev', content, links: [] });
+  const draft = (draftId: string, createdAt: string, content: string, detail: string | null = null) => ({
+    draftId,
+    createdAt,
+    category: 'Dev',
+    content,
+    links: [],
+    detail,
+  });
   const withDrafts = (over: Partial<LogworkMonthDto> = {}) =>
     month({
       drafts: [draft('draft-1', '2026-12-08T14:00:00.000Z', 'Viết test buổi tối'), draft('draft-2', '2026-12-08T15:00:00.000Z', 'Review PR lúc 22:00')],
@@ -731,6 +738,61 @@ describe('bản nháp logwork (ADR 0011)', () => {
       category: 'Dev',
       content: 'Viết test e2e',
       links: 'https://github.com/x/y/pull/3',
+      detail: '',
+    });
+  });
+
+  describe('Chi tiết của bản nháp (#292)', () => {
+    const DETAIL = 'Cách làm: tách gateway\nVướng: test cũ\n\nKết quả: chờ review';
+    const detailed = () =>
+      month({
+        drafts: [draft('draft-1', '2026-12-08T14:00:00.000Z', 'Viết test buổi tối', DETAIL), draft('draft-2', '2026-12-08T15:00:00.000Z', 'Review PR')],
+      });
+
+    test('bản nháp có Chi tiết mặc định thu gọn, bấm Details hiện Chi tiết giữ xuống dòng; bản nháp không có Chi tiết không có nút Details', async () => {
+      setup(detailed());
+      renderRoute(`/logwork/${MONTH}`);
+      await screen.findByRole('region', { name: 'Awaiting confirmation' });
+      expect(within(draftItem('Review PR')).queryByRole('button', { name: 'Details' })).not.toBeInTheDocument();
+      const item = within(draftItem('Viết test buổi tối'));
+      const toggle = item.getByRole('button', { name: 'Details' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(item.queryByText(/Cách làm/)).not.toBeInTheDocument();
+      fireEvent.click(toggle);
+      const shown = item.getByText(/Cách làm/);
+      expect(shown.textContent).toBe(DETAIL);
+      expect(shown).toHaveClass('whitespace-pre-wrap');
+    });
+
+    test('sửa bản nháp: ô Details điền sẵn kèm bộ đếm /5000; chỉ đổi Chi tiết cũng lưu được; xóa hết thì gửi detail rỗng, lưu xong dialog đóng', async () => {
+      let loads = 0;
+      const cleared = month({ drafts: [draft('draft-1', '2026-12-08T14:00:00.000Z', 'Viết test buổi tối'), draft('draft-2', '2026-12-08T15:00:00.000Z', 'Review PR')] });
+      const mock = setup(detailed(), { [PAGE]: () => json(loads++ === 0 ? detailed() : cleared), 'POST /api/actions': () => json(saved) });
+      renderRoute(`/logwork/${MONTH}`);
+      await screen.findByRole('region', { name: 'Awaiting confirmation' });
+      fireEvent.click(within(draftItem('Viết test buổi tối')).getByRole('button', { name: 'Edit draft' }));
+      const form = within(within(screen.getByRole('dialog', { name: 'Edit draft' })).getByRole('form', { name: 'Edit draft' }));
+      expect(form.getAllByRole('textbox').map((t) => t.getAttribute('name'))).toEqual(['content', 'detail', 'links']);
+      const details = form.getByRole('textbox', { name: 'Details' });
+      expect(details).toHaveValue(DETAIL);
+      expect(form.getByText(`${DETAIL.length}/5000`)).toBeInTheDocument();
+      expect(form.getByRole('button', { name: 'Save' })).toBeDisabled();
+      fireEvent.change(details, { target: { value: `${DETAIL}\nThêm` } });
+      expect(form.getByRole('button', { name: 'Save' })).toBeEnabled();
+      fireEvent.change(details, { target: { value: '  ' } });
+      fireEvent.click(form.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
+      expect(bodyOf(callsTo(mock, 'POST /api/actions')[0]!)).toEqual({
+        verb: 'editDraft',
+        personnelId: 'P1',
+        draftId: 'draft-1',
+        category: 'Dev',
+        content: 'Viết test buổi tối',
+        links: '',
+        detail: '',
+      });
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit draft' })).not.toBeInTheDocument());
+      expect(within(draftItem('Viết test buổi tối')).queryByRole('button', { name: 'Details' })).not.toBeInTheDocument();
     });
   });
 

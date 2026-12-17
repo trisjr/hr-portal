@@ -721,6 +721,7 @@ export function describeRepoContract(
       category: 'HR Portal',
       content: 'Viết test',
       links: ['https://github.com/tenomad/hr-portal/pull/1118'],
+      detail: null,
       tokenId: '7',
       requestId: `req-${++seq}`,
       ...patch,
@@ -759,12 +760,28 @@ export function describeRepoContract(
     test('update đổi hạng mục, nội dung, link, giữ phần còn lại; khóa của người khác hay id không có thì null', async () => {
       const { logworkDrafts } = await make();
       const mine = await logworkDrafts.add(draft());
-      const fields = { category: 'Internal', content: 'Đã sửa', links: ['https://a.example.com'] };
+      const fields = { category: 'Internal', content: 'Đã sửa', links: ['https://a.example.com'], detail: null };
       for (const key of [{ ...mine, personnelId: 'TNM002' }, { ...mine, draftId: 'draft-999999' }, { ...mine, draftId: 'abc' }, { ...mine, draftId: '' }]) {
         expect(await logworkDrafts.update(key, fields)).toBeNull();
       }
       expect(await logworkDrafts.update(mine, fields)).toEqual({ ...mine, ...fields });
       expect(await logworkDrafts.list('TNM001')).toEqual([{ ...mine, ...fields }]);
+    });
+
+    test('Chi tiết của bản nháp lưu và đọc đúng khi thêm, sửa, sửa về null; giữ xuống dòng; bản nháp không có Chi tiết đọc ra null', async () => {
+      const { logworkDrafts } = await make();
+      const detail = 'Bước 1: dựng API\nBước 2: viết test\n\nKết quả: xong';
+      const withDetail = await logworkDrafts.add(draft({ detail }));
+      const without = await logworkDrafts.add(draft({ content: 'Không chi tiết' }));
+      expect(withDetail.detail).toBe(detail);
+      expect(without.detail).toBeNull();
+      expect(await logworkDrafts.findByRequestId('TNM001', withDetail.requestId)).toEqual(withDetail);
+
+      const edited = await logworkDrafts.update(without, { category: 'HR Portal', content: 'Có chi tiết', links: [], detail: 'Mới' });
+      expect(edited).toEqual({ ...without, content: 'Có chi tiết', links: [], detail: 'Mới' });
+      const cleared = await logworkDrafts.update(withDetail, { category: 'HR Portal', content: 'Viết test', links: [], detail: null });
+      expect(cleared).toEqual({ ...withDetail, links: [], detail: null });
+      expect(await logworkDrafts.list('TNM001')).toEqual([cleared, edited]);
     });
 
     test('remove lấy ra đúng bản nháp một lần: lần sau, khóa của người khác hay hai lượt cùng lúc chỉ một lượt được', async () => {

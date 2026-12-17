@@ -55,12 +55,16 @@ const entry = z.object({
   category: z.string(),
   content: z.string(),
   links: z.array(z.string()),
+  detail: z.string().nullable(),
 });
 
 const dayLines = z.array(entry);
 /** Hạng mục đang dùng có mã: agent gửi `code` làm `category`; `description` giải thích hạng mục, `null` khi chưa có. */
 const categoryOption = z.object({ code: z.string(), name: z.string(), description: z.string().nullable() });
 const CATEGORY_INPUT = 'The code of an active category, exactly as listed by get_logwork_context.';
+/** Chi tiết dòng logwork (#292): chỉ nằm trên HR Portal, không chép sang ClickUp. */
+const DETAIL_INPUT =
+  'Optional details: a longer plain-text description of the work (how, blockers, results, next steps), up to 5000 characters; line breaks are kept. Stays on HR Portal only.';
 /** Bản nháp logwork trong kết quả tool đọc, có cờ `draft` để agent không lẫn với dòng logwork. */
 const draftEntry = z.object({
   draft: z.literal(true),
@@ -69,6 +73,7 @@ const draftEntry = z.object({
   category: z.string(),
   content: z.string(),
   links: z.array(z.string()),
+  detail: z.string().nullable(),
 });
 /** Bản nháp trong kết quả tool ghi: không có cờ `draft`. */
 const draftOut = draftEntry.omit({ draft: true });
@@ -201,6 +206,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
         category: z.string().describe(CATEGORY_INPUT),
         content: z.string().describe('What was done, 1 to 500 characters.'),
         links: z.array(z.string()).optional().describe('Optional http or https links (PR, doc, ticket).'),
+        detail: z.string().optional().describe(DETAIL_INPUT),
         requestId: z.string().describe('A unique id for this line, e.g. a UUID. Reuse it only when retrying the same call.'),
       }),
       outputSchema: z.object({
@@ -212,7 +218,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async ({ workDate, category, content, links, requestId }) => {
+    async ({ workDate, category, content, links, detail, requestId }) => {
       const limited = writeLimited();
       if (limited !== null) return limited;
       const date = localDate(workDate);
@@ -223,7 +229,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       const result = await addFromAgent(
         deps,
         actor,
-        { verb: 'addLogwork', workDate: date, category: name, content, links: links ?? [] },
+        { verb: 'addLogwork', workDate: date, category: name, content, links: links ?? [], ...(detail !== undefined ? { detail } : {}) },
         { tokenId: caller.tokenId, requestId },
       );
       if (!result.ok) return failure(result.message);
@@ -245,9 +251,10 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
     {
       title: 'Edit a Logwork draft',
       description: [
-        "Replace the category, content and links of one of the token owner's drafts.",
+        "Replace the category, content and links of one of the token owner's drafts, and optionally its details.",
         'Use the draftId from add_logwork_entry, list_logwork_days or get_logwork_context. category is the code of an active category from get_logwork_context.',
         'content is 1 to 500 characters; links are optional http or https URLs and replace the old links. The draft keeps its creation time.',
+        'detail is optional plain text up to 5000 characters. Unlike links, omitting detail keeps the current details and an empty string clears them.',
         DRAFTS_ONLY,
         'Returns the edited draft.',
       ].join(' '),
@@ -256,17 +263,24 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
         category: z.string().describe(CATEGORY_INPUT),
         content: z.string().describe('What was done, 1 to 500 characters.'),
         links: z.array(z.string()).optional().describe('Optional http or https links. Omit to remove all links.'),
+        detail: z.string().optional().describe('Optional details, up to 5000 characters. Omit to keep the current details; send "" to clear them.'),
       }),
       outputSchema: z.object({ draft: draftOut }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    async ({ draftId, category, content, links }) => {
+    async ({ draftId, category, content, links, detail }) => {
       const limited = writeLimited();
       if (limited !== null) return limited;
       if (isLineId(draftId)) return changeOnSite();
       const name = await categoryNameOf(category);
       if (name === null) return failure(unknownCode(category));
-      const result = await editDraft(deps, actor, { draftId, category: name, content, links: links ?? [] });
+      const result = await editDraft(deps, actor, {
+        draftId,
+        category: name,
+        content,
+        links: links ?? [],
+        ...(detail !== undefined ? { detail } : {}),
+      });
       if (!result.ok) return failure(result.message);
       logDraft(draftId, 'editDraft');
       return json({ draft: logworkDraftDto(result.draft) });
