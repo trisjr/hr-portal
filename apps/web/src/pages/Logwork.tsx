@@ -8,17 +8,19 @@ import type {
 } from '@hr-portal/contract';
 import AlertCircleIcon from '~icons/solar/danger-circle-linear';
 import CheckCheckIcon from '~icons/solar/check-read-linear';
+import CheckCircleIcon from '~icons/solar/check-circle-linear';
 import CheckIcon from '~icons/solar/check-linear';
-import ChevronDownIcon from '~icons/solar/alt-arrow-down-linear';
 import ChevronLeftIcon from '~icons/solar/alt-arrow-left-linear';
 import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
 import ClipboardListIcon from '~icons/solar/clipboard-list-linear';
+import ClockIcon from '~icons/solar/clock-circle-linear';
 import InfoIcon from '~icons/solar/info-circle-linear';
 import LockIcon from '~icons/solar/lock-keyhole-minimalistic-linear';
+import MinusCircleIcon from '~icons/solar/minus-circle-linear';
 import PencilIcon from '~icons/solar/pen-linear';
 import PlusIcon from '~icons/solar/add-linear';
 import Trash2Icon from '~icons/solar/trash-bin-trash-linear';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 
@@ -37,7 +39,6 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { PageHeader } from '@/components/ui/page-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -45,9 +46,9 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import { EntryBody, EntryRow, entryKey, LineDialog, LineForm } from '@/components/view-cards/LogworkEditor';
 import { busyProps, type Act } from '@/components/view-cards/shared';
-import { formatDate, formatDateTime, formatLongDate, isoWeekOf, todayVn } from '@/lib/format';
+import { formatDate, formatDateTime, formatLongDate, isoWeekOf, plural, todayVn } from '@/lib/format';
 import { useAction } from '@/lib/use-action';
-import { useApi } from '@/lib/use-api';
+import { type ApiState, useApi } from '@/lib/use-api';
 import { useLiveReload } from '@/lib/use-live-reload';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
@@ -57,151 +58,107 @@ import { NotFoundPage } from './NotFound';
 
 /** `YYYY-MM`, khớp `parseMonth` của API. */
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+/** `YYYY-Www`: tuần ISO, cùng tuần với Bản lưu ClickUp. */
+const WEEK = /^\d{4}-W\d{2}$/;
 
-const thisMonth = () => todayVn().slice(0, 7);
+const thisWeek = () => isoWeekOf(todayVn());
 
 /** Phần `?person=` của đường dẫn khi xem logwork người khác (#60); `null` là của chính người xem. */
 const personQuery = (person: string | null) => (person === null ? '' : `?person=${encodeURIComponent(person)}`);
 
-/** Tháng cách `month` `n` tháng. */
-function shiftMonth(month: string, n: number): string {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
+/** Trang Logwork của tuần `week`; `person` `null` là của chính người xem. */
+const logworkPath = (week: string, person: string | null, hash = '') =>
+  `/logwork?week=${week}${person === null ? '' : `&person=${encodeURIComponent(person)}`}${hash}`;
+
+const DAY_MS = 86_400_000;
+const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+const mondayOf = (date: string) => addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
+
+/** Thứ 2 của tuần ISO `week`; `null` khi không có tuần đó (sai định dạng, W53 của năm chỉ có 52 tuần). */
+function mondayOfWeek(week: string): string | null {
+  if (!WEEK.test(week)) return null;
+  const monday = addDays(mondayOf(`${week.slice(0, 4)}-01-04`), (Number(week.slice(6)) - 1) * 7);
+  return isoWeekOf(monday) === week ? monday : null;
 }
 
-const monthFormatter = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const monthName = (month: string) => monthFormatter.format(new Date(`${month}-01T00:00:00Z`));
+const dayMonth = (date: string) => `${date.slice(8)}/${date.slice(5, 7)}`;
+const weekdayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' });
+const shortDay = (date: string) => `${weekdayFormatter.format(new Date(`${date}T00:00:00Z`))} ${dayMonth(date)}`;
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-
-/** Các tuần có ngày của tháng, Thứ 2 tới Thứ 6; ô ngoài tháng là `null`. */
-function weeksOf(month: string): (string | null)[][] {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const offset = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
-  const weeks: (string | null)[][] = [];
-  for (let start = 1 - offset; start <= lastDay; start += 7) {
-    const week = WEEKDAYS.map((_, i) => {
-      const day = start + i;
-      return day >= 1 && day <= lastDay ? `${month}-${String(day).padStart(2, '0')}` : null;
-    });
-    if (week.some((d) => d !== null)) weeks.push(week);
-  }
-  return weeks;
-}
-
-type DayTone = 'logged' | 'missing' | 'none' | 'leave';
+type DayTone = 'logged' | 'missing' | 'pending' | 'none' | 'leave' | 'off';
 
 /**
  * Ngày nghỉ phép có dòng thì tính là đã logwork. Người ghi tự nguyện (`required` false, ADR 0013): ngày chưa có dòng là
- * `none`, không phải thiếu logwork.
+ * `none`, không phải thiếu logwork. Ngày thiếu logwork tính lúc cuối ngày (GLOSSARY): hôm nay chưa có dòng là `pending`.
+ * Ngày không có trong `days` của tháng (ngày lễ, trước ngày vào làm) là `off`.
  */
-const toneOf = (d: LogworkDayDto, required: boolean): DayTone =>
-  d.entries.length > 0 ? 'logged' : d.onLeave ? 'leave' : required ? 'missing' : 'none';
+function toneOf(d: LogworkDayDto | undefined, required: boolean): DayTone {
+  if (d === undefined) return 'off';
+  if (d.entries.length > 0) return 'logged';
+  if (d.onLeave) return 'leave';
+  if (!required) return 'none';
+  return d.date === todayVn() ? 'pending' : 'missing';
+}
 
-const TONE: Record<DayTone, { legend: string; status: string; cell: string; swatch: string }> = {
+/**
+ * Trạng thái ngày bằng chữ và icon, màu chỉ đi kèm. Ở dòng đầu của ngày, mã trạng thái để màu trầm (chỉ thiếu logwork có
+ * màu) cho nội dung dòng nổi hơn; ô của dải tuần tô nền mềm theo trạng thái (`cell`), chấm ở góc cho ngày thiếu.
+ */
+const TONE: Record<DayTone, { legend: string; status: string; Icon: typeof CheckCircleIcon; cell: string }> = {
   logged: {
     legend: 'Logged',
-    status: 'text-info',
+    status: 'text-muted-foreground',
+    Icon: CheckCircleIcon,
     cell: 'border-info-border bg-info-soft text-info-soft-foreground',
-    swatch: 'bg-info',
   },
   missing: {
     legend: 'No logwork',
     status: 'text-warning',
-    // Chấm ở góc ô (legend cũng là chấm tròn): phân biệt với ô đã có dòng không chỉ bằng màu.
+    Icon: AlertCircleIcon,
+    // Chấm ở góc ô: phân biệt với ô đã có dòng không chỉ bằng màu.
     cell: 'relative border-warning-border bg-warning-soft text-warning-soft-foreground after:absolute after:top-1 after:right-1 after:size-1.5 after:rounded-full after:bg-current',
-    swatch: 'rounded-full bg-warning',
   },
-  none: {
-    legend: 'No lines',
-    status: 'text-muted-foreground',
-    cell: 'border-input bg-card text-foreground',
-    swatch: 'border border-input',
-  },
+  pending: { legend: 'No lines yet', status: 'text-muted-foreground', Icon: ClockIcon, cell: 'border-input bg-card text-foreground' },
+  none: { legend: 'No lines', status: 'text-muted-foreground', Icon: MinusCircleIcon, cell: 'border-input bg-card text-foreground' },
   leave: {
     legend: 'On leave',
     status: 'text-muted-foreground',
+    Icon: MinusCircleIcon,
     cell: 'border-dashed border-input bg-muted/40 text-muted-foreground',
-    swatch: 'border border-dashed border-input',
   },
+  off: { legend: 'No logwork needed', status: 'text-muted-foreground', Icon: MinusCircleIcon, cell: 'border-transparent text-muted-foreground' },
 };
 
-function statusText(d: LogworkDayDto, required: boolean): string {
-  const n = d.entries.length;
-  return n > 0 ? `${n} ${n === 1 ? 'line' : 'lines'}` : TONE[toneOf(d, required)].legend;
+function statusText(d: LogworkDayDto | undefined, tone: DayTone): string {
+  const n = d?.entries.length ?? 0;
+  return n > 0 ? `${n} ${n === 1 ? 'line' : 'lines'}` : TONE[tone].legend;
 }
 
 /** Người và ngày của các lượt ghi trong một panel ngày. */
 type DayTarget = { personnelId: string; workDate: string };
 
 /**
- * Bảng tháng: các tuần làm việc, mỗi ô một ngày nhập logwork tô theo trạng thái và dẫn tới panel của ngày đó. Ngày
- * không nhập logwork (lễ, chưa tới) chỉ có số mờ. Bấm ô thì mở panel của ngày đó (`onPick`) rồi cuộn tới.
+ * Ngày thiếu logwork ngoài tuần đang xem, của các tháng còn sửa được, mới nhất trước; mỗi ngày dẫn tới tuần của nó và cuộn
+ * tới ngày đó. Ngày thiếu trong tuần đã có ô trên dải tuần nên không nhắc lại ở đây.
  */
-function MonthIndex({ data, onPick }: { data: LogworkMonthDto; onPick: (date: string) => void }) {
-  const byDate = new Map(data.days.map((d) => [d.date, d]));
-  const today = todayVn();
-  const { required } = data;
-  // Ngày thiếu logwork tính lúc cuối ngày (GLOSSARY): hôm nay chưa có dòng vẫn tô "No logwork" nhưng chưa đếm là thiếu.
-  const missing = data.days.filter((d) => d.date !== today && toneOf(d, required) === 'missing').length;
-
+function MissingDays({ dates, person }: { dates: string[]; person: string | null }) {
+  const headingId = useId();
+  if (dates.length === 0) return null;
   return (
-    <nav aria-label={`Days of ${monthName(data.month)}`} className="rounded-md border bg-card">
-      <div className="flex items-center justify-between gap-3 px-3.5 py-2">
-        <p className="label-caps text-label">Working days</p>
-        {required && (
-          <p className={cn('label-caps', missing > 0 ? 'text-warning' : 'text-info')}>
-            {missing > 0 ? `${missing} missing` : 'All logged'}
-          </p>
-        )}
-      </div>
-      <div className="grid grid-cols-5 gap-1.5 border-t px-3.5 py-3">
-        {WEEKDAYS.map((w) => (
-          <span key={w} aria-hidden="true" className="label-caps text-center text-muted-foreground">
-            {w}
-          </span>
-        ))}
-        {weeksOf(data.month)
-          .flat()
-          .map((date, i) => {
-            if (date === null) return <span key={i} aria-hidden="true" />;
-            const day = byDate.get(date);
-            const n = Number(date.slice(8));
-            if (day === undefined) {
-              return (
-                <span
-                  key={date}
-                  aria-hidden="true"
-                  className="flex h-11 items-center justify-center font-mono text-sm text-muted-foreground/70 tabular-nums md:h-9"
-                >
-                  {n}
-                </span>
-              );
-            }
-            return (
-              <a
-                key={date}
-                href={`#day-${date}`}
-                aria-label={`${formatLongDate(date)}: ${statusText(day, required).toLowerCase()}`}
-                aria-current={date === today ? 'date' : undefined}
-                onClick={() => onPick(date)}
-                className={cn(
-                  'flex h-11 items-center justify-center rounded-sm border font-mono text-sm font-semibold tabular-nums no-underline transition-colors hover:border-current md:h-9',
-                  TONE[toneOf(day, required)].cell,
-                  date === today && 'underline decoration-2 underline-offset-4',
-                )}
-              >
-                {n}
-              </a>
-            );
-          })}
-      </div>
-      <ul aria-hidden="true" className="flex flex-wrap gap-x-4 gap-y-1 border-t px-3.5 py-2.5 text-[13px] text-subtle-foreground">
-        {(['logged', required ? 'missing' : 'none', 'leave'] as const).map((t) => (
-          <li key={t} className="flex items-center gap-1.5">
-            <span className={cn('size-2.5 rounded-sm', TONE[t].swatch)} />
-            {TONE[t].legend}
+    <nav aria-labelledby={headingId} className="flex flex-col gap-2 border-t px-3.5 py-2.5">
+      <h2 id={headingId} className="flex items-center gap-1.5 text-sm font-medium text-warning">
+        <AlertCircleIcon aria-hidden="true" className="size-4 shrink-0" />
+        {plural(dates.length, 'day')} with no logwork in other weeks
+      </h2>
+      <ul className="flex flex-wrap gap-1.5">
+        {dates.map((d) => (
+          <li key={d}>
+            <Link
+              to={logworkPath(isoWeekOf(d), person, `#day-${d}`)}
+              className="inline-flex h-11 items-center rounded-sm border border-warning-border bg-warning-soft px-2.5 font-mono text-sm text-warning-soft-foreground tabular-nums transition-colors hover:border-current md:h-8"
+            >
+              {shortDay(d)}
+            </Link>
           </li>
         ))}
       </ul>
@@ -221,7 +178,7 @@ interface Notice {
 
 /**
  * Lượt ghi logwork của trang: một lượt một lúc, mọi nút khóa chung tới khi xong. Server trả màn Check-out của ngày đó
- * nhưng trang không dùng: xong thì tải lại cả tháng (kể cả khi lỗi, vì server có thể đã ghi). Thông báo hay lỗi hiện ở ngày vừa ghi.
+ * nhưng trang không dùng: xong thì tải lại các tháng của tuần (kể cả khi lỗi, vì server có thể đã ghi). Thông báo hay lỗi hiện ở ngày vừa ghi.
  */
 function useLogworkWrites(onChanged: () => void) {
   const action = useAction();
@@ -269,10 +226,15 @@ function NoticeAlert({ notice, className }: { notice: Notice; className?: string
 }
 
 /**
- * Nút thêm dòng ở đầu panel ngày, mở dialog form. Dòng mới về thì form dựng lại rỗng nhưng dialog vẫn mở, giữ hạng mục vừa
- * chọn, để ghi tiếp dòng sau; server từ chối thì bản nháp còn nguyên và lỗi hiện ngay trong dialog. Gửi dòng thì mở ngày
- * đang gập (`onAdd`) để thấy dòng mới.
+ * Nút thêm dòng ở dòng đầu của ngày, mở dialog form. Dòng mới về thì form dựng lại rỗng nhưng dialog vẫn mở, giữ hạng mục
+ * vừa chọn, để ghi tiếp dòng sau; server từ chối thì bản nháp còn nguyên và lỗi hiện ngay trong dialog.
  */
+/**
+ * Độ nổi của nút thêm dòng: `primary` (amber) cho hôm nay khi trang không có nút amber nào khác (One Signal Rule: có bản
+ * nháp thì "Confirm all drafts" là nút amber); `secondary` cho ngày thiếu logwork; `quiet` (icon ghost) cho ngày còn lại.
+ */
+type AddEmphasis = 'primary' | 'secondary' | 'quiet';
+
 function AddLine({
   day,
   required,
@@ -280,7 +242,7 @@ function AddLine({
   base,
   act,
   notice,
-  onAdd,
+  emphasis,
 }: {
   day: LogworkDayDto;
   required: boolean;
@@ -288,8 +250,9 @@ function AddLine({
   base: DayTarget;
   act: Act;
   notice: Notice | null;
-  onAdd: () => void;
+  emphasis: AddEmphasis;
 }) {
+  const quiet = emphasis === 'quiet';
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState('');
   const busyKey = `logwork-add-${day.date}`;
@@ -297,20 +260,22 @@ function AddLine({
   return (
     <>
       <Button
-        variant="ghost"
-        size="sm"
-        className="-my-1.5 h-11 md:h-8"
+        variant={quiet ? 'ghost' : emphasis === 'primary' ? 'default' : 'secondary'}
+        size={quiet ? 'icon' : 'sm'}
+        className={quiet ? 'size-11 md:size-8' : 'h-11 md:h-8'}
+        aria-label={quiet ? 'Add line' : undefined}
+        title={quiet ? 'Add line' : undefined}
         disabled={act.busy !== null}
         onClick={() => setOpen(true)}
       >
         <PlusIcon aria-hidden="true" />
-        Add line
+        {!quiet && 'Add line'}
       </Button>
       <LineDialog
         open={open}
         onOpenChange={setOpen}
         title="Add logwork"
-        description={`${formatLongDate(day.date)} · ${statusText(day, required)}`}
+        description={`${formatLongDate(day.date)} · ${statusText(day, toneOf(day, required))}`}
       >
         <LineForm
           key={day.entries.map((e) => e.lineId).join(' ')}
@@ -323,7 +288,6 @@ function AddLine({
           act={act}
           onSubmit={(fields) => {
             setCategory(fields.category);
-            onAdd();
             act.run(busyKey, { verb: 'addLogwork', ...base, ...fields });
           }}
           onCancel={() => setOpen(false)}
@@ -450,8 +414,8 @@ function DraftRow({
 
 /**
  * Khu "chờ xác nhận" trên trang Logwork của chủ (ADR 0011): mọi bản nháp agent ghi ngoài ca, không thuộc ngày nào, theo
- * giờ tạo. Xác nhận thì thành dòng của hôm nay; tháng đã chốt không chặn. Không thuộc tháng nào nên đứng trên thanh chuyển
- * tháng, kèm số bản nháp cạnh nhãn.
+ * giờ tạo. Xác nhận thì thành dòng của hôm nay; tháng đã chốt không chặn. Không thuộc tuần nào nên đứng trên thanh chuyển
+ * tuần, kèm số bản nháp cạnh nhãn.
  */
 function DraftsPanel({
   drafts,
@@ -496,248 +460,330 @@ function DraftsPanel({
 }
 
 /**
- * Một ngày nhập logwork: ngày, trạng thái và nút thêm dòng khi sửa được (tháng chưa chốt, logwork của mình), rồi các dòng.
- * Các dòng gập lại được, bấm tiêu đề ngày để mở hay đóng; thông báo của lượt ghi nằm ngoài phần gập nên ngày đóng vẫn thấy.
+ * Một ngày của tuần: tiêu đề ngày (năm chỉ cho trình đọc màn hình), mã trạng thái, nút thêm dòng và các dòng logwork luôn
+ * mở. Không có khung riêng: các ngày nằm chung một panel, ngăn bằng Hairline; dòng đầu của ngày nền `muted` để tách ngày
+ * này với ngày kia.
  */
-function DayPanel({
+function DaySection({
+  date,
   day,
+  closed,
   required,
   categories,
   readOnly,
   base,
   act,
   notice,
-  open,
-  onOpenChange,
+  addEmphasis,
 }: {
-  day: LogworkDayDto;
+  date: string;
+  /** `undefined`: không phải ngày nhập logwork (lễ, trước ngày vào làm). */
+  day: LogworkDayDto | undefined;
+  closed: boolean;
   required: boolean;
   categories: LogworkCategoryOptionDto[];
   readOnly: boolean;
   base: DayTarget;
   act: Act;
   notice: Notice | null;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  addEmphasis: AddEmphasis;
 }) {
   const headingId = useId();
   const tone = toneOf(day, required);
-  const entries = day.entries.length > 0;
-  // Thanh chuyển tháng đã nêu năm: bỏ năm cho tiêu đề vừa một dòng trên điện thoại, trình đọc màn hình vẫn đọc đủ.
-  const date = (
-    <time dateTime={day.date}>
-      {formatLongDate(day.date).slice(0, -5)}
-      <span className="sr-only">{formatLongDate(day.date).slice(-5)}</span>
-    </time>
-  );
+  const { Icon } = TONE[tone];
+  const today = date === todayVn();
+  const long = formatLongDate(date);
 
   return (
-    <Collapsible asChild open={open} onOpenChange={onOpenChange}>
-      <section
-        id={`day-${day.date}`}
-        aria-labelledby={headingId}
-        className={cn('scroll-mt-20 rounded-md border bg-card', tone === 'leave' && 'border-dashed bg-muted/40')}
-      >
-        <div className="flex items-center justify-between gap-3 px-3.5 py-2">
-          <h2 id={headingId} className="label-caps min-w-0 flex-1 text-label">
-            {entries ? (
-              // Cả phần tiêu đề là nút gập, ô bấm cao như nút Add line bên cạnh.
-              <CollapsibleTrigger className="group -my-1.5 flex min-h-11 w-full items-center gap-1.5 rounded-sm text-left uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background md:min-h-8">
-                <ChevronDownIcon
-                  aria-hidden="true"
-                  className="size-4 shrink-0 -rotate-90 transition-transform group-data-[state=open]:rotate-0"
-                />
-                {date}
-              </CollapsibleTrigger>
-            ) : (
-              // Ngày chưa có dòng không có gì để gập: chừa chỗ mũi tên cho ngày thẳng cột với các ngày khác.
-              <span className="flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-4 shrink-0" />
-                {date}
+    <section
+      id={`day-${date}`}
+      aria-labelledby={headingId}
+      aria-current={today ? 'date' : undefined}
+      tabIndex={-1}
+      className="scroll-mt-20 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+    >
+      <div className="flex min-h-14 items-center gap-3 bg-muted/60 px-3.5 py-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            {/* Thanh chuyển tuần đã nêu năm: bỏ năm cho tiêu đề gọn, trình đọc màn hình vẫn đọc đủ. */}
+            <h2 id={headingId} className="text-[0.9375rem] leading-snug">
+              {/* `time` mặc định là mono (base.css): tiêu đề ngày giữ chữ display như tiêu đề panel. */}
+              <time dateTime={date} className="font-display">
+                {long.slice(0, -5)}
+                <span className="sr-only">{long.slice(-5)}</span>
+              </time>
+            </h2>
+            {today && <Badge variant="secondary">Today</Badge>}
+          </div>
+          <p className={cn('label-caps mt-0.5 flex flex-wrap items-center gap-x-2.5', TONE[tone].status)}>
+            <span className="inline-flex items-center gap-1">
+              <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+              {statusText(day, tone)}
+            </span>
+            {closed && (
+              <span className="inline-flex items-center gap-1 text-muted-foreground">
+                <LockIcon aria-hidden="true" className="size-3.5" />
+                Closed
               </span>
             )}
-          </h2>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <p className={cn('label-caps', TONE[tone].status)}>{statusText(day, required)}</p>
-            {!readOnly && (
-              <AddLine
-                day={day}
-                required={required}
-                categories={categories}
-                base={base}
-                act={act}
-                notice={notice}
-                onAdd={() => onOpenChange(true)}
-              />
-            )}
-          </div>
+          </p>
         </div>
-        {entries && (
-          <CollapsibleContent asChild>
-            <ul aria-label={`Logwork on ${formatDate(day.date)}`} className="divide-y border-t">
-              {/* Khóa theo cả nội dung: sửa thành công thì dòng dựng lại và đóng form sửa. */}
-              {day.entries.map((e) => (
-                <EntryRow
-                  key={entryKey(e)}
-                  entry={e}
-                  categories={categories}
-                  base={base}
-                  act={act}
-                  readOnly={readOnly}
-                />
-              ))}
-            </ul>
-          </CollapsibleContent>
+        {!readOnly && day !== undefined && (
+          <AddLine
+            day={day}
+            required={required}
+            categories={categories}
+            base={base}
+            act={act}
+            notice={notice}
+            emphasis={addEmphasis}
+          />
         )}
-        {notice !== null && <NoticeAlert notice={notice} className="mx-3.5 my-3 w-auto" />}
-      </section>
-    </Collapsible>
+      </div>
+      {day !== undefined && day.entries.length > 0 && (
+        <ul aria-label={`Logwork on ${formatDate(date)}`} className="divide-y border-t">
+          {/* Khóa theo cả nội dung: sửa thành công thì dòng dựng lại và đóng form sửa. */}
+          {day.entries.map((e) => (
+            <EntryRow key={entryKey(e)} entry={e} categories={categories} base={base} act={act} readOnly={readOnly} />
+          ))}
+        </ul>
+      )}
+      {notice !== null && <NoticeAlert notice={notice} className="mx-3.5 my-3 w-auto" />}
+    </section>
   );
 }
 
 /**
- * Các ngày của tháng: bảng tháng và panel từng ngày, hoặc lời báo khi không có ngày nào. `aside` (panel ClickUp) nằm ngay
- * dưới bảng tháng. Từ `lg` cả cột trái dính khi cuộn; màn thấp không chứa hết thì cột tự cuộn, không bị cắt đáy. Chỉ hôm
- * nay và ngày ở `#day-…` của đường dẫn mở sẵn, các ngày khác gập cho trang không quá dài; bấm ô ở bảng tháng hay thêm
- * dòng thì mở ngày đó.
+ * Các ngày của tuần cần hiện, mới nhất trước: Thứ 2 tới Thứ 6 đã tới, Thứ 7 và CN chỉ khi là ngày làm thay (có trong
+ * `days`, ADR 0015). Mỗi ngày kèm tháng của nó: tuần vắt hai tháng lấy ngày từ cả hai.
  */
-function MonthDays({
-  data,
+function daysOfWeek(monday: string, months: LogworkMonthDto[]) {
+  const today = todayVn();
+  const byMonth = new Map(months.map((m) => [m.month, m]));
+  const byDate = new Map(months.flatMap((m) => m.days.map((d) => [d.date, d] as const)));
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i))
+    .filter((date, i) => date <= today && (i < 5 || byDate.has(date)))
+    .reverse()
+    .map((date) => ({ date, day: byDate.get(date), month: byMonth.get(date.slice(0, 7)) }));
+}
+
+/** Ngày thiếu logwork của các tháng còn sửa được đã tải, mới nhất trước; hôm nay chưa tính (GLOSSARY). */
+const missingDates = (months: LogworkMonthDto[]) =>
+  months
+    .filter((m) => m.required && !m.closed)
+    .flatMap((m) => m.days.filter((d) => toneOf(d, true) === 'missing').map((d) => d.date))
+    .sort()
+    .reverse();
+
+/**
+ * Dải tuần: mỗi ô một ngày Thứ 2 tới Thứ 6 (Thứ 7, CN khi là ngày làm thay, có trong `days`), tô theo trạng thái và dẫn tới
+ * ngày đó trong danh sách; ngày chưa tới chỉ có số. Dưới dải là các ngày thiếu logwork ở tuần khác.
+ */
+function WeekStrip({
+  week,
+  monday,
+  months,
+  person,
+  missing,
+}: {
+  week: string;
+  monday: string;
+  months: LogworkMonthDto[];
+  person: string | null;
+  /** Mọi ngày thiếu logwork đã tải, cả trong lẫn ngoài tuần. */
+  missing: string[];
+}) {
+  const today = todayVn();
+  const { required } = months[0]!;
+  const byDate = new Map(months.flatMap((m) => m.days.map((d) => [d.date, d] as const)));
+  const dates = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).filter((date, i) => i < 5 || byDate.has(date));
+  // Tên thứ nằm trong ô (không phải một hàng riêng phía trên) để dải tuần thấp hơn trên điện thoại.
+  const cell = 'flex h-12 flex-col items-center justify-center rounded-sm border font-mono text-sm leading-tight tabular-nums md:h-11';
+
+  return (
+    <div className="rounded-md border bg-card">
+      <nav aria-label={`Days of ${week.slice(5)}`}>
+        <ol className="grid gap-1.5 px-3.5 py-3" style={{ gridTemplateColumns: `repeat(${dates.length}, minmax(0, 1fr))` }}>
+          {dates.map((date) => {
+            const day = byDate.get(date);
+            const tone = toneOf(day, required);
+            const name = weekdayFormatter.format(new Date(`${date}T00:00:00Z`));
+            // Tên đọc cho trình đọc màn hình chứa đúng chữ hiện trên ô (thứ, số ngày), thêm tháng và trạng thái.
+            const label = (status: string) => (
+              <>
+                <span className="text-[0.625rem] font-normal tracking-wider uppercase">{name}</span>{' '}
+                <span className={cn(date === today && 'underline decoration-2 underline-offset-4')}>{Number(date.slice(8))}</span>
+                <span className="sr-only">
+                  /{date.slice(5, 7)}: {status}
+                </span>
+              </>
+            );
+            return (
+              <li key={date} className="min-w-0">
+                {date > today ? (
+                  <span className={cn(cell, 'border-transparent text-muted-foreground')}>{label('upcoming')}</span>
+                ) : (
+                  <Link
+                    to={logworkPath(week, person, `#day-${date}`)}
+                    replace
+                    aria-current={date === today ? 'date' : undefined}
+                    className={cn(
+                      cell,
+                      'font-semibold transition-colors hover:border-current',
+                      TONE[tone].cell,
+                    )}
+                  >
+                    {label(statusText(day, tone).toLowerCase())}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+      <MissingDays dates={missing.filter((d) => !dates.includes(d))} person={person} />
+    </div>
+  );
+}
+
+/**
+ * Tuần đang xem: dải tuần (kèm ngày thiếu logwork ở tuần khác), các ngày của tuần mới nhất trước và `aside` (panel ClickUp
+ * của tuần này). Hôm nay đứng riêng một panel, viền Amber Edge khi thêm dòng được; các ngày còn lại chung một panel. Điện
+ * thoại xếp một cột: dải tuần, các ngày, panel ClickUp; từ `lg` dải tuần dính ở cột trái 20rem, panel ClickUp ngay dưới.
+ * Đường dẫn có `#day-…` thì cuộn tới ngày đó.
+ */
+function WeekDays({
+  week,
+  monday,
+  months,
   own,
+  person,
   writes,
   aside,
 }: {
-  data: LogworkMonthDto;
+  week: string;
+  monday: string;
+  /** Tháng này trước, rồi tháng cũ hơn. */
+  months: LogworkMonthDto[];
   own: boolean;
+  person: string | null;
   writes: ReturnType<typeof useLogworkWrites>;
   aside: ReactNode;
 }) {
-  const { hash } = useLocation();
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => {
-    const linked = /^#day-(\d{4}-\d{2}-\d{2})$/.exec(hash)?.[1];
-    return new Set(linked === undefined ? [todayVn()] : [todayVn(), linked]);
-  });
-  const toggle = (date: string, on: boolean) =>
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (on) next.add(date);
-      else next.delete(date);
-      return next;
-    });
+  const { hash, key } = useLocation();
+  // Đi tới ngày (dải tuần, ngày thiếu ở tuần khác, link cũ): cuộn tới và đưa focus vào ngày đó, để bàn phím và trình đọc
+  // màn hình đi tiếp từ đây. Theo cả `key`: bấm lại ô của ngày đang có trên URL vẫn cuộn tới.
+  useEffect(() => {
+    const target = hash.startsWith('#day-') ? document.getElementById(hash.slice(1)) : null;
+    target?.scrollIntoView?.({ block: 'start' });
+    target?.focus({ preventScroll: true });
+  }, [hash, key]);
+  const current = months[0]!;
+  const today = todayVn();
+  const days = daysOfWeek(monday, months);
   const icon = <ClipboardListIcon className="size-5" aria-hidden="true" />;
   // Người ghi tự nguyện (ADR 0013): trang như người phải logwork, kèm một dòng báo logwork không bắt buộc.
-  const optional = !data.required && (
+  const optional = !current.required && (
     <Alert variant="info" role="note" className="mb-3 sm:mb-4">
       <InfoIcon aria-hidden="true" />
       <AlertDescription>
         <p>
           {own
             ? 'Logwork is optional for you. Days without logwork are not counted as missing.'
-            : `Logwork is optional for ${data.person.fullName}.`}
+            : `Logwork is optional for ${current.person.fullName}.`}
         </p>
       </AlertDescription>
     </Alert>
   );
-
-  if (data.days.length === 0) {
+  const section = ({ date, day, month }: ReturnType<typeof daysOfWeek>[number]) => {
+    const missing = toneOf(day, current.required) === 'missing';
     return (
-      <div className="flex flex-col gap-6">
-        {optional}
-        <EmptyState title="No working days to log" icon={icon}>
-          This month has no working days to log yet.
-        </EmptyState>
-        {aside}
-      </div>
+      <DaySection
+        key={date}
+        date={date}
+        day={day}
+        closed={month?.closed === true && day !== undefined}
+        required={current.required}
+        categories={current.categories}
+        readOnly={!own || month === undefined || month.closed}
+        base={{ personnelId: current.person.personnelId, workDate: date }}
+        act={writes.actFor(date)}
+        notice={writes.notice?.date === date ? writes.notice : null}
+        addEmphasis={date === today ? (current.drafts.length > 0 ? 'secondary' : 'primary') : missing ? 'secondary' : 'quiet'}
+      />
     );
-  }
+  };
+  const todays = days.filter((d) => d.date === today);
+  const rest = days.filter((d) => d.date !== today);
+  const todayEditable = own && todays.some((d) => d.day !== undefined && d.month !== undefined && !d.month.closed);
 
   return (
     <>
       {optional}
-      <div className="grid gap-3 sm:gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-        <div className="flex flex-col gap-3 sm:gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto">
-          <MonthIndex data={data} onPick={(date) => toggle(date, true)} />
-          {aside}
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8">
+        {/* Từ `lg` dải tuần dính khi cuộn: nhìn tổng quan và nhảy sang ngày khác không phải cuộn ngược lên. */}
+        <div className="lg:sticky lg:top-20 lg:z-10 lg:col-start-1 lg:row-start-1">
+          <WeekStrip week={week} monday={monday} months={months} person={person} missing={missingDates(months)} />
         </div>
-        <div className="flex flex-col gap-3 sm:gap-4">
-          {data.days.map((day) => (
-            <DayPanel
-              key={day.date}
-              day={day}
-              required={data.required}
-              categories={data.categories}
-              readOnly={data.closed || !own}
-              base={{ personnelId: data.person.personnelId, workDate: day.date }}
-              act={writes.actFor(day.date)}
-              notice={writes.notice?.date === day.date ? writes.notice : null}
-              open={open.has(day.date)}
-              onOpenChange={(on) => toggle(day.date, on)}
-            />
-          ))}
+        <div className="flex flex-col gap-3 sm:gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          {days.every((d) => d.day === undefined) ? (
+            <EmptyState title="No working days to log" icon={icon}>
+              This week has no working days to log yet.
+            </EmptyState>
+          ) : (
+            <>
+              {todays.length > 0 && (
+                <div className={cn('overflow-hidden rounded-md border bg-card', todayEditable && 'border-primary-edge')}>
+                  {todays.map(section)}
+                </div>
+              )}
+              {rest.length > 0 && <div className="divide-y overflow-hidden rounded-md border bg-card">{rest.map(section)}</div>}
+            </>
+          )}
         </div>
+        {aside !== null && <div className="lg:col-start-1 lg:row-start-2">{aside}</div>}
       </div>
     </>
   );
 }
 
-/** Tháng trước, tháng sau (tới tháng hiện tại) và nút về tháng này, cùng khung với thanh chọn kỳ của báo cáo. */
-function MonthToolbar({ month, person }: { month: string; person: string | null }) {
-  const current = thisMonth();
-  const q = personQuery(person);
-  const pager = 'h-11 w-11 px-0 md:h-9 @md:w-auto @md:px-3';
-  const next = (
-    <>
-      <span className="sr-only @md:not-sr-only">Next month</span>
-      <ChevronRightIcon className="size-4" aria-hidden="true" />
-    </>
-  );
+/** Tuần trước, tuần sau (tới tuần này) và nút về tuần này; nhãn là mã tuần ISO và ngày Thứ 2 tới CN. */
+function WeekToolbar({ week, monday, person }: { week: string; monday: string; person: string | null }) {
+  const current = thisWeek();
+  const pager = 'size-11 px-0 md:size-9';
+  const nextIcon = <ChevronRightIcon className="size-4" aria-hidden="true" />;
 
   return (
-    <div className="@container min-w-64 flex-1">
-      <div className="flex items-center gap-1.5">
+    <div className="flex min-w-64 flex-1 items-center gap-1.5">
+      <Button asChild variant="outline" className={pager}>
+        <Link to={logworkPath(isoWeekOf(addDays(monday, -7)), person)} aria-label="Previous week">
+          <ChevronLeftIcon className="size-4" aria-hidden="true" />
+        </Link>
+      </Button>
+      <p className="min-w-0 flex-1 text-center font-display text-sm font-semibold whitespace-nowrap sm:flex-none sm:px-2 sm:text-base">
+        <span className="font-mono tabular-nums">{week.slice(5)}</span> · {dayMonth(monday)} – {dayMonth(addDays(monday, 6))}
+      </p>
+      {week < current ? (
         <Button asChild variant="outline" className={pager}>
-          <Link to={`/logwork/${shiftMonth(month, -1)}${q}`}>
-            <ChevronLeftIcon className="size-4" aria-hidden="true" />
-            <span className="sr-only @md:not-sr-only">Previous month</span>
+          <Link to={logworkPath(isoWeekOf(addDays(monday, 7)), person)} aria-label="Next week">
+            {nextIcon}
           </Link>
         </Button>
-        <p className="min-w-0 flex-1 text-center font-display text-base font-semibold @2xl:w-44 @2xl:flex-none">
-          {monthName(month)}
-        </p>
-        {month < current ? (
-          <Button asChild variant="outline" className={pager}>
-            <Link to={`/logwork/${shiftMonth(month, 1)}${q}`}>{next}</Link>
-          </Button>
-        ) : (
-          <Button variant="outline" className={pager} disabled>
-            {next}
-          </Button>
-        )}
-        {month !== current && (
-          <Button asChild variant="secondary" className="h-11 md:h-9">
-            <Link to={`/logwork/${current}${q}`}>This month</Link>
-          </Button>
-        )}
-      </div>
+      ) : (
+        <Button variant="outline" className={pager} disabled aria-label="Next week">
+          {nextIcon}
+        </Button>
+      )}
+      {week !== current && (
+        <Button asChild variant="secondary" className="h-11 md:h-9">
+          <Link to={logworkPath(current, person)}>This week</Link>
+        </Button>
+      )}
     </div>
   );
 }
 
 const ABOUT = 'Your working days and the work you logged on each.';
-
-/**
- * Các tuần ISO của bảng tháng (Thứ 2 có thể thuộc tháng trước), bỏ tuần chưa tới; tháng chưa có tuần nào đã bắt đầu thì
- * giữ tuần đầu.
- */
-function syncWeeksOf(month: string): string[] {
-  const today = todayVn();
-  const mondays = weeksOf(month).map((week) => {
-    const i = week.findIndex((d) => d !== null);
-    return new Date(Date.parse(`${week[i]!}T00:00:00Z`) - i * 86_400_000).toISOString().slice(0, 10);
-  });
-  const started = mondays.filter((m) => m <= today);
-  return (started.length > 0 ? started : mondays.slice(0, 1)).map(isoWeekOf);
-}
 
 /** Kết quả lần Sync ClickUp gần nhất của tuần, một câu. */
 function lastSyncText(s: ClickUpSyncWeekDto): string {
@@ -755,25 +801,20 @@ function lastSyncText(s: ClickUpSyncWeekDto): string {
 }
 
 /**
- * Sync ClickUp của người xem (ADR 0005): công tắc bật, tắt (khóa kèm lý do khi không có Unit hay Folder), chọn tuần
- * trong tháng (mặc định tuần mới nhất đã bắt đầu), kết quả lần sync gần nhất của tuần đó, link các task và nút sync tay
- * tuần đó. Bật thì server sync luôn tuần hiện tại; sync lỗi công tắc vẫn bật. Đang tải thì hiện skeleton trong khung
+ * Sync ClickUp của người xem (ADR 0005) cho tuần đang xem của trang: công tắc bật, tắt (khóa kèm lý do khi không có Unit
+ * hay Folder), kết quả lần sync gần nhất của tuần, link các task và nút sync tay tuần đó. Bật thì server sync luôn tuần hiện tại; sync lỗi công tắc vẫn bật. Đang tải thì hiện skeleton trong khung
  * panel, tải lỗi thì báo lỗi kèm nút Retry trong panel; trang Logwork vẫn dùng được.
  */
-function ClickUpSyncPanel({ month }: { month: string }) {
-  const weeks = syncWeeksOf(month);
-  const [week, setWeek] = useState(weeks.at(-1)!);
+function ClickUpSyncPanel({ week }: { week: string }) {
   const { state, retry } = useApi<ClickUpSyncWeekDto>(`/api/clickup-sync/${week}`);
-  // Kết quả lượt ghi gần nhất của tuần đang xem; đổi tuần thì bỏ.
+  // Kết quả lượt ghi gần nhất của tuần (trang dựng lại panel khi đổi tuần).
   const [saved, setSaved] = useState<ClickUpSyncWeekDto | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const headingId = useId();
   const reasonId = useId();
-  const weeksId = useId();
-  // Đổi tuần mà bản mới chưa về: công tắc vẫn theo bản cũ (cờ bật là của người, không theo tuần).
   const data = saved ?? (state.status === 'ready' ? state.data : null);
-  // Panel nằm trong cột 20rem dưới bảng tháng: dòng đầu chỉ có nhãn và công tắc, mô tả xuống dưới tràn ngang.
+  // Panel nằm trong cột 20rem từ `lg`: dòng đầu chỉ có nhãn và công tắc, mô tả xuống dưới tràn ngang.
   const header = (control: ReactNode, reason?: ReactNode) => (
     <div className="px-3.5 py-2">
       <div className="flex items-center justify-between gap-3">
@@ -826,11 +867,6 @@ function ClickUpSyncPanel({ month }: { month: string }) {
   };
   const toggle = (enabled: boolean) => write(api.put<ClickUpSyncWeekDto>('/api/clickup-sync', { enabled }));
   const sync = () => write(api.post<ClickUpSyncWeekDto>(`/api/clickup-sync/${week}`, {}));
-  const selectWeek = (w: string) => {
-    setSaved(null);
-    setError(null);
-    setWeek(w);
-  };
   const blocked = data.blockedReason !== null;
   // Bị chặn (không có Unit hay Folder) chỉ cấm bật; người đang bật vẫn tắt được.
   const locked = blocked && !data.enabled;
@@ -861,26 +897,6 @@ function ClickUpSyncPanel({ month }: { month: string }) {
           </p>
         ),
       )}
-      <div className="flex flex-wrap items-center gap-2 border-t px-3.5 py-2.5">
-        <span id={weeksId} className="text-sm font-medium">
-          Week
-        </span>
-        <div role="group" aria-labelledby={weeksId} className="flex flex-wrap gap-1">
-          {weeks.map((w) => (
-            <Button
-              key={w}
-              size="sm"
-              variant="outline"
-              aria-pressed={w === week}
-              disabled={busy}
-              className="h-11 font-mono tabular-nums md:h-8 aria-pressed:border-primary-edge aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground"
-              onClick={() => selectWeek(w)}
-            >
-              {w.slice(5)}
-            </Button>
-          ))}
-        </div>
-      </div>
       {viewed === null && (
         <div className="border-t px-3.5 py-2.5">
           <LoadingState variant="text" lines={1} />
@@ -924,7 +940,7 @@ function ClickUpSyncPanel({ month }: { month: string }) {
   );
 }
 
-/** Hạn sửa của tháng; tháng không có ngày nào thì giữ câu giới thiệu. */
+/** Hạn sửa của tháng này; tháng không có ngày nào thì giữ câu giới thiệu. */
 function description(data: LogworkMonthDto, own: boolean): string {
   if (!own) return `${data.person.fullName}'s logwork. You can view it but not change it.`;
   if (data.days.length === 0) return ABOUT;
@@ -935,9 +951,10 @@ function description(data: LogworkMonthDto, own: boolean): string {
 }
 
 /**
- * Bộ chọn người của Head, Admin, CEO (#60): người xem và những người người xem đọc được. Chọn chính mình thì bỏ `?person=`.
+ * Bộ chọn người của Head, Admin, CEO (#60): người xem và những người người xem đọc được. Chọn chính mình thì bỏ `?person=`;
+ * đổi người giữ tuần đang xem.
  */
-function PersonSwitcher({ month, people, value }: { month: string; people: LogworkPersonDto[]; value: string }) {
+function PersonSwitcher({ week, people, value }: { week: string; people: LogworkPersonDto[]; value: string }) {
   const me = useMe();
   const navigate = useNavigate();
   const id = useId();
@@ -947,10 +964,7 @@ function PersonSwitcher({ month, people, value }: { month: string; people: Logwo
       <label htmlFor={id} className="shrink-0 text-sm font-medium">
         Person
       </label>
-      <Select
-        value={value}
-        onValueChange={(p) => void navigate(`/logwork/${month}${personQuery(p === me.employee?.personnelId ? null : p)}`)}
-      >
+      <Select value={value} onValueChange={(p) => void navigate(logworkPath(week, p === me.employee?.personnelId ? null : p))}>
         {/* Nhãn dài (mã, tên, Unit) không đẩy ô tràn màn hình: ô co được, chữ cắt bằng dấu … thay vì cụt. */}
         <SelectTrigger
           id={id}
@@ -970,9 +984,71 @@ function PersonSwitcher({ month, people, value }: { month: string; people: Logwo
   );
 }
 
-function LogworkLoader({ month, person, people }: { month: string; person: string | null; people: LogworkPersonDto[] | null }) {
+/**
+ * Các tháng cần tải cho tuần bắt đầu `monday`: tháng của từng ngày trong tuần (tới tháng này) và tháng này (ngày thiếu
+ * logwork ngoài tuần), mới nhất trước. Ngày 1 thêm tháng trước: tháng đó còn sửa được tới 10:30 ngày 1, ngày thiếu của nó
+ * phải có trong dải. Tuần vắt hai tháng tải cả hai; contract vẫn theo tháng.
+ */
+function monthsOf(monday: string): string[] {
+  const today = todayVn();
+  const current = today.slice(0, 7);
+  const months = new Set([current]);
+  if (today.endsWith('-01')) months.add(addDays(today, -1).slice(0, 7));
+  for (let i = 0; i < 7; i++) {
+    const m = addDays(monday, i).slice(0, 7);
+    if (m <= current) months.add(m);
+  }
+  return [...months].sort().reverse();
+}
+
+/**
+ * Như `useApi` cho nhiều đường dẫn một lúc: sẵn sàng khi mọi bản đã về, lỗi khi một bản lỗi. `refresh` tải lại ngầm, lỗi
+ * thì giữ bản cũ.
+ */
+function useAll<T>(paths: string[]): { state: ApiState<T[]>; retry: () => void; refresh: () => void } {
+  const [state, setState] = useState<ApiState<T[]>>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  // Chỉ lượt tải mới nhất được ghi vào state (tránh bản cũ về trễ đè bản mới).
+  const latest = useRef(0);
+  const key = paths.join(' ');
+
+  const load = useCallback(
+    (quiet: boolean) => {
+      const id = ++latest.current;
+      Promise.all(key.split(' ').map((p) => api.get<T>(p))).then(
+        (data) => {
+          if (id === latest.current) setState({ status: 'ready', data });
+        },
+        (e: unknown) => {
+          if (id === latest.current && !quiet) setState({ status: 'error', error: e instanceof Error ? e : new Error(String(e)) });
+        },
+      );
+    },
+    [key],
+  );
+  useEffect(() => load(false), [load, attempt]);
+  const retry = useCallback(() => {
+    setState({ status: 'loading' });
+    setAttempt((n) => n + 1);
+  }, []);
+  const refresh = useCallback(() => load(true), [load]);
+
+  return { state, retry, refresh };
+}
+
+function LogworkLoader({
+  week,
+  monday,
+  person,
+  people,
+}: {
+  week: string;
+  monday: string;
+  person: string | null;
+  people: LogworkPersonDto[] | null;
+}) {
   const me = useMe();
-  const { state, retry, refresh } = useApi<LogworkMonthDto>(`/api/logwork/${month}${personQuery(person)}`);
+  const { state, retry, refresh } = useAll<LogworkMonthDto>(monthsOf(monday).map((m) => `/api/logwork/${m}${personQuery(person)}`));
   // Agent của chủ vừa ghi dòng hay bản nháp (ADR 0011): server báo `today` cho chủ, trang tải lại ngầm.
   useLiveReload(['today'], refresh);
   const writes = useLogworkWrites(refresh);
@@ -983,71 +1059,91 @@ function LogworkLoader({ month, person, people }: { month: string; person: strin
   }
 
   const myId = me.employee?.personnelId ?? '';
-  const own = state.status === 'ready' && state.data.person.personnelId === myId;
+  // Tháng này đứng đầu: người, hạng mục, bản nháp và hạn sửa lấy từ đây.
+  const current = state.status === 'ready' ? state.data[0]! : null;
+  const own = current !== null && current.person.personnelId === myId;
   // Link thẳng tới người không có trong bộ chọn (đã nghỉ): thêm người đó để ô chọn không trống.
-  const shown = state.status === 'ready' ? state.data.person : null;
+  const shown = current?.person ?? null;
   const options =
     people !== null && shown !== null && !people.some((p) => p.personnelId === shown.personnelId)
       ? [...people, { personnelId: shown.personnelId, label: `${shown.personnelId} - ${shown.fullName}` }]
       : people;
-  // Thứ tự theo việc chính: bản nháp chờ xác nhận (không thuộc tháng nào) đứng trên hàng chọn người và tháng; panel ClickUp
-  // đi theo tuần của tháng đang xem nên nằm dưới bảng tháng; kết nối agent là cài đặt làm một lần nên mở bằng nút trên header.
+  // Thứ tự theo việc chính: bản nháp chờ xác nhận (không thuộc tuần nào) đứng trên hàng chọn người và tuần; panel ClickUp
+  // đi theo tuần đang xem; kết nối agent là cài đặt làm một lần nên mở bằng nút trên header.
   return (
     <section>
       <PageHeader
         title="Logwork"
-        description={state.status === 'ready' ? description(state.data, own) : ABOUT}
+        description={current !== null ? description(current, own) : ABOUT}
         actions={me.logworkMcpEnabled === true && own ? <AgentButton /> : undefined}
       />
-      {own && state.data.drafts.length > 0 && (
+      {own && current.drafts.length > 0 && (
         <DraftsPanel
-          drafts={state.data.drafts}
-          categories={state.data.categories}
-          base={{ personnelId: state.data.person.personnelId }}
+          drafts={current.drafts}
+          categories={current.categories}
+          base={{ personnelId: current.person.personnelId }}
           act={writes.actFor(DRAFTS_NOTICE)}
           notice={writes.notice?.date === DRAFTS_NOTICE ? writes.notice : null}
         />
       )}
-      {/* Bộ chọn người và thanh chuyển tháng chung một hàng; màn hẹp thì thanh tháng xuống dòng. */}
-      <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-        {options !== null && <PersonSwitcher month={month} people={options} value={person ?? myId} />}
-        <MonthToolbar month={month} person={person} />
+      {/* Bộ chọn người và thanh chuyển tuần chung một hàng; màn hẹp thì thanh tuần xuống dòng. */}
+      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3 md:mb-6">
+        {options !== null && <PersonSwitcher week={week} people={options} value={person ?? myId} />}
+        <WeekToolbar week={week} monday={monday} person={person} />
       </div>
       {state.status === 'loading' && <LoadingState variant="logwork" />}
       {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
       {state.status === 'ready' && (
-        <MonthDays
-          data={state.data}
+        <WeekDays
+          week={week}
+          monday={monday}
+          months={state.data}
           own={own}
+          person={person}
           writes={writes}
-          aside={me.clickUpArchiveEnabled === true && own ? <ClickUpSyncPanel month={month} /> : null}
+          aside={me.clickUpArchiveEnabled === true && own ? <ClickUpSyncPanel key={week} week={week} /> : null}
         />
       )}
     </section>
   );
 }
 
-/** Tải bộ chọn người một lần cho cả trang; đổi tháng hay người không tải lại. Lỗi thì trang vẫn hiện, không có bộ chọn. */
-function LogworkWithPeople({ month, person }: { month: string; person: string | null }) {
+/** Tải bộ chọn người một lần cho cả trang; đổi tuần hay người không tải lại. Lỗi thì trang vẫn hiện, không có bộ chọn. */
+function LogworkWithPeople({ week, monday, person }: { week: string; monday: string; person: string | null }) {
   const { state } = useApi<LogworkPersonDto[]>('/api/logwork-people');
   const people = state.status === 'ready' ? state.data : null;
-  return <LogworkLoader key={`${month}${personQuery(person)}`} month={month} person={person} people={people} />;
+  return <LogworkLoader key={`${week}${personQuery(person)}`} week={week} monday={monday} person={person} people={people} />;
 }
 
 /**
- * `/logwork/:month`: logwork của người xem theo tháng (#59); `?person=` xem logwork người khác, chỉ xem (#60). Người
- * xem được chấm công của người khác (`seeAttendanceDetail`) có bộ chọn người; còn lại thì không. Đổi tháng hay người thì
- * bắt đầu lại từ trạng thái đang tải.
+ * `/logwork?week=YYYY-Www`: logwork của người xem theo tuần ISO, mặc định tuần này (#59); `?person=` xem logwork người
+ * khác, chỉ xem (#60). Người xem được chấm công của người khác (`seeAttendanceDetail`) có bộ chọn người; còn lại thì không.
+ * Đổi tuần hay người thì bắt đầu lại từ trạng thái đang tải.
  */
 export function LogworkPage() {
-  const { month = '' } = useParams();
   const [params] = useSearchParams();
   const me = useMe();
-  if (!MONTH.test(month)) return <NotFoundPage />;
+  const week = params.get('week') ?? thisWeek();
+  const monday = mondayOfWeek(week);
+  if (monday === null) return <NotFoundPage />;
   const person = params.get('person');
-  if (me.can.seeAttendanceDetail) return <LogworkWithPeople month={month} person={person} />;
-  return <LogworkLoader key={`${month}${personQuery(person)}`} month={month} person={person} people={null} />;
+  if (me.can.seeAttendanceDetail) return <LogworkWithPeople week={week} monday={monday} person={person} />;
+  return <LogworkLoader key={`${week}${personQuery(person)}`} week={week} monday={monday} person={person} people={null} />;
 }
 
-/** `/logwork`: tháng hiện tại theo giờ VN. */
-export const LogworkRedirect = () => <Navigate to={`/logwork/${thisMonth()}`} replace />;
+/**
+ * `/logwork/:month` cũ (link agent MCP, bookmark, `#day-…`): chuyển sang tuần của ngày ở `#day-…`; không có thì tuần
+ * này với tháng này, tuần cuối với tháng khác. Giữ `?person=`.
+ */
+export function LogworkMonthRedirect() {
+  const { month = '' } = useParams();
+  const { search, hash } = useLocation();
+  if (!MONTH.test(month)) return <NotFoundPage />;
+  const linked = /^#day-(\d{4}-\d{2}-\d{2})$/.exec(hash)?.[1];
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  const lastDay = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  const today = todayVn();
+  const day = linked ?? (lastDay < today ? lastDay : today);
+  const person = new URLSearchParams(search).get('person');
+  return <Navigate to={logworkPath(isoWeekOf(day), person, linked === undefined ? '' : hash)} replace />;
+}

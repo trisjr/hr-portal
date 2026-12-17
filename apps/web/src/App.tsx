@@ -8,7 +8,7 @@ import { ApprovalsPage } from './pages/Approvals';
 import { AttendanceDetailPage } from './pages/AttendanceDetail';
 import { EmployeesPage } from './pages/Employees';
 import { HolidaysPage } from './pages/Holidays';
-import { LogworkPage, LogworkRedirect } from './pages/Logwork';
+import { LogworkMonthRedirect, LogworkPage } from './pages/Logwork';
 import { NotFoundPage } from './pages/NotFound';
 import { OverviewPage } from './pages/overview/OverviewPage';
 import { DayReportPage, ReportRedirect, WeekReportPage } from './pages/Report';
@@ -21,8 +21,8 @@ export const routes: RouteObject[] = [
     element: <AppShell />,
     children: [
       { path: '/', element: <TodayPage /> },
-      { path: '/logwork', element: <LogworkRedirect /> },
-      { path: '/logwork/:month', element: <LogworkPage /> },
+      { path: '/logwork', element: <LogworkPage /> },
+      { path: '/logwork/:month', element: <LogworkMonthRedirect /> },
       { path: '/duyet', element: <ApprovalsPage /> },
       { path: '/duyet/:id', element: <ApprovalPage /> },
       { path: '/chi-tiet-cham-cong', element: <AttendanceDetailPage /> },
