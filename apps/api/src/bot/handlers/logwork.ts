@@ -223,12 +223,16 @@ async function syncMissingLogwork(deps: BotDeps, person: Employee, workDate: Loc
 
 type LogworkAdd = Extract<LogworkWrite, { verb: 'addLogwork' }>;
 
-/** Bản nháp đã có với `requestId` khớp lượt thêm `a`: cùng hạng mục, nội dung (đã cắt khoảng trắng) và link. */
-const sameFields = (existing: Pick<LogworkEntry, 'category' | 'content' | 'links'>, a: LogworkAdd) =>
+/**
+ * Bản nháp đã có với `requestId` khớp lượt thêm `a`: cùng hạng mục, nội dung (đã cắt khoảng trắng), link và Chi tiết
+ * (đã chuẩn hóa: không gửi, rỗng hay chỉ khoảng trắng đều là không có Chi tiết).
+ */
+const sameFields = (existing: Pick<LogworkEntry, 'category' | 'content' | 'links' | 'detail'>, a: LogworkAdd) =>
   existing.category === a.category &&
   existing.content === a.content.trim() &&
   existing.links.length === a.links.length &&
-  existing.links.every((l, i) => l === a.links[i]);
+  existing.links.every((l, i) => l === a.links[i]) &&
+  existing.detail === (a.detail === undefined ? null : normalizeLogworkDetail(a.detail));
 
 /** Dòng đã có với `requestId` khớp lượt thêm `a`: cùng ngày và cùng các trường như bản nháp. */
 const sameAdd = (existing: LogworkEntry, a: LogworkAdd) => existing.workDate === a.workDate && sameFields(existing, a);
@@ -250,9 +254,14 @@ export async function dayRejection(deps: BotDeps, actor: Employee, workDate: Loc
  * Lời báo khi hạng mục, nội dung, link của bản nháp phạm luật ghi của site; `null` khi được. Bản nháp không mang ngày
  * nên lúc tạo, sửa chỉ kiểm các trường này (ADR 0011); xác nhận mới kiểm mọi luật cho ngày xác nhận.
  */
-export async function draftRejection(deps: BotDeps, f: Pick<LogworkEntry, 'category' | 'content' | 'links'>): Promise<string | null> {
+export async function draftRejection(
+  deps: BotDeps,
+  f: Pick<LogworkEntry, 'category' | 'content' | 'links'> & { detail?: string },
+): Promise<string | null> {
   const length = f.content.trim().length;
   if (length < 1 || length > LINE_CONTENT_MAX) return INVALID_CONTENT;
+  const detail = f.detail === undefined ? null : logworkDetailRejection(f.detail);
+  if (detail !== null) return detail;
   if (!f.links.every(isLogworkLink)) return 'Links must start with http:// or https://.';
   if (!activeCategoryNames(await deps.logworkCategories.list()).includes(f.category)) return 'Choose a category from the list.';
   return null;
@@ -333,6 +342,7 @@ export async function addFromAgent(
       category: a.category,
       content: a.content.trim(),
       links: a.links,
+      detail: a.detail === undefined ? null : normalizeLogworkDetail(a.detail),
       tokenId,
       requestId,
     });

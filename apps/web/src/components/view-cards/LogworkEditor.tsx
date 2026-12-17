@@ -29,11 +29,8 @@ import { formatLogworkStamp, formatLongDate, linkLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { busyProps, type Act } from './shared';
 
-/**
- * Các ô của form một dòng. `links`: mỗi link một dòng, như lượt ghi gửi lên. `detail`: Chi tiết dòng logwork; form không
- * có `detail` (bản nháp chưa có Chi tiết) thì không hiện ô Details và không gửi khóa này.
- */
-type LineFields = { category: string; content: string; links: string; detail?: string };
+/** Các ô của form một dòng. `links`: mỗi link một dòng, như lượt ghi gửi lên. `detail`: Chi tiết dòng logwork, `""` khi không có. */
+type LineFields = { category: string; content: string; links: string; detail: string };
 
 /** Các dòng không trống của ô Links, đã cắt khoảng trắng. */
 const linesOf = (s: string) =>
@@ -54,7 +51,7 @@ function isHttpLink(s: string): boolean {
 /**
  * Form một dòng logwork. Nút gửi khóa khi thiếu hạng mục, nội dung rỗng sau khi cắt khoảng trắng, có link không phải
  * `http(s)`, hoặc chưa đổi gì so với `initial`. Gửi nội dung đã cắt khoảng trắng và các link không trống, mỗi link một dòng.
- * Có ô Details thì luôn gửi `detail` đã cắt khoảng trắng, kể cả `""` khi xóa hết: server chỉ giữ Chi tiết cũ khi thiếu khóa.
+ * Luôn gửi `detail` đã cắt khoảng trắng, kể cả `""` khi xóa hết: server chỉ giữ Chi tiết cũ khi thiếu khóa.
  * `variant`: `panel` là khung viền nằm trong panel (màn Check-out), `dialog` là thân của `LineDialog`, nút gửi amber ở chân.
  */
 export function LineForm({
@@ -81,15 +78,14 @@ export function LineForm({
   const [category, setCategory] = useState(initial.category);
   const [content, setContent] = useState(initial.content);
   const [links, setLinks] = useState(initial.links);
-  const [detail, setDetail] = useState(initial.detail ?? '');
-  const hasDetail = initial.detail !== undefined;
+  const [detail, setDetail] = useState(initial.detail);
   const linkList = linesOf(links);
   const badLink = linkList.some((l) => !isHttpLink(l));
   const fields: LineFields = {
     category,
     content: content.trim(),
     links: linkList.join('\n'),
-    ...(hasDetail ? { detail: detail.trim() } : {}),
+    detail: detail.trim(),
   };
   const unchanged =
     fields.category === initial.category &&
@@ -145,18 +141,16 @@ export function LineForm({
           onChange={(e) => setContent(e.target.value)}
         />
       </FormField>
-      {hasDetail && (
-        <FormField label="Details" counter={`${detail.length}/5000`} hint="Optional. Stays on HR Portal, not copied to ClickUp.">
-          <Textarea
-            name="detail"
-            maxLength={5000}
-            rows={3}
-            placeholder="How you did it, blockers, results, next steps"
-            value={detail}
-            onChange={(e) => setDetail(e.target.value)}
-          />
-        </FormField>
-      )}
+      <FormField label="Details" counter={`${detail.length}/5000`} hint="Optional. Stays on HR Portal, not copied to ClickUp.">
+        <Textarea
+          name="detail"
+          maxLength={5000}
+          rows={3}
+          placeholder="How you did it, blockers, results, next steps"
+          value={detail}
+          onChange={(e) => setDetail(e.target.value)}
+        />
+      </FormField>
       <FormField
         label="Links"
         hint={badLink ? undefined : 'Optional. PR, doc or ticket, one per line.'}

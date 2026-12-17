@@ -2,6 +2,7 @@ import type {
   ActionRequestDto,
   ActionResultDto,
   LogworkDayDto,
+  LogworkDraftDto,
   LogworkEntryDto,
   LogworkMonthDto,
   PersonalAccessTokenCreatedDto,
@@ -85,6 +86,43 @@ const days: LogworkDayDto[] = workdays(month).map((date, i) => {
   return { date, onLeave: kind === 'leave', entries };
 });
 
+/** Bản nháp agent ghi ngoài ca (ADR 0011): một bản có Chi tiết nhiều dòng để thử trạng thái thu gọn, mở ra (#292). */
+let drafts: LogworkDraftDto[] = [
+  {
+    draftId: 'draft-1',
+    createdAt: new Date(`${TODAY}T21:30:00+07:00`).toISOString(),
+    category: 'Dev',
+    content: 'Fix MCP draft retry',
+    links: ['https://github.com/tenomad/hr-portal/pull/1130'],
+    detail:
+      'Cách làm: so sánh cả Chi tiết khi agent gọi lại cùng requestId.\nVướng: agent cũ không gửi detail.\n\nKết quả: gọi lại khác Chi tiết thì báo lỗi, không ghi gì.',
+  },
+  {
+    draftId: 'draft-2',
+    createdAt: new Date(`${TODAY}T22:05:00+07:00`).toISOString(),
+    category: 'Review',
+    content: 'Review PR xuất bảng công',
+    links: [],
+    detail: null,
+  },
+];
+
+/** Sửa bản nháp như server: không gửi `detail` thì giữ Chi tiết cũ, rỗng thì không có Chi tiết. */
+function editDraft(fields: Extract<ActionRequestDto, { verb: 'editDraft' }>): ActionResultDto {
+  drafts = drafts.map((d) =>
+    d.draftId === fields.draftId
+      ? {
+          ...d,
+          category: fields.category,
+          content: fields.content ?? '',
+          links: fields.links.split('\n').filter((l) => l !== ''),
+          detail: fields.detail === undefined ? d.detail : fields.detail.trim() || null,
+        }
+      : d,
+  );
+  return { kind: 'message', text: 'Saved.' };
+}
+
 const page = (): LogworkMonthDto => {
   const [y, mo] = month.split('-').map(Number) as [number, number];
   const closesAt = new Date(`${new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 10)}T10:30:00+07:00`).toISOString();
@@ -94,7 +132,7 @@ const page = (): LogworkMonthDto => {
     closesAt,
     closed: state === 'closed',
     categories: LOGWORK_CATEGORIES,
-    drafts: [],
+    drafts,
   };
   if (state === 'optional') return { ...base, required: false, days: [...days].reverse() };
   if (state === 'empty') return { ...base, required: true, days: [] };
@@ -175,6 +213,7 @@ window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   if (url.pathname === '/api/actions' && init?.method === 'POST') {
     const body = JSON.parse(init.body as string) as ActionRequestDto;
     if (body.verb === 'addLogwork' || body.verb === 'editLogwork' || body.verb === 'deleteLogwork') return json(write(body));
+    if (body.verb === 'editDraft') return json(editDraft(body));
   }
   return json({ error: 'Not found.' }, 404);
 };

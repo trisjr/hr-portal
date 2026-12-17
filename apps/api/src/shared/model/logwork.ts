@@ -56,13 +56,15 @@ export interface LogworkDraft {
   category: string;
   content: string;
   links: string[];
+  /** Chi tiết dòng logwork của bản nháp, như `LogworkEntry.detail`; xác nhận thì đi theo sang dòng logwork. */
+  detail: string | null;
   tokenId: string;
   /** Không trùng trong bản nháp và dòng logwork của một người. */
   requestId: string;
 }
 
 /** Các trường sửa được của bản nháp. */
-export type LogworkDraftFields = Pick<LogworkDraft, 'category' | 'content' | 'links'>;
+export type LogworkDraftFields = Pick<LogworkDraft, 'category' | 'content' | 'links' | 'detail'>;
 
 /** Khóa một bản nháp: chỉ khớp bản nháp của đúng người. */
 export type LogworkDraftKey = Pick<LogworkDraft, 'draftId' | 'personnelId'>;

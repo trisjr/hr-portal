@@ -56,6 +56,8 @@ export type ActionData =
       category: string;
       content: string;
       links: string[];
+      /** Chi tiết của bản nháp, chưa cắt khoảng trắng. Không có khóa này (tab web cũ) thì giữ Chi tiết đang lưu; `""` thì xóa. */
+      detail?: string;
     }
   | { verb: 'discardDraft'; personnelId: string; draftId: string }
   | {
@@ -168,6 +170,7 @@ const schema = z.discriminatedUnion('verb', [
     category: id,
     content: input,
     links: logworkLinks,
+    detail: logworkDetail,
   }),
   z.object({ verb: z.literal('discardDraft'), personnelId: id, draftId: id }),
   z.object({

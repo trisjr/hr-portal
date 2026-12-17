@@ -420,7 +420,7 @@ export class InMemoryLogworkDraftRepo implements LogworkDraftRepo {
   update(key: LogworkDraftKey, fields: LogworkDraftFields): Promise<LogworkDraft | null> {
     const i = this.indexOf(key);
     if (i < 0) return Promise.resolve(null);
-    const next = { ...this.drafts[i]!, category: fields.category, content: fields.content, links: [...fields.links] };
+    const next = { ...this.drafts[i]!, category: fields.category, content: fields.content, links: [...fields.links], detail: fields.detail };
     this.drafts[i] = next;
     return Promise.resolve(copy(next));
   }

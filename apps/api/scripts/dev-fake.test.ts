@@ -187,6 +187,15 @@ describe('/dev-login', () => {
     expect(details[0]!.split('\n').length).toBeGreaterThan(2);
   });
 
+  test('trang Logwork của Member có sẵn một bản nháp có Chi tiết nhiều dòng (#292)', async () => {
+    const { app } = createDevFakeApp(DEV_ENV);
+    const cookie = sessionOf(await app.request('/dev-login?as=member'));
+    const page = (await (await app.request('/api/logwork/2026-12', { headers: { Cookie: cookie } })).json()) as LogworkMonthDto;
+    const details = page.drafts.map((d) => d.detail).filter((x) => x !== null);
+    expect(details).toHaveLength(1);
+    expect(details[0]!.split('\n').length).toBeGreaterThan(2);
+  });
+
   test('SITE_BASE_URL đặt sẵn thì dùng; DEV_CLOCK_START đặt giờ', () => {
     const { baseUrl, deps } = createDevFakeApp({ ...DEV_ENV, SITE_BASE_URL: 'http://localhost:4000/', DEV_CLOCK_START: '2026-12-07T13:40:00+07:00' });
     expect(baseUrl).toBe('http://localhost:4000');
