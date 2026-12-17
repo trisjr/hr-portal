@@ -211,10 +211,33 @@ describe('Chi tiết dòng logwork (#291)', () => {
     fireEvent.click(await screen.findByRole('option', { name: 'Dev' }));
     fireEvent.change(form.getByRole('textbox', { name: 'Content' }), { target: { value: 'API logwork' } });
     fireEvent.change(form.getByRole('textbox', { name: 'Details' }), { target: { value: `\n${DETAIL}  ` } });
-    expect(form.getByText(`${DETAIL.length + 3}/5000`)).toBeInTheDocument();
+    expect(form.getByText(`${DETAIL.length}/5000`)).toBeInTheDocument();
     fireEvent.click(form.getByRole('button', { name: 'Add line' }));
     await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
     expect(bodyOf(callsTo(mock, 'POST /api/actions')[0] as never)).toMatchObject({ verb: 'addLogwork', content: 'API logwork', detail: DETAIL });
+  });
+
+  test('dán Chi tiết quá 5000 ký tự sau khi cắt khoảng trắng: giữ nguyên chữ, báo lỗi dưới ô, khóa nút gửi; khoảng trắng hai đầu không tính', async () => {
+    setup(month());
+    renderRoute(`/logwork/${MONTH}`);
+    fireEvent.click(within(await screen.findByRole('region', { name: DEC_9 })).getByRole('button', { name: 'Add line' }));
+    const form = within(within(screen.getByRole('dialog', { name: 'Add logwork' })).getByRole('form', { name: 'Add logwork' }));
+    fireEvent.keyDown(form.getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByRole('option', { name: 'Dev' }));
+    fireEvent.change(form.getByRole('textbox', { name: 'Content' }), { target: { value: 'API logwork' } });
+    const details = form.getByRole('textbox', { name: 'Details' });
+    const tooLong = 'x'.repeat(5001);
+    fireEvent.change(details, { target: { value: tooLong } });
+    expect(details).toHaveValue(tooLong);
+    expect(form.getByText('5001/5000')).toBeInTheDocument();
+    expect(form.getByText('Details must be 0 to 5000 characters.')).toBeInTheDocument();
+    expect(details).toHaveAttribute('aria-invalid', 'true');
+    expect(form.getByRole('button', { name: 'Add line' })).toBeDisabled();
+
+    fireEvent.change(details, { target: { value: `  ${'x'.repeat(5000)}\n\n` } });
+    expect(form.getByText('5000/5000')).toBeInTheDocument();
+    expect(form.queryByText('Details must be 0 to 5000 characters.')).not.toBeInTheDocument();
+    expect(form.getByRole('button', { name: 'Add line' })).toBeEnabled();
   });
 
   test('dòng có Chi tiết mặc định thu gọn, bấm Details hiện Chi tiết giữ xuống dòng; dòng không có Chi tiết không có nút Details', async () => {

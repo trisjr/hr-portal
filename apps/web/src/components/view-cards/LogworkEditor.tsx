@@ -32,6 +32,10 @@ import { busyProps, type Act } from './shared';
 /** Các ô của form một dòng. `links`: mỗi link một dòng, như lượt ghi gửi lên. `detail`: Chi tiết dòng logwork, `""` khi không có. */
 type LineFields = { category: string; content: string; links: string; detail: string };
 
+/** Độ dài tối đa của Chi tiết sau khi cắt khoảng trắng, như server; lời báo giống lời báo của server. */
+const DETAIL_MAX = 5000;
+const DETAIL_TOO_LONG = `Details must be 0 to ${DETAIL_MAX} characters.`;
+
 /** Các dòng không trống của ô Links, đã cắt khoảng trắng. */
 const linesOf = (s: string) =>
   s
@@ -50,7 +54,8 @@ function isHttpLink(s: string): boolean {
 
 /**
  * Form một dòng logwork. Nút gửi khóa khi thiếu hạng mục, nội dung rỗng sau khi cắt khoảng trắng, có link không phải
- * `http(s)`, hoặc chưa đổi gì so với `initial`. Gửi nội dung đã cắt khoảng trắng và các link không trống, mỗi link một dòng.
+ * `http(s)`, Chi tiết quá 5.000 ký tự sau khi cắt khoảng trắng (báo lỗi dưới ô, không cắt bớt chữ đã dán), hoặc chưa đổi
+ * gì so với `initial`. Gửi nội dung đã cắt khoảng trắng và các link không trống, mỗi link một dòng.
  * Luôn gửi `detail` đã cắt khoảng trắng, kể cả `""` khi xóa hết: server chỉ giữ Chi tiết cũ khi thiếu khóa.
  * `variant`: `panel` là khung viền nằm trong panel (màn Check-out), `dialog` là thân của `LineDialog`, nút gửi amber ở chân.
  */
@@ -92,7 +97,8 @@ export function LineForm({
     fields.content === initial.content &&
     fields.links === initial.links &&
     fields.detail === initial.detail;
-  const ready = category !== '' && fields.content !== '' && !badLink && !unchanged;
+  const detailTooLong = fields.detail.length > DETAIL_MAX;
+  const ready = category !== '' && fields.content !== '' && !badLink && !detailTooLong && !unchanged;
   const busy = busyProps(act, busyKey);
   // FormField gắn id cho con trực tiếp (Select gốc không dựng phần tử), nên trigger nhận cùng id để nhãn trỏ tới nó.
   const categoryId = useId();
@@ -141,10 +147,15 @@ export function LineForm({
           onChange={(e) => setContent(e.target.value)}
         />
       </FormField>
-      <FormField label="Details" counter={`${detail.length}/5000`} hint="Optional. Stays on HR Portal, not copied to ClickUp.">
+      {/* Không đặt maxLength: dán quá dài thì vẫn thấy hết chữ kèm lỗi, không bị cắt mất mà không biết. */}
+      <FormField
+        label="Details"
+        counter={`${fields.detail.length}/${DETAIL_MAX}`}
+        hint={detailTooLong ? undefined : 'Optional. Stays on HR Portal, not copied to ClickUp.'}
+        error={detailTooLong ? DETAIL_TOO_LONG : undefined}
+      >
         <Textarea
           name="detail"
-          maxLength={5000}
           rows={3}
           placeholder="How you did it, blockers, results, next steps"
           value={detail}
