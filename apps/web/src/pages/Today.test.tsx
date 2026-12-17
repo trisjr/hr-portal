@@ -497,7 +497,7 @@ describe('Check-out chiều khi form Add logwork còn chữ chưa thêm', () => 
   });
 
   test('server từ chối dòng đang gõ: thẻ giữ nguyên, chữ trong form còn', async () => {
-    const rejected: ActionResultDto = { kind: 'message', text: 'Choose a category from the list.' };
+    const rejected: ActionResultDto = { kind: 'message', text: 'Not checked out. Your logwork line was not saved: Choose a category from the list.' };
     const mock = setup(afternoonCheckOut({ kind: 'open' }, editor()), memberMe, { 'POST /api/actions': () => json(rejected) });
     renderRoute('/');
     await typeLine();

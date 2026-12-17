@@ -11,7 +11,7 @@ import { applyPunch, slotOf, UNKNOWN_DEVICE } from '../punches.js';
 import { viewResult, type ActionResult } from '../view.js';
 import { isOpen, punchWindow } from '../windows.js';
 import { voidAbsentShift } from './absence.js';
-import { formatLogworkLines, logworkTurns } from './logwork.js';
+import { formatLogworkLines, logworkTurns, writeLogwork } from './logwork.js';
 
 type PunchAction = Extract<ActionData, { verb: 'punch' }>;
 
@@ -106,6 +106,21 @@ async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, no
   const note = early ? (a.note ?? null) : null;
   if (early && note === null) {
     return notice(`Enter a note to check out before ${formatTime(window.start)}.`);
+  }
+
+  // Dòng logwork còn gõ dở ở form Check-out (chỉ chọn hạng mục thì không tính): lưu trước, bị từ chối thì không ghi Out.
+  const content = a.content ?? '';
+  const links = a.links ?? [];
+  if (content.trim() !== '' || links.length > 0 || (a.detail ?? '').trim() !== '') {
+    const written = await writeLogwork(deps, actor, {
+      verb: 'addLogwork',
+      workDate: a.workDate,
+      category: a.category ?? '',
+      content,
+      links,
+      detail: a.detail,
+    });
+    if (!written.ok) return notice(`Not checked out. Your logwork line was not saved: ${written.message}`);
   }
 
   // Out chiều (kể cả Out sớm) đọc dòng logwork để đặt `LogworkStatus`. Đọc và ghi trong lượt logwork của bản ghi: dòng thêm, sửa, xóa lúc đó được tính lại sau lần ghi này.

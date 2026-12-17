@@ -17,7 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { formatTime } from '@/lib/format';
 import { EXPIRED_TEXT } from '@/lib/labels';
 import { cn } from '@/lib/utils';
-import { LogworkEditorBlock } from './LogworkEditor';
+import { LogworkEditorBlock, type LineFields } from './LogworkEditor';
 import { busyProps, dateLine, Mark, shiftLabel, type Act, type PunchTone } from './shared';
 
 /** Phần chung của thao tác bấm mốc trên một thẻ; nút nào gửi thì thêm `choice` (và `note`). */
@@ -435,6 +435,9 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
   const s = v.state;
   // Thẻ còn thao tác được: khung Check-out đang mở, hoặc trước giờ hết ca mà ca đã có In (Out sớm).
   const actionable = s.kind === 'open' || s.kind === 'early';
+  // Dòng logwork còn gõ dở ở form thêm dòng: gửi kèm lượt Check-out, server lưu dòng trước rồi mới ghi Out.
+  const [pending, setPending] = useState<LineFields | null>(null);
+  const punchBase = { ...base, ...pending };
 
   const badge =
     s.kind === 'notOpen' ? (
@@ -465,12 +468,13 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
     <Mark size="small" label="Checked out at" iso={outAt} className={className} />
   );
 
-  const logwork = v.logworkEditor !== null ? <LogworkEditorBlock v={v} editor={v.logworkEditor} act={act} /> : null;
+  const logwork =
+    v.logworkEditor !== null ? <LogworkEditorBlock v={v} editor={v.logworkEditor} act={act} onDraftChange={setPending} /> : null;
 
   const checkOut = (
     <>
       {logwork}
-      <Button size="punch" onClick={() => act.run('confirm', { ...base, choice: 'confirm' })} {...busyProps(act, 'confirm')}>
+      <Button size="punch" onClick={() => act.run('confirm', { ...punchBase, choice: 'confirm' })} {...busyProps(act, 'confirm')}>
         <LogOutIcon aria-hidden="true" />
         Confirm check-out
       </Button>
@@ -480,7 +484,7 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
   const early = s.kind === 'early' && (
     <>
       {logwork}
-      <EarlyOutForm base={base} endsAt={s.endsAt} act={act} />
+      <EarlyOutForm base={punchBase} endsAt={s.endsAt} act={act} />
     </>
   );
 

@@ -366,7 +366,7 @@ describe('Check-out', () => {
     t.clock.set(at('17:45'));
     const data = { ...action('CHECK_OUT', 'AFTERNOON'), category: 'Không có', content: 'Làm API', links: '', detail: '' };
     const result = await routeAction(t.deps, { actor: t.employee('TNM001'), verb: 'punch', data });
-    expect(messageOf(result)).toBe('Choose a category from the list.');
+    expect(messageOf(result)).toBe('Not checked out. Your logwork line was not saved: Choose a category from the list.');
     expect(await t.repos.logworkEntries.listDay('TNM001', D)).toEqual([]);
     expect((await recordOf(t, 'TNM001'))?.outAfternoon ?? null).toBeNull();
   });

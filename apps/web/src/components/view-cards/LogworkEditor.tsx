@@ -5,7 +5,7 @@ import ClipboardListIcon from '~icons/solar/clipboard-list-linear';
 import LinkIcon from '~icons/solar/link-linear';
 import PencilIcon from '~icons/solar/pen-linear';
 import Trash2Icon from '~icons/solar/trash-bin-trash-linear';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 
 import { FormField } from '@/components/FormField';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -31,7 +31,7 @@ import { cn } from '@/lib/utils';
 import { busyProps, type Act } from './shared';
 
 /** Các ô của form một dòng. `links`: mỗi link một dòng, như lượt ghi gửi lên. `detail`: Chi tiết dòng logwork, `""` khi không có. */
-type LineFields = { category: string; content: string; links: string; detail: string };
+export type LineFields = { category: string; content: string; links: string; detail: string };
 
 /** Độ dài tối đa của Chi tiết sau khi cắt khoảng trắng, như server; lời báo giống lời báo của server. */
 const DETAIL_MAX = 5000;
@@ -59,6 +59,7 @@ function isHttpLink(s: string): boolean {
  * gì so với `initial`. Gửi nội dung đã cắt khoảng trắng và các link không trống, mỗi link một dòng.
  * Luôn gửi `detail` đã cắt khoảng trắng, kể cả `""` khi xóa hết: server chỉ giữ Chi tiết cũ khi thiếu khóa.
  * `variant`: `panel` là khung viền nằm trong panel (màn Check-out), `dialog` là thân của `LineDialog`, nút gửi amber ở chân.
+ * `onDraftChange`: nhận các ô đã cắt khoảng trắng khi nội dung, link hoặc Chi tiết có chữ, `null` khi không (cả lúc form dựng lại rỗng).
  */
 export function LineForm({
   name,
@@ -69,6 +70,7 @@ export function LineForm({
   act,
   onSubmit,
   onCancel,
+  onDraftChange,
   variant = 'panel',
 }: {
   name: string;
@@ -79,6 +81,7 @@ export function LineForm({
   act: Act;
   onSubmit: (fields: LineFields) => void;
   onCancel?: () => void;
+  onDraftChange?: (fields: LineFields | null) => void;
   variant?: 'panel' | 'dialog';
 }) {
   const [category, setCategory] = useState(initial.category);
@@ -107,6 +110,11 @@ export function LineForm({
   const names = categories.map((c) => c.name);
   const options = initial.category !== '' && !names.includes(initial.category) ? [initial.category, ...names] : names;
   const description = categories.find((c) => c.name === category)?.description ?? undefined;
+
+  const hasDraft = fields.content !== '' || fields.links !== '' || fields.detail !== '';
+  useEffect(() => {
+    onDraftChange?.(hasDraft ? { category, content: fields.content, links: fields.links, detail: fields.detail } : null);
+  }, [onDraftChange, hasDraft, category, fields.content, fields.links, fields.detail]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -452,7 +460,18 @@ export function EntryRow({
  * (người ghi tự nguyện không có cảnh báo, ADR 0013), và form thêm dòng.
  * Danh sách dòng mặc định thu gọn (cuối ngày có thể rất dài), bấm tiêu đề để mở. Không chặn Check-out.
  */
-export function LogworkEditorBlock({ v, editor, act }: { v: CheckOutViewDto; editor: LogworkEditorDto; act: Act }) {
+export function LogworkEditorBlock({
+  v,
+  editor,
+  act,
+  onDraftChange,
+}: {
+  v: CheckOutViewDto;
+  editor: LogworkEditorDto;
+  act: Act;
+  /** Dòng đang gõ ở form thêm dòng, để nút Check-out gửi kèm (`LineForm`). */
+  onDraftChange?: (fields: LineFields | null) => void;
+}) {
   const { required, categories, entries } = editor;
   const base = { personnelId: v.personnelId, workDate: v.workDate };
   const count = entries.length;
@@ -530,6 +549,7 @@ export function LogworkEditorBlock({ v, editor, act }: { v: CheckOutViewDto; edi
         busyKey="logwork-add"
         act={act}
         onSubmit={(fields) => act.run('logwork-add', { verb: 'addLogwork', ...base, ...fields })}
+        onDraftChange={onDraftChange}
       />
     </div>
   );

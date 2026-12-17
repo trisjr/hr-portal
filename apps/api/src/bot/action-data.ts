@@ -14,6 +14,11 @@ export type ActionData =
       choice: 'confirm';
       /** Ghi chú mốc của Out trước giờ hết ca (ADR 0009), đã bỏ khoảng trắng hai đầu; `null` khi bỏ trống. */
       note?: string | null;
+      /** Dòng logwork đang gõ ở form Check-out, lưu trước mốc Out; cùng nghĩa với `addLogwork`. Thiếu hết thì không có dòng. */
+      category?: string;
+      content?: string;
+      links?: string[];
+      detail?: string;
     }
   | {
       verb: 'lateReason';
@@ -139,6 +144,10 @@ const schema = z.discriminatedUnion('verb', [
     shift,
     choice: z.enum(['confirm']),
     note: input.transform((s) => s.trim() || null),
+    category: input,
+    content: input,
+    links: logworkLinks,
+    detail: logworkDetail,
   }),
   z.object({ verb: z.literal('lateReason'), personnelId: id, workDate: localDate, shift, reason: input }),
   z.object({
