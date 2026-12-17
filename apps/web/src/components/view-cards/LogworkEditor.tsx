@@ -26,6 +26,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { formatLogworkStamp, formatLongDate, linkLabel } from '@/lib/format';
+import { parseDetail } from '@/lib/logwork-detail';
 import { cn } from '@/lib/utils';
 import { busyProps, type Act } from './shared';
 
@@ -245,9 +246,75 @@ function LinkText({ label }: { label: string }) {
   );
 }
 
+/** Nhãn đầu dòng của Chi tiết đậm màu chữ chính, phần sau giữ màu chữ phụ. */
+function LeadText({ lead, text }: { lead: string | null; text: string }) {
+  if (lead === null) return text;
+  return (
+    <>
+      <span className="font-semibold text-foreground">{lead}</span>
+      {text !== '' && ` ${text}`}
+    </>
+  );
+}
+
+/** Vạch ngang 1px từ rãnh tới chữ của một mục, đặt trên tâm dòng đầu của mục. */
+const ITEM_TICK = 'before:absolute before:top-[calc(0.5lh-0.5px)] before:-left-3 before:h-px before:bg-input/60';
+/** Mỗi bậc thụt (ý con của nhãn, mục thụt lề) đẩy chữ vào 16px và vạch ngang dài thêm 16px. */
+const INDENT = ['before:w-2', 'pl-4 before:w-6', 'pl-8 before:w-10'] as const;
+
 /**
- * Phần chữ của một dòng logwork: giờ thêm (kèm ngày khi ghi bù), hạng mục, nội dung, Chi tiết và link rút gọn. Chi tiết
- * mặc định thu gọn (có thể rất dài), bấm "Details" để mở; dòng không có Chi tiết thì không có nút.
+ * Chi tiết khi mở (`parseDetail`): một rãnh dọc 1px thẳng mũi tên của nút Details, chữ cách rãnh 20px. Dòng mở bằng nhãn
+ * (`Kết quả:`) là một mục, có ô vuông Label Blue trên rãnh; gạch đầu dòng và mục đánh số là danh sách, mỗi mục nối vào rãnh
+ * bằng một vạch ngang, chữ xuống dòng thẳng hàng với chữ đầu mục; danh sách ngay sau dòng có nhãn là ý con nên
+ * thụt thêm một bậc. Các khối cách nhau 4px, dòng trống thành 10px. Rộng tối
+ * đa 60ch (khoảng 80 ký tự).
+ */
+function DetailText({ id, detail }: { id: string; detail: string }) {
+  return (
+    <div
+      id={id}
+      className="relative flex max-w-[60ch] flex-col gap-1 pl-5 text-sm leading-relaxed break-words whitespace-pre-wrap text-subtle-foreground before:absolute before:inset-y-1 before:left-[7px] before:w-px before:bg-input/60 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-200"
+    >
+      {parseDetail(detail).map((b, i) =>
+        b.kind === 'line' ? (
+          <p
+            key={i}
+            className={cn(
+              'relative',
+              b.lead !== null &&
+                'before:absolute before:top-[calc(0.5lh-3.5px)] before:-left-4 before:size-[7px] before:rounded-[1px] before:bg-label',
+              b.gapBefore && 'mt-1.5',
+            )}
+          >
+            <LeadText lead={b.lead} text={b.text} />
+          </p>
+        ) : (
+          <List key={i} ordered={b.ordered} className={cn('flex flex-col gap-1', b.gapBefore && 'mt-1.5')}>
+            {b.items.map((it, j) => (
+              <li key={j} className={cn('relative flex items-baseline gap-1.5', ITEM_TICK, INDENT[(b.underLead ? 1 : 0) + (it.nested ? 1 : 0)])}>
+                {it.marker !== null && (
+                  <span className="shrink-0 font-mono text-[0.93em] text-muted-foreground tabular-nums">{it.marker}</span>
+                )}
+                <span className="min-w-0">
+                  <LeadText lead={it.lead} text={it.text} />
+                </span>
+              </li>
+            ))}
+          </List>
+        ),
+      )}
+    </div>
+  );
+}
+
+function List({ ordered, className, children }: { ordered: boolean; className?: string; children: ReactNode }) {
+  return ordered ? <ol className={className}>{children}</ol> : <ul className={className}>{children}</ul>;
+}
+
+/**
+ * Phần chữ của một dòng logwork: giờ thêm (kèm ngày khi ghi bù), hạng mục, nội dung, link rút gọn, rồi nút "Details" và Chi
+ * tiết (`DetailText`). Link đứng ngay dưới nội dung nên mở Chi tiết không đẩy link đi xa; nút nằm sát trên Chi tiết nó mở.
+ * Chi tiết mặc định thu gọn (có thể rất dài); dòng không có Chi tiết thì không có nút.
  */
 export function EntryBody({ entry, workDate, actions }: { entry: LogworkEntryDto; workDate: string; actions?: ReactNode }) {
   const [showDetail, setShowDetail] = useState(false);
@@ -263,28 +330,6 @@ export function EntryBody({ entry, workDate, actions }: { entry: LogworkEntryDto
         {actions !== undefined && <div className="-my-2 ml-auto flex shrink-0">{actions}</div>}
       </div>
       <p className="text-sm break-words whitespace-pre-wrap text-foreground">{entry.content}</p>
-      {entry.detail !== null && (
-        <>
-          <button
-            type="button"
-            aria-expanded={showDetail}
-            aria-controls={showDetail ? detailId : undefined}
-            onClick={() => setShowDetail((s) => !s)}
-            className="-mx-1.5 flex min-h-11 items-center gap-1 self-start rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors duration-150 ease-out hover:bg-accent hover:text-foreground md:min-h-7"
-          >
-            Details
-            <ChevronDownIcon
-              aria-hidden="true"
-              className={cn('size-3.5 transition-transform duration-150 ease-out motion-reduce:transition-none', showDetail && 'rotate-180')}
-            />
-          </button>
-          {showDetail && (
-            <p id={detailId} className="border-l-2 pl-2.5 text-sm break-words whitespace-pre-wrap text-muted-foreground">
-              {entry.detail}
-            </p>
-          )}
-        </>
-      )}
       {entry.links.length > 0 && (
         <div className="flex flex-wrap gap-x-3 gap-y-1">
           {entry.links.map((url, i) => (
@@ -302,6 +347,23 @@ export function EntryBody({ entry, workDate, actions }: { entry: LogworkEntryDto
           ))}
         </div>
       )}
+      {/* Lề dưới âm trên điện thoại: vùng bấm vẫn 44px mà Chi tiết không cách nút xa hơn ở desktop. */}
+      {entry.detail !== null && (
+        <button
+          type="button"
+          aria-expanded={showDetail}
+          aria-controls={showDetail ? detailId : undefined}
+          onClick={() => setShowDetail((s) => !s)}
+          className="-mx-1.5 -mb-2 flex min-h-11 items-center gap-1 self-start rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors duration-150 ease-out hover:bg-accent hover:text-foreground aria-expanded:text-foreground md:mb-0 md:min-h-7"
+        >
+          <ChevronDownIcon
+            aria-hidden="true"
+            className={cn('size-3.5 transition-transform duration-150 ease-out motion-reduce:transition-none', !showDetail && '-rotate-90')}
+          />
+          Details
+        </button>
+      )}
+      {entry.detail !== null && showDetail && <DetailText id={detailId} detail={entry.detail} />}
     </div>
   );
 }

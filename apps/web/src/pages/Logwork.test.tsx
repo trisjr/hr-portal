@@ -185,7 +185,7 @@ test('thêm dòng cho một ngày: gửi addLogwork với ngày đó rồi tải
 });
 
 describe('Chi tiết dòng logwork (#291)', () => {
-  const DETAIL = 'Bước 1: dựng route\nBước 2: viết test\n\nKết quả: chờ review';
+  const DETAIL = 'Bước 1: dựng route\n- viết test\n- chạy CI\n\nKết quả: chờ review';
   const withDetail = () =>
     month({
       days: [
@@ -240,7 +240,7 @@ describe('Chi tiết dòng logwork (#291)', () => {
     expect(form.getByRole('button', { name: 'Add line' })).toBeEnabled();
   });
 
-  test('dòng có Chi tiết mặc định thu gọn, bấm Details hiện Chi tiết giữ xuống dòng; dòng không có Chi tiết không có nút Details', async () => {
+  test('dòng có Chi tiết mặc định thu gọn, bấm Details hiện Chi tiết theo từng dòng, gạch đầu dòng thành danh sách; dòng không có Chi tiết không có nút Details', async () => {
     setup(withDetail());
     renderRoute(`/logwork/${MONTH}`);
     await screen.findByRole('region', { name: DEC_9 });
@@ -252,9 +252,13 @@ describe('Chi tiết dòng logwork (#291)', () => {
 
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    const shown = withLine!.getByText(/Bước 1/);
-    expect(shown.textContent).toBe(DETAIL);
-    expect(shown).toHaveClass('whitespace-pre-wrap');
+    const shown = document.getElementById(toggle.getAttribute('aria-controls')!)!;
+    expect([...shown.children].map((c) => c.textContent)).toEqual(['Bước 1: dựng route', 'viết testchạy CI', 'Kết quả: chờ review']);
+    expect(within(shown).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['viết test', 'chạy CI']);
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(withLine!.queryByText(/dựng route/)).not.toBeInTheDocument();
   });
 
   test('sửa dòng: ô Details điền sẵn; chỉ đổi Chi tiết cũng lưu được; xóa hết Chi tiết thì gửi detail rỗng', async () => {
@@ -772,7 +776,7 @@ describe('bản nháp logwork (ADR 0011)', () => {
         drafts: [draft('draft-1', '2026-12-08T14:00:00.000Z', 'Viết test buổi tối', DETAIL), draft('draft-2', '2026-12-08T15:00:00.000Z', 'Review PR')],
       });
 
-    test('bản nháp có Chi tiết mặc định thu gọn, bấm Details hiện Chi tiết giữ xuống dòng; bản nháp không có Chi tiết không có nút Details', async () => {
+    test('bản nháp có Chi tiết mặc định thu gọn, bấm Details hiện Chi tiết theo từng dòng; bản nháp không có Chi tiết không có nút Details', async () => {
       setup(detailed());
       renderRoute(`/logwork/${MONTH}`);
       await screen.findByRole('region', { name: 'Awaiting confirmation' });
@@ -782,9 +786,8 @@ describe('bản nháp logwork (ADR 0011)', () => {
       expect(toggle).toHaveAttribute('aria-expanded', 'false');
       expect(item.queryByText(/Cách làm/)).not.toBeInTheDocument();
       fireEvent.click(toggle);
-      const shown = item.getByText(/Cách làm/);
-      expect(shown.textContent).toBe(DETAIL);
-      expect(shown).toHaveClass('whitespace-pre-wrap');
+      const shown = document.getElementById(toggle.getAttribute('aria-controls')!)!;
+      expect([...shown.children].map((c) => c.textContent)).toEqual(['Cách làm: tách gateway', 'Vướng: test cũ', 'Kết quả: chờ review']);
     });
 
     test('sửa bản nháp: ô Details điền sẵn kèm bộ đếm /5000; chỉ đổi Chi tiết cũng lưu được; xóa hết thì gửi detail rỗng, lưu xong dialog đóng', async () => {
