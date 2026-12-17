@@ -63,6 +63,11 @@ describe('parseActionData', () => {
     }
   });
 
+  test('punch Check-out nhận dòng logwork đang gõ của form: link tách theo dòng', () => {
+    const data = { ...samples.punch!.data, card: 'CHECK_OUT', category: 'Dev', content: 'Làm API', links: 'https://a.b\n\nhttps://c.d', detail: 'Chi tiết' };
+    expect(parseActionData('punch', data)).toMatchObject({ category: 'Dev', content: 'Làm API', links: ['https://a.b', 'https://c.d'], detail: 'Chi tiết' });
+  });
+
   test('proxy không chọn người thì null', () => {
     const p = parseActionData('proxy', { ...samples.proxy!.data, mode: 'all', personnelId: '' });
     expect(p).toMatchObject({ personnelId: null });

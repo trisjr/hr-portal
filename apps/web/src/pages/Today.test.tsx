@@ -448,6 +448,75 @@ test('thêm dòng logwork gửi addLogwork với hạng mục, nội dung và li
   expect(screen.queryByText(NO_LOGWORK_YET)).not.toBeInTheDocument();
 });
 
+describe('Check-out chiều khi form Add logwork còn chữ chưa thêm', () => {
+  const PUNCH = { verb: 'punch', personnelId: 'P1', workDate: DAY, shift: 'AFTERNOON', card: 'CHECK_OUT', choice: 'confirm' };
+  const doneResult: ActionResultDto = {
+    kind: 'view',
+    view: checkOut('AFTERNOON', doneOut(), { logworkEditor: editor() }).view,
+  };
+
+  async function typeLine() {
+    const form = await screen.findByRole('form', { name: 'Add logwork' });
+    fireEvent.keyDown(within(form).getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByRole('option', { name: 'Review' }));
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Content' }), { target: { value: '  Fix login bug  ' } });
+  }
+
+  test('Confirm check-out gửi một punch kèm dòng logwork đang gõ', async () => {
+    const mock = setup(afternoonCheckOut({ kind: 'open' }, editor()), memberMe, { 'POST /api/actions': () => json(doneResult) });
+    renderRoute('/');
+    await typeLine();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm check-out' }));
+    await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
+    expect(bodyOf(callsTo(mock, 'POST /api/actions')[0] as never)).toEqual({
+      ...PUNCH,
+      category: 'Review',
+      content: 'Fix login bug',
+      links: '',
+      detail: '',
+    });
+  });
+
+  test('Check out early gửi punch kèm ghi chú và dòng logwork đang gõ', async () => {
+    const mock = setup(afternoonCheckOut({ kind: 'early', endsAt: '2026-12-01T10:30:00.000Z' }, editor()), memberMe, {
+      'POST /api/actions': () => json(doneResult),
+    });
+    renderRoute('/');
+    await typeLine();
+    fireEvent.change(screen.getByRole('textbox', { name: /Reason for leaving early/ }), { target: { value: 'Đi khám' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Check out early' }));
+    await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
+    expect(bodyOf(callsTo(mock, 'POST /api/actions')[0] as never)).toEqual({
+      ...PUNCH,
+      note: 'Đi khám',
+      category: 'Review',
+      content: 'Fix login bug',
+      links: '',
+      detail: '',
+    });
+  });
+
+  test('server từ chối dòng đang gõ: thẻ giữ nguyên, chữ trong form còn', async () => {
+    const rejected: ActionResultDto = { kind: 'message', text: 'Choose a category from the list.' };
+    const mock = setup(afternoonCheckOut({ kind: 'open' }, editor()), memberMe, { 'POST /api/actions': () => json(rejected) });
+    renderRoute('/');
+    await typeLine();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm check-out' }));
+    await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
+    const form = await screen.findByRole('form', { name: 'Add logwork' });
+    expect(within(form).getByRole('textbox', { name: 'Content' })).toHaveValue('  Fix login bug  ');
+    expect(screen.getByRole('button', { name: 'Confirm check-out' })).toBeInTheDocument();
+  });
+
+  test('form trống: Confirm check-out chỉ gửi punch, không có trường logwork', async () => {
+    const mock = setup(afternoonCheckOut({ kind: 'open' }, editor()), memberMe, { 'POST /api/actions': () => json(doneResult) });
+    renderRoute('/');
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm check-out' }));
+    await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
+    expect(bodyOf(callsTo(mock, 'POST /api/actions')[0] as never)).toEqual(PUNCH);
+  });
+});
+
 test('form logwork của Check-out chiều: chọn hạng mục có mô tả thì mô tả hiện dưới ô chọn; hạng mục không có mô tả thì không hiện gì', async () => {
   const categories = [
     { name: 'Dev', description: 'Viết và sửa code' },
