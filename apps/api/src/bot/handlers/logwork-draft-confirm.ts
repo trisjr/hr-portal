@@ -20,7 +20,7 @@ const addOf = (d: LogworkDraft, workDate: LocalDate): LogworkWrite => ({
   category: d.category,
   content: d.content,
   links: d.links,
-  ...(d.detail !== null ? { detail: d.detail } : {}),
+  detail: d.detail ?? undefined,
 });
 
 /** Tên bản nháp trong lời báo: hạng mục và đầu nội dung. */

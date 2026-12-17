@@ -229,7 +229,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       const result = await addFromAgent(
         deps,
         actor,
-        { verb: 'addLogwork', workDate: date, category: name, content, links: links ?? [], ...(detail !== undefined ? { detail } : {}) },
+        { verb: 'addLogwork', workDate: date, category: name, content, links: links ?? [], detail },
         { tokenId: caller.tokenId, requestId },
       );
       if (!result.ok) return failure(result.message);
@@ -279,7 +279,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
         category: name,
         content,
         links: links ?? [],
-        ...(detail !== undefined ? { detail } : {}),
+        detail,
       });
       if (!result.ok) return failure(result.message);
       logDraft(draftId, 'editDraft');

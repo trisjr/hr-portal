@@ -55,16 +55,19 @@ const INVALID_DETAIL = `Details must be 0 to ${LINE_DETAIL_MAX} characters.`;
 
 /**
  * Chi tiết dòng logwork lưu từ ô nhập `raw`: cắt khoảng trắng hai đầu, giữ xuống dòng; rỗng thì `null` (không có Chi
- * tiết). Chữ thuần, không đổi gì khác.
+ * tiết), `undefined` cũng là không có Chi tiết. Chữ thuần, không đổi gì khác.
  */
-export function normalizeLogworkDetail(raw: string): string | null {
-  const detail = raw.trim();
+export function normalizeLogworkDetail(raw: string | undefined): string | null {
+  const detail = raw?.trim() ?? '';
   return detail === '' ? null : detail;
 }
 
-/** Lời báo khi Chi tiết `raw` dài quá 5.000 ký tự sau khi cắt khoảng trắng; `null` khi được. Site và MCP dùng chung. */
-export function logworkDetailRejection(raw: string): string | null {
-  return raw.trim().length > LINE_DETAIL_MAX ? INVALID_DETAIL : null;
+/**
+ * Lời báo khi Chi tiết `raw` dài quá 5.000 ký tự sau khi cắt khoảng trắng; `null` khi được, kể cả khi không có Chi tiết
+ * (`undefined`). Site và MCP dùng chung.
+ */
+export function logworkDetailRejection(raw: string | undefined): string | null {
+  return (raw?.trim().length ?? 0) > LINE_DETAIL_MAX ? INVALID_DETAIL : null;
 }
 
 const REQUEST_ID_REUSED = 'This requestId was already used for a different line. Send a new requestId to add a new line.';
@@ -131,9 +134,8 @@ async function writeEntry(
   const key = { personnelId: actor.personnelId, workDate: a.workDate };
   switch (a.verb) {
     case 'addLogwork': {
-      const detail = a.detail === undefined ? null : normalizeLogworkDetail(a.detail);
       const line = await deps.logworkEntries.add(
-        { ...key, addedAt: now, category: a.category, content: a.content.trim(), links: a.links, detail },
+        { ...key, addedAt: now, category: a.category, content: a.content.trim(), links: a.links, detail: normalizeLogworkDetail(a.detail) },
         origin,
       );
       return { lineId: line.lineId, line };
@@ -141,7 +143,8 @@ async function writeEntry(
     case 'editLogwork': {
       let detail: string | null;
       if (a.detail === undefined) {
-        // Lượt sửa không có khóa `detail` (tab web cũ chưa biết Chi tiết): giữ Chi tiết đang lưu, không xóa.
+        // Lượt sửa không có khóa `detail` (tab web cũ chưa biết Chi tiết): giữ Chi tiết đang lưu, không xóa. Đọc trong hàng
+        // đợi `logworkTurns` (xem `writeLogwork`), nên lượt sửa khác cùng lúc không bị ghi đè bằng Chi tiết cũ.
         const current = (await deps.logworkEntries.listDay(actor.personnelId, a.workDate)).find((e) => e.lineId === a.lineId);
         if (current === undefined) return null;
         detail = current.detail;
@@ -232,7 +235,7 @@ const sameFields = (existing: Pick<LogworkEntry, 'category' | 'content' | 'links
   existing.content === a.content.trim() &&
   existing.links.length === a.links.length &&
   existing.links.every((l, i) => l === a.links[i]) &&
-  existing.detail === (a.detail === undefined ? null : normalizeLogworkDetail(a.detail));
+  existing.detail === normalizeLogworkDetail(a.detail);
 
 /** Dòng đã có với `requestId` khớp lượt thêm `a`: cùng ngày và cùng các trường như bản nháp. */
 const sameAdd = (existing: LogworkEntry, a: LogworkAdd) => existing.workDate === a.workDate && sameFields(existing, a);
@@ -260,8 +263,8 @@ export async function draftRejection(
 ): Promise<string | null> {
   const length = f.content.trim().length;
   if (length < 1 || length > LINE_CONTENT_MAX) return INVALID_CONTENT;
-  const detail = f.detail === undefined ? null : logworkDetailRejection(f.detail);
-  if (detail !== null) return detail;
+  const detailError = logworkDetailRejection(f.detail);
+  if (detailError !== null) return detailError;
   if (!f.links.every(isLogworkLink)) return 'Links must start with http:// or https://.';
   if (!activeCategoryNames(await deps.logworkCategories.list()).includes(f.category)) return 'Choose a category from the list.';
   return null;
@@ -275,8 +278,8 @@ export async function writeRejection(deps: BotDeps, actor: Employee, a: LogworkW
   if (a.verb !== 'deleteLogwork') {
     const length = a.content.trim().length;
     if (length < 1 || length > LINE_CONTENT_MAX) return INVALID_CONTENT;
-    const detail = a.detail === undefined ? null : logworkDetailRejection(a.detail);
-    if (detail !== null) return detail;
+    const detailError = logworkDetailRejection(a.detail);
+    if (detailError !== null) return detailError;
   }
   const day = await dayRejection(deps, actor, a.workDate, now);
   if (day !== null) return day;
@@ -342,7 +345,7 @@ export async function addFromAgent(
       category: a.category,
       content: a.content.trim(),
       links: a.links,
-      detail: a.detail === undefined ? null : normalizeLogworkDetail(a.detail),
+      detail: normalizeLogworkDetail(a.detail),
       tokenId,
       requestId,
     });
@@ -372,7 +375,9 @@ export async function writeLogwork(
 ): Promise<LogworkWriteResult> {
   const rejection = await writeRejection(deps, actor, a, now);
   if (rejection !== null) return { ok: false, message: rejection };
-  const written = await writeEntry(deps, actor, a, now, origin);
+  const recordId = recordIdOf(a.workDate, actor.personnelId);
+  // Ghi dòng trong hàng đợi theo RecordID: lượt sửa đọc rồi ghi Chi tiết đang lưu không xen giữa lượt ghi khác cùng ngày.
+  const written = await logworkTurns.run(recordId, () => writeEntry(deps, actor, a, now, origin));
   if (written === null) return { ok: false, message: 'This logwork line no longer exists.' };
   if (origin.source === 'mcp') {
     // Lần vết lượt ghi của agent (ADR 0010): không bao giờ ghi token hay hash của token.
@@ -384,7 +389,7 @@ export async function writeLogwork(
     });
   }
 
-  const lines = await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
+  const lines = await logworkTurns.run(recordId, async () => {
     const daily = await deps.logwork.getDailyLogwork(actor, a.workDate);
     await syncMissingLogwork(deps, actor, a.workDate, daily.lines.length > 0, now);
     // Người không chấm công không có bản ghi chấm công (ADR 0013): logwork của họ không lên bảng công.
