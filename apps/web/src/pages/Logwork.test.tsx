@@ -764,8 +764,10 @@ describe('bản nháp logwork (ADR 0011)', () => {
       expect(shown).toHaveClass('whitespace-pre-wrap');
     });
 
-    test('sửa bản nháp: ô Details điền sẵn kèm bộ đếm /5000; chỉ đổi Chi tiết cũng lưu được; xóa hết thì gửi detail rỗng', async () => {
-      const mock = setup(detailed(), { 'POST /api/actions': () => json(saved) });
+    test('sửa bản nháp: ô Details điền sẵn kèm bộ đếm /5000; chỉ đổi Chi tiết cũng lưu được; xóa hết thì gửi detail rỗng, lưu xong dialog đóng', async () => {
+      let loads = 0;
+      const cleared = month({ drafts: [draft('draft-1', '2026-12-08T14:00:00.000Z', 'Viết test buổi tối'), draft('draft-2', '2026-12-08T15:00:00.000Z', 'Review PR')] });
+      const mock = setup(detailed(), { [PAGE]: () => json(loads++ === 0 ? detailed() : cleared), 'POST /api/actions': () => json(saved) });
       renderRoute(`/logwork/${MONTH}`);
       await screen.findByRole('region', { name: 'Awaiting confirmation' });
       fireEvent.click(within(draftItem('Viết test buổi tối')).getByRole('button', { name: 'Edit draft' }));
@@ -789,6 +791,8 @@ describe('bản nháp logwork (ADR 0011)', () => {
         links: '',
         detail: '',
       });
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit draft' })).not.toBeInTheDocument());
+      expect(within(draftItem('Viết test buổi tối')).queryByRole('button', { name: 'Details' })).not.toBeInTheDocument();
     });
   });
 
