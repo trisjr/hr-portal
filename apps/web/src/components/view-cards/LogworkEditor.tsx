@@ -214,7 +214,7 @@ function LinkText({ label }: { label: string }) {
 }
 
 /** Phần chữ của một dòng logwork: giờ thêm (kèm ngày khi ghi bù), hạng mục, nội dung và link rút gọn. */
-export function EntryBody({ entry, workDate }: { entry: LogworkEntryDto; workDate: string }) {
+export function EntryBody({ entry, workDate, actions }: { entry: LogworkEntryDto; workDate: string; actions?: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1 pt-1">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -222,6 +222,8 @@ export function EntryBody({ entry, workDate }: { entry: LogworkEntryDto; workDat
           {formatLogworkStamp(workDate, entry.addedAt)}
         </time>
         <span className="text-xs font-semibold text-foreground">{entry.category}</span>
+        {/* Nút nằm cùng hàng giờ và hạng mục để nội dung dùng hết bề ngang; lề âm giữ vùng bấm 44px mà hàng không cao thêm. */}
+        {actions !== undefined && <div className="-my-2 ml-auto flex shrink-0">{actions}</div>}
       </div>
       <p className="text-sm break-words whitespace-pre-wrap text-foreground">{entry.content}</p>
       {entry.links.length > 0 && (
@@ -245,7 +247,7 @@ export function EntryBody({ entry, workDate }: { entry: LogworkEntryDto; workDat
   );
 }
 
-/** Một dòng logwork (`EntryBody`): sửa trong dialog, xóa sau khi xác nhận. `readOnly`: không có nút. */
+/** Một dòng logwork (`EntryBody`): sửa trong dialog, xóa sau khi xác nhận, nút ở hàng giờ và hạng mục. `readOnly`: không có nút. */
 export function EntryRow({
   entry,
   categories,
@@ -264,61 +266,62 @@ export function EntryRow({
   const editKey = `logwork-edit-${entry.lineId}`;
   const deleteKey = `logwork-delete-${entry.lineId}`;
 
-  return (
-    <li className={cn('flex items-start gap-2 py-2 pl-3', readOnly ? 'pr-3' : 'pr-1.5')}>
-      <EntryBody entry={entry} workDate={base.workDate} />
-      {!readOnly && (
-        <div className="flex shrink-0">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-11 md:size-9"
-            aria-label="Edit line"
-            onClick={() => setEditing(true)}
-            disabled={act.busy !== null}
-          >
-            <PencilIcon aria-hidden="true" />
+  const actions = readOnly ? undefined : (
+    <>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-11 md:size-9"
+        aria-label="Edit line"
+        onClick={() => setEditing(true)}
+        disabled={act.busy !== null}
+      >
+        <PencilIcon aria-hidden="true" />
+      </Button>
+      {/* Sửa thành công thì khóa của dòng đổi, dòng dựng lại và dialog đóng; server từ chối thì bản nháp còn nguyên. */}
+      <LineDialog open={editing} onOpenChange={setEditing} title="Edit logwork line" description={formatLongDate(base.workDate)}>
+        <LineForm
+          variant="dialog"
+          name="Edit logwork line"
+          categories={categories}
+          initial={{ category: entry.category, content: entry.content, links: entry.links.join('\n') }}
+          submitLabel="Save"
+          busyKey={editKey}
+          act={act}
+          onSubmit={(fields) => act.run(editKey, { verb: 'editLogwork', ...target, ...fields })}
+          onCancel={() => setEditing(false)}
+        />
+      </LineDialog>
+      <AlertDialog>
+        <AlertDialogTrigger asChild>
+          <Button variant="ghost" size="icon" className="size-11 md:size-9" aria-label="Delete line" {...busyProps(act, deleteKey)}>
+            <Trash2Icon aria-hidden="true" />
           </Button>
-          {/* Sửa thành công thì khóa của dòng đổi, dòng dựng lại và dialog đóng; server từ chối thì bản nháp còn nguyên. */}
-          <LineDialog open={editing} onOpenChange={setEditing} title="Edit logwork line" description={formatLongDate(base.workDate)}>
-            <LineForm
-              variant="dialog"
-              name="Edit logwork line"
-              categories={categories}
-              initial={{ category: entry.category, content: entry.content, links: entry.links.join('\n') }}
-              submitLabel="Save"
-              busyKey={editKey}
-              act={act}
-              onSubmit={(fields) => act.run(editKey, { verb: 'editLogwork', ...target, ...fields })}
-              onCancel={() => setEditing(false)}
-            />
-          </LineDialog>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-11 md:size-9" aria-label="Delete line" {...busyProps(act, deleteKey)}>
-                <Trash2Icon aria-hidden="true" />
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent className="bg-popover shadow-none">
-              <AlertDialogHeader>
-                <AlertDialogTitle className="font-display">Delete this logwork line?</AlertDialogTitle>
-                <AlertDialogDescription className="break-words">
-                  {entry.category}: {entry.content}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  variant="destructive"
-                  onClick={() => act.run(deleteKey, { verb: 'deleteLogwork', ...target })}
-                >
-                  Delete
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </div>
-      )}
+        </AlertDialogTrigger>
+        <AlertDialogContent className="bg-popover shadow-none">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display">Delete this logwork line?</AlertDialogTitle>
+            <AlertDialogDescription className="break-words">
+              {entry.category}: {entry.content}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => act.run(deleteKey, { verb: 'deleteLogwork', ...target })}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+
+  return (
+    <li className={cn('flex py-2 pl-3', readOnly ? 'pr-3' : 'pr-1.5')}>
+      <EntryBody entry={entry} workDate={base.workDate} actions={actions} />
     </li>
   );
 }
