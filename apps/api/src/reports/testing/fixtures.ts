@@ -131,6 +131,7 @@ export function makeLogworkLine(personnelId: string, workDate: string, over: Par
     category: 'Dev',
     content: `Việc ${logworkSeq}`,
     links: [],
+    detail: null,
     ...over,
   };
 }

@@ -49,6 +49,24 @@ export type LogworkWriteResult =
 const LINE_CONTENT_MAX = 500;
 const INVALID_CONTENT = `Content must be 1 to ${LINE_CONTENT_MAX} characters.`;
 
+/** Chi tiết dòng logwork sau khi cắt khoảng trắng dài tối đa 5.000 ký tự. Lời báo nêu rõ khoảng cho phép, như Nội dung. */
+const LINE_DETAIL_MAX = 5000;
+const INVALID_DETAIL = `Details must be 0 to ${LINE_DETAIL_MAX} characters.`;
+
+/**
+ * Chi tiết dòng logwork lưu từ ô nhập `raw`: cắt khoảng trắng hai đầu, giữ xuống dòng; rỗng thì `null` (không có Chi
+ * tiết). Chữ thuần, không đổi gì khác.
+ */
+export function normalizeLogworkDetail(raw: string): string | null {
+  const detail = raw.trim();
+  return detail === '' ? null : detail;
+}
+
+/** Lời báo khi Chi tiết `raw` dài quá 5.000 ký tự sau khi cắt khoảng trắng; `null` khi được. Site và MCP dùng chung. */
+export function logworkDetailRejection(raw: string): string | null {
+  return raw.trim().length > LINE_DETAIL_MAX ? INVALID_DETAIL : null;
+}
+
 const REQUEST_ID_REUSED = 'This requestId was already used for a different line. Send a new requestId to add a new line.';
 
 /** Vì sao một ngày không phải ngày nhập logwork của người đó (`logworkDayBlock`). */
@@ -113,16 +131,26 @@ async function writeEntry(
   const key = { personnelId: actor.personnelId, workDate: a.workDate };
   switch (a.verb) {
     case 'addLogwork': {
+      const detail = a.detail === undefined ? null : normalizeLogworkDetail(a.detail);
       const line = await deps.logworkEntries.add(
-        { ...key, addedAt: now, category: a.category, content: a.content.trim(), links: a.links },
+        { ...key, addedAt: now, category: a.category, content: a.content.trim(), links: a.links, detail },
         origin,
       );
       return { lineId: line.lineId, line };
     }
     case 'editLogwork': {
+      let detail: string | null;
+      if (a.detail === undefined) {
+        // Lượt sửa không có khóa `detail` (tab web cũ chưa biết Chi tiết): giữ Chi tiết đang lưu, không xóa.
+        const current = (await deps.logworkEntries.listDay(actor.personnelId, a.workDate)).find((e) => e.lineId === a.lineId);
+        if (current === undefined) return null;
+        detail = current.detail;
+      } else {
+        detail = normalizeLogworkDetail(a.detail);
+      }
       const line = await deps.logworkEntries.update(
         { ...key, lineId: a.lineId },
-        { category: a.category, content: a.content.trim(), links: a.links },
+        { category: a.category, content: a.content.trim(), links: a.links, detail },
       );
       return line === null ? null : { lineId: line.lineId, line };
     }
@@ -238,6 +266,8 @@ export async function writeRejection(deps: BotDeps, actor: Employee, a: LogworkW
   if (a.verb !== 'deleteLogwork') {
     const length = a.content.trim().length;
     if (length < 1 || length > LINE_CONTENT_MAX) return INVALID_CONTENT;
+    const detail = a.detail === undefined ? null : logworkDetailRejection(a.detail);
+    if (detail !== null) return detail;
   }
   const day = await dayRejection(deps, actor, a.workDate, now);
   if (day !== null) return day;

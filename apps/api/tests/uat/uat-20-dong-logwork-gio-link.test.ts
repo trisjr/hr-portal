@@ -33,13 +33,13 @@ describe('Giờ của dòng logwork (#70)', () => {
     const added = viewIn(await sim.addLogworkOn('TNM001', MONDAY, LINE));
     const lineId = checkOutOf(added).logworkEditor!.entries[0]!.lineId;
     expect(dayOn(await sim.logworkPage('TNM001', '2026-12'), MONDAY).entries).toEqual([
-      { lineId, addedAt: vn(MONDAY, '09:10').toISOString(), ...LINE, links: [] },
+      { lineId, addedAt: vn(MONDAY, '09:10').toISOString(), ...LINE, links: [], detail: null },
     ]);
 
     sim.at(MONDAY, '16:00');
     viewIn(await sim.editLogworkOn('TNM001', MONDAY, lineId, { ...LINE, content: 'Xong API', links: 'https://example.com/a' }));
     expect(dayOn(await sim.logworkPage('TNM001', '2026-12'), MONDAY).entries).toEqual([
-      { lineId, addedAt: vn(MONDAY, '09:10').toISOString(), category: 'HR Portal', content: 'Xong API', links: ['https://example.com/a'] },
+      { lineId, addedAt: vn(MONDAY, '09:10').toISOString(), category: 'HR Portal', content: 'Xong API', links: ['https://example.com/a'], detail: null },
     ]);
   });
 

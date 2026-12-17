@@ -71,12 +71,13 @@ export const logworkDraftDto = ({ draftId, createdAt, category, content, links }
 });
 
 /** Dòng logwork build tường minh: màn đã có người và ngày, không đưa `personnelId`, `workDate` của từng dòng ra JSON. */
-export const logworkEntryDto = ({ lineId, addedAt, category, content, links }: LogworkEntry): LogworkEntryDto => ({
+export const logworkEntryDto = ({ lineId, addedAt, category, content, links, detail }: LogworkEntry): LogworkEntryDto => ({
   lineId,
   addedAt: iso(addedAt),
   category,
   content,
   links,
+  detail,
 });
 
 function logworkEditorDto(e: LogworkEditor): LogworkEditorDto {

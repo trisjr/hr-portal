@@ -41,6 +41,7 @@ async function setup(options: { clickUpArchiveEnabled?: boolean } = {}) {
       category,
       content,
       links: [],
+      detail: null,
     });
   const tasks = () => [...h.clickUp.tasks.values()];
   return { h, sync, enable, addLine, tasks, ocean };

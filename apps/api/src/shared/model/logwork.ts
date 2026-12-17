@@ -18,6 +18,11 @@ export interface LogworkEntry {
   content: string;
   /** URL `http(s)` (PR, doc, ticket), theo thứ tự nhập; có thể rỗng. Bot không mở link. */
   links: string[];
+  /**
+   * Chi tiết dòng logwork: mô tả dài, chữ thuần, giữ xuống dòng; `null` khi không có. Chỉ nằm trên HR Portal: không chép
+   * sang Bản lưu ClickUp, không vào báo cáo, không ảnh hưởng Ngày thiếu logwork.
+   */
+  detail: string | null;
 }
 
 /**
@@ -33,7 +38,7 @@ export interface LogworkEntryOrigin {
 export const SITE_ORIGIN: LogworkEntryOrigin = { source: 'site', tokenId: null, requestId: null };
 
 /** Các trường người nhập sửa được. */
-export type LogworkEntryFields = Pick<LogworkEntry, 'category' | 'content' | 'links'>;
+export type LogworkEntryFields = Pick<LogworkEntry, 'category' | 'content' | 'links' | 'detail'>;
 
 /** Khóa một dòng: chỉ khớp dòng của đúng người, đúng ngày. */
 export type LogworkEntryKey = Pick<LogworkEntry, 'lineId' | 'personnelId' | 'workDate'>;

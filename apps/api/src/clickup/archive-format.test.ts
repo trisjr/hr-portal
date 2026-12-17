@@ -13,6 +13,7 @@ const line = (workDate: string, addedAt: string, content: string, links: string[
   category: 'MS',
   content,
   links,
+  detail: null,
 });
 
 describe('formatClickUpArchive', () => {
@@ -46,6 +47,22 @@ describe('formatClickUpArchive', () => {
         '',
       ].join('\n'),
     );
+  });
+
+  test('Chi tiết dòng logwork không vào bản lưu: dòng có Chi tiết nhiều dòng cho đúng bản lưu như khi không có', () => {
+    const input = {
+      displayName: 'TrisJr',
+      category: 'MS',
+      week: { year: 2026, week: 48 },
+      days: [d('2026-11-23')],
+      entries: [line('2026-11-23', '2026-11-23T01:26:00Z', 'Split gemini.service', ['https://example.com/pr/1'])],
+    };
+    const withDetail = {
+      ...input,
+      entries: input.entries.map((e) => ({ ...e, detail: 'Bước 1: tách gateway\nBước 2: tách prompt builder\n\n- Vướng: test cũ' })),
+    };
+    expect(formatClickUpArchive(withDetail)).toEqual(formatClickUpArchive(input));
+    expect(formatClickUpArchive(withDetail).markdownDescription).not.toContain('Bước');
   });
 
   test('số tuần có hai chữ số; ngày có dòng mà không phải ngày làm việc vẫn có mục, xếp theo ngày', () => {

@@ -14,6 +14,7 @@ async function addLine(s: OverviewSetup, personnelId: string) {
     category: 'Dev',
     content: 'Làm Overview',
     links: [],
+    detail: null,
   });
 }
 

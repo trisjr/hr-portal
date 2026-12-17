@@ -282,7 +282,7 @@ function AddLine({
           variant="dialog"
           name="Add logwork"
           categories={categories}
-          initial={{ category, content: '', links: '' }}
+          initial={{ category, content: '', links: '', detail: '' }}
           submitLabel="Add line"
           busyKey={busyKey}
           act={act}
@@ -338,7 +338,14 @@ function ConfirmAllDrafts({ base, act }: { base: DraftTarget; act: Act }) {
 }
 
 /** Bản nháp dưới dạng dòng logwork để dùng chung phần hiển thị, khóa của dòng: giờ là lúc agent tạo. */
-const asEntry = (d: LogworkDraftDto) => ({ lineId: d.draftId, addedAt: d.createdAt, category: d.category, content: d.content, links: d.links });
+const asEntry = (d: LogworkDraftDto) => ({
+  lineId: d.draftId,
+  addedAt: d.createdAt,
+  category: d.category,
+  content: d.content,
+  links: d.links,
+  detail: null,
+});
 
 /**
  * Một bản nháp logwork của chủ (ADR 0011): giờ là lúc agent tạo (kèm ngày khi không phải hôm nay). Xác nhận, sửa trong

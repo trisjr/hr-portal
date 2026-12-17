@@ -35,19 +35,27 @@ const month = state === 'open' || state === 'loading' || state === 'error' ? THI
 /** Mẫu dòng của một ngày; `at` là giờ thêm `HH:MM` trong chính ngày đó. */
 const LINES: (Omit<LogworkEntryDto, 'lineId' | 'addedAt'> & { at: string })[][] = [
   [
-    { at: '09:40', category: 'Meeting', content: 'Sprint planning với team HR', links: [] },
-    { at: '16:55', category: 'Dev', content: 'Rebuild the Today page', links: ['https://github.com/tenomad/hr-portal/pull/1118'] },
+    { at: '09:40', category: 'Meeting', content: 'Sprint planning với team HR', links: [], detail: null },
+    {
+      at: '16:55',
+      category: 'Dev',
+      content: 'Rebuild the Today page',
+      links: ['https://github.com/tenomad/hr-portal/pull/1118'],
+      detail:
+        'Cách làm: tách DayRing thành component riêng, dữ liệu lấy từ /api/today.\nVướng: khung giờ chiều lệch 1 phút khi đổi múi giờ.\n\nKết quả: xong phần hiển thị, còn test trên mobile.\nBước tiếp: review với HR chiều mai.',
+    },
   ],
   [
-    { at: '11:20', category: 'Support', content: 'Hướng dẫn chị Hà chấm công hộ ca chiều', links: [] },
+    { at: '11:20', category: 'Support', content: 'Hướng dẫn chị Hà chấm công hộ ca chiều', links: [], detail: null },
     {
       at: '17:30',
       category: 'Dev',
       content: 'Rebuild the Today page',
       links: ['https://github.com/tenomad/hr-portal/pull/1121', 'https://docs.example.com/specs/today-page/final-review-notes'],
+      detail: null,
     },
   ],
-  [{ at: '15:05', category: 'Review', content: 'Review PR xuất bảng công tháng, kiểm tra cột phép năm và ngày lễ bù', links: [] }],
+  [{ at: '15:05', category: 'Review', content: 'Review PR xuất bảng công tháng, kiểm tra cột phép năm và ngày lễ bù', links: [], detail: null }],
 ];
 
 /** Ngày làm việc của tháng tới hôm nay; ngày thứ 2 tháng trước giả làm ngày lễ. */
@@ -96,13 +104,16 @@ const page = (): LogworkMonthDto => {
 function write(fields: Extract<ActionRequestDto, { verb: 'addLogwork' | 'editLogwork' | 'deleteLogwork' }>): ActionResultDto {
   const day = days.find((d) => d.date === fields.workDate)!;
   const lineId = fields.verb === 'addLogwork' ? `L${++seq}` : fields.lineId;
+  const current = day.entries.find((e) => e.lineId === lineId);
   const line: LogworkEntryDto = {
     lineId,
     // Sửa giữ giờ thêm như server.
-    addedAt: day.entries.find((e) => e.lineId === lineId)?.addedAt ?? new Date().toISOString(),
+    addedAt: current?.addedAt ?? new Date().toISOString(),
     category: fields.verb === 'deleteLogwork' ? '' : fields.category,
     content: fields.verb === 'deleteLogwork' ? '' : (fields.content ?? ''),
     links: fields.verb === 'deleteLogwork' ? [] : fields.links.split('\n').filter((l) => l !== ''),
+    // Như server: không gửi `detail` thì giữ Chi tiết cũ, rỗng thì không có Chi tiết.
+    detail: fields.verb === 'deleteLogwork' ? null : fields.detail === undefined ? (current?.detail ?? null) : fields.detail.trim() || null,
   };
   day.entries =
     fields.verb === 'addLogwork'
