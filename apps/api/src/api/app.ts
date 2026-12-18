@@ -47,7 +47,7 @@ import { canReadLogwork, logworkMonth, logworkPeople, parseMonth } from './logwo
 import { permissionsOf } from './permissions.js';
 import { createPersonalAccessToken, listPersonalAccessTokens, PERSONAL_ACCESS_TOKENS_FORBIDDEN } from './personal-access-tokens.js';
 import { CLICKUP_OWN_ONLY, clickUpWeek, currentIsoWeek, setClickUpSync, syncOwnWeek, type ClickUpSiteDeps } from './clickup-sync.js';
-import { addCategory, categoryList, reorderCategories, updateCategory, type CategoryWrite } from './logwork-categories.js';
+import { addProject, projectList, reorderProjects, updateProject, type ProjectWrite } from './logwork-projects.js';
 import {
   addEmployee,
   canManageEmployees,
@@ -80,7 +80,7 @@ const BAD_MONTH = 'Month must be in YYYY-MM format, e.g. 2026-11.';
 const NO_FILE = 'No file selected.';
 const FILE_TOO_LARGE = 'File exceeds 2 MB.';
 const EMPLOYEE_NOT_FOUND = 'Employee not found.';
-const CATEGORY_NOT_FOUND = 'Category not found.';
+const PROJECT_NOT_FOUND = 'Project not found.';
 const UNIT_NOT_FOUND = 'Unit not found.';
 export const TIMESHEET_SYNC_BUSY = 'A timesheet sync is already running. Try again when it finishes.';
 
@@ -566,36 +566,36 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     }
   });
 
-  // Hạng mục logwork (#67): chỉ Admin, qua middleware `/api/admin/*`.
-  const categoryReply = <T,>(c: Context<ApiEnv>, result: CategoryWrite<T>) => {
+  // Dự án logwork (#67): chỉ Admin, qua middleware `/api/admin/*`.
+  const projectReply = <T,>(c: Context<ApiEnv>, result: ProjectWrite<T>) => {
     switch (result.kind) {
       case 'ok':
         return c.json(result.value as object);
       case 'invalid':
         return c.json({ error: result.error } satisfies ApiError, 400);
       case 'not-found':
-        return c.json({ error: CATEGORY_NOT_FOUND } satisfies ApiError, 404);
+        return c.json({ error: PROJECT_NOT_FOUND } satisfies ApiError, 404);
     }
   };
 
-  app.get('/api/admin/logwork-categories', async (c) => c.json(await categoryList(deps)));
+  app.get('/api/admin/logwork-projects', async (c) => c.json(await projectList(deps)));
 
-  app.post('/api/admin/logwork-categories', async (c) => {
+  app.post('/api/admin/logwork-projects', async (c) => {
     const body = await readJsonObject(c.req);
     if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
-    return categoryReply(c, await addCategory(deps, body));
+    return projectReply(c, await addProject(deps, body));
   });
 
-  app.post('/api/admin/logwork-categories/reorder', async (c) => {
+  app.post('/api/admin/logwork-projects/reorder', async (c) => {
     const body = await readJsonObject(c.req);
     if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
-    return categoryReply(c, await reorderCategories(deps, body));
+    return projectReply(c, await reorderProjects(deps, body));
   });
 
-  app.put('/api/admin/logwork-categories/:id', async (c) => {
+  app.put('/api/admin/logwork-projects/:id', async (c) => {
     const body = await readJsonObject(c.req);
     if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
-    return categoryReply(c, await updateCategory(deps, c.req.param('id'), body));
+    return projectReply(c, await updateProject(deps, c.req.param('id'), body));
   });
 
   // Đường dẫn /api lạ (sau lớp phiên): 404 JSON, không để rơi sang fallback của SPA.

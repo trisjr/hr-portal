@@ -1,7 +1,7 @@
-import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-router';
+import { createBrowserRouter, Navigate, RouterProvider, type RouteObject } from 'react-router';
 import { AppShell } from '@/components/ui/app-shell';
 import { ExportPage } from './pages/AdminExport';
-import { LogworkCategoriesPage } from './pages/AdminLogworkCategories';
+import { LogworkProjectsPage } from './pages/AdminLogworkProjects';
 import { AdminProxyPage } from './pages/AdminProxy';
 import { ApprovalPage } from './pages/ApprovalDetail';
 import { ApprovalsPage } from './pages/Approvals';
@@ -31,7 +31,9 @@ export const routes: RouteObject[] = [
       { path: '/admin/nhan-vien', element: <EmployeesPage /> },
       { path: '/admin/don-vi', element: <UnitsPage /> },
       { path: '/admin/ngay-le', element: <HolidaysPage /> },
-      { path: '/admin/hang-muc-logwork', element: <LogworkCategoriesPage /> },
+      { path: '/admin/du-an-logwork', element: <LogworkProjectsPage /> },
+      // Địa chỉ cũ, giữ cho bookmark (#298).
+      { path: '/admin/hang-muc-logwork', element: <Navigate to="/admin/du-an-logwork" replace /> },
       { path: '/bao-cao/ngay/:date', element: <DayReportPage /> },
       { path: '/bao-cao/tuan/:date', element: <WeekReportPage /> },
       { path: '/bao-cao', element: <ReportRedirect /> },

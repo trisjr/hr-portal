@@ -34,8 +34,8 @@ test('không có quyền nào và không có hồ sơ: chỉ Today', async () =>
   expect(await renderShell({ ...viewer(), employee: null })).toEqual(['Today']);
 });
 
-test('adminRights mở Approvals, Proxy punch, Export timesheet và Logwork categories', async () => {
-  expect(await renderShell(viewer({ adminRights: true }))).toEqual(['Today', 'Logwork', 'Approvals', 'Proxy punch', 'Export timesheet', 'Logwork categories']);
+test('adminRights mở Approvals, Proxy punch, Export timesheet và Logwork projects', async () => {
+  expect(await renderShell(viewer({ adminRights: true }))).toEqual(['Today', 'Logwork', 'Approvals', 'Proxy punch', 'Export timesheet', 'Logwork projects']);
 });
 
 test('manageHrData mở Employees, Units và Holidays', async () => {
@@ -51,7 +51,7 @@ test('seeAttendanceDetail mở Attendance detail', async () => {
 });
 
 test('đủ mọi quyền: mười hai mục theo thứ tự nhóm', async () => {
-  expect(await renderShell(viewer(ALL))).toEqual(['Today', 'Logwork', 'Overview', 'Approvals', 'Attendance detail', 'Proxy punch', 'Export timesheet', 'Employees', 'Units', 'Holidays', 'Logwork categories', 'Reports']);
+  expect(await renderShell(viewer(ALL))).toEqual(['Today', 'Logwork', 'Overview', 'Approvals', 'Attendance detail', 'Proxy punch', 'Export timesheet', 'Employees', 'Units', 'Holidays', 'Logwork projects', 'Reports']);
 });
 
 test('Attendance detail trỏ tới /chi-tiet-cham-cong, breadcrumb Attendance detail', async () => {
