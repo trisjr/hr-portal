@@ -42,12 +42,12 @@ const EDITOR = logworkEditor({
     {
       lineId: 'L1',
       addedAt: at('10:15'),
-      category: 'Dev',
+      project: 'Dev',
       content: 'Rebuild the Today page',
       links: ['https://github.com/tenomad/hr-portal/pull/1118'],
       detail: 'Tách DayRing thành component riêng.\nVướng: khung giờ chiều lệch 1 phút.\n\nBước tiếp: test trên mobile.',
     },
-    { lineId: 'L2', addedAt: at('16:40'), category: 'Review', content: 'Day ring states with HR', links: [], detail: null },
+    { lineId: 'L2', addedAt: at('16:40'), project: 'Review', content: 'Day ring states with HR', links: [], detail: null },
   ],
 });
 
@@ -241,7 +241,7 @@ function logworkAction(fields: Extract<ActionRequestDto, { verb: 'addLogwork' | 
     lineId,
     // Sửa giữ giờ thêm như server.
     addedAt: current?.addedAt ?? new Date().toISOString(),
-    category: fields.verb === 'deleteLogwork' ? '' : fields.category,
+    project: fields.verb === 'deleteLogwork' ? '' : fields.project,
     content: fields.verb === 'deleteLogwork' ? '' : (fields.content ?? ''),
     links: fields.verb === 'deleteLogwork' ? [] : fields.links.split('\n').filter((l) => l !== ''),
     // Như server: không gửi `detail` thì giữ Chi tiết cũ, rỗng thì không có Chi tiết.

@@ -15,7 +15,7 @@ import { createHarness, type Harness } from './testing/harness.js';
 const DAY = '2026-12-07';
 const D = parseLocalDate(DAY);
 const NEXT = '2026-12-08';
-const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
+const LINE = { project: 'HR Portal', content: 'Viết API logwork' };
 
 async function setup(employees = FIXTURE_EMPLOYEES) {
   const h = createHarness({ now: vn(DAY, '07:55'), goLiveDate: D, employees });
@@ -81,7 +81,7 @@ describe('job cuối ngày', () => {
       await e.run();
     }
     await h.repos.logworkDrafts.add({
-      personnelId: 'TNM003', createdAt: vn(DAY, '21:00'), project: LINE.category, content: LINE.content,
+      personnelId: 'TNM003', createdAt: vn(DAY, '21:00'), project: LINE.project, content: LINE.content,
       links: [], detail: null, tokenId: 'token-1', requestId: 'req-1',
     });
     // Nhảy tới ngay trước slot 23:59 rồi mới tua qua slot.

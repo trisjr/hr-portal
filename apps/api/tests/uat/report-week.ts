@@ -17,7 +17,7 @@ export async function reportWeek() {
   await h.repos.logworkProjects.add('Dev');
   const line = (day: string, content: string): ClockEvent => ({
     at: vn(day, '17:40'),
-    run: () => sim.addLogworkOn('TNM001', day, { category: 'Dev', content }),
+    run: () => sim.addLogworkOn('TNM001', day, { project: 'Dev', content }),
   });
   const events: ClockEvent[] = [
     ...WEEK.flatMap((day) =>

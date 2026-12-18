@@ -81,8 +81,8 @@ describe('contract DTO types', () => {
     const base = { personnelId: 'E1', workDate: DAY, shift: 'AFTERNOON' } as const;
     const logworkEditor: LogworkEditorDto = {
       required: true,
-      categories: [{ name: 'HR Portal', description: null }],
-      entries: [{ lineId: '1', addedAt: ISO, category: 'HR Portal', content: 'x', links: ['https://example.com'], detail: null }],
+      projects: [{ name: 'HR Portal', description: null }],
+      entries: [{ lineId: '1', addedAt: ISO, project: 'HR Portal', content: 'x', links: ['https://example.com'], detail: null }],
     };
     const views: ViewDto[] = [
       { kind: 'checkOut', view: { ...base, logworkEditor: null, state: { kind: 'open' } } },
@@ -195,7 +195,7 @@ describe('contract DTO types', () => {
     const requests: ActionRequestDto[] = [
       { verb: 'punch', personnelId: 'E1', workDate: DAY, card: 'CHECK_OUT', shift: 'AFTERNOON', choice: 'confirm', note: 'về sớm' },
       { verb: 'lateReason', personnelId: 'E1', workDate: DAY, shift: 'MORNING' },
-      { verb: 'addLogwork', personnelId: 'E1', workDate: DAY, category: 'HR Portal', links: 'https://a.b\nhttps://c.d' },
+      { verb: 'addLogwork', personnelId: 'E1', workDate: DAY, project: 'HR Portal', links: 'https://a.b\nhttps://c.d' },
       { verb: 'decide', requestId: 'R1', decision: 'approve', from: 'report', version: '3' },
       { verb: 'decideAbsence', requestId: 'R1', decision: 'Ro', version: '0' },
       { verb: 'proxy', mode: 'all', personnelId: '', slot: 'outAfternoon', workDate: DAY, time: '17:30' },

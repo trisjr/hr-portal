@@ -1,6 +1,6 @@
 /**
  * Dòng logwork mang giờ và link, không có trạng thái (issue #70, ADR 0003). Giờ là lúc bấm thêm, không sửa được; các dòng
- * trong ngày xếp theo giờ. Link chỉ nhận `http(s)`. `ClickUpTasks` của ngày nhập trên site là `[HH:MM] Hạng mục — Nội dung`.
+ * trong ngày xếp theo giờ. Link chỉ nhận `http(s)`. `ClickUpTasks` của ngày nhập trên site là `[HH:MM] Dự án — Nội dung`.
  */
 import type { LogworkMonthDto } from '@hr-portal/contract';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +10,7 @@ import { checkOutOf, d, messageIn, SiteSim, viewIn } from './support.js';
 
 /** Thứ 2. */
 const MONDAY = '2026-12-07';
-const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
+const LINE = { project: 'HR Portal', content: 'Viết API logwork' };
 const FULL_DAY = { inMorning: '08:00', outMorning: '12:00', inAfternoon: '13:30', outAfternoon: '17:30' };
 const BAD_LINK = 'Links must start with http:// or https://.';
 
@@ -39,7 +39,7 @@ describe('Giờ của dòng logwork (#70)', () => {
     sim.at(MONDAY, '16:00');
     viewIn(await sim.editLogworkOn('TNM001', MONDAY, lineId, { ...LINE, content: 'Xong API', links: 'https://example.com/a' }));
     expect(dayOn(await sim.logworkPage('TNM001', '2026-12'), MONDAY).entries).toEqual([
-      { lineId, addedAt: vn(MONDAY, '09:10').toISOString(), category: 'HR Portal', content: 'Xong API', links: ['https://example.com/a'], detail: null },
+      { lineId, addedAt: vn(MONDAY, '09:10').toISOString(), project: 'HR Portal', content: 'Xong API', links: ['https://example.com/a'], detail: null },
     ]);
   });
 
@@ -101,7 +101,7 @@ describe('Dòng logwork không có trạng thái (#70)', () => {
 });
 
 describe('ClickUpTasks của ngày nhập trên site (#70)', () => {
-  it('mỗi dòng [HH:MM] Hạng mục — Nội dung, link là dòng thụt vào; dòng ghi bù có cả ngày; xóa hết dòng thì rỗng', async () => {
+  it('mỗi dòng [HH:MM] Dự án — Nội dung, link là dòng thụt vào; dòng ghi bù có cả ngày; xóa hết dòng thì rỗng', async () => {
     const { sim } = await setup(MONDAY);
     await sim.fullDay('TNM001', MONDAY, FULL_DAY);
     sim.at(MONDAY, '09:10');
@@ -109,7 +109,7 @@ describe('ClickUpTasks của ngày nhập trên site (#70)', () => {
       await sim.addLogworkOn('TNM001', MONDAY, { ...LINE, links: 'https://github.com/tenomad/hr-portal/pull/1118\nhttps://docs.example.com/a' }),
     );
     sim.at('2026-12-09', '08:30');
-    viewIn(await sim.addLogworkOn('TNM001', MONDAY, { category: 'Internal', content: 'Họp' }));
+    viewIn(await sim.addLogworkOn('TNM001', MONDAY, { project: 'Internal', content: 'Họp' }));
     expect((await sim.record('TNM001', MONDAY))?.clickUpTasks).toBe(
       [
         '[09:10] HR Portal — Viết API logwork',

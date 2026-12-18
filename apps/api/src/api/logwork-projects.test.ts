@@ -26,7 +26,7 @@ function setup() {
     const today = (await (await send('GET', '/api/today', undefined, MEMBER)).json()) as TodayDto;
     const views = today.punches.map((p) => p.view);
     const checkOut = views.find((v) => v.kind === 'checkOut' && v.view.shift === 'AFTERNOON');
-    return checkOut?.kind === 'checkOut' ? checkOut.view.logworkEditor?.categories.map((c) => c.name) : undefined;
+    return checkOut?.kind === 'checkOut' ? checkOut.view.logworkEditor?.projects.map((c) => c.name) : undefined;
   };
   return { h, send, add, checkOutProjects };
 }

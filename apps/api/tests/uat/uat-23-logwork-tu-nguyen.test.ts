@@ -10,11 +10,11 @@ import { unitOf } from '../../src/shared/testing/fixtures.js';
 import { workCalendar } from '../../src/shared/calendar.js';
 import type { Employee } from '../../src/shared/model/employee.js';
 import { loadReport } from '../../src/site/reports.js';
-import { CATEGORIES, CATEGORY_OPTIONS, checkOutOf, d, messageIn, metricsOf, sectionOf, SiteSim, viewIn } from './support.js';
+import { PROJECTS, PROJECT_OPTIONS, checkOutOf, d, messageIn, metricsOf, sectionOf, SiteSim, viewIn } from './support.js';
 
 /** Thứ 2. */
 const DAY = '2026-12-07';
-const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
+const LINE = { project: 'HR Portal', content: 'Viết API logwork' };
 const FULL_DAY = { inMorning: '08:00', outMorning: '12:00', inAfternoon: '13:30', outAfternoon: '17:30' };
 
 /** TNM002 (không Unit) và TNM003 (Pixel) ghi tự nguyện; TNM001 (Ocean) vẫn phải logwork. */
@@ -23,7 +23,7 @@ const EMPLOYEES = FIXTURE_EMPLOYEES.map((e) => (VOLUNTARY.includes(e.personnelId
 
 async function setup(date = DAY) {
   const h = createHarness({ now: vn(date, '07:55'), employees: EMPLOYEES });
-  for (const name of CATEGORIES) await h.repos.logworkProjects.add(name);
+  for (const name of PROJECTS) await h.repos.logworkProjects.add(name);
   return { h, sim: new SiteSim(h) };
 }
 
@@ -48,16 +48,16 @@ const noLogworkRequests = async (h: H, date: string) =>
   (await h.repos.requests.listInRange(d(date), d(date))).filter((r) => r.type === 'NO_LOGWORK');
 
 const entriesOf = (v: Parameters<typeof checkOutOf>[0]) =>
-  checkOutOf(v).logworkEditor?.entries.map(({ project, content }) => ({ category: project, content }));
+  checkOutOf(v).logworkEditor?.entries.map(({ project, content }) => ({ project, content }));
 
 describe('Màn Check-out chiều của người ghi tự nguyện', () => {
   it('có form, không cảnh báo (required false); thêm, sửa, xóa dòng như mọi người; người phải logwork có required true', async () => {
     const { h, sim } = await setup();
     const shown = await untilCheckOut(sim, 'TNM002');
-    expect(checkOutOf(shown).logworkEditor).toEqual({ required: false, projects: CATEGORY_OPTIONS, entries: [] });
+    expect(checkOutOf(shown).logworkEditor).toEqual({ required: false, projects: PROJECT_OPTIONS, entries: [] });
     expect(checkOutOf(await untilCheckOut(sim, 'TNM001')).logworkEditor).toEqual({
       required: true,
-      projects: CATEGORY_OPTIONS,
+      projects: PROJECT_OPTIONS,
       entries: [],
     });
 
@@ -67,11 +67,11 @@ describe('Màn Check-out chiều của người ghi tự nguyện', () => {
     const lineId = checkOutOf(added).logworkEditor!.entries[0]!.lineId;
     const edited = viewIn(await sim.pressEditLogwork('TNM002', added, lineId, { ...LINE, content: 'Xong API logwork' }));
     expect(entriesOf(edited)).toEqual([{ ...LINE, content: 'Xong API logwork' }]);
-    expect(messageIn(await sim.pressAddLogwork('TNM002', edited, { ...LINE, category: 'Không có' }))).toBe(
-      'Choose a category from the list.',
+    expect(messageIn(await sim.pressAddLogwork('TNM002', edited, { ...LINE, project: 'Không có' }))).toBe(
+      'Choose a project from the list.',
     );
     const deleted = viewIn(await sim.pressDeleteLogwork('TNM002', edited, lineId));
-    expect(checkOutOf(deleted).logworkEditor).toEqual({ required: false, projects: CATEGORY_OPTIONS, entries: [] });
+    expect(checkOutOf(deleted).logworkEditor).toEqual({ required: false, projects: PROJECT_OPTIONS, entries: [] });
     expect(await h.repos.logworkEntries.listDay('TNM002', d(DAY))).toEqual([]);
   });
 });
@@ -85,7 +85,7 @@ describe('Trang Logwork của người ghi tự nguyện', () => {
     viewIn(await sim.addLogworkOn('TNM002', '2026-12-08', LINE));
 
     const page = await sim.logworkPage('TNM002', '2026-12');
-    expect(page).toMatchObject({ required: false, closed: false, categories: CATEGORY_OPTIONS });
+    expect(page).toMatchObject({ required: false, closed: false, projects: PROJECT_OPTIONS });
     expect(page.days.map((x) => x.date)).toEqual([
       '2026-12-14',
       '2026-12-10',
