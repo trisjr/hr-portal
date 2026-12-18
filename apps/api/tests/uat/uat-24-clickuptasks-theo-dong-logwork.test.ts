@@ -10,7 +10,7 @@ import { checkOutOf, d, SiteSim, viewIn } from './support.js';
 
 /** Thứ 2. */
 const DAY = '2026-12-07';
-const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
+const LINE = { project: 'HR Portal', content: 'Viết API logwork' };
 const TASKS = '[17:32] HR Portal — Viết API logwork';
 
 /** TNM002 ghi tự nguyện. */
@@ -18,7 +18,7 @@ const EMPLOYEES = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM002' ? { .
 
 async function setup() {
   const h = createHarness({ now: vn(DAY, '07:55'), employees: EMPLOYEES });
-  await h.repos.logworkProjects.add(LINE.category);
+  await h.repos.logworkProjects.add(LINE.project);
   return { h, sim: new SiteSim(h) };
 }
 
@@ -43,7 +43,7 @@ describe('ClickUpTasks của người ghi tự nguyện', () => {
 
   it('Check-out chiều đọc dòng của ngày vào cột', async () => {
     const { h, sim } = await setup();
-    await h.repos.logworkEntries.add({ personnelId: 'TNM002', workDate: d(DAY), addedAt: vn(DAY, '17:32'), project: LINE.category, content: LINE.content, links: [], detail: null });
+    await h.repos.logworkEntries.add({ personnelId: 'TNM002', workDate: d(DAY), addedAt: vn(DAY, '17:32'), project: LINE.project, content: LINE.content, links: [], detail: null });
     await untilAfternoonIn(sim);
     await sim.punch('TNM002', DAY, 'CHECK_OUT', 'AFTERNOON', '17:35');
     expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'NOT_REQUIRED', clickUpTasks: TASKS });
