@@ -18,7 +18,7 @@ const EMPLOYEES = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM002' ? { .
 
 async function setup() {
   const h = createHarness({ now: vn(DAY, '07:55'), employees: EMPLOYEES });
-  await h.repos.logworkCategories.add(LINE.category);
+  await h.repos.logworkProjects.add(LINE.category);
   return { h, sim: new SiteSim(h) };
 }
 
@@ -43,7 +43,7 @@ describe('ClickUpTasks của người ghi tự nguyện', () => {
 
   it('Check-out chiều đọc dòng của ngày vào cột', async () => {
     const { h, sim } = await setup();
-    await h.repos.logworkEntries.add({ personnelId: 'TNM002', workDate: d(DAY), addedAt: vn(DAY, '17:32'), links: [], detail: null, ...LINE });
+    await h.repos.logworkEntries.add({ personnelId: 'TNM002', workDate: d(DAY), addedAt: vn(DAY, '17:32'), project: LINE.category, content: LINE.content, links: [], detail: null });
     await untilAfternoonIn(sim);
     await sim.punch('TNM002', DAY, 'CHECK_OUT', 'AFTERNOON', '17:35');
     expect(await sim.record('TNM002', DAY)).toMatchObject({ logworkStatus: 'NOT_REQUIRED', clickUpTasks: TASKS });

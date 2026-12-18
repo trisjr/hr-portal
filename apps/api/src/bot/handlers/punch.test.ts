@@ -41,7 +41,7 @@ async function pressOut(t: TestDeps, time: Date, a: Punch) {
 
 /** Một dòng logwork TNM001 nhập trên site cho ngày `D`. */
 const addLine = (t: TestDeps) =>
-  t.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: D, addedAt: at('16:20'), category: 'Dev', content: 'Làm API', links: [], detail: null });
+  t.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: D, addedAt: at('16:20'), project: 'Dev', content: 'Làm API', links: [], detail: null });
 
 /** Lượt `mutate` đầu dừng trước hàng đợi cho tới khi `open()`; các lượt sau chạy ngay. */
 class GatedAttendanceRepo implements AttendanceRepo {
@@ -329,13 +329,13 @@ describe('Check-out', () => {
     expect(r?.logworkStatus).toBe('LOGGED');
     expect(r?.clickUpTasks).toBe('[16:20] Dev — Làm API');
     const input = t.rules.callsOf('logworkStatusOf')[0] as LogworkStatusInput;
-    expect(input.daily).toEqual({ status: 'LOGGED', lines: [{ addedAt: at('16:20'), category: 'Dev', content: 'Làm API', links: [] }] });
+    expect(input.daily).toEqual({ status: 'LOGGED', lines: [{ addedAt: at('16:20'), project: 'Dev', content: 'Làm API', links: [] }] });
     expect(input.employee.personnelId).toBe('TNM001');
   });
 
   test('Check-out chiều kèm dòng logwork đang gõ: lưu dòng trước rồi ghi Out, LogworkStatus và ClickUpTasks thấy dòng đó', async () => {
     const t = makeTestDeps(at('17:45'));
-    await t.repos.logworkCategories.add('Dev');
+    await t.repos.logworkProjects.add('Dev');
     t.rules.logworkStatus = 'LOGGED';
     t.clock.set(at('17:45'));
     const data = {
@@ -348,7 +348,7 @@ describe('Check-out', () => {
     const result = await routeAction(t.deps, { actor: t.employee('TNM001'), verb: 'punch', data });
     expect(expectView(result, 'checkOut').view.state).toEqual({ kind: 'done', outAt: at('17:45'), note: null });
     expect(await t.repos.logworkEntries.listDay('TNM001', D)).toMatchObject([
-      { category: 'Dev', content: 'Làm API', links: ['https://example.com/pr/1'], detail: 'Đã xong', addedAt: at('17:45') },
+      { project: 'Dev', content: 'Làm API', links: ['https://example.com/pr/1'], detail: 'Đã xong', addedAt: at('17:45') },
     ]);
     expect(await recordOf(t, 'TNM001')).toMatchObject({
       outAfternoon: at('17:45'),
@@ -357,12 +357,12 @@ describe('Check-out', () => {
     });
     // Lượt đọc logwork của mốc Out (lượt cuối) đã thấy dòng vừa lưu.
     const input = t.rules.callsOf('logworkStatusOf').at(-1) as LogworkStatusInput;
-    expect(input.daily.lines).toMatchObject([{ category: 'Dev', content: 'Làm API' }]);
+    expect(input.daily.lines).toMatchObject([{ project: 'Dev', content: 'Làm API' }]);
   });
 
-  test('Check-out chiều kèm dòng logwork bị từ chối (hạng mục không có trong danh sách): báo lỗi, không lưu dòng, không ghi Out', async () => {
+  test('Check-out chiều kèm dòng logwork bị từ chối (dự án không có trong danh sách): báo lỗi, không lưu dòng, không ghi Out', async () => {
     const t = makeTestDeps(at('17:45'));
-    await t.repos.logworkCategories.add('Dev');
+    await t.repos.logworkProjects.add('Dev');
     t.clock.set(at('17:45'));
     const data = { ...action('CHECK_OUT', 'AFTERNOON'), category: 'Không có', content: 'Làm API', links: '', detail: '' };
     const result = await routeAction(t.deps, { actor: t.employee('TNM001'), verb: 'punch', data });

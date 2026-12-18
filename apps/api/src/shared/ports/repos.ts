@@ -5,7 +5,7 @@ import type { ClickUpArchive, ClickUpSyncStatus } from '../model/clickup-archive
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave, SwapWorkday } from '../model/leave.js';
 import type {
-  LogworkCategory,
+  LogworkProject,
   LogworkDraft,
   LogworkDraftFields,
   LogworkDraftKey,
@@ -134,37 +134,37 @@ export interface LogworkDraftRepo {
   remove(key: LogworkDraftKey): Promise<LogworkDraft | null>;
 }
 
-/** Tên hoặc mã ClickUp đã thuộc hạng mục khác. */
-export type LogworkCategoryConflict = 'duplicate-name' | 'duplicate-code';
+/** Tên hoặc mã ClickUp đã thuộc dự án khác. */
+export type LogworkProjectConflict = 'duplicate-name' | 'duplicate-code';
 
 /**
- * Sửa hạng mục: trường không có trong patch thì giữ nguyên; `code: null` xóa mã, `description: null` xóa mô tả.
+ * Sửa dự án: trường không có trong patch thì giữ nguyên; `code: null` xóa mã, `description: null` xóa mô tả.
  */
-export interface LogworkCategoryPatch {
+export interface LogworkProjectPatch {
   name?: string;
   active?: boolean;
   code?: string | null;
   description?: string | null;
 }
 
-/** Trường không bắt buộc khi thêm hạng mục; không gửi thì `null`. */
-export type LogworkCategoryAddFields = Pick<LogworkCategoryPatch, 'code' | 'description'>;
+/** Trường không bắt buộc khi thêm dự án; không gửi thì `null`. */
+export type LogworkProjectAddFields = Pick<LogworkProjectPatch, 'code' | 'description'>;
 
 /**
- * Hạng mục logwork (issue #67). Tên không trùng nhau, mã ClickUp khác `null` cũng không trùng nhau, đều không phân biệt
- * hoa thường, kể cả hạng mục ngừng dùng.
+ * Dự án logwork (issue #67). Tên không trùng nhau, mã ClickUp khác `null` cũng không trùng nhau, đều không phân biệt
+ * hoa thường, kể cả dự án ngừng dùng.
  */
-export interface LogworkCategoryRepo {
-  /** Mọi hạng mục, kể cả ngừng dùng, theo thứ tự hiển thị. */
-  list(): Promise<LogworkCategory[]>;
+export interface LogworkProjectRepo {
+  /** Mọi dự án, kể cả ngừng dùng, theo thứ tự hiển thị. */
+  list(): Promise<LogworkProject[]>;
   /** Thêm vào cuối, đang dùng. Tên hoặc mã đã có thì trả xung đột (tên xét trước), không thêm. */
-  add(name: string, fields?: LogworkCategoryAddFields): Promise<LogworkCategory | LogworkCategoryConflict>;
+  add(name: string, fields?: LogworkProjectAddFields): Promise<LogworkProject | LogworkProjectConflict>;
   /**
-   * Đổi tên, mã ClickUp, mô tả, bật tắt `active`, giữ thứ tự. Tên hoặc mã thuộc hạng mục khác thì trả xung đột (tên xét
+   * Đổi tên, mã ClickUp, mô tả, bật tắt `active`, giữ thứ tự. Tên hoặc mã thuộc dự án khác thì trả xung đột (tên xét
    * trước); khi đó không đổi gì.
    */
-  update(id: string, patch: LogworkCategoryPatch): Promise<LogworkCategory | 'not-found' | LogworkCategoryConflict>;
-  /** Đặt thứ tự hiển thị theo `ids`. `false` và không đổi gì khi `ids` không đúng là tập mọi hạng mục. */
+  update(id: string, patch: LogworkProjectPatch): Promise<LogworkProject | 'not-found' | LogworkProjectConflict>;
+  /** Đặt thứ tự hiển thị theo `ids`. `false` và không đổi gì khi `ids` không đúng là tập mọi dự án. */
   reorder(ids: string[]): Promise<boolean>;
 }
 
@@ -188,9 +188,9 @@ export interface UnitRepo {
 
 /** Bản lưu ClickUp và trạng thái sync theo người, tuần (ADR 0005). */
 export interface ClickUpArchiveRepo {
-  /** Bản lưu của một người trong một tuần, mỗi hạng mục một bản. Không hứa thứ tự. */
+  /** Bản lưu của một người trong một tuần, mỗi dự án một bản. Không hứa thứ tự. */
   listWeek(personnelId: string, week: IsoWeek): Promise<ClickUpArchive[]>;
-  /** Tạo, hoặc ghi đè task của bản lưu cùng người, tuần, hạng mục. */
+  /** Tạo, hoặc ghi đè task của bản lưu cùng người, tuần, dự án. */
   save(archive: ClickUpArchive): Promise<void>;
   /** Lần sync gần nhất của một người, một tuần; chưa sync lần nào thì `null`. */
   getStatus(personnelId: string, week: IsoWeek): Promise<ClickUpSyncStatus | null>;

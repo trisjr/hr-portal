@@ -16,7 +16,7 @@ const BAD_LINK = 'Links must start with http:// or https://.';
 
 async function setup(date: string) {
   const h = createHarness({ now: vn(date, '07:55'), employees: FIXTURE_EMPLOYEES });
-  for (const name of ['HR Portal', 'Internal']) await h.repos.logworkCategories.add(name);
+  for (const name of ['HR Portal', 'Internal']) await h.repos.logworkProjects.add(name);
   return { h, sim: new SiteSim(h) };
 }
 

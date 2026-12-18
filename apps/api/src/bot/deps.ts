@@ -11,7 +11,7 @@ import type {
   EmployeeRepo,
   HolidayRepo,
   LeaveRepo,
-  LogworkCategoryRepo,
+  LogworkProjectRepo,
   LogworkDraftRepo,
   LogworkEntryRepo,
   RequestRepo,
@@ -42,7 +42,7 @@ export interface BotDeps {
   logs: AdjustmentLogRepo;
   botState: BotStateRepo;
   logworkEntries: LogworkEntryRepo;
-  logworkCategories: LogworkCategoryRepo;
+  logworkProjects: LogworkProjectRepo;
   config: Pick<Config, 'shifts' | 'goLiveDate' | 'site' | 'ownerEmail'>;
 }
 

@@ -13,8 +13,8 @@ import { checkOutOf, d, SiteSim } from './support.js';
 
 const DAY = '2026-12-07';
 const LINES = [
-  { category: 'HR Portal', content: 'Viết test UAT', links: ['https://github.com/tenomad/hr-portal/pull/1118'] },
-  { category: 'HR Portal', content: 'Soát design', links: [] },
+  { project: 'HR Portal', content: 'Viết test UAT', links: ['https://github.com/tenomad/hr-portal/pull/1118'] },
+  { project: 'HR Portal', content: 'Soát design', links: [] },
 ];
 const ADDED = ['16:05', '17:10'];
 
@@ -36,7 +36,7 @@ describe('UAT #5: màn Check-out chiều 17:30 khi có logwork', () => {
     const { sent } = await morningAndAfternoonIn();
     const view = checkOutOf(sent);
     expect(view.state).toEqual({ kind: 'open' });
-    expect(view.logworkEditor?.entries.map(({ category, content, links }) => ({ category, content, links }))).toEqual(LINES);
+    expect(view.logworkEditor?.entries.map(({ project, content, links }) => ({ project, content, links }))).toEqual(LINES);
   });
 
   it('bấm xác nhận lúc 17:35: ghi Out chiều, ngày đủ 1.0 công (X), LogworkStatus Có, ClickUpTasks lưu các dòng logwork', async () => {

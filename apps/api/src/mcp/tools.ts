@@ -7,7 +7,7 @@ import { addFromAgent, logDraftWrite } from '../bot/handlers/logwork.js';
 import { discardDraft, editDraft } from '../bot/handlers/logwork-draft.js';
 import { firstDayOf, monthClosesAt, monthOf, previousMonthOf } from '../jobs/schedule.js';
 import { mustLogwork, type Employee } from '../shared/model/employee.js';
-import { agentCategoryOptions, categoryNameByCode, DRAFT_ID_PREFIX } from '../shared/model/logwork.js';
+import { agentProjectOptions, projectNameByCode, DRAFT_ID_PREFIX } from '../shared/model/logwork.js';
 import { localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { TOOL_CALLS_PER_MINUTE, type ToolKind, type ToolRateLimiter } from './rate-limit.js';
@@ -109,8 +109,8 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
     failure(
       `This is a Logwork line, not a draft, and it was not changed. You can edit or discard only drafts. Tell ${actor.fullName} to change the line on the Logwork page: ${logworkPage()}`,
     );
-  /** Mã agent gửi đổi sang tên hạng mục để ghi lên dòng; không có hạng mục mang mã đó thì `null`. */
-  const categoryNameOf = async (code: string) => categoryNameByCode(await deps.logworkCategories.list(), code);
+  /** Mã agent gửi đổi sang tên dự án để ghi lên dòng; không có dự án mang mã đó thì `null`. */
+  const categoryNameOf = async (code: string) => projectNameByCode(await deps.logworkProjects.list(), code);
   const logDraft = (draftId: string, verb: 'editDraft' | 'discardDraft') =>
     logDraftWrite(deps, { personnelId: actor.personnelId, draftId, verb, tokenId: caller.tokenId });
 
@@ -145,7 +145,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
         person: { personnelId: actor.personnelId, fullName: actor.fullName },
         required: mustLogwork(actor),
         today,
-        categories: agentCategoryOptions(await deps.logworkCategories.list()),
+        categories: agentProjectOptions(await deps.logworkProjects.list()),
         months,
         drafts: drafts.map((d) => flagged(logworkDraftDto(d))),
         rules: RULES,
@@ -182,7 +182,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       const page: LogworkMonthDto = await logworkMonth(deps, actor, ref, now, { owner: true });
       return json({
         ...page,
-        categories: page.categories.length === 0 ? [] : agentCategoryOptions(await deps.logworkCategories.list()),
+        categories: page.categories.length === 0 ? [] : agentProjectOptions(await deps.logworkProjects.list()),
         days: page.days.map((d) => ({ ...d, empty: d.entries.length === 0 && !d.onLeave })),
         drafts: page.drafts.map(flagged),
       });
@@ -229,7 +229,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       const result = await addFromAgent(
         deps,
         actor,
-        { verb: 'addLogwork', workDate: date, category: name, content, links: links ?? [], detail },
+        { verb: 'addLogwork', workDate: date, project: name, content, links: links ?? [], detail },
         { tokenId: caller.tokenId, requestId },
       );
       if (!result.ok) return failure(result.message);
@@ -276,7 +276,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       if (name === null) return failure(unknownCode(category));
       const result = await editDraft(deps, actor, {
         draftId,
-        category: name,
+        project: name,
         content,
         links: links ?? [],
         detail,

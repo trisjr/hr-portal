@@ -7,7 +7,7 @@ import type { CardLogEntry } from '../../shared/model/bot-state.js';
 import type { ClickUpArchive } from '../../shared/model/clickup-archive.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { Holiday, Leave } from '../../shared/model/leave.js';
-import type { LogworkCategory, LogworkDraft, LogworkEntry } from '../../shared/model/logwork.js';
+import type { LogworkProject, LogworkDraft, LogworkEntry } from '../../shared/model/logwork.js';
 import type { NewHrRequest } from '../../shared/model/request.js';
 import { ExportNameConflictError, type ExportStore } from '../../shared/ports/export-store.js';
 import type {
@@ -19,7 +19,7 @@ import type {
   HolidayRepo,
   HolidayWriter,
   LeaveRepo,
-  LogworkCategoryRepo,
+  LogworkProjectRepo,
   LogworkDraftRepo,
   LogworkEntryRepo,
   NotificationRepo,
@@ -47,7 +47,7 @@ export interface ContractHarness {
   notifications: NotificationRepo;
   logworkEntries: LogworkEntryRepo;
   logworkDrafts: LogworkDraftRepo;
-  logworkCategories: LogworkCategoryRepo;
+  logworkProjects: LogworkProjectRepo;
   units: UnitRepo;
   clickUpArchives: ClickUpArchiveRepo;
   timesheetHashes: TimesheetHashRepo;
@@ -71,7 +71,7 @@ export type ContractGroup =
   | 'notifications'
   | 'logwork'
   | 'logworkDrafts'
-  | 'logworkCategories'
+  | 'logworkProjects'
   | 'units'
   | 'clickUpArchives'
   | 'timesheetHashes'
@@ -576,7 +576,7 @@ export function describeRepoContract(
     const line = (patch: Partial<Omit<LogworkEntry, 'lineId'>> = {}): Omit<LogworkEntry, 'lineId'> => ({
       personnelId: 'TNM001',
       workDate: day,
-      category: 'HR Portal',
+      project: 'HR Portal',
       addedAt: new Date('2026-12-07T03:00:00Z'),
       content: 'Viết test',
       links: ['https://github.com/tenomad/hr-portal/pull/1118'],
@@ -590,7 +590,7 @@ export function describeRepoContract(
       expect(first).toEqual({ ...line(), lineId: expect.any(String) as string });
       await logworkEntries.add(line({ personnelId: 'TNM002', content: 'Người khác' }));
       await logworkEntries.add(line({ workDate: d('2026-12-08'), content: 'Ngày khác' }));
-      const second = await logworkEntries.add(line({ category: 'Internal', content: 'Họp', links: [] }));
+      const second = await logworkEntries.add(line({ project: 'Internal', content: 'Họp', links: [] }));
       expect(second.lineId).not.toBe(first.lineId);
       expect(await logworkEntries.listDay('TNM001', day)).toEqual([first, second]);
       expect(await logworkEntries.listDay('TNM003', day)).toEqual([]);
@@ -600,7 +600,7 @@ export function describeRepoContract(
       const { logworkEntries } = await make();
       const first = await logworkEntries.add(line({ content: 'Một' }));
       const second = await logworkEntries.add(line({ content: 'Hai' }));
-      const fields = { category: 'Internal', content: 'Một, đã sửa', links: ['https://a.example.com', 'http://b.example.com/x'], detail: null };
+      const fields = { project: 'Internal', content: 'Một, đã sửa', links: ['https://a.example.com', 'http://b.example.com/x'], detail: null };
       const updated = await logworkEntries.update(first, fields);
       expect(updated).toEqual({ ...first, ...fields });
       expect(await logworkEntries.listDay('TNM001', day)).toEqual([{ ...first, ...fields }, second]);
@@ -609,7 +609,7 @@ export function describeRepoContract(
     test('update, remove với khóa của người khác, ngày khác hay lineId không có: null, false, không đổi gì', async () => {
       const { logworkEntries } = await make();
       const mine = await logworkEntries.add(line());
-      const fields = { category: 'Internal', content: 'Sửa', links: [], detail: null };
+      const fields = { project: 'Internal', content: 'Sửa', links: [], detail: null };
       const wrongKeys = [
         { ...mine, personnelId: 'TNM002' },
         { ...mine, workDate: d('2026-12-08') },
@@ -634,12 +634,12 @@ export function describeRepoContract(
       expect(without.detail).toBeNull();
       expect(await logworkEntries.listDay('TNM001', day)).toEqual([withDetail, without]);
 
-      const edited = await logworkEntries.update(without, { category: 'HR Portal', content: 'Có chi tiết', links: [], detail: 'Mới' });
+      const edited = await logworkEntries.update(without, { project: 'HR Portal', content: 'Có chi tiết', links: [], detail: 'Mới' });
       expect(edited).toEqual({ ...without, content: 'Có chi tiết', links: [], detail: 'Mới' });
-      const cleared = await logworkEntries.update(withDetail, { category: 'HR Portal', content: 'Viết test', links: [], detail: null });
+      const cleared = await logworkEntries.update(withDetail, { project: 'HR Portal', content: 'Viết test', links: [], detail: null });
       expect(cleared).toEqual({ ...withDetail, links: [], detail: null });
       // Không có `detail` (tab web cũ): giữ Chi tiết đang lưu.
-      const kept = await logworkEntries.update(edited!, { category: 'HR Portal', content: 'Có chi tiết', links: [] });
+      const kept = await logworkEntries.update(edited!, { project: 'HR Portal', content: 'Có chi tiết', links: [] });
       expect(kept).toEqual(edited);
       expect(await logworkEntries.listRange('TNM001', day, day)).toEqual([cleared, edited]);
       expect(await logworkEntries.listInRange(day, day)).toEqual(expect.arrayContaining([cleared, edited]));
@@ -721,7 +721,7 @@ export function describeRepoContract(
     const draft = (patch: Partial<Omit<LogworkDraft, 'draftId'>> = {}): Omit<LogworkDraft, 'draftId'> => ({
       personnelId: 'TNM001',
       createdAt: new Date('2026-12-07T14:00:00Z'),
-      category: 'HR Portal',
+      project: 'HR Portal',
       content: 'Viết test',
       links: ['https://github.com/tenomad/hr-portal/pull/1118'],
       detail: null,
@@ -733,7 +733,7 @@ export function describeRepoContract(
     test('add trả bản nháp kèm draftId không trùng id dòng logwork; list theo giờ tạo rồi thứ tự thêm, chỉ của người đó', async () => {
       const { logworkDrafts, logworkEntries } = await make();
       const line = await logworkEntries.add({
-        personnelId: 'TNM001', workDate: day, addedAt: new Date('2026-12-07T03:00:00Z'), category: 'HR Portal', content: 'Dòng', links: [], detail: null,
+        personnelId: 'TNM001', workDate: day, addedAt: new Date('2026-12-07T03:00:00Z'), project: 'HR Portal', content: 'Dòng', links: [], detail: null,
       });
       const input = draft({ createdAt: new Date('2026-12-07T15:00:00Z'), content: 'Muộn' });
       const late = await logworkDrafts.add(input);
@@ -760,10 +760,10 @@ export function describeRepoContract(
       expect(await logworkDrafts.list('TNM001')).toEqual([mine]);
     });
 
-    test('update đổi hạng mục, nội dung, link, giữ phần còn lại; khóa của người khác hay id không có thì null', async () => {
+    test('update đổi dự án, nội dung, link, giữ phần còn lại; khóa của người khác hay id không có thì null', async () => {
       const { logworkDrafts } = await make();
       const mine = await logworkDrafts.add(draft());
-      const fields = { category: 'Internal', content: 'Đã sửa', links: ['https://a.example.com'], detail: null };
+      const fields = { project: 'Internal', content: 'Đã sửa', links: ['https://a.example.com'], detail: null };
       for (const key of [{ ...mine, personnelId: 'TNM002' }, { ...mine, draftId: 'draft-999999' }, { ...mine, draftId: 'abc' }, { ...mine, draftId: '' }]) {
         expect(await logworkDrafts.update(key, fields)).toBeNull();
       }
@@ -780,9 +780,9 @@ export function describeRepoContract(
       expect(without.detail).toBeNull();
       expect(await logworkDrafts.findByRequestId('TNM001', withDetail.requestId)).toEqual(withDetail);
 
-      const edited = await logworkDrafts.update(without, { category: 'HR Portal', content: 'Có chi tiết', links: [], detail: 'Mới' });
+      const edited = await logworkDrafts.update(without, { project: 'HR Portal', content: 'Có chi tiết', links: [], detail: 'Mới' });
       expect(edited).toEqual({ ...without, content: 'Có chi tiết', links: [], detail: 'Mới' });
-      const cleared = await logworkDrafts.update(withDetail, { category: 'HR Portal', content: 'Viết test', links: [], detail: null });
+      const cleared = await logworkDrafts.update(withDetail, { project: 'HR Portal', content: 'Viết test', links: [], detail: null });
       expect(cleared).toEqual({ ...withDetail, links: [], detail: null });
       expect(await logworkDrafts.list('TNM001')).toEqual([cleared, edited]);
     });
@@ -801,50 +801,50 @@ export function describeRepoContract(
     });
   });
 
-  group('logworkCategories', `${label}: logwork categories`, () => {
+  group('logworkProjects', `${label}: logwork projects`, () => {
     test('add thêm vào cuối, đang dùng; list theo thứ tự hiển thị', async () => {
-      const { logworkCategories } = await make();
-      expect(await logworkCategories.list()).toEqual([]);
-      const a = (await logworkCategories.add('HR Portal')) as LogworkCategory;
-      const b = (await logworkCategories.add('Internal')) as LogworkCategory;
+      const { logworkProjects } = await make();
+      expect(await logworkProjects.list()).toEqual([]);
+      const a = (await logworkProjects.add('HR Portal')) as LogworkProject;
+      const b = (await logworkProjects.add('Internal')) as LogworkProject;
       expect(a).toEqual({ id: expect.any(String) as string, name: 'HR Portal', active: true, code: null, description: null });
       expect(b.id).not.toBe(a.id);
-      expect(await logworkCategories.list()).toEqual([a, b]);
+      expect(await logworkProjects.list()).toEqual([a, b]);
     });
 
-    test('add tên đã có (không phân biệt hoa thường, kể cả hạng mục ngừng dùng): duplicate-name, không thêm', async () => {
-      const { logworkCategories } = await make();
-      const a = (await logworkCategories.add('HR Portal')) as LogworkCategory;
-      await logworkCategories.update(a.id, { active: false });
-      expect(await logworkCategories.add('hr portal')).toBe('duplicate-name');
-      expect(await logworkCategories.list()).toEqual([{ ...a, active: false }]);
+    test('add tên đã có (không phân biệt hoa thường, kể cả dự án ngừng dùng): duplicate-name, không thêm', async () => {
+      const { logworkProjects } = await make();
+      const a = (await logworkProjects.add('HR Portal')) as LogworkProject;
+      await logworkProjects.update(a.id, { active: false });
+      expect(await logworkProjects.add('hr portal')).toBe('duplicate-name');
+      expect(await logworkProjects.list()).toEqual([{ ...a, active: false }]);
     });
 
     test('update đổi tên, ngừng dùng, dùng lại; giữ thứ tự', async () => {
-      const { logworkCategories } = await make();
-      const a = (await logworkCategories.add('HR Portal')) as LogworkCategory;
-      const b = (await logworkCategories.add('Internal')) as LogworkCategory;
-      expect(await logworkCategories.update(a.id, { name: 'HR Portal' })).toEqual({ ...a, name: 'HR Portal' });
-      expect(await logworkCategories.update(a.id, { active: false })).toEqual({ ...a, name: 'HR Portal', active: false });
-      expect(await logworkCategories.list()).toEqual([{ ...a, name: 'HR Portal', active: false }, b]);
-      expect(await logworkCategories.update(a.id, { active: true })).toEqual({ ...a, name: 'HR Portal', active: true });
-      expect(await logworkCategories.update(b.id, { name: 'INTERNAL' })).toEqual({ ...b, name: 'INTERNAL' });
+      const { logworkProjects } = await make();
+      const a = (await logworkProjects.add('HR Portal')) as LogworkProject;
+      const b = (await logworkProjects.add('Internal')) as LogworkProject;
+      expect(await logworkProjects.update(a.id, { name: 'HR Portal' })).toEqual({ ...a, name: 'HR Portal' });
+      expect(await logworkProjects.update(a.id, { active: false })).toEqual({ ...a, name: 'HR Portal', active: false });
+      expect(await logworkProjects.list()).toEqual([{ ...a, name: 'HR Portal', active: false }, b]);
+      expect(await logworkProjects.update(a.id, { active: true })).toEqual({ ...a, name: 'HR Portal', active: true });
+      expect(await logworkProjects.update(b.id, { name: 'INTERNAL' })).toEqual({ ...b, name: 'INTERNAL' });
     });
 
-    test('update tên của hạng mục khác: duplicate-name; id không có: not-found; không đổi gì', async () => {
-      const { logworkCategories } = await make();
-      const a = (await logworkCategories.add('HR Portal')) as LogworkCategory;
-      const b = (await logworkCategories.add('Internal')) as LogworkCategory;
-      expect(await logworkCategories.update(b.id, { name: 'hr portal' })).toBe('duplicate-name');
+    test('update tên của dự án khác: duplicate-name; id không có: not-found; không đổi gì', async () => {
+      const { logworkProjects } = await make();
+      const a = (await logworkProjects.add('HR Portal')) as LogworkProject;
+      const b = (await logworkProjects.add('Internal')) as LogworkProject;
+      expect(await logworkProjects.update(b.id, { name: 'hr portal' })).toBe('duplicate-name');
       for (const id of ['999999', 'abc', '', '99999999999']) {
-        expect(await logworkCategories.update(id, { name: 'Khác' })).toBe('not-found');
+        expect(await logworkProjects.update(id, { name: 'Khác' })).toBe('not-found');
       }
-      expect(await logworkCategories.list()).toEqual([a, b]);
+      expect(await logworkProjects.list()).toEqual([a, b]);
     });
 
     test('add kèm mã ClickUp; update đổi mã, xóa mã (null), không gửi mã thì giữ nguyên', async () => {
-      const { logworkCategories } = await make();
-      const a = (await logworkCategories.add('Backend Development', { code: 'BE' })) as LogworkCategory;
+      const { logworkProjects } = await make();
+      const a = (await logworkProjects.add('Backend Development', { code: 'BE' })) as LogworkProject;
       expect(a).toEqual({
         id: expect.any(String) as string,
         name: 'Backend Development',
@@ -852,80 +852,80 @@ export function describeRepoContract(
         code: 'BE',
         description: null,
       });
-      expect(await logworkCategories.update(a.id, { active: false })).toEqual({ ...a, active: false });
-      expect(await logworkCategories.update(a.id, { code: 'be dev' })).toEqual({ ...a, active: false, code: 'be dev' });
-      expect(await logworkCategories.update(a.id, { code: null })).toEqual({ ...a, active: false, code: null });
-      expect(await logworkCategories.list()).toEqual([{ ...a, active: false, code: null }]);
+      expect(await logworkProjects.update(a.id, { active: false })).toEqual({ ...a, active: false });
+      expect(await logworkProjects.update(a.id, { code: 'be dev' })).toEqual({ ...a, active: false, code: 'be dev' });
+      expect(await logworkProjects.update(a.id, { code: null })).toEqual({ ...a, active: false, code: null });
+      expect(await logworkProjects.list()).toEqual([{ ...a, active: false, code: null }]);
     });
 
     test('add kèm mô tả; update đổi mô tả, xóa mô tả (null), không gửi mô tả thì giữ nguyên tên, mã, trạng thái', async () => {
-      const { logworkCategories } = await make();
+      const { logworkProjects } = await make();
       const description = 'Việc phía server: API, database, job.\nKhông gồm deploy.';
-      const a = (await logworkCategories.add('Backend', { code: 'BE', description })) as LogworkCategory;
+      const a = (await logworkProjects.add('Backend', { code: 'BE', description })) as LogworkProject;
       expect(a).toEqual({ id: expect.any(String) as string, name: 'Backend', active: true, code: 'BE', description });
-      expect(await logworkCategories.update(a.id, { active: false })).toEqual({ ...a, active: false });
-      expect(await logworkCategories.update(a.id, { description: 'Server' })).toEqual({ ...a, active: false, description: 'Server' });
-      expect(await logworkCategories.update(a.id, { code: 'B' })).toEqual({ ...a, active: false, code: 'B', description: 'Server' });
-      expect(await logworkCategories.update(a.id, { description: null })).toEqual({ ...a, active: false, code: 'B', description: null });
-      expect(await logworkCategories.list()).toEqual([{ ...a, active: false, code: 'B', description: null }]);
-      const b = (await logworkCategories.add('Internal', { description: 'Họp nội bộ' })) as LogworkCategory;
+      expect(await logworkProjects.update(a.id, { active: false })).toEqual({ ...a, active: false });
+      expect(await logworkProjects.update(a.id, { description: 'Server' })).toEqual({ ...a, active: false, description: 'Server' });
+      expect(await logworkProjects.update(a.id, { code: 'B' })).toEqual({ ...a, active: false, code: 'B', description: 'Server' });
+      expect(await logworkProjects.update(a.id, { description: null })).toEqual({ ...a, active: false, code: 'B', description: null });
+      expect(await logworkProjects.list()).toEqual([{ ...a, active: false, code: 'B', description: null }]);
+      const b = (await logworkProjects.add('Internal', { description: 'Họp nội bộ' })) as LogworkProject;
       expect(b).toMatchObject({ code: null, description: 'Họp nội bộ' });
     });
 
-    test('nhiều hạng mục không có mã cùng tồn tại; mã của chính hạng mục đó đổi hoa thường được', async () => {
-      const { logworkCategories } = await make();
-      const a = (await logworkCategories.add('A')) as LogworkCategory;
-      const b = (await logworkCategories.add('B', { code: null })) as LogworkCategory;
-      const c = (await logworkCategories.add('C', { code: 'cc' })) as LogworkCategory;
-      expect(await logworkCategories.update(c.id, { code: 'CC' })).toEqual({ ...c, code: 'CC' });
-      expect(await logworkCategories.list()).toEqual([a, b, { ...c, code: 'CC' }]);
+    test('nhiều dự án không có mã cùng tồn tại; mã của chính dự án đó đổi hoa thường được', async () => {
+      const { logworkProjects } = await make();
+      const a = (await logworkProjects.add('A')) as LogworkProject;
+      const b = (await logworkProjects.add('B', { code: null })) as LogworkProject;
+      const c = (await logworkProjects.add('C', { code: 'cc' })) as LogworkProject;
+      expect(await logworkProjects.update(c.id, { code: 'CC' })).toEqual({ ...c, code: 'CC' });
+      expect(await logworkProjects.list()).toEqual([a, b, { ...c, code: 'CC' }]);
     });
 
-    test('mã trùng mã hạng mục khác (không phân biệt hoa thường, kể cả ngừng dùng): duplicate-code, không đổi gì', async () => {
-      const { logworkCategories } = await make();
-      const a = (await logworkCategories.add('Backend', { code: 'BE' })) as LogworkCategory;
-      await logworkCategories.update(a.id, { active: false });
-      const b = (await logworkCategories.add('Frontend', { code: 'FE' })) as LogworkCategory;
-      expect(await logworkCategories.add('Bridge', { code: 'be' })).toBe('duplicate-code');
-      expect(await logworkCategories.update(b.id, { code: 'Be' })).toBe('duplicate-code');
-      expect(await logworkCategories.update(b.id, { name: 'Web', code: 'BE' })).toBe('duplicate-code');
-      expect(await logworkCategories.add('backend', { code: 'X' })).toBe('duplicate-name');
-      expect(await logworkCategories.list()).toEqual([{ ...a, active: false }, b]);
+    test('mã trùng mã dự án khác (không phân biệt hoa thường, kể cả ngừng dùng): duplicate-code, không đổi gì', async () => {
+      const { logworkProjects } = await make();
+      const a = (await logworkProjects.add('Backend', { code: 'BE' })) as LogworkProject;
+      await logworkProjects.update(a.id, { active: false });
+      const b = (await logworkProjects.add('Frontend', { code: 'FE' })) as LogworkProject;
+      expect(await logworkProjects.add('Bridge', { code: 'be' })).toBe('duplicate-code');
+      expect(await logworkProjects.update(b.id, { code: 'Be' })).toBe('duplicate-code');
+      expect(await logworkProjects.update(b.id, { name: 'Web', code: 'BE' })).toBe('duplicate-code');
+      expect(await logworkProjects.add('backend', { code: 'X' })).toBe('duplicate-name');
+      expect(await logworkProjects.list()).toEqual([{ ...a, active: false }, b]);
     });
 
     test('hai lượt ghi cùng lúc cùng một mã: chỉ một lượt được', async () => {
-      const { logworkCategories } = await make();
+      const { logworkProjects } = await make();
       const added = await Promise.all([
-        logworkCategories.add('A', { code: 'X' }),
-        logworkCategories.add('B', { code: 'x' }),
+        logworkProjects.add('A', { code: 'X' }),
+        logworkProjects.add('B', { code: 'x' }),
       ]);
       expect(added.filter((r) => r === 'duplicate-code')).toHaveLength(1);
-      const c = (await logworkCategories.add('C')) as LogworkCategory;
-      const d = (await logworkCategories.add('D')) as LogworkCategory;
+      const c = (await logworkProjects.add('C')) as LogworkProject;
+      const d = (await logworkProjects.add('D')) as LogworkProject;
       const updated = await Promise.all([
-        logworkCategories.update(c.id, { code: 'Y' }),
-        logworkCategories.update(d.id, { code: 'y' }),
+        logworkProjects.update(c.id, { code: 'Y' }),
+        logworkProjects.update(d.id, { code: 'y' }),
       ]);
       expect(updated.filter((r) => r === 'duplicate-code')).toHaveLength(1);
-      const codes = (await logworkCategories.list()).map((x) => x.code?.toLowerCase() ?? '-');
+      const codes = (await logworkProjects.list()).map((x) => x.code?.toLowerCase() ?? '-');
       expect(codes.sort()).toEqual(['-', 'x', 'y']);
     });
 
-    test('reorder đặt thứ tự theo ids; ids không đúng tập mọi hạng mục: false, không đổi gì', async () => {
-      const { logworkCategories } = await make();
-      const a = (await logworkCategories.add('A')) as LogworkCategory;
-      const b = (await logworkCategories.add('B')) as LogworkCategory;
-      const c = (await logworkCategories.add('C')) as LogworkCategory;
-      await logworkCategories.update(b.id, { active: false });
+    test('reorder đặt thứ tự theo ids; ids không đúng tập mọi dự án: false, không đổi gì', async () => {
+      const { logworkProjects } = await make();
+      const a = (await logworkProjects.add('A')) as LogworkProject;
+      const b = (await logworkProjects.add('B')) as LogworkProject;
+      const c = (await logworkProjects.add('C')) as LogworkProject;
+      await logworkProjects.update(b.id, { active: false });
       const inactiveB = { ...b, active: false };
-      expect(await logworkCategories.reorder([c.id, a.id, b.id])).toBe(true);
-      expect(await logworkCategories.list()).toEqual([c, a, inactiveB]);
+      expect(await logworkProjects.reorder([c.id, a.id, b.id])).toBe(true);
+      expect(await logworkProjects.list()).toEqual([c, a, inactiveB]);
       for (const ids of [[a.id, b.id], [a.id, b.id, c.id, '999'], [a.id, a.id, b.id], [a.id, b.id, 'abc']]) {
-        expect(await logworkCategories.reorder(ids)).toBe(false);
+        expect(await logworkProjects.reorder(ids)).toBe(false);
       }
-      expect(await logworkCategories.list()).toEqual([c, a, inactiveB]);
-      const d = (await logworkCategories.add('D')) as LogworkCategory;
-      expect(await logworkCategories.list()).toEqual([c, a, inactiveB, d]);
+      expect(await logworkProjects.list()).toEqual([c, a, inactiveB]);
+      const d = (await logworkProjects.add('D')) as LogworkProject;
+      expect(await logworkProjects.list()).toEqual([c, a, inactiveB, d]);
     });
   });
 
@@ -1074,7 +1074,7 @@ export function describeRepoContract(
     const archive = (patch: Partial<ClickUpArchive> = {}): ClickUpArchive => ({
       personnelId: 'TNM001',
       week: w48,
-      category: 'MS',
+      project: 'MS',
       taskId: 'task-1',
       listId: 'list-1',
       url: 'https://app.clickup.com/t/task-1',
@@ -1085,7 +1085,7 @@ export function describeRepoContract(
       const { clickUpArchives } = await make();
       expect(await clickUpArchives.listWeek('TNM001', w48)).toEqual([]);
       const ms = archive();
-      const internal = archive({ category: 'Internal', taskId: 'task-2', url: 'https://app.clickup.com/t/task-2' });
+      const internal = archive({ project: 'Internal', taskId: 'task-2', url: 'https://app.clickup.com/t/task-2' });
       await clickUpArchives.save(ms);
       await clickUpArchives.save(internal);
       await clickUpArchives.save(archive({ personnelId: 'TNM002', taskId: 'task-3' }));
@@ -1095,7 +1095,7 @@ export function describeRepoContract(
       expect([...got].sort((a, b) => a.taskId.localeCompare(b.taskId))).toEqual([ms, internal]);
     });
 
-    test('save cùng người, tuần, hạng mục thì ghi đè task', async () => {
+    test('save cùng người, tuần, dự án thì ghi đè task', async () => {
       const { clickUpArchives } = await make();
       await clickUpArchives.save(archive());
       const replaced = archive({ taskId: 'task-9', listId: 'list-2', url: 'https://app.clickup.com/t/task-9' });

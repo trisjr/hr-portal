@@ -48,12 +48,12 @@ async function setup(options: { now?: Date; clickUpArchiveEnabled?: boolean; ref
     return (await res.json()) as ClickUpSyncWeekDto;
   };
   /** Thêm một dòng logwork như người đó vừa bấm thêm lúc `time` (giờ VN) ngày `addedOn`. */
-  const addLine = (date: string, time: string, category: string, content: string, links: string[] = [], addedOn = date) =>
+  const addLine = (date: string, time: string, project: string, content: string, links: string[] = [], addedOn = date) =>
     h.repos.logworkEntries.add({
       personnelId: 'TNM001',
       workDate: parseLocalDate(date),
       addedAt: vn(addedOn, time),
-      category,
+      project,
       content,
       links,
       detail: null,
@@ -68,7 +68,7 @@ async function setup(options: { now?: Date; clickUpArchiveEnabled?: boolean; ref
 }
 
 describe('bật Sync ClickUp', () => {
-  test('bật: lưu cờ và sync tuần hiện tại, mỗi hạng mục có dòng một task trong List sprint của tuần', async () => {
+  test('bật: lưu cờ và sync tuần hiện tại, mỗi dự án có dòng một task trong List sprint của tuần', async () => {
     const s = await setup();
     await s.addLine('2026-12-07', '09:15', 'MS', 'Fix login', ['https://github.com/tenomad/hr/pull/1']);
     await s.addLine('2026-12-08', '14:00', 'Internal', 'Sprint meeting');
@@ -225,7 +225,7 @@ describe('ghi đè bản lưu', () => {
     expect(s.tasks()[0]!.markdownDescription).toMatch(/^# Logwork 2026-W50 — TrisJr — MS\n/);
   });
 
-  test('xóa hết dòng của một hạng mục rồi sync: task còn, chỉ còn các ngày', async () => {
+  test('xóa hết dòng của một dự án rồi sync: task còn, chỉ còn các ngày', async () => {
     const s = await setup();
     const line = await s.addLine('2026-12-07', '09:15', 'MS', 'Fix login');
     await s.toggle(true);
@@ -383,7 +383,7 @@ describe('sync tay: ghi đè, lỗi, quyền', () => {
 });
 
 describe('sync chồng nhau', () => {
-  test('hai lần sync tay và một lần bật cùng lúc của một người, một tuần: mỗi hạng mục đúng một task', async () => {
+  test('hai lần sync tay và một lần bật cùng lúc của một người, một tuần: mỗi dự án đúng một task', async () => {
     const s = await setup();
     // Bật khi tuần chưa có dòng: chưa tạo task nào.
     await s.toggle(true);

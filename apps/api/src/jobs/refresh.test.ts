@@ -180,7 +180,7 @@ describe('refreshLogwork (Q17)', () => {
     await seed(h, 'TNM003', D, { logworkStatus: 'EXPLAINED' });
     // TNM010 chưa có trạng thái.
     for (const personnelId of ['TNM001', 'TNM002', 'TNM003', 'TNM010']) {
-      await h.repos.logworkEntries.add({ personnelId, workDate: D, addedAt: vn(D, '17:00'), category: 'Dev', content: 'Viết job', links: [], detail: null });
+      await h.repos.logworkEntries.add({ personnelId, workDate: D, addedAt: vn(D, '17:00'), project: 'Dev', content: 'Viết job', links: [], detail: null });
     }
 
     await refreshLogwork(ctxOf(h), D, vn(D, '18:00'));

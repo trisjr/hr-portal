@@ -57,7 +57,7 @@ describe('Hạng mục logwork do Admin quản lý (#67)', () => {
       const res = await send(method, path, body, MEMBER);
       expect(res.status).toBe(403);
     }
-    expect(await h.repos.logworkCategories.list()).toEqual([a]);
+    expect(await h.repos.logworkProjects.list()).toEqual([a]);
   });
 
   test('tên rỗng, quá dài hoặc trùng (không phân biệt hoa thường): 400, không thêm', async () => {
@@ -68,7 +68,7 @@ describe('Hạng mục logwork do Admin quản lý (#67)', () => {
       expect(res.status).toBe(400);
       expect(await res.json()).toEqual({ error: expect.any(String) as string });
     }
-    expect(await h.repos.logworkCategories.list()).toEqual([a]);
+    expect(await h.repos.logworkProjects.list()).toEqual([a]);
   });
 
   test('đổi tên, ngừng dùng, dùng lại, sắp xếp lại; form Check-out theo đúng thứ tự và chỉ hạng mục đang dùng', async () => {
@@ -96,7 +96,7 @@ describe('Hạng mục logwork do Admin quản lý (#67)', () => {
     for (const body of [{ ids: [b.id] }, { ids: 'x' }, { ids: [b.id, a.id, 5] }]) {
       expect((await send('POST', `${PATH}/reorder`, body)).status).toBe(400);
     }
-    expect(await h.repos.logworkCategories.list()).toEqual([a, b]);
+    expect(await h.repos.logworkProjects.list()).toEqual([a, b]);
   });
 });
 
@@ -136,7 +136,7 @@ describe('Mã ClickUp của hạng mục (#244)', () => {
     const a = (await (await send('POST', PATH, { name: 'Backend', code: 'BE' })).json()) as LogworkCategoryDto;
     const b = (await (await send('POST', PATH, { name: 'Frontend', code: 'FE' })).json()) as LogworkCategoryDto;
     expect((await send('POST', PATH, { name: 'Twenty', code: 'x'.repeat(20) })).status).toBe(200);
-    const before = await h.repos.logworkCategories.list();
+    const before = await h.repos.logworkProjects.list();
     for (const body of [
       { name: 'Ops', code: 'x'.repeat(21) },
       { name: 'Ops', code: 5 },
@@ -151,7 +151,7 @@ describe('Mã ClickUp của hạng mục (#244)', () => {
       expect(res.status).toBe(400);
       expect(await res.json()).toEqual({ error: expect.any(String) as string });
     }
-    expect(await h.repos.logworkCategories.list()).toEqual(before);
+    expect(await h.repos.logworkProjects.list()).toEqual(before);
     expect(before.slice(0, 2)).toEqual([a, b]);
   });
 
@@ -171,7 +171,7 @@ describe('Mã ClickUp của hạng mục (#244)', () => {
     const a = await add('Backend');
     expect((await send('PUT', `${PATH}/${a.id}`, { code: 'BE' }, MEMBER)).status).toBe(403);
     expect((await send('POST', PATH, { name: 'Ops', code: 'OP' }, MEMBER)).status).toBe(403);
-    expect(await h.repos.logworkCategories.list()).toEqual([a]);
+    expect(await h.repos.logworkProjects.list()).toEqual([a]);
     expect(await (await send('PUT', `${PATH}/${a.id}`, { code: 'BE' }, CEO)).json()).toEqual({ ...a, code: 'BE' });
     expect(await (await send('POST', PATH, { name: 'Ops', code: 'OP' }, CEO)).json()).toMatchObject({ name: 'Ops', code: 'OP' });
   });
@@ -211,7 +211,7 @@ describe('Mô tả của hạng mục (#245)', () => {
     const { h, send } = setup();
     const a = (await (await send('POST', PATH, { name: 'Backend', description: 'x'.repeat(500) })).json()) as LogworkCategoryDto;
     expect(a.description).toBe('x'.repeat(500));
-    const before = await h.repos.logworkCategories.list();
+    const before = await h.repos.logworkProjects.list();
     for (const body of [
       { name: 'Ops', description: 'x'.repeat(501) },
       { name: 'Ops', description: 5 },
@@ -228,7 +228,7 @@ describe('Mô tả của hạng mục (#245)', () => {
     expect(await (await send('POST', PATH, { name: 'Ops', description: 'x'.repeat(501) })).json()).toEqual({
       error: 'Description must be at most 500 characters.',
     });
-    expect(await h.repos.logworkCategories.list()).toEqual(before);
+    expect(await h.repos.logworkProjects.list()).toEqual(before);
   });
 
   test('CEO sửa mô tả như Admin', async () => {

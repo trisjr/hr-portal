@@ -73,7 +73,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     personnelId: 'TNM001',
     workDate: parseLocalDate('2026-12-04'),
     addedAt: vn('2026-12-04', '17:10'),
-    category: 'Dev',
+    project: 'Dev',
     content: 'Rebuild the Today page',
     links: ['https://github.com/tenomad/hr-portal/pull/1118'],
     detail: [
@@ -88,7 +88,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
   void repos.logworkDrafts.add({
     personnelId: 'TNM001',
     createdAt: vn('2026-12-06', '21:30'),
-    category: 'Dev',
+    project: 'Dev',
     content: 'Fix MCP draft retry',
     links: ['https://github.com/tenomad/hr-portal/pull/1130'],
     detail: [
