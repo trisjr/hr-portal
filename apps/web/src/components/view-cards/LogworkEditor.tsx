@@ -107,9 +107,9 @@ export function LineForm({
   // FormField gắn id cho con trực tiếp (Select gốc không dựng phần tử), nên trigger nhận cùng id để nhãn trỏ tới nó.
   const projectId = useId();
   // Dòng đang sửa giữ dự án hiện tại dù đã ngừng dùng hay đổi tên (#67); dự án đó không có mô tả.
-  const names = projects.map((c) => c.name);
+  const names = projects.map((p) => p.name);
   const options = initial.project !== '' && !names.includes(initial.project) ? [initial.project, ...names] : names;
-  const description = projects.find((c) => c.name === project)?.description ?? undefined;
+  const description = projects.find((p) => p.name === project)?.description ?? undefined;
 
   const hasDraft = fields.content !== '' || fields.links !== '' || fields.detail !== '';
   useEffect(() => {
@@ -136,9 +136,9 @@ export function LineForm({
             <SelectValue placeholder="Choose a project" />
           </SelectTrigger>
           <SelectContent>
-            {options.map((c) => (
-              <SelectItem key={c} value={c}>
-                {c}
+            {options.map((p) => (
+              <SelectItem key={p} value={p}>
+                {p}
               </SelectItem>
             ))}
           </SelectContent>
