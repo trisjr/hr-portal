@@ -11,7 +11,7 @@ async function addLine(s: OverviewSetup, personnelId: string) {
     personnelId,
     workDate: parseLocalDate(DAY),
     addedAt: s.h.clock.now(),
-    category: 'Dev',
+    project: 'Dev',
     content: 'Làm Overview',
     links: [],
     detail: null,

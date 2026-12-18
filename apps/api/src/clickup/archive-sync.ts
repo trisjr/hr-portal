@@ -1,4 +1,4 @@
-// Sync ClickUp (ADR 0005): ghi logwork một tuần của một người thành các bản lưu ClickUp, mỗi hạng mục một task.
+// Sync ClickUp (ADR 0005): ghi logwork một tuần của một người thành các bản lưu ClickUp, mỗi dự án một task.
 // Mọi lối vào (bật Sync ClickUp, sync tay, job cuối ngày, Admin) đều đi qua `syncWeek`.
 import type { BotDeps } from '../bot/deps.js';
 import { isFullDayLeave } from '../jobs/recipients.js';
@@ -22,13 +22,13 @@ export interface ClickUpSyncResult {
   error: string | null;
   /** `auth`: ClickUp từ chối token, mọi lần gọi sau cũng sẽ lỗi. `other`: lỗi khác. */
   failure: 'auth' | 'other' | null;
-  /** Bản lưu của tuần sau lần sync, theo tên hạng mục. */
-  tasks: { category: string; url: string }[];
+  /** Bản lưu của tuần sau lần sync, theo tên dự án. */
+  tasks: { project: string; url: string }[];
 }
 
 export type ClickUpSyncDeps = Pick<
   BotDeps,
-  'clock' | 'rules' | 'config' | 'logger' | 'leaves' | 'requests' | 'logworkEntries' | 'logworkCategories'
+  'clock' | 'rules' | 'config' | 'logger' | 'leaves' | 'requests' | 'logworkEntries' | 'logworkProjects'
 > &
   CalendarRepos & {
   units: Pick<UnitRepo, 'list'>;
@@ -42,7 +42,7 @@ const NO_SPRINT_LIST = 'No sprint list in the ClickUp Folder for this week.';
 const syncTurns = new KeyedQueue();
 
 /**
- * Sync logwork tuần `week` của `person` lên ClickUp. Hạng mục được ghi là hạng mục có dòng trong tuần cộng hạng mục đã
+ * Sync logwork tuần `week` của `person` lên ClickUp. Dự án được ghi là dự án có dòng trong tuần cộng dự án đã
  * có bản lưu của tuần đó (xóa hết dòng thì task còn, chỉ còn các ngày). Bản lưu đã có thì ghi đè task theo id (task bị
  * xóa trên ClickUp thì tạo lại); chưa có thì tạo trong List sprint của tuần, trong Folder của Unit hiện tại. Lưu trạng
  * thái sync của người, tuần đó, trừ khi người đó chưa bật Sync ClickUp.
@@ -84,15 +84,15 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
   const { personnelId } = person;
   const monday = mondayOfIsoWeek(week);
   const sunday = addDays(monday, 6);
-  const [entries, archives, calendar, leaves, requests, allCategories] = await Promise.all([
+  const [entries, archives, calendar, leaves, requests, allProjects] = await Promise.all([
     deps.logworkEntries.listRange(personnelId, monday, sunday),
     deps.clickUpArchives.listWeek(personnelId, week),
     loadCalendar(deps, monday, sunday),
     deps.leaves.listInRange(monday, sunday),
     deps.requests.listInRange(monday, sunday),
-    deps.logworkCategories.list(),
+    deps.logworkProjects.list(),
   ]);
-  const categories = [...new Set([...entries.map((e) => e.category), ...archives.map((a) => a.category)])].sort();
+  const projects = [...new Set([...entries.map((e) => e.project), ...archives.map((a) => a.project)])].sort();
   const days: LocalDate[] = [];
   for (let date = monday; date <= sunday; date = addDays(date, 1)) {
     const scheduled =
@@ -104,7 +104,7 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
 
   // Chỉ đọc List của Folder khi cần tạo task, và đọc một lần cho cả lượt sync.
   let lists: Promise<ClickUpResult<ClickUpList[]>> | undefined;
-  const create = async (category: string, content: ReturnType<typeof formatClickUpArchive>) => {
+  const create = async (project: string, content: ReturnType<typeof formatClickUpArchive>) => {
     lists ??= deps.clickUp.listLists(folderId);
     const found = await lists;
     if (!found.ok) return found;
@@ -112,7 +112,7 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
     if (list === null) return { ok: false, kind: 'failed', error: NO_SPRINT_LIST } as const;
     const created = await deps.clickUp.createTask(list.id, content);
     if (created.ok) {
-      const archive: ClickUpArchive = { personnelId, week, category, taskId: created.value.id, listId: list.id, url: created.value.url };
+      const archive: ClickUpArchive = { personnelId, week, project, taskId: created.value.id, listId: list.id, url: created.value.url };
       await deps.clickUpArchives.save(archive);
     }
     return created;
@@ -120,21 +120,21 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
 
   const errors: string[] = [];
   let failure: WriteResult['failure'] = null;
-  for (const category of categories) {
+  for (const project of projects) {
     const content = formatClickUpArchive({
       displayName: person.shortName ?? person.fullName,
       // Tên task và tiêu đề dùng mã ClickUp nếu có; bản lưu vẫn gom theo tên.
-      category: clickUpLabelOf(allCategories, category),
+      project: clickUpLabelOf(allProjects, project),
       week,
       days,
-      entries: entries.filter((e: LogworkEntry) => e.category === category),
+      entries: entries.filter((e: LogworkEntry) => e.project === project),
     });
-    const archive = archives.find((a) => a.category === category);
-    let written = archive === undefined ? await create(category, content) : await deps.clickUp.updateTask(archive.taskId, content);
+    const archive = archives.find((a) => a.project === project);
+    let written = archive === undefined ? await create(project, content) : await deps.clickUp.updateTask(archive.taskId, content);
     // Task đã bị xóa trên ClickUp: tạo task mới thay cho id cũ.
-    if (!written.ok && written.kind === 'notFound' && archive !== undefined) written = await create(category, content);
+    if (!written.ok && written.kind === 'notFound' && archive !== undefined) written = await create(project, content);
     if (written.ok) continue;
-    errors.push(`${category}: ${written.error}`);
+    errors.push(`${project}: ${written.error}`);
     if (written.kind === 'auth') {
       failure = 'auth';
       break;

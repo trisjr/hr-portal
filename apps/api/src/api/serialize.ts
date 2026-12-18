@@ -61,28 +61,33 @@ function checkInDto(v: CheckInView): CheckInViewDto {
   }
 }
 
+// Tạm thời (#299): DTO logwork còn mang `category`, bên trong đã là `project`. Bỏ ở #301.
+
 /** Bản nháp logwork build tường minh: không đưa người, ngày, token, `requestId` ra JSON. */
-export const logworkDraftDto = ({ draftId, createdAt, category, content, links, detail }: LogworkDraft): LogworkDraftDto => ({
+export const logworkDraftDto = ({ draftId, createdAt, project, content, links, detail }: LogworkDraft): LogworkDraftDto => ({
   draftId,
   createdAt: iso(createdAt),
-  category,
+  category: project,
   content,
   links,
   detail,
 });
 
 /** Dòng logwork build tường minh: màn đã có người và ngày, không đưa `personnelId`, `workDate` của từng dòng ra JSON. */
-export const logworkEntryDto = ({ lineId, addedAt, category, content, links, detail }: LogworkEntry): LogworkEntryDto => ({
+export const logworkEntryDto = ({ lineId, addedAt, project, content, links, detail }: LogworkEntry): LogworkEntryDto => ({
   lineId,
   addedAt: iso(addedAt),
-  category,
+  category: project,
   content,
   links,
   detail,
 });
 
+/** Link task ClickUp của một dự án. */
+export const clickUpTaskDto = ({ project, url }: { project: string; url: string }) => ({ category: project, url });
+
 function logworkEditorDto(e: LogworkEditor): LogworkEditorDto {
-  return { required: e.required, categories: e.categories, entries: e.entries.map(logworkEntryDto) };
+  return { required: e.required, categories: e.projects, entries: e.entries.map(logworkEntryDto) };
 }
 
 function checkOutDto(v: CheckOutView): CheckOutViewDto {

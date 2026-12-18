@@ -108,14 +108,14 @@ async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, no
     return notice(`Enter a note to check out before ${formatTime(window.start)}.`);
   }
 
-  // Dòng logwork còn gõ dở ở form Check-out (chỉ chọn hạng mục thì không tính): lưu trước, bị từ chối thì không ghi Out.
+  // Dòng logwork còn gõ dở ở form Check-out (chỉ chọn dự án thì không tính): lưu trước, bị từ chối thì không ghi Out.
   const content = a.content ?? '';
   const links = a.links ?? [];
   if (content.trim() !== '' || links.length > 0 || (a.detail ?? '').trim() !== '') {
     const written = await writeLogwork(deps, actor, {
       verb: 'addLogwork',
       workDate: a.workDate,
-      category: a.category ?? '',
+      project: a.project ?? '',
       content,
       links,
       detail: a.detail,

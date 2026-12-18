@@ -13,7 +13,7 @@ import { checkOutView, draftRejection, normalizeLogworkDetail } from './logwork.
  */
 export interface DraftEdit {
   draftId: string;
-  category: string;
+  project: string;
   content: string;
   links: string[];
   detail?: string;
@@ -35,9 +35,9 @@ export const findDraft = async (deps: DraftDeps, personnelId: string, draftId: s
   (await deps.logworkDrafts.list(personnelId)).find((d) => d.draftId === draftId);
 
 /**
- * Sửa hạng mục, nội dung, link, Chi tiết của bản nháp `a.draftId` của chính `actor` (ADR 0011). Bản nháp không mang ngày nên chỉ
- * kiểm hạng mục, nội dung, link, như lúc tạo; chỉ nhận hạng mục đang dùng: bản nháp mang hạng mục đã ngừng dùng phải đổi
- * hạng mục mới xác nhận được.
+ * Sửa dự án, nội dung, link, Chi tiết của bản nháp `a.draftId` của chính `actor` (ADR 0011). Bản nháp không mang ngày nên chỉ
+ * kiểm dự án, nội dung, link, như lúc tạo; chỉ nhận dự án đang dùng: bản nháp mang dự án đã ngừng dùng phải đổi
+ * dự án mới xác nhận được.
  */
 export async function editDraft(deps: DraftDeps, actor: Employee, a: DraftEdit): Promise<DraftWriteResult> {
   const pid = actor.personnelId;
@@ -50,7 +50,7 @@ export async function editDraft(deps: DraftDeps, actor: Employee, a: DraftEdit):
     const detail = a.detail === undefined ? current.detail : normalizeLogworkDetail(a.detail);
     const updated = await deps.logworkDrafts.update(
       { draftId: a.draftId, personnelId: pid },
-      { category: a.category, content: a.content.trim(), links: a.links, detail },
+      { project: a.project, content: a.content.trim(), links: a.links, detail },
     );
     return updated === null ? { ok: false, message: DRAFT_GONE } : { ok: true, draft: updated };
   });

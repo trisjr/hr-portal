@@ -128,7 +128,7 @@ export function buildCore(config: Config, adapters: CoreAdapters): Core {
     requests: repos.requests,
     logs: repos.logs,
     logworkEntries: repos.logworkEntries,
-    logworkCategories: repos.logworkCategories,
+    logworkProjects: repos.logworkProjects,
     botState: cache.botState,
   };
   const loader = createReportDatasetLoader({ ...data, notifications: repos.notifications });

@@ -202,8 +202,8 @@ describe('POST /api/actions', () => {
 describe('POST /api/actions: logwork (#58)', () => {
   test('addLogwork gửi JSON: trả màn Check-out chiều liệt kê dòng, không kèm người và ngày của dòng', async () => {
     const { h, post } = setup('17:40');
-    await h.repos.logworkCategories.add('HR Portal', { description: 'Việc trên sản phẩm HR Portal' });
-    await h.repos.logworkCategories.add('Internal');
+    await h.repos.logworkProjects.add('HR Portal', { description: 'Việc trên sản phẩm HR Portal' });
+    await h.repos.logworkProjects.add('Internal');
     const res = await post({
       verb: 'addLogwork',
       personnelId: 'TNM001',
@@ -245,7 +245,7 @@ describe('POST /api/actions: logwork (#58)', () => {
 
   test('Chi tiết qua JSON (#291): thêm giữ xuống dòng; sửa không có khóa detail (tab cũ) giữ Chi tiết; detail rỗng thì xóa', async () => {
     const { h, post } = setup('17:40');
-    await h.repos.logworkCategories.add('HR Portal');
+    await h.repos.logworkProjects.add('HR Portal');
     const line = { personnelId: 'TNM001', workDate: DAY, category: 'HR Portal', content: 'Viết API', links: '' };
     expect((await post({ verb: 'addLogwork', ...line, detail: ' Bước 1\nBước 2 ' })).status).toBe(200);
     const [added] = await h.repos.logworkEntries.listDay('TNM001', D);
@@ -261,7 +261,7 @@ describe('POST /api/actions: logwork (#58)', () => {
 
   test('nội dung rỗng sau khi cắt khoảng trắng, thiếu, hoặc dài 501 ký tự: thẻ không hợp lệ, không ghi; 500 ký tự kèm khoảng trắng hai đầu thì nhận', async () => {
     const { h, post } = setup('17:40');
-    await h.repos.logworkCategories.add('HR Portal');
+    await h.repos.logworkProjects.add('HR Portal');
     const add = { verb: 'addLogwork', personnelId: 'TNM001', workDate: DAY, category: 'HR Portal' };
     for (const body of [{ ...add, content: '   ' }, add, { ...add, content: 'x'.repeat(501) }]) {
       expect(await (await post(body)).json()).toEqual({ kind: 'message', text: 'Content must be 1 to 500 characters.' });
@@ -278,8 +278,8 @@ describe('POST /api/actions: logwork của người khác (#60)', () => {
     '%s thêm, sửa, xóa dòng của TNM001: từ chối, dòng không đổi',
     async (upn) => {
       const { h, post } = setup('17:40');
-      await h.repos.logworkCategories.add('HR Portal');
-      await h.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: D, addedAt: h.clock.now(), category: 'HR Portal', content: 'Gốc', links: [], detail: null });
+      await h.repos.logworkProjects.add('HR Portal');
+      await h.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: D, addedAt: h.clock.now(), project: 'HR Portal', content: 'Gốc', links: [], detail: null });
       const before = await h.repos.logworkEntries.listDay('TNM001', D);
       const line = { personnelId: 'TNM001', workDate: DAY, lineId: before[0]!.lineId };
       const fields = { category: 'HR Portal', content: 'Ghi đè' };
@@ -655,7 +655,7 @@ describe('POST /api/actions: Out trước giờ hết ca kèm Ghi chú mốc', (
 
   test('In chiều 13:30, Out 16:00 kèm ghi chú: đặt LogworkStatus như Out chiều thường; dòng logwork thêm sau vẫn tính lại', async () => {
     const { h, post, recordOf, json } = setupVerbs('13:30');
-    await h.repos.logworkCategories.add('HR Portal');
+    await h.repos.logworkProjects.add('HR Portal');
     await post({ ...PUNCH, shift: 'AFTERNOON' });
     h.clock.set(vn(DAY, '16:00'));
     const view = viewOf(await json(await post({ ...OUT, shift: 'AFTERNOON', note: 'đón con' })));

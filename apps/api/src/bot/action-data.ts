@@ -15,7 +15,7 @@ export type ActionData =
       /** Ghi chú mốc của Out trước giờ hết ca (ADR 0009), đã bỏ khoảng trắng hai đầu; `null` khi bỏ trống. */
       note?: string | null;
       /** Dòng logwork đang gõ ở form Check-out, lưu trước mốc Out; cùng nghĩa với `addLogwork`. Thiếu hết thì không có dòng. */
-      category?: string;
+      project?: string;
       content?: string;
       links?: string[];
       detail?: string;
@@ -32,7 +32,7 @@ export type ActionData =
       verb: 'addLogwork';
       personnelId: string;
       workDate: LocalDate;
-      category: string;
+      project: string;
       content: string;
       links: string[];
       /** Chi tiết dòng logwork, chưa cắt khoảng trắng; không có thì dòng không có Chi tiết. */
@@ -43,7 +43,7 @@ export type ActionData =
       personnelId: string;
       workDate: LocalDate;
       lineId: string;
-      category: string;
+      project: string;
       content: string;
       links: string[];
       /** Chi tiết dòng logwork, chưa cắt khoảng trắng. Không có khóa này (tab web cũ) thì giữ Chi tiết đang lưu; `""` thì xóa. */
@@ -58,7 +58,7 @@ export type ActionData =
       verb: 'editDraft';
       personnelId: string;
       draftId: string;
-      category: string;
+      project: string;
       content: string;
       links: string[];
       /** Chi tiết của bản nháp, chưa cắt khoảng trắng. Không có khóa này (tab web cũ) thì giữ Chi tiết đang lưu; `""` thì xóa. */
@@ -223,5 +223,10 @@ export type ActionDataInput = z.input<typeof schema>;
 export function parseActionData(verb: string, data: unknown): ActionData | null {
   const base = typeof data === 'object' && data !== null ? data : {};
   const result = schema.safeParse({ ...base, verb });
-  return result.success ? result.data : null;
+  if (!result.success) return null;
+  const a = result.data;
+  if (!('category' in a)) return a;
+  // Tạm thời (#299): JSON của site còn mang `category`, bên trong đã là `project`. Bỏ ở #301.
+  const { category: project, ...rest } = a;
+  return { ...rest, project };
 }

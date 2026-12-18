@@ -1,6 +1,6 @@
 import type { LogworkCategoryDto } from '@hr-portal/contract';
-import type { LogworkCategory } from '../shared/model/logwork.js';
-import type { LogworkCategoryConflict, LogworkCategoryPatch } from '../shared/ports/repos.js';
+import type { LogworkProject } from '../shared/model/logwork.js';
+import type { LogworkProjectConflict, LogworkProjectPatch } from '../shared/ports/repos.js';
 import type { SiteDeps } from '../site/deps.js';
 
 export const MAX_CATEGORY_NAME = 100;
@@ -17,7 +17,7 @@ const duplicateCode = (code: string) => `Code "${code}" is already used by anoth
 
 export type CategoryWrite<T> = { kind: 'ok'; value: T } | { kind: 'invalid'; error: string } | { kind: 'not-found' };
 
-const toDto = (c: LogworkCategory): LogworkCategoryDto => ({
+const toDto = (c: LogworkProject): LogworkCategoryDto => ({
   id: c.id,
   name: c.name,
   active: c.active,
@@ -63,17 +63,17 @@ function optionalTextOf(value: unknown, rule: OptionalTextRule): { value: string
   return { value: text === '' ? null : text };
 }
 
-function conflictError(conflict: LogworkCategoryConflict, fields: LogworkCategoryPatch): string {
+function conflictError(conflict: LogworkProjectConflict, fields: LogworkProjectPatch): string {
   return conflict === 'duplicate-code' ? duplicateCode(fields.code!) : duplicate(fields.name!);
 }
 
-export async function categoryList(deps: Pick<SiteDeps, 'logworkCategories'>): Promise<LogworkCategoryDto[]> {
-  return (await deps.logworkCategories.list()).map(toDto);
+export async function categoryList(deps: Pick<SiteDeps, 'logworkProjects'>): Promise<LogworkCategoryDto[]> {
+  return (await deps.logworkProjects.list()).map(toDto);
 }
 
 /** Thêm vào cuối danh sách, đang dùng. */
 export async function addCategory(
-  deps: Pick<SiteDeps, 'logworkCategories'>,
+  deps: Pick<SiteDeps, 'logworkProjects'>,
   body: Record<string, unknown>,
 ): Promise<CategoryWrite<LogworkCategoryDto>> {
   const parsed = nameOf(body.name);
@@ -82,7 +82,7 @@ export async function addCategory(
   if ('error' in code) return { kind: 'invalid', error: code.error };
   const description = 'description' in body ? optionalTextOf(body.description, DESCRIPTION) : { value: null };
   if ('error' in description) return { kind: 'invalid', error: description.error };
-  const created = await deps.logworkCategories.add(parsed.name, { code: code.value, description: description.value });
+  const created = await deps.logworkProjects.add(parsed.name, { code: code.value, description: description.value });
   return typeof created === 'string'
     ? { kind: 'invalid', error: conflictError(created, { name: parsed.name, code: code.value }) }
     : { kind: 'ok', value: toDto(created) };
@@ -93,11 +93,11 @@ export async function addCategory(
  * dùng, dùng lại (`active`); trường không gửi thì giữ nguyên. Các dòng logwork đã có giữ tên cũ.
  */
 export async function updateCategory(
-  deps: Pick<SiteDeps, 'logworkCategories'>,
+  deps: Pick<SiteDeps, 'logworkProjects'>,
   id: string,
   body: Record<string, unknown>,
 ): Promise<CategoryWrite<LogworkCategoryDto>> {
-  const patch: LogworkCategoryPatch = {};
+  const patch: LogworkProjectPatch = {};
   if ('name' in body) {
     const parsed = nameOf(body.name);
     if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
@@ -118,7 +118,7 @@ export async function updateCategory(
     patch.description = parsed.value;
   }
   if (Object.keys(patch).length === 0) return { kind: 'invalid', error: NOTHING_TO_CHANGE };
-  const result = await deps.logworkCategories.update(id, patch);
+  const result = await deps.logworkProjects.update(id, patch);
   if (result === 'not-found') return { kind: 'not-found' };
   if (typeof result === 'string') return { kind: 'invalid', error: conflictError(result, patch) };
   return { kind: 'ok', value: toDto(result) };
@@ -126,13 +126,13 @@ export async function updateCategory(
 
 /** Đặt thứ tự hiển thị: `ids` phải là đúng mọi hạng mục, kể cả ngừng dùng. Trả danh sách mới. */
 export async function reorderCategories(
-  deps: Pick<SiteDeps, 'logworkCategories'>,
+  deps: Pick<SiteDeps, 'logworkProjects'>,
   body: Record<string, unknown>,
 ): Promise<CategoryWrite<LogworkCategoryDto[]>> {
   const ids = body.ids;
   if (!Array.isArray(ids) || !ids.every((id): id is string => typeof id === 'string')) {
     return { kind: 'invalid', error: BAD_IDS };
   }
-  if (!(await deps.logworkCategories.reorder(ids))) return { kind: 'invalid', error: BAD_ORDER };
+  if (!(await deps.logworkProjects.reorder(ids))) return { kind: 'invalid', error: BAD_ORDER };
   return { kind: 'ok', value: await categoryList(deps) };
 }

@@ -3,6 +3,7 @@ import { syncWeek } from '../clickup/archive-sync.js';
 import { isoWeekLabel, parseIsoWeek } from '../shared/model/clickup-archive.js';
 import { findUnit } from '../shared/model/unit.js';
 import type { ClickUpSiteDeps } from './clickup-sync.js';
+import { clickUpTaskDto } from './serialize.js';
 
 export const CLICKUP_NOBODY_ON = 'Nobody in this Unit has Sync ClickUp on, so nothing was synced.';
 const BAD_WEEK = 'Week must be in YYYY-Www format, e.g. 2026-W50.';
@@ -39,7 +40,7 @@ export async function adminClickUpSync(
     const r = await syncWeek(deps, person, week, 'manual');
     // Đã lọc người bật Sync ClickUp nên không có `off`.
     if (r.outcome === 'off') continue;
-    results.push({ personnelId: person.personnelId, fullName: person.fullName, outcome: r.outcome, error: r.error, tasks: r.tasks });
+    results.push({ personnelId: person.personnelId, fullName: person.fullName, outcome: r.outcome, error: r.error, tasks: r.tasks.map(clickUpTaskDto) });
   }
   return { kind: 'ok', value: { week: isoWeekLabel(week), unit: unit.name, people: results } };
 }
