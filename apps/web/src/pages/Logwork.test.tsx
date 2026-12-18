@@ -304,7 +304,7 @@ describe('Chi tiết dòng logwork (#291)', () => {
 test('chọn dự án có mô tả: mô tả hiện dưới ô chọn, đổi theo dự án; dự án không có mô tả thì không hiện gì', async () => {
   setup(
     month({
-      projects: LOGWORK_PROJECTS.map((c) => (c.name === 'Dev' ? { ...c, description: 'Viết và sửa code' } : c)),
+      projects: LOGWORK_PROJECTS.map((p) => (p.name === 'Dev' ? { ...p, description: 'Viết và sửa code' } : p)),
     }),
   );
   renderRoute(`/logwork/${MONTH}`);

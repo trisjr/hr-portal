@@ -881,7 +881,7 @@ export function describeRepoContract(
       expect(await logworkProjects.list()).toEqual([a, b, { ...c, code: 'CC' }]);
     });
 
-    test('mã trùng mã dự án khác (không phân biệt hoa thường, kể cả ngừng dùng): duplicate-code, không đổi gì', async () => {
+    test('mã trùng mã ClickUp của dự án khác (không phân biệt hoa thường, kể cả ngừng dùng): duplicate-code, không đổi gì', async () => {
       const { logworkProjects } = await make();
       const a = (await logworkProjects.add('Backend', { code: 'BE' })) as LogworkProject;
       await logworkProjects.update(a.id, { active: false });
