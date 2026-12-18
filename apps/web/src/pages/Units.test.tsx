@@ -363,7 +363,7 @@ describe('Admin sync ClickUp một tuần (ADR 0005)', () => {
     week: '2026-W48',
     unit: 'Ocean',
     people: [
-      { personnelId: 'P1', fullName: 'Nguyễn Văn A', outcome: 'synced', error: null, tasks: [{ category: 'MS', url: 'https://app.clickup.com/t/task-1' }] },
+      { personnelId: 'P1', fullName: 'Nguyễn Văn A', outcome: 'synced', error: null, tasks: [{ project: 'MS', url: 'https://app.clickup.com/t/task-1' }] },
       { personnelId: 'P2', fullName: 'Trần Thị B', outcome: 'failed', error: 'MS: No sprint list in the ClickUp Folder for this week.', tasks: [] },
     ],
   };

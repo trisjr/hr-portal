@@ -14,7 +14,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '@/App';
 import { todayVn } from '@/lib/format';
 import { SessionProvider } from '@/session';
-import { LOGWORK_CATEGORIES } from '@/testing/logwork';
+import { LOGWORK_PROJECTS } from '@/testing/logwork';
 import { meDto } from '@/testing/me';
 import '@/styles/index.css';
 
@@ -36,10 +36,10 @@ const month = state === 'open' || state === 'loading' || state === 'error' ? THI
 /** Mẫu dòng của một ngày; `at` là giờ thêm `HH:MM` trong chính ngày đó. */
 const LINES: (Omit<LogworkEntryDto, 'lineId' | 'addedAt'> & { at: string })[][] = [
   [
-    { at: '09:40', category: 'Meeting', content: 'Sprint planning với team HR', links: [], detail: null },
+    { at: '09:40', project: 'Meeting', content: 'Sprint planning với team HR', links: [], detail: null },
     {
       at: '16:55',
-      category: 'Dev',
+      project: 'Dev',
       content: 'Rebuild the Today page',
       links: ['https://github.com/tenomad/hr-portal/pull/1118'],
       detail:
@@ -47,20 +47,20 @@ const LINES: (Omit<LogworkEntryDto, 'lineId' | 'addedAt'> & { at: string })[][] 
     },
   ],
   [
-    { at: '11:20', category: 'Support', content: 'Hướng dẫn chị Hà chấm công hộ ca chiều', links: [], detail: null },
+    { at: '11:20', project: 'Support', content: 'Hướng dẫn chị Hà chấm công hộ ca chiều', links: [], detail: null },
     {
       at: '17:30',
-      category: 'Dev',
+      project: 'Dev',
       content: 'Rebuild the Today page',
       links: ['https://github.com/tenomad/hr-portal/pull/1121', 'https://docs.example.com/specs/today-page/final-review-notes'],
       detail: null,
     },
   ],
   [
-    { at: '15:05', category: 'Review', content: 'Review PR xuất bảng công tháng, kiểm tra cột phép năm và ngày lễ bù', links: [], detail: null },
+    { at: '15:05', project: 'Review', content: 'Review PR xuất bảng công tháng, kiểm tra cột phép năm và ngày lễ bù', links: [], detail: null },
     {
       at: '18:10',
-      category: 'HR Portal',
+      project: 'HR Portal',
       content:
         '[Logwork] Add an optional detail of up to 5,000 characters to logwork lines and drafts, editable on the site and via MCP, kept off the ClickUp archive and reports',
       links: [
@@ -109,7 +109,7 @@ let drafts: LogworkDraftDto[] = [
   {
     draftId: 'draft-1',
     createdAt: new Date(`${TODAY}T21:30:00+07:00`).toISOString(),
-    category: 'Dev',
+    project: 'Dev',
     content: 'Fix MCP draft retry',
     links: ['https://github.com/tenomad/hr-portal/pull/1130'],
     detail:
@@ -118,7 +118,7 @@ let drafts: LogworkDraftDto[] = [
   {
     draftId: 'draft-2',
     createdAt: new Date(`${TODAY}T22:05:00+07:00`).toISOString(),
-    category: 'Review',
+    project: 'Review',
     content: 'Review PR xuất bảng công',
     links: [],
     detail: null,
@@ -131,7 +131,7 @@ function editDraft(fields: Extract<ActionRequestDto, { verb: 'editDraft' }>): Ac
     d.draftId === fields.draftId
       ? {
           ...d,
-          category: fields.category,
+          project: fields.project,
           content: fields.content ?? '',
           links: fields.links.split('\n').filter((l) => l !== ''),
           detail: fields.detail === undefined ? d.detail : fields.detail.trim() || null,
@@ -149,7 +149,7 @@ const page = (): LogworkMonthDto => {
     person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn Ánh' },
     closesAt,
     closed: state === 'closed',
-    categories: LOGWORK_CATEGORIES,
+    projects: LOGWORK_PROJECTS,
     drafts,
   };
   if (state === 'optional') return { ...base, required: false, days: [...days].reverse() };
@@ -165,7 +165,7 @@ function write(fields: Extract<ActionRequestDto, { verb: 'addLogwork' | 'editLog
     lineId,
     // Sửa giữ giờ thêm như server.
     addedAt: current?.addedAt ?? new Date().toISOString(),
-    category: fields.verb === 'deleteLogwork' ? '' : fields.category,
+    project: fields.verb === 'deleteLogwork' ? '' : fields.project,
     content: fields.verb === 'deleteLogwork' ? '' : (fields.content ?? ''),
     links: fields.verb === 'deleteLogwork' ? [] : fields.links.split('\n').filter((l) => l !== ''),
     // Như server: không gửi `detail` thì giữ Chi tiết cũ, rỗng thì không có Chi tiết.

@@ -258,7 +258,7 @@ export async function draftRejection(
   const detailError = logworkDetailRejection(f.detail);
   if (detailError !== null) return detailError;
   if (!f.links.every(isLogworkLink)) return 'Links must start with http:// or https://.';
-  if (!activeProjectNames(await deps.logworkProjects.list()).includes(f.project)) return 'Choose a category from the list.';
+  if (!activeProjectNames(await deps.logworkProjects.list()).includes(f.project)) return 'Choose a project from the list.';
   return null;
 }
 
@@ -276,7 +276,7 @@ export async function writeRejection(deps: BotDeps, actor: Employee, a: LogworkW
   const day = await dayRejection(deps, actor, a.workDate, now);
   if (day !== null) return day;
   if (a.verb !== 'deleteLogwork' && !a.links.every(isLogworkLink)) return 'Links must start with http:// or https://.';
-  if (!(await projectAllowed(deps, actor, a))) return 'Choose a category from the list.';
+  if (!(await projectAllowed(deps, actor, a))) return 'Choose a project from the list.';
   return null;
 }
 

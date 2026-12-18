@@ -108,8 +108,8 @@ describe('bật Sync ClickUp', () => {
       canSync: true,
       lastSync: { at: vn('2026-12-09', '10:00').toISOString(), outcome: 'synced', error: null },
       tasks: [
-        { category: 'Internal', url: s.tasks().find((t) => t.name.startsWith('Internal'))!.url },
-        { category: 'MS', url: ms.url },
+        { project: 'Internal', url: s.tasks().find((t) => t.name.startsWith('Internal'))!.url },
+        { project: 'MS', url: ms.url },
       ],
     });
     expect(await (await s.get()).json()).toEqual(dto);
@@ -248,7 +248,7 @@ describe('ghi đè bản lưu', () => {
         '',
       ].join('\n'),
     );
-    expect(dto.tasks).toEqual([{ category: 'MS', url: s.tasks()[0]!.url }]);
+    expect(dto.tasks).toEqual([{ project: 'MS', url: s.tasks()[0]!.url }]);
   });
 
   test('task bị xóa trên ClickUp: tạo lại task mới và nhớ task mới', async () => {
@@ -262,7 +262,7 @@ describe('ghi đè bản lưu', () => {
     expect(recreated!.id).not.toBe(old.id);
     expect(recreated!.name).toBe(old.name);
     expect(dto.lastSync?.outcome).toBe('synced');
-    expect(dto.tasks).toEqual([{ category: 'MS', url: recreated!.url }]);
+    expect(dto.tasks).toEqual([{ project: 'MS', url: recreated!.url }]);
   });
 
   test('ngày lễ và ngày nghỉ phép cả ngày không có mục; ngày nghỉ có dòng thì vẫn có', async () => {
@@ -302,7 +302,7 @@ describe('sync tay một tuần', () => {
       blockedReason: null,
       canSync: true,
       lastSync: { at: vn('2026-12-09', '10:00').toISOString(), outcome: 'synced', error: null },
-      tasks: [{ category: 'MS', url: s.tasks()[0]!.url }],
+      tasks: [{ project: 'MS', url: s.tasks()[0]!.url }],
     });
     expect(await s.logworkMonth('2026-11')).toEqual(before);
   });
@@ -322,7 +322,7 @@ describe('sync tay: ghi đè, lỗi, quyền', () => {
     const [recreated] = s.tasks();
     expect(recreated!.id).not.toBe(old.id);
     expect([recreated!.listId, recreated!.name]).toEqual(['L23', old.name]);
-    expect(dto.tasks).toEqual([{ category: 'MS', url: recreated!.url }]);
+    expect(dto.tasks).toEqual([{ project: 'MS', url: recreated!.url }]);
     expect(((await (await s.get(MEMBER, '2026-W48')).json()) as ClickUpSyncWeekDto).tasks).toEqual(dto.tasks);
   });
 
@@ -405,6 +405,6 @@ describe('sync chồng nhau', () => {
       'MS - Nguyễn Văn A - 2026-W50 - Logwork',
     ]);
     const dto = (await (await s.get(MEMBER, '2026-W50')).json()) as ClickUpSyncWeekDto;
-    expect(dto.tasks.map((t) => t.category)).toEqual(['Internal', 'MS']);
+    expect(dto.tasks.map((t) => t.project)).toEqual(['Internal', 'MS']);
   });
 });

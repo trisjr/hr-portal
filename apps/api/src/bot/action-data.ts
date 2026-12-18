@@ -144,7 +144,7 @@ const schema = z.discriminatedUnion('verb', [
     shift,
     choice: z.enum(['confirm']),
     note: input.transform((s) => s.trim() || null),
-    category: input,
+    project: input,
     content: input,
     links: logworkLinks,
     detail: logworkDetail,
@@ -154,7 +154,7 @@ const schema = z.discriminatedUnion('verb', [
     verb: z.literal('addLogwork'),
     personnelId: id,
     workDate: localDate,
-    category: id,
+    project: id,
     content: input,
     links: logworkLinks,
     detail: logworkDetail,
@@ -164,7 +164,7 @@ const schema = z.discriminatedUnion('verb', [
     personnelId: id,
     workDate: localDate,
     lineId: id,
-    category: id,
+    project: id,
     content: input,
     links: logworkLinks,
     detail: logworkDetail,
@@ -176,7 +176,7 @@ const schema = z.discriminatedUnion('verb', [
     verb: z.literal('editDraft'),
     personnelId: id,
     draftId: id,
-    category: id,
+    project: id,
     content: input,
     links: logworkLinks,
     detail: logworkDetail,
@@ -223,10 +223,5 @@ export type ActionDataInput = z.input<typeof schema>;
 export function parseActionData(verb: string, data: unknown): ActionData | null {
   const base = typeof data === 'object' && data !== null ? data : {};
   const result = schema.safeParse({ ...base, verb });
-  if (!result.success) return null;
-  const a = result.data;
-  if (!('category' in a)) return a;
-  // Tạm thời (#299): JSON của site còn mang `category`, bên trong đã là `project`. Bỏ ở #301.
-  const { category: project, ...rest } = a;
-  return { ...rest, project };
+  return result.success ? result.data : null;
 }
