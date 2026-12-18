@@ -18,7 +18,7 @@ const TOO_LONG = 'Details must be 0 to 5000 characters.';
 
 async function setup() {
   const h = createHarness({ now: vn(MONDAY, '07:55'), employees: FIXTURE_EMPLOYEES });
-  for (const name of CATEGORIES) await h.repos.logworkCategories.add(name);
+  for (const name of CATEGORIES) await h.repos.logworkProjects.add(name);
   const sim = new SiteSim(h);
   sim.at(MONDAY, '09:10');
   return { h, sim };
@@ -98,7 +98,7 @@ describe('Chi tiết trên bản nháp logwork (#292)', () => {
   /** Bản nháp agent ghi ngoài ca lúc 07:55 (chưa In), có Chi tiết `detail`. */
   const seedDraft = (h: Awaited<ReturnType<typeof setup>>['h'], detail: string | null) =>
     h.siteDeps.logworkDrafts.add({
-      personnelId: 'TNM001', createdAt: vn(MONDAY, '07:55'), ...LINE, links: [], detail, tokenId: '7', requestId: 'req-agent',
+      personnelId: 'TNM001', createdAt: vn(MONDAY, '07:55'), project: LINE.category, content: LINE.content, links: [], detail, tokenId: '7', requestId: 'req-agent',
     });
   const draftsOn = async (sim: SiteSim) => (await sim.logworkPage('TNM001', '2026-12')).drafts;
   const editDraft = (sim: SiteSim, draftId: string, extra: Record<string, unknown>) =>

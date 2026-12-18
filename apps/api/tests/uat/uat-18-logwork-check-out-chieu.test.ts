@@ -17,14 +17,14 @@ const CHECK_OUT_PM = (date: string) => ({ kind: 'CHECK_OUT', workDate: d(date), 
 /** Hạng mục `categories` do Admin thêm sẵn trong DB (#67). */
 async function setup(date = DAY, categories = CATEGORIES) {
   const h = createHarness({ now: vn(date, '07:55'), employees: FIXTURE_EMPLOYEES });
-  for (const name of categories) await h.repos.logworkCategories.add(name);
+  for (const name of categories) await h.repos.logworkProjects.add(name);
   return { h, sim: new SiteSim(h) };
 }
 
 /** Admin ngừng dùng hạng mục `name`. */
 async function deactivate(h: Awaited<ReturnType<typeof setup>>['h'], name: string) {
-  const category = (await h.repos.logworkCategories.list()).find((c) => c.name === name)!;
-  await h.repos.logworkCategories.update(category.id, { active: false });
+  const project = (await h.repos.logworkProjects.list()).find((p) => p.name === name)!;
+  await h.repos.logworkProjects.update(project.id, { active: false });
 }
 
 /** Sáng đủ, vào ca chiều đúng giờ; trả màn Check-out chiều nhận lúc 17:30. */
@@ -42,13 +42,13 @@ async function runJobsAt(h: Awaited<ReturnType<typeof setup>>['h'], date: string
 }
 
 const entriesOf = (v: Parameters<typeof checkOutOf>[0]) =>
-  checkOutOf(v).logworkEditor?.entries.map(({ category, content }) => ({ category, content }));
+  checkOutOf(v).logworkEditor?.entries.map(({ project, content }) => ({ category: project, content }));
 
 describe('Logwork trên màn Check-out chiều (#58)', () => {
   it('thêm dòng: LogworkStatus Có, ClickUpTasks là giờ và nội dung dòng, màn trả về liệt kê dòng; sửa cập nhật; xóa dòng cuối về Không', async () => {
     const { sim } = await setup();
     const shown = await untilCheckOut(sim);
-    expect(checkOutOf(shown).logworkEditor).toEqual({ required: true, categories: CATEGORY_OPTIONS, entries: [] });
+    expect(checkOutOf(shown).logworkEditor).toEqual({ required: true, projects: CATEGORY_OPTIONS, entries: [] });
 
     sim.at(DAY, '17:32');
     const added = viewIn(await sim.pressAddLogwork('TNM001', shown, LINE));
@@ -75,7 +75,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     for (const line of checkOutOf(edited).logworkEditor!.entries) {
       view = viewIn(await sim.pressDeleteLogwork('TNM001', view, line.lineId));
     }
-    expect(checkOutOf(view).logworkEditor).toEqual({ required: true, categories: CATEGORY_OPTIONS, entries: [] });
+    expect(checkOutOf(view).logworkEditor).toEqual({ required: true, projects: CATEGORY_OPTIONS, entries: [] });
     expect(await sim.record('TNM001', DAY)).toMatchObject({ logworkStatus: 'MISSING', clickUpTasks: null });
   });
 
@@ -85,7 +85,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     sim.at(DAY, '17:45');
     const after = checkOutOf(await sim.pressPunch('TNM001', shown));
     expect(after.state).toEqual({ kind: 'done', outAt: vn(DAY, '17:45'), note: null });
-    expect(after.logworkEditor).toEqual({ required: true, categories: CATEGORY_OPTIONS, entries: [] });
+    expect(after.logworkEditor).toEqual({ required: true, projects: CATEGORY_OPTIONS, entries: [] });
     expect(await sim.record('TNM001', DAY)).toMatchObject({ outAfternoon: vn(DAY, '17:45'), logworkStatus: 'MISSING' });
   });
 
@@ -116,7 +116,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     sim.at(DAY, '18:40');
     const late = await sim.viewFor('TNM001', CHECK_OUT_PM(DAY));
     expect(checkOutOf(late).state).toEqual({ kind: 'done', outAt: vn(DAY, '17:45'), note: null });
-    expect(checkOutOf(late).logworkEditor).toEqual({ required: true, categories: CATEGORY_OPTIONS, entries: [] });
+    expect(checkOutOf(late).logworkEditor).toEqual({ required: true, projects: CATEGORY_OPTIONS, entries: [] });
     const added = viewIn(await sim.pressAddLogwork('TNM001', late, LINE));
     expect(entriesOf(added)).toEqual([LINE]);
     expect((await sim.record('TNM001', DAY))?.logworkStatus).toBe('LOGGED');
@@ -135,7 +135,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     sim.at(DAY, '23:59');
     const expired = await sim.viewFor('TNM001', CHECK_OUT_PM(DAY));
     expect(checkOutOf(expired).state).toEqual({ kind: 'expired', outAt: null });
-    expect(checkOutOf(expired).logworkEditor).toEqual({ required: true, categories: CATEGORY_OPTIONS, entries: [] });
+    expect(checkOutOf(expired).logworkEditor).toEqual({ required: true, projects: CATEGORY_OPTIONS, entries: [] });
     const added = viewIn(await sim.pressAddLogwork('TNM001', expired, LINE));
     expect(checkOutOf(added).state).toEqual({ kind: 'expired', outAt: null });
     expect(entriesOf(added)).toEqual([LINE]);
@@ -223,7 +223,7 @@ describe('Hạng mục logwork do Admin quản lý (#67)', () => {
     await deactivate(h, 'HR Portal');
 
     const view = await sim.viewFor('TNM001', CHECK_OUT_PM(DAY));
-    expect(checkOutOf(view).logworkEditor?.categories).toEqual([{ name: 'Internal', description: null }]);
+    expect(checkOutOf(view).logworkEditor?.projects).toEqual([{ name: 'Internal', description: null }]);
     expect(entriesOf(view)).toEqual([LINE]);
     expect(messageIn(await sim.pressAddLogwork('TNM001', view, { ...LINE, content: 'Dòng mới' }))).toBe(
       'Choose a category from the list.',
@@ -262,7 +262,7 @@ describe('Hạng mục logwork do Admin quản lý (#67)', () => {
   it('không có hạng mục đang dùng: màn Check-out vẫn có form với danh sách rỗng, thêm dòng bị từ chối', async () => {
     const { h, sim } = await setup(DAY, []);
     const shown = await untilCheckOut(sim);
-    expect(checkOutOf(shown).logworkEditor).toEqual({ required: true, categories: [], entries: [] });
+    expect(checkOutOf(shown).logworkEditor).toEqual({ required: true, projects: [], entries: [] });
     sim.at(DAY, '17:35');
     expect(messageIn(await sim.pressAddLogwork('TNM001', shown, LINE))).toBe('Choose a category from the list.');
     expect(await h.repos.logworkEntries.listDay('TNM001', d(DAY))).toEqual([]);

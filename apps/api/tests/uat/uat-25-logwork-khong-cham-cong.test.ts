@@ -17,7 +17,7 @@ const EMPLOYEES = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === CEO ? { ...e, 
 /** Thứ 2 14/12/2026 10:00; Thứ 6 11/12 là ngày lễ. */
 async function setup() {
   const h = createHarness({ now: vn('2026-12-14', '10:00'), employees: EMPLOYEES });
-  for (const name of CATEGORIES) await h.repos.logworkCategories.add(name);
+  for (const name of CATEGORIES) await h.repos.logworkProjects.add(name);
   h.repos.holidays.seed([{ date: d('2026-12-11'), name: 'Nghỉ bù' }]);
   await h.cache.refresh();
   const sim = new SiteSim(h);

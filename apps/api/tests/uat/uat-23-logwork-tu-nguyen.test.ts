@@ -23,7 +23,7 @@ const EMPLOYEES = FIXTURE_EMPLOYEES.map((e) => (VOLUNTARY.includes(e.personnelId
 
 async function setup(date = DAY) {
   const h = createHarness({ now: vn(date, '07:55'), employees: EMPLOYEES });
-  for (const name of CATEGORIES) await h.repos.logworkCategories.add(name);
+  for (const name of CATEGORIES) await h.repos.logworkProjects.add(name);
   return { h, sim: new SiteSim(h) };
 }
 
@@ -48,16 +48,16 @@ const noLogworkRequests = async (h: H, date: string) =>
   (await h.repos.requests.listInRange(d(date), d(date))).filter((r) => r.type === 'NO_LOGWORK');
 
 const entriesOf = (v: Parameters<typeof checkOutOf>[0]) =>
-  checkOutOf(v).logworkEditor?.entries.map(({ category, content }) => ({ category, content }));
+  checkOutOf(v).logworkEditor?.entries.map(({ project, content }) => ({ category: project, content }));
 
 describe('Màn Check-out chiều của người ghi tự nguyện', () => {
   it('có form, không cảnh báo (required false); thêm, sửa, xóa dòng như mọi người; người phải logwork có required true', async () => {
     const { h, sim } = await setup();
     const shown = await untilCheckOut(sim, 'TNM002');
-    expect(checkOutOf(shown).logworkEditor).toEqual({ required: false, categories: CATEGORY_OPTIONS, entries: [] });
+    expect(checkOutOf(shown).logworkEditor).toEqual({ required: false, projects: CATEGORY_OPTIONS, entries: [] });
     expect(checkOutOf(await untilCheckOut(sim, 'TNM001')).logworkEditor).toEqual({
       required: true,
-      categories: CATEGORY_OPTIONS,
+      projects: CATEGORY_OPTIONS,
       entries: [],
     });
 
@@ -71,7 +71,7 @@ describe('Màn Check-out chiều của người ghi tự nguyện', () => {
       'Choose a category from the list.',
     );
     const deleted = viewIn(await sim.pressDeleteLogwork('TNM002', edited, lineId));
-    expect(checkOutOf(deleted).logworkEditor).toEqual({ required: false, categories: CATEGORY_OPTIONS, entries: [] });
+    expect(checkOutOf(deleted).logworkEditor).toEqual({ required: false, projects: CATEGORY_OPTIONS, entries: [] });
     expect(await h.repos.logworkEntries.listDay('TNM002', d(DAY))).toEqual([]);
   });
 });

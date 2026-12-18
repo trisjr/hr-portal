@@ -16,7 +16,7 @@ const FULL_DAY = { inMorning: '08:00', outMorning: '12:00', inAfternoon: '13:30'
 /** Hạng mục `CATEGORIES` do Admin thêm sẵn (#67). */
 async function setup(date: string) {
   const h = createHarness({ now: vn(date, '07:55'), employees: FIXTURE_EMPLOYEES });
-  for (const name of CATEGORIES) await h.repos.logworkCategories.add(name);
+  for (const name of CATEGORIES) await h.repos.logworkProjects.add(name);
   return { h, sim: new SiteSim(h) };
 }
 
