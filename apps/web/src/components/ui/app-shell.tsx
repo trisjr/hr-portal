@@ -104,7 +104,7 @@ export function navItemsFor(me: MeDto): NavItem[] {
     items.push({ to: '/admin/ngay-le', label: 'Holidays', shortLabel: 'Holidays', group: 'HR Admin', Icon: CalendarDaysIcon });
   }
   if (can.adminRights) {
-    items.push({ to: '/admin/hang-muc-logwork', label: 'Logwork categories', shortLabel: 'Categories', group: 'HR Admin', Icon: TagsIcon });
+    items.push({ to: '/admin/du-an-logwork', label: 'Logwork projects', shortLabel: 'Projects', group: 'HR Admin', Icon: TagsIcon });
   }
   if (can.seeReports) {
     items.push({ to: '/bao-cao', label: 'Reports', shortLabel: 'Reports', group: 'Analytics', Icon: BarChart3Icon });
@@ -129,7 +129,7 @@ function breadcrumbsFor(pathname: string): Crumb[] {
   if (pathname === '/admin/nhan-vien') return [{ label: 'HR Admin' }, { label: 'Employees' }];
   if (pathname === '/admin/don-vi') return [{ label: 'HR Admin' }, { label: 'Units' }];
   if (pathname === '/admin/ngay-le') return [{ label: 'HR Admin' }, { label: 'Holidays' }];
-  if (pathname === '/admin/hang-muc-logwork') return [{ label: 'HR Admin' }, { label: 'Logwork categories' }];
+  if (pathname === '/admin/du-an-logwork') return [{ label: 'HR Admin' }, { label: 'Logwork projects' }];
   if (pathname.startsWith('/bao-cao/ngay')) return [{ label: 'Reports', to: '/bao-cao' }, { label: 'Daily report' }];
   if (pathname.startsWith('/bao-cao/tuan')) return [{ label: 'Reports', to: '/bao-cao' }, { label: 'Weekly report' }];
   if (pathname.startsWith('/bao-cao')) return [{ label: 'Reports' }];

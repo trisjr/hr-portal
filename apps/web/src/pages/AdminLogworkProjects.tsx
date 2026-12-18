@@ -26,20 +26,20 @@ import { useApi } from '@/lib/use-api';
 import { useMe } from '@/session';
 import { Forbidden } from './Forbidden';
 
-const API = '/api/admin/logwork-categories';
-/** Khớp `MAX_CATEGORY_NAME` của API. */
+const API = '/api/admin/logwork-projects';
+/** Khớp `MAX_PROJECT_NAME` của API. */
 const MAX_NAME = 100;
-/** Khớp `MAX_CATEGORY_CODE` của API. */
+/** Khớp `MAX_PROJECT_CODE` của API. */
 const MAX_CODE = 20;
-/** Khớp `MAX_CATEGORY_DESCRIPTION` của API. */
+/** Khớp `MAX_PROJECT_DESCRIPTION` của API. */
 const MAX_DESCRIPTION = 500;
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** Dialog thêm hạng mục hoặc sửa tên, mã ClickUp, mô tả của một hạng mục. */
-type CategoryTarget = { kind: 'add' } | { kind: 'edit'; category: LogworkProjectDto };
+/** Dialog thêm dự án hoặc sửa tên, mã ClickUp, mô tả của một dự án. */
+type ProjectTarget = { kind: 'add' } | { kind: 'edit'; project: LogworkProjectDto };
 
-function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget | null; onClose: () => void; onSaved: () => void }) {
+function ProjectDialog({ target, onClose, onSaved }: { target: ProjectTarget | null; onClose: () => void; onSaved: () => void }) {
   // Giữ target vừa mở để tiêu đề không đổi trong lúc dialog chạy hiệu ứng đóng.
   const [shown, setShown] = useState(target);
   const [name, setName] = useState('');
@@ -50,9 +50,9 @@ function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget |
   const [busy, setBusy] = useState(false);
   if (target !== null && target !== shown) {
     setShown(target);
-    setName(target.kind === 'edit' ? target.category.name : '');
-    setCode(target.kind === 'edit' ? (target.category.code ?? '') : '');
-    setDescription(target.kind === 'edit' ? (target.category.description ?? '') : '');
+    setName(target.kind === 'edit' ? target.project.name : '');
+    setCode(target.kind === 'edit' ? (target.project.code ?? '') : '');
+    setDescription(target.kind === 'edit' ? (target.project.description ?? '') : '');
     setFieldError(null);
     setServerError(null);
   }
@@ -62,7 +62,7 @@ function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget |
     e.preventDefault();
     if (busy || shown === null) return;
     if (name.trim() === '') {
-      setFieldError('Enter a category name.');
+      setFieldError('Enter a project name.');
       return;
     }
     setServerError(null);
@@ -71,7 +71,7 @@ function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget |
     const body = { name: name.trim(), code: code.trim(), description: description.trim() };
     const request =
       shown.kind === 'edit'
-        ? api.put<LogworkProjectDto>(`${API}/${encodeURIComponent(shown.category.id)}`, body)
+        ? api.put<LogworkProjectDto>(`${API}/${encodeURIComponent(shown.project.id)}`, body)
         : api.post<LogworkProjectDto>(API, body);
     request
       .then(
@@ -89,11 +89,11 @@ function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget |
     <Dialog open={target !== null} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{editing ? 'Edit category' : 'Add category'}</DialogTitle>
+          <DialogTitle>{editing ? 'Edit project' : 'Add project'}</DialogTitle>
           <DialogDescription>
             {editing
               ? 'Logwork lines already entered keep the old name.'
-              : 'New categories appear at the end of the list on the Check-out logwork form.'}
+              : 'New projects appear at the end of the list on the Check-out logwork form.'}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
@@ -116,7 +116,7 @@ function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget |
           <FormField label="Code" hint="Optional. Replaces the name in ClickUp archive task names." counter={`${code.length}/${MAX_CODE}`}>
             <Input value={code} maxLength={MAX_CODE} placeholder="E.g. BE" onChange={(e) => setCode(e.target.value)} />
           </FormField>
-          <FormField label="Description" hint="Optional. Tells people what this category covers." counter={`${description.length}/${MAX_DESCRIPTION}`}>
+          <FormField label="Description" hint="Optional. Tells people what this project covers." counter={`${description.length}/${MAX_DESCRIPTION}`}>
             <Textarea value={description} maxLength={MAX_DESCRIPTION} rows={3} onChange={(e) => setDescription(e.target.value)} />
           </FormField>
           <DialogFooter>
@@ -125,7 +125,7 @@ function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget |
             </Button>
             <Button type="submit" loading={busy}>
               {editing ? <SaveIcon aria-hidden="true" /> : <PlusIcon aria-hidden="true" />}
-              {editing ? 'Save changes' : 'Save category'}
+              {editing ? 'Save changes' : 'Save project'}
             </Button>
           </DialogFooter>
         </form>
@@ -134,56 +134,56 @@ function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget |
   );
 }
 
-function CategoryTable({
-  categories,
+function ProjectTable({
+  projects,
   busy,
   onEdit,
   onToggle,
   onMove,
 }: {
-  categories: LogworkProjectDto[];
+  projects: LogworkProjectDto[];
   busy: boolean;
-  onEdit: (c: LogworkProjectDto) => void;
-  onToggle: (c: LogworkProjectDto) => void;
+  onEdit: (p: LogworkProjectDto) => void;
+  onToggle: (p: LogworkProjectDto) => void;
   onMove: (index: number, by: -1 | 1) => void;
 }) {
   return (
     <DataTable
-      caption="Logwork categories"
+      caption="Logwork projects"
       columns={['Name', 'Code', 'Status', '']}
       rowHeader
       stack
-      rows={categories.map((c, i) => [
+      rows={projects.map((p, i) => [
         <>
-          {c.name}
-          {c.description !== null && (
+          {p.name}
+          {p.description !== null && (
             // Một dòng, dài thì "..."; rê chuột xem đủ. Chữ đầy đủ vẫn nằm trong DOM nên trình đọc màn hình đọc hết.
             <Tooltip>
               <TooltipTrigger asChild>
-                <p className="max-w-md truncate text-xs font-normal text-muted-foreground">{c.description}</p>
+                <p className="max-w-md truncate text-xs font-normal text-muted-foreground">{p.description}</p>
               </TooltipTrigger>
               <TooltipContent side="bottom" align="start" className="max-w-sm whitespace-pre-line">
-                {c.description}
+                {p.description}
               </TooltipContent>
             </Tooltip>
           )}
         </>,
-        c.code ?? '',
-        <Switch checked={c.active} disabled={busy} aria-label={`Active: ${c.name}`} onCheckedChange={() => onToggle(c)} />,
+        p.code ?? '',
+        <Switch checked={p.active} disabled={busy} aria-label={`Active: ${p.name}`} onCheckedChange={() => onToggle(p)} />,
         <div className="flex justify-end gap-1">
-          <Button variant="ghost" size="icon" aria-label={`Move ${c.name} up`} disabled={busy || i === 0} onClick={() => onMove(i, -1)}>
+          <Button variant="ghost" size="icon" aria-label={`Move ${p.name} up`} disabled={busy || i === 0} onClick={() => onMove(i, -1)}>
             <ArrowUpIcon aria-hidden="true" />
           </Button>
           <Button
             variant="ghost"
             size="icon"
-            aria-label={`Move ${c.name} down`}
-            disabled={busy || i === categories.length - 1}
+            aria-label={`Move ${p.name} down`}
+            disabled={busy || i === projects.length - 1}
             onClick={() => onMove(i, 1)}
           >
             <ArrowDownIcon aria-hidden="true" />
           </Button>
-          <Button variant="ghost" size="icon" aria-label={`Edit ${c.name}`} disabled={busy} onClick={() => onEdit(c)}>
+          <Button variant="ghost" size="icon" aria-label={`Edit ${p.name}`} disabled={busy} onClick={() => onEdit(p)}>
             <PencilIcon aria-hidden="true" />
           </Button>
         </div>,
@@ -192,9 +192,9 @@ function CategoryTable({
   );
 }
 
-function CategoriesContent() {
+function ProjectsContent() {
   const { state, retry, refresh } = useApi<LogworkProjectDto[]>(API);
-  const [dialog, setDialog] = useState<CategoryTarget | null>(null);
+  const [dialog, setDialog] = useState<ProjectTarget | null>(null);
   const [busy, setBusy] = useState(false);
 
   /** Ngừng dùng, dùng lại, sắp xếp: ghi ngay, lỗi thì báo toast; xong luôn tải lại danh sách. */
@@ -211,14 +211,14 @@ function CategoriesContent() {
       });
   };
 
-  const toggle = (c: LogworkProjectDto) =>
+  const toggle = (p: LogworkProjectDto) =>
     write(
-      () => api.put(`${API}/${encodeURIComponent(c.id)}`, { active: !c.active }),
-      `${c.active ? 'Deactivated' : 'Reactivated'} ${c.name}.`,
+      () => api.put(`${API}/${encodeURIComponent(p.id)}`, { active: !p.active }),
+      `${p.active ? 'Deactivated' : 'Reactivated'} ${p.name}.`,
     );
 
   const move = (list: LogworkProjectDto[], index: number, by: -1 | 1) => {
-    const ids = list.map((c) => c.id);
+    const ids = list.map((p) => p.id);
     [ids[index], ids[index + by]] = [ids[index + by]!, ids[index]!];
     write(() => api.post(`${API}/reorder`, { ids }), 'Order saved.');
   };
@@ -226,13 +226,13 @@ function CategoriesContent() {
   return (
     <section>
       <PageHeader
-        title="Logwork categories"
-        badge={state.status === 'ready' ? <Badge variant="secondary">{state.data.filter((c) => c.active).length} active</Badge> : undefined}
-        description="Categories employees choose from when they enter logwork on the Check-out screen. Inactive categories are hidden from the form; lines already entered keep them."
+        title="Logwork projects"
+        badge={state.status === 'ready' ? <Badge variant="secondary">{state.data.filter((p) => p.active).length} active</Badge> : undefined}
+        description="Projects employees choose from when they enter logwork on the Check-out screen. Inactive projects are hidden from the form; lines already entered keep them."
         actions={
           <Button onClick={() => setDialog({ kind: 'add' })}>
             <PlusIcon aria-hidden="true" />
-            Add category
+            Add project
           </Button>
         }
       />
@@ -240,25 +240,25 @@ function CategoriesContent() {
       {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
       {state.status === 'ready' &&
         (state.data.length === 0 ? (
-          <EmptyState title="No logwork categories yet" icon={<TagsIcon className="size-5" aria-hidden="true" />}>
-            Add a category so employees can enter logwork on the Check-out screen.
+          <EmptyState title="No logwork projects yet" icon={<TagsIcon className="size-5" aria-hidden="true" />}>
+            Add a project so employees can enter logwork on the Check-out screen.
           </EmptyState>
         ) : (
-          <CategoryTable
-            categories={state.data}
+          <ProjectTable
+            projects={state.data}
             busy={busy}
-            onEdit={(category) => setDialog({ kind: 'edit', category })}
+            onEdit={(project) => setDialog({ kind: 'edit', project })}
             onToggle={toggle}
             onMove={(i, by) => move(state.data, i, by)}
           />
         ))}
-      <CategoryDialog target={dialog} onClose={() => setDialog(null)} onSaved={refresh} />
+      <ProjectDialog target={dialog} onClose={() => setDialog(null)} onSaved={refresh} />
     </section>
   );
 }
 
-export function LogworkCategoriesPage() {
+export function LogworkProjectsPage() {
   const me = useMe();
   if (!me.can.adminRights) return <Forbidden message={ADMIN_ONLY} />;
-  return <CategoriesContent />;
+  return <ProjectsContent />;
 }
