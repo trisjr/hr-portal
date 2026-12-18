@@ -163,20 +163,20 @@ _Avoid_: duyệt ca vắng
 ## Logwork
 
 **Logwork** (`Logwork`):
-Các dòng công việc nhân viên tự khai cho một ngày làm việc, mỗi dòng nhập khi xong một việc. Mỗi dòng có giờ nhập, hạng mục, nội dung, có thể có chi tiết và có thể kèm một hoặc nhiều link (PR, tài liệu, ticket). Dòng không có trạng thái. Mọi người Active đều ghi được logwork; chỉ người phải logwork mới bị xét ngày thiếu logwork, người còn lại ghi tự nguyện. Dòng do agent AI của chính người đó ghi bằng token cá nhân vẫn là tự khai; agent chỉ ghi thẳng được khi người đó đang trong ca, ngoài ra thành bản nháp logwork. Không ai ghi logwork cho người khác.
+Các dòng công việc nhân viên tự khai cho một ngày làm việc, mỗi dòng nhập khi xong một việc. Mỗi dòng có giờ nhập, dự án, nội dung, có thể có chi tiết và có thể kèm một hoặc nhiều link (PR, tài liệu, ticket). Dòng không có trạng thái. Mọi người Active đều ghi được logwork; chỉ người phải logwork mới bị xét ngày thiếu logwork, người còn lại ghi tự nguyện. Dòng do agent AI của chính người đó ghi bằng token cá nhân vẫn là tự khai; agent chỉ ghi thẳng được khi người đó đang trong ca, ngoài ra thành bản nháp logwork. Không ai ghi logwork cho người khác.
 _Avoid_: hoạt động ClickUp, task report, báo cáo ngày
 
 **Chi tiết dòng logwork** (`detail`):
 Phần mô tả dài, không bắt buộc, của một dòng logwork, viết thêm cho nội dung (câu tóm tắt ngắn, bắt buộc). Ai xem được dòng thì xem được chi tiết. Chi tiết chỉ nằm trên HR Portal: không chép vào bản lưu ClickUp, không có trong báo cáo hay bảng công, và không ảnh hưởng việc xét ngày thiếu logwork. Bản nháp logwork cũng có chi tiết, và chi tiết đi theo khi xác nhận.
 _Avoid_: ghi chú (dễ lẫn với ghi chú về sớm), mô tả, nội dung dài
 
-**Hạng mục logwork** (`LogworkCategory`):
-Loại việc của một dòng logwork, chọn từ danh mục do Admin và CEO quản lý. Mỗi hạng mục có tên, có thể có mô tả giúp người ghi (và agent AI của họ) chọn đúng hạng mục, và có thể có mã ClickUp. Dòng giữ tên hạng mục lúc ghi: đổi tên hay ngừng dùng hạng mục không đổi các dòng đã có.
-_Avoid_: loại task, nhóm việc
+**Dự án logwork** (`LogworkProject`):
+Dự án, sản phẩm hoặc mảng việc thường xuyên (ví dụ Internal, Marketing) mà một dòng logwork thuộc về, chọn từ danh sách do Admin và CEO quản lý. Mỗi dự án có tên, có thể có mô tả giúp người ghi (và agent AI của họ) chọn đúng dự án, và có thể có mã ClickUp. Dòng giữ tên dự án lúc ghi: đổi tên hay ngừng dùng dự án không đổi các dòng đã có.
+_Avoid_: hạng mục, category (tên cũ), loại việc, loại task, nhóm việc
 
-**Mã ClickUp của hạng mục** (`code`):
-Chữ ngắn của hạng mục, ví dụ `BE` cho "Backend Development". Thay cho tên hạng mục trong tên bản lưu ClickUp, và là thứ agent AI gửi để chọn hạng mục qua MCP. Không bắt buộc; hạng mục không có mã thì bản lưu dùng tên hạng mục, còn agent AI không thấy và không chọn được hạng mục đó. Không hai hạng mục nào trùng mã (không phân biệt hoa thường). Dòng logwork vẫn giữ tên hạng mục, không giữ mã; mã không đổi việc gom dòng vào bản lưu. Không phải mã enum lưu trữ.
-_Avoid_: mã hạng mục, category code
+**Mã ClickUp của dự án** (`code`):
+Chữ ngắn của dự án, ví dụ `GLA` cho "GLA Talent Platform". Thay cho tên dự án trong tên bản lưu ClickUp, và là thứ agent AI gửi để chọn dự án qua MCP. Không bắt buộc; dự án không có mã thì bản lưu dùng tên dự án, còn agent AI không thấy và không chọn được dự án đó. Không hai dự án nào trùng mã (không phân biệt hoa thường). Dòng logwork vẫn giữ tên dự án, không giữ mã; mã không đổi việc gom dòng vào bản lưu. Không phải mã enum lưu trữ.
+_Avoid_: mã hạng mục, category code, mã dự án (thiếu chữ ClickUp)
 
 **Ngày nhập logwork** (`LogworkDay`):
 Ngày một người Active ghi được logwork: ngày làm việc, không phải ngày lễ, từ ngày go-live và ngày vào làm tới hôm nay, chưa quá ngày nghỉ việc. Như nhau cho người phải logwork và người ghi tự nguyện, có chấm công hay không; nghỉ phép cả ngày vẫn là ngày nhập logwork.
@@ -195,7 +195,7 @@ Dòng công việc agent AI của một người ghi bằng token cá nhân lúc
 _Avoid_: dòng chờ duyệt, logwork chưa duyệt
 
 **Bản lưu ClickUp** (`ClickUpArchive`):
-Task ClickUp chứa logwork một tuần của một người cho một hạng mục, nằm trong nơi lưu ClickUp của Unit. Chỉ để lưu trữ: nội dung luôn chép lại từ logwork trên HR Portal (không gồm chi tiết dòng logwork), sửa trên ClickUp sẽ bị ghi đè; xóa hết dòng thì bản lưu còn lại với nội dung rỗng. Mỗi người tự bật cho mình, mặc định tắt.
+Task ClickUp chứa logwork một tuần của một người cho một dự án, nằm trong nơi lưu ClickUp của Unit. Chỉ để lưu trữ: nội dung luôn chép lại từ logwork trên HR Portal (không gồm chi tiết dòng logwork), sửa trên ClickUp sẽ bị ghi đè; xóa hết dòng thì bản lưu còn lại với nội dung rỗng. Mỗi người tự bật cho mình, mặc định tắt.
 _Avoid_: task report, báo cáo tuần, nguồn logwork
 
 **Sync ClickUp** (`ClickUpSync`):
