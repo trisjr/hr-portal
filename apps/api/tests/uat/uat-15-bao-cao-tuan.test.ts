@@ -81,7 +81,7 @@ describe('UAT #15: Thứ 6 báo cáo tuần', () => {
     expect(rankingOf(doc, 'Repeat Violations').map((r) => [r.label, r.display])).toEqual([
       ['Nguyễn Văn A', '2 violations'],
     ]);
-    // 3 dòng Thứ 2 + 2 dòng Thứ 5 (trùng hạng mục và nội dung vẫn đếm 2) của Nguyễn Văn A.
+    // 3 dòng Thứ 2 + 2 dòng Thứ 5 (trùng dự án và nội dung vẫn đếm 2) của Nguyễn Văn A.
     expect(metricsOf(doc, 'Logwork')).toEqual({ 'Logwork Lines': '5' });
     expect(textOf(doc)).not.toContain('Lê Văn C');
   });
