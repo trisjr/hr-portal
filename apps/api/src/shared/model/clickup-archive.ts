@@ -1,24 +1,24 @@
 import type { IsoWeek } from '../time.js';
 
 /**
- * Bản lưu ClickUp (`ClickUpArchive`, ADR 0005): task ClickUp do HR Portal tạo cho một người, một tuần ISO, một hạng mục.
- * `category` là tên hạng mục như lưu trên dòng logwork. Chỉ sửa task qua `taskId` đã lưu, không bao giờ tìm theo tên.
+ * Bản lưu ClickUp (`ClickUpArchive`, ADR 0005): task ClickUp do HR Portal tạo cho một người, một tuần ISO, một dự án.
+ * `project` là tên dự án như lưu trên dòng logwork. Chỉ sửa task qua `taskId` đã lưu, không bao giờ tìm theo tên.
  */
 export interface ClickUpArchive {
   personnelId: string;
   week: IsoWeek;
-  category: string;
+  project: string;
   taskId: string;
   /** List chứa task lúc tạo; task ở lại List đó. */
   listId: string;
   url: string;
 }
 
-/** Link các task của các bản lưu, theo tên hạng mục. */
-export const archiveTaskLinks = (archives: ClickUpArchive[]): { category: string; url: string }[] =>
+/** Link các task của các bản lưu, theo tên dự án. */
+export const archiveTaskLinks = (archives: ClickUpArchive[]): { project: string; url: string }[] =>
   archives
-    .map((a) => ({ category: a.category, url: a.url }))
-    .sort((a, b) => (a.category < b.category ? -1 : a.category > b.category ? 1 : 0));
+    .map((a) => ({ project: a.project, url: a.url }))
+    .sort((a, b) => (a.project < b.project ? -1 : a.project > b.project ? 1 : 0));
 
 /** `noFolder`: người đó không có Unit hoặc Unit chưa có Folder ClickUp, không ghi gì. */
 export type ClickUpSyncOutcome = 'synced' | 'failed' | 'noFolder';

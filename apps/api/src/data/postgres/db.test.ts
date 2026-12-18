@@ -97,7 +97,7 @@ test('bản nháp logwork thôi mang ngày (#179): DB đã có bản nháp kèm 
 
     const drafts = new PgLogworkDraftRepo(db);
     const added = await drafts.add({
-      personnelId: 'TNM001', createdAt: new Date('2026-12-08T01:00:00Z'), category: 'Dev', content: 'Bản nháp mới', links: [], detail: null, tokenId: '7', requestId: 'req-new',
+      personnelId: 'TNM001', createdAt: new Date('2026-12-08T01:00:00Z'), project: 'Dev', content: 'Bản nháp mới', links: [], detail: null, tokenId: '7', requestId: 'req-new',
     });
     expect((await drafts.list('TNM001')).map((d) => [d.content, d.requestId])).toEqual([
       ['Bản nháp cũ', 'req-old'],

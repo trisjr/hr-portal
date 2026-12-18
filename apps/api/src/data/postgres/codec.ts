@@ -3,7 +3,7 @@
 const MAX_INTEGER = 2_147_483_647;
 
 /**
- * Id dạng chuỗi của model (`lineId`, id hạng mục) thành cột `id` (integer). Chuỗi không phải số hoặc vượt integer
+ * Id dạng chuỗi của model (`lineId`, id dự án) thành cột `id` (integer). Chuỗi không phải số hoặc vượt integer
  * thì `null`: không khớp dòng nào, không gửi xuống DB.
  */
 export function integerIdOf(id: string): number | null {

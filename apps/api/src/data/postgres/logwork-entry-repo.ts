@@ -30,7 +30,7 @@ function toEntry(r: Row): LogworkEntry {
     personnelId: r.personnel_id,
     workDate: r.work_date as LocalDate,
     addedAt: r.added_at,
-    category: r.project,
+    project: r.project,
     content: r.content,
     links: r.links,
     detail: r.detail,
@@ -69,7 +69,7 @@ export class PgLogworkEntryRepo implements LogworkEntryRepo {
         e.personnelId,
         e.workDate,
         e.addedAt,
-        e.category,
+        e.project,
         e.content,
         JSON.stringify(e.links),
         origin.source,
@@ -106,7 +106,7 @@ export class PgLogworkEntryRepo implements LogworkEntryRepo {
     const { rows } = await this.db.query<Row>(
       `UPDATE logwork_entries SET project = $4, content = $5, links = $6, detail = CASE WHEN $8 THEN $7 ELSE detail END
        WHERE id = $1 AND personnel_id = $2 AND work_date = $3 RETURNING *`,
-      [id, key.personnelId, key.workDate, f.category, f.content, JSON.stringify(f.links), f.detail ?? null, f.detail !== undefined],
+      [id, key.personnelId, key.workDate, f.project, f.content, JSON.stringify(f.links), f.detail ?? null, f.detail !== undefined],
     );
     return rows[0] ? toEntry(rows[0]) : null;
   }

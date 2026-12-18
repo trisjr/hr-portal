@@ -2,7 +2,7 @@ import type { Employee } from '../model/employee.js';
 import type { LogworkEntry } from '../model/logwork.js';
 import type { LocalDate } from '../time.js';
 
-export type LogworkLine = Pick<LogworkEntry, 'addedAt' | 'category' | 'content' | 'links'>;
+export type LogworkLine = Pick<LogworkEntry, 'addedAt' | 'project' | 'content' | 'links'>;
 
 /** `LOGGED`: ngày đó có ít nhất một dòng logwork. `MISSING`: không có dòng nào. */
 export interface DailyLogwork {

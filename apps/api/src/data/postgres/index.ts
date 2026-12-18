@@ -13,7 +13,7 @@ import { PgClickUpArchiveRepo } from './clickup-archive-repo.js';
 import type { Database } from './db.js';
 import { PgExportStore } from './export-store.js';
 import { PgLoginStore } from './login-store.js';
-import { PgLogworkCategoryRepo } from './logwork-category-repo.js';
+import { PgLogworkProjectRepo } from './logwork-project-repo.js';
 import { PgLogworkDraftRepo } from './logwork-draft-repo.js';
 import { PgLogworkEntryRepo } from './logwork-entry-repo.js';
 import { migrate } from './migrations.js';
@@ -59,7 +59,7 @@ export async function createPgRepos(o: {
       logs: new PgAdjustmentLogRepo(db),
       logworkEntries: new PgLogworkEntryRepo(db),
       logworkDrafts: new PgLogworkDraftRepo(db),
-      logworkCategories: new PgLogworkCategoryRepo(db),
+      logworkProjects: new PgLogworkProjectRepo(db),
       units: new PgUnitRepo(db),
       clickUpArchives: new PgClickUpArchiveRepo(db),
       timesheetHashes: new PgTimesheetHashRepo(db),

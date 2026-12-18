@@ -32,7 +32,7 @@ export class PgClickUpArchiveRepo implements ClickUpArchiveRepo {
     return rows.map((r) => ({
       personnelId: r.personnel_id,
       week: parseIsoWeek(r.iso_week)!,
-      category: r.project,
+      project: r.project,
       taskId: r.task_id,
       listId: r.list_id,
       url: r.url,
@@ -45,7 +45,7 @@ export class PgClickUpArchiveRepo implements ClickUpArchiveRepo {
        VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (personnel_id, iso_week, project) DO UPDATE SET
          task_id = EXCLUDED.task_id, list_id = EXCLUDED.list_id, url = EXCLUDED.url`,
-      [a.personnelId, isoWeekLabel(a.week), a.category, a.taskId, a.listId, a.url],
+      [a.personnelId, isoWeekLabel(a.week), a.project, a.taskId, a.listId, a.url],
     );
   }
 
