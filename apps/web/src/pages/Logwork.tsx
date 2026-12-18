@@ -1,6 +1,6 @@
 import type {
   ClickUpSyncWeekDto,
-  LogworkCategoryOptionDto,
+  LogworkProjectOptionDto,
   LogworkDayDto,
   LogworkDraftDto,
   LogworkMonthDto,
@@ -226,7 +226,7 @@ function NoticeAlert({ notice, className }: { notice: Notice; className?: string
 }
 
 /**
- * Nút thêm dòng ở dòng đầu của ngày, mở dialog form. Dòng mới về thì form dựng lại rỗng nhưng dialog vẫn mở, giữ hạng mục
+ * Nút thêm dòng ở dòng đầu của ngày, mở dialog form. Dòng mới về thì form dựng lại rỗng nhưng dialog vẫn mở, giữ dự án
  * vừa chọn, để ghi tiếp dòng sau; server từ chối thì bản nháp còn nguyên và lỗi hiện ngay trong dialog.
  */
 /**
@@ -238,7 +238,7 @@ type AddEmphasis = 'primary' | 'secondary' | 'quiet';
 function AddLine({
   day,
   required,
-  categories,
+  projects,
   base,
   act,
   notice,
@@ -246,7 +246,7 @@ function AddLine({
 }: {
   day: LogworkDayDto;
   required: boolean;
-  categories: LogworkCategoryOptionDto[];
+  projects: LogworkProjectOptionDto[];
   base: DayTarget;
   act: Act;
   notice: Notice | null;
@@ -254,7 +254,7 @@ function AddLine({
 }) {
   const quiet = emphasis === 'quiet';
   const [open, setOpen] = useState(false);
-  const [category, setCategory] = useState('');
+  const [project, setProject] = useState('');
   const busyKey = `logwork-add-${day.date}`;
 
   return (
@@ -281,13 +281,13 @@ function AddLine({
           key={day.entries.map((e) => e.lineId).join(' ')}
           variant="dialog"
           name="Add logwork"
-          categories={categories}
-          initial={{ category, content: '', links: '', detail: '' }}
+          projects={projects}
+          initial={{ project, content: '', links: '', detail: '' }}
           submitLabel="Add line"
           busyKey={busyKey}
           act={act}
           onSubmit={(fields) => {
-            setCategory(fields.category);
+            setProject(fields.project);
             act.run(busyKey, { verb: 'addLogwork', ...base, ...fields });
           }}
           onCancel={() => setOpen(false)}
@@ -341,7 +341,7 @@ function ConfirmAllDrafts({ base, act }: { base: DraftTarget; act: Act }) {
 const asEntry = (d: LogworkDraftDto) => ({
   lineId: d.draftId,
   addedAt: d.createdAt,
-  category: d.category,
+  project: d.project,
   content: d.content,
   links: d.links,
   detail: d.detail,
@@ -354,13 +354,13 @@ const asEntry = (d: LogworkDraftDto) => ({
  */
 function DraftRow({
   draft,
-  categories,
+  projects,
   base,
   act,
   notice,
 }: {
   draft: LogworkDraftDto;
-  categories: LogworkCategoryOptionDto[];
+  projects: LogworkProjectOptionDto[];
   base: DraftTarget;
   act: Act;
   notice: Notice | null;
@@ -383,8 +383,8 @@ function DraftRow({
           <LineForm
             variant="dialog"
             name="Edit draft"
-            categories={categories}
-            initial={{ category: draft.category, content: draft.content, links: draft.links.join('\n'), detail: draft.detail ?? '' }}
+            projects={projects}
+            initial={{ project: draft.project, content: draft.content, links: draft.links.join('\n'), detail: draft.detail ?? '' }}
             submitLabel="Save"
             busyKey={editKey}
             act={act}
@@ -403,7 +403,7 @@ function DraftRow({
             <AlertDialogHeader>
               <AlertDialogTitle className="font-display">Discard this draft?</AlertDialogTitle>
               <AlertDialogDescription className="break-words">
-                {draft.category}: {draft.content}
+                {draft.project}: {draft.content}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -426,13 +426,13 @@ function DraftRow({
  */
 function DraftsPanel({
   drafts,
-  categories,
+  projects,
   base,
   act,
   notice,
 }: {
   drafts: LogworkDraftDto[];
-  categories: LogworkCategoryOptionDto[];
+  projects: LogworkProjectOptionDto[];
   base: DraftTarget;
   act: Act;
   notice: Notice | null;
@@ -458,7 +458,7 @@ function DraftsPanel({
       <ul aria-label="Drafts" className="divide-y border-t">
         {/* Khóa theo cả nội dung: sửa thành công thì bản nháp dựng lại và đóng dialog sửa. */}
         {drafts.map((d) => (
-          <DraftRow key={entryKey(asEntry(d))} draft={d} categories={categories} base={base} act={act} notice={notice} />
+          <DraftRow key={entryKey(asEntry(d))} draft={d} projects={projects} base={base} act={act} notice={notice} />
         ))}
       </ul>
       {notice !== null && <NoticeAlert notice={notice} className="mx-3.5 my-3 w-auto" />}
@@ -476,7 +476,7 @@ function DaySection({
   day,
   closed,
   required,
-  categories,
+  projects,
   readOnly,
   base,
   act,
@@ -488,7 +488,7 @@ function DaySection({
   day: LogworkDayDto | undefined;
   closed: boolean;
   required: boolean;
-  categories: LogworkCategoryOptionDto[];
+  projects: LogworkProjectOptionDto[];
   readOnly: boolean;
   base: DayTarget;
   act: Act;
@@ -539,7 +539,7 @@ function DaySection({
           <AddLine
             day={day}
             required={required}
-            categories={categories}
+            projects={projects}
             base={base}
             act={act}
             notice={notice}
@@ -551,7 +551,7 @@ function DaySection({
         <ul aria-label={`Logwork on ${formatDate(date)}`} className="divide-y border-t">
           {/* Khóa theo cả nội dung: sửa thành công thì dòng dựng lại và đóng form sửa. */}
           {day.entries.map((e) => (
-            <EntryRow key={entryKey(e)} entry={e} categories={categories} base={base} act={act} readOnly={readOnly} />
+            <EntryRow key={entryKey(e)} entry={e} projects={projects} base={base} act={act} readOnly={readOnly} />
           ))}
         </ul>
       )}
@@ -711,7 +711,7 @@ function WeekDays({
         day={day}
         closed={month?.closed === true && day !== undefined}
         required={current.required}
-        categories={current.categories}
+        projects={current.projects}
         readOnly={!own || month === undefined || month.closed}
         base={{ personnelId: current.person.personnelId, workDate: date }}
         act={writes.actFor(date)}
@@ -831,7 +831,7 @@ function ClickUpSyncPanel({ week }: { week: string }) {
         {control}
       </div>
       <p className="mt-1 text-sm text-muted-foreground">
-        Copies your logwork to your Unit&apos;s ClickUp Folder, one task per category each week.
+        Copies your logwork to your Unit&apos;s ClickUp Folder, one task per project each week.
       </p>
       {reason}
     </div>
@@ -925,9 +925,9 @@ function ClickUpSyncPanel({ week }: { week: string }) {
           {viewed.tasks.length > 0 && (
             <ul aria-label={`ClickUp tasks of ${viewed.week}`} className="flex flex-wrap gap-x-4 gap-y-1">
               {viewed.tasks.map((t) => (
-                <li key={t.category}>
+                <li key={t.project}>
                   <a href={t.url} target="_blank" rel="noreferrer" className="text-info underline-offset-4 hover:underline">
-                    {t.category}
+                    {t.project}
                   </a>
                 </li>
               ))}
@@ -1066,7 +1066,7 @@ function LogworkLoader({
   }
 
   const myId = me.employee?.personnelId ?? '';
-  // Tháng này đứng đầu: người, hạng mục, bản nháp và hạn sửa lấy từ đây.
+  // Tháng này đứng đầu: người, dự án, bản nháp và hạn sửa lấy từ đây.
   const current = state.status === 'ready' ? state.data[0]! : null;
   const own = current !== null && current.person.personnelId === myId;
   // Link thẳng tới người không có trong bộ chọn (đã nghỉ): thêm người đó để ô chọn không trống.
@@ -1087,7 +1087,7 @@ function LogworkLoader({
       {own && current.drafts.length > 0 && (
         <DraftsPanel
           drafts={current.drafts}
-          categories={current.categories}
+          projects={current.projects}
           base={{ personnelId: current.person.personnelId }}
           act={writes.actFor(DRAFTS_NOTICE)}
           notice={writes.notice?.date === DRAFTS_NOTICE ? writes.notice : null}
