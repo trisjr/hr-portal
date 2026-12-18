@@ -60,7 +60,7 @@ export async function logworkMonth(
     closesAt: closesAt.toISOString(),
     closed: now >= closesAt,
   };
-  if (!mayLogwork(employee)) return { ...base, required: mustLogwork(employee), categories: [], days: [], drafts: [] };
+  if (!mayLogwork(employee)) return { ...base, required: mustLogwork(employee), projects: [], days: [], drafts: [] };
 
   const today = localDateOf(now);
   const from = firstDayOf(month);
@@ -92,7 +92,7 @@ export async function logworkMonth(
   return {
     ...base,
     required: mustLogwork(employee),
-    categories: activeProjectOptions(projects),
+    projects: activeProjectOptions(projects),
     days: days.reverse(),
     drafts: drafts.map(logworkDraftDto),
   };

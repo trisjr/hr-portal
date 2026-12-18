@@ -62,7 +62,7 @@ describe('Admin sync một Unit', () => {
       week: '2026-W48',
       unit: 'Ocean',
       people: [
-        { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', outcome: 'synced', error: null, tasks: [{ category: 'MS', url: s.tasks()[0]!.url }] },
+        { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', outcome: 'synced', error: null, tasks: [{ project: 'MS', url: s.tasks()[0]!.url }] },
       ],
     });
   });

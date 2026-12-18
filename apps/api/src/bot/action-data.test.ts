@@ -64,7 +64,7 @@ describe('parseActionData', () => {
   });
 
   test('punch Check-out nhận dòng logwork đang gõ của form: link tách theo dòng', () => {
-    const data = { ...samples.punch!.data, card: 'CHECK_OUT', category: 'Dev', content: 'Làm API', links: 'https://a.b\n\nhttps://c.d', detail: 'Chi tiết' };
+    const data = { ...samples.punch!.data, card: 'CHECK_OUT', project: 'Dev', content: 'Làm API', links: 'https://a.b\n\nhttps://c.d', detail: 'Chi tiết' };
     expect(parseActionData('punch', data)).toMatchObject({ project: 'Dev', content: 'Làm API', links: ['https://a.b', 'https://c.d'], detail: 'Chi tiết' });
   });
 

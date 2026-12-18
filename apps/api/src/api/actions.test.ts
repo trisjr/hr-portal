@@ -208,7 +208,7 @@ describe('POST /api/actions: logwork (#58)', () => {
       verb: 'addLogwork',
       personnelId: 'TNM001',
       workDate: DAY,
-      category: 'HR Portal',
+      project: 'HR Portal',
       content: '  Viết API logwork  ',
       links: 'https://github.com/tenomad/hr-portal/pull/1118',
       extra: 5,
@@ -222,7 +222,7 @@ describe('POST /api/actions: logwork (#58)', () => {
         shift: 'AFTERNOON',
         logworkEditor: {
           required: true,
-          categories: [
+          projects: [
             { name: 'HR Portal', description: 'Việc trên sản phẩm HR Portal' },
             { name: 'Internal', description: null },
           ],
@@ -230,7 +230,7 @@ describe('POST /api/actions: logwork (#58)', () => {
             {
               lineId: expect.any(String) as string,
               addedAt: h.clock.now().toISOString(),
-              category: 'HR Portal',
+              project: 'HR Portal',
               content: 'Viết API logwork',
               links: ['https://github.com/tenomad/hr-portal/pull/1118'],
               detail: null,
@@ -246,7 +246,7 @@ describe('POST /api/actions: logwork (#58)', () => {
   test('Chi tiết qua JSON (#291): thêm giữ xuống dòng; sửa không có khóa detail (tab cũ) giữ Chi tiết; detail rỗng thì xóa', async () => {
     const { h, post } = setup('17:40');
     await h.repos.logworkProjects.add('HR Portal');
-    const line = { personnelId: 'TNM001', workDate: DAY, category: 'HR Portal', content: 'Viết API', links: '' };
+    const line = { personnelId: 'TNM001', workDate: DAY, project: 'HR Portal', content: 'Viết API', links: '' };
     expect((await post({ verb: 'addLogwork', ...line, detail: ' Bước 1\nBước 2 ' })).status).toBe(200);
     const [added] = await h.repos.logworkEntries.listDay('TNM001', D);
     expect(added!.detail).toBe('Bước 1\nBước 2');
@@ -262,13 +262,45 @@ describe('POST /api/actions: logwork (#58)', () => {
   test('nội dung rỗng sau khi cắt khoảng trắng, thiếu, hoặc dài 501 ký tự: thẻ không hợp lệ, không ghi; 500 ký tự kèm khoảng trắng hai đầu thì nhận', async () => {
     const { h, post } = setup('17:40');
     await h.repos.logworkProjects.add('HR Portal');
-    const add = { verb: 'addLogwork', personnelId: 'TNM001', workDate: DAY, category: 'HR Portal' };
+    const add = { verb: 'addLogwork', personnelId: 'TNM001', workDate: DAY, project: 'HR Portal' };
     for (const body of [{ ...add, content: '   ' }, add, { ...add, content: 'x'.repeat(501) }]) {
       expect(await (await post(body)).json()).toEqual({ kind: 'message', text: 'Content must be 1 to 500 characters.' });
     }
     expect(await h.repos.logworkEntries.listDay('TNM001', D)).toEqual([]);
     expect(viewOf((await (await post({ ...add, content: `  ${'x'.repeat(500)}  ` })).json()) as ActionResultDto).kind).toBe('checkOut');
     expect((await h.repos.logworkEntries.listDay('TNM001', D)).map((e) => e.content)).toEqual(['x'.repeat(500)]);
+  });
+
+  test('addLogwork, editLogwork chỉ gửi trường cũ category (tab web cũ, #301): thẻ không hợp lệ, không ghi gì', async () => {
+    const { h, post } = setup('17:40');
+    await h.repos.logworkProjects.add('HR Portal');
+    const old = { personnelId: 'TNM001', workDate: DAY, category: 'HR Portal', content: 'Từ tab cũ', links: '' };
+    const invalid = { kind: 'message', text: 'This card is invalid or no longer usable.' };
+    expect(await (await post({ verb: 'addLogwork', ...old })).json()).toEqual(invalid);
+    expect(await h.repos.logworkEntries.listDay('TNM001', D)).toEqual([]);
+
+    await h.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: D, addedAt: h.clock.now(), project: 'HR Portal', content: 'Gốc', links: [], detail: null });
+    const before = await h.repos.logworkEntries.listDay('TNM001', D);
+    expect(await (await post({ verb: 'editLogwork', ...old, lineId: before[0]!.lineId })).json()).toEqual(invalid);
+    expect(await h.repos.logworkEntries.listDay('TNM001', D)).toEqual(before);
+  });
+
+  test('Check-out kèm dòng đang gõ chỉ có trường cũ category (tab web cũ, #301): báo lỗi, không lưu dòng, không ghi Out; gửi project thì lưu dòng và ghi Out', async () => {
+    const { h, post, recordOf } = setup('17:40');
+    await h.repos.logworkProjects.add('HR Portal');
+    const checkOut = { ...PUNCH, card: 'CHECK_OUT', shift: 'AFTERNOON', content: 'Viết API', links: '' };
+    expect(await (await post({ ...checkOut, category: 'HR Portal' })).json()).toEqual({
+      kind: 'message',
+      text: 'Not checked out. Your logwork line was not saved: Choose a project from the list.',
+    });
+    expect(await h.repos.logworkEntries.listDay('TNM001', D)).toEqual([]);
+    expect((await recordOf('TNM001'))?.outAfternoon ?? null).toBeNull();
+
+    expect(viewOf((await (await post({ ...checkOut, project: 'HR Portal' })).json()) as ActionResultDto)).toMatchObject({
+      kind: 'checkOut',
+      view: { state: { kind: 'done' }, logworkEditor: { entries: [{ project: 'HR Portal', content: 'Viết API' }] } },
+    });
+    expect((await recordOf('TNM001'))?.outAfternoon).toEqual(vn(DAY, '17:40'));
   });
 });
 
@@ -282,7 +314,7 @@ describe('POST /api/actions: logwork của người khác (#60)', () => {
       await h.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: D, addedAt: h.clock.now(), project: 'HR Portal', content: 'Gốc', links: [], detail: null });
       const before = await h.repos.logworkEntries.listDay('TNM001', D);
       const line = { personnelId: 'TNM001', workDate: DAY, lineId: before[0]!.lineId };
-      const fields = { category: 'HR Portal', content: 'Ghi đè' };
+      const fields = { project: 'HR Portal', content: 'Ghi đè' };
       for (const body of [
         { verb: 'addLogwork', personnelId: 'TNM001', workDate: DAY, ...fields },
         { verb: 'editLogwork', ...line, ...fields },
@@ -667,7 +699,7 @@ describe('POST /api/actions: Out trước giờ hết ca kèm Ghi chú mốc', (
       punchNotes: { outAfternoon: 'đón con' },
     });
     h.clock.set(vn(DAY, '16:05'));
-    await post({ verb: 'addLogwork', personnelId: 'TNM001', workDate: DAY, category: 'HR Portal', content: 'Viết API' });
+    await post({ verb: 'addLogwork', personnelId: 'TNM001', workDate: DAY, project: 'HR Portal', content: 'Viết API' });
     expect(await recordOf('TNM001')).toMatchObject({ logworkStatus: 'LOGGED', clickUpTasks: '[16:05] HR Portal — Viết API' });
   });
 

@@ -340,7 +340,7 @@ describe('Check-out', () => {
     t.clock.set(at('17:45'));
     const data = {
       ...action('CHECK_OUT', 'AFTERNOON'),
-      category: 'Dev',
+      project: 'Dev',
       content: '  Làm API  ',
       links: 'https://example.com/pr/1\n',
       detail: ' Đã xong ',
@@ -364,9 +364,9 @@ describe('Check-out', () => {
     const t = makeTestDeps(at('17:45'));
     await t.repos.logworkProjects.add('Dev');
     t.clock.set(at('17:45'));
-    const data = { ...action('CHECK_OUT', 'AFTERNOON'), category: 'Không có', content: 'Làm API', links: '', detail: '' };
+    const data = { ...action('CHECK_OUT', 'AFTERNOON'), project: 'Không có', content: 'Làm API', links: '', detail: '' };
     const result = await routeAction(t.deps, { actor: t.employee('TNM001'), verb: 'punch', data });
-    expect(messageOf(result)).toBe('Not checked out. Your logwork line was not saved: Choose a category from the list.');
+    expect(messageOf(result)).toBe('Not checked out. Your logwork line was not saved: Choose a project from the list.');
     expect(await t.repos.logworkEntries.listDay('TNM001', D)).toEqual([]);
     expect((await recordOf(t, 'TNM001'))?.outAfternoon ?? null).toBeNull();
   });

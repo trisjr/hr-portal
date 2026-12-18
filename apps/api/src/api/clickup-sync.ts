@@ -6,7 +6,6 @@ import { findUnit } from '../shared/model/unit.js';
 import type { ClickUpPort } from '../shared/ports/clickup.js';
 import { addDays, isoWeekOf, localDateOf, mondayOfIsoWeek, type IsoWeek } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
-import { clickUpTaskDto } from './serialize.js';
 
 export const CLICKUP_NO_UNIT = 'You are not in a Unit, so your logwork cannot be synced to ClickUp.';
 export const CLICKUP_NO_FOLDER = 'Your Unit has no ClickUp Folder yet. Ask an Admin to set one.';
@@ -43,7 +42,7 @@ export async function clickUpWeek(deps: ClickUpSiteDeps, employee: Employee, wee
     blockedReason: blocked,
     canSync: employee.clickUpSyncEnabled && (entries.length > 0 || archives.length > 0),
     lastSync: status && { at: status.at.toISOString(), outcome: status.outcome, error: status.error },
-    tasks: archiveTaskLinks(archives).map(clickUpTaskDto),
+    tasks: archiveTaskLinks(archives),
   };
 }
 
