@@ -33,12 +33,12 @@ async function setup(options: { clickUpArchiveEnabled?: boolean } = {}) {
     for (const id of personnelIds) h.repos.employees.update(h.people.find((p) => p.personnelId === id)!.id, { clickUpSyncEnabled: true });
     await h.cache.refresh();
   };
-  const addLine = (personnelId: string, date: string, category: string, content: string) =>
+  const addLine = (personnelId: string, date: string, project: string, content: string) =>
     h.repos.logworkEntries.add({
       personnelId,
       workDate: parseLocalDate(date),
       addedAt: vn(date, '09:00'),
-      category,
+      project,
       content,
       links: [],
       detail: null,
@@ -62,7 +62,7 @@ describe('Admin sync một Unit', () => {
       week: '2026-W48',
       unit: 'Ocean',
       people: [
-        { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', outcome: 'synced', error: null, tasks: [{ category: 'MS', url: s.tasks()[0]!.url }] },
+        { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', outcome: 'synced', error: null, tasks: [{ project: 'MS', url: s.tasks()[0]!.url }] },
       ],
     });
   });

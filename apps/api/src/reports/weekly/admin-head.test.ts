@@ -387,9 +387,9 @@ test('headWeekly: đếm số dòng logwork trong tuần ISO, cộng theo Unit, 
     // Nam: 3 dòng thứ 2 + 2 dòng thứ 5 = 5.
     ...['a', 'b', 'c'].map((c) => makeLogworkLine(id('an'), '2026-12-07', { content: c })),
     ...['d', 'e'].map((c) => makeLogworkLine(id('an'), '2026-12-10', { content: c })),
-    // Chương: 2 dòng cùng hạng mục và nội dung vẫn là 2.
-    makeLogworkLine(id('chi'), '2026-12-08', { category: 'Dev', content: 'Làm API' }),
-    makeLogworkLine(id('chi'), '2026-12-09', { category: 'Dev', content: 'Làm API' }),
+    // Chương: 2 dòng cùng dự án và nội dung vẫn là 2.
+    makeLogworkLine(id('chi'), '2026-12-08', { project: 'Dev', content: 'Làm API' }),
+    makeLogworkLine(id('chi'), '2026-12-09', { project: 'Dev', content: 'Làm API' }),
     // Ngoài tuần W50: không đếm.
     makeLogworkLine(id('an'), '2026-12-04'),
     makeLogworkLine(id('an'), '2026-12-14'),

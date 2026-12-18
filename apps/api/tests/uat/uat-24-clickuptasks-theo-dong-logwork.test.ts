@@ -10,7 +10,7 @@ import { checkOutOf, d, SiteSim, viewIn } from './support.js';
 
 /** Thứ 2. */
 const DAY = '2026-12-07';
-const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
+const LINE = { project: 'HR Portal', content: 'Viết API logwork' };
 const TASKS = '[17:32] HR Portal — Viết API logwork';
 
 /** TNM002 ghi tự nguyện. */
@@ -18,7 +18,7 @@ const EMPLOYEES = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM002' ? { .
 
 async function setup() {
   const h = createHarness({ now: vn(DAY, '07:55'), employees: EMPLOYEES });
-  await h.repos.logworkCategories.add(LINE.category);
+  await h.repos.logworkProjects.add(LINE.project);
   return { h, sim: new SiteSim(h) };
 }
 

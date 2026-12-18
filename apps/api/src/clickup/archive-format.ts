@@ -7,19 +7,19 @@ import { dayOfWeek, type IsoWeek, type LocalDate } from '../shared/time.js';
 const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 /**
- * Tên và mô tả markdown (tiếng Anh) của bản lưu ClickUp cho một người, một tuần, một hạng mục (#103). `days`: ngày làm
- * việc của người đó trong tuần; ngày có dòng mà không nằm trong `days` vẫn có mục. `entries`: các dòng của hạng mục này.
+ * Tên và mô tả markdown (tiếng Anh) của bản lưu ClickUp cho một người, một tuần, một dự án (#103). `days`: ngày làm
+ * việc của người đó trong tuần; ngày có dòng mà không nằm trong `days` vẫn có mục. `entries`: các dòng của dự án này.
  */
 export function formatClickUpArchive(a: {
   displayName: string;
-  category: string;
+  project: string;
   week: IsoWeek;
   days: LocalDate[];
   entries: LogworkEntry[];
 }): ClickUpTaskContent {
   const week = isoWeekLabel(a.week);
   const dates = [...new Set([...a.days, ...a.entries.map((e) => e.workDate)])].sort();
-  const parts = [`# Logwork ${week} — ${a.displayName} — ${a.category}`];
+  const parts = [`# Logwork ${week} — ${a.displayName} — ${a.project}`];
   for (const date of dates) {
     parts.push(`### ${WEEKDAY_NAMES[dayOfWeek(date) - 1]} (${date})`);
     const lines = a.entries
@@ -29,7 +29,7 @@ export function formatClickUpArchive(a: {
     if (lines.length > 0) parts.push(lines.join('\n'));
   }
   return {
-    name: `${a.category} - ${a.displayName} - ${week} - Logwork`,
+    name: `${a.project} - ${a.displayName} - ${week} - Logwork`,
     markdownDescription: `${parts.join('\n\n')}\n`,
   };
 }

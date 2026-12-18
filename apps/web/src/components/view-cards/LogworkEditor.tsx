@@ -1,4 +1,4 @@
-import type { CheckOutViewDto, LogworkCategoryOptionDto, LogworkEditorDto, LogworkEntryDto } from '@hr-portal/contract';
+import type { CheckOutViewDto, LogworkEditorDto, LogworkEntryDto, LogworkProjectOptionDto } from '@hr-portal/contract';
 import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
 import ChevronDownIcon from '~icons/solar/alt-arrow-down-linear';
 import ClipboardListIcon from '~icons/solar/clipboard-list-linear';
@@ -31,7 +31,7 @@ import { cn } from '@/lib/utils';
 import { busyProps, type Act } from './shared';
 
 /** Các ô của form một dòng. `links`: mỗi link một dòng, như lượt ghi gửi lên. `detail`: Chi tiết dòng logwork, `""` khi không có. */
-export type LineFields = { category: string; content: string; links: string; detail: string };
+export type LineFields = { project: string; content: string; links: string; detail: string };
 
 /** Độ dài tối đa của Chi tiết sau khi cắt khoảng trắng, như server; lời báo giống lời báo của server. */
 const DETAIL_MAX = 5000;
@@ -54,7 +54,7 @@ function isHttpLink(s: string): boolean {
 }
 
 /**
- * Form một dòng logwork. Nút gửi khóa khi thiếu hạng mục, nội dung rỗng sau khi cắt khoảng trắng, có link không phải
+ * Form một dòng logwork. Nút gửi khóa khi thiếu dự án, nội dung rỗng sau khi cắt khoảng trắng, có link không phải
  * `http(s)`, Chi tiết quá 5.000 ký tự sau khi cắt khoảng trắng (báo lỗi dưới ô, không cắt bớt chữ đã dán), hoặc chưa đổi
  * gì so với `initial`. Gửi nội dung đã cắt khoảng trắng và các link không trống, mỗi link một dòng.
  * Luôn gửi `detail` đã cắt khoảng trắng, kể cả `""` khi xóa hết: server chỉ giữ Chi tiết cũ khi thiếu khóa.
@@ -63,7 +63,7 @@ function isHttpLink(s: string): boolean {
  */
 export function LineForm({
   name,
-  categories,
+  projects,
   initial,
   submitLabel,
   busyKey,
@@ -74,7 +74,7 @@ export function LineForm({
   variant = 'panel',
 }: {
   name: string;
-  categories: LogworkCategoryOptionDto[];
+  projects: LogworkProjectOptionDto[];
   initial: LineFields;
   submitLabel: string;
   busyKey: string;
@@ -84,37 +84,37 @@ export function LineForm({
   onDraftChange?: (fields: LineFields | null) => void;
   variant?: 'panel' | 'dialog';
 }) {
-  const [category, setCategory] = useState(initial.category);
+  const [project, setProject] = useState(initial.project);
   const [content, setContent] = useState(initial.content);
   const [links, setLinks] = useState(initial.links);
   const [detail, setDetail] = useState(initial.detail);
   const linkList = linesOf(links);
   const badLink = linkList.some((l) => !isHttpLink(l));
   const fields: LineFields = {
-    category,
+    project,
     content: content.trim(),
     links: linkList.join('\n'),
     detail: detail.trim(),
   };
   const unchanged =
-    fields.category === initial.category &&
+    fields.project === initial.project &&
     fields.content === initial.content &&
     fields.links === initial.links &&
     fields.detail === initial.detail;
   const detailTooLong = fields.detail.length > DETAIL_MAX;
-  const ready = category !== '' && fields.content !== '' && !badLink && !detailTooLong && !unchanged;
+  const ready = project !== '' && fields.content !== '' && !badLink && !detailTooLong && !unchanged;
   const busy = busyProps(act, busyKey);
   // FormField gắn id cho con trực tiếp (Select gốc không dựng phần tử), nên trigger nhận cùng id để nhãn trỏ tới nó.
-  const categoryId = useId();
-  // Dòng đang sửa giữ hạng mục hiện tại dù đã ngừng dùng hay đổi tên (#67); hạng mục đó không có mô tả.
-  const names = categories.map((c) => c.name);
-  const options = initial.category !== '' && !names.includes(initial.category) ? [initial.category, ...names] : names;
-  const description = categories.find((c) => c.name === category)?.description ?? undefined;
+  const projectId = useId();
+  // Dòng đang sửa giữ dự án hiện tại dù đã ngừng dùng hay đổi tên (#67); dự án đó không có mô tả.
+  const names = projects.map((p) => p.name);
+  const options = initial.project !== '' && !names.includes(initial.project) ? [initial.project, ...names] : names;
+  const description = projects.find((p) => p.name === project)?.description ?? undefined;
 
   const hasDraft = fields.content !== '' || fields.links !== '' || fields.detail !== '';
   useEffect(() => {
-    onDraftChange?.(hasDraft ? { category, content: fields.content, links: fields.links, detail: fields.detail } : null);
-  }, [onDraftChange, hasDraft, category, fields.content, fields.links, fields.detail]);
+    onDraftChange?.(hasDraft ? { project, content: fields.content, links: fields.links, detail: fields.detail } : null);
+  }, [onDraftChange, hasDraft, project, fields.content, fields.links, fields.detail]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -128,17 +128,17 @@ export function LineForm({
       className={cn('flex flex-col gap-3', variant === 'panel' && 'rounded-md border bg-muted/30 p-3')}
     >
       <FormField
-        label="Category"
-        hint={options.length === 0 ? 'No logwork categories yet. Ask Admin to add one.' : description}
+        label="Project"
+        hint={options.length === 0 ? 'No logwork projects yet. Ask Admin to add one.' : description}
       >
-        <Select value={category} onValueChange={setCategory} disabled={options.length === 0} {...{ id: categoryId }}>
-          <SelectTrigger id={categoryId} className="w-full">
-            <SelectValue placeholder="Choose a category" />
+        <Select value={project} onValueChange={setProject} disabled={options.length === 0} {...{ id: projectId }}>
+          <SelectTrigger id={projectId} className="w-full">
+            <SelectValue placeholder="Choose a project" />
           </SelectTrigger>
           <SelectContent>
-            {options.map((c) => (
-              <SelectItem key={c} value={c}>
-                {c}
+            {options.map((p) => (
+              <SelectItem key={p} value={p}>
+                {p}
               </SelectItem>
             ))}
           </SelectContent>
@@ -150,8 +150,8 @@ export function LineForm({
           maxLength={500}
           rows={2}
           placeholder="What did you finish?"
-          // Dialog đã có hạng mục (sửa dòng, hay thêm dòng tiếp theo): vào thẳng ô nội dung.
-          autoFocus={variant === 'dialog' && initial.category !== ''}
+          // Dialog đã có dự án (sửa dòng, hay thêm dòng tiếp theo): vào thẳng ô nội dung.
+          autoFocus={variant === 'dialog' && initial.project !== ''}
           value={content}
           onChange={(e) => setContent(e.target.value)}
         />
@@ -240,7 +240,7 @@ export function LineDialog({
 }
 
 /** Khóa React của một dòng theo cả nội dung: sửa thành công thì dòng dựng lại và đóng form sửa. */
-export const entryKey = (e: LogworkEntryDto) => [e.lineId, e.category, e.content, e.detail ?? '', ...e.links].join('|');
+export const entryKey = (e: LogworkEntryDto) => [e.lineId, e.project, e.content, e.detail ?? '', ...e.links].join('|');
 
 /** Nhãn link được xuống dòng ngay sau dấu "/" cuối, không cắt giữa chữ như `break-all`. */
 function LinkText({ label }: { label: string }) {
@@ -320,7 +320,7 @@ function List({ ordered, className, children }: { ordered: boolean; className?: 
 }
 
 /**
- * Phần chữ của một dòng logwork: giờ thêm (kèm ngày khi ghi bù), hạng mục, nội dung, link rút gọn, rồi nút "Details" và Chi
+ * Phần chữ của một dòng logwork: giờ thêm (kèm ngày khi ghi bù), dự án, nội dung, link rút gọn, rồi nút "Details" và Chi
  * tiết (`DetailText`). Link đứng ngay dưới nội dung nên mở Chi tiết không đẩy link đi xa; nút nằm sát trên Chi tiết nó mở.
  * Chi tiết mặc định thu gọn (có thể rất dài); dòng không có Chi tiết thì không có nút.
  */
@@ -333,8 +333,8 @@ export function EntryBody({ entry, workDate, actions }: { entry: LogworkEntryDto
         <time dateTime={entry.addedAt} className="font-mono text-xs text-muted-foreground tabular-nums">
           {formatLogworkStamp(workDate, entry.addedAt)}
         </time>
-        <span className="text-xs font-semibold text-foreground">{entry.category}</span>
-        {/* Nút nằm cùng hàng giờ và hạng mục để nội dung dùng hết bề ngang; lề âm giữ vùng bấm 44px mà hàng không cao thêm. */}
+        <span className="text-xs font-semibold text-foreground">{entry.project}</span>
+        {/* Nút nằm cùng hàng giờ và dự án để nội dung dùng hết bề ngang; lề âm giữ vùng bấm 44px mà hàng không cao thêm. */}
         {actions !== undefined && <div className="-my-2 ml-auto flex shrink-0">{actions}</div>}
       </div>
       <p className="text-sm break-words whitespace-pre-wrap text-foreground">{entry.content}</p>
@@ -376,16 +376,16 @@ export function EntryBody({ entry, workDate, actions }: { entry: LogworkEntryDto
   );
 }
 
-/** Một dòng logwork (`EntryBody`): sửa trong dialog, xóa sau khi xác nhận, nút ở hàng giờ và hạng mục. `readOnly`: không có nút. */
+/** Một dòng logwork (`EntryBody`): sửa trong dialog, xóa sau khi xác nhận, nút ở hàng giờ và dự án. `readOnly`: không có nút. */
 export function EntryRow({
   entry,
-  categories,
+  projects,
   base,
   act,
   readOnly = false,
 }: {
   entry: LogworkEntryDto;
-  categories: LogworkCategoryOptionDto[];
+  projects: LogworkProjectOptionDto[];
   base: { personnelId: string; workDate: string };
   act: Act;
   readOnly?: boolean;
@@ -412,8 +412,8 @@ export function EntryRow({
         <LineForm
           variant="dialog"
           name="Edit logwork line"
-          categories={categories}
-          initial={{ category: entry.category, content: entry.content, links: entry.links.join('\n'), detail: entry.detail ?? '' }}
+          projects={projects}
+          initial={{ project: entry.project, content: entry.content, links: entry.links.join('\n'), detail: entry.detail ?? '' }}
           submitLabel="Save"
           busyKey={editKey}
           act={act}
@@ -431,7 +431,7 @@ export function EntryRow({
           <AlertDialogHeader>
             <AlertDialogTitle className="font-display">Delete this logwork line?</AlertDialogTitle>
             <AlertDialogDescription className="break-words">
-              {entry.category}: {entry.content}
+              {entry.project}: {entry.content}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -472,7 +472,7 @@ export function LogworkEditorBlock({
   /** Dòng đang gõ ở form thêm dòng, để nút Check-out gửi kèm (`LineForm`). */
   onDraftChange?: (fields: LineFields | null) => void;
 }) {
-  const { required, categories, entries } = editor;
+  const { required, projects, entries } = editor;
   const base = { personnelId: v.personnelId, workDate: v.workDate };
   const count = entries.length;
   const [open, setOpen] = useState(false);
@@ -531,7 +531,7 @@ export function LogworkEditorBlock({
             <EntryRow
               key={entryKey(e)}
               entry={e}
-              categories={categories}
+              projects={projects}
               base={base}
               act={act}
             />
@@ -543,8 +543,8 @@ export function LogworkEditorBlock({
       <LineForm
         key={entries.map((e) => e.lineId).join(' ')}
         name="Add logwork"
-        categories={categories}
-        initial={{ category: '', content: '', links: '', detail: '' }}
+        projects={projects}
+        initial={{ project: '', content: '', links: '', detail: '' }}
         submitLabel="Add line"
         busyKey="logwork-add"
         act={act}

@@ -44,12 +44,12 @@ async function setup(o: { now: Date; enabled?: string[]; folders?: Record<string
 }
 
 /** Thêm một dòng logwork của `personnelId` cho ngày `date`, ghi lúc 17:00 ngày đó. */
-const addLine = (h: Harness, personnelId: string, date: string, category: string, content: string) =>
+const addLine = (h: Harness, personnelId: string, date: string, project: string, content: string) =>
   h.repos.logworkEntries.add({
     personnelId,
     workDate: parseLocalDate(date),
     addedAt: vn(date, '17:00'),
-    category,
+    project,
     content,
     links: [],
     detail: null,

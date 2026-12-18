@@ -89,7 +89,7 @@ export interface LogworkEntryDto {
   lineId: string;
   /** Lúc bấm thêm dòng; sửa dòng không đổi. */
   addedAt: IsoDateTime;
-  category: string;
+  project: string;
   content: string;
   /** URL `http(s)`, theo thứ tự nhập. */
   links: string[];
@@ -97,8 +97,8 @@ export interface LogworkEntryDto {
   detail: string | null;
 }
 
-/** Một hạng mục đang dùng trong ô chọn của form logwork: lượt ghi gửi `name`; `description` hiện dưới ô chọn, `null` khi chưa có. */
-export interface LogworkCategoryOptionDto {
+/** Một dự án đang dùng trong ô chọn của form logwork: lượt ghi gửi `name`; `description` hiện dưới ô chọn, `null` khi chưa có. */
+export interface LogworkProjectOptionDto {
   name: string;
   description: string | null;
 }
@@ -110,8 +110,8 @@ export interface LogworkCategoryOptionDto {
 export interface LogworkEditorDto {
   /** Người xem phải logwork; `false` là ghi tự nguyện, không có cảnh báo chưa có logwork. */
   required: boolean;
-  /** Hạng mục đang dùng, theo thứ tự Admin đặt; rỗng thì form hiện thông báo và không thêm được dòng. */
-  categories: LogworkCategoryOptionDto[];
+  /** Dự án đang dùng, theo thứ tự Admin đặt; rỗng thì form hiện thông báo và không thêm được dòng. */
+  projects: LogworkProjectOptionDto[];
   /** Theo giờ; rỗng mà `required` thì hiện cảnh báo chưa có logwork. */
   entries: LogworkEntryDto[];
 }
@@ -131,7 +131,7 @@ export interface LogworkDraftDto {
   draftId: string;
   /** Lúc agent tạo bản nháp; dòng logwork khi xác nhận có giờ lúc xác nhận. */
   createdAt: IsoDateTime;
-  category: string;
+  project: string;
   content: string;
   links: string[];
   /** Chi tiết dòng logwork của bản nháp: chữ thuần, giữ xuống dòng; `null` khi không có. Xác nhận thì đi theo sang dòng. */
@@ -162,8 +162,8 @@ export interface LogworkMonthDto {
   closesAt: IsoDateTime;
   /** Đã qua `closesAt`: tháng chỉ còn xem, không có nút thêm, sửa, xóa. */
   closed: boolean;
-  /** Hạng mục đang dùng cho form thêm dòng, theo thứ tự Admin đặt. */
-  categories: LogworkCategoryOptionDto[];
+  /** Dự án đang dùng cho form thêm dòng, theo thứ tự Admin đặt. */
+  projects: LogworkProjectOptionDto[];
   /** Ngày làm việc của người xem trong tháng, tới hôm nay, mới nhất trước. */
   days: LogworkDayDto[];
   /**
@@ -220,8 +220,8 @@ export interface ClickUpSyncWeekDto {
   canSync: boolean;
   /** Lần sync gần nhất của tuần này; chưa sync thì `null`. */
   lastSync: { at: IsoDateTime; outcome: ClickUpSyncOutcomeDto; error: string | null } | null;
-  /** Bản lưu ClickUp của tuần, mỗi hạng mục một task, theo tên hạng mục. */
-  tasks: { category: string; url: string }[];
+  /** Bản lưu ClickUp của tuần, mỗi dự án một task, theo tên dự án. */
+  tasks: { project: string; url: string }[];
 }
 
 /**
@@ -238,7 +238,7 @@ export interface AdminClickUpSyncDto {
     fullName: string;
     outcome: ClickUpSyncOutcomeDto;
     error: string | null;
-    tasks: { category: string; url: string }[];
+    tasks: { project: string; url: string }[];
   }[];
 }
 
@@ -355,7 +355,7 @@ export type ActionRequestDto =
        * Dòng logwork đang gõ ở form Check-out, chưa bấm thêm: server lưu dòng trước rồi mới ghi mốc. Cùng nghĩa với
        * `addLogwork` (`links` mỗi link một dòng); không gửi thì chỉ ghi mốc.
        */
-      category?: string;
+      project?: string;
       content?: string;
       links?: string;
       detail?: string;
@@ -372,7 +372,7 @@ export type ActionRequestDto =
       verb: 'addLogwork';
       personnelId: string;
       workDate: LocalDateStr;
-      category: string;
+      project: string;
       content?: string;
       links: string;
       /** Chi tiết dòng logwork; không gửi thì dòng không có Chi tiết. */
@@ -383,7 +383,7 @@ export type ActionRequestDto =
       personnelId: string;
       workDate: LocalDateStr;
       lineId: string;
-      category: string;
+      project: string;
       content?: string;
       links: string;
       /** Không gửi thì giữ Chi tiết đang lưu (tab cũ chưa biết trường này); `""` thì xóa. Web mới luôn gửi. */
@@ -396,7 +396,7 @@ export type ActionRequestDto =
       verb: 'editDraft';
       personnelId: string;
       draftId: string;
-      category: string;
+      project: string;
       content?: string;
       links: string;
       /** Không gửi thì giữ Chi tiết đang lưu của bản nháp (tab cũ chưa biết trường này); `""` thì xóa. Web mới luôn gửi. */
@@ -640,16 +640,16 @@ export interface EmployeeErrorDto extends ApiError {
 }
 
 /**
- * Một hạng mục logwork trên trang Hạng mục của Admin (`/api/admin/logwork-categories`), theo thứ tự hiển thị.
+ * Một dự án logwork trên trang Logwork projects của Admin (`/api/admin/logwork-projects`), theo thứ tự hiển thị.
  * `active = false`: ngừng dùng, không hiện trên form thêm dòng nhưng các dòng đã có vẫn giữ tên và vẫn tính.
  */
-export interface LogworkCategoryDto {
+export interface LogworkProjectDto {
   id: string;
   name: string;
   active: boolean;
   /** Mã ClickUp: chữ ngắn thay cho tên trong tên bản lưu ClickUp; `null` khi chưa có. */
   code: string | null;
-  /** Mô tả: chữ thuần giải thích hạng mục dùng cho việc gì; `null` khi chưa có. */
+  /** Mô tả: chữ thuần giải thích dự án dùng cho việc gì; `null` khi chưa có. */
   description: string | null;
 }
 

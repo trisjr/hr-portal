@@ -6,7 +6,7 @@ import type { MonthRef } from '../jobs/types.js';
 import { loadCalendar } from '../shared/calendar.js';
 import { mayLogwork, mustLogwork, type Employee } from '../shared/model/employee.js';
 import { sameUnit } from '../shared/model/unit.js';
-import { activeCategoryOptions, type LogworkEntry } from '../shared/model/logwork.js';
+import { activeProjectOptions, type LogworkEntry } from '../shared/model/logwork.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { proxyLabel } from './admin.js';
@@ -60,20 +60,20 @@ export async function logworkMonth(
     closesAt: closesAt.toISOString(),
     closed: now >= closesAt,
   };
-  if (!mayLogwork(employee)) return { ...base, required: mustLogwork(employee), categories: [], days: [], drafts: [] };
+  if (!mayLogwork(employee)) return { ...base, required: mustLogwork(employee), projects: [], days: [], drafts: [] };
 
   const today = localDateOf(now);
   const from = firstDayOf(month);
   const last = lastDayOf(month);
   const to = last < today ? last : today;
   const pid = employee.personnelId;
-  const [calendar, leaves, requests, entries, drafts, categories] = await Promise.all([
+  const [calendar, leaves, requests, entries, drafts, projects] = await Promise.all([
     loadCalendar(deps, from, to),
     deps.leaves.listInRange(from, to),
     deps.requests.listInRange(from, to),
     deps.logworkEntries.listRange(pid, from, to),
     o.owner ? deps.logworkDrafts.list(pid) : Promise.resolve([]),
-    deps.logworkCategories.list(),
+    deps.logworkProjects.list(),
   ]);
   const byDate = new Map<LocalDate, LogworkEntry[]>();
   for (const e of entries) byDate.set(e.workDate, [...(byDate.get(e.workDate) ?? []), e]);
@@ -92,7 +92,7 @@ export async function logworkMonth(
   return {
     ...base,
     required: mustLogwork(employee),
-    categories: activeCategoryOptions(categories),
+    projects: activeProjectOptions(projects),
     days: days.reverse(),
     drafts: drafts.map(logworkDraftDto),
   };

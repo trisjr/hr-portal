@@ -73,10 +73,10 @@ describe('GET /api/events: today khi Admin quyết đơn của người đó', (
 describe('GET /api/events: today khi dòng Logwork đổi', () => {
   test('X thêm, sửa, xóa dòng Logwork: mỗi lần stream của X nhận today, Y không', async () => {
     const { open, act, actJson, pg, service } = await setup('08:05');
-    await pg.repos.logworkCategories.add('Phát triển');
+    await pg.repos.logworkProjects.add('Phát triển');
     const x = await open('TNM001');
     const y = await open('TNM002');
-    const line = { personnelId: 'TNM001', workDate: REALTIME_DAY, category: 'Phát triển', content: 'Làm trang Today', links: [] };
+    const line = { personnelId: 'TNM001', workDate: REALTIME_DAY, project: 'Phát triển', content: 'Làm trang Today', links: [] };
     const step = async (body: Record<string, unknown>) => {
       const before = x.signals.length;
       expect((await actJson('TNM001', body)).status).toBe(200);

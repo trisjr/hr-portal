@@ -15,13 +15,13 @@ const D = parseLocalDate(DAY);
 
 async function setup() {
   const h = createHarness({ now: vn(DAY, '17:40'), employees: FIXTURE_EMPLOYEES });
-  await h.repos.logworkCategories.add('HR Portal');
+  await h.repos.logworkProjects.add('HR Portal');
   const person = (id: string) => h.people.find((p) => p.personnelId === id)!;
   const write = (id: string, w: Parameters<typeof writeLogwork>[2]) => writeLogwork(h.botDeps, person(id), w);
   return { h, write };
 }
 
-const LINE = { category: 'HR Portal', content: 'Viết API logwork', links: [] as string[] };
+const LINE = { project: 'HR Portal', content: 'Viết API logwork', links: [] as string[] };
 
 describe('writeLogwork', () => {
   test('thêm, sửa: trả dòng vừa ghi kèm lineId và các dòng của ngày', async () => {

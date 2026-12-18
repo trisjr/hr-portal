@@ -7,7 +7,7 @@ interface Row {
   id: number;
   personnel_id: string;
   created_at: Date;
-  category: string;
+  project: string;
   content: string;
   links: string[];
   detail: string | null;
@@ -24,7 +24,7 @@ function toDraft(r: Row): LogworkDraft {
     draftId: `${PREFIX}${r.id}`,
     personnelId: r.personnel_id,
     createdAt: r.created_at,
-    category: r.category,
+    project: r.project,
     content: r.content,
     links: r.links,
     detail: r.detail,
@@ -45,9 +45,9 @@ export class PgLogworkDraftRepo implements LogworkDraftRepo {
 
   async add(d: Omit<LogworkDraft, 'draftId'>): Promise<LogworkDraft> {
     const { rows } = await this.db.query<Row>(
-      `INSERT INTO logwork_drafts (personnel_id, created_at, category, content, links, token_id, request_id, detail)
+      `INSERT INTO logwork_drafts (personnel_id, created_at, project, content, links, token_id, request_id, detail)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
-      [d.personnelId, d.createdAt, d.category, d.content, JSON.stringify(d.links), d.tokenId, d.requestId, d.detail],
+      [d.personnelId, d.createdAt, d.project, d.content, JSON.stringify(d.links), d.tokenId, d.requestId, d.detail],
     );
     return toDraft(rows[0]!);
   }
@@ -64,9 +64,9 @@ export class PgLogworkDraftRepo implements LogworkDraftRepo {
     const id = idOf(key.draftId);
     if (id === null) return null;
     const { rows } = await this.db.query<Row>(
-      `UPDATE logwork_drafts SET category = $3, content = $4, links = $5, detail = $6
+      `UPDATE logwork_drafts SET project = $3, content = $4, links = $5, detail = $6
        WHERE id = $1 AND personnel_id = $2 RETURNING *`,
-      [id, key.personnelId, f.category, f.content, JSON.stringify(f.links), f.detail],
+      [id, key.personnelId, f.project, f.content, JSON.stringify(f.links), f.detail],
     );
     return rows[0] ? toDraft(rows[0]) : null;
   }

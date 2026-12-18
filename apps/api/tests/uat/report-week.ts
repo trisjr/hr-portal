@@ -14,10 +14,10 @@ const LATE: Record<string, string> = { 'TNM001 2026-12-08': '08:20', 'TNM001 202
 export async function reportWeek() {
   const h = createHarness({ now: vn(WEEK[0]!, '07:55'), goLiveDate: d(WEEK[0]!) });
   const sim = new SiteSim(h);
-  await h.repos.logworkCategories.add('Dev');
+  await h.repos.logworkProjects.add('Dev');
   const line = (day: string, content: string): ClockEvent => ({
     at: vn(day, '17:40'),
-    run: () => sim.addLogworkOn('TNM001', day, { category: 'Dev', content }),
+    run: () => sim.addLogworkOn('TNM001', day, { project: 'Dev', content }),
   });
   const events: ClockEvent[] = [
     ...WEEK.flatMap((day) =>

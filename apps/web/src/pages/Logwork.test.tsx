@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { routes } from '@/App';
 import { SessionProvider } from '@/session';
 import { bodyOf, callsTo, json, liveEvents, mockApi, renderRoute } from '@/test-utils';
-import { LOGWORK_CATEGORIES } from '@/testing/logwork';
+import { LOGWORK_PROJECTS } from '@/testing/logwork';
 import { meDto, memberMe } from '@/testing/me';
 import { checkOutView } from '@/testing/today';
 
@@ -39,7 +39,7 @@ const month = (over: Partial<LogworkMonthDto> = {}): LogworkMonthDto => ({
   required: true,
   closesAt: '2027-01-01T03:30:00.000Z',
   closed: false,
-  categories: [
+  projects: [
     { name: 'Dev', description: null },
     { name: 'Review', description: null },
   ],
@@ -52,7 +52,7 @@ const month = (over: Partial<LogworkMonthDto> = {}): LogworkMonthDto => ({
         {
           lineId: 'L1',
           addedAt: '2026-12-08T02:10:00.000Z',
-          category: 'Dev',
+          project: 'Dev',
           content: 'Build the logwork page',
           links: ['https://github.com/tenomad/hr-portal/pull/1118'],
           detail: null,
@@ -60,7 +60,7 @@ const month = (over: Partial<LogworkMonthDto> = {}): LogworkMonthDto => ({
         {
           lineId: 'L2',
           addedAt: '2026-12-10T01:30:00.000Z',
-          category: 'Review',
+          project: 'Review',
           content: 'Review the export PR',
           links: ['https://docs.example.com/specs/logwork/v2/final-design-notes'],
           detail: null,
@@ -163,7 +163,7 @@ test('thêm dòng cho một ngày: gửi addLogwork với ngày đó rồi tải
   renderRoute(`/logwork/${MONTH}`);
   fireEvent.click(within(await screen.findByRole('region', { name: DEC_7 })).getByRole('button', { name: 'Add line' }));
   const form = within(screen.getByRole('dialog', { name: 'Add logwork' })).getByRole('form', { name: 'Add logwork' });
-  fireEvent.keyDown(within(form).getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
+  fireEvent.keyDown(within(form).getByRole('combobox', { name: 'Project' }), { key: 'ArrowDown' });
   fireEvent.click(await screen.findByRole('option', { name: 'Review' }));
   fireEvent.change(within(form).getByRole('textbox', { name: 'Content' }), { target: { value: '  Review the leave flow  ' } });
   fireEvent.change(within(form).getByRole('textbox', { name: 'Links' }), {
@@ -177,7 +177,7 @@ test('thêm dòng cho một ngày: gửi addLogwork với ngày đó rồi tải
     verb: 'addLogwork',
     personnelId: 'P1',
     workDate: '2026-12-07',
-    category: 'Review',
+    project: 'Review',
     content: 'Review the leave flow',
     links: 'https://github.com/tenomad/hr-portal/pull/7\nhttps://docs.example.com/a',
     detail: '',
@@ -193,8 +193,8 @@ describe('Chi tiết dòng logwork (#291)', () => {
           date: '2026-12-09',
           onLeave: false,
           entries: [
-            { lineId: 'L9', addedAt: '2026-12-09T02:00:00.000Z', category: 'Dev', content: 'API logwork', links: [], detail: DETAIL },
-            { lineId: 'L10', addedAt: '2026-12-09T03:00:00.000Z', category: 'Dev', content: 'Họp', links: [], detail: null },
+            { lineId: 'L9', addedAt: '2026-12-09T02:00:00.000Z', project: 'Dev', content: 'API logwork', links: [], detail: DETAIL },
+            { lineId: 'L10', addedAt: '2026-12-09T03:00:00.000Z', project: 'Dev', content: 'Họp', links: [], detail: null },
           ],
         },
       ],
@@ -207,7 +207,7 @@ describe('Chi tiết dòng logwork (#291)', () => {
     const form = within(within(screen.getByRole('dialog', { name: 'Add logwork' })).getByRole('form', { name: 'Add logwork' }));
     expect(form.getAllByRole('textbox').map((t) => t.getAttribute('name'))).toEqual(['content', 'detail', 'links']);
     expect(form.getByText('0/5000')).toBeInTheDocument();
-    fireEvent.keyDown(form.getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
+    fireEvent.keyDown(form.getByRole('combobox', { name: 'Project' }), { key: 'ArrowDown' });
     fireEvent.click(await screen.findByRole('option', { name: 'Dev' }));
     fireEvent.change(form.getByRole('textbox', { name: 'Content' }), { target: { value: 'API logwork' } });
     fireEvent.change(form.getByRole('textbox', { name: 'Details' }), { target: { value: `\n${DETAIL}  ` } });
@@ -222,7 +222,7 @@ describe('Chi tiết dòng logwork (#291)', () => {
     renderRoute(`/logwork/${MONTH}`);
     fireEvent.click(within(await screen.findByRole('region', { name: DEC_9 })).getByRole('button', { name: 'Add line' }));
     const form = within(within(screen.getByRole('dialog', { name: 'Add logwork' })).getByRole('form', { name: 'Add logwork' }));
-    fireEvent.keyDown(form.getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
+    fireEvent.keyDown(form.getByRole('combobox', { name: 'Project' }), { key: 'ArrowDown' });
     fireEvent.click(await screen.findByRole('option', { name: 'Dev' }));
     fireEvent.change(form.getByRole('textbox', { name: 'Content' }), { target: { value: 'API logwork' } });
     const details = form.getByRole('textbox', { name: 'Details' });
@@ -280,7 +280,7 @@ describe('Chi tiết dòng logwork (#291)', () => {
       personnelId: 'P1',
       workDate: '2026-12-09',
       lineId: 'L9',
-      category: 'Dev',
+      project: 'Dev',
       content: 'API logwork',
       links: '',
       detail: '',
@@ -301,17 +301,17 @@ describe('Chi tiết dòng logwork (#291)', () => {
   });
 });
 
-test('chọn hạng mục có mô tả: mô tả hiện dưới ô chọn, đổi theo hạng mục; hạng mục không có mô tả thì không hiện gì', async () => {
+test('chọn dự án có mô tả: mô tả hiện dưới ô chọn, đổi theo dự án; dự án không có mô tả thì không hiện gì', async () => {
   setup(
     month({
-      categories: LOGWORK_CATEGORIES.map((c) => (c.name === 'Dev' ? { ...c, description: 'Viết và sửa code' } : c)),
+      projects: LOGWORK_PROJECTS.map((p) => (p.name === 'Dev' ? { ...p, description: 'Viết và sửa code' } : p)),
     }),
   );
   renderRoute(`/logwork/${MONTH}`);
   fireEvent.click(within(await screen.findByRole('region', { name: DEC_9 })).getByRole('button', { name: 'Add line' }));
   const form = within(within(screen.getByRole('dialog', { name: 'Add logwork' })).getByRole('form', { name: 'Add logwork' }));
   const pick = async (name: string) => {
-    fireEvent.keyDown(form.getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
+    fireEvent.keyDown(form.getByRole('combobox', { name: 'Project' }), { key: 'ArrowDown' });
     fireEvent.click(await screen.findByRole('option', { name }));
   };
   const shown = () => ['Viết và sửa code', 'Đọc và góp ý PR của người khác'].filter((d) => form.queryByText(d) !== null);
@@ -327,15 +327,15 @@ test('chọn hạng mục có mô tả: mô tả hiện dưới ô chọn, đổ
   expect(shown()).toEqual([]);
 });
 
-test('sửa dòng mang hạng mục đã ngừng dùng hoặc đổi tên: form mở với hạng mục đó, không hiện mô tả, gửi lại tên đó', async () => {
+test('sửa dòng mang dự án đã ngừng dùng hoặc đổi tên: form mở với dự án đó, không hiện mô tả, gửi lại tên đó', async () => {
   const mock = setup(
     month({
-      categories: [{ name: 'Dev', description: 'Viết và sửa code' }],
+      projects: [{ name: 'Dev', description: 'Viết và sửa code' }],
       days: [
         {
           date: '2026-12-09',
           onLeave: false,
-          entries: [{ lineId: 'L9', addedAt: '2026-12-09T02:00:00.000Z', category: 'Development', content: 'Old work', links: [], detail: null }],
+          entries: [{ lineId: 'L9', addedAt: '2026-12-09T02:00:00.000Z', project: 'Development', content: 'Old work', links: [], detail: null }],
         },
       ],
     }),
@@ -345,7 +345,7 @@ test('sửa dòng mang hạng mục đã ngừng dùng hoặc đổi tên: form 
   await screen.findByRole('region', { name: DEC_9 });
   fireEvent.click(within(day(DEC_9)).getByRole('button', { name: 'Edit line' }));
   const form = within(screen.getByRole('form', { name: 'Edit logwork line' }));
-  expect(form.getByRole('combobox', { name: 'Category' })).toHaveTextContent('Development');
+  expect(form.getByRole('combobox', { name: 'Project' })).toHaveTextContent('Development');
   expect(form.queryByText('Viết và sửa code')).not.toBeInTheDocument();
   fireEvent.change(form.getByRole('textbox', { name: 'Content' }), { target: { value: 'Old work, done' } });
   fireEvent.click(form.getByRole('button', { name: 'Save' }));
@@ -353,18 +353,18 @@ test('sửa dòng mang hạng mục đã ngừng dùng hoặc đổi tên: form 
   expect(bodyOf(callsTo(mock, 'POST /api/actions')[0] as never)).toMatchObject({
     verb: 'editLogwork',
     lineId: 'L9',
-    category: 'Development',
+    project: 'Development',
     content: 'Old work, done',
   });
 });
 
-test('thêm xong một dòng: dialog vẫn mở, form trống, giữ hạng mục vừa chọn để ghi dòng tiếp', async () => {
+test('thêm xong một dòng: dialog vẫn mở, form trống, giữ dự án vừa chọn để ghi dòng tiếp', async () => {
   const added = month({
     days: [
       {
         date: '2026-12-09',
         onLeave: false,
-        entries: [{ lineId: 'L9', addedAt: '2026-12-09T02:00:00.000Z', category: 'Review', content: 'First', links: [], detail: null }],
+        entries: [{ lineId: 'L9', addedAt: '2026-12-09T02:00:00.000Z', project: 'Review', content: 'First', links: [], detail: null }],
       },
     ],
   });
@@ -373,13 +373,13 @@ test('thêm xong một dòng: dialog vẫn mở, form trống, giữ hạng mụ
   renderRoute(`/logwork/${MONTH}`);
   fireEvent.click(within(await screen.findByRole('region', { name: DEC_9 })).getByRole('button', { name: 'Add line' }));
   const dialog = screen.getByRole('dialog', { name: 'Add logwork' });
-  fireEvent.keyDown(within(dialog).getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
+  fireEvent.keyDown(within(dialog).getByRole('combobox', { name: 'Project' }), { key: 'ArrowDown' });
   fireEvent.click(await screen.findByRole('option', { name: 'Review' }));
   fireEvent.change(within(dialog).getByRole('textbox', { name: 'Content' }), { target: { value: 'First' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Add line' }));
   await waitFor(() => expect(within(dialog).getByRole('textbox', { name: 'Content' })).toHaveValue(''));
   expect(screen.getByRole('dialog', { name: 'Add logwork' })).toBeInTheDocument();
-  expect(within(dialog).getByRole('combobox', { name: 'Category' })).toHaveTextContent('Review');
+  expect(within(dialog).getByRole('combobox', { name: 'Project' })).toHaveTextContent('Review');
   expect(within(dialog).getByText(/1 line/)).toBeInTheDocument();
 });
 
@@ -414,7 +414,7 @@ test('link không phải http(s): form báo lỗi, không gửi được (#70)',
   renderRoute(`/logwork/${MONTH}`);
   fireEvent.click(within(await screen.findByRole('region', { name: DEC_9 })).getByRole('button', { name: 'Add line' }));
   const form = within(within(screen.getByRole('dialog', { name: 'Add logwork' })).getByRole('form', { name: 'Add logwork' }));
-  fireEvent.keyDown(form.getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
+  fireEvent.keyDown(form.getByRole('combobox', { name: 'Project' }), { key: 'ArrowDown' });
   fireEvent.click(await screen.findByRole('option', { name: 'Dev' }));
   fireEvent.change(form.getByRole('textbox', { name: 'Content' }), { target: { value: 'Ship it' } });
   fireEvent.change(form.getByRole('textbox', { name: 'Links' }), { target: { value: 'ftp://example.com/a' } });
@@ -429,7 +429,7 @@ test('server từ chối (tháng vừa chốt): thông báo hiện trong dialog 
   fireEvent.click(within(await screen.findByRole('region', { name: DEC_9 })).getByRole('button', { name: 'Add line' }));
   const dialog = screen.getByRole('dialog', { name: 'Add logwork' });
   const form = within(dialog).getByRole('form', { name: 'Add logwork' });
-  fireEvent.keyDown(within(form).getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
+  fireEvent.keyDown(within(form).getByRole('combobox', { name: 'Project' }), { key: 'ArrowDown' });
   fireEvent.click(await screen.findByRole('option', { name: 'Dev' }));
   fireEvent.change(within(form).getByRole('textbox', { name: 'Content' }), { target: { value: 'Build the logwork page' } });
   fireEvent.click(within(form).getByRole('button', { name: 'Add line' }));
@@ -495,7 +495,7 @@ test('link tháng cũ /logwork/2026-11 (agent MCP, bookmark): mở tuần cuối
   expect(screen.getByRole('main')).toHaveTextContent('W49 · 30/11 – 06/12');
   expect(screen.getByRole('link', { name: 'This week' })).toHaveAttribute('href', '/logwork?week=2026-W50');
   expect(screen.getByRole('link', { name: 'Previous week' })).toHaveAttribute('href', '/logwork?week=2026-W48');
-  expect(screen.getByText('This week has no working days to log yet.')).toBeInTheDocument();
+  expect(await screen.findByText('This week has no working days to log yet.')).toBeInTheDocument();
 });
 
 test('tháng sai định dạng: trang không tìm thấy, không gọi API', async () => {
@@ -511,7 +511,7 @@ describe('xem theo tuần', () => {
   const line = (lineId: string, date: string, content: string) => ({
     lineId,
     addedAt: `${date}T02:00:00.000Z`,
-    category: 'Dev',
+    project: 'Dev',
     content,
     links: [],
     detail: null,
@@ -688,7 +688,7 @@ describe('bản nháp logwork (ADR 0011)', () => {
   const draft = (draftId: string, createdAt: string, content: string, detail: string | null = null) => ({
     draftId,
     createdAt,
-    category: 'Dev',
+    project: 'Dev',
     content,
     links: [],
     detail,
@@ -762,7 +762,7 @@ describe('bản nháp logwork (ADR 0011)', () => {
       verb: 'editDraft',
       personnelId: 'P1',
       draftId: 'draft-1',
-      category: 'Dev',
+      project: 'Dev',
       content: 'Viết test e2e',
       links: 'https://github.com/x/y/pull/3',
       detail: '',
@@ -812,7 +812,7 @@ describe('bản nháp logwork (ADR 0011)', () => {
         verb: 'editDraft',
         personnelId: 'P1',
         draftId: 'draft-1',
-        category: 'Dev',
+        project: 'Dev',
         content: 'Viết test buổi tối',
         links: '',
         detail: '',
@@ -835,7 +835,7 @@ describe('bản nháp logwork (ADR 0011)', () => {
   });
 
   test('server từ chối sửa bản nháp: lời báo hiện trong dialog, nội dung đang sửa còn nguyên', async () => {
-    const text = 'Choose a category from the list.';
+    const text = 'Choose a project from the list.';
     setup(withDrafts(), { 'POST /api/actions': () => json({ kind: 'message', text } satisfies ActionResultDto) });
     renderRoute(`/logwork/${MONTH}`);
     await screen.findByRole('region', { name: 'Awaiting confirmation' });
@@ -872,12 +872,12 @@ describe('bản nháp logwork (ADR 0011)', () => {
   });
 
   test('xác nhận tất cả: gửi confirmDrafts; server từ chối thì hiện lời báo trong khu bản nháp', async () => {
-    const text = 'No drafts were confirmed. Fix these drafts first:\nDev — "Review PR lúc 22:00": Choose a category from the list.';
+    const text = 'No drafts were confirmed. Fix these drafts first:\nDev — "Review PR lúc 22:00": Choose a project from the list.';
     const mock = setup(withDrafts(), { 'POST /api/actions': () => json({ kind: 'message', text } satisfies ActionResultDto) });
     renderRoute(`/logwork/${MONTH}`);
     await screen.findByRole('region', { name: 'Awaiting confirmation' });
     fireEvent.click(within(section()).getByRole('button', { name: 'Confirm all drafts' }));
-    expect(await within(section()).findByRole('status')).toHaveTextContent('Review PR lúc 22:00": Choose a category from the list.');
+    expect(await within(section()).findByRole('status')).toHaveTextContent('Review PR lúc 22:00": Choose a project from the list.');
     expect(callsTo(mock, 'POST /api/actions').map((c) => bodyOf(c as never))).toEqual([{ verb: 'confirmDrafts', personnelId: 'P1' }]);
     await waitFor(() => expect(callsTo(mock, PAGE)).toHaveLength(2));
   });
@@ -917,8 +917,8 @@ describe('Sync ClickUp', () => {
     canSync: true,
     lastSync: { at: '2026-12-09T03:00:00.000Z', outcome: 'synced', error: null },
     tasks: [
-      { category: 'Dev', url: 'https://app.clickup.com/t/task-1' },
-      { category: 'Review', url: 'https://app.clickup.com/t/task-2' },
+      { project: 'Dev', url: 'https://app.clickup.com/t/task-1' },
+      { project: 'Review', url: 'https://app.clickup.com/t/task-2' },
     ],
   });
   const panel = () => screen.getByRole('region', { name: 'Sync to ClickUp' });
@@ -1085,7 +1085,7 @@ describe('Sync ClickUp', () => {
       const after = w49({
         canSync: true,
         lastSync: { at: '2026-12-09T05:00:00.000Z', outcome: 'synced', error: null },
-        tasks: [{ category: 'Dev', url: 'https://app.clickup.com/t/task-9' }],
+        tasks: [{ project: 'Dev', url: 'https://app.clickup.com/t/task-9' }],
       });
       const mock = setupSync(synced, {
         [W49]: () => json(w49({ canSync: true })),

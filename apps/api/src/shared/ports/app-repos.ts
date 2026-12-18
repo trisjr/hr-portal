@@ -8,7 +8,7 @@ import type {
   HolidayRepo,
   HolidayWriter,
   LeaveRepo,
-  LogworkCategoryRepo,
+  LogworkProjectRepo,
   LogworkDraftRepo,
   LogworkEntryRepo,
   NotificationRepo,
@@ -30,7 +30,7 @@ export interface AppRepos {
   logs: AdjustmentLogRepo;
   logworkEntries: LogworkEntryRepo;
   logworkDrafts: LogworkDraftRepo;
-  logworkCategories: LogworkCategoryRepo;
+  logworkProjects: LogworkProjectRepo;
   units: UnitRepo;
   clickUpArchives: ClickUpArchiveRepo;
   timesheetHashes: TimesheetHashRepo;

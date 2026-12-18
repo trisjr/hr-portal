@@ -17,14 +17,14 @@ const ON_LEAVE = 'You are on leave all day today. Confirm drafts on a working da
 const addOf = (d: LogworkDraft, workDate: LocalDate): LogworkWrite => ({
   verb: 'addLogwork',
   workDate,
-  category: d.category,
+  project: d.project,
   content: d.content,
   links: d.links,
   detail: d.detail ?? undefined,
 });
 
-/** Tên bản nháp trong lời báo: hạng mục và đầu nội dung. */
-const nameOf = (d: LogworkDraft) => `${d.category} — "${d.content.length > 60 ? `${d.content.slice(0, 59)}…` : d.content}"`;
+/** Tên bản nháp trong lời báo: dự án và đầu nội dung. */
+const nameOf = (d: LogworkDraft) => `${d.project} — "${d.content.length > 60 ? `${d.content.slice(0, 59)}…` : d.content}"`;
 
 /**
  * Lời báo khi hôm nay (lúc `now`) `actor` không xác nhận được bản nháp nào (ADR 0011): luật ngày của site cho hôm nay

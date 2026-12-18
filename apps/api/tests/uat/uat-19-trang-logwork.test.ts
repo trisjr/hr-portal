@@ -6,17 +6,17 @@ import type { LogworkMonthDto } from '@hr-portal/contract';
 import { describe, expect, it } from 'vitest';
 import { FIXTURE_EMPLOYEES, vn } from '../../src/bot/testing/fixtures.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
-import { CATEGORIES, CATEGORY_OPTIONS, checkOutOf, d, messageIn, SiteSim, viewIn } from './support.js';
+import { PROJECTS, PROJECT_OPTIONS, checkOutOf, d, messageIn, SiteSim, viewIn } from './support.js';
 
 /** Thứ 2. */
 const MONDAY = '2026-12-07';
-const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
+const LINE = { project: 'HR Portal', content: 'Viết API logwork' };
 const FULL_DAY = { inMorning: '08:00', outMorning: '12:00', inAfternoon: '13:30', outAfternoon: '17:30' };
 
-/** Hạng mục `CATEGORIES` do Admin thêm sẵn (#67). */
+/** Dự án `PROJECTS` do Admin thêm sẵn (#67). */
 async function setup(date: string) {
   const h = createHarness({ now: vn(date, '07:55'), employees: FIXTURE_EMPLOYEES });
-  for (const name of CATEGORIES) await h.repos.logworkCategories.add(name);
+  for (const name of PROJECTS) await h.repos.logworkProjects.add(name);
   return { h, sim: new SiteSim(h) };
 }
 
@@ -24,7 +24,7 @@ async function setup(date: string) {
 function entriesOn(page: LogworkMonthDto, date: string) {
   const day = page.days.find((x) => x.date === date);
   if (day === undefined) throw new Error(`Trang Logwork không có ngày ${date}; có: ${page.days.map((x) => x.date).join(', ')}`);
-  return day.entries.map(({ category, content }) => ({ category, content }));
+  return day.entries.map(({ project, content }) => ({ project, content }));
 }
 
 /** Chạy các job theo lịch tới `time` của ngày `date`. */
@@ -97,7 +97,7 @@ describe('Trang Logwork: các ngày làm việc của một tháng (#59)', () =>
     h.repos.holidays.seed([{ date: d('2026-12-11'), name: 'Nghỉ bù' }]);
     await h.cache.refresh();
     sim.at('2026-12-14', '10:00');
-    const meeting = { category: 'Internal', content: 'Họp' };
+    const meeting = { project: 'Internal', content: 'Họp' };
     viewIn(await sim.addLogworkOn('TNM001', '2026-12-08', LINE));
     viewIn(await sim.addLogworkOn('TNM001', '2026-12-08', meeting));
 
@@ -107,7 +107,7 @@ describe('Trang Logwork: các ngày làm việc của một tháng (#59)', () =>
       required: true,
       closesAt: vn('2027-01-01', '10:30').toISOString(),
       closed: false,
-      categories: CATEGORY_OPTIONS,
+      projects: PROJECT_OPTIONS,
     });
     expect(page.days.map((x) => x.date)).toEqual([
       '2026-12-14',

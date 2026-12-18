@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { emptyRecord } from '../bot/punches.js';
 import { vn } from '../bot/testing/fixtures.js';
-import type { LogworkCategory } from '../shared/model/logwork.js';
+import type { LogworkProject } from '../shared/model/logwork.js';
 import { todayTopic } from '../shared/ports/events.js';
 import { parseLocalDate } from '../shared/time.js';
 import { TEST_ORIGIN } from '../site/testing.js';
@@ -15,7 +15,7 @@ const NOW = vn('2026-12-07', '09:00');
 const MEMBER = 'tnm001@tenomad.test';
 const DAY_MS = 86_400_000;
 const NO_CODE = (code: string) =>
-  `No category has the code "${code}". Send the code of an active category, exactly as listed by get_logwork_context.`;
+  `No project has the code "${code}". Send the code of an active project, exactly as listed by get_logwork_context.`;
 
 let dist: string;
 
@@ -133,18 +133,31 @@ describe('client MCP SDK', () => {
       });
     }
   });
+
+  test('schema, mô tả tool và rules chỉ nói project, không còn category (#301)', async () => {
+    const { connect, createToken } = await setup();
+    const { client } = await connect((await createToken(MEMBER)).secret);
+    const { tools } = await client.listTools();
+    expect(JSON.stringify(tools)).not.toMatch(/categor/i);
+    for (const name of ['add_logwork_entry', 'update_logwork_entry']) {
+      expect(tools.find((x) => x.name === name)!.inputSchema.required, name).toContain('project');
+    }
+    const context = await client.callTool({ name: 'get_logwork_context', arguments: {} });
+    expect((context.structuredContent as { rules: string }).rules).toContain('a project from the active list');
+    expect(JSON.stringify(context)).not.toMatch(/categor/i);
+  });
 });
 
 describe('get_logwork_context', () => {
-  test('trả chủ token, hôm nay theo giờ VN, hạng mục đang dùng có mã kèm mô tả theo thứ tự Admin (bỏ hạng mục chưa có mã) và giờ chốt tháng này, tháng trước', async () => {
+  test('trả chủ token, hôm nay theo giờ VN, dự án đang dùng có mã kèm mô tả theo thứ tự Admin (bỏ dự án chưa có mã) và giờ chốt tháng này, tháng trước', async () => {
     const { t, connect, createToken } = await setup();
-    const categories = t.repos.logworkCategories;
-    const dev = (await categories.add('Dev', { code: 'DEV', description: 'Viết và sửa code' })) as LogworkCategory;
-    const old = (await categories.add('Old')) as LogworkCategory;
-    const meeting = (await categories.add('Meeting', { code: 'MTG' })) as LogworkCategory;
-    const uncoded = (await categories.add('Chưa có mã')) as LogworkCategory;
-    await categories.update(old.id, { active: false });
-    await categories.reorder([meeting.id, uncoded.id, old.id, dev.id]);
+    const projects = t.repos.logworkProjects;
+    const dev = (await projects.add('Dev', { code: 'DEV', description: 'Viết và sửa code' })) as LogworkProject;
+    const old = (await projects.add('Old')) as LogworkProject;
+    const meeting = (await projects.add('Meeting', { code: 'MTG' })) as LogworkProject;
+    const uncoded = (await projects.add('Chưa có mã')) as LogworkProject;
+    await projects.update(old.id, { active: false });
+    await projects.reorder([meeting.id, uncoded.id, old.id, dev.id]);
     // 23:30 giờ VN ngày 7/12 vẫn là "hôm nay" 7/12, dù giờ UTC đã sang 16:30.
     t.clock.set(vn('2026-12-07', '23:30'));
     const { secret } = await createToken(MEMBER);
@@ -156,7 +169,7 @@ describe('get_logwork_context', () => {
       person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn A' },
       required: true,
       today: '2026-12-07',
-      categories: [
+      projects: [
         { code: 'MTG', name: 'Meeting', description: null },
         { code: 'DEV', name: 'Dev', description: 'Viết và sửa code' },
       ],
@@ -191,7 +204,7 @@ describe('list_logwork_days', () => {
       personnelId: 'TNM001',
       workDate: parseLocalDate('2026-12-03'),
       addedAt: vn('2026-12-03', '17:00'),
-      category: 'Dev',
+      project: 'Dev',
       content: 'Sửa lỗi đăng nhập',
       links: ['https://github.com/x/y/pull/1'],
       detail: null,
@@ -200,7 +213,7 @@ describe('list_logwork_days', () => {
       personnelId: 'TNM002',
       workDate: parseLocalDate('2026-12-02'),
       addedAt: vn('2026-12-02', '17:00'),
-      category: 'Dev',
+      project: 'Dev',
       content: 'Dòng của người khác',
       links: [],
       detail: null,
@@ -224,7 +237,7 @@ describe('list_logwork_days', () => {
       {
         lineId: line.lineId,
         addedAt: '2026-12-03T10:00:00.000Z',
-        category: 'Dev',
+        project: 'Dev',
         content: 'Sửa lỗi đăng nhập',
         links: ['https://github.com/x/y/pull/1'],
         detail: null,
@@ -275,26 +288,26 @@ describe('giới hạn lượt đọc theo token', () => {
 });
 
 /**
- * Dựng server có một hạng mục đang dùng `Dev` (mã `DEV`) và một hạng mục ngừng dùng `Old` (mã `OLD`), rồi nối client MCP của `upn` (mặc định
+ * Dựng server có một dự án đang dùng `Dev` (mã `DEV`) và một dự án ngừng dùng `Old` (mã `OLD`), rồi nối client MCP của `upn` (mặc định
  * TNM001). Mặc định người đó đã bấm In sáng lúc NOW nên đang trong ca và dòng agent thêm vào logwork; `punchedIn: false`
  * thì không có mốc nào.
  */
 async function writer(o: { enabled?: boolean; punchedIn?: boolean; upn?: string } = {}) {
   const s = await setup(o);
   const upn = o.upn ?? MEMBER;
-  await s.t.repos.logworkCategories.add('Dev', { code: 'DEV' });
-  const old = (await s.t.repos.logworkCategories.add('Old', { code: 'OLD' })) as LogworkCategory;
-  await s.t.repos.logworkCategories.update(old.id, { active: false });
+  await s.t.repos.logworkProjects.add('Dev', { code: 'DEV' });
+  const old = (await s.t.repos.logworkProjects.add('Old', { code: 'OLD' })) as LogworkProject;
+  await s.t.repos.logworkProjects.update(old.id, { active: false });
   if (o.punchedIn !== false) await s.punch(upn, 'CHECK_IN', 'MORNING');
   const created = await s.createToken(upn);
   const { client } = await s.connect(created.secret);
   const add = (args: Record<string, unknown>) =>
     client.callTool({
       name: 'add_logwork_entry',
-      arguments: { workDate: '2026-12-07', category: 'DEV', content: 'Sửa lỗi đăng nhập', requestId: 'req-1', ...args },
+      arguments: { workDate: '2026-12-07', project: 'DEV', content: 'Sửa lỗi đăng nhập', requestId: 'req-1', ...args },
     });
   const update = (args: Record<string, unknown>) =>
-    client.callTool({ name: 'update_logwork_entry', arguments: { category: 'DEV', content: 'Đã sửa nội dung', ...args } });
+    client.callTool({ name: 'update_logwork_entry', arguments: { project: 'DEV', content: 'Đã sửa nội dung', ...args } });
   const remove = (args: Record<string, unknown>) => client.callTool({ name: 'delete_logwork_entry', arguments: args });
   /** Thêm một dòng qua MCP lúc NOW, trả id dòng (người đó đang trong ca). */
   const added = async (requestId = 'req-seed') =>
@@ -323,7 +336,7 @@ describe('add_logwork_entry', () => {
       lineId: expect.any(String) as string,
       workDate: '2026-12-07',
       addedAt: '2026-12-07T02:00:00.000Z',
-      category: 'Dev',
+      project: 'Dev',
       content: 'Sửa lỗi đăng nhập',
       links: ['https://github.com/x/y/pull/1'],
       detail: null,
@@ -341,7 +354,7 @@ describe('add_logwork_entry', () => {
   test('dòng thêm trên site có source site, không token; dòng thêm qua MCP có source mcp và id của token', async () => {
     const { t, api, add, token } = await writer();
     const site = await api('POST', '/api/actions', MEMBER, {
-      verb: 'addLogwork', personnelId: 'TNM001', workDate: '2026-12-07', category: 'Dev', content: 'Gõ tay trên site',
+      verb: 'addLogwork', personnelId: 'TNM001', workDate: '2026-12-07', project: 'Dev', content: 'Gõ tay trên site',
     });
     expect(site.status).toBe(200);
     const mcp = (await add({ requestId: 'req-mcp' })).structuredContent as { line: { lineId: string } };
@@ -354,7 +367,7 @@ describe('add_logwork_entry', () => {
 
   test('gọi lại cùng requestId cùng nội dung trả đúng dòng cũ, không thêm dòng; khác nội dung thì isError, không đổi gì', async () => {
     const { t, add } = await writer();
-    await t.repos.logworkCategories.add('Meeting', { code: 'MTG' });
+    await t.repos.logworkProjects.add('Meeting', { code: 'MTG' });
     const payload = { requestId: 'req-retry', links: ['https://github.com/x/y/pull/1'] };
     const first = (await add(payload)).structuredContent as { line: { lineId: string } };
     t.clock.set(vn('2026-12-07', '09:05'));
@@ -367,7 +380,7 @@ describe('add_logwork_entry', () => {
     });
 
     const reused = 'This requestId was already used for a different line. Send a new requestId to add a new line.';
-    for (const changed of [{ content: 'Nội dung khác' }, { category: 'MTG' }, { links: [] }, { workDate: '2026-12-04' }]) {
+    for (const changed of [{ content: 'Nội dung khác' }, { project: 'MTG' }, { links: [] }, { workDate: '2026-12-04' }]) {
       const result = await add({ ...payload, ...changed });
       expect(result.isError, JSON.stringify(changed)).toBe(true);
       expect(result.content).toEqual([{ type: 'text', text: reused }]);
@@ -408,20 +421,31 @@ describe('add_logwork_entry', () => {
     expect((result.structuredContent as { line: { content: string } }).line.content).toBe('x'.repeat(500));
   });
 
-  test('category là mã, không phân biệt hoa thường; dòng ghi tên hạng mục; gửi tên hay hạng mục chưa có mã thì isError', async () => {
+  test('project là mã, không phân biệt hoa thường; dòng ghi tên dự án; gửi tên hay dự án chưa có mã thì isError', async () => {
     const { t, add } = await writer();
-    await t.repos.logworkCategories.add('Backend Development', { code: 'BE' });
-    await t.repos.logworkCategories.add('Meeting');
-    for (const category of ['Backend Development', 'Meeting']) {
-      const result = await add({ requestId: `req-${category}`, category });
-      expect(result.content, category).toEqual([{ type: 'text', text: NO_CODE(category) }]);
+    await t.repos.logworkProjects.add('Backend Development', { code: 'BE' });
+    await t.repos.logworkProjects.add('Meeting');
+    for (const project of ['Backend Development', 'Meeting']) {
+      const result = await add({ requestId: `req-${project}`, project });
+      expect(result.content, project).toEqual([{ type: 'text', text: NO_CODE(project) }]);
     }
-    const result = await add({ requestId: 'req-be', category: 'be' });
+    const result = await add({ requestId: 'req-be', project: 'be' });
     expect(result.isError).toBeFalsy();
-    expect((result.structuredContent as { line: { category: string } }).line.category).toBe('Backend Development');
+    expect((result.structuredContent as { line: { project: string } }).line.project).toBe('Backend Development');
     expect(await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'))).toEqual([
-      expect.objectContaining({ category: 'Backend Development' }),
+      expect.objectContaining({ project: 'Backend Development' }),
     ]);
+  });
+
+  test('chỉ gửi trường cũ category (#301): isError, không ghi dòng', async () => {
+    const { t, client } = await writer();
+    const result = await client.callTool({
+      name: 'add_logwork_entry',
+      arguments: { workDate: '2026-12-07', category: 'DEV', content: 'Agent cũ', requestId: 'req-old' },
+    });
+    expect(result.isError).toBe(true);
+    expect(await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'))).toEqual([]);
+    expect(await t.repos.logworkDrafts.list('TNM001')).toEqual([]);
   });
 
   test('mỗi luật ghi trả isError với lời báo của site và không ghi gì', async () => {
@@ -429,8 +453,8 @@ describe('add_logwork_entry', () => {
     const cases: [Record<string, unknown>, string][] = [
       [{ workDate: '2026-12-08' }, 'You cannot log work for a future day.'],
       [{ workDate: '2026-12-06' }, 'This is not a working day for you.'],
-      [{ category: 'OLD' }, 'Choose a category from the list.'],
-      [{ category: 'Không có' }, NO_CODE('Không có')],
+      [{ project: 'OLD' }, 'Choose a project from the list.'],
+      [{ project: 'Không có' }, NO_CODE('Không có')],
       [{ content: '   ' }, 'Content must be 1 to 500 characters.'],
       [{ content: 'x'.repeat(501) }, 'Content must be 1 to 500 characters.'],
       [{ links: ['https://ok.example.com', 'ftp://files.example.com/a'] }, 'Links must start with http:// or https://.'],
@@ -458,13 +482,13 @@ const CONFIRM_ON_SITE = /confirm.*Logwork page.*https:\/\/hr\.example\.com\/logw
 type AddOut = {
   result: 'recorded' | 'draft';
   line?: { lineId: string; workDate: string; addedAt: string; content: string };
-  draft?: { draftId: string; createdAt: string; category: string; content: string; links: string[] };
+  draft?: { draftId: string; createdAt: string; project: string; content: string; links: string[] };
   message?: string;
 };
 const outOf = (r: { structuredContent?: unknown }) => r.structuredContent as AddOut;
 type MonthPage = {
   days: { date: string; entries: { lineId: string; addedAt: string; content: string }[] }[];
-  drafts: { draftId: string; createdAt: string; category: string; content: string; links: string[] }[];
+  drafts: { draftId: string; createdAt: string; project: string; content: string; links: string[] }[];
 };
 
 describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong ca (ADR 0011)', () => {
@@ -498,7 +522,7 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
     expect(out.draft).toEqual({
       draftId: expect.any(String) as string,
       createdAt: '2026-12-07T02:00:00.000Z',
-      category: 'Dev',
+      project: 'Dev',
       content: 'Sửa lỗi đăng nhập',
       links: ['https://github.com/x/y/pull/1'],
       detail: null,
@@ -597,10 +621,10 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
     expect(page.drafts).toHaveLength(30);
   });
 
-  test('hạng mục, nội dung, link phạm luật: từ chối bản nháp với lời báo của site và không lưu gì', async () => {
+  test('dự án, nội dung, link phạm luật: từ chối bản nháp với lời báo của site và không lưu gì', async () => {
     const { api, add } = await writer({ punchedIn: false });
     const cases: [Record<string, unknown>, string][] = [
-      [{ category: 'Old' }, 'Choose a category from the list.'],
+      [{ project: 'Old' }, 'Choose a project from the list.'],
       [{ content: '   ' }, 'Content must be 1 to 500 characters.'],
       [{ content: 'x'.repeat(501) }, 'Content must be 1 to 500 characters.'],
       [{ links: ['ftp://files.example.com/a'] }, 'Links must start with http:// or https://.'],
@@ -635,8 +659,8 @@ describe('bản nháp logwork: agent thêm dòng lúc chủ không đang trong c
     t.clock.set(vn('2026-12-07', '09:30'));
     const second = outOf(await add({ requestId: 'req-2', content: 'Việc sáng' })).draft!;
     const flagged = [
-      { draft: true, draftId: draft!.draftId, createdAt: '2026-12-07T02:00:00.000Z', category: 'Dev', content: 'Việc tối thứ 6', links: [], detail: null },
-      { draft: true, draftId: second.draftId, createdAt: '2026-12-07T02:30:00.000Z', category: 'Dev', content: 'Việc sáng', links: [], detail: null },
+      { draft: true, draftId: draft!.draftId, createdAt: '2026-12-07T02:00:00.000Z', project: 'Dev', content: 'Việc tối thứ 6', links: [], detail: null },
+      { draft: true, draftId: second.draftId, createdAt: '2026-12-07T02:30:00.000Z', project: 'Dev', content: 'Việc sáng', links: [], detail: null },
     ];
 
     const list = await client.callTool({ name: 'list_logwork_days', arguments: { month: '2026-12' } });
@@ -716,7 +740,7 @@ describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () =>
     const today = await dayOf('2026-12-07');
     expect(await drafts()).toEqual([]);
     expect(today.entries).toEqual([
-      expect.objectContaining({ addedAt: '2026-12-07T03:15:00.000Z', category: 'Dev', content: 'Sửa lỗi đăng nhập', links: ['https://github.com/x/y/pull/1'] }),
+      expect.objectContaining({ addedAt: '2026-12-07T03:15:00.000Z', project: 'Dev', content: 'Sửa lỗi đăng nhập', links: ['https://github.com/x/y/pull/1'] }),
     ]);
     expect(signals).toContain('today');
     const [line] = await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'));
@@ -800,31 +824,31 @@ describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () =>
     }
   });
 
-  test('xác nhận tất cả khi một bản nháp có hạng mục đã ngừng dùng: không xác nhận bản nào, lời báo nêu bản nháp đó', async () => {
+  test('xác nhận tất cả khi một bản nháp có dự án đã ngừng dùng: không xác nhận bản nào, lời báo nêu bản nháp đó', async () => {
     const { t, draftOf, confirmAll, dayOf, drafts } = await drafter();
-    const ops = (await t.repos.logworkCategories.add('Ops', { code: 'OPS' })) as LogworkCategory;
+    const ops = (await t.repos.logworkProjects.add('Ops', { code: 'OPS' })) as LogworkProject;
     await draftOf({ requestId: 'req-a', content: 'Việc hợp lệ' });
-    await draftOf({ requestId: 'req-b', category: 'OPS', content: 'Trực server' });
-    await t.repos.logworkCategories.update(ops.id, { active: false });
+    await draftOf({ requestId: 'req-b', project: 'OPS', content: 'Trực server' });
+    await t.repos.logworkProjects.update(ops.id, { active: false });
 
     const result = await confirmAll();
 
     expect(result.kind).toBe('message');
     expect(result.text).toMatch(/No drafts were confirmed/);
-    expect(result.text).toContain('Ops — "Trực server": Choose a category from the list.');
+    expect(result.text).toContain('Ops — "Trực server": Choose a project from the list.');
     expect(result.text).not.toContain('Việc hợp lệ');
     expect((await dayOf('2026-12-07')).entries).toEqual([]);
     expect((await drafts()).map((d) => d.content)).toEqual(['Việc hợp lệ', 'Trực server']);
   });
 
-  test('hạng mục đã ngừng dùng: từ chối với lời báo của site, bản nháp còn nguyên; bản nháp tạo trước khi tháng chốt vẫn xác nhận được sang tháng mới', async () => {
+  test('dự án đã ngừng dùng: từ chối với lời báo của site, bản nháp còn nguyên; bản nháp tạo trước khi tháng chốt vẫn xác nhận được sang tháng mới', async () => {
     const { t, draftOf, confirm, drafts } = await drafter();
     const draft = await draftOf({ workDate: '2026-12-31' });
-    const dev = (await t.repos.logworkCategories.list()).find((c) => c.name === 'Dev')!;
-    await t.repos.logworkCategories.update(dev.id, { active: false });
-    expect(await confirm(draft)).toEqual({ kind: 'message', text: 'Choose a category from the list.' });
+    const dev = (await t.repos.logworkProjects.list()).find((p) => p.name === 'Dev')!;
+    await t.repos.logworkProjects.update(dev.id, { active: false });
+    expect(await confirm(draft)).toEqual({ kind: 'message', text: 'Choose a project from the list.' });
     expect((await drafts()).map((d) => d.draftId)).toEqual([draft.draftId]);
-    await t.repos.logworkCategories.update(dev.id, { active: true });
+    await t.repos.logworkProjects.update(dev.id, { active: true });
 
     // Thứ 2 04/01/2027, tháng 12 đã chốt.
     t.clock.set(vn('2027-01-04', '09:00'));
@@ -865,7 +889,7 @@ describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () =>
     const { t, draftOf, confirm, dayOf, drafts, token } = await drafter();
     const draft = await draftOf({ requestId: 'req-x' });
     const written = await t.repos.logworkEntries.add(
-      { personnelId: 'TNM001', workDate: parseLocalDate('2026-12-07'), addedAt: vn('2026-12-07', '09:30'), category: 'Dev', content: 'Sửa lỗi đăng nhập', links: [], detail: null },
+      { personnelId: 'TNM001', workDate: parseLocalDate('2026-12-07'), addedAt: vn('2026-12-07', '09:30'), project: 'Dev', content: 'Sửa lỗi đăng nhập', links: [], detail: null },
       { source: 'mcp', tokenId: token.id, requestId: 'req-x' },
     );
     t.clock.set(vn('2026-12-07', '10:00'));
@@ -889,10 +913,10 @@ describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () =>
   });
 });
 
-type DayPage = { days: { date: string; entries: { lineId: string; addedAt: string; category: string; content: string; links: string[] }[] }[] };
+type DayPage = { days: { date: string; entries: { lineId: string; addedAt: string; project: string; content: string; links: string[] }[] }[] };
 
 const CHANGE_ON_SITE = /^This is a Logwork line, not a draft, and it was not changed\. .*change the line on the Logwork page/;
-type DraftOut = { draftId: string; createdAt: string; category: string; content: string; links: string[]; detail: string | null };
+type DraftOut = { draftId: string; createdAt: string; project: string; content: string; links: string[]; detail: string | null };
 
 describe('update_logwork_entry: chỉ sửa bản nháp (ADR 0011)', () => {
   test('sửa bản nháp: trả bản nháp mới; tool đọc và trang Logwork của chủ thấy nội dung mới, giờ tạo giữ nguyên', async () => {
@@ -906,14 +930,14 @@ describe('update_logwork_entry: chỉ sửa bản nháp (ADR 0011)', () => {
     const edited: DraftOut = {
       draftId,
       createdAt: '2026-12-07T02:00:00.000Z',
-      category: 'Dev',
+      project: 'Dev',
       content: 'Sửa bản nháp',
       links: ['https://github.com/x/y/pull/2'],
       detail: null,
     };
     expect(result.structuredContent).toEqual({ draft: edited });
     const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
-    expect(page.drafts).toEqual([{ draftId, createdAt: edited.createdAt, category: 'Dev', content: 'Sửa bản nháp', links: edited.links, detail: null }]);
+    expect(page.drafts).toEqual([{ draftId, createdAt: edited.createdAt, project: 'Dev', content: 'Sửa bản nháp', links: edited.links, detail: null }]);
     expect(page.days.find((d) => d.date === '2026-12-07')!.entries).toEqual([]);
     const context = await client.callTool({ name: 'get_logwork_context', arguments: {} });
     expect((context.structuredContent as { drafts: unknown[] }).drafts).toEqual([{ draft: true, ...edited }]);
@@ -922,7 +946,7 @@ describe('update_logwork_entry: chỉ sửa bản nháp (ADR 0011)', () => {
   test('dòng logwork (gõ tay trên site hay agent ghi lúc trong ca): update, delete trả isError bảo sửa trên trang Logwork; dòng không đổi, không log', async () => {
     const { t, api, update, remove, added } = await writer();
     const site = await api('POST', '/api/actions', MEMBER, {
-      verb: 'addLogwork', personnelId: 'TNM001', workDate: '2026-12-07', category: 'Dev', content: 'Gõ tay trên site',
+      verb: 'addLogwork', personnelId: 'TNM001', workDate: '2026-12-07', project: 'Dev', content: 'Gõ tay trên site',
     });
     expect(site.status).toBe(200);
     const [typed] = await t.repos.logworkEntries.listDay('TNM001', parseLocalDate('2026-12-07'));
@@ -944,11 +968,22 @@ describe('update_logwork_entry: chỉ sửa bản nháp (ADR 0011)', () => {
     expect(t.logger.lines.slice(before).filter((l) => l.includes('MCP'))).toEqual([]);
   });
 
-  test('hạng mục, nội dung, link phạm luật trả isError với lời báo của site và không đổi bản nháp, kể cả giữ hạng mục Admin đã ngừng dùng sau khi tạo; tháng chốt không chặn', async () => {
+  test('chỉ gửi trường cũ category (#301): add và update trả isError, không thêm và không đổi bản nháp', async () => {
+    const { t, client, drafted } = await writer({ punchedIn: false });
+    const draftId = await drafted();
+    const before = await t.repos.logworkDrafts.list('TNM001');
+    const old = { category: 'DEV', content: 'Agent cũ' };
+    const add = await client.callTool({ name: 'add_logwork_entry', arguments: { ...old, workDate: '2026-12-07', requestId: 'req-old' } });
+    const update = await client.callTool({ name: 'update_logwork_entry', arguments: { ...old, draftId } });
+    expect([add.isError, update.isError]).toEqual([true, true]);
+    expect(await t.repos.logworkDrafts.list('TNM001')).toEqual(before);
+  });
+
+  test('dự án, nội dung, link phạm luật trả isError với lời báo của site và không đổi bản nháp, kể cả giữ dự án Admin đã ngừng dùng sau khi tạo; tháng chốt không chặn', async () => {
     const { t, api, update, drafted } = await writer({ punchedIn: false });
     const draftId = await drafted('req-seed', { links: ['https://github.com/x/y/pull/1'] });
     const cases: [Record<string, unknown>, string][] = [
-      [{ category: 'Old' }, 'Choose a category from the list.'],
+      [{ project: 'Old' }, 'Choose a project from the list.'],
       [{ content: '   ' }, 'Content must be 1 to 500 characters.'],
       [{ content: 'x'.repeat(501) }, 'Content must be 1 to 500 characters.'],
       [{ links: ['https://ok.example.com', 'javascript:alert(1)'] }, 'Links must start with http:// or https://.'],
@@ -958,14 +993,14 @@ describe('update_logwork_entry: chỉ sửa bản nháp (ADR 0011)', () => {
       expect(result.isError, message).toBe(true);
       expect(result.content).toEqual([{ type: 'text', text: message }]);
     }
-    const dev = (await t.repos.logworkCategories.list()).find((c) => c.name === 'Dev')!;
-    await t.repos.logworkCategories.update(dev.id, { active: false });
-    const retired = await update({ draftId, category: 'Dev' });
-    expect(retired.content).toEqual([{ type: 'text', text: 'Choose a category from the list.' }]);
-    await t.repos.logworkCategories.update(dev.id, { active: true });
+    const dev = (await t.repos.logworkProjects.list()).find((p) => p.name === 'Dev')!;
+    await t.repos.logworkProjects.update(dev.id, { active: false });
+    const retired = await update({ draftId, project: 'Dev' });
+    expect(retired.content).toEqual([{ type: 'text', text: 'Choose a project from the list.' }]);
+    await t.repos.logworkProjects.update(dev.id, { active: true });
     const page = (await (await api('GET', '/api/logwork/2026-12', MEMBER)).json()) as MonthPage;
     expect(page.drafts).toEqual([
-      expect.objectContaining({ draftId, category: 'Dev', content: 'Sửa lỗi đăng nhập', links: ['https://github.com/x/y/pull/1'] }),
+      expect.objectContaining({ draftId, project: 'Dev', content: 'Sửa lỗi đăng nhập', links: ['https://github.com/x/y/pull/1'] }),
     ]);
 
     t.clock.set(new Date('2027-01-02T02:00:00Z'));
@@ -987,7 +1022,7 @@ describe('sửa, bỏ bản nháp của người khác', () => {
   test('draftId của người khác trả isError; bản nháp đó không đổi', async () => {
     const { t, update, remove } = await writer({ punchedIn: false });
     const theirs = await t.repos.logworkDrafts.add({
-      personnelId: 'TNM002', createdAt: NOW, category: 'Dev', content: 'Bản nháp của người khác',
+      personnelId: 'TNM002', createdAt: NOW, project: 'Dev', content: 'Bản nháp của người khác',
       links: [], detail: null, tokenId: 'token-khac', requestId: 'req-khac',
     });
     for (const result of [await update({ draftId: theirs.draftId }), await remove({ draftId: theirs.draftId })]) {
@@ -1084,7 +1119,7 @@ describe('trang Logwork: chủ sửa, bỏ bản nháp qua /api/actions (ADR 001
     const draftId = await s.drafted();
     const target = { personnelId: 'TNM001', draftId };
 
-    const edited = await act(s, MEMBER, { verb: 'editDraft', ...target, category: 'Dev', content: ' Chủ sửa ', links: 'https://a.example.com\n\nhttps://b.example.com' });
+    const edited = await act(s, MEMBER, { verb: 'editDraft', ...target, project: 'Dev', content: ' Chủ sửa ', links: 'https://a.example.com\n\nhttps://b.example.com' });
     expect(edited.kind).not.toBe('message');
     expect(await draftsOf(s)).toEqual([
       expect.objectContaining({ draftId, content: 'Chủ sửa', links: ['https://a.example.com', 'https://b.example.com'] }),
@@ -1102,13 +1137,24 @@ describe('trang Logwork: chủ sửa, bỏ bản nháp qua /api/actions (ADR 001
     const draftId = await s.drafted();
     const target = { personnelId: 'TNM001', draftId };
     for (const [fields, text] of [
-      [{ category: 'Old', content: 'Đổi' }, 'Choose a category from the list.'],
-      [{ category: 'Dev', content: '   ' }, 'Content must be 1 to 500 characters.'],
-      [{ category: 'Dev', content: 'Đổi', links: 'ftp://x' }, 'Links must start with http:// or https://.'],
+      [{ project: 'Old', content: 'Đổi' }, 'Choose a project from the list.'],
+      [{ project: 'Dev', content: '   ' }, 'Content must be 1 to 500 characters.'],
+      [{ project: 'Dev', content: 'Đổi', links: 'ftp://x' }, 'Links must start with http:// or https://.'],
     ] as const) {
       expect(await act(s, MEMBER, { verb: 'editDraft', ...target, ...fields })).toEqual({ kind: 'message', text });
     }
-    expect(await draftsOf(s)).toEqual([expect.objectContaining({ draftId, category: 'Dev', content: 'Sửa lỗi đăng nhập' })]);
+    expect(await draftsOf(s)).toEqual([expect.objectContaining({ draftId, project: 'Dev', content: 'Sửa lỗi đăng nhập' })]);
+  });
+
+  test('editDraft chỉ gửi trường cũ category (tab web cũ, #301): thẻ không hợp lệ, bản nháp không đổi', async () => {
+    const s = await writer({ punchedIn: false });
+    const draftId = await s.drafted();
+    const before = await draftsOf(s);
+    expect(await act(s, MEMBER, { verb: 'editDraft', personnelId: 'TNM001', draftId, category: 'Dev', content: 'Từ tab cũ' })).toEqual({
+      kind: 'message',
+      text: 'This card is invalid or no longer usable.',
+    });
+    expect(await draftsOf(s)).toEqual(before);
   });
 
   test('tháng đã chốt: sửa, bỏ vẫn được', async () => {
@@ -1116,7 +1162,7 @@ describe('trang Logwork: chủ sửa, bỏ bản nháp qua /api/actions (ADR 001
     const draftId = await s.drafted();
     const target = { personnelId: 'TNM001', draftId };
     s.t.clock.set(new Date('2027-01-02T02:00:00Z'));
-    expect((await act(s, MEMBER, { verb: 'editDraft', ...target, category: 'Dev', content: 'Muộn' })).kind).not.toBe('message');
+    expect((await act(s, MEMBER, { verb: 'editDraft', ...target, project: 'Dev', content: 'Muộn' })).kind).not.toBe('message');
     expect(await draftsOf(s)).toEqual([expect.objectContaining({ draftId, content: 'Muộn' })]);
     expect((await act(s, MEMBER, { verb: 'discardDraft', ...target })).kind).not.toBe('message');
     expect(await draftsOf(s)).toEqual([]);
@@ -1126,7 +1172,7 @@ describe('trang Logwork: chủ sửa, bỏ bản nháp qua /api/actions (ADR 001
     const s = await writer({ punchedIn: false });
     const draftId = await s.drafted();
     for (const verb of ['editDraft', 'discardDraft']) {
-      const body = { verb, personnelId: 'TNM001', draftId, category: 'Dev', content: 'Head sửa' };
+      const body = { verb, personnelId: 'TNM001', draftId, project: 'Dev', content: 'Head sửa' };
       expect(await act(s, 'tnm010@tenomad.test', body)).toEqual({ kind: 'message', text: 'This card does not belong to you.' });
       expect(await act(s, 'tnm010@tenomad.test', { ...body, personnelId: 'TNM010' })).toEqual({
         kind: 'message',

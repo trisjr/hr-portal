@@ -8,7 +8,7 @@ import type { Holiday, Leave, SwapWorkday } from '../model/leave.js';
 import {
   DRAFT_ID_PREFIX,
   SITE_ORIGIN,
-  type LogworkCategory,
+  type LogworkProject,
   type LogworkDraft,
   type LogworkDraftFields,
   type LogworkDraftKey,
@@ -31,10 +31,10 @@ import type {
   HolidayRepo,
   HolidayWriter,
   LeaveRepo,
-  LogworkCategoryAddFields,
-  LogworkCategoryConflict,
-  LogworkCategoryPatch,
-  LogworkCategoryRepo,
+  LogworkProjectAddFields,
+  LogworkProjectConflict,
+  LogworkProjectPatch,
+  LogworkProjectRepo,
   LogworkDraftRepo,
   LogworkEntryRepo,
   NotificationRepo,
@@ -372,7 +372,7 @@ export class InMemoryLogworkEntryRepo implements LogworkEntryRepo {
     const i = this.indexOf(key);
     if (i < 0) return Promise.resolve(null);
     const current = this.entries[i]!;
-    const next = { ...current, category: fields.category, content: fields.content, links: [...fields.links], detail: fields.detail === undefined ? current.detail : fields.detail };
+    const next = { ...current, project: fields.project, content: fields.content, links: [...fields.links], detail: fields.detail === undefined ? current.detail : fields.detail };
     this.entries[i] = next;
     return Promise.resolve(copy(next));
   }
@@ -421,7 +421,7 @@ export class InMemoryLogworkDraftRepo implements LogworkDraftRepo {
   update(key: LogworkDraftKey, fields: LogworkDraftFields): Promise<LogworkDraft | null> {
     const i = this.indexOf(key);
     if (i < 0) return Promise.resolve(null);
-    const next = { ...this.drafts[i]!, category: fields.category, content: fields.content, links: [...fields.links], detail: fields.detail };
+    const next = { ...this.drafts[i]!, project: fields.project, content: fields.content, links: [...fields.links], detail: fields.detail };
     this.drafts[i] = next;
     return Promise.resolve(copy(next));
   }
@@ -438,33 +438,33 @@ export class InMemoryLogworkDraftRepo implements LogworkDraftRepo {
   }
 }
 
-export class InMemoryLogworkCategoryRepo implements LogworkCategoryRepo {
+export class InMemoryLogworkProjectRepo implements LogworkProjectRepo {
   /** Theo thứ tự hiển thị. */
-  private categories: LogworkCategory[] = [];
+  private projects: LogworkProject[] = [];
   private seq = 0;
 
-  list(): Promise<LogworkCategory[]> {
-    return Promise.resolve(this.categories.map(copy));
+  list(): Promise<LogworkProject[]> {
+    return Promise.resolve(this.projects.map(copy));
   }
 
   add(
     name: string,
-    fields: LogworkCategoryAddFields = {},
-  ): Promise<LogworkCategory | LogworkCategoryConflict> {
+    fields: LogworkProjectAddFields = {},
+  ): Promise<LogworkProject | LogworkProjectConflict> {
     const code = fields.code ?? null;
     const conflict = this.conflictOf({ name, code }, null);
     if (conflict !== null) return Promise.resolve(conflict);
     const created = { id: String(++this.seq), name, active: true, code, description: fields.description ?? null };
-    this.categories.push(created);
+    this.projects.push(created);
     return Promise.resolve(copy(created));
   }
 
-  update(id: string, patch: LogworkCategoryPatch): Promise<LogworkCategory | 'not-found' | LogworkCategoryConflict> {
-    const i = this.categories.findIndex((c) => c.id === id);
+  update(id: string, patch: LogworkProjectPatch): Promise<LogworkProject | 'not-found' | LogworkProjectConflict> {
+    const i = this.projects.findIndex((p) => p.id === id);
     if (i < 0) return Promise.resolve('not-found');
     const conflict = this.conflictOf(patch, id);
     if (conflict !== null) return Promise.resolve(conflict);
-    const current = this.categories[i]!;
+    const current = this.projects[i]!;
     const next = {
       ...current,
       name: patch.name ?? current.name,
@@ -472,24 +472,24 @@ export class InMemoryLogworkCategoryRepo implements LogworkCategoryRepo {
       code: patch.code === undefined ? current.code : patch.code,
       description: patch.description === undefined ? current.description : patch.description,
     };
-    this.categories[i] = next;
+    this.projects[i] = next;
     return Promise.resolve(copy(next));
   }
 
   reorder(ids: string[]): Promise<boolean> {
-    const byId = new Map(this.categories.map((c) => [c.id, c]));
+    const byId = new Map(this.projects.map((p) => [p.id, p]));
     if (ids.length !== byId.size || new Set(ids).size !== ids.length || !ids.every((id) => byId.has(id))) {
       return Promise.resolve(false);
     }
-    this.categories = ids.map((id) => byId.get(id)!);
+    this.projects = ids.map((id) => byId.get(id)!);
     return Promise.resolve(true);
   }
 
-  private conflictOf(fields: LogworkCategoryPatch, exceptId: string | null): LogworkCategoryConflict | null {
-    const others = this.categories.filter((c) => c.id !== exceptId);
+  private conflictOf(fields: LogworkProjectPatch, exceptId: string | null): LogworkProjectConflict | null {
+    const others = this.projects.filter((p) => p.id !== exceptId);
     const { name, code } = fields;
-    if (name !== undefined && others.some((c) => c.name.toLowerCase() === name.toLowerCase())) return 'duplicate-name';
-    if (code != null && others.some((c) => c.code?.toLowerCase() === code.toLowerCase())) {
+    if (name !== undefined && others.some((p) => p.name.toLowerCase() === name.toLowerCase())) return 'duplicate-name';
+    if (code != null && others.some((p) => p.code?.toLowerCase() === code.toLowerCase())) {
       return 'duplicate-code';
     }
     return null;
@@ -623,7 +623,7 @@ export class InMemoryClickUpArchiveRepo implements ClickUpArchiveRepo {
   }
 
   save(archive: ClickUpArchive): Promise<void> {
-    this.archives.set(`${archive.personnelId}|${isoWeekLabel(archive.week)}|${archive.category}`, copy(archive));
+    this.archives.set(`${archive.personnelId}|${isoWeekLabel(archive.week)}|${archive.project}`, copy(archive));
     return Promise.resolve();
   }
 
@@ -676,7 +676,7 @@ export function createInMemoryRepos(clock: Clock) {
     notifications: new InMemoryNotificationRepo(clock),
     logworkEntries: new InMemoryLogworkEntryRepo(),
     logworkDrafts: new InMemoryLogworkDraftRepo(),
-    logworkCategories: new InMemoryLogworkCategoryRepo(),
+    logworkProjects: new InMemoryLogworkProjectRepo(),
     units,
     clickUpArchives: new InMemoryClickUpArchiveRepo(),
     timesheetHashes: new InMemoryTimesheetHashRepo(),

@@ -1,7 +1,7 @@
 import type { ApprovalStateDto, CheckInStateDto, CheckOutStateDto, LatePromptDto } from '@hr-portal/contract';
 import type { AttendanceRecord, ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
-import type { LogworkCategoryOption, LogworkEntry } from '../shared/model/logwork.js';
+import type { LogworkProjectOption, LogworkEntry } from '../shared/model/logwork.js';
 import type { HrRequest } from '../shared/model/request.js';
 import type { LocalDate } from '../shared/time.js';
 
@@ -23,10 +23,10 @@ export interface LogworkEditor {
   /** Người xem phải logwork; `false` là ghi tự nguyện, không có cảnh báo chưa có logwork (ADR 0013). */
   required: boolean;
   /**
-   * Hạng mục đang dùng, theo thứ tự Admin đặt. Dòng đang có hạng mục ngừng dùng (hoặc tên cũ trước khi đổi) vẫn giữ
-   * và lưu lại được hạng mục đó khi sửa.
+   * Dự án đang dùng, theo thứ tự Admin đặt. Dòng đang có dự án ngừng dùng (hoặc tên cũ trước khi đổi) vẫn giữ
+   * và lưu lại được dự án đó khi sửa.
    */
-  categories: LogworkCategoryOption[];
+  projects: LogworkProjectOption[];
   /** Các dòng của ngày, theo giờ. Rỗng mà `required` thì màn hiện cảnh báo chưa có logwork. */
   entries: LogworkEntry[];
 }

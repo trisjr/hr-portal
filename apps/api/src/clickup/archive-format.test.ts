@@ -10,7 +10,7 @@ const line = (workDate: string, addedAt: string, content: string, links: string[
   personnelId: 'TNM001',
   workDate: d(workDate),
   addedAt: new Date(addedAt),
-  category: 'MS',
+  project: 'MS',
   content,
   links,
   detail: null,
@@ -20,7 +20,7 @@ describe('formatClickUpArchive', () => {
   test('tên task và markdown: mỗi ngày làm việc một mục, dòng theo giờ thêm, link thụt vào, dòng ghi bù có ngày', () => {
     const archive = formatClickUpArchive({
       displayName: 'TrisJr',
-      category: 'MS',
+      project: 'MS',
       week: { year: 2026, week: 48 },
       days: [d('2026-11-23'), d('2026-11-24')],
       entries: [
@@ -52,7 +52,7 @@ describe('formatClickUpArchive', () => {
   test('Chi tiết dòng logwork không vào bản lưu: dòng có Chi tiết nhiều dòng cho đúng bản lưu như khi không có', () => {
     const input = {
       displayName: 'TrisJr',
-      category: 'MS',
+      project: 'MS',
       week: { year: 2026, week: 48 },
       days: [d('2026-11-23')],
       entries: [line('2026-11-23', '2026-11-23T01:26:00Z', 'Split gemini.service', ['https://example.com/pr/1'])],
@@ -68,10 +68,10 @@ describe('formatClickUpArchive', () => {
   test('số tuần có hai chữ số; ngày có dòng mà không phải ngày làm việc vẫn có mục, xếp theo ngày', () => {
     const archive = formatClickUpArchive({
       displayName: 'Nguyễn Văn A',
-      category: 'Internal',
+      project: 'Internal',
       week: { year: 2027, week: 5 },
       days: [d('2027-02-01')],
-      entries: [{ ...line('2027-02-06', '2027-02-06T03:00:00Z', 'Hotfix'), category: 'Internal' }],
+      entries: [{ ...line('2027-02-06', '2027-02-06T03:00:00Z', 'Hotfix'), project: 'Internal' }],
     });
     expect(archive.name).toBe('Internal - Nguyễn Văn A - 2027-W05 - Logwork');
     expect(archive.markdownDescription).toBe(

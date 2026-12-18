@@ -74,7 +74,7 @@ export async function xuatcongOnPostgres() {
     requests: db.requests,
     logs: db.logs,
     logworkEntries: db.logworkEntries,
-    logworkCategories: db.logworkCategories,
+    logworkProjects: db.logworkProjects,
     botState: cache.botState,
   };
   const loader = createReportDatasetLoader({ ...data, notifications: db.notifications });

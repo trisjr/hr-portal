@@ -216,8 +216,8 @@ function SyncResults({ result }: { result: AdminClickUpSyncDto }) {
           {p.tasks.length > 0 && (
             <span className="flex flex-wrap gap-x-3">
               {p.tasks.map((t) => (
-                <a key={t.category} href={t.url} target="_blank" rel="noreferrer" className="text-info underline-offset-4 hover:underline">
-                  {t.category}
+                <a key={t.project} href={t.url} target="_blank" rel="noreferrer" className="text-info underline-offset-4 hover:underline">
+                  {t.project}
                 </a>
               ))}
             </span>

@@ -3,7 +3,7 @@ import { loadCalendar, type WorkCalendar } from '../../shared/calendar.js';
 import { KeyedQueue } from '../../shared/keyed-queue.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import { mayLogwork, type Employee } from '../../shared/model/employee.js';
-import { activeCategoryNames, isLogworkLink, SITE_ORIGIN } from '../../shared/model/logwork.js';
+import { activeProjectNames, isLogworkLink, SITE_ORIGIN } from '../../shared/model/logwork.js';
 import { isOpenRequest, requestIdOf, type RequestStatus } from '../../shared/model/request.js';
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
 import type { LogworkDraft, LogworkEntry, LogworkEntryOrigin } from '../../shared/model/logwork.js';
@@ -24,10 +24,10 @@ export function logworkStamp(workDate: LocalDate, addedAt: Date): string {
   return added === workDate ? formatTime(addedAt) : `${added.slice(8, 10)}/${added.slice(5, 7)} ${formatTime(addedAt)}`;
 }
 
-/** Nội dung cột `ClickUpTasks` của ngày `workDate`: mỗi dòng `[giờ] Hạng mục — Nội dung`, mỗi link một dòng thụt vào. */
+/** Nội dung cột `ClickUpTasks` của ngày `workDate`: mỗi dòng `[giờ] Dự án — Nội dung`, mỗi link một dòng thụt vào. */
 export function formatLogworkLines(workDate: LocalDate, lines: LogworkLine[]): string {
   return lines
-    .flatMap((l) => [`[${logworkStamp(workDate, l.addedAt)}] ${l.category} — ${l.content}`, ...l.links.map((u) => `  ${u}`)])
+    .flatMap((l) => [`[${logworkStamp(workDate, l.addedAt)}] ${l.project} — ${l.content}`, ...l.links.map((u) => `  ${u}`)])
     .join('\n');
 }
 
@@ -135,7 +135,7 @@ async function writeEntry(
   switch (a.verb) {
     case 'addLogwork': {
       const line = await deps.logworkEntries.add(
-        { ...key, addedAt: now, category: a.category, content: a.content.trim(), links: a.links, detail: normalizeLogworkDetail(a.detail) },
+        { ...key, addedAt: now, project: a.project, content: a.content.trim(), links: a.links, detail: normalizeLogworkDetail(a.detail) },
         origin,
       );
       return { lineId: line.lineId, line };
@@ -145,7 +145,7 @@ async function writeEntry(
       const detail = a.detail === undefined ? undefined : normalizeLogworkDetail(a.detail);
       const line = await deps.logworkEntries.update(
         { ...key, lineId: a.lineId },
-        { category: a.category, content: a.content.trim(), links: a.links, detail },
+        { project: a.project, content: a.content.trim(), links: a.links, detail },
       );
       return line === null ? null : { lineId: line.lineId, line };
     }
@@ -155,17 +155,17 @@ async function writeEntry(
 }
 
 /**
- * Hạng mục ghi được: hạng mục đang dùng (`LogworkCategoryRepo`), hoặc khi sửa thì hạng mục hiện tại của dòng đó dù đã
+ * Dự án ghi được: dự án đang dùng (`LogworkProjectRepo`), hoặc khi sửa thì dự án hiện tại của dòng đó dù đã
  * ngừng dùng hay đổi tên (#67). Xóa thì không kiểm tra.
  */
-async function categoryAllowed(deps: BotDeps, actor: Employee, a: LogworkWrite): Promise<boolean> {
+async function projectAllowed(deps: BotDeps, actor: Employee, a: LogworkWrite): Promise<boolean> {
   if (a.verb === 'deleteLogwork') return true;
-  const active = activeCategoryNames(await deps.logworkCategories.list());
-  if (active.includes(a.category)) return true;
+  const active = activeProjectNames(await deps.logworkProjects.list());
+  if (active.includes(a.project)) return true;
   if (a.verb !== 'editLogwork') return false;
   const current = (await deps.logworkEntries.listDay(actor.personnelId, a.workDate)).find((e) => e.lineId === a.lineId);
-  // Dòng không còn thì để `writeEntry` báo dòng không còn, không báo sai hạng mục.
-  return current === undefined || current.category === a.category;
+  // Dòng không còn thì để `writeEntry` báo dòng không còn, không báo sai dự án.
+  return current === undefined || current.project === a.project;
 }
 
 /**
@@ -219,11 +219,11 @@ async function syncMissingLogwork(deps: BotDeps, person: Employee, workDate: Loc
 type LogworkAdd = Extract<LogworkWrite, { verb: 'addLogwork' }>;
 
 /**
- * Bản nháp đã có với `requestId` khớp lượt thêm `a`: cùng hạng mục, nội dung (đã cắt khoảng trắng), link và Chi tiết
+ * Bản nháp đã có với `requestId` khớp lượt thêm `a`: cùng dự án, nội dung (đã cắt khoảng trắng), link và Chi tiết
  * (đã chuẩn hóa: không gửi, rỗng hay chỉ khoảng trắng đều là không có Chi tiết).
  */
-const sameFields = (existing: Pick<LogworkEntry, 'category' | 'content' | 'links' | 'detail'>, a: LogworkAdd) =>
-  existing.category === a.category &&
+const sameFields = (existing: Pick<LogworkEntry, 'project' | 'content' | 'links' | 'detail'>, a: LogworkAdd) =>
+  existing.project === a.project &&
   existing.content === a.content.trim() &&
   existing.links.length === a.links.length &&
   existing.links.every((l, i) => l === a.links[i]) &&
@@ -246,19 +246,19 @@ export async function dayRejection(deps: BotDeps, actor: Employee, workDate: Loc
 }
 
 /**
- * Lời báo khi hạng mục, nội dung, link của bản nháp phạm luật ghi của site; `null` khi được. Bản nháp không mang ngày
+ * Lời báo khi dự án, nội dung, link của bản nháp phạm luật ghi của site; `null` khi được. Bản nháp không mang ngày
  * nên lúc tạo, sửa chỉ kiểm các trường này (ADR 0011); xác nhận mới kiểm mọi luật cho ngày xác nhận.
  */
 export async function draftRejection(
   deps: BotDeps,
-  f: Pick<LogworkEntry, 'category' | 'content' | 'links'> & { detail?: string },
+  f: Pick<LogworkEntry, 'project' | 'content' | 'links'> & { detail?: string },
 ): Promise<string | null> {
   const length = f.content.trim().length;
   if (length < 1 || length > LINE_CONTENT_MAX) return INVALID_CONTENT;
   const detailError = logworkDetailRejection(f.detail);
   if (detailError !== null) return detailError;
   if (!f.links.every(isLogworkLink)) return 'Links must start with http:// or https://.';
-  if (!activeCategoryNames(await deps.logworkCategories.list()).includes(f.category)) return 'Choose a category from the list.';
+  if (!activeProjectNames(await deps.logworkProjects.list()).includes(f.project)) return 'Choose a project from the list.';
   return null;
 }
 
@@ -276,7 +276,7 @@ export async function writeRejection(deps: BotDeps, actor: Employee, a: LogworkW
   const day = await dayRejection(deps, actor, a.workDate, now);
   if (day !== null) return day;
   if (a.verb !== 'deleteLogwork' && !a.links.every(isLogworkLink)) return 'Links must start with http:// or https://.';
-  if (!(await categoryAllowed(deps, actor, a))) return 'Choose a category from the list.';
+  if (!(await projectAllowed(deps, actor, a))) return 'Choose a project from the list.';
   return null;
 }
 
@@ -301,8 +301,8 @@ export type AgentAddResult =
  * Lượt thêm dòng do agent AI của chính `actor` gửi qua MCP bằng token `tokenId` (ADR 0010, ADR 0011), lần lượt theo
  * người và `requestId`. `requestId` đã có dòng hay bản nháp thì trả đúng cái đó (dòng trước, để bản nháp đã xác nhận trả
  * dòng của nó) khi cùng nội dung, khác thì từ chối; không ghi gì, kể cả khi tháng đã chốt hay ca đã đổi từ đó. Còn lại:
- * `actor` đang trong ca lúc gọi thì ghi dòng logwork qua `writeLogwork`; không thì bỏ qua `a.workDate`, chỉ kiểm hạng
- * mục, nội dung, link rồi lưu bản nháp không mang ngày. Agent không chọn được cách nào.
+ * `actor` đang trong ca lúc gọi thì ghi dòng logwork qua `writeLogwork`; không thì bỏ qua `a.workDate`, chỉ kiểm
+ * dự án, nội dung, link rồi lưu bản nháp không mang ngày. Agent không chọn được cách nào.
  */
 export async function addFromAgent(
   deps: DraftDeps,
@@ -334,7 +334,7 @@ export async function addFromAgent(
     const draft = await deps.logworkDrafts.add({
       personnelId: pid,
       createdAt: now,
-      category: a.category,
+      project: a.project,
       content: a.content.trim(),
       links: a.links,
       detail: normalizeLogworkDetail(a.detail),

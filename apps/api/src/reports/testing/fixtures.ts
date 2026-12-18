@@ -120,7 +120,7 @@ export function makeDataset(over: Partial<ReportDataset> = {}): ReportDataset {
 
 let logworkSeq = 0;
 
-/** Một dòng logwork nhập trên site; mặc định hạng mục `Dev`, nội dung riêng cho mỗi dòng. */
+/** Một dòng logwork nhập trên site; mặc định dự án `Dev`, nội dung riêng cho mỗi dòng. */
 export function makeLogworkLine(personnelId: string, workDate: string, over: Partial<LogworkEntry> = {}): LogworkEntry {
   logworkSeq += 1;
   return {
@@ -128,7 +128,7 @@ export function makeLogworkLine(personnelId: string, workDate: string, over: Par
     personnelId,
     workDate: parseLocalDate(workDate),
     addedAt: new Date(`${workDate}T10:00:00Z`),
-    category: 'Dev',
+    project: 'Dev',
     content: `Việc ${logworkSeq}`,
     links: [],
     detail: null,

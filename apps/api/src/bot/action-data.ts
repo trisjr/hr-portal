@@ -15,7 +15,7 @@ export type ActionData =
       /** Ghi chú mốc của Out trước giờ hết ca (ADR 0009), đã bỏ khoảng trắng hai đầu; `null` khi bỏ trống. */
       note?: string | null;
       /** Dòng logwork đang gõ ở form Check-out, lưu trước mốc Out; cùng nghĩa với `addLogwork`. Thiếu hết thì không có dòng. */
-      category?: string;
+      project?: string;
       content?: string;
       links?: string[];
       detail?: string;
@@ -32,7 +32,7 @@ export type ActionData =
       verb: 'addLogwork';
       personnelId: string;
       workDate: LocalDate;
-      category: string;
+      project: string;
       content: string;
       links: string[];
       /** Chi tiết dòng logwork, chưa cắt khoảng trắng; không có thì dòng không có Chi tiết. */
@@ -43,7 +43,7 @@ export type ActionData =
       personnelId: string;
       workDate: LocalDate;
       lineId: string;
-      category: string;
+      project: string;
       content: string;
       links: string[];
       /** Chi tiết dòng logwork, chưa cắt khoảng trắng. Không có khóa này (tab web cũ) thì giữ Chi tiết đang lưu; `""` thì xóa. */
@@ -58,7 +58,7 @@ export type ActionData =
       verb: 'editDraft';
       personnelId: string;
       draftId: string;
-      category: string;
+      project: string;
       content: string;
       links: string[];
       /** Chi tiết của bản nháp, chưa cắt khoảng trắng. Không có khóa này (tab web cũ) thì giữ Chi tiết đang lưu; `""` thì xóa. */
@@ -144,7 +144,7 @@ const schema = z.discriminatedUnion('verb', [
     shift,
     choice: z.enum(['confirm']),
     note: input.transform((s) => s.trim() || null),
-    category: input,
+    project: input,
     content: input,
     links: logworkLinks,
     detail: logworkDetail,
@@ -154,7 +154,7 @@ const schema = z.discriminatedUnion('verb', [
     verb: z.literal('addLogwork'),
     personnelId: id,
     workDate: localDate,
-    category: id,
+    project: id,
     content: input,
     links: logworkLinks,
     detail: logworkDetail,
@@ -164,7 +164,7 @@ const schema = z.discriminatedUnion('verb', [
     personnelId: id,
     workDate: localDate,
     lineId: id,
-    category: id,
+    project: id,
     content: input,
     links: logworkLinks,
     detail: logworkDetail,
@@ -176,7 +176,7 @@ const schema = z.discriminatedUnion('verb', [
     verb: z.literal('editDraft'),
     personnelId: id,
     draftId: id,
-    category: id,
+    project: id,
     content: input,
     links: logworkLinks,
     detail: logworkDetail,

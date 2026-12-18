@@ -6,18 +6,18 @@
 import { describe, expect, it } from 'vitest';
 import { FIXTURE_EMPLOYEES, vn } from '../../src/bot/testing/fixtures.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
-import { CATEGORIES, CATEGORY_OPTIONS, d, messageIn, SiteSim, viewIn } from './support.js';
+import { PROJECTS, PROJECT_OPTIONS, d, messageIn, SiteSim, viewIn } from './support.js';
 
 /** TNM030 (CEO): `AttendanceRequired = Không`, `LogworkRequired = Không`; vào làm từ Thứ 4 09/12/2026. */
 const CEO = 'TNM030';
 const START = '2026-12-09';
-const LINE = { category: 'HR Portal', content: 'Duyệt kế hoạch quý' };
+const LINE = { project: 'HR Portal', content: 'Duyệt kế hoạch quý' };
 const EMPLOYEES = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === CEO ? { ...e, startDate: d(START) } : e));
 
 /** Thứ 2 14/12/2026 10:00; Thứ 6 11/12 là ngày lễ. */
 async function setup() {
   const h = createHarness({ now: vn('2026-12-14', '10:00'), employees: EMPLOYEES });
-  for (const name of CATEGORIES) await h.repos.logworkCategories.add(name);
+  for (const name of PROJECTS) await h.repos.logworkProjects.add(name);
   h.repos.holidays.seed([{ date: d('2026-12-11'), name: 'Nghỉ bù' }]);
   await h.cache.refresh();
   const sim = new SiteSim(h);
@@ -56,7 +56,7 @@ describe('Người không chấm công ghi logwork', () => {
     const { sim } = await setup();
     viewIn(await sim.addLogworkOn(CEO, '2026-12-09', LINE));
     const page = await sim.logworkPage(CEO, '2026-12');
-    expect(page).toMatchObject({ required: false, closed: false, categories: CATEGORY_OPTIONS });
+    expect(page).toMatchObject({ required: false, closed: false, projects: PROJECT_OPTIONS });
     expect(page.days.map((x) => x.date)).toEqual(['2026-12-14', '2026-12-10', '2026-12-09']);
     expect(page.days.find((x) => x.date === '2026-12-09')?.entries.map((e) => e.content)).toEqual([LINE.content]);
 

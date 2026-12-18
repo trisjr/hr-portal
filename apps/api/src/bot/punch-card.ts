@@ -1,6 +1,6 @@
 import { punchNoteOf, recordIdOf, type AttendanceRecord, type ShiftName } from '../shared/model/attendance.js';
 import { mayLogwork, mustLogwork, type Employee } from '../shared/model/employee.js';
-import { activeCategoryOptions } from '../shared/model/logwork.js';
+import { activeProjectOptions } from '../shared/model/logwork.js';
 import type { ShiftConfig } from '../shared/ports/attendance-rules.js';
 import type { LocalDate } from '../shared/time.js';
 import { assessLate, type LateDeps } from './assess-late.js';
@@ -79,22 +79,22 @@ function earlyOutOf(i: { shift: ShiftName; workDate: LocalDate; record: Attendan
  * Thẻ Check-out lấy khối này từ đây, ở mọi trạng thái của thẻ và mọi giờ trong ngày.
  */
 async function logworkEditorOf(
-  deps: Pick<BotDeps, 'logworkEntries' | 'logworkCategories'>,
+  deps: Pick<BotDeps, 'logworkEntries' | 'logworkProjects'>,
   employee: Employee,
   workDate: LocalDate,
   shift: ShiftName,
 ): Promise<LogworkEditor | null> {
   if (shift !== 'AFTERNOON' || !mayLogwork(employee)) return null;
-  const [categories, entries] = await Promise.all([
-    deps.logworkCategories.list(),
+  const [projects, entries] = await Promise.all([
+    deps.logworkProjects.list(),
     deps.logworkEntries.listDay(employee.personnelId, workDate),
   ]);
-  return { required: mustLogwork(employee), categories: activeCategoryOptions(categories), entries };
+  return { required: mustLogwork(employee), projects: activeProjectOptions(projects), entries };
 }
 
 export type PunchCardDeps = Pick<
   BotDeps,
-  'config' | 'attendance' | 'employees' | 'rules' | 'requests' | 'logworkEntries' | 'logworkCategories'
+  'config' | 'attendance' | 'employees' | 'rules' | 'requests' | 'logworkEntries' | 'logworkProjects'
 >;
 
 /**

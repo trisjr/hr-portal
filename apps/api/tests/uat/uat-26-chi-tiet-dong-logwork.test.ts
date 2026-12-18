@@ -8,17 +8,17 @@ import type { LogworkMonthDto } from '@hr-portal/contract';
 import { describe, expect, it } from 'vitest';
 import { FIXTURE_EMPLOYEES, vn } from '../../src/bot/testing/fixtures.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
-import { CATEGORIES, checkOutOf, d, messageIn, SiteSim, viewIn } from './support.js';
+import { PROJECTS, checkOutOf, d, messageIn, SiteSim, viewIn } from './support.js';
 
 /** Thứ 2. */
 const MONDAY = '2026-12-07';
-const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
+const LINE = { project: 'HR Portal', content: 'Viết API logwork' };
 const DETAIL = 'Bước 1: dựng route\nBước 2: viết test\n\nKết quả: xong, chờ review';
 const TOO_LONG = 'Details must be 0 to 5000 characters.';
 
 async function setup() {
   const h = createHarness({ now: vn(MONDAY, '07:55'), employees: FIXTURE_EMPLOYEES });
-  for (const name of CATEGORIES) await h.repos.logworkCategories.add(name);
+  for (const name of PROJECTS) await h.repos.logworkProjects.add(name);
   const sim = new SiteSim(h);
   sim.at(MONDAY, '09:10');
   return { h, sim };
@@ -73,7 +73,7 @@ describe('Sửa Chi tiết (#291)', () => {
     viewIn(await sim.editLogworkOn('TNM001', MONDAY, lineId, { ...LINE, detail: 'Đã viết lại' }));
     expect(await detailsOn(sim)).toEqual(['Đã viết lại']);
 
-    const oldTab = { category: 'HR Portal', content: 'Sửa từ tab cũ', links: '' };
+    const oldTab = { project: 'HR Portal', content: 'Sửa từ tab cũ', links: '' };
     expect(oldTab).not.toHaveProperty('detail');
     viewIn(await sim.editLogworkOn('TNM001', MONDAY, lineId, oldTab));
     const kept = entriesOn(await sim.logworkPage('TNM001', '2026-12'), MONDAY);

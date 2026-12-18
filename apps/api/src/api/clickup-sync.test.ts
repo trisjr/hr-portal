@@ -48,12 +48,12 @@ async function setup(options: { now?: Date; clickUpArchiveEnabled?: boolean; ref
     return (await res.json()) as ClickUpSyncWeekDto;
   };
   /** Thêm một dòng logwork như người đó vừa bấm thêm lúc `time` (giờ VN) ngày `addedOn`. */
-  const addLine = (date: string, time: string, category: string, content: string, links: string[] = [], addedOn = date) =>
+  const addLine = (date: string, time: string, project: string, content: string, links: string[] = [], addedOn = date) =>
     h.repos.logworkEntries.add({
       personnelId: 'TNM001',
       workDate: parseLocalDate(date),
       addedAt: vn(addedOn, time),
-      category,
+      project,
       content,
       links,
       detail: null,
@@ -68,7 +68,7 @@ async function setup(options: { now?: Date; clickUpArchiveEnabled?: boolean; ref
 }
 
 describe('bật Sync ClickUp', () => {
-  test('bật: lưu cờ và sync tuần hiện tại, mỗi hạng mục có dòng một task trong List sprint của tuần', async () => {
+  test('bật: lưu cờ và sync tuần hiện tại, mỗi dự án có dòng một task trong List sprint của tuần', async () => {
     const s = await setup();
     await s.addLine('2026-12-07', '09:15', 'MS', 'Fix login', ['https://github.com/tenomad/hr/pull/1']);
     await s.addLine('2026-12-08', '14:00', 'Internal', 'Sprint meeting');
@@ -108,8 +108,8 @@ describe('bật Sync ClickUp', () => {
       canSync: true,
       lastSync: { at: vn('2026-12-09', '10:00').toISOString(), outcome: 'synced', error: null },
       tasks: [
-        { category: 'Internal', url: s.tasks().find((t) => t.name.startsWith('Internal'))!.url },
-        { category: 'MS', url: ms.url },
+        { project: 'Internal', url: s.tasks().find((t) => t.name.startsWith('Internal'))!.url },
+        { project: 'MS', url: ms.url },
       ],
     });
     expect(await (await s.get()).json()).toEqual(dto);
@@ -225,7 +225,7 @@ describe('ghi đè bản lưu', () => {
     expect(s.tasks()[0]!.markdownDescription).toMatch(/^# Logwork 2026-W50 — TrisJr — MS\n/);
   });
 
-  test('xóa hết dòng của một hạng mục rồi sync: task còn, chỉ còn các ngày', async () => {
+  test('xóa hết dòng của một dự án rồi sync: task còn, chỉ còn các ngày', async () => {
     const s = await setup();
     const line = await s.addLine('2026-12-07', '09:15', 'MS', 'Fix login');
     await s.toggle(true);
@@ -248,7 +248,7 @@ describe('ghi đè bản lưu', () => {
         '',
       ].join('\n'),
     );
-    expect(dto.tasks).toEqual([{ category: 'MS', url: s.tasks()[0]!.url }]);
+    expect(dto.tasks).toEqual([{ project: 'MS', url: s.tasks()[0]!.url }]);
   });
 
   test('task bị xóa trên ClickUp: tạo lại task mới và nhớ task mới', async () => {
@@ -262,7 +262,7 @@ describe('ghi đè bản lưu', () => {
     expect(recreated!.id).not.toBe(old.id);
     expect(recreated!.name).toBe(old.name);
     expect(dto.lastSync?.outcome).toBe('synced');
-    expect(dto.tasks).toEqual([{ category: 'MS', url: recreated!.url }]);
+    expect(dto.tasks).toEqual([{ project: 'MS', url: recreated!.url }]);
   });
 
   test('ngày lễ và ngày nghỉ phép cả ngày không có mục; ngày nghỉ có dòng thì vẫn có', async () => {
@@ -302,7 +302,7 @@ describe('sync tay một tuần', () => {
       blockedReason: null,
       canSync: true,
       lastSync: { at: vn('2026-12-09', '10:00').toISOString(), outcome: 'synced', error: null },
-      tasks: [{ category: 'MS', url: s.tasks()[0]!.url }],
+      tasks: [{ project: 'MS', url: s.tasks()[0]!.url }],
     });
     expect(await s.logworkMonth('2026-11')).toEqual(before);
   });
@@ -322,7 +322,7 @@ describe('sync tay: ghi đè, lỗi, quyền', () => {
     const [recreated] = s.tasks();
     expect(recreated!.id).not.toBe(old.id);
     expect([recreated!.listId, recreated!.name]).toEqual(['L23', old.name]);
-    expect(dto.tasks).toEqual([{ category: 'MS', url: recreated!.url }]);
+    expect(dto.tasks).toEqual([{ project: 'MS', url: recreated!.url }]);
     expect(((await (await s.get(MEMBER, '2026-W48')).json()) as ClickUpSyncWeekDto).tasks).toEqual(dto.tasks);
   });
 
@@ -383,7 +383,7 @@ describe('sync tay: ghi đè, lỗi, quyền', () => {
 });
 
 describe('sync chồng nhau', () => {
-  test('hai lần sync tay và một lần bật cùng lúc của một người, một tuần: mỗi hạng mục đúng một task', async () => {
+  test('hai lần sync tay và một lần bật cùng lúc của một người, một tuần: mỗi dự án đúng một task', async () => {
     const s = await setup();
     // Bật khi tuần chưa có dòng: chưa tạo task nào.
     await s.toggle(true);
@@ -405,6 +405,6 @@ describe('sync chồng nhau', () => {
       'MS - Nguyễn Văn A - 2026-W50 - Logwork',
     ]);
     const dto = (await (await s.get(MEMBER, '2026-W50')).json()) as ClickUpSyncWeekDto;
-    expect(dto.tasks.map((t) => t.category)).toEqual(['Internal', 'MS']);
+    expect(dto.tasks.map((t) => t.project)).toEqual(['Internal', 'MS']);
   });
 });

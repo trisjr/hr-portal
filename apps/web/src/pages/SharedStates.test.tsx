@@ -78,7 +78,7 @@ test.each([
   ['/duyet', 'adminRights', 'Only Admin and CEO can access this page.'],
   ['/admin/cham-ho', 'adminRights', 'Only Admin and CEO can access this page.'],
   ['/admin/xuat-cong', 'adminRights', 'Only Admin and CEO can access this page.'],
-  ['/admin/hang-muc-logwork', 'adminRights', 'Only Admin and CEO can access this page.'],
+  ['/admin/du-an-logwork', 'adminRights', 'Only Admin and CEO can access this page.'],
   ['/admin/nhan-vien', 'manageHrData', 'Only owner, Admin and CEO can access this page.'],
   ['/admin/don-vi', 'manageHrData', 'Only owner, Admin and CEO can access this page.'],
   ['/admin/ngay-le', 'manageHrData', 'Only owner, Admin and CEO can access this page.'],
