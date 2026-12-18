@@ -18,7 +18,7 @@ interface Row {
 
 const COLUMNS = 'id, name, active, code, description';
 const UNIQUE_VIOLATION = '23505';
-const CODE_INDEX = 'logwork_categories_code';
+const CODE_INDEX = 'logwork_projects_code';
 
 const toCategory = (r: Row): LogworkCategory => ({
   id: String(r.id),
@@ -30,7 +30,7 @@ const toCategory = (r: Row): LogworkCategory => ({
 
 /** `value` đã có ở cột `column` của hạng mục khác `exceptId`, không phân biệt hoa thường. `column` chỉ là hằng, không lấy từ dữ liệu người dùng. */
 async function taken(tx: Queryable, column: 'name' | 'code', value: string, exceptId: number | null): Promise<boolean> {
-  const { rows } = await tx.query(`SELECT 1 FROM logwork_categories WHERE lower(${column}) = lower($1) AND id IS DISTINCT FROM $2`, [
+  const { rows } = await tx.query(`SELECT 1 FROM logwork_projects WHERE lower(${column}) = lower($1) AND id IS DISTINCT FROM $2`, [
     value,
     exceptId,
   ]);
@@ -60,7 +60,7 @@ export class PgLogworkCategoryRepo implements LogworkCategoryRepo {
   constructor(private readonly db: Database) {}
 
   async list(): Promise<LogworkCategory[]> {
-    const { rows } = await this.db.query<Row>(`SELECT ${COLUMNS} FROM logwork_categories ORDER BY position, id`);
+    const { rows } = await this.db.query<Row>(`SELECT ${COLUMNS} FROM logwork_projects ORDER BY position, id`);
     return rows.map(toCategory);
   }
 
@@ -75,8 +75,8 @@ export class PgLogworkCategoryRepo implements LogworkCategoryRepo {
         const conflict = await conflictOf(tx, { name, code }, null);
         if (conflict !== null) return conflict;
         const { rows } = await tx.query<Row>(
-          `INSERT INTO logwork_categories (name, active, position, code, description)
-           SELECT $1, true, COALESCE(MAX(position), 0) + 1, $2, $3 FROM logwork_categories
+          `INSERT INTO logwork_projects (name, active, position, code, description)
+           SELECT $1, true, COALESCE(MAX(position), 0) + 1, $2, $3 FROM logwork_projects
            RETURNING ${COLUMNS}`,
           [name, code, description],
         );
@@ -90,13 +90,13 @@ export class PgLogworkCategoryRepo implements LogworkCategoryRepo {
     if (key === null) return 'not-found';
     return this.db
       .transaction(async (tx) => {
-        const current = await tx.query<Row>('SELECT id FROM logwork_categories WHERE id = $1 FOR UPDATE', [key]);
+        const current = await tx.query<Row>('SELECT id FROM logwork_projects WHERE id = $1 FOR UPDATE', [key]);
         if (current.rows.length === 0) return 'not-found';
         const conflict = await conflictOf(tx, patch, key);
         if (conflict !== null) return conflict;
         // $4, $6: có gửi mã, mô tả không; gửi `null` là xóa, nên không dùng COALESCE cho hai trường này.
         const { rows } = await tx.query<Row>(
-          `UPDATE logwork_categories SET name = COALESCE($2, name), active = COALESCE($3, active),
+          `UPDATE logwork_projects SET name = COALESCE($2, name), active = COALESCE($3, active),
              code = CASE WHEN $4 THEN $5 ELSE code END,
              description = CASE WHEN $6 THEN $7 ELSE description END
            WHERE id = $1 RETURNING ${COLUMNS}`,
@@ -118,13 +118,13 @@ export class PgLogworkCategoryRepo implements LogworkCategoryRepo {
   async reorder(ids: string[]): Promise<boolean> {
     const keys = ids.map(integerIdOf);
     return this.db.transaction(async (tx) => {
-      const { rows } = await tx.query<{ id: number }>('SELECT id FROM logwork_categories FOR UPDATE');
+      const { rows } = await tx.query<{ id: number }>('SELECT id FROM logwork_projects FOR UPDATE');
       const all = new Set(rows.map((r) => r.id));
       if (keys.length !== all.size || new Set(keys).size !== keys.length || !keys.every((k) => k !== null && all.has(k))) {
         return false;
       }
       for (const [i, k] of keys.entries()) {
-        await tx.query('UPDATE logwork_categories SET position = $2 WHERE id = $1', [k, i + 1]);
+        await tx.query('UPDATE logwork_projects SET position = $2 WHERE id = $1', [k, i + 1]);
       }
       return true;
     });

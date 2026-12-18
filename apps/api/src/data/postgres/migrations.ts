@@ -430,6 +430,18 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE logwork_drafts ADD COLUMN detail text;
   `,
+  // Hạng mục logwork gọi là dự án logwork (issue #299): chỉ đổi tên, không đổi dữ liệu. Repo nhận ra mã trùng theo tên
+  // index `logwork_projects_code`.
+  `
+  ALTER TABLE logwork_categories RENAME TO logwork_projects;
+  ALTER INDEX logwork_categories_pkey RENAME TO logwork_projects_pkey;
+  ALTER INDEX logwork_categories_name RENAME TO logwork_projects_name;
+  ALTER INDEX logwork_categories_code RENAME TO logwork_projects_code;
+  ALTER SEQUENCE logwork_categories_id_seq RENAME TO logwork_projects_id_seq;
+  ALTER TABLE logwork_entries RENAME COLUMN category TO project;
+  ALTER TABLE logwork_drafts RENAME COLUMN category TO project;
+  ALTER TABLE click_up_archives RENAME COLUMN category TO project;
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

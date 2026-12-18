@@ -15,7 +15,7 @@ interface Row {
   personnel_id: string;
   work_date: string;
   added_at: Date;
-  category: string;
+  project: string;
   content: string;
   links: string[];
   detail: string | null;
@@ -30,7 +30,7 @@ function toEntry(r: Row): LogworkEntry {
     personnelId: r.personnel_id,
     workDate: r.work_date as LocalDate,
     addedAt: r.added_at,
-    category: r.category,
+    category: r.project,
     content: r.content,
     links: r.links,
     detail: r.detail,
@@ -63,7 +63,7 @@ export class PgLogworkEntryRepo implements LogworkEntryRepo {
 
   async add(e: Omit<LogworkEntry, 'lineId'>, origin: LogworkEntryOrigin = SITE_ORIGIN): Promise<LogworkEntry> {
     const { rows } = await this.db.query<Row>(
-      `INSERT INTO logwork_entries (personnel_id, work_date, added_at, category, content, links, source, token_id, request_id, detail)
+      `INSERT INTO logwork_entries (personnel_id, work_date, added_at, project, content, links, source, token_id, request_id, detail)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
       [
         e.personnelId,
@@ -104,7 +104,7 @@ export class PgLogworkEntryRepo implements LogworkEntryRepo {
     const id = idOf(key.lineId);
     if (id === null) return null;
     const { rows } = await this.db.query<Row>(
-      `UPDATE logwork_entries SET category = $4, content = $5, links = $6, detail = CASE WHEN $8 THEN $7 ELSE detail END
+      `UPDATE logwork_entries SET project = $4, content = $5, links = $6, detail = CASE WHEN $8 THEN $7 ELSE detail END
        WHERE id = $1 AND personnel_id = $2 AND work_date = $3 RETURNING *`,
       [id, key.personnelId, key.workDate, f.category, f.content, JSON.stringify(f.links), f.detail ?? null, f.detail !== undefined],
     );

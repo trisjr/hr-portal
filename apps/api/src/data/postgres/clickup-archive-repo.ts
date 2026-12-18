@@ -6,7 +6,7 @@ import type { Database } from './db.js';
 interface ArchiveRow {
   personnel_id: string;
   iso_week: string;
-  category: string;
+  project: string;
   task_id: string;
   list_id: string;
   url: string;
@@ -32,7 +32,7 @@ export class PgClickUpArchiveRepo implements ClickUpArchiveRepo {
     return rows.map((r) => ({
       personnelId: r.personnel_id,
       week: parseIsoWeek(r.iso_week)!,
-      category: r.category,
+      category: r.project,
       taskId: r.task_id,
       listId: r.list_id,
       url: r.url,
@@ -41,9 +41,9 @@ export class PgClickUpArchiveRepo implements ClickUpArchiveRepo {
 
   async save(a: ClickUpArchive): Promise<void> {
     await this.db.query(
-      `INSERT INTO click_up_archives (personnel_id, iso_week, category, task_id, list_id, url)
+      `INSERT INTO click_up_archives (personnel_id, iso_week, project, task_id, list_id, url)
        VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (personnel_id, iso_week, category) DO UPDATE SET
+       ON CONFLICT (personnel_id, iso_week, project) DO UPDATE SET
          task_id = EXCLUDED.task_id, list_id = EXCLUDED.list_id, url = EXCLUDED.url`,
       [a.personnelId, isoWeekLabel(a.week), a.category, a.taskId, a.listId, a.url],
     );
