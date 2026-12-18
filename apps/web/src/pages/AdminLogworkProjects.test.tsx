@@ -1,4 +1,4 @@
-import type { LogworkCategoryDto, MeDto } from '@hr-portal/contract';
+import type { LogworkProjectDto, MeDto } from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, mockApi, renderRoute } from '@/test-utils';
@@ -15,7 +15,7 @@ const cat = (
   active = true,
   code: string | null = null,
   description: string | null = null,
-): LogworkCategoryDto => ({
+): LogworkProjectDto => ({
   id,
   name,
   active,
@@ -24,9 +24,9 @@ const cat = (
 });
 
 /** Danh sách sống trong mock: mỗi lần ghi thì GET sau trả bản mới. */
-function setup(initial: LogworkCategoryDto[], me: MeDto = adminMe, extra: Parameters<typeof mockApi>[0] = {}) {
+function setup(initial: LogworkProjectDto[], me: MeDto = adminMe, extra: Parameters<typeof mockApi>[0] = {}) {
   let list = initial;
-  const set = (next: LogworkCategoryDto[]) => (list = next);
+  const set = (next: LogworkProjectDto[]) => (list = next);
   const mock = mockApi({ 'GET /api/me': () => json(me), [`GET ${API}`]: () => json(list), ...extra });
   return { mock, set, current: () => list };
 }

@@ -1,5 +1,5 @@
 import { ADMIN_ONLY } from '@hr-portal/contract';
-import type { LogworkCategoryDto } from '@hr-portal/contract';
+import type { LogworkProjectDto } from '@hr-portal/contract';
 import ArrowDownIcon from '~icons/solar/arrow-down-linear';
 import ArrowUpIcon from '~icons/solar/arrow-up-linear';
 import PencilIcon from '~icons/solar/pen-linear';
@@ -37,7 +37,7 @@ const MAX_DESCRIPTION = 500;
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** Dialog thêm hạng mục hoặc sửa tên, mã ClickUp, mô tả của một hạng mục. */
-type CategoryTarget = { kind: 'add' } | { kind: 'edit'; category: LogworkCategoryDto };
+type CategoryTarget = { kind: 'add' } | { kind: 'edit'; category: LogworkProjectDto };
 
 function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget | null; onClose: () => void; onSaved: () => void }) {
   // Giữ target vừa mở để tiêu đề không đổi trong lúc dialog chạy hiệu ứng đóng.
@@ -71,8 +71,8 @@ function CategoryDialog({ target, onClose, onSaved }: { target: CategoryTarget |
     const body = { name: name.trim(), code: code.trim(), description: description.trim() };
     const request =
       shown.kind === 'edit'
-        ? api.put<LogworkCategoryDto>(`${API}/${encodeURIComponent(shown.category.id)}`, body)
-        : api.post<LogworkCategoryDto>(API, body);
+        ? api.put<LogworkProjectDto>(`${API}/${encodeURIComponent(shown.category.id)}`, body)
+        : api.post<LogworkProjectDto>(API, body);
     request
       .then(
         (saved) => {
@@ -141,10 +141,10 @@ function CategoryTable({
   onToggle,
   onMove,
 }: {
-  categories: LogworkCategoryDto[];
+  categories: LogworkProjectDto[];
   busy: boolean;
-  onEdit: (c: LogworkCategoryDto) => void;
-  onToggle: (c: LogworkCategoryDto) => void;
+  onEdit: (c: LogworkProjectDto) => void;
+  onToggle: (c: LogworkProjectDto) => void;
   onMove: (index: number, by: -1 | 1) => void;
 }) {
   return (
@@ -193,7 +193,7 @@ function CategoryTable({
 }
 
 function CategoriesContent() {
-  const { state, retry, refresh } = useApi<LogworkCategoryDto[]>(API);
+  const { state, retry, refresh } = useApi<LogworkProjectDto[]>(API);
   const [dialog, setDialog] = useState<CategoryTarget | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -211,13 +211,13 @@ function CategoriesContent() {
       });
   };
 
-  const toggle = (c: LogworkCategoryDto) =>
+  const toggle = (c: LogworkProjectDto) =>
     write(
       () => api.put(`${API}/${encodeURIComponent(c.id)}`, { active: !c.active }),
       `${c.active ? 'Deactivated' : 'Reactivated'} ${c.name}.`,
     );
 
-  const move = (list: LogworkCategoryDto[], index: number, by: -1 | 1) => {
+  const move = (list: LogworkProjectDto[], index: number, by: -1 | 1) => {
     const ids = list.map((c) => c.id);
     [ids[index], ids[index + by]] = [ids[index + by]!, ids[index]!];
     write(() => api.post(`${API}/reorder`, { ids }), 'Order saved.');

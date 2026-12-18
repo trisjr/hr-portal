@@ -1,7 +1,7 @@
 import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-router';
 import { AppShell } from '@/components/ui/app-shell';
 import { ExportPage } from './pages/AdminExport';
-import { LogworkCategoriesPage } from './pages/AdminLogworkCategories';
+import { LogworkCategoriesPage } from './pages/AdminLogworkProjects';
 import { AdminProxyPage } from './pages/AdminProxy';
 import { ApprovalPage } from './pages/ApprovalDetail';
 import { ApprovalsPage } from './pages/Approvals';

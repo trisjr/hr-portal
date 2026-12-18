@@ -47,7 +47,7 @@ import { canReadLogwork, logworkMonth, logworkPeople, parseMonth } from './logwo
 import { permissionsOf } from './permissions.js';
 import { createPersonalAccessToken, listPersonalAccessTokens, PERSONAL_ACCESS_TOKENS_FORBIDDEN } from './personal-access-tokens.js';
 import { CLICKUP_OWN_ONLY, clickUpWeek, currentIsoWeek, setClickUpSync, syncOwnWeek, type ClickUpSiteDeps } from './clickup-sync.js';
-import { addCategory, categoryList, reorderCategories, updateCategory, type CategoryWrite } from './logwork-categories.js';
+import { addCategory, categoryList, reorderCategories, updateCategory, type CategoryWrite } from './logwork-projects.js';
 import {
   addEmployee,
   canManageEmployees,

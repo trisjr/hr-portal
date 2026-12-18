@@ -1,4 +1,4 @@
-import type { LogworkCategoryDto } from '@hr-portal/contract';
+import type { LogworkProjectDto } from '@hr-portal/contract';
 import type { LogworkProject } from '../shared/model/logwork.js';
 import type { LogworkProjectConflict, LogworkProjectPatch } from '../shared/ports/repos.js';
 import type { SiteDeps } from '../site/deps.js';
@@ -17,7 +17,7 @@ const duplicateCode = (code: string) => `Code "${code}" is already used by anoth
 
 export type CategoryWrite<T> = { kind: 'ok'; value: T } | { kind: 'invalid'; error: string } | { kind: 'not-found' };
 
-const toDto = (c: LogworkProject): LogworkCategoryDto => ({
+const toDto = (c: LogworkProject): LogworkProjectDto => ({
   id: c.id,
   name: c.name,
   active: c.active,
@@ -67,7 +67,7 @@ function conflictError(conflict: LogworkProjectConflict, fields: LogworkProjectP
   return conflict === 'duplicate-code' ? duplicateCode(fields.code!) : duplicate(fields.name!);
 }
 
-export async function categoryList(deps: Pick<SiteDeps, 'logworkProjects'>): Promise<LogworkCategoryDto[]> {
+export async function categoryList(deps: Pick<SiteDeps, 'logworkProjects'>): Promise<LogworkProjectDto[]> {
   return (await deps.logworkProjects.list()).map(toDto);
 }
 
@@ -75,7 +75,7 @@ export async function categoryList(deps: Pick<SiteDeps, 'logworkProjects'>): Pro
 export async function addCategory(
   deps: Pick<SiteDeps, 'logworkProjects'>,
   body: Record<string, unknown>,
-): Promise<CategoryWrite<LogworkCategoryDto>> {
+): Promise<CategoryWrite<LogworkProjectDto>> {
   const parsed = nameOf(body.name);
   if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
   const code = 'code' in body ? optionalTextOf(body.code, CATEGORY_CODE) : { value: null };
@@ -96,7 +96,7 @@ export async function updateCategory(
   deps: Pick<SiteDeps, 'logworkProjects'>,
   id: string,
   body: Record<string, unknown>,
-): Promise<CategoryWrite<LogworkCategoryDto>> {
+): Promise<CategoryWrite<LogworkProjectDto>> {
   const patch: LogworkProjectPatch = {};
   if ('name' in body) {
     const parsed = nameOf(body.name);
@@ -128,7 +128,7 @@ export async function updateCategory(
 export async function reorderCategories(
   deps: Pick<SiteDeps, 'logworkProjects'>,
   body: Record<string, unknown>,
-): Promise<CategoryWrite<LogworkCategoryDto[]>> {
+): Promise<CategoryWrite<LogworkProjectDto[]>> {
   const ids = body.ids;
   if (!Array.isArray(ids) || !ids.every((id): id is string => typeof id === 'string')) {
     return { kind: 'invalid', error: BAD_IDS };

@@ -1,4 +1,4 @@
-import type { LogworkCategoryDto, TodayDto } from '@hr-portal/contract';
+import type { LogworkProjectDto, TodayDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { createHarness } from '../jobs/testing/harness.js';
@@ -20,7 +20,7 @@ function setup() {
       headers: { Origin: TEST_ORIGIN, 'Content-Type': 'application/json', Cookie: await sessionCookie(h.siteDeps, upn) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-  const add = async (name: string) => (await (await send('POST', PATH, { name })).json()) as LogworkCategoryDto;
+  const add = async (name: string) => (await (await send('POST', PATH, { name })).json()) as LogworkProjectDto;
   /** Tên các hạng mục trên form logwork của màn Check-out chiều TNM001 trong trang Hôm nay. */
   const checkOutCategories = async () => {
     const today = (await (await send('GET', '/api/today', undefined, MEMBER)).json()) as TodayDto;
@@ -133,8 +133,8 @@ describe('Mã ClickUp của hạng mục (#244)', () => {
 
   test('mã quá 20 ký tự, sai kiểu hoặc trùng mã hạng mục khác (không phân biệt hoa thường): 400, không đổi gì', async () => {
     const { h, send } = setup();
-    const a = (await (await send('POST', PATH, { name: 'Backend', code: 'BE' })).json()) as LogworkCategoryDto;
-    const b = (await (await send('POST', PATH, { name: 'Frontend', code: 'FE' })).json()) as LogworkCategoryDto;
+    const a = (await (await send('POST', PATH, { name: 'Backend', code: 'BE' })).json()) as LogworkProjectDto;
+    const b = (await (await send('POST', PATH, { name: 'Frontend', code: 'FE' })).json()) as LogworkProjectDto;
     expect((await send('POST', PATH, { name: 'Twenty', code: 'x'.repeat(20) })).status).toBe(200);
     const before = await h.repos.logworkProjects.list();
     for (const body of [
@@ -196,7 +196,7 @@ describe('Mô tả của hạng mục (#245)', () => {
 
   test('sửa chỉ mô tả là thay đổi hợp lệ: đổi, rồi xóa bằng chuỗi rỗng; tên, mã và trạng thái giữ nguyên', async () => {
     const { send } = setup();
-    const a = (await (await send('POST', PATH, { name: 'Backend', code: 'BE' })).json()) as LogworkCategoryDto;
+    const a = (await (await send('POST', PATH, { name: 'Backend', code: 'BE' })).json()) as LogworkProjectDto;
     await send('PUT', `${PATH}/${a.id}`, { active: false });
     const inactive = { ...a, active: false };
     const changed = await send('PUT', `${PATH}/${a.id}`, { description: ' Server ' });
@@ -209,7 +209,7 @@ describe('Mô tả của hạng mục (#245)', () => {
 
   test('mô tả quá 500 ký tự hoặc sai kiểu: 400, không đổi gì', async () => {
     const { h, send } = setup();
-    const a = (await (await send('POST', PATH, { name: 'Backend', description: 'x'.repeat(500) })).json()) as LogworkCategoryDto;
+    const a = (await (await send('POST', PATH, { name: 'Backend', description: 'x'.repeat(500) })).json()) as LogworkProjectDto;
     expect(a.description).toBe('x'.repeat(500));
     const before = await h.repos.logworkProjects.list();
     for (const body of [

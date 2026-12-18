@@ -640,16 +640,16 @@ export interface EmployeeErrorDto extends ApiError {
 }
 
 /**
- * Một hạng mục logwork trên trang Hạng mục của Admin (`/api/admin/logwork-categories`), theo thứ tự hiển thị.
+ * Một dự án logwork trên trang Logwork projects của Admin (`/api/admin/logwork-projects`), theo thứ tự hiển thị.
  * `active = false`: ngừng dùng, không hiện trên form thêm dòng nhưng các dòng đã có vẫn giữ tên và vẫn tính.
  */
-export interface LogworkCategoryDto {
+export interface LogworkProjectDto {
   id: string;
   name: string;
   active: boolean;
   /** Mã ClickUp: chữ ngắn thay cho tên trong tên bản lưu ClickUp; `null` khi chưa có. */
   code: string | null;
-  /** Mô tả: chữ thuần giải thích hạng mục dùng cho việc gì; `null` khi chưa có. */
+  /** Mô tả: chữ thuần giải thích dự án dùng cho việc gì; `null` khi chưa có. */
   description: string | null;
 }
 
