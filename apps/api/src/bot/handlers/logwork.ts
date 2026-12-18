@@ -301,8 +301,8 @@ export type AgentAddResult =
  * Lượt thêm dòng do agent AI của chính `actor` gửi qua MCP bằng token `tokenId` (ADR 0010, ADR 0011), lần lượt theo
  * người và `requestId`. `requestId` đã có dòng hay bản nháp thì trả đúng cái đó (dòng trước, để bản nháp đã xác nhận trả
  * dòng của nó) khi cùng nội dung, khác thì từ chối; không ghi gì, kể cả khi tháng đã chốt hay ca đã đổi từ đó. Còn lại:
- * `actor` đang trong ca lúc gọi thì ghi dòng logwork qua `writeLogwork`; không thì bỏ qua `a.workDate`, chỉ kiểm dự
- * án, nội dung, link rồi lưu bản nháp không mang ngày. Agent không chọn được cách nào.
+ * `actor` đang trong ca lúc gọi thì ghi dòng logwork qua `writeLogwork`; không thì bỏ qua `a.workDate`, chỉ kiểm
+ * dự án, nội dung, link rồi lưu bản nháp không mang ngày. Agent không chọn được cách nào.
  */
 export async function addFromAgent(
   deps: DraftDeps,

@@ -115,7 +115,7 @@ describe('syncWeek', () => {
     expect(await s.h.repos.clickUpArchives.getStatus('TNM001', W48)).toBeNull();
   });
 
-  test('hai lần sync chồng nhau của cùng người, cùng tuần: mỗi hạng mục đúng một task', async () => {
+  test('hai lần sync chồng nhau của cùng người, cùng tuần: mỗi dự án đúng một task', async () => {
     const s = await setup([{ id: 'L24', name: 'Sprint 24', status: 'active' }]);
     const [a, b] = await Promise.all([s.sync(), s.sync()]);
     expect([a.outcome, b.outcome]).toEqual(['synced', 'synced']);
@@ -133,14 +133,14 @@ describe('syncWeek', () => {
     expect(s.h.clickUp.calls).toHaveLength(1);
   });
 
-  describe('mã ClickUp của hạng mục (#244)', () => {
+  describe('mã ClickUp của dự án (#244)', () => {
     /** Tên và dòng tiêu đề `#` của các task, theo tên task. */
     const tasksOf = (s: Awaited<ReturnType<typeof setup>>) =>
       [...s.h.clickUp.tasks.values()]
         .map((t) => ({ name: t.name, heading: t.markdownDescription.split('\n')[0] }))
         .sort((a, b) => a.name.localeCompare(b.name));
 
-    test('hạng mục có mã: tên task và tiêu đề # dùng mã; hạng mục không có mã giữ tên; link task vẫn theo tên hạng mục', async () => {
+    test('dự án có mã: tên task và tiêu đề # dùng mã; dự án không có mã giữ tên; link task vẫn theo tên dự án', async () => {
       const s = await setup([{ id: 'L24', name: 'Sprint 24', status: 'active' }]);
       await s.h.repos.logworkProjects.add('MS', { code: 'MSX' });
       await s.h.repos.logworkProjects.add('Internal');
@@ -152,7 +152,7 @@ describe('syncWeek', () => {
       expect(result.tasks.map((t) => t.project).sort()).toEqual(['Internal', 'MS']);
     });
 
-    test('hạng mục đã ngừng dùng mà có mã vẫn dùng mã; tên trên dòng khác hoa thường vẫn khớp', async () => {
+    test('dự án đã ngừng dùng mà có mã vẫn dùng mã; tên trên dòng khác hoa thường vẫn khớp', async () => {
       const s = await setup([{ id: 'L24', name: 'Sprint 24', status: 'active' }]);
       const ms = (await s.h.repos.logworkProjects.add('ms', { code: 'MSX' })) as LogworkProject;
       await s.h.repos.logworkProjects.update(ms.id, { active: false });
@@ -164,7 +164,7 @@ describe('syncWeek', () => {
       ]);
     });
 
-    test('tên trên dòng không khớp hạng mục nào (đã đổi tên): dùng tên trên dòng, sync không lỗi', async () => {
+    test('tên trên dòng không khớp dự án nào (đã đổi tên): dùng tên trên dòng, sync không lỗi', async () => {
       const s = await setup([{ id: 'L24', name: 'Sprint 24', status: 'active' }]);
       await s.h.repos.logworkProjects.add('Microservices', { code: 'MSX' });
       expect((await s.sync()).outcome).toBe('synced');
@@ -174,7 +174,7 @@ describe('syncWeek', () => {
       ]);
     });
 
-    test('mô tả của hạng mục không có trong tên hay nội dung task (#245)', async () => {
+    test('mô tả của dự án không có trong tên hay nội dung task (#245)', async () => {
       const s = await setup([{ id: 'L24', name: 'Sprint 24', status: 'active' }]);
       await s.h.repos.logworkProjects.add('MS', { code: 'MSX', description: 'Mô tả dự án MS' });
       await s.h.repos.logworkProjects.add('Internal', { description: 'Mô tả dự án Internal' });

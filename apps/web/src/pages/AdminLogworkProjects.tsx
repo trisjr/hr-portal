@@ -114,7 +114,7 @@ function ProjectDialog({ target, onClose, onSaved }: { target: ProjectTarget | n
             />
           </FormField>
           <FormField label="Code" hint="Optional. Replaces the name in ClickUp archive task names." counter={`${code.length}/${MAX_CODE}`}>
-            <Input value={code} maxLength={MAX_CODE} placeholder="E.g. BE" onChange={(e) => setCode(e.target.value)} />
+            <Input value={code} maxLength={MAX_CODE} placeholder="E.g. GLA" onChange={(e) => setCode(e.target.value)} />
           </FormField>
           <FormField label="Description" hint="Optional. Tells people what this project covers." counter={`${description.length}/${MAX_DESCRIPTION}`}>
             <Textarea value={description} maxLength={MAX_DESCRIPTION} rows={3} onChange={(e) => setDescription(e.target.value)} />

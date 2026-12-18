@@ -495,7 +495,7 @@ test('link tháng cũ /logwork/2026-11 (agent MCP, bookmark): mở tuần cuối
   expect(screen.getByRole('main')).toHaveTextContent('W49 · 30/11 – 06/12');
   expect(screen.getByRole('link', { name: 'This week' })).toHaveAttribute('href', '/logwork?week=2026-W50');
   expect(screen.getByRole('link', { name: 'Previous week' })).toHaveAttribute('href', '/logwork?week=2026-W48');
-  expect(screen.getByText('This week has no working days to log yet.')).toBeInTheDocument();
+  expect(await screen.findByText('This week has no working days to log yet.')).toBeInTheDocument();
 });
 
 test('tháng sai định dạng: trang không tìm thấy, không gọi API', async () => {
