@@ -844,7 +844,7 @@ describe('xác nhận bản nháp logwork trên trang Logwork (ADR 0011)', () =>
   test('dự án đã ngừng dùng: từ chối với lời báo của site, bản nháp còn nguyên; bản nháp tạo trước khi tháng chốt vẫn xác nhận được sang tháng mới', async () => {
     const { t, draftOf, confirm, drafts } = await drafter();
     const draft = await draftOf({ workDate: '2026-12-31' });
-    const dev = (await t.repos.logworkProjects.list()).find((c) => c.name === 'Dev')!;
+    const dev = (await t.repos.logworkProjects.list()).find((p) => p.name === 'Dev')!;
     await t.repos.logworkProjects.update(dev.id, { active: false });
     expect(await confirm(draft)).toEqual({ kind: 'message', text: 'Choose a project from the list.' });
     expect((await drafts()).map((d) => d.draftId)).toEqual([draft.draftId]);
@@ -993,7 +993,7 @@ describe('update_logwork_entry: chỉ sửa bản nháp (ADR 0011)', () => {
       expect(result.isError, message).toBe(true);
       expect(result.content).toEqual([{ type: 'text', text: message }]);
     }
-    const dev = (await t.repos.logworkProjects.list()).find((c) => c.name === 'Dev')!;
+    const dev = (await t.repos.logworkProjects.list()).find((p) => p.name === 'Dev')!;
     await t.repos.logworkProjects.update(dev.id, { active: false });
     const retired = await update({ draftId, project: 'Dev' });
     expect(retired.content).toEqual([{ type: 'text', text: 'Choose a project from the list.' }]);

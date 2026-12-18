@@ -196,7 +196,7 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...valid, ENTRA_CLIENT_ID: 'x', SHAREPOINT_SITE_ID: 'y' })).not.toThrow();
   });
 
-  test('LOGWORK_CATEGORIES còn trong env thì bị bỏ qua: hạng mục nằm trong DB (#67)', () => {
+  test('LOGWORK_CATEGORIES còn trong env thì bị bỏ qua: dự án logwork nằm trong DB (#67)', () => {
     expect(() => loadConfig({ ...valid, LOGWORK_CATEGORIES: 'HR Portal' })).not.toThrow();
   });
 
