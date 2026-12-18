@@ -172,7 +172,7 @@ _Avoid_: ghi chú (dễ lẫn với ghi chú về sớm), mô tả, nội dung d
 
 **Dự án logwork** (`LogworkProject`):
 Dự án, sản phẩm hoặc mảng việc thường xuyên (ví dụ Internal, Marketing) mà một dòng logwork thuộc về, chọn từ danh sách do Admin và CEO quản lý. Mỗi dự án có tên, có thể có mô tả giúp người ghi (và agent AI của họ) chọn đúng dự án, và có thể có mã ClickUp. Dòng giữ tên dự án lúc ghi: đổi tên hay ngừng dùng dự án không đổi các dòng đã có.
-_Avoid_: hạng mục, category (tên cũ), loại việc, loại task, nhóm việc
+_Avoid_: hạng mục, category (tên cũ), `LogworkCategory`, loại việc, loại task, nhóm việc
 
 **Mã ClickUp của dự án** (`code`):
 Chữ ngắn của dự án, ví dụ `GLA` cho "GLA Talent Platform". Thay cho tên dự án trong tên bản lưu ClickUp, và là thứ agent AI gửi để chọn dự án qua MCP. Không bắt buộc; dự án không có mã thì bản lưu dùng tên dự án, còn agent AI không thấy và không chọn được dự án đó. Không hai dự án nào trùng mã (không phân biệt hoa thường). Dòng logwork vẫn giữ tên dự án, không giữ mã; mã không đổi việc gom dòng vào bản lưu. Không phải mã enum lưu trữ.

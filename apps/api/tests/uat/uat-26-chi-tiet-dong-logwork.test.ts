@@ -98,7 +98,7 @@ describe('Chi tiết trên bản nháp logwork (#292)', () => {
   /** Bản nháp agent ghi ngoài ca lúc 07:55 (chưa In), có Chi tiết `detail`. */
   const seedDraft = (h: Awaited<ReturnType<typeof setup>>['h'], detail: string | null) =>
     h.siteDeps.logworkDrafts.add({
-      personnelId: 'TNM001', createdAt: vn(MONDAY, '07:55'), project: LINE.project, content: LINE.content, links: [], detail, tokenId: '7', requestId: 'req-agent',
+      personnelId: 'TNM001', createdAt: vn(MONDAY, '07:55'), ...LINE, links: [], detail, tokenId: '7', requestId: 'req-agent',
     });
   const draftsOn = async (sim: SiteSim) => (await sim.logworkPage('TNM001', '2026-12')).drafts;
   const editDraft = (sim: SiteSim, draftId: string, extra: Record<string, unknown>) =>

@@ -24,17 +24,17 @@ const racing = (db: Database, verb: 'INSERT' | 'UPDATE', name: string, code: str
 test('lượt khác lưu cùng mã sau bước kiểm tra: index unique chặn, báo trùng mã chứ không phải trùng tên', async () => {
   const db = await openTestDatabase();
   const repo = new PgLogworkProjectRepo(db);
-  const a = (await repo.add('Backend')) as LogworkProject;
-  expect(await new PgLogworkProjectRepo(racing(db, 'INSERT', 'Khác', 'be')).add('Frontend', { code: 'BE' })).toBe('duplicate-code');
-  expect(await new PgLogworkProjectRepo(racing(db, 'UPDATE', 'Khác', 'be')).update(a.id, { code: 'BE' })).toBe('duplicate-code');
+  const a = (await repo.add('HR Portal')) as LogworkProject;
+  expect(await new PgLogworkProjectRepo(racing(db, 'INSERT', 'Khác', 'gla')).add('GLA Talent Platform', { code: 'GLA' })).toBe('duplicate-code');
+  expect(await new PgLogworkProjectRepo(racing(db, 'UPDATE', 'Khác', 'gla')).update(a.id, { code: 'GLA' })).toBe('duplicate-code');
   expect(await repo.list()).toEqual([a]);
 });
 
 test('lượt khác lưu cùng tên sau bước kiểm tra: index unique chặn, báo trùng tên', async () => {
   const db = await openTestDatabase();
   const repo = new PgLogworkProjectRepo(db);
-  const a = (await repo.add('Backend')) as LogworkProject;
-  expect(await new PgLogworkProjectRepo(racing(db, 'INSERT', 'frontend', null)).add('Frontend', { code: 'FE' })).toBe('duplicate-name');
-  expect(await new PgLogworkProjectRepo(racing(db, 'UPDATE', 'frontend', null)).update(a.id, { name: 'Frontend' })).toBe('duplicate-name');
+  const a = (await repo.add('HR Portal')) as LogworkProject;
+  expect(await new PgLogworkProjectRepo(racing(db, 'INSERT', 'gla talent platform', null)).add('GLA Talent Platform', { code: 'GLA' })).toBe('duplicate-name');
+  expect(await new PgLogworkProjectRepo(racing(db, 'UPDATE', 'gla talent platform', null)).update(a.id, { name: 'GLA Talent Platform' })).toBe('duplicate-name');
   expect(await repo.list()).toEqual([a]);
 });

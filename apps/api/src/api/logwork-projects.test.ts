@@ -146,7 +146,7 @@ describe('Mã ClickUp của dự án (#244)', () => {
     expect(await (await send('PUT', `${PATH}/${a.id}`, { name: 'Backend' })).json()).toEqual({ ...a, name: 'Backend', code: null });
   });
 
-  test('mã quá 20 ký tự, sai kiểu hoặc trùng mã dự án khác (không phân biệt hoa thường): 400, không đổi gì', async () => {
+  test('mã quá 20 ký tự, sai kiểu hoặc trùng mã ClickUp của dự án khác (không phân biệt hoa thường): 400, không đổi gì', async () => {
     const { h, send } = setup();
     const a = (await (await send('POST', PATH, { name: 'Backend', code: 'BE' })).json()) as LogworkProjectDto;
     const b = (await (await send('POST', PATH, { name: 'Frontend', code: 'FE' })).json()) as LogworkProjectDto;

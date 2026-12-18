@@ -78,7 +78,7 @@ export interface LogworkProject {
   name: string;
   active: boolean;
   /**
-   * Mã ClickUp: chữ ngắn thay cho tên trong tên bản lưu ClickUp; `null` khi chưa có. Không trùng mã dự án khác, không
+   * Mã ClickUp: chữ ngắn thay cho tên trong tên bản lưu ClickUp; `null` khi chưa có. Không trùng mã ClickUp của dự án khác, không
    * phân biệt hoa thường. Không đổi việc gom dòng vào bản lưu (vẫn theo tên).
    */
   code: string | null;
