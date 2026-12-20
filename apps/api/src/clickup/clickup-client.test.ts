@@ -52,7 +52,7 @@ describe('listLists', () => {
     const { client, calls } = setup(
       json({
         lists: [
-          { id: '901', name: 'Sprint 12 (1/12 - 14/12)', status: { status: 'active', color: '#fff' }, task_count: 3 },
+          { id: '901', name: 'Sprint 12 (12/1 - 12/14)', status: { status: 'active', color: '#fff' }, task_count: 3 },
           { id: '902', name: 'Backlog', status: null },
         ],
       }),
@@ -60,7 +60,7 @@ describe('listLists', () => {
     expect(await client.listLists('901813005462')).toEqual({
       ok: true,
       value: [
-        { id: '901', name: 'Sprint 12 (1/12 - 14/12)', status: 'active' },
+        { id: '901', name: 'Sprint 12 (12/1 - 12/14)', status: 'active' },
         { id: '902', name: 'Backlog', status: null },
       ],
     });
