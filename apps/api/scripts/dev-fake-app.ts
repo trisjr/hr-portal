@@ -103,7 +103,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
   // ClickUp giả có sẵn một Folder với List sprint, để thử ô Folder ClickUp của Unit (nhập 901813005462).
   const clickUp = new FakeClickUp();
   clickUp.addFolder('901813005462', [
-    { id: '901800000001', name: 'Sprint 24 (30/11 - 13/12)', status: 'active' },
+    { id: '901800000001', name: 'Sprint 24 (11/30 - 12/13)', status: 'active' },
     { id: '901800000002', name: 'Backlog' },
   ]);
   const exportStore = new InMemoryExportStore();

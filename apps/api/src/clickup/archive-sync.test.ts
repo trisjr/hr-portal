@@ -43,11 +43,37 @@ async function setup(lists: (Omit<ClickUpList, 'status'> & { status?: string | n
 }
 
 describe('List sprint cho task mới (theo Thứ 2 của tuần)', () => {
-  test('List có khoảng ngày phủ Thứ 2 thắng List sprint đang active, kể cả khi đã đóng; nhiều List khớp thì lấy List cuối', async () => {
+  const S37 = { id: 'L37', name: 'Sprint 37 (12/7 - 12/14)' };
+  const S38 = { id: 'L38', name: 'Sprint 38 (12/14 - 12/21)' };
+
+  test.each([
+    { name: '37 trước 38', lists: [S37, S38] },
+    { name: '38 trước 37', lists: [S38, S37] },
+    { name: '37 đang active', lists: [{ ...S37, status: 'active' }, { ...S38, status: 'open' }] },
+    { name: '38 đã đóng', lists: [{ ...S38, status: 'closed' }, { ...S37, status: 'active' }] },
+  ])('tên List là tháng/ngày, hai sprint chung ngày biên: lấy sprint bắt đầu muộn nhất ($name)', async ({ lists }) => {
+    const s = await setup(lists);
+    const person = (await s.h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!;
+    for (const [date, week, listId] of [['2026-12-07', 50, 'L37'], ['2026-12-14', 51, 'L38']] as const) {
+      await s.h.repos.logworkEntries.add({
+        personnelId: 'TNM001',
+        workDate: parseLocalDate(date),
+        addedAt: vn(date, '09:00'),
+        project: 'MS',
+        content: 'Fix login',
+        links: [],
+        detail: null,
+      });
+      await syncWeek(s.h.siteDeps as ClickUpSyncDeps, person, { year: 2026, week }, 'manual');
+      expect(s.listsOfTasks().at(-1)).toBe(listId);
+    }
+  });
+
+  test('List có khoảng ngày phủ Thứ 2 thắng List sprint đang active, kể cả khi đã đóng; nhiều List khớp thì lấy List bắt đầu muộn nhất', async () => {
     const s = await setup([
-      { id: 'L22', name: 'Sprint 22 (16/11 - 29/11)', status: 'closed' },
-      { id: 'L23', name: 'Sprint 23 hotfix (23/11 - 27/11)', status: 'closed' },
-      { id: 'L24', name: 'Sprint 24 (30/11 - 13/12)', status: 'active' },
+      { id: 'L22', name: 'Sprint 22 (11/16 - 11/29)', status: 'closed' },
+      { id: 'L23', name: 'Sprint 23 hotfix (11/23 - 11/27)', status: 'closed' },
+      { id: 'L24', name: 'Sprint 24 (11/30 - 12/13)', status: 'active' },
     ]);
     expect((await s.sync()).outcome).toBe('synced');
     expect(s.listsOfTasks()).toEqual(['L23', 'L23']);
@@ -55,7 +81,7 @@ describe('List sprint cho task mới (theo Thứ 2 của tuần)', () => {
 
   test('khoảng ngày vắt qua năm mới', async () => {
     const h = await setup([
-      { id: 'L1', name: 'Sprint 1 (28/12 - 10/1)' },
+      { id: 'L1', name: 'Sprint 1 (12/28 - 1/10)' },
       { id: 'LA', name: 'Sprint active', status: 'active' },
     ]);
     await h.h.repos.logworkEntries.add({
@@ -73,15 +99,46 @@ describe('List sprint cho task mới (theo Thứ 2 của tuần)', () => {
     expect(h.listsOfTasks()).toEqual(['L1']);
   });
 
+  test('sprint vắt qua năm mới, Thứ 2 nằm ở năm cũ', async () => {
+    const s = await setup([
+      { id: 'L1', name: 'Sprint 1 (12/28 - 1/4)' },
+      { id: 'LA', name: 'Sprint active', status: 'active' },
+    ]);
+    await s.h.repos.logworkEntries.add({
+      personnelId: 'TNM001',
+      workDate: parseLocalDate('2026-12-28'),
+      addedAt: vn('2026-12-28', '09:00'),
+      project: 'MS',
+      content: 'Plan',
+      links: [],
+      detail: null,
+    });
+    const person = (await s.h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!;
+    await syncWeek(s.h.siteDeps as ClickUpSyncDeps, person, { year: 2026, week: 53 }, 'manual');
+    expect(s.listsOfTasks()).toEqual(['L1']);
+  });
+
   test('không List nào phủ Thứ 2: List "sprint" đang active', async () => {
     const s = await setup([
-      { id: 'LO', name: 'Sprint 30 (1/2 - 14/2)', status: 'open' },
+      { id: 'LO', name: 'Sprint 30 (2/1 - 2/14)', status: 'open' },
       { id: 'LA', name: 'SPRINT current', status: 'Active' },
       { id: 'LB', name: 'Backlog', status: 'active' },
     ]);
     await s.sync();
     expect(s.listsOfTasks()).toEqual(['LA', 'LA']);
   });
+
+  test.each(['Sprint 24 (30/11 - 13/12)', 'Sprint 24 (2/30 - 12/31)'])(
+    'khoảng ngày có tháng hoặc ngày không tồn tại thì coi như không có khoảng ngày: %s',
+    async (name) => {
+      const s = await setup([
+        { id: 'LX', name, status: 'open' },
+        { id: 'LA', name: 'Sprint current', status: 'active' },
+      ]);
+      await s.sync();
+      expect(s.listsOfTasks()).toEqual(['LA', 'LA']);
+    },
+  );
 
   test('không có List active: List "sprint" đầu tiên chưa đóng, chưa xong', async () => {
     const s = await setup([

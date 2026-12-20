@@ -12,8 +12,8 @@ import { createHarness, HARNESS_OWNER_EMAIL, type Harness } from './testing/harn
 type Lists = (Omit<ClickUpList, 'status'> & { status?: string | null })[];
 
 const SPRINT_LISTS: Lists = [
-  { id: 'L24', name: 'Sprint 24 (30/11 - 13/12)', status: 'active' },
-  { id: 'L25', name: 'Sprint 25 (14/12 - 27/12)' },
+  { id: 'L24', name: 'Sprint 24 (11/30 - 12/13)', status: 'active' },
+  { id: 'L25', name: 'Sprint 25 (12/14 - 12/27)' },
 ];
 
 /**

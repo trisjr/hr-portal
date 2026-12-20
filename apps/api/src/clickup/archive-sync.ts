@@ -10,7 +10,7 @@ import { clickUpLabelOf, type LogworkEntry } from '../shared/model/logwork.js';
 import { findUnit } from '../shared/model/unit.js';
 import type { ClickUpList, ClickUpPort, ClickUpResult } from '../shared/ports/clickup.js';
 import type { ClickUpArchiveRepo, UnitRepo } from '../shared/ports/repos.js';
-import { addDays, mondayOfIsoWeek, type IsoWeek, type LocalDate } from '../shared/time.js';
+import { addDays, mondayOfIsoWeek, parseLocalDate, type IsoWeek, type LocalDate } from '../shared/time.js';
 import { formatClickUpArchive } from './archive-format.js';
 
 /** Ai kích hoạt lần sync: job cuối ngày, người đó hoặc Admin bấm sync, hay lúc bật Sync ClickUp. */
@@ -146,31 +146,46 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
     : { outcome: 'failed', error: errors.join('; '), failure };
 }
 
-/** Khoảng `(d/m - d/m)` trong tên List, ví dụ `Sprint 24 (30/11 - 13/12)`. */
+/** Khoảng `(m/d - m/d)` (tháng trước ngày) trong tên List, ví dụ `Sprint 38 (12/14 - 12/21)`. */
 const RANGE = /\((\d{1,2})\/(\d{1,2})\s*-\s*(\d{1,2})\/(\d{1,2})\)/;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Tên List có khoảng ngày phủ `date`; năm lấy theo `date`, khoảng có thể vắt qua năm mới. */
-function coversDate(name: string, date: LocalDate): boolean {
+/** `null` khi ngày không tồn tại, ví dụ tháng 30. */
+function dateOf(year: number, month: number, day: number): LocalDate | null {
+  try {
+    return parseLocalDate(`${year}-${pad(month)}-${pad(day)}`);
+  } catch {
+    return null;
+  }
+}
+
+/** Ngày bắt đầu của khoảng ngày trong tên List nếu khoảng đó phủ `date`; năm lấy theo `date`, khoảng có thể vắt qua năm mới. */
+function coveringStart(name: string, date: LocalDate): LocalDate | null {
   const m = RANGE.exec(name);
-  if (m === null) return false;
-  const [sd, sm, ed, em] = m.slice(1).map(Number) as [number, number, number, number];
+  if (m === null) return null;
+  const [sm, sd, em, ed] = m.slice(1).map(Number) as [number, number, number, number];
   const year = Number(date.slice(0, 4));
-  return [year - 1, year].some((y) => {
-    const start = `${y}-${pad(sm)}-${pad(sd)}`;
-    const end = `${em < sm ? y + 1 : y}-${pad(em)}-${pad(ed)}`;
-    return start <= date && date <= end;
-  });
+  for (const y of [year, year - 1]) {
+    const start = dateOf(y, sm, sd);
+    const end = dateOf(em < sm ? y + 1 : y, em, ed);
+    if (start !== null && end !== null && start <= date && date <= end) return start;
+  }
+  return null;
 }
 
 /**
- * List sprint để tạo task của tuần có Thứ 2 `monday`: List cuối cùng có khoảng ngày phủ `monday`; không có thì List
- * `active` có chữ "sprint"; rồi List "sprint" đầu tiên chưa `closed`, `done`. Không có List nào thì `null`.
+ * List sprint để tạo task của tuần có Thứ 2 `monday`: List có khoảng ngày phủ `monday`, bắt đầu muộn nhất (hai sprint
+ * liền nhau chung ngày biên); không có thì List `active` có chữ "sprint"; rồi List "sprint" đầu tiên chưa `closed`,
+ * `done`. Không có List nào thì `null`.
  */
 function sprintListOf(lists: ClickUpList[], monday: LocalDate): ClickUpList | null {
-  const dated = lists.filter((l) => coversDate(l.name, monday));
-  if (dated.length > 0) return dated.at(-1)!;
+  let latest: { list: ClickUpList; start: LocalDate } | null = null;
+  for (const list of lists) {
+    const start = coveringStart(list.name, monday);
+    if (start !== null && (latest === null || start >= latest.start)) latest = { list, start };
+  }
+  if (latest !== null) return latest.list;
   const sprints = lists.filter((l) => /sprint/i.test(l.name));
   const status = (l: ClickUpList) => l.status?.toLowerCase() ?? '';
   return (

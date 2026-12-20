@@ -14,8 +14,8 @@ const FOLDER = '901813005462';
 async function setup(options: { clickUpArchiveEnabled?: boolean } = {}) {
   const h = createHarness({ now: vn('2026-12-09', '10:00'), ownerEmail: OWNER_EMAIL, clickUpArchiveEnabled: options.clickUpArchiveEnabled });
   h.clickUp.addFolder(FOLDER, [
-    { id: 'L23', name: 'Sprint 23 (16/11 - 29/11)', status: 'closed' },
-    { id: 'L24', name: 'Sprint 24 (30/11 - 13/12)', status: 'active' },
+    { id: 'L23', name: 'Sprint 23 (11/16 - 11/29)', status: 'closed' },
+    { id: 'L24', name: 'Sprint 24 (11/30 - 12/13)', status: 'active' },
   ]);
   const ocean = (await h.repos.units.list()).find((u) => u.name === 'Ocean')!;
   await h.repos.units.setClickUpFolder(ocean.id, FOLDER);

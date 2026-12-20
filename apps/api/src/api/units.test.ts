@@ -452,7 +452,7 @@ describe('Folder ClickUp của Unit', () => {
   /** Harness có ClickUp giả với Folder `FOLDER` và `901800000000`. */
   async function withFolders(options: { clickUpArchiveEnabled?: boolean } = {}) {
     const s = await setup(options);
-    s.h.clickUp.addFolder(FOLDER, [{ id: '901', name: 'Sprint 24 (30/11 - 13/12)', status: 'active' }]);
+    s.h.clickUp.addFolder(FOLDER, [{ id: '901', name: 'Sprint 24 (11/30 - 12/13)', status: 'active' }]);
     s.h.clickUp.addFolder('901800000000', []);
     return s;
   }
