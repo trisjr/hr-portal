@@ -3,7 +3,7 @@ import { vn } from '../bot/testing/fixtures.js';
 import { createHarness } from '../jobs/testing/harness.js';
 import type { LogworkProject } from '../shared/model/logwork.js';
 import type { ClickUpList } from '../shared/ports/clickup.js';
-import { parseLocalDate } from '../shared/time.js';
+import { parseLocalDate, type IsoWeek } from '../shared/time.js';
 import { syncWeek, type ClickUpSyncDeps } from './archive-sync.js';
 
 const FOLDER = 'F1';
@@ -38,8 +38,21 @@ async function setup(lists: (Omit<ClickUpList, 'status'> & { status?: string | n
   const deps = h.siteDeps as ClickUpSyncDeps;
   const person = (await h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!;
   const sync = () => syncWeek(deps, person, W48, 'manual');
+  /** Thêm một dòng MS vào ngày `date` rồi sync tuần `week` chứa ngày đó. */
+  const syncWithLine = async (date: string, week: IsoWeek) => {
+    await h.repos.logworkEntries.add({
+      personnelId: 'TNM001',
+      workDate: parseLocalDate(date),
+      addedAt: vn(date, '09:00'),
+      project: 'MS',
+      content: 'Plan',
+      links: [],
+      detail: null,
+    });
+    return syncWeek(deps, person, week, 'manual');
+  };
   const listsOfTasks = () => [...h.clickUp.tasks.values()].map((t) => t.listId);
-  return { h, sync, listsOfTasks };
+  return { h, sync, syncWithLine, listsOfTasks };
 }
 
 describe('List sprint cho task mới (theo Thứ 2 của tuần)', () => {
@@ -53,20 +66,9 @@ describe('List sprint cho task mới (theo Thứ 2 của tuần)', () => {
     { name: '38 đã đóng', lists: [{ ...S38, status: 'closed' }, { ...S37, status: 'active' }] },
   ])('tên List là tháng/ngày, hai sprint chung ngày biên: lấy sprint bắt đầu muộn nhất ($name)', async ({ lists }) => {
     const s = await setup(lists);
-    const person = (await s.h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!;
-    for (const [date, week, listId] of [['2026-12-07', 50, 'L37'], ['2026-12-14', 51, 'L38']] as const) {
-      await s.h.repos.logworkEntries.add({
-        personnelId: 'TNM001',
-        workDate: parseLocalDate(date),
-        addedAt: vn(date, '09:00'),
-        project: 'MS',
-        content: 'Fix login',
-        links: [],
-        detail: null,
-      });
-      await syncWeek(s.h.siteDeps as ClickUpSyncDeps, person, { year: 2026, week }, 'manual');
-      expect(s.listsOfTasks().at(-1)).toBe(listId);
-    }
+    await s.syncWithLine('2026-12-07', { year: 2026, week: 50 });
+    await s.syncWithLine('2026-12-14', { year: 2026, week: 51 });
+    expect(s.listsOfTasks()).toEqual(['L37', 'L38']);
   });
 
   test('List có khoảng ngày phủ Thứ 2 thắng List sprint đang active, kể cả khi đã đóng; nhiều List khớp thì lấy List bắt đầu muộn nhất', async () => {
@@ -84,17 +86,7 @@ describe('List sprint cho task mới (theo Thứ 2 của tuần)', () => {
       { id: 'L1', name: 'Sprint 1 (12/28 - 1/10)' },
       { id: 'LA', name: 'Sprint active', status: 'active' },
     ]);
-    await h.h.repos.logworkEntries.add({
-      personnelId: 'TNM001',
-      workDate: parseLocalDate('2027-01-04'),
-      addedAt: vn('2027-01-04', '09:00'),
-      project: 'Tết',
-      content: 'Plan',
-      links: [],
-      detail: null,
-    });
-    const person = (await h.h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!;
-    const result = await syncWeek(h.h.siteDeps as ClickUpSyncDeps, person, { year: 2027, week: 1 }, 'manual');
+    const result = await h.syncWithLine('2027-01-04', { year: 2027, week: 1 });
     expect(result.outcome).toBe('synced');
     expect(h.listsOfTasks()).toEqual(['L1']);
   });
@@ -104,17 +96,7 @@ describe('List sprint cho task mới (theo Thứ 2 của tuần)', () => {
       { id: 'L1', name: 'Sprint 1 (12/28 - 1/4)' },
       { id: 'LA', name: 'Sprint active', status: 'active' },
     ]);
-    await s.h.repos.logworkEntries.add({
-      personnelId: 'TNM001',
-      workDate: parseLocalDate('2026-12-28'),
-      addedAt: vn('2026-12-28', '09:00'),
-      project: 'MS',
-      content: 'Plan',
-      links: [],
-      detail: null,
-    });
-    const person = (await s.h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!;
-    await syncWeek(s.h.siteDeps as ClickUpSyncDeps, person, { year: 2026, week: 53 }, 'manual');
+    await s.syncWithLine('2026-12-28', { year: 2026, week: 53 });
     expect(s.listsOfTasks()).toEqual(['L1']);
   });
 

@@ -176,7 +176,7 @@ function coveringStart(name: string, date: LocalDate): LocalDate | null {
 
 /**
  * List sprint để tạo task của tuần có Thứ 2 `monday`: List có khoảng ngày phủ `monday`, bắt đầu muộn nhất (hai sprint
- * liền nhau chung ngày biên); không có thì List `active` có chữ "sprint"; rồi List "sprint" đầu tiên chưa `closed`,
+ * liền nhau chung ngày biên; cùng ngày bắt đầu thì List đứng sau); không có thì List `active` có chữ "sprint"; rồi List "sprint" đầu tiên chưa `closed`,
  * `done`. Không có List nào thì `null`.
  */
 function sprintListOf(lists: ClickUpList[], monday: LocalDate): ClickUpList | null {
