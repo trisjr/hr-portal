@@ -124,15 +124,23 @@ describe('create và update', () => {
     expect(calls[0]!.body).toEqual({ name: CONTENT.name, markdown_description: CONTENT.markdownDescription, assignees: [183] });
   });
 
-  test('updateTask có assignee: body chỉ thêm người (assignees.add), không bỏ ai', async () => {
+  test('updateTask có assignee: body chỉ thêm người (assignees.add, rem rỗng), không bỏ ai', async () => {
     const { client, calls } = setup(json(TASK));
     await client.updateTask('86abc', CONTENT, '183');
-    expect(calls[0]!.body).toEqual({ name: CONTENT.name, markdown_description: CONTENT.markdownDescription, assignees: { add: [183] } });
+    expect(calls[0]!.body).toEqual({ name: CONTENT.name, markdown_description: CONTENT.markdownDescription, assignees: { add: [183], rem: [] } });
+  });
+
+  test.each([
+    ['createTask', (c: ReturnType<typeof createClickUpClient>) => c.createTask('901', CONTENT, '183')],
+    ['updateTask', (c: ReturnType<typeof createClickUpClient>) => c.updateTask('86abc', CONTENT, '183')],
+  ])('%s trả user ID của những người được gán trên task ClickUp trả về', async (_name, call) => {
+    const { client } = setup(json({ ...TASK, assignees: [{ id: 183, username: 'A' }, { id: 777, username: 'B' }] }));
+    expect(await call(client)).toEqual({ ok: true, value: { id: '86abc', url: TASK.url, assignees: ['183', '777'] } });
   });
 
   test('createTask: POST vào List, không có assignee thì body chỉ có name và markdown_description', async () => {
     const { client, calls } = setup(json(TASK));
-    expect(await client.createTask('901', CONTENT)).toEqual({ ok: true, value: { id: '86abc', url: 'https://app.clickup.com/t/86abc' } });
+    expect(await client.createTask('901', CONTENT)).toEqual({ ok: true, value: { id: '86abc', url: 'https://app.clickup.com/t/86abc', assignees: [] } });
     expect(calls[0]!.method).toBe('POST');
     expect(calls[0]!.url).toBe('https://api.clickup.com/api/v2/list/901/task');
     expect(calls[0]!.headers).toEqual(expect.objectContaining({ Authorization: TOKEN, 'Content-Type': 'application/json' }));
@@ -141,7 +149,7 @@ describe('create và update', () => {
 
   test('updateTask: PUT task theo id, không có assignee thì body chỉ có name và markdown_description', async () => {
     const { client, calls } = setup(json(TASK));
-    expect(await client.updateTask('86abc', CONTENT, null)).toEqual({ ok: true, value: { id: '86abc', url: 'https://app.clickup.com/t/86abc' } });
+    expect(await client.updateTask('86abc', CONTENT, null)).toEqual({ ok: true, value: { id: '86abc', url: 'https://app.clickup.com/t/86abc', assignees: [] } });
     expect(calls[0]!.method).toBe('PUT');
     expect(calls[0]!.url).toBe('https://api.clickup.com/api/v2/task/86abc');
     expect(calls[0]!.body).toEqual({ name: CONTENT.name, markdown_description: CONTENT.markdownDescription });
@@ -152,7 +160,7 @@ describe('lỗi', () => {
   test('429: chờ tới X-RateLimit-Reset rồi gọi lại', async () => {
     const reset = String(NOW.getTime() / 1000 + 12);
     const { client, calls, sleeps } = setup(json({ err: 'Rate limit reached' }, 429, { 'X-RateLimit-Reset': reset }), json(TASK));
-    expect(await client.updateTask('86abc', CONTENT)).toEqual({ ok: true, value: { id: '86abc', url: TASK.url } });
+    expect(await client.updateTask('86abc', CONTENT)).toEqual({ ok: true, value: { id: '86abc', url: TASK.url, assignees: [] } });
     expect(sleeps).toEqual([12_000]);
     expect(calls).toHaveLength(2);
     expect(calls[1]!.body).toEqual(calls[0]!.body);

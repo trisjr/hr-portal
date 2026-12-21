@@ -416,6 +416,97 @@ describe('syncWeek', () => {
     });
   });
 
+  describe('ClickUp không nhận ID đã lưu: người đã rời Workspace (ADR 0016)', () => {
+    const SPRINT = [{ id: 'L24', name: 'Sprint 24', status: 'active' }];
+    const assigneesOf = (s: Awaited<ReturnType<typeof setup>>) => [...s.h.clickUp.tasks.values()].map((t) => t.assignees);
+    const callsOf = (s: Awaited<ReturnType<typeof setup>>, op: string) => s.h.clickUp.calls.filter((c) => c.op === op).length;
+    const LINK = { personnelId: 'TNM001', email: 'tnm001@tenomad.test', clickUpUserId: '100', matchedAt: new Date('2026-12-01T01:00:00Z') };
+    const warned = (s: Awaited<ReturnType<typeof setup>>) =>
+      s.h.logger.lines.some((l) => l.startsWith('INFO Cảnh báo: ClickUp không nhận người được gán') && l.includes('TNM001'));
+    /** ClickUp trả lỗi khi ghi task gán người đã rời Workspace, hoặc ghi task mà lặng lẽ bỏ người đó. */
+    const REPLIES = ['error', 'dropped'] as const;
+
+    test.each(REPLIES)('tạo task (ClickUp %s): xóa ID đã lưu, task ghi không gán ai, vẫn synced, ghi log cảnh báo', async (reply) => {
+      const s = await setup(SPRINT);
+      await s.h.repos.clickUpUserLinks.save(LINK);
+      s.h.clickUp.formerMembers.add('100');
+      s.h.clickUp.formerMemberReply = reply;
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(assigneesOf(s)).toEqual([[], []]);
+      expect(await s.h.repos.clickUpArchives.listWeek('TNM001', W48)).toHaveLength(2);
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toBeNull();
+      expect(warned(s)).toBe(true);
+    });
+
+    test.each(REPLIES)('ghi đè task (ClickUp %s): xóa ID đã lưu, task vẫn được ghi đè, không gán ai, vẫn synced, ghi log cảnh báo', async (reply) => {
+      const s = await setup(SPRINT);
+      await s.sync();
+      await s.h.repos.logworkProjects.add('MS', { code: 'MSX' });
+      await s.h.repos.clickUpUserLinks.save(LINK);
+      s.h.clickUp.formerMembers.add('100');
+      s.h.clickUp.formerMemberReply = reply;
+      s.h.clickUp.calls.length = 0;
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(callsOf(s, 'createTask')).toBe(0);
+      expect(assigneesOf(s)).toEqual([[], []]);
+      expect([...s.h.clickUp.tasks.values()].map((t) => t.name)).toContain('MSX - Nguyễn Văn A - 2026-W48 - Logwork');
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toBeNull();
+      expect(warned(s)).toBe(true);
+    });
+
+    test('lần sync sau khi đã xóa ID: tra member lại, khớp thì gán và lưu', async () => {
+      const s = await setup(SPRINT);
+      await s.h.repos.clickUpUserLinks.save(LINK);
+      s.h.clickUp.formerMembers.add('100');
+      await s.sync();
+      s.h.clickUp.members.set('tnm001@tenomad.test', '183');
+      s.h.clickUp.calls.length = 0;
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(callsOf(s, 'listMembers')).toBe(1);
+      expect(assigneesOf(s)).toEqual([['183'], ['183']]);
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toMatchObject({ clickUpUserId: '183' });
+    });
+
+    test('token bị từ chối khi ghi task có gán người: lỗi auth như trước, không ghi lại, giữ ID đã lưu', async () => {
+      const s = await setup(SPRINT);
+      await s.h.repos.clickUpUserLinks.save(LINK);
+      await s.sync();
+      s.h.clickUp.tokenRejected = true;
+      s.h.clickUp.calls.length = 0;
+      expect(await s.sync()).toMatchObject({ outcome: 'failed', failure: 'auth' });
+      expect(s.h.clickUp.calls.map((c) => c.op)).toEqual(['updateTask']);
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toEqual(LINK);
+    });
+
+    test('task đã bị xóa trên ClickUp: tạo lại và gán như trước, giữ ID đã lưu', async () => {
+      const s = await setup(SPRINT);
+      await s.h.repos.clickUpUserLinks.save(LINK);
+      await s.sync();
+      s.h.clickUp.removeTask([...s.h.clickUp.tasks.keys()][0]!);
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(assigneesOf(s)).toEqual([['100'], ['100']]);
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toEqual(LINK);
+    });
+
+    test('lỗi ghi khác khi có gán người: ghi lại một lần không gán ai, vẫn lỗi thì sync failed như trước, giữ ID đã lưu', async () => {
+      const s = await setup(SPRINT);
+      await s.h.repos.clickUpUserLinks.save(LINK);
+      s.h.clickUp.writesFail = true;
+      const result = await s.sync();
+      expect(result).toMatchObject({ outcome: 'failed', failure: 'other' });
+      expect(callsOf(s, 'createTask')).toBe(4);
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toEqual(LINK);
+      expect(warned(s)).toBe(false);
+    });
+
+    test('lỗi ghi khi không gán ai: không ghi lại, sync failed như trước', async () => {
+      const s = await setup(SPRINT);
+      s.h.clickUp.writesFail = true;
+      expect((await s.sync()).outcome).toBe('failed');
+      expect(callsOf(s, 'createTask')).toBe(2);
+    });
+  });
+
   test('Unit chưa có Folder: noFolder, không gọi ClickUp', async () => {
     const s = await setup([{ id: 'L24', name: 'Sprint 24', status: 'active' }]);
     const ocean = (await s.h.repos.units.list()).find((u) => u.name === 'Ocean')!;

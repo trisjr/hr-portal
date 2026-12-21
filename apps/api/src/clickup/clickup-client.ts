@@ -45,7 +45,17 @@ const toList = (l: RawList): ClickUpList => ({
   status: typeof l.status === 'string' ? l.status : (l.status?.status ?? null),
 });
 
-const toTask = (t: { id: string; url: string }): ClickUpTask => ({ id: String(t.id), url: t.url });
+interface RawTask {
+  id: string;
+  url: string;
+  assignees?: { id: number | string }[];
+}
+
+const toTask = (t: RawTask): ClickUpTask => ({
+  id: String(t.id),
+  url: t.url,
+  assignees: (t.assignees ?? []).map((a) => String(a.id)),
+});
 
 interface RawTeam {
   members?: { user: { id: number | string; email?: string | null } }[];
@@ -66,11 +76,11 @@ function toMembers(teams: RawTeam[]): ClickUpMember[] {
 /** Body ghi task: tên và mô tả markdown. */
 const taskBody = (c: ClickUpTaskContent) => ({ name: c.name, markdown_description: c.markdownDescription });
 
-/** ClickUp nhận user ID dạng số. Tạo task thì gán thẳng; sửa task thì chỉ `add`, không `rem`, để giữ assignee người khác thêm tay. */
+/** ClickUp nhận user ID dạng số. Tạo task thì gán thẳng; sửa task thì chỉ `add`, `rem` rỗng, để giữ assignee người khác thêm tay. */
 const createBody = (c: ClickUpTaskContent, assignee?: string | null) =>
   assignee == null ? taskBody(c) : { ...taskBody(c), assignees: [Number(assignee)] };
 const updateBody = (c: ClickUpTaskContent, assignee?: string | null) =>
-  assignee == null ? taskBody(c) : { ...taskBody(c), assignees: { add: [Number(assignee)] } };
+  assignee == null ? taskBody(c) : { ...taskBody(c), assignees: { add: [Number(assignee)], rem: [] } };
 
 export function createClickUpClient(o: {
   token: string;
@@ -126,11 +136,11 @@ export function createClickUpClient(o: {
       return r.ok ? { ok: true, value: toMembers(r.value.teams) } : r;
     },
     async createTask(listId, content, assignee) {
-      const r = await call<{ id: string; url: string }>('POST', `/list/${id(listId)}/task`, createBody(content, assignee));
+      const r = await call<RawTask>('POST', `/list/${id(listId)}/task`, createBody(content, assignee));
       return r.ok ? { ok: true, value: toTask(r.value) } : r;
     },
     async updateTask(taskId, content, assignee) {
-      const r = await call<{ id: string; url: string }>('PUT', `/task/${id(taskId)}`, updateBody(content, assignee));
+      const r = await call<RawTask>('PUT', `/task/${id(taskId)}`, updateBody(content, assignee));
       return r.ok ? { ok: true, value: toTask(r.value) } : r;
     },
   };
