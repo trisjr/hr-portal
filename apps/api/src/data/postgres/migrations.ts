@@ -442,6 +442,15 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE logwork_drafts RENAME COLUMN category TO project;
   ALTER TABLE click_up_archives RENAME COLUMN category TO project;
   `,
+  // Tài khoản ClickUp đã khớp theo email của từng người, để gán bản lưu ClickUp (ADR 0016, issue #311).
+  `
+  CREATE TABLE click_up_user_links (
+    personnel_id text PRIMARY KEY,
+    email text NOT NULL,
+    click_up_user_id text NOT NULL,
+    matched_at timestamptz NOT NULL
+  );
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

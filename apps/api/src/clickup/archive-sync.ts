@@ -10,7 +10,7 @@ import type { Employee } from '../shared/model/employee.js';
 import { clickUpLabelOf, type LogworkEntry } from '../shared/model/logwork.js';
 import { findUnit } from '../shared/model/unit.js';
 import type { ClickUpList, ClickUpPort, ClickUpResult } from '../shared/ports/clickup.js';
-import type { ClickUpArchiveRepo, UnitRepo } from '../shared/ports/repos.js';
+import type { ClickUpArchiveRepo, ClickUpUserLinkRepo, UnitRepo } from '../shared/ports/repos.js';
 import { addDays, mondayOfIsoWeek, parseLocalDate, type IsoWeek, type LocalDate } from '../shared/time.js';
 import { formatClickUpArchive } from './archive-format.js';
 
@@ -34,6 +34,7 @@ export type ClickUpSyncDeps = Pick<
   CalendarRepos & {
   units: Pick<UnitRepo, 'list'>;
   clickUpArchives: ClickUpArchiveRepo;
+  clickUpUserLinks: ClickUpUserLinkRepo;
   clickUp: ClickUpPort;
 };
 
@@ -154,22 +155,29 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
 }
 
 /**
- * User ID ClickUp của member Workspace có email trùng email của `person` (không phân biệt hoa thường). Không khớp hay
- * tra member lỗi thì `null` (ghi task không gán ai) và ghi log; lỗi gán người không làm lượt sync lỗi.
+ * User ID ClickUp của member Workspace có email trùng email của `person` (không phân biệt hoa thường). ID đã lưu mà
+ * email lúc khớp vẫn trùng email hiện tại thì dùng luôn, không tra member; không thì tra rồi lưu kết quả khớp (thay
+ * dòng cũ). Không khớp thì xóa dòng cũ, không lưu gì; tra member lỗi thì giữ nguyên dòng cũ. Hai trường hợp đó trả
+ * `null` (ghi task không gán ai) và ghi log; lỗi gán người không làm lượt sync lỗi.
  */
 async function resolveAssignee(deps: ClickUpSyncDeps, person: Employee): Promise<string | null> {
-  const meta = { personnelId: person.personnelId, email: person.email };
+  const { personnelId } = person;
+  const meta = { personnelId, email: person.email };
+  const email = person.email.toLowerCase();
+  const link = await deps.clickUpUserLinks.get(personnelId);
+  if (link !== null && link.email.toLowerCase() === email) return link.clickUpUserId;
   const members = await deps.clickUp.listMembers();
   if (!members.ok) {
     deps.logger.error('Không tra được member ClickUp, ghi bản lưu không gán người', { ...meta, error: members.error });
     return null;
   }
-  const email = person.email.toLowerCase();
   const member = members.value.find((m) => m.email.toLowerCase() === email);
   if (member === undefined) {
+    if (link !== null) await deps.clickUpUserLinks.delete(personnelId);
     deps.logger.info('Cảnh báo: không có member ClickUp trùng email, ghi bản lưu không gán người', meta);
     return null;
   }
+  await deps.clickUpUserLinks.save({ personnelId, email: person.email, clickUpUserId: member.id, matchedAt: deps.clock.now() });
   return member.id;
 }
 

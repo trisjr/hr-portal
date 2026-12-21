@@ -2,7 +2,7 @@ import { KeyedQueue } from '../keyed-queue.js';
 import type { AdjustmentLog } from '../model/adjustment-log.js';
 import type { AttendanceRecord } from '../model/attendance.js';
 import type { CardLogEntry } from '../model/bot-state.js';
-import { isoWeekLabel, type ClickUpArchive, type ClickUpSyncStatus } from '../model/clickup-archive.js';
+import { isoWeekLabel, type ClickUpArchive, type ClickUpSyncStatus, type ClickUpUserLink } from '../model/clickup-archive.js';
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave, SwapWorkday } from '../model/leave.js';
 import {
@@ -27,6 +27,7 @@ import type {
   BotStateRepo,
   CalendarClash,
   ClickUpArchiveRepo,
+  ClickUpUserLinkRepo,
   EmployeeRepo,
   HolidayRepo,
   HolidayWriter,
@@ -638,6 +639,25 @@ export class InMemoryClickUpArchiveRepo implements ClickUpArchiveRepo {
   }
 }
 
+export class InMemoryClickUpUserLinkRepo implements ClickUpUserLinkRepo {
+  private readonly links = new Map<string, ClickUpUserLink>();
+
+  get(personnelId: string): Promise<ClickUpUserLink | null> {
+    const link = this.links.get(personnelId);
+    return Promise.resolve(link === undefined ? null : copy(link));
+  }
+
+  save(link: ClickUpUserLink): Promise<void> {
+    this.links.set(link.personnelId, copy(link));
+    return Promise.resolve();
+  }
+
+  delete(personnelId: string): Promise<void> {
+    this.links.delete(personnelId);
+    return Promise.resolve();
+  }
+}
+
 export class InMemoryTimesheetHashRepo implements TimesheetHashRepo {
   private readonly hashes = new Map<string, string>();
 
@@ -679,6 +699,7 @@ export function createInMemoryRepos(clock: Clock) {
     logworkProjects: new InMemoryLogworkProjectRepo(),
     units,
     clickUpArchives: new InMemoryClickUpArchiveRepo(),
+    clickUpUserLinks: new InMemoryClickUpUserLinkRepo(),
     timesheetHashes: new InMemoryTimesheetHashRepo(),
   };
 }

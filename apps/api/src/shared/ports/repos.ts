@@ -1,7 +1,7 @@
 import type { AdjustmentLog } from '../model/adjustment-log.js';
 import type { AttendanceRecord } from '../model/attendance.js';
 import type { CardLogEntry } from '../model/bot-state.js';
-import type { ClickUpArchive, ClickUpSyncStatus } from '../model/clickup-archive.js';
+import type { ClickUpArchive, ClickUpSyncStatus, ClickUpUserLink } from '../model/clickup-archive.js';
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave, SwapWorkday } from '../model/leave.js';
 import type {
@@ -196,6 +196,16 @@ export interface ClickUpArchiveRepo {
   getStatus(personnelId: string, week: IsoWeek): Promise<ClickUpSyncStatus | null>;
   /** Ghi đè trạng thái sync của người, tuần đó. */
   saveStatus(status: ClickUpSyncStatus): Promise<void>;
+}
+
+/** Tài khoản ClickUp đã khớp, mỗi người một dòng (ADR 0016). */
+export interface ClickUpUserLinkRepo {
+  /** Chưa lưu thì `null`. */
+  get(personnelId: string): Promise<ClickUpUserLink | null>;
+  /** Tạo, hoặc ghi đè dòng của người đó. */
+  save(link: ClickUpUserLink): Promise<void>;
+  /** Xóa dòng của người đó; chưa có thì thôi. */
+  delete(personnelId: string): Promise<void>;
 }
 
 /** Dấu băm nội dung một dòng Bảng giờ, theo khóa dòng. */
