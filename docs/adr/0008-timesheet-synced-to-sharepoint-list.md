@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Bảng giờ sync một chiều sang SharePoint List qua flow Power Automate

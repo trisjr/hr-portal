@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Sync logwork một chiều sang ClickUp để lưu trữ
