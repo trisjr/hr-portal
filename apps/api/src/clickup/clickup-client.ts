@@ -1,9 +1,10 @@
-// Gọi ClickUp API v2 để ghi bản lưu ClickUp (ADR 0005), bằng token của tài khoản dịch vụ.
+// Gọi ClickUp API v2 để ghi bản lưu ClickUp (ADR 0005, 0016), bằng token của tài khoản dịch vụ.
 import { systemClock } from '../shared/clock.js';
 import type { Clock } from '../shared/ports/clock.js';
 import type {
   ClickUpFailure,
   ClickUpList,
+  ClickUpMember,
   ClickUpPort,
   ClickUpResult,
   ClickUpTask,
@@ -46,8 +47,30 @@ const toList = (l: RawList): ClickUpList => ({
 
 const toTask = (t: { id: string; url: string }): ClickUpTask => ({ id: String(t.id), url: t.url });
 
-/** Body ghi task: chỉ tên và mô tả markdown, không gán người. */
+interface RawTeam {
+  members?: { user: { id: number | string; email?: string | null } }[];
+}
+
+/** Member của mọi Workspace, gộp theo id; member không có email thì bỏ qua (không khớp được). */
+function toMembers(teams: RawTeam[]): ClickUpMember[] {
+  const byId = new Map<string, ClickUpMember>();
+  for (const team of teams) {
+    for (const { user } of team.members ?? []) {
+      const id = String(user.id);
+      if (typeof user.email === 'string' && !byId.has(id)) byId.set(id, { id, email: user.email });
+    }
+  }
+  return [...byId.values()];
+}
+
+/** Body ghi task: tên và mô tả markdown. */
 const taskBody = (c: ClickUpTaskContent) => ({ name: c.name, markdown_description: c.markdownDescription });
+
+/** ClickUp nhận user ID dạng số. Tạo task thì gán thẳng; sửa task thì chỉ `add`, không `rem`, để giữ assignee người khác thêm tay. */
+const createBody = (c: ClickUpTaskContent, assignee?: string | null) =>
+  assignee == null ? taskBody(c) : { ...taskBody(c), assignees: [Number(assignee)] };
+const updateBody = (c: ClickUpTaskContent, assignee?: string | null) =>
+  assignee == null ? taskBody(c) : { ...taskBody(c), assignees: { add: [Number(assignee)] } };
 
 export function createClickUpClient(o: {
   token: string;
@@ -98,12 +121,16 @@ export function createClickUpClient(o: {
       const r = await call<{ lists: RawList[] }>('GET', `/folder/${id(folderId)}/list?archived=false`);
       return r.ok ? { ok: true, value: r.value.lists.map(toList) } : r;
     },
-    async createTask(listId, content) {
-      const r = await call<{ id: string; url: string }>('POST', `/list/${id(listId)}/task`, taskBody(content));
+    async listMembers() {
+      const r = await call<{ teams: RawTeam[] }>('GET', '/team');
+      return r.ok ? { ok: true, value: toMembers(r.value.teams) } : r;
+    },
+    async createTask(listId, content, assignee) {
+      const r = await call<{ id: string; url: string }>('POST', `/list/${id(listId)}/task`, createBody(content, assignee));
       return r.ok ? { ok: true, value: toTask(r.value) } : r;
     },
-    async updateTask(taskId, content) {
-      const r = await call<{ id: string; url: string }>('PUT', `/task/${id(taskId)}`, taskBody(content));
+    async updateTask(taskId, content, assignee) {
+      const r = await call<{ id: string; url: string }>('PUT', `/task/${id(taskId)}`, updateBody(content, assignee));
       return r.ok ? { ok: true, value: toTask(r.value) } : r;
     },
   };

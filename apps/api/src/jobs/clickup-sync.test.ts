@@ -77,6 +77,7 @@ describe('Sync ClickUp trong job cuối ngày', () => {
     expect(tasks(h)).toEqual([['L24', 'MS - Nguyễn Văn A - 2026-W50 - Logwork']]);
     expect(h.clickUp.calls).toEqual([
       { op: 'listLists', id: 'F-Ocean' },
+      { op: 'listMembers', id: '' },
       { op: 'createTask', id: 'L24' },
     ]);
     expect(await lastSync('TNM001', '2026-W50')).toMatchObject({ outcome: 'synced', error: null });
