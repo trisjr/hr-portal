@@ -1,14 +1,13 @@
-import type { LogworkMonthDto } from '@hr-portal/contract';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { logworkMonth, parseMonth } from '../api/logwork.js';
+import { logworkDays } from '../api/logwork.js';
 import { logworkDraftDto, logworkEntryDto } from '../api/serialize.js';
 import { addFromAgent, logDraftWrite } from '../bot/handlers/logwork.js';
 import { discardDraft, editDraft } from '../bot/handlers/logwork-draft.js';
-import { firstDayOf, monthClosesAt, monthOf, previousMonthOf } from '../jobs/schedule.js';
+import { firstDayOf, lastDayOf, monthClosesAt, monthOf, previousMonthOf } from '../jobs/schedule.js';
 import { mustLogwork, type Employee } from '../shared/model/employee.js';
-import { agentProjectOptions, projectNameByCode, DRAFT_ID_PREFIX } from '../shared/model/logwork.js';
-import { localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
+import { agentProjectOptions, projectNameByCode, DRAFT_ID_PREFIX, type LogworkEntry } from '../shared/model/logwork.js';
+import { addDays, dayOfWeek, localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { TOOL_CALLS_PER_MINUTE, type ToolKind, type ToolRateLimiter } from './rate-limit.js';
 
@@ -18,7 +17,8 @@ export interface McpCaller {
   actor: Employee;
 }
 
-const BAD_MONTH = 'month must be in YYYY-MM format, e.g. 2026-12.';
+const BAD_LIST_DATE = 'date must be a date in YYYY-MM-DD format, e.g. 2026-12-07.';
+const futureDate = (today: LocalDate) => `date must not be after today, ${today} in Asia/Ho_Chi_Minh.`;
 const BAD_DATE = 'workDate must be a date in YYYY-MM-DD format, e.g. 2026-12-07.';
 const unknownCode = (code: string) =>
   `No project has the code "${code}". Send the code of an active project, exactly as listed by get_logwork_context.`;
@@ -58,7 +58,8 @@ const entry = z.object({
   detail: z.string().nullable(),
 });
 
-const dayLines = z.array(entry);
+/** Dòng logwork trong kết quả tool liệt kê: `detail` chỉ có khi agent xin `includeDetail`. */
+const listedLine = entry.extend({ detail: z.string().nullable().optional() });
 /** Dự án đang dùng có mã: agent gửi `code` làm `project`; `description` giải thích dự án, `null` khi chưa có. */
 const projectOption = z.object({ code: z.string(), name: z.string(), description: z.string().nullable() });
 const PROJECT_INPUT = 'The code of an active project, exactly as listed by get_logwork_context.';
@@ -79,6 +80,25 @@ const draftEntry = z.object({
 const draftOut = draftEntry.omit({ draft: true });
 /** Bản nháp trong kết quả tool đọc: thêm cờ `draft`. */
 const flagged = <T extends object>(d: T) => ({ draft: true as const, ...d });
+
+type ListMode = 'daily' | 'weekly' | 'monthly';
+
+/** Khoảng ngày [from, end] của `mode` quanh ngày mốc `ref`: một ngày, tuần thứ 2 tới chủ nhật, hay cả tháng. */
+function rangeOf(mode: ListMode, ref: LocalDate): [LocalDate, LocalDate] {
+  if (mode === 'daily') return [ref, ref];
+  if (mode === 'weekly') {
+    const monday = addDays(ref, 1 - dayOfWeek(ref));
+    return [monday, addDays(monday, 6)];
+  }
+  const month = monthOf(ref);
+  return [firstDayOf(month), lastDayOf(month)];
+}
+
+/** Dòng logwork cho tool liệt kê: bỏ `detail` khi agent không xin. */
+const listedLineOf = (e: LogworkEntry, includeDetail: boolean) => {
+  const { detail, ...rest } = logworkEntryDto(e);
+  return includeDetail ? { ...rest, detail } : rest;
+};
 
 /** Ngày `YYYY-MM-DD` có thật; sai thì `null`. */
 function localDate(s: string): LocalDate | null {
@@ -157,34 +177,52 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
     'list_logwork_days',
     {
       title: 'List Logwork days',
-      description:
-        "The days of a month that need Logwork, up to today, newest first, with their lines, and all the person's drafts as one list that belongs to no day or month (flagged draft: not Logwork until the person confirms them on the Logwork page). A day is flagged empty when it has no line and is not a full-day leave; drafts do not count. Same data as the person's Logwork page.",
+      description: [
+        "The person's Logwork lines, by mode. daily (default): the day of date. weekly: Monday to Sunday of the week of date, may span two months. monthly: the month of date. Days stop at today; date defaults to today in Asia/Ho_Chi_Minh and cannot be after it. top5: the 5 most recently added lines of any day, newest first, each with its workDate; use it to see what was just logged.",
+        'daily, weekly and monthly return the days that have lines, newest first, and emptyDays: days that need Logwork, have no line and are not a full-day leave. daily also returns logworkDay: false when date is not a day for Logwork (weekend, holiday, before start).',
+        'Lines leave out details unless includeDetail is true. Drafts and projects are not listed here: get them from get_logwork_context.',
+      ].join(' '),
       inputSchema: z.object({
-        month: z.string().optional().describe('Month as YYYY-MM. Defaults to the current month in Asia/Ho_Chi_Minh.'),
+        mode: z.enum(['daily', 'weekly', 'monthly', 'top5']).optional().describe('daily (default), weekly, monthly or top5.'),
+        date: z.string().optional().describe('Reference day as YYYY-MM-DD. Defaults to today in Asia/Ho_Chi_Minh. Ignored by top5.'),
+        includeDetail: z.boolean().optional().describe('Also return the details of each line. Defaults to false.'),
       }),
       outputSchema: z.object({
-        month: z.string(),
-        person: z.object({ personnelId: z.string(), fullName: z.string() }),
-        required: z.boolean(),
-        closesAt: z.string(),
-        closed: z.boolean(),
-        projects: z.array(projectOption),
-        days: z.array(z.object({ date: z.string(), onLeave: z.boolean(), empty: z.boolean(), entries: z.array(entry) })),
-        drafts: z.array(draftEntry),
+        mode: z.enum(['daily', 'weekly', 'monthly', 'top5']),
+        from: z.string().optional(),
+        to: z.string().optional(),
+        logworkDay: z.boolean().optional(),
+        days: z.array(z.object({ date: z.string(), lines: z.array(listedLine) })).optional(),
+        emptyDays: z.array(z.string()).optional(),
+        lines: z.array(listedLine.extend({ workDate: z.string() })).optional(),
       }),
       annotations: READ_ONLY,
     },
-    async ({ month }) => {
+    async ({ mode = 'daily', date, includeDetail = false }) => {
       if (!allowed('read')) return failure(rateLimited('read'));
       const now = deps.clock.now();
-      const ref = month === undefined ? monthOf(localDateOf(now)) : parseMonth(month);
-      if (ref === null) return failure(BAD_MONTH);
-      const page: LogworkMonthDto = await logworkMonth(deps, actor, ref, now, { owner: true });
+      const today = localDateOf(now);
+      if (mode === 'top5') {
+        const entries = await deps.logworkEntries.listRange(actor.personnelId, deps.config.goLiveDate, today);
+        const latest = entries.sort((a, b) => b.addedAt.getTime() - a.addedAt.getTime()).slice(0, 5);
+        return json({ mode, lines: latest.map((e) => ({ ...listedLineOf(e, includeDetail), workDate: e.workDate })) });
+      }
+      const ref = date === undefined ? today : localDate(date);
+      if (ref === null) return failure(BAD_LIST_DATE);
+      if (ref > today) return failure(futureDate(today));
+      const [from, end] = rangeOf(mode, ref);
+      const to = end < today ? end : today;
+      const days = await logworkDays(deps, actor, from, to, now);
       return json({
-        ...page,
-        projects: page.projects.length === 0 ? [] : agentProjectOptions(await deps.logworkProjects.list()),
-        days: page.days.map((d) => ({ ...d, empty: d.entries.length === 0 && !d.onLeave })),
-        drafts: page.drafts.map(flagged),
+        mode,
+        from,
+        to,
+        ...(mode === 'daily' ? { logworkDay: days.length > 0 } : {}),
+        days: days
+          .filter((d) => d.entries.length > 0)
+          .reverse()
+          .map((d) => ({ date: d.date, lines: d.entries.map((e) => listedLineOf(e, includeDetail)) })),
+        emptyDays: days.filter((d) => d.entries.length === 0 && !d.onLeave).map((d) => d.date).reverse(),
       });
     },
   );
@@ -199,7 +237,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
         'Send a new requestId for each new line and reuse it only to retry the same call: a retry returns the same line or draft instead of adding a second one.',
         WRITE_NOTE,
         SHIFT_RULE,
-        'Returns result "recorded" with the new line (its lineId) and the lines of that day, or result "draft" with the draft (its draftId) and a message: tell the person to confirm the draft on the Logwork page.',
+        'Returns result "recorded" with the new line (its lineId) and the lines of that day without their details, or result "draft" with the draft (its draftId) and a message: tell the person to confirm the draft on the Logwork page.',
       ].join(' '),
       inputSchema: z.object({
         workDate: z.string().describe('Work day as YYYY-MM-DD. Ignored when the line is saved as a draft.'),
@@ -212,7 +250,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       outputSchema: z.object({
         result: z.enum(['recorded', 'draft']),
         line: entry.extend({ workDate: z.string() }).optional(),
-        lines: dayLines.optional(),
+        lines: z.array(listedLine).optional(),
         draft: draftOut.optional(),
         message: z.string().optional(),
       }),
@@ -235,7 +273,11 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       if (!result.ok) return failure(result.message);
       if (result.kind === 'recorded') {
         const { line, lines } = result;
-        return json({ result: 'recorded', line: { ...logworkEntryDto(line), workDate: line.workDate }, lines: lines.map(logworkEntryDto) });
+        return json({
+          result: 'recorded',
+          line: { ...logworkEntryDto(line), workDate: line.workDate },
+          lines: lines.map((e) => listedLineOf(e, false)),
+        });
       }
       const { draft } = result;
       return json({
@@ -252,7 +294,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       title: 'Edit a Logwork draft',
       description: [
         "Replace the project, content and links of one of the token owner's drafts, and optionally its details.",
-        'Use the draftId from add_logwork_entry, list_logwork_days or get_logwork_context. project is the code of an active project from get_logwork_context.',
+        'Use the draftId from add_logwork_entry or get_logwork_context. project is the code of an active project from get_logwork_context.',
         'content is 1 to 500 characters; links are optional http or https URLs and replace the old links. The draft keeps its creation time.',
         'detail is optional plain text up to 5000 characters. Unlike links, omitting detail keeps the current details and an empty string clears them.',
         DRAFTS_ONLY,
@@ -293,7 +335,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       title: 'Discard a Logwork draft',
       description: [
         "Discard one of the token owner's drafts.",
-        'Use the draftId from add_logwork_entry, list_logwork_days or get_logwork_context, and only after the person confirms.',
+        'Use the draftId from add_logwork_entry or get_logwork_context, and only after the person confirms.',
         DRAFTS_ONLY,
         'Returns deleted.',
       ].join(' '),

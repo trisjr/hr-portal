@@ -24,3 +24,4 @@ Nhân viên muốn để agent AI (Claude Code, VS Code/Copilot) tự soạn và
 - Mỗi dòng lưu nguồn ghi (`site`/`mcp`) và token đã ghi, nhưng không hiện nhãn trên trang, báo cáo hay Nhóm Admin. Chưa có nhật ký sửa, xóa logwork, cho cả site lẫn MCP.
 - Thêm dòng bắt buộc có `requestId` để agent gọi lại không sinh dòng trùng. Mỗi token tối đa 30 lượt ghi và 120 lượt đọc mỗi phút, đếm trong bộ nhớ.
 - Bản đầu có 5 tool: `get_logwork_context`, `list_logwork_days`, `add_logwork_entry`, `update_logwork_entry`, `delete_logwork_entry`. Chưa có tool ghi nhiều dòng một lượt.
+- `list_logwork_days` đọc theo mode (`daily` mặc định, `weekly`, `monthly`, `top5`) và chỉ trả dòng logwork, không kèm chi tiết trừ khi agent xin, để mỗi lượt đọc tốn ít token (#316). Dự án và bản nháp chỉ có ở `get_logwork_context`.
