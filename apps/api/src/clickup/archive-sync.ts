@@ -9,7 +9,7 @@ import { archiveTaskLinks, isoWeekLabel, type ClickUpArchive, type ClickUpSyncOu
 import type { Employee } from '../shared/model/employee.js';
 import { clickUpLabelOf, type LogworkEntry } from '../shared/model/logwork.js';
 import { findUnit } from '../shared/model/unit.js';
-import type { ClickUpList, ClickUpPort, ClickUpResult, ClickUpTask } from '../shared/ports/clickup.js';
+import type { ClickUpFailure, ClickUpList, ClickUpPort, ClickUpResult, ClickUpTask } from '../shared/ports/clickup.js';
 import type { ClickUpArchiveRepo, ClickUpUserLinkRepo, UnitRepo } from '../shared/ports/repos.js';
 import { addDays, mondayOfIsoWeek, parseLocalDate, type IsoWeek, type LocalDate } from '../shared/time.js';
 import { formatClickUpArchive } from './archive-format.js';
@@ -110,15 +110,18 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
   let assignee: Promise<string | null> | undefined;
   const assigneeOf = () => (assignee ??= resolveAssignee(deps, person));
   /**
-   * Ghi task, gán người nếu có. ClickUp không nhận ID (người đã rời Workspace) khi ghi trả lỗi `failed` mà ghi lại
-   * không gán ai thì được, hoặc khi task trả về không có ID đó: xóa ID đã lưu, phần còn lại của lượt sync ghi không gán
-   * ai. Lỗi `auth`, `notFound` và lỗi khi không gán ai trả nguyên như trước.
+   * Ghi task, gán người nếu có. ClickUp không nhận ID (người đã rời Workspace) khi từ chối request ghi mà ghi lại không
+   * gán ai thì được, hoặc khi task trả về có trường assignees mà không có ID đó: xóa ID đã lưu, phần còn lại của lượt sync
+   * ghi không gán ai. Lỗi khác (`auth`, `notFound`, lỗi mạng, hết giờ, 5xx) và lỗi khi không gán ai trả nguyên như trước.
    */
   const writeTask = async (write: (assignee: string | null) => Promise<ClickUpResult<ClickUpTask>>) => {
     const id = await assigneeOf();
     const written = await write(id);
-    if (id === null || (written.ok ? written.value.assignees.includes(id) : written.kind !== 'failed')) return written;
-    const retried = written.ok ? written : await write(null);
+    if (id === null) return written;
+    const requestRejected = !written.ok && isRequestRejected(written);
+    const assigneeDropped = written.ok && written.value.assignees !== null && !written.value.assignees.includes(id);
+    if (!requestRejected && !assigneeDropped) return written;
+    const retried = requestRejected ? await write(null) : written;
     if (!retried.ok) return retried;
     assignee = Promise.resolve(null);
     await deps.clickUpUserLinks.delete(personnelId);
@@ -171,6 +174,15 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
   return errors.length === 0
     ? { outcome: 'synced', error: null, failure: null }
     : { outcome: 'failed', error: errors.join('; '), failure };
+}
+
+/**
+ * ClickUp đã trả lời và từ chối chính request (HTTP 4xx trừ 401, 404, 429), ví dụ vì người được gán không còn trong
+ * Workspace. Lỗi mạng, hết giờ hay 5xx thì không: request có thể đã được ghi, ghi lại sẽ tạo task trùng.
+ */
+function isRequestRejected(failure: ClickUpFailure): boolean {
+  const { kind, status } = failure;
+  return kind === 'failed' && status !== undefined && status >= 400 && status < 500 && status !== 429;
 }
 
 /**

@@ -10,8 +10,8 @@ export interface ClickUpList {
 export interface ClickUpTask {
   id: string;
   url: string;
-  /** User ID của những người được gán trên task ClickUp trả về sau khi ghi. */
-  assignees: string[];
+  /** User ID của những người được gán trên task ClickUp trả về sau khi ghi; `null` khi phản hồi không có trường đó. */
+  assignees: string[] | null;
 }
 
 /** Một member của Workspace ClickUp: user ID và email (ADR 0016). */
@@ -28,9 +28,10 @@ export interface ClickUpTaskContent {
 
 /**
  * `auth`: token bị từ chối (HTTP 401), kể cả khi token không vào được Folder hay task đó. `notFound`: Folder, List hoặc
- * task không còn (HTTP 404). `failed`: mọi lỗi khác. `error` không chứa token.
+ * task không còn (HTTP 404). `failed`: mọi lỗi khác. `error` không chứa token. `status`: mã HTTP khi ClickUp đã trả lời,
+ * không có khi lỗi mạng hay hết giờ.
  */
-export type ClickUpFailure = { ok: false; kind: 'auth' | 'notFound' | 'failed'; error: string };
+export type ClickUpFailure = { ok: false; kind: 'auth' | 'notFound' | 'failed'; error: string; status?: number };
 
 export type ClickUpResult<T> = { ok: true; value: T } | ClickUpFailure;
 
@@ -39,8 +40,8 @@ export interface ClickUpPort {
   listLists(folderId: string): Promise<ClickUpResult<ClickUpList[]>>;
   /** Member của mọi Workspace token thấy được, mỗi người một lần theo id. */
   listMembers(): Promise<ClickUpResult<ClickUpMember[]>>;
-  /** Tạo task; có `assignee` (user ID) thì gán cho người đó. */
-  createTask(listId: string, content: ClickUpTaskContent, assignee?: string | null): Promise<ClickUpResult<ClickUpTask>>;
-  /** Ghi đè tên và mô tả của task `taskId`; có `assignee` thì thêm người đó vào assignee, không bỏ ai. */
-  updateTask(taskId: string, content: ClickUpTaskContent, assignee?: string | null): Promise<ClickUpResult<ClickUpTask>>;
+  /** Tạo task; `assignee` (user ID) khác `null` thì gán cho người đó. */
+  createTask(listId: string, content: ClickUpTaskContent, assignee: string | null): Promise<ClickUpResult<ClickUpTask>>;
+  /** Ghi đè tên và mô tả của task `taskId`; `assignee` khác `null` thì thêm người đó vào assignee, không bỏ ai. */
+  updateTask(taskId: string, content: ClickUpTaskContent, assignee: string | null): Promise<ClickUpResult<ClickUpTask>>;
 }

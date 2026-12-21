@@ -54,7 +54,7 @@ interface RawTask {
 const toTask = (t: RawTask): ClickUpTask => ({
   id: String(t.id),
   url: t.url,
-  assignees: (t.assignees ?? []).map((a) => String(a.id)),
+  assignees: t.assignees === undefined ? null : t.assignees.map((a) => String(a.id)),
 });
 
 interface RawTeam {
@@ -77,10 +77,10 @@ function toMembers(teams: RawTeam[]): ClickUpMember[] {
 const taskBody = (c: ClickUpTaskContent) => ({ name: c.name, markdown_description: c.markdownDescription });
 
 /** ClickUp nhận user ID dạng số. Tạo task thì gán thẳng; sửa task thì chỉ `add`, `rem` rỗng, để giữ assignee người khác thêm tay. */
-const createBody = (c: ClickUpTaskContent, assignee?: string | null) =>
-  assignee == null ? taskBody(c) : { ...taskBody(c), assignees: [Number(assignee)] };
-const updateBody = (c: ClickUpTaskContent, assignee?: string | null) =>
-  assignee == null ? taskBody(c) : { ...taskBody(c), assignees: { add: [Number(assignee)], rem: [] } };
+const createBody = (c: ClickUpTaskContent, assignee: string | null) =>
+  assignee === null ? taskBody(c) : { ...taskBody(c), assignees: [Number(assignee)] };
+const updateBody = (c: ClickUpTaskContent, assignee: string | null) =>
+  assignee === null ? taskBody(c) : { ...taskBody(c), assignees: { add: [Number(assignee)], rem: [] } };
 
 export function createClickUpClient(o: {
   token: string;
@@ -95,7 +95,12 @@ export function createClickUpClient(o: {
   const sleep = o.sleep ?? realSleep;
   const timeoutMs = o.timeoutMs ?? 30_000;
   const mask = (text: string) => text.split(o.token).join('***');
-  const failure = (kind: ClickUpFailure['kind'], error: string): ClickUpFailure => ({ ok: false, kind, error: mask(error) });
+  const failure = (kind: ClickUpFailure['kind'], error: string, status?: number): ClickUpFailure => ({
+    ok: false,
+    kind,
+    error: mask(error),
+    ...(status !== undefined && { status }),
+  });
 
   async function call<T>(method: string, path: string, body?: object): Promise<ClickUpResult<T>> {
     for (let attempt = 1; ; attempt++) {
@@ -119,9 +124,9 @@ export function createClickUpClient(o: {
         await sleep(waitMs(res.headers, clock.now()));
         continue;
       }
-      if (res.status === 401) return failure('auth', error);
-      if (res.status === 404) return failure('notFound', error);
-      return failure('failed', error);
+      if (res.status === 401) return failure('auth', error, res.status);
+      if (res.status === 404) return failure('notFound', error, res.status);
+      return failure('failed', error, res.status);
     }
   }
 

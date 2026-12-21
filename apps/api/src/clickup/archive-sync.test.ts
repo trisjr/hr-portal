@@ -488,13 +488,25 @@ describe('syncWeek', () => {
       expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toEqual(LINK);
     });
 
-    test('lỗi ghi khác khi có gán người: ghi lại một lần không gán ai, vẫn lỗi thì sync failed như trước, giữ ID đã lưu', async () => {
+    test('ClickUp lỗi 5xx khi ghi task có gán người: không ghi lại (task có thể đã được tạo), sync failed như trước, giữ ID đã lưu', async () => {
       const s = await setup(SPRINT);
       await s.h.repos.clickUpUserLinks.save(LINK);
       s.h.clickUp.writesFail = true;
       const result = await s.sync();
       expect(result).toMatchObject({ outcome: 'failed', failure: 'other' });
-      expect(callsOf(s, 'createTask')).toBe(4);
+      expect(callsOf(s, 'createTask')).toBe(2);
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toEqual(LINK);
+      expect(warned(s)).toBe(false);
+    });
+
+    test('task trả về không có trường assignees: không coi là ClickUp không nhận ID, giữ ID đã lưu, không cảnh báo', async () => {
+      const s = await setup(SPRINT);
+      await s.h.repos.clickUpUserLinks.save(LINK);
+      await s.sync();
+      s.h.clickUp.assigneesOmitted = true;
+      s.h.clickUp.calls.length = 0;
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(s.h.clickUp.calls.map((c) => c.op)).toEqual(['updateTask', 'updateTask']);
       expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toEqual(LINK);
       expect(warned(s)).toBe(false);
     });

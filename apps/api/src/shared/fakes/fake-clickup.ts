@@ -26,7 +26,7 @@ export interface FakeClickUpCall {
  * `removeTask` giả lập task bị xóa trên ClickUp. `members` là member của Workspace (email → user ID),
  * `membersFail` giả lập tra member lỗi. `formerMembers` là user ID đã rời Workspace: ghi task gán người đó thì
  * ClickUp trả lỗi (`formerMemberReply` `error`, không ghi gì) hoặc ghi task mà bỏ người đó (`dropped`).
- * `writesFail` giả lập lỗi ghi task khác (HTTP 500).
+ * `writesFail` giả lập lỗi ghi task khác (HTTP 500). `assigneesOmitted` giả lập phản hồi ghi task không có trường `assignees`.
  */
 export class FakeClickUp implements ClickUpPort {
   readonly folders = new Map<string, ClickUpList[]>();
@@ -39,6 +39,7 @@ export class FakeClickUp implements ClickUpPort {
   readonly formerMembers = new Set<string>();
   formerMemberReply: 'error' | 'dropped' = 'error';
   writesFail = false;
+  assigneesOmitted = false;
   private seq = 0;
 
   /** Thêm Folder với các List; List thiếu `status` thì `null`. */
@@ -55,57 +56,67 @@ export class FakeClickUp implements ClickUpPort {
 
   listLists(folderId: string): Promise<ClickUpResult<ClickUpList[]>> {
     this.calls.push({ op: 'listLists', id: folderId });
-    if (this.tokenRejected || this.deniedFolders.has(folderId)) return fail('auth', 'ClickUp 401 Team not authorized');
+    if (this.tokenRejected || this.deniedFolders.has(folderId)) return fail('auth', 'ClickUp 401 Team not authorized', 401);
     const lists = this.folders.get(folderId);
-    if (lists === undefined) return fail('notFound', 'ClickUp 404 Folder not found');
+    if (lists === undefined) return fail('notFound', 'ClickUp 404 Folder not found', 404);
     return Promise.resolve({ ok: true, value: lists.map((l) => ({ ...l })) });
   }
 
   listMembers(): Promise<ClickUpResult<ClickUpMember[]>> {
     this.calls.push({ op: 'listMembers', id: '' });
-    if (this.tokenRejected) return fail('auth', 'ClickUp 401 Token invalid');
-    if (this.membersFail) return fail('failed', 'ClickUp 500 Internal error');
+    if (this.tokenRejected) return fail('auth', 'ClickUp 401 Token invalid', 401);
+    if (this.membersFail) return fail('failed', 'ClickUp 500 Internal error', 500);
     return Promise.resolve({ ok: true, value: [...this.members].map(([email, id]) => ({ id, email })) });
   }
 
-  createTask(listId: string, content: ClickUpTaskContent, assignee?: string | null): Promise<ClickUpResult<ClickUpTask>> {
+  createTask(listId: string, content: ClickUpTaskContent, assignee: string | null): Promise<ClickUpResult<ClickUpTask>> {
     this.calls.push({ op: 'createTask', id: listId });
-    if (this.tokenRejected) return fail('auth', 'ClickUp 401 Token invalid');
+    if (this.tokenRejected) return fail('auth', 'ClickUp 401 Token invalid', 401);
     if (![...this.folders.values()].some((lists) => lists.some((l) => l.id === listId))) {
-      return fail('notFound', 'ClickUp 404 List not found');
+      return fail('notFound', 'ClickUp 404 List not found', 404);
     }
-    const refused = this.refuse(assignee);
-    if (refused !== null) return refused;
-    if (this.formerMembers.has(assignee ?? '')) assignee = null;
-    const id = `task-${++this.seq}`;
-    const assignees = assignee == null ? [] : [assignee];
-    const task: FakeClickUpTask = { id, url: `https://app.clickup.com/t/${id}`, listId, ...content, assignees };
-    this.tasks.set(id, task);
-    return Promise.resolve({ ok: true, value: { id, url: task.url, assignees: [...assignees] } });
+    return this.write(assignee, (kept) => {
+      const id = `task-${++this.seq}`;
+      const task: FakeClickUpTask = {
+        id,
+        url: `https://app.clickup.com/t/${id}`,
+        listId,
+        ...content,
+        assignees: kept === null ? [] : [kept],
+      };
+      this.tasks.set(id, task);
+      return task;
+    });
   }
 
-  updateTask(taskId: string, content: ClickUpTaskContent, assignee?: string | null): Promise<ClickUpResult<ClickUpTask>> {
+  updateTask(taskId: string, content: ClickUpTaskContent, assignee: string | null): Promise<ClickUpResult<ClickUpTask>> {
     this.calls.push({ op: 'updateTask', id: taskId });
-    if (this.tokenRejected) return fail('auth', 'ClickUp 401 Token invalid');
+    if (this.tokenRejected) return fail('auth', 'ClickUp 401 Token invalid', 401);
     const task = this.tasks.get(taskId);
-    if (task === undefined) return fail('notFound', 'ClickUp 404 Task not found');
-    const refused = this.refuse(assignee);
-    if (refused !== null) return refused;
-    if (this.formerMembers.has(assignee ?? '')) assignee = null;
-    Object.assign(task, content);
-    // Chỉ thêm người, như `assignees.add` của ClickUp: assignee đã có được giữ.
-    if (assignee != null && !task.assignees.includes(assignee)) task.assignees.push(assignee);
-    return Promise.resolve({ ok: true, value: { id: task.id, url: task.url, assignees: [...task.assignees] } });
+    if (task === undefined) return fail('notFound', 'ClickUp 404 Task not found', 404);
+    return this.write(assignee, (kept) => {
+      Object.assign(task, content);
+      // Chỉ thêm người, như `assignees.add` của ClickUp: assignee đã có được giữ.
+      if (kept !== null && !task.assignees.includes(kept)) task.assignees.push(kept);
+      return task;
+    });
   }
 
-  /** Lỗi trả về thay cho lần ghi task: `writesFail`, hoặc gán người đã rời Workspace khi ClickUp trả lỗi. */
-  private refuse(assignee: string | null | undefined): Promise<ClickUpFailure> | null {
-    if (this.writesFail) return fail('failed', 'ClickUp 500 Internal error');
-    if (assignee != null && this.formerMembers.has(assignee) && this.formerMemberReply === 'error') {
-      return fail('failed', 'ClickUp 400 Assignee is not a member of the Workspace');
+  /**
+   * Ghi task bằng `apply` với người được gán ClickUp nhận. `writesFail`, hoặc gán người đã rời Workspace khi ClickUp trả
+   * lỗi, thì trả lỗi và không ghi gì; người đã rời mà ClickUp bỏ qua thì ghi không gán người đó.
+   */
+  private write(assignee: string | null, apply: (kept: string | null) => FakeClickUpTask): Promise<ClickUpResult<ClickUpTask>> {
+    if (this.writesFail) return fail('failed', 'ClickUp 500 Internal error', 500);
+    const former = assignee !== null && this.formerMembers.has(assignee);
+    if (former && this.formerMemberReply === 'error') {
+      return fail('failed', 'ClickUp 400 Assignee is not a member of the Workspace', 400);
     }
-    return null;
+    const task = apply(former ? null : assignee);
+    const assignees = this.assigneesOmitted ? null : [...task.assignees];
+    return Promise.resolve({ ok: true, value: { id: task.id, url: task.url, assignees } });
   }
 }
 
-const fail = (kind: ClickUpFailure['kind'], error: string): Promise<ClickUpFailure> => Promise.resolve({ ok: false, kind, error });
+const fail = (kind: ClickUpFailure['kind'], error: string, status: number): Promise<ClickUpFailure> =>
+  Promise.resolve({ ok: false, kind, error, status });

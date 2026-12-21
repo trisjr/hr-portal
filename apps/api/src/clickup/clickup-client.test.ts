@@ -138,9 +138,14 @@ describe('create và update', () => {
     expect(await call(client)).toEqual({ ok: true, value: { id: '86abc', url: TASK.url, assignees: ['183', '777'] } });
   });
 
+  test('task trả về không có trường assignees: assignees là null (không biết ai được gán)', async () => {
+    const { client } = setup(json({ id: '86abc', url: TASK.url, name: 'x' }));
+    expect(await client.updateTask('86abc', CONTENT, '183')).toEqual({ ok: true, value: { id: '86abc', url: TASK.url, assignees: null } });
+  });
+
   test('createTask: POST vào List, không có assignee thì body chỉ có name và markdown_description', async () => {
     const { client, calls } = setup(json(TASK));
-    expect(await client.createTask('901', CONTENT)).toEqual({ ok: true, value: { id: '86abc', url: 'https://app.clickup.com/t/86abc', assignees: [] } });
+    expect(await client.createTask('901', CONTENT, null)).toEqual({ ok: true, value: { id: '86abc', url: 'https://app.clickup.com/t/86abc', assignees: [] } });
     expect(calls[0]!.method).toBe('POST');
     expect(calls[0]!.url).toBe('https://api.clickup.com/api/v2/list/901/task');
     expect(calls[0]!.headers).toEqual(expect.objectContaining({ Authorization: TOKEN, 'Content-Type': 'application/json' }));
@@ -160,7 +165,7 @@ describe('lỗi', () => {
   test('429: chờ tới X-RateLimit-Reset rồi gọi lại', async () => {
     const reset = String(NOW.getTime() / 1000 + 12);
     const { client, calls, sleeps } = setup(json({ err: 'Rate limit reached' }, 429, { 'X-RateLimit-Reset': reset }), json(TASK));
-    expect(await client.updateTask('86abc', CONTENT)).toEqual({ ok: true, value: { id: '86abc', url: TASK.url, assignees: [] } });
+    expect(await client.updateTask('86abc', CONTENT, null)).toEqual({ ok: true, value: { id: '86abc', url: TASK.url, assignees: [] } });
     expect(sleeps).toEqual([12_000]);
     expect(calls).toHaveLength(2);
     expect(calls[1]!.body).toEqual(calls[0]!.body);
@@ -177,8 +182,8 @@ describe('lỗi', () => {
 
   test.each([
     ['listLists', (c: ReturnType<typeof createClickUpClient>) => c.listLists('901')],
-    ['createTask', (c: ReturnType<typeof createClickUpClient>) => c.createTask('901', CONTENT)],
-    ['updateTask', (c: ReturnType<typeof createClickUpClient>) => c.updateTask('86abc', CONTENT)],
+    ['createTask', (c: ReturnType<typeof createClickUpClient>) => c.createTask('901', CONTENT, null)],
+    ['updateTask', (c: ReturnType<typeof createClickUpClient>) => c.updateTask('86abc', CONTENT, null)],
   ])('%s: 401 là auth, 404 là notFound, 500 là failed; lỗi không lộ token', async (_name, call) => {
     const { client } = setup(
       json({ err: `Token invalid ${TOKEN}`, ECODE: 'OAUTH_025' }, 401),
@@ -194,6 +199,14 @@ describe('lỗi', () => {
     const { client } = setup(() => {
       throw new TypeError('fetch failed');
     });
-    expect(await client.listLists('901')).toMatchObject({ ok: false, kind: 'failed' });
+    const result = await client.listLists('901');
+    expect(result).toMatchObject({ ok: false, kind: 'failed' });
+    expect(result).not.toHaveProperty('status');
+  });
+
+  test('ClickUp trả lời bằng mã lỗi: lỗi kèm mã HTTP', async () => {
+    const { client } = setup(json({ err: 'Assignee invalid' }, 400), json({ err: 'boom' }, 500));
+    expect(await client.createTask('901', CONTENT, '183')).toMatchObject({ ok: false, kind: 'failed', status: 400 });
+    expect(await client.updateTask('86abc', CONTENT, '183')).toMatchObject({ ok: false, kind: 'failed', status: 500 });
   });
 });
