@@ -1,3 +1,4 @@
+import { monthClosesAt, monthOf } from '../../jobs/schedule.js';
 import { loadCalendar } from '../../shared/calendar.js';
 import { hasAdminRights, type Employee } from '../../shared/model/employee.js';
 import { formatDate } from '../../shared/format.js';
@@ -49,6 +50,7 @@ export async function submitProxy(deps: BotDeps, actor: Employee, a: Proxy): Pro
   if (!hasAdminRights(actor.role)) return notice(PROXY_ADMIN_ONLY);
   if (a.reason.trim() === '') return notice('Reason is required.');
   if (a.workDate > localDateOf(now)) return notice('Cannot record a proxy punch for a future date.');
+  if (now >= monthClosesAt(monthOf(a.workDate))) return notice('This month is closed. Proxy punches can no longer be recorded.');
   const what = `${SLOT_LABELS[a.slot]} at ${a.time} on ${formatDate(a.workDate)}`;
 
   const employees = await deps.employees.list();

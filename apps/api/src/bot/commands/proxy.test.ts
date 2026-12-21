@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { recordIdOf } from '../../shared/model/attendance.js';
+import { requestIdOf } from '../../shared/model/request.js';
 import { parseLocalDate, parseLocalTime } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
-import { D, makeTestDeps, recordOf, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
+import { D, makeTestDeps, newRequest, recordOf, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
 import { expectView } from '../testing/views.js';
 import { submitProxy } from './proxy.js';
 
@@ -64,6 +65,44 @@ describe('/chamcongho', () => {
     const t = makeTestDeps(NOW);
     expect((await submit(t, proxy({ workDate: parseLocalDate('2026-12-08') }))).kind).toBe('message');
     expect(await t.repos.attendance.listInRange(D, parseLocalDate('2026-12-31'))).toEqual([]);
+  });
+
+  test('tháng đã chốt (10:30 ngày 1 tháng sau): 1 nhân viên bị từ chối, không ghi gì; 10:29 vẫn ghi được', async () => {
+    const nov = parseLocalDate('2026-11-30');
+    const closed = makeTestDeps(vn('2026-12-01', '10:30'));
+    const before = await seedRecord(closed, 'TNM001', { inMorning: vn('2026-11-30', '08:40') }, nov);
+    expect(await submit(closed, proxy({ workDate: nov }))).toMatchObject({
+      kind: 'message',
+      text: 'This month is closed. Proxy punches can no longer be recorded.',
+    });
+    expect(await recordOf(closed, 'TNM001', nov)).toEqual(before);
+    expect(await closed.repos.logs.listInRange(nov, nov)).toEqual([]);
+
+    const open = makeTestDeps(vn('2026-12-01', '10:29'));
+    await submit(open, proxy({ workDate: nov }));
+    expect((await recordOf(open, 'TNM001', nov))?.inMorning).toEqual(vn('2026-11-30', '08:00'));
+  });
+
+  test('tháng đã chốt: toàn bộ công ty bị từ chối, không ai có mốc mới', async () => {
+    const nov = parseLocalDate('2026-11-30');
+    const t = makeTestDeps(vn('2026-12-01', '10:30'));
+    onlyThreeMembers(t);
+    expect(await submit(t, proxy({ mode: 'all', personnelId: null, workDate: nov }))).toMatchObject({
+      kind: 'message',
+      text: 'This month is closed. Proxy punches can no longer be recorded.',
+    });
+    expect(await recordsOn(t, nov)).toEqual([]);
+    expect(await t.repos.logs.listInRange(nov, nov)).toEqual([]);
+  });
+
+  test('tháng đã chốt: In chấm hộ bị từ chối thì ca vắng của ca đó giữ nguyên Chờ', async () => {
+    const nov = parseLocalDate('2026-11-30');
+    const t = makeTestDeps(vn('2026-12-01', '10:30'));
+    const id = requestIdOf('ABSENT_SHIFT', nov, 'TNM001', 'MORNING');
+    await t.repos.requests.create(newRequest({ type: 'ABSENT_SHIFT', personnelId: 'TNM001', workDate: nov, shift: 'MORNING', reason: '' }));
+    await submit(t, proxy({ workDate: nov }));
+    expect(await t.repos.requests.get(id)).toMatchObject({ status: 'OPEN', absence: null });
+    expect(t.cards.updates).toEqual([]);
   });
 
   test('1 nhân viên ghi đè mốc đã có', async () => {
