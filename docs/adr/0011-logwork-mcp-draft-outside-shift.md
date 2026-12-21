@@ -19,7 +19,7 @@ ADR 0010 cho agent AI ghi, sửa, xóa logwork của chính chủ mà không c�
 
 - Xét theo lúc agent gọi, không theo ngày của dòng: trong ca thì ghi bù ngày cũ vẫn vào logwork luôn. Ngoài ca thì `workDate` agent gửi bị bỏ qua. Quên bấm Out chiều thì tới 23:59 vẫn tính là trong ca. Mốc In do Admin chấm hộ cũng tính.
 - Vẫn một tool `add_logwork_entry`; server quyết và trả `recorded` hoặc `draft`, kèm lời nhắc vào trang Logwork xác nhận. Không có tool xác nhận.
-- Agent không sửa hay xóa dòng logwork nữa, kể cả dòng chính nó vừa ghi trong ca; `update_logwork_entry` và `delete_logwork_entry` chỉ nhận bản nháp. Tool đọc trả cả bản nháp, có đánh dấu.
+- Agent không sửa hay xóa dòng logwork nữa, kể cả dòng chính nó vừa ghi trong ca; `update_logwork_entry` và `delete_logwork_entry` chỉ nhận bản nháp. `get_logwork_context` trả cả bản nháp, có đánh dấu; `list_logwork_days` không trả bản nháp (#316).
 - Bản nháp dùng chung `requestId` chống trùng và hạn 30 lượt ghi mỗi phút của token.
 - Lúc tạo nháp kiểm hạng mục, nội dung, link; lúc xác nhận kiểm mọi luật ghi của site cho ngày xác nhận. Hạng mục ngừng dùng thì phải đổi trước khi xác nhận; hôm nay không phải ngày phải logwork thì không xác nhận được, bản nháp còn nguyên. Bản nháp không bao giờ kẹt vì chốt tháng.
 - Trên trang Logwork, bản nháp nằm ở khu "chờ xác nhận", không thuộc ngày nào; chủ sửa, bỏ, xác nhận từng bản hoặc tất cả. Xác nhận tất cả thì được cả hoặc không, các dòng cùng giờ nhập, xếp theo thứ tự tạo nháp. Bản nháp không tự hết hạn, không nhắc, không vào Nhóm Admin; chỉ chủ thấy.
