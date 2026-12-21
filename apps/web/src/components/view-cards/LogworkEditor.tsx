@@ -274,14 +274,13 @@ const INDENT = ['before:w-2', 'pl-4 before:w-6', 'pl-8 before:w-10'] as const;
  * Chi tiết khi mở (`parseDetail`): một rãnh dọc 1px thẳng mũi tên của nút Details, chữ cách rãnh 20px. Dòng mở bằng nhãn
  * (`Kết quả:`) là một mục, có ô vuông Label Blue trên rãnh; gạch đầu dòng và mục đánh số là danh sách, mỗi mục nối vào rãnh
  * bằng một vạch ngang, chữ xuống dòng thẳng hàng với chữ đầu mục; danh sách ngay sau dòng có nhãn là ý con nên
- * thụt thêm một bậc. Các khối cách nhau 4px, dòng trống thành 10px. Rộng tối
- * đa 60ch (khoảng 80 ký tự).
+ * thụt thêm một bậc. Các khối cách nhau 4px, dòng trống thành 10px.
  */
 function DetailText({ id, detail }: { id: string; detail: string }) {
   return (
     <div
       id={id}
-      className="relative flex max-w-[60ch] flex-col gap-1 pl-5 text-sm leading-relaxed break-words whitespace-pre-wrap text-subtle-foreground before:absolute before:inset-y-1 before:left-[7px] before:w-px before:bg-input/60 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-200"
+      className="relative flex flex-col gap-1 pl-5 text-sm leading-relaxed break-words whitespace-pre-wrap text-subtle-foreground before:absolute before:inset-y-1 before:left-[7px] before:w-px before:bg-input/60 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-200"
     >
       {parseDetail(detail).map((b, i) =>
         b.kind === 'line' ? (
