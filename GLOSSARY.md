@@ -77,7 +77,7 @@ Cách một mốc được ghi: tự bấm hoặc chấm hộ. Một bản ghi c
 _Avoid_: audit, `PunchSource`
 
 **Chấm hộ** (`ProxyPunch`):
-Mốc do Admin hoặc CEO ghi thay cho nhân viên, bắt buộc có lý do. Là cách duy nhất để bổ sung mốc bị thiếu sau khi khung bấm đã đóng. Chấm hộ sai giờ thì chấm hộ lại đè lên; chấm hộ nhầm slot, nhầm người hoặc nhầm ngày thì gỡ bằng xóa mốc.
+Mốc do Admin hoặc CEO ghi thay cho nhân viên, bắt buộc có lý do. Là cách duy nhất để bổ sung mốc bị thiếu sau khi khung bấm đã đóng. Chấm hộ sai giờ thì chấm hộ lại đè lên; chấm hộ nhầm slot, nhầm người hoặc nhầm ngày thì gỡ bằng xóa mốc. Không làm được với tháng đã chốt.
 _Avoid_: ADMIN_PROXY (đó là giá trị lưu, không phải tên khái niệm)
 
 **Xóa mốc** (`RemovePunch`):
@@ -107,6 +107,10 @@ _Avoid_: giờ công, công (công tính theo ca, không theo giờ)
 **Bảng giờ** (`Timesheet`):
 Bản chép trên SharePoint giờ 4 mốc và giờ làm của từng người, mỗi người mỗi ngày làm việc phải chấm công một dòng; ngày nghỉ phép, ngày lễ, ca vắng vẫn có dòng với ô giờ trống. Chỉ để HR xem: nội dung luôn chép từ HR Portal, sửa trên SharePoint sẽ bị ghi đè.
 _Avoid_: bảng công (đó là file mã ca theo tháng), nguồn chấm công
+
+**Chốt tháng** (`MonthClose`):
+Lúc 10:30 ngày 1 tháng sau, bảng công của tháng được xuất và gửi Admin; từ đó logwork, chấm hộ và xóa mốc của tháng chỉ còn xem. Riêng Ngày lễ và Ngày làm thay vẫn sửa được: công ngày đó được tính lại và bảng công phải xuất lại bằng tay. Sai sót mốc phát hiện sau khi chốt được HR sửa trên bảng công đã xuất, không sửa trong HR Portal.
+_Avoid_: khóa sổ, đóng tháng
 
 ## Vi phạm và trừ công
 
