@@ -10,6 +10,7 @@ import { PgAdjustmentLogRepo } from './adjustment-log-repo.js';
 import { PgAttendanceRepo } from './attendance-repo.js';
 import { PgBotStateRepo } from './bot-state-repo.js';
 import { PgClickUpArchiveRepo } from './clickup-archive-repo.js';
+import { PgClickUpUserLinkRepo } from './clickup-user-link-repo.js';
 import type { Database } from './db.js';
 import { PgExportStore } from './export-store.js';
 import { PgLoginStore } from './login-store.js';
@@ -62,6 +63,7 @@ export async function createPgRepos(o: {
       logworkProjects: new PgLogworkProjectRepo(db),
       units: new PgUnitRepo(db),
       clickUpArchives: new PgClickUpArchiveRepo(db),
+      clickUpUserLinks: new PgClickUpUserLinkRepo(db),
       timesheetHashes: new PgTimesheetHashRepo(db),
       botState: new PgBotStateRepo(db, o.clock),
       notifications,

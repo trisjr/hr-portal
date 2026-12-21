@@ -101,6 +101,7 @@ export async function xuatcongOnPostgres() {
     clickUp: null,
     units: db.units,
     clickUpArchives: db.clickUpArchives,
+    clickUpUserLinks: db.clickUpUserLinks,
     timesheet: null,
     timesheetHashes: db.timesheetHashes,
   });

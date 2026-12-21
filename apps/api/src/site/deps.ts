@@ -5,7 +5,7 @@ import type { EventHub } from '../shared/ports/events.js';
 import type { ExportReader } from '../shared/ports/export-store.js';
 import type { PersonalAccessTokenStore } from '../shared/ports/personal-access-tokens.js';
 import type { ReferenceDataWriter } from '../shared/ports/reference-data.js';
-import type { ClickUpArchiveRepo, EmployeeRepo, LogworkDraftRepo, UnitRepo } from '../shared/ports/repos.js';
+import type { ClickUpArchiveRepo, ClickUpUserLinkRepo, EmployeeRepo, LogworkDraftRepo, UnitRepo } from '../shared/ports/repos.js';
 import type { ReportBuilder, ReportDatasetLoader } from '../shared/ports/reports.js';
 
 /**
@@ -25,6 +25,8 @@ export type SiteDeps = BotDeps & {
   employeeRepo: EmployeeRepo;
   clickUp: ClickUpPort | null;
   clickUpArchives: ClickUpArchiveRepo;
+  /** Tài khoản ClickUp đã khớp theo email, để gán bản lưu ClickUp (ADR 0016). */
+  clickUpUserLinks: ClickUpUserLinkRepo;
   /** Bản nháp logwork (ADR 0011): chỉ site và `/mcp` dùng; job, báo cáo, xuất công không bao giờ đọc. */
   logworkDrafts: LogworkDraftRepo;
   events: EventHub;

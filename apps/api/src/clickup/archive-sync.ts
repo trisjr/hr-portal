@@ -1,4 +1,5 @@
-// Sync ClickUp (ADR 0005): ghi logwork một tuần của một người thành các bản lưu ClickUp, mỗi dự án một task.
+// Sync ClickUp (ADR 0005, 0016): ghi logwork một tuần của một người thành các bản lưu ClickUp, mỗi dự án một task,
+// gán cho người đó.
 // Mọi lối vào (bật Sync ClickUp, sync tay, job cuối ngày, Admin) đều đi qua `syncWeek`.
 import type { BotDeps } from '../bot/deps.js';
 import { isFullDayLeave } from '../jobs/recipients.js';
@@ -8,8 +9,8 @@ import { archiveTaskLinks, isoWeekLabel, type ClickUpArchive, type ClickUpSyncOu
 import type { Employee } from '../shared/model/employee.js';
 import { clickUpLabelOf, type LogworkEntry } from '../shared/model/logwork.js';
 import { findUnit } from '../shared/model/unit.js';
-import type { ClickUpList, ClickUpPort, ClickUpResult } from '../shared/ports/clickup.js';
-import type { ClickUpArchiveRepo, UnitRepo } from '../shared/ports/repos.js';
+import type { ClickUpFailure, ClickUpList, ClickUpPort, ClickUpResult, ClickUpTask } from '../shared/ports/clickup.js';
+import type { ClickUpArchiveRepo, ClickUpUserLinkRepo, UnitRepo } from '../shared/ports/repos.js';
 import { addDays, mondayOfIsoWeek, parseLocalDate, type IsoWeek, type LocalDate } from '../shared/time.js';
 import { formatClickUpArchive } from './archive-format.js';
 
@@ -33,6 +34,7 @@ export type ClickUpSyncDeps = Pick<
   CalendarRepos & {
   units: Pick<UnitRepo, 'list'>;
   clickUpArchives: ClickUpArchiveRepo;
+  clickUpUserLinks: ClickUpUserLinkRepo;
   clickUp: ClickUpPort;
 };
 
@@ -104,13 +106,38 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
 
   // Chỉ đọc List của Folder khi cần tạo task, và đọc một lần cho cả lượt sync.
   let lists: Promise<ClickUpResult<ClickUpList[]>> | undefined;
+  // Chỉ tra người được gán khi sắp ghi task, và tra một lần cho cả lượt sync.
+  let assignee: Promise<string | null> | undefined;
+  const assigneeOf = () => (assignee ??= resolveAssignee(deps, person));
+  /**
+   * Ghi task, gán người nếu có. ClickUp không nhận ID (người đã rời Workspace) khi từ chối request ghi mà ghi lại không
+   * gán ai thì được, hoặc khi task trả về có trường assignees mà không có ID đó: xóa ID đã lưu, phần còn lại của lượt sync
+   * ghi không gán ai. Lỗi khác (`auth`, `notFound`, lỗi mạng, hết giờ, 5xx) và lỗi khi không gán ai trả nguyên như trước.
+   */
+  const writeTask = async (write: (assignee: string | null) => Promise<ClickUpResult<ClickUpTask>>) => {
+    const id = await assigneeOf();
+    const written = await write(id);
+    if (id === null) return written;
+    const requestRejected = !written.ok && isRequestRejected(written);
+    const assigneeDropped = written.ok && written.value.assignees !== null && !written.value.assignees.includes(id);
+    if (!requestRejected && !assigneeDropped) return written;
+    const retried = requestRejected ? await write(null) : written;
+    if (!retried.ok) return retried;
+    assignee = Promise.resolve(null);
+    await deps.clickUpUserLinks.delete(personnelId);
+    deps.logger.info('Cảnh báo: ClickUp không nhận người được gán, xóa ID đã lưu và ghi bản lưu không gán người', {
+      personnelId,
+      clickUpUserId: id,
+    });
+    return retried;
+  };
   const create = async (project: string, content: ReturnType<typeof formatClickUpArchive>) => {
     lists ??= deps.clickUp.listLists(folderId);
     const found = await lists;
     if (!found.ok) return found;
     const list = sprintListOf(found.value, monday);
     if (list === null) return { ok: false, kind: 'failed', error: NO_SPRINT_LIST } as const;
-    const created = await deps.clickUp.createTask(list.id, content);
+    const created = await writeTask((a) => deps.clickUp.createTask(list.id, content, a));
     if (created.ok) {
       const archive: ClickUpArchive = { personnelId, week, project, taskId: created.value.id, listId: list.id, url: created.value.url };
       await deps.clickUpArchives.save(archive);
@@ -130,7 +157,10 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
       entries: entries.filter((e: LogworkEntry) => e.project === project),
     });
     const archive = archives.find((a) => a.project === project);
-    let written = archive === undefined ? await create(project, content) : await deps.clickUp.updateTask(archive.taskId, content);
+    let written =
+      archive === undefined
+        ? await create(project, content)
+        : await writeTask((a) => deps.clickUp.updateTask(archive.taskId, content, a));
     // Task đã bị xóa trên ClickUp: tạo task mới thay cho id cũ.
     if (!written.ok && written.kind === 'notFound' && archive !== undefined) written = await create(project, content);
     if (written.ok) continue;
@@ -144,6 +174,42 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
   return errors.length === 0
     ? { outcome: 'synced', error: null, failure: null }
     : { outcome: 'failed', error: errors.join('; '), failure };
+}
+
+/**
+ * ClickUp đã trả lời và từ chối chính request (HTTP 4xx trừ 401, 404, 429), ví dụ vì người được gán không còn trong
+ * Workspace. Lỗi mạng, hết giờ hay 5xx thì không: request có thể đã được ghi, ghi lại sẽ tạo task trùng.
+ */
+function isRequestRejected(failure: ClickUpFailure): boolean {
+  const { kind, status } = failure;
+  return kind === 'failed' && status !== undefined && status >= 400 && status < 500 && status !== 429;
+}
+
+/**
+ * User ID ClickUp của member Workspace có email trùng email của `person` (không phân biệt hoa thường). ID đã lưu mà
+ * email lúc khớp vẫn trùng email hiện tại thì dùng luôn, không tra member; không thì tra rồi lưu kết quả khớp (thay
+ * dòng cũ). Không khớp thì xóa dòng cũ, không lưu gì; tra member lỗi thì giữ nguyên dòng cũ. Hai trường hợp đó trả
+ * `null` (ghi task không gán ai) và ghi log; lỗi gán người không làm lượt sync lỗi.
+ */
+async function resolveAssignee(deps: ClickUpSyncDeps, person: Employee): Promise<string | null> {
+  const { personnelId } = person;
+  const meta = { personnelId, email: person.email };
+  const email = person.email.toLowerCase();
+  const link = await deps.clickUpUserLinks.get(personnelId);
+  if (link !== null && link.email.toLowerCase() === email) return link.clickUpUserId;
+  const members = await deps.clickUp.listMembers();
+  if (!members.ok) {
+    deps.logger.error('Không tra được member ClickUp, ghi bản lưu không gán người', { ...meta, error: members.error });
+    return null;
+  }
+  const member = members.value.find((m) => m.email.toLowerCase() === email);
+  if (member === undefined) {
+    if (link !== null) await deps.clickUpUserLinks.delete(personnelId);
+    deps.logger.info('Cảnh báo: không có member ClickUp trùng email, ghi bản lưu không gán người', meta);
+    return null;
+  }
+  await deps.clickUpUserLinks.save({ personnelId, email: person.email, clickUpUserId: member.id, matchedAt: deps.clock.now() });
+  return member.id;
 }
 
 /** Khoảng `(m/d - m/d)` (tháng trước ngày) trong tên List, ví dụ `Sprint 38 (12/14 - 12/21)`. */

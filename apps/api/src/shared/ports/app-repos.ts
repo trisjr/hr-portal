@@ -4,6 +4,7 @@ import type {
   AttendanceRepo,
   BotStateRepo,
   ClickUpArchiveRepo,
+  ClickUpUserLinkRepo,
   EmployeeRepo,
   HolidayRepo,
   HolidayWriter,
@@ -33,6 +34,7 @@ export interface AppRepos {
   logworkProjects: LogworkProjectRepo;
   units: UnitRepo;
   clickUpArchives: ClickUpArchiveRepo;
+  clickUpUserLinks: ClickUpUserLinkRepo;
   timesheetHashes: TimesheetHashRepo;
   botState: BotStateRepo;
   notifications: NotificationRepo;

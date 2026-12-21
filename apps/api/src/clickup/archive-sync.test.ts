@@ -238,6 +238,287 @@ describe('syncWeek', () => {
     });
   });
 
+  describe('gán bản lưu cho người có logwork, khớp theo email (ADR 0016)', () => {
+    const SPRINT = [{ id: 'L24', name: 'Sprint 24', status: 'active' }];
+    const assigneesOf = (s: Awaited<ReturnType<typeof setup>>) => [...s.h.clickUp.tasks.values()].map((t) => t.assignees);
+
+    test('email trùng một member (khác hoa thường): task tạo mới và task ghi đè đều được gán cho member đó', async () => {
+      const s = await setup(SPRINT);
+      s.h.clickUp.members.set('TNM001@Tenomad.TEST', '183');
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(assigneesOf(s)).toEqual([['183'], ['183']]);
+    });
+
+    test('bản lưu đã có từ trước, chưa gán ai: lần sync sau ghi đè và gán', async () => {
+      const s = await setup(SPRINT);
+      await s.sync();
+      expect(assigneesOf(s)).toEqual([[], []]);
+      s.h.clickUp.members.set('tnm001@tenomad.test', '183');
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(s.h.clickUp.calls.filter((c) => c.op === 'updateTask')).toHaveLength(2);
+      expect(assigneesOf(s)).toEqual([['183'], ['183']]);
+    });
+
+    test('không member nào trùng email: task ghi không gán ai, vẫn synced, ghi log cảnh báo', async () => {
+      const s = await setup(SPRINT);
+      s.h.clickUp.members.set('khac@tenomad.test', '183');
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(assigneesOf(s)).toEqual([[], []]);
+      expect(s.h.logger.lines.some((l) => l.startsWith('INFO Cảnh báo: không có member ClickUp trùng email') && l.includes('TNM001'))).toBe(true);
+    });
+
+    test('tra member lỗi: task ghi không gán ai, vẫn synced, ghi log lỗi', async () => {
+      const s = await setup(SPRINT);
+      s.h.clickUp.members.set('tnm001@tenomad.test', '183');
+      s.h.clickUp.membersFail = true;
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(assigneesOf(s)).toEqual([[], []]);
+      expect(s.h.logger.lines.some((l) => l.startsWith('ERROR Không tra được member ClickUp') && l.includes('TNM001'))).toBe(true);
+    });
+
+    test('lượt sync ghi nhiều task chỉ tra member một lần; lượt sync không ghi task nào thì không tra', async () => {
+      const s = await setup(SPRINT);
+      s.h.clickUp.members.set('tnm001@tenomad.test', '183');
+      await s.sync();
+      expect(s.h.clickUp.calls.filter((c) => c.op === 'createTask')).toHaveLength(2);
+      expect(s.h.clickUp.calls.filter((c) => c.op === 'listMembers')).toHaveLength(1);
+
+      s.h.clickUp.calls.length = 0;
+      const person = (await s.h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!;
+      const W50 = { year: 2026, week: 50 };
+      expect((await syncWeek(s.h.siteDeps as ClickUpSyncDeps, person, W50, 'manual')).outcome).toBe('synced');
+      expect(s.h.clickUp.calls).toEqual([]);
+    });
+
+    test('không có List sprint để tạo task: không tra member', async () => {
+      const s = await setup([{ id: 'LB', name: 'Backlog', status: 'active' }]);
+      s.h.clickUp.members.set('tnm001@tenomad.test', '183');
+      expect((await s.sync()).outcome).toBe('failed');
+      expect(s.h.clickUp.calls.map((c) => c.op)).not.toContain('listMembers');
+    });
+
+    test('người chưa bật Sync ClickUp: không tra member', async () => {
+      const s = await setup(SPRINT, { enabled: false });
+      s.h.clickUp.members.set('tnm001@tenomad.test', '183');
+      expect((await s.sync()).outcome).toBe('off');
+      expect(s.h.clickUp.calls.map((c) => c.op)).not.toContain('listMembers');
+    });
+
+    test('ghi đè giữ assignee người khác thêm tay trên ClickUp', async () => {
+      const s = await setup(SPRINT);
+      s.h.clickUp.members.set('tnm001@tenomad.test', '183');
+      await s.sync();
+      for (const t of s.h.clickUp.tasks.values()) t.assignees.push('777');
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(assigneesOf(s)).toEqual([
+        ['183', '777'],
+        ['183', '777'],
+      ]);
+    });
+
+    test.each(['enable', 'manual', 'auto'] as const)('lối vào %s cũng gán (mọi lối vào đi qua syncWeek)', async (trigger) => {
+      const s = await setup(SPRINT);
+      s.h.clickUp.members.set('tnm001@tenomad.test', '183');
+      const person = (await s.h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!;
+      expect((await syncWeek(s.h.siteDeps as ClickUpSyncDeps, person, W48, trigger)).outcome).toBe('synced');
+      expect(assigneesOf(s)).toEqual([['183'], ['183']]);
+    });
+  });
+
+  describe('lưu tài khoản ClickUp đã khớp để lần sau không tra member (ADR 0016)', () => {
+    const SPRINT = [{ id: 'L24', name: 'Sprint 24', status: 'active' }];
+    const assigneesOf = (s: Awaited<ReturnType<typeof setup>>) => [...s.h.clickUp.tasks.values()].map((t) => t.assignees);
+    const memberCalls = (s: Awaited<ReturnType<typeof setup>>) => s.h.clickUp.calls.filter((c) => c.op === 'listMembers').length;
+
+    test('lần sync đầu khớp thì lưu; lần sau gán theo ID đã lưu, không tra member', async () => {
+      const s = await setup(SPRINT);
+      s.h.clickUp.members.set('tnm001@tenomad.test', '183');
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toEqual({
+        personnelId: 'TNM001',
+        email: 'tnm001@tenomad.test',
+        clickUpUserId: '183',
+        matchedAt: s.h.clock.now(),
+      });
+
+      s.h.clickUp.calls.length = 0;
+      s.h.clickUp.members.clear();
+      for (const t of s.h.clickUp.tasks.values()) t.assignees.length = 0;
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(memberCalls(s)).toBe(0);
+      expect(assigneesOf(s)).toEqual([['183'], ['183']]);
+    });
+
+    test('email đã khớp chỉ khác hoa thường với email hiện tại: vẫn dùng ID đã lưu, không tra member', async () => {
+      const s = await setup(SPRINT);
+      const link = { personnelId: 'TNM001', email: 'TNM001@Tenomad.TEST', clickUpUserId: '200', matchedAt: new Date('2026-12-01T01:00:00Z') };
+      await s.h.repos.clickUpUserLinks.save(link);
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(memberCalls(s)).toBe(0);
+      expect(assigneesOf(s)).toEqual([['200'], ['200']]);
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toEqual(link);
+    });
+
+    test('email nhân viên đã đổi từ lúc lưu: tra member, kết quả khớp mới thay dòng cũ', async () => {
+      const s = await setup(SPRINT);
+      await s.h.repos.clickUpUserLinks.save({ personnelId: 'TNM001', email: 'cu@tenomad.test', clickUpUserId: '100', matchedAt: new Date('2026-12-01T01:00:00Z') });
+      s.h.clickUp.members.set('cu@tenomad.test', '100');
+      s.h.clickUp.members.set('tnm001@tenomad.test', '183');
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(memberCalls(s)).toBe(1);
+      expect(assigneesOf(s)).toEqual([['183'], ['183']]);
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toEqual({
+        personnelId: 'TNM001',
+        email: 'tnm001@tenomad.test',
+        clickUpUserId: '183',
+        matchedAt: s.h.clock.now(),
+      });
+    });
+
+    test('email đã đổi và không member nào trùng email mới: xóa dòng cũ, task không gán ai, vẫn synced', async () => {
+      const s = await setup(SPRINT);
+      await s.h.repos.clickUpUserLinks.save({ personnelId: 'TNM001', email: 'cu@tenomad.test', clickUpUserId: '100', matchedAt: new Date('2026-12-01T01:00:00Z') });
+      s.h.clickUp.members.set('cu@tenomad.test', '100');
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(assigneesOf(s)).toEqual([[], []]);
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toBeNull();
+    });
+
+    test('không khớp và chưa có dòng nào: không lưu gì, lần sync sau tra member lại', async () => {
+      const s = await setup(SPRINT);
+      s.h.clickUp.members.set('khac@tenomad.test', '183');
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toBeNull();
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(memberCalls(s)).toBe(2);
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toBeNull();
+    });
+
+    test('tra member lỗi khi dòng đã lưu đã cũ: giữ nguyên dòng, task không gán ai, vẫn synced', async () => {
+      const s = await setup(SPRINT);
+      const stale = { personnelId: 'TNM001', email: 'cu@tenomad.test', clickUpUserId: '100', matchedAt: new Date('2026-12-01T01:00:00Z') };
+      await s.h.repos.clickUpUserLinks.save(stale);
+      s.h.clickUp.members.set('tnm001@tenomad.test', '183');
+      s.h.clickUp.membersFail = true;
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(assigneesOf(s)).toEqual([[], []]);
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toEqual(stale);
+    });
+
+    test('người chưa bật Sync ClickUp: không gọi ClickUp, không lưu, không đổi dòng đã có', async () => {
+      const s = await setup(SPRINT, { enabled: false });
+      const stale = { personnelId: 'TNM001', email: 'cu@tenomad.test', clickUpUserId: '100', matchedAt: new Date('2026-12-01T01:00:00Z') };
+      await s.h.repos.clickUpUserLinks.save(stale);
+      s.h.clickUp.members.set('tnm001@tenomad.test', '183');
+      expect((await s.sync()).outcome).toBe('off');
+      expect(s.h.clickUp.calls).toEqual([]);
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toEqual(stale);
+    });
+  });
+
+  describe('ClickUp không nhận ID đã lưu: người đã rời Workspace (ADR 0016)', () => {
+    const SPRINT = [{ id: 'L24', name: 'Sprint 24', status: 'active' }];
+    const assigneesOf = (s: Awaited<ReturnType<typeof setup>>) => [...s.h.clickUp.tasks.values()].map((t) => t.assignees);
+    const callsOf = (s: Awaited<ReturnType<typeof setup>>, op: string) => s.h.clickUp.calls.filter((c) => c.op === op).length;
+    const LINK = { personnelId: 'TNM001', email: 'tnm001@tenomad.test', clickUpUserId: '100', matchedAt: new Date('2026-12-01T01:00:00Z') };
+    const warned = (s: Awaited<ReturnType<typeof setup>>) =>
+      s.h.logger.lines.some((l) => l.startsWith('INFO Cảnh báo: ClickUp không nhận người được gán') && l.includes('TNM001'));
+    /** ClickUp trả lỗi khi ghi task gán người đã rời Workspace, hoặc ghi task mà lặng lẽ bỏ người đó. */
+    const REPLIES = ['error', 'dropped'] as const;
+
+    test.each(REPLIES)('tạo task (ClickUp %s): xóa ID đã lưu, task ghi không gán ai, vẫn synced, ghi log cảnh báo', async (reply) => {
+      const s = await setup(SPRINT);
+      await s.h.repos.clickUpUserLinks.save(LINK);
+      s.h.clickUp.formerMembers.add('100');
+      s.h.clickUp.formerMemberReply = reply;
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(assigneesOf(s)).toEqual([[], []]);
+      expect(await s.h.repos.clickUpArchives.listWeek('TNM001', W48)).toHaveLength(2);
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toBeNull();
+      expect(warned(s)).toBe(true);
+    });
+
+    test.each(REPLIES)('ghi đè task (ClickUp %s): xóa ID đã lưu, task vẫn được ghi đè, không gán ai, vẫn synced, ghi log cảnh báo', async (reply) => {
+      const s = await setup(SPRINT);
+      await s.sync();
+      await s.h.repos.logworkProjects.add('MS', { code: 'MSX' });
+      await s.h.repos.clickUpUserLinks.save(LINK);
+      s.h.clickUp.formerMembers.add('100');
+      s.h.clickUp.formerMemberReply = reply;
+      s.h.clickUp.calls.length = 0;
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(callsOf(s, 'createTask')).toBe(0);
+      expect(assigneesOf(s)).toEqual([[], []]);
+      expect([...s.h.clickUp.tasks.values()].map((t) => t.name)).toContain('MSX - Nguyễn Văn A - 2026-W48 - Logwork');
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toBeNull();
+      expect(warned(s)).toBe(true);
+    });
+
+    test('lần sync sau khi đã xóa ID: tra member lại, khớp thì gán và lưu', async () => {
+      const s = await setup(SPRINT);
+      await s.h.repos.clickUpUserLinks.save(LINK);
+      s.h.clickUp.formerMembers.add('100');
+      await s.sync();
+      s.h.clickUp.members.set('tnm001@tenomad.test', '183');
+      s.h.clickUp.calls.length = 0;
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(callsOf(s, 'listMembers')).toBe(1);
+      expect(assigneesOf(s)).toEqual([['183'], ['183']]);
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toMatchObject({ clickUpUserId: '183' });
+    });
+
+    test('token bị từ chối khi ghi task có gán người: lỗi auth như trước, không ghi lại, giữ ID đã lưu', async () => {
+      const s = await setup(SPRINT);
+      await s.h.repos.clickUpUserLinks.save(LINK);
+      await s.sync();
+      s.h.clickUp.tokenRejected = true;
+      s.h.clickUp.calls.length = 0;
+      expect(await s.sync()).toMatchObject({ outcome: 'failed', failure: 'auth' });
+      expect(s.h.clickUp.calls.map((c) => c.op)).toEqual(['updateTask']);
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toEqual(LINK);
+    });
+
+    test('task đã bị xóa trên ClickUp: tạo lại và gán như trước, giữ ID đã lưu', async () => {
+      const s = await setup(SPRINT);
+      await s.h.repos.clickUpUserLinks.save(LINK);
+      await s.sync();
+      s.h.clickUp.removeTask([...s.h.clickUp.tasks.keys()][0]!);
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(assigneesOf(s)).toEqual([['100'], ['100']]);
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toEqual(LINK);
+    });
+
+    test('ClickUp lỗi 5xx khi ghi task có gán người: không ghi lại (task có thể đã được tạo), sync failed như trước, giữ ID đã lưu', async () => {
+      const s = await setup(SPRINT);
+      await s.h.repos.clickUpUserLinks.save(LINK);
+      s.h.clickUp.writesFail = true;
+      const result = await s.sync();
+      expect(result).toMatchObject({ outcome: 'failed', failure: 'other' });
+      expect(callsOf(s, 'createTask')).toBe(2);
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toEqual(LINK);
+      expect(warned(s)).toBe(false);
+    });
+
+    test('task trả về không có trường assignees: không coi là ClickUp không nhận ID, giữ ID đã lưu, không cảnh báo', async () => {
+      const s = await setup(SPRINT);
+      await s.h.repos.clickUpUserLinks.save(LINK);
+      await s.sync();
+      s.h.clickUp.assigneesOmitted = true;
+      s.h.clickUp.calls.length = 0;
+      expect((await s.sync()).outcome).toBe('synced');
+      expect(s.h.clickUp.calls.map((c) => c.op)).toEqual(['updateTask', 'updateTask']);
+      expect(await s.h.repos.clickUpUserLinks.get('TNM001')).toEqual(LINK);
+      expect(warned(s)).toBe(false);
+    });
+
+    test('lỗi ghi khi không gán ai: không ghi lại, sync failed như trước', async () => {
+      const s = await setup(SPRINT);
+      s.h.clickUp.writesFail = true;
+      expect((await s.sync()).outcome).toBe('failed');
+      expect(callsOf(s, 'createTask')).toBe(2);
+    });
+  });
+
   test('Unit chưa có Folder: noFolder, không gọi ClickUp', async () => {
     const s = await setup([{ id: 'L24', name: 'Sprint 24', status: 'active' }]);
     const ocean = (await s.h.repos.units.list()).find((u) => u.name === 'Ocean')!;

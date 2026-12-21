@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Bản lưu ClickUp được gán cho chính người đó, khớp theo email
