@@ -41,6 +41,47 @@ export async function logworkPeople(deps: SiteDeps, viewer: Employee): Promise<L
     .map((e) => ({ personnelId: e.personnelId, label: proxyLabel(e) }));
 }
 
+/** Một ngày nhập logwork của `employee` kèm các dòng của ngày đó theo giờ. */
+export interface LogworkDayLines {
+  date: LocalDate;
+  onLeave: boolean;
+  entries: LogworkEntry[];
+}
+
+/**
+ * Các ngày nhập logwork (`logworkDayBlock`) của `employee` trong [`from`, `until`] tính tới hôm nay lúc `now`, cũ nhất
+ * trước, kèm dòng của từng ngày. Người không được nhập logwork thì rỗng.
+ */
+export async function logworkDays(
+  deps: SiteDeps,
+  employee: Employee,
+  from: LocalDate,
+  until: LocalDate,
+  now: Date,
+): Promise<LogworkDayLines[]> {
+  if (!mayLogwork(employee)) return [];
+  const today = localDateOf(now);
+  const to = until < today ? until : today;
+  if (to < from) return [];
+  const pid = employee.personnelId;
+  const [calendar, leaves, requests, entries] = await Promise.all([
+    loadCalendar(deps, from, to),
+    deps.leaves.listInRange(from, to),
+    deps.requests.listInRange(from, to),
+    deps.logworkEntries.listRange(pid, from, to),
+  ]);
+  const byDate = new Map<LocalDate, LogworkEntry[]>();
+  for (const e of entries) byDate.set(e.workDate, [...(byDate.get(e.workDate) ?? []), e]);
+
+  const days: LogworkDayLines[] = [];
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    if (logworkDayBlock(employee, date, { today, calendar, config: deps.config, rules: deps.rules }) === null) {
+      days.push({ date, onLeave: isFullDayLeave(leaves, requests, pid, date), entries: byDate.get(date) ?? [] });
+    }
+  }
+  return days;
+}
+
 /**
  * Trang Logwork của `employee` cho tháng `month` lúc `now` (#59): các ngày nhập logwork của tháng (`logworkDayBlock`),
  * mới nhất trước, kèm dòng của từng ngày. Qua giờ chốt công của tháng thì `closed`: trang chỉ xem. `o.owner`: người xem
@@ -62,33 +103,12 @@ export async function logworkMonth(
   };
   if (!mayLogwork(employee)) return { ...base, required: mustLogwork(employee), projects: [], days: [], drafts: [] };
 
-  const today = localDateOf(now);
-  const from = firstDayOf(month);
-  const last = lastDayOf(month);
-  const to = last < today ? last : today;
-  const pid = employee.personnelId;
-  const [calendar, leaves, requests, entries, drafts, projects] = await Promise.all([
-    loadCalendar(deps, from, to),
-    deps.leaves.listInRange(from, to),
-    deps.requests.listInRange(from, to),
-    deps.logworkEntries.listRange(pid, from, to),
-    o.owner ? deps.logworkDrafts.list(pid) : Promise.resolve([]),
+  const [lines, drafts, projects] = await Promise.all([
+    logworkDays(deps, employee, firstDayOf(month), lastDayOf(month), now),
+    o.owner ? deps.logworkDrafts.list(employee.personnelId) : Promise.resolve([]),
     deps.logworkProjects.list(),
   ]);
-  const byDate = new Map<LocalDate, LogworkEntry[]>();
-  for (const e of entries) byDate.set(e.workDate, [...(byDate.get(e.workDate) ?? []), e]);
-
-  const days: LogworkDayDto[] = [];
-  for (let date = from; date <= to; date = addDays(date, 1)) {
-    const dayEntries = byDate.get(date) ?? [];
-    if (logworkDayBlock(employee, date, { today, calendar, config: deps.config, rules: deps.rules }) === null) {
-      days.push({
-        date,
-        onLeave: isFullDayLeave(leaves, requests, pid, date),
-        entries: dayEntries.map(logworkEntryDto),
-      });
-    }
-  }
+  const days: LogworkDayDto[] = lines.map((d) => ({ ...d, entries: d.entries.map(logworkEntryDto) }));
   return {
     ...base,
     required: mustLogwork(employee),
