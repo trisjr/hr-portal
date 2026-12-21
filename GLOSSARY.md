@@ -198,6 +198,10 @@ _Avoid_: dòng chờ duyệt, logwork chưa duyệt
 Task ClickUp chứa logwork một tuần của một người cho một dự án, nằm trong nơi lưu ClickUp của Unit. Chỉ để lưu trữ: nội dung luôn chép lại từ logwork trên HR Portal (không gồm chi tiết dòng logwork), sửa trên ClickUp sẽ bị ghi đè; xóa hết dòng thì bản lưu còn lại với nội dung rỗng. Bản lưu được gán cho chính người đó khi email của họ khớp một member của Workspace ClickUp. Mỗi người tự bật cho mình, mặc định tắt.
 _Avoid_: task report, báo cáo tuần, nguồn logwork
 
+**Tài khoản ClickUp đã khớp** (`ClickUpUserLink`):
+User ID ClickUp của một người, tìm được khi email của họ khớp một member của Workspace, lưu kèm email đã dùng để khớp; chỉ dùng lại khi email đó vẫn trùng email hiện tại của người đó, và bị bỏ khi ClickUp không nhận ID.
+_Avoid_: ClickUpUserId trên hồ sơ nhân viên, nhập ID tay
+
 **Sync ClickUp** (`ClickUpSync`):
 Lượt ghi các bản lưu ClickUp của một người cho một tuần từ logwork trên HR Portal, một chiều. Tự động cuối mỗi ngày cho tuần hiện tại; tuần đã qua chỉ sync khi có người chủ động kích hoạt.
 _Avoid_: đồng bộ hai chiều, đọc ClickUp
