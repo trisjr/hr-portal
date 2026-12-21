@@ -81,8 +81,56 @@ describe('listLists', () => {
   });
 });
 
+describe('listMembers', () => {
+  test('GET /team: member của mọi Workspace token thấy được, mỗi người một lần theo id; Workspace không có member thì không thêm ai', async () => {
+    const { client, calls } = setup(
+      json({
+        teams: [
+          {
+            id: '1',
+            name: 'Tenomad',
+            members: [
+              { user: { id: 183, username: 'A', email: 'a@tenomad.vn', color: '#000' } },
+              { user: { id: 184, username: 'B', email: 'B@Tenomad.vn' } },
+            ],
+          },
+          { id: '2', name: 'Trống', members: [] },
+          { id: '3', name: 'Khách hàng', members: [{ user: { id: 183, username: 'A', email: 'a@tenomad.vn' } }] },
+        ],
+      }),
+    );
+    expect(await client.listMembers()).toEqual({
+      ok: true,
+      value: [
+        { id: '183', email: 'a@tenomad.vn' },
+        { id: '184', email: 'B@Tenomad.vn' },
+      ],
+    });
+    expect(calls).toEqual([
+      {
+        url: 'https://api.clickup.com/api/v2/team',
+        method: 'GET',
+        headers: expect.objectContaining({ Authorization: TOKEN }) as Record<string, string>,
+        body: undefined,
+      },
+    ]);
+  });
+});
+
 describe('create và update', () => {
-  test('createTask: POST vào List, body chỉ có name và markdown_description (không gán người)', async () => {
+  test('createTask có assignee: body có assignees là mảng user ID', async () => {
+    const { client, calls } = setup(json(TASK));
+    await client.createTask('901', CONTENT, '183');
+    expect(calls[0]!.body).toEqual({ name: CONTENT.name, markdown_description: CONTENT.markdownDescription, assignees: [183] });
+  });
+
+  test('updateTask có assignee: body chỉ thêm người (assignees.add), không bỏ ai', async () => {
+    const { client, calls } = setup(json(TASK));
+    await client.updateTask('86abc', CONTENT, '183');
+    expect(calls[0]!.body).toEqual({ name: CONTENT.name, markdown_description: CONTENT.markdownDescription, assignees: { add: [183] } });
+  });
+
+  test('createTask: POST vào List, không có assignee thì body chỉ có name và markdown_description', async () => {
     const { client, calls } = setup(json(TASK));
     expect(await client.createTask('901', CONTENT)).toEqual({ ok: true, value: { id: '86abc', url: 'https://app.clickup.com/t/86abc' } });
     expect(calls[0]!.method).toBe('POST');
@@ -91,9 +139,9 @@ describe('create và update', () => {
     expect(calls[0]!.body).toEqual({ name: CONTENT.name, markdown_description: CONTENT.markdownDescription });
   });
 
-  test('updateTask: PUT task theo id, body chỉ có name và markdown_description', async () => {
+  test('updateTask: PUT task theo id, không có assignee thì body chỉ có name và markdown_description', async () => {
     const { client, calls } = setup(json(TASK));
-    expect(await client.updateTask('86abc', CONTENT)).toEqual({ ok: true, value: { id: '86abc', url: 'https://app.clickup.com/t/86abc' } });
+    expect(await client.updateTask('86abc', CONTENT, null)).toEqual({ ok: true, value: { id: '86abc', url: 'https://app.clickup.com/t/86abc' } });
     expect(calls[0]!.method).toBe('PUT');
     expect(calls[0]!.url).toBe('https://api.clickup.com/api/v2/task/86abc');
     expect(calls[0]!.body).toEqual({ name: CONTENT.name, markdown_description: CONTENT.markdownDescription });

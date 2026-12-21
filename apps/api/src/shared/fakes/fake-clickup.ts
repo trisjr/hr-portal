@@ -1,27 +1,39 @@
-import type { ClickUpFailure, ClickUpList, ClickUpPort, ClickUpResult, ClickUpTask, ClickUpTaskContent } from '../ports/clickup.js';
+import type {
+  ClickUpFailure,
+  ClickUpList,
+  ClickUpMember,
+  ClickUpPort,
+  ClickUpResult,
+  ClickUpTask,
+  ClickUpTaskContent,
+} from '../ports/clickup.js';
 
-/** Một task trong ClickUp giả, để test đọc tên, mô tả và List chứa nó. */
+/** Một task trong ClickUp giả, để test đọc tên, mô tả, List chứa nó và người được gán. */
 export interface FakeClickUpTask extends ClickUpTask, ClickUpTaskContent {
   listId: string;
+  assignees: string[];
 }
 
 export interface FakeClickUpCall {
-  op: 'listLists' | 'createTask' | 'updateTask';
-  /** Id Folder, List hoặc task được gọi. */
+  op: 'listLists' | 'listMembers' | 'createTask' | 'updateTask';
+  /** Id Folder, List hoặc task được gọi; `listMembers` thì rỗng. */
   id: string;
 }
 
 /**
  * ClickUp trong bộ nhớ cho test và `pnpm dev`. Folder chưa `addFolder` thì như không có (`notFound`);
  * `deniedFolders` giả lập Folder token không vào được, `tokenRejected` giả lập token hỏng (mọi lời gọi trả `auth`),
- * `removeTask` giả lập task bị xóa trên ClickUp.
+ * `removeTask` giả lập task bị xóa trên ClickUp. `members` là member của Workspace (email → user ID),
+ * `membersFail` giả lập tra member lỗi.
  */
 export class FakeClickUp implements ClickUpPort {
   readonly folders = new Map<string, ClickUpList[]>();
   readonly deniedFolders = new Set<string>();
   readonly tasks = new Map<string, FakeClickUpTask>();
+  readonly members = new Map<string, string>();
   readonly calls: FakeClickUpCall[] = [];
   tokenRejected = false;
+  membersFail = false;
   private seq = 0;
 
   /** Thêm Folder với các List; List thiếu `status` thì `null`. */
@@ -44,24 +56,34 @@ export class FakeClickUp implements ClickUpPort {
     return Promise.resolve({ ok: true, value: lists.map((l) => ({ ...l })) });
   }
 
-  createTask(listId: string, content: ClickUpTaskContent): Promise<ClickUpResult<ClickUpTask>> {
+  listMembers(): Promise<ClickUpResult<ClickUpMember[]>> {
+    this.calls.push({ op: 'listMembers', id: '' });
+    if (this.tokenRejected) return fail('auth', 'ClickUp 401 Token invalid');
+    if (this.membersFail) return fail('failed', 'ClickUp 500 Internal error');
+    return Promise.resolve({ ok: true, value: [...this.members].map(([email, id]) => ({ id, email })) });
+  }
+
+  createTask(listId: string, content: ClickUpTaskContent, assignee?: string | null): Promise<ClickUpResult<ClickUpTask>> {
     this.calls.push({ op: 'createTask', id: listId });
     if (this.tokenRejected) return fail('auth', 'ClickUp 401 Token invalid');
     if (![...this.folders.values()].some((lists) => lists.some((l) => l.id === listId))) {
       return fail('notFound', 'ClickUp 404 List not found');
     }
     const id = `task-${++this.seq}`;
-    const task: FakeClickUpTask = { id, url: `https://app.clickup.com/t/${id}`, listId, ...content };
+    const assignees = assignee == null ? [] : [assignee];
+    const task: FakeClickUpTask = { id, url: `https://app.clickup.com/t/${id}`, listId, ...content, assignees };
     this.tasks.set(id, task);
     return Promise.resolve({ ok: true, value: { id, url: task.url } });
   }
 
-  updateTask(taskId: string, content: ClickUpTaskContent): Promise<ClickUpResult<ClickUpTask>> {
+  updateTask(taskId: string, content: ClickUpTaskContent, assignee?: string | null): Promise<ClickUpResult<ClickUpTask>> {
     this.calls.push({ op: 'updateTask', id: taskId });
     if (this.tokenRejected) return fail('auth', 'ClickUp 401 Token invalid');
     const task = this.tasks.get(taskId);
     if (task === undefined) return fail('notFound', 'ClickUp 404 Task not found');
     Object.assign(task, content);
+    // Chỉ thêm người, như `assignees.add` của ClickUp: assignee đã có được giữ.
+    if (assignee != null && !task.assignees.includes(assignee)) task.assignees.push(assignee);
     return Promise.resolve({ ok: true, value: { id: task.id, url: task.url } });
   }
 }
