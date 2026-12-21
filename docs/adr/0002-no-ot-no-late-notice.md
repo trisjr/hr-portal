@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # Không có OT và báo trước đi muộn trong hệ thống
 
 Bản đề xuất ngày 30/11 có đăng ký OT, thẻ chấm OT, tính giờ OT theo loại ngày và cột OT trong bảng công, cùng lệnh báo trước đi muộn. HR phản hồi ngày 03/12 bỏ hẳn OT khỏi hệ thống, không dời sang giai đoạn 2: OT vẫn đi qua hệ thống biểu mẫu sẵn có của HR. Báo trước đi muộn cũng không nằm trong phạm vi đã thống nhất. Vì vậy bot không ghi nhận OT dưới bất kỳ hình thức nào. Giờ làm sau 17:30 chỉ dùng làm bù cho số phút đi muộn đã được ân hạn, phần dư không được ghi lại.

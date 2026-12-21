@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Ngày làm việc tính từ một lịch chung, gồm cả Ngày làm thay

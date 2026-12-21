@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Mọi người Active được logwork, `LogworkRequired` chỉ quyết nghĩa vụ

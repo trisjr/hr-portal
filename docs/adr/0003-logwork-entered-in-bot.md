@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Logwork nhập thẳng vào bot, bỏ đọc ClickUp

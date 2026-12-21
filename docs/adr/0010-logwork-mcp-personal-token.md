@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Agent AI ghi logwork qua MCP bằng token cá nhân

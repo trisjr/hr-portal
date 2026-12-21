@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Agent ghi logwork ngoài ca thành bản nháp, chủ xác nhận trên site

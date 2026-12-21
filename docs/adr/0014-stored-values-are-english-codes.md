@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Giá trị lưu trữ là mã tiếng Anh, nhãn chỉ ở lớp hiển thị
