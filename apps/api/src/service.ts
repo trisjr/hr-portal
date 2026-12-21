@@ -153,6 +153,7 @@ export function buildCore(config: Config, adapters: CoreAdapters): Core {
     units: repos.units,
     timesheetHashes: repos.timesheetHashes,
     clickUpArchives: repos.clickUpArchives,
+    clickUpUserLinks: repos.clickUpUserLinks,
     // Không đặt `TIMESHEET_FLOW_URL` thì không có cổng: slot 23:00 chỉ ghi log (ADR 0008).
     timesheet:
       config.timesheet === null
@@ -181,6 +182,7 @@ export function buildCore(config: Config, adapters: CoreAdapters): Core {
     employeeRepo: repos.employees,
     clickUp: adapters.clickUp ?? null,
     clickUpArchives: repos.clickUpArchives,
+    clickUpUserLinks: repos.clickUpUserLinks,
     logworkDrafts: repos.logworkDrafts,
     events,
     personalAccessTokens: config.mcp.enabled ? (adapters.personalAccessTokens ?? null) : null,

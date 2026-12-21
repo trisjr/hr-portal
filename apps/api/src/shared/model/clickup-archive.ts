@@ -14,6 +14,17 @@ export interface ClickUpArchive {
   url: string;
 }
 
+/**
+ * Tài khoản ClickUp đã khớp của một người (ADR 0016), do Sync ClickUp giữ, không thuộc `Employee`. `email` là email
+ * nhân viên lúc khớp: chỉ dùng `clickUpUserId` khi email đó vẫn trùng email hiện tại (không phân biệt hoa thường).
+ */
+export interface ClickUpUserLink {
+  personnelId: string;
+  email: string;
+  clickUpUserId: string;
+  matchedAt: Date;
+}
+
 /** Link các task của các bản lưu, theo tên dự án. */
 export const archiveTaskLinks = (archives: ClickUpArchive[]): { project: string; url: string }[] =>
   archives

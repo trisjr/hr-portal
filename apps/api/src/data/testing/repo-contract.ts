@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import type { FakeClock } from '../../shared/fakes/fake-clock.js';
 import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance.js';
 import type { CardLogEntry } from '../../shared/model/bot-state.js';
-import type { ClickUpArchive } from '../../shared/model/clickup-archive.js';
+import type { ClickUpArchive, ClickUpUserLink } from '../../shared/model/clickup-archive.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { Holiday, Leave } from '../../shared/model/leave.js';
 import type { LogworkProject, LogworkDraft, LogworkEntry } from '../../shared/model/logwork.js';
@@ -15,6 +15,7 @@ import type {
   AttendanceRepo,
   BotStateRepo,
   ClickUpArchiveRepo,
+  ClickUpUserLinkRepo,
   EmployeeRepo,
   HolidayRepo,
   HolidayWriter,
@@ -50,6 +51,7 @@ export interface ContractHarness {
   logworkProjects: LogworkProjectRepo;
   units: UnitRepo;
   clickUpArchives: ClickUpArchiveRepo;
+  clickUpUserLinks: ClickUpUserLinkRepo;
   timesheetHashes: TimesheetHashRepo;
   exportStore: ExportStore;
   /** Nội dung file trong `HR_Exports`, đọc thẳng từ nơi lưu. */
@@ -74,6 +76,7 @@ export type ContractGroup =
   | 'logworkProjects'
   | 'units'
   | 'clickUpArchives'
+  | 'clickUpUserLinks'
   | 'timesheetHashes'
   | 'exports';
 
@@ -1114,6 +1117,32 @@ export function describeRepoContract(
       await clickUpArchives.saveStatus(synced);
       expect(await clickUpArchives.getStatus('TNM001', w48)).toEqual(synced);
       expect(await clickUpArchives.getStatus('TNM001', { year: 2026, week: 49 })).toBeNull();
+    });
+  });
+
+  group('clickUpUserLinks', `${label}: ClickUp user links`, () => {
+    const link = (patch: Partial<ClickUpUserLink> = {}): ClickUpUserLink => ({
+      personnelId: 'TNM001',
+      email: 'A@Tenomad.com',
+      clickUpUserId: '183',
+      matchedAt: new Date('2026-12-07T01:00:00Z'),
+      ...patch,
+    });
+
+    test('chưa lưu thì get trả null; save lưu theo người, save lại thì ghi đè; delete chỉ xóa của người đó', async () => {
+      const { clickUpUserLinks } = await make();
+      expect(await clickUpUserLinks.get('TNM001')).toBeNull();
+      const other = link({ personnelId: 'TNM002', email: 'b@tenomad.com', clickUpUserId: '184' });
+      await clickUpUserLinks.save(link());
+      await clickUpUserLinks.save(other);
+      expect(await clickUpUserLinks.get('TNM001')).toEqual(link());
+      const replaced = link({ email: 'a.new@tenomad.com', clickUpUserId: '190', matchedAt: new Date('2026-12-08T02:00:00Z') });
+      await clickUpUserLinks.save(replaced);
+      expect(await clickUpUserLinks.get('TNM001')).toEqual(replaced);
+      await clickUpUserLinks.delete('TNM001');
+      expect(await clickUpUserLinks.get('TNM001')).toBeNull();
+      expect(await clickUpUserLinks.get('TNM002')).toEqual(other);
+      await clickUpUserLinks.delete('TNM001');
     });
   });
 
