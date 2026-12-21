@@ -10,6 +10,8 @@ export interface ClickUpList {
 export interface ClickUpTask {
   id: string;
   url: string;
+  /** User ID của những người được gán trên task ClickUp trả về sau khi ghi. */
+  assignees: string[];
 }
 
 /** Một member của Workspace ClickUp: user ID và email (ADR 0016). */

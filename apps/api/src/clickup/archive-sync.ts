@@ -9,7 +9,7 @@ import { archiveTaskLinks, isoWeekLabel, type ClickUpArchive, type ClickUpSyncOu
 import type { Employee } from '../shared/model/employee.js';
 import { clickUpLabelOf, type LogworkEntry } from '../shared/model/logwork.js';
 import { findUnit } from '../shared/model/unit.js';
-import type { ClickUpList, ClickUpPort, ClickUpResult } from '../shared/ports/clickup.js';
+import type { ClickUpList, ClickUpPort, ClickUpResult, ClickUpTask } from '../shared/ports/clickup.js';
 import type { ClickUpArchiveRepo, ClickUpUserLinkRepo, UnitRepo } from '../shared/ports/repos.js';
 import { addDays, mondayOfIsoWeek, parseLocalDate, type IsoWeek, type LocalDate } from '../shared/time.js';
 import { formatClickUpArchive } from './archive-format.js';
@@ -109,13 +109,32 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
   // Chỉ tra người được gán khi sắp ghi task, và tra một lần cho cả lượt sync.
   let assignee: Promise<string | null> | undefined;
   const assigneeOf = () => (assignee ??= resolveAssignee(deps, person));
+  /**
+   * Ghi task, gán người nếu có. ClickUp không nhận ID (người đã rời Workspace) khi ghi trả lỗi `failed` mà ghi lại
+   * không gán ai thì được, hoặc khi task trả về không có ID đó: xóa ID đã lưu, phần còn lại của lượt sync ghi không gán
+   * ai. Lỗi `auth`, `notFound` và lỗi khi không gán ai trả nguyên như trước.
+   */
+  const writeTask = async (write: (assignee: string | null) => Promise<ClickUpResult<ClickUpTask>>) => {
+    const id = await assigneeOf();
+    const written = await write(id);
+    if (id === null || (written.ok ? written.value.assignees.includes(id) : written.kind !== 'failed')) return written;
+    const retried = written.ok ? written : await write(null);
+    if (!retried.ok) return retried;
+    assignee = Promise.resolve(null);
+    await deps.clickUpUserLinks.delete(personnelId);
+    deps.logger.info('Cảnh báo: ClickUp không nhận người được gán, xóa ID đã lưu và ghi bản lưu không gán người', {
+      personnelId,
+      clickUpUserId: id,
+    });
+    return retried;
+  };
   const create = async (project: string, content: ReturnType<typeof formatClickUpArchive>) => {
     lists ??= deps.clickUp.listLists(folderId);
     const found = await lists;
     if (!found.ok) return found;
     const list = sprintListOf(found.value, monday);
     if (list === null) return { ok: false, kind: 'failed', error: NO_SPRINT_LIST } as const;
-    const created = await deps.clickUp.createTask(list.id, content, await assigneeOf());
+    const created = await writeTask((a) => deps.clickUp.createTask(list.id, content, a));
     if (created.ok) {
       const archive: ClickUpArchive = { personnelId, week, project, taskId: created.value.id, listId: list.id, url: created.value.url };
       await deps.clickUpArchives.save(archive);
@@ -138,7 +157,7 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
     let written =
       archive === undefined
         ? await create(project, content)
-        : await deps.clickUp.updateTask(archive.taskId, content, await assigneeOf());
+        : await writeTask((a) => deps.clickUp.updateTask(archive.taskId, content, a));
     // Task đã bị xóa trên ClickUp: tạo task mới thay cho id cũ.
     if (!written.ok && written.kind === 'notFound' && archive !== undefined) written = await create(project, content);
     if (written.ok) continue;
