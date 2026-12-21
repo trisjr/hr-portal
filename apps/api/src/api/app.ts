@@ -175,11 +175,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     }
     const page = await todayPage(deps, employee, now);
     const today: TodayDto = {
-      punches: page.punches.map((v) => {
-        const view = toDto(v);
-        const opensAt = (view.kind === 'checkIn' || view.kind === 'checkOut') && view.view.state.kind === 'notOpen' ? view.view.state.opensAt : null;
-        return { view, opensAt };
-      }),
+      punches: page.punches.map((v) => ({ view: toDto(v) })),
       pending: page.pending.map(listItem),
       dayOff: page.dayOff,
       shiftsOnLeave: page.shiftsOnLeave,
