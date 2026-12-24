@@ -30,14 +30,14 @@ function setup() {
 const fullDay = (sim: SiteSim, who: string[]): ClockEvent[] =>
   who.flatMap((p) => [
     { at: vn(DAY, '08:02'), run: () => sim.pressSent(p, 'CHECK_IN', 'MORNING') },
-    { at: vn(DAY, '12:01'), run: () => sim.pressSent(p, 'CHECK_OUT', 'MORNING') },
+    { at: vn(DAY, '12:06'), run: () => sim.pressSent(p, 'CHECK_OUT', 'MORNING') },
     { at: vn(DAY, '13:32'), run: () => sim.pressSent(p, 'CHECK_IN', 'AFTERNOON') },
-    { at: vn(DAY, '17:35'), run: () => sim.pressSent(p, 'CHECK_OUT', 'AFTERNOON') },
+    { at: vn(DAY, '17:36'), run: () => sim.pressSent(p, 'CHECK_OUT', 'AFTERNOON') },
   ]);
 
 const afternoon = (sim: SiteSim, p: string): ClockEvent[] => [
   { at: vn(DAY, '13:32'), run: () => sim.pressSent(p, 'CHECK_IN', 'AFTERNOON') },
-  { at: vn(DAY, '17:35'), run: () => sim.pressSent(p, 'CHECK_OUT', 'AFTERNOON') },
+  { at: vn(DAY, '17:36'), run: () => sim.pressSent(p, 'CHECK_OUT', 'AFTERNOON') },
 ];
 
 const cardsOf = (h: Harness, p: string) =>

@@ -28,9 +28,9 @@ const settle = () => new Promise((r) => setTimeout(r, 5));
 
 describe('scheduler', () => {
   test('lỗi hạ tầng: slot thử lại ở tick sau, tối đa 5 lần rồi dừng và báo Admin một lần', async () => {
-    const h = createHarness({ now: vn(D, '12:00'), goLiveDate: D });
+    const h = createHarness({ now: vn(D, '12:05'), goLiveDate: D });
     h.repos.attendance.listInRange = () => Promise.reject(new Error('Graph 503'));
-    await runClock(h, vn(D, '12:05'));
+    await runClock(h, vn(D, '12:10'));
 
     expect(slotErrors(h, 'CHECK_OUT_AM:2026-12-08')).toHaveLength(5);
     const failed = alerts(h).filter((m) => m.includes('CHECK_OUT_AM:2026-12-08'));
@@ -40,12 +40,12 @@ describe('scheduler', () => {
   });
 
   test('lỗi hạ tầng hết trước lần thứ 5: slot chạy xong, không báo Admin', async () => {
-    const h = createHarness({ now: vn(D, '12:00'), goLiveDate: D });
+    const h = createHarness({ now: vn(D, '12:05'), goLiveDate: D });
     const original = h.repos.attendance.listInRange.bind(h.repos.attendance);
     let failures = 2;
     h.repos.attendance.listInRange = (from, to) =>
       failures-- > 0 ? Promise.reject(new Error('Graph 503')) : original(from, to);
-    await runClock(h, vn(D, '12:05'));
+    await runClock(h, vn(D, '12:10'));
 
     expect(slotErrors(h, 'CHECK_OUT_AM:2026-12-08').length).toBeGreaterThan(0);
     expect(slotErrors(h, 'CHECK_OUT_AM:2026-12-08').length).toBeLessThan(5);
@@ -156,7 +156,7 @@ describe('scheduler', () => {
     await jobs.stop();
     expect(checkIns(h)).toBe(8);
 
-    h.clock.set(vn(D, '12:00'));
+    h.clock.set(vn(D, '12:05'));
     await new Promise((r) => setTimeout(r, 30));
     expect(h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_OUT')).toEqual([]);
   });

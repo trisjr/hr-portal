@@ -80,6 +80,7 @@ Nạp từ `apps/api/.env` khi chạy `pnpm dev:api` (mẫu: `apps/api/.env.exam
 | `SHIFT_MORNING_START`, `SHIFT_MORNING_END`, `SHIFT_AFTERNOON_START`, `SHIFT_AFTERNOON_END` | không | Giờ các ca, `HH:MM` giờ VN. Mặc định 08:00, 12:00, 13:30, 17:30 |
 | `ON_TIME_WINDOW_MINUTES` | không | Khung đúng giờ (phút), mặc định 15 |
 | `CHECK_IN_OPENS_BEFORE_MINUTES` | không | Khung bấm In mở trước giờ bắt đầu ca bao nhiêu phút (0–60), mặc định 15. Bấm In trong khoảng này vẫn chỉ là đúng giờ, không được cộng phút nào |
+| `CHECK_OUT_REMINDER_DELAY_MINUTES` | không | Thông báo Check-out gửi sau giờ hết ca bao nhiêu phút (0–60), mặc định 5, chung cho hai ca. Phải ngắn hơn giờ nghỉ trưa. Không đổi khung bấm Out; người đã có Out lúc gửi thì không nhận |
 | `SITE_BASE_URL` | có | Origin công khai của site, không path, ví dụ `https://hr.example.com`. Link trong thông báo, link đăng nhập và kiểm `Origin` của `POST` đều lấy từ đây |
 | `SESSION_SECRET` | có | Khóa ký cookie phiên, ít nhất 32 ký tự |
 | `OWNER_EMAIL` | có | Người vận hành, nhận cùng thông báo của Admin, đăng nhập được dù không có trong danh sách nhân viên |

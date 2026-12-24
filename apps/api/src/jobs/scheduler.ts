@@ -115,7 +115,8 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
 
   async function loadSchedule(now: Date): Promise<Slot[]> {
     const calendar = await calendarAround(now);
-    return candidateSlots({ now, calendar, shifts: deps.config.shifts, goLiveDate, rules: deps.rules });
+    const { config, checkOutReminderDelayMinutes, rules } = deps;
+    return candidateSlots({ now, calendar, shifts: config.shifts, checkOutReminderDelayMinutes, goLiveDate, rules });
   }
 
   /** 18:00: báo cáo ngày, cộng báo cáo tuần ở ngày làm việc cuối tuần. */

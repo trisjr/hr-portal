@@ -31,7 +31,7 @@ const reports = (time: string, period: 'DAILY' | 'WEEKLY'): Row[] => [
 ];
 
 /** Một ngày làm việc bình thường của người `who`, theo giờ ca mặc định. */
-function fullDay(h: Harness, date: string, who: string[], times = ['08:02', '12:01', '13:32', '17:35']): ClockEvent[] {
+function fullDay(h: Harness, date: string, who: string[], times = ['08:02', '12:06', '13:32', '17:36']): ClockEvent[] {
   const [inAm, outAm, inPm, outPm] = times as [string, string, string, string];
   return who.flatMap((p) => [
     { at: vn(date, inAm), run: () => punch(h, p, 'CHECK_IN', 'MORNING') },
@@ -92,12 +92,13 @@ describe('D1: kịch bản ngày', () => {
     expect(sentCards(h)).toEqual(
       sorted([
         ...rows('08:00', 'CHECK_IN MORNING', morning),
-        ...rows('12:00', 'CHECK_OUT MORNING', morning),
+        // TNM003, TNM020 đã Out trước 12:05 nên không bị nhắc.
+        ...rows('12:05', 'CHECK_OUT MORNING', except(morning, 'TNM003', 'TNM020')),
         ...rows('13:30', 'CHECK_IN AFTERNOON', afternoon),
         // TNM003 chưa In chiều lúc 14:00: một ca vắng vào Nhóm Admin, tin gộp cho hai Head của Pixel.
         ...rows('14:00', 'ABSENT_SHIFT AFTERNOON TNM003', ['ADMIN_CHAT']),
         ...rows('14:00', 'ABSENT_DIGEST AFTERNOON 1', ['TNM011', 'TNM012']),
-        ...rows('17:30', 'CHECK_OUT AFTERNOON', afternoon),
+        ...rows('17:35', 'CHECK_OUT AFTERNOON', afternoon),
         ...reports('18:00', 'DAILY'),
         ...rows('23:59', 'APPROVAL', MISSING_LOGWORK.map(() => 'ADMIN_CHAT')),
       ]),
@@ -119,9 +120,9 @@ describe('D1: kịch bản ngày', () => {
     expect(sentCards(h)).toEqual(
       sorted([
         ...rows('08:00', 'CHECK_IN MORNING', REQUIRED),
-        ...rows('12:00', 'CHECK_OUT MORNING', REQUIRED),
+        ...rows('12:05', 'CHECK_OUT MORNING', REQUIRED),
         ...rows('13:30', 'CHECK_IN AFTERNOON', REQUIRED),
-        ...rows('17:30', 'CHECK_OUT AFTERNOON', REQUIRED),
+        ...rows('17:35', 'CHECK_OUT AFTERNOON', REQUIRED),
         ...reports('18:00', 'DAILY'),
         ...reports('18:00', 'WEEKLY'),
       ]),
@@ -144,9 +145,9 @@ describe('D1: kịch bản ngày', () => {
     expect(cards).toEqual(
       sorted([
         ...rows('08:00', 'CHECK_IN MORNING', REQUIRED),
-        ...rows('12:00', 'CHECK_OUT MORNING', REQUIRED),
+        ...rows('12:05', 'CHECK_OUT MORNING', REQUIRED),
         ...rows('13:30', 'CHECK_IN AFTERNOON', REQUIRED),
-        ...rows('17:30', 'CHECK_OUT AFTERNOON', REQUIRED),
+        ...rows('17:35', 'CHECK_OUT AFTERNOON', REQUIRED),
         ...reports('18:00', 'DAILY'),
         ...reports('18:00', 'WEEKLY'),
       ]),
@@ -206,14 +207,14 @@ describe('D1: kịch bản ngày', () => {
     expect(sentCards(h)).toEqual(
       sorted([
         ...rows('08:00', 'CHECK_IN MORNING', REQUIRED),
-        ...rows('12:00', 'CHECK_OUT MORNING', REQUIRED),
+        ...rows('12:05', 'CHECK_OUT MORNING', REQUIRED),
         ...rows('13:30', 'CHECK_IN AFTERNOON', REQUIRED),
-        ...rows('17:30', 'CHECK_OUT AFTERNOON', REQUIRED),
+        ...rows('17:35', 'CHECK_OUT AFTERNOON', REQUIRED),
         ...reports('18:00', 'DAILY'),
       ]),
     );
     expect(new Set(h.recorder.sent.map((s) => s.intent.kind))).toEqual(new Set(['CHECK_IN', 'CHECK_OUT', 'REPORT']));
-    const slotKinds = daySlots({ date: D, calendar: workCalendar([]), shifts: SHIFTS, goLiveDate: D, rules: attendanceRules }).map((s) => s.kind);
+    const slotKinds = daySlots({ date: D, calendar: workCalendar([]), shifts: SHIFTS, checkOutReminderDelayMinutes: 5, goLiveDate: D, rules: attendanceRules }).map((s) => s.kind);
     expect(slotKinds.sort()).toEqual(
       ['ABSENT_AM', 'ABSENT_PM', 'CHAIN_1800', 'CHECK_IN_AM', 'CHECK_IN_PM', 'CHECK_OUT_AM', 'CHECK_OUT_PM', 'END_OF_DAY'],
     );
@@ -234,14 +235,14 @@ describe('D1: kịch bản ngày', () => {
     const h = createHarness({ now: vn(D, '07:25'), goLiveDate: D, shifts });
     await logworkOk(h, D);
     await h.jobs.bootstrap();
-    await runClock(h, vn('2026-12-09', '00:00'), fullDay(h, D, REQUIRED, ['07:31', '11:31', '13:01', '17:05']));
+    await runClock(h, vn('2026-12-09', '00:00'), fullDay(h, D, REQUIRED, ['07:31', '11:36', '13:01', '17:06']));
 
     expect(sentCards(h)).toEqual(
       sorted([
         ...rows('07:30', 'CHECK_IN MORNING', REQUIRED),
-        ...rows('11:30', 'CHECK_OUT MORNING', REQUIRED),
+        ...rows('11:35', 'CHECK_OUT MORNING', REQUIRED),
         ...rows('13:00', 'CHECK_IN AFTERNOON', REQUIRED),
-        ...rows('17:00', 'CHECK_OUT AFTERNOON', REQUIRED),
+        ...rows('17:05', 'CHECK_OUT AFTERNOON', REQUIRED),
         ...reports('18:00', 'DAILY'),
       ]),
     );

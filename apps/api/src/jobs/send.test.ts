@@ -54,7 +54,7 @@ describe('D4: gửi thẻ lỗi thì Admin được báo', () => {
   test('lượt sau có lỗi mới thì có cảnh báo mới (khóa cảnh báo có băm danh sách lỗi)', async () => {
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
     h.faults.failFor(person('TNM003'));
-    await morning(h, '12:01');
+    await morning(h, '12:06');
     expect(alerts(h)).toHaveLength(2);
     expect(alerts(h)[1]).toContain('TNM003: CHECK_OUT');
   });

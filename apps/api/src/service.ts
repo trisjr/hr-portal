@@ -149,6 +149,7 @@ export function buildCore(config: Config, adapters: CoreAdapters): Core {
     cards,
     exporter,
     refreshCache: () => cache.refresh(),
+    checkOutReminderDelayMinutes: config.checkOutReminderDelayMinutes,
     clickUp: adapters.clickUp ?? null,
     units: repos.units,
     timesheetHashes: repos.timesheetHashes,

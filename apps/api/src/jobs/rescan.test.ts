@@ -52,12 +52,12 @@ describe('D3: HR sửa nghỉ phép sau khi thẻ đã gửi', () => {
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
     const [leave] = h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type: 'P', half: 'MORNING' }]);
     await h.jobs.bootstrap();
-    // Người chưa bấm có bản ghi từ lần làm mới 12:00 (Q12).
-    await runClock(h, vn(D, '12:01'));
+    // Người chưa bấm có bản ghi từ lần làm mới 12:05 (Q12).
+    await runClock(h, vn(D, '12:06'));
     expect((await statuses(h, 'TNM001'))[0]).toBe('P');
 
     h.repos.leaves.update(leave!.id, { type: 'Ô' });
-    await runClock(h, vn(D, '12:06'));
+    await runClock(h, vn(D, '12:11'));
     expect((await statuses(h, 'TNM001'))[0]).toBe('Ô');
 
     h.repos.leaves.remove(leave!.id);

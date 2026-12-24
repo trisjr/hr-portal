@@ -129,15 +129,15 @@ test('qua jobs: người nghỉ cả ngày không nhận thẻ nào, người ng
     { personnelId: 'TNM003', date: D, type: 'Ô', half: 'MORNING' },
   ]);
   await h.jobs.bootstrap();
-  await runClock(h, vn(D, '17:31'));
+  await runClock(h, vn(D, '17:36'));
 
   const of = (p: string) => sentCards(h).filter(([, who]) => who === p).map(([time, , label]) => `${time} ${label}`);
   expect(of('TNM001')).toEqual([]);
-  expect(of('TNM003')).toEqual(['13:30:00 CHECK_IN AFTERNOON', '17:30:00 CHECK_OUT AFTERNOON']);
+  expect(of('TNM003')).toEqual(['13:30:00 CHECK_IN AFTERNOON', '17:35:00 CHECK_OUT AFTERNOON']);
   expect(of('TNM002')).toEqual([
     '08:00:00 CHECK_IN MORNING',
-    '12:00:00 CHECK_OUT MORNING',
+    '12:05:00 CHECK_OUT MORNING',
     '13:30:00 CHECK_IN AFTERNOON',
-    '17:30:00 CHECK_OUT AFTERNOON',
+    '17:35:00 CHECK_OUT AFTERNOON',
   ]);
 });

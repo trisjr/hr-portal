@@ -21,7 +21,7 @@ async function untilNoon() {
   await runClock(h, vn(DAY, '12:10'), [
     ...['TNM001', 'TNM002'].flatMap((p) => [
       { at: vn(DAY, '08:02'), run: () => sim.pressSent(p, 'CHECK_IN', 'MORNING') },
-      { at: vn(DAY, '12:01'), run: () => sim.pressSent(p, 'CHECK_OUT', 'MORNING') },
+      { at: vn(DAY, '12:06'), run: () => sim.pressSent(p, 'CHECK_OUT', 'MORNING') },
     ]),
   ]);
   return { h, sim };

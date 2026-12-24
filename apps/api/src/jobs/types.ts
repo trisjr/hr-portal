@@ -12,6 +12,8 @@ import type { LocalDate } from '../shared/time.js';
 export type JobDeps = Omit<BotDeps, 'rescanLeaves'> & {
   /** Làm mới cache từ SharePoint; test không cần cache thì truyền hàm rỗng. */
   refreshCache: () => Promise<void>;
+  /** `Config.checkOutReminderDelayMinutes`. */
+  checkOutReminderDelayMinutes: number;
   /** Ghi bản lưu ClickUp ở job cuối ngày; `null` khi chưa có `CLICKUP_ARCHIVE_TOKEN` (không sync). */
   clickUp: ClickUpPort | null;
   /** Folder ClickUp của Unit. */

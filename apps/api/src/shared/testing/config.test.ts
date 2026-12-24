@@ -12,6 +12,7 @@ test('testConfig() không truyền gì: Config development đủ trường, ca m
     onTimeWindowMinutes: 15,
     checkInOpensBeforeMinutes: 15,
   });
+  expect(config.checkOutReminderDelayMinutes).toBe(5);
   expect(config.site.baseUrl).toBe('https://hr.example.com');
   expect(config.site.sessionSecret.length).toBeGreaterThanOrEqual(32);
   expect(config.devClockStart).toBeNull();

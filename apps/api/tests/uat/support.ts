@@ -18,8 +18,8 @@ import type { ReportDocument } from '../../src/shared/ports/reports.js';
 import { localDateOf, parseLocalDate, type LocalDate } from '../../src/shared/time.js';
 import { sessionCookie } from '../../src/site/testing.js';
 
-/** Giờ bot gửi từng thông báo chấm công (design mục 8, theo `SHIFTS` của fixture). */
-const SENT_AT: Record<'CHECK_IN' | 'CHECK_OUT', Record<ShiftName, string>> = {
+/** Giờ vào ca, hết ca ứng với từng thẻ chấm công (theo `SHIFTS` của fixture). Thông báo Check-out gửi sau giờ này 5 phút. */
+const SHIFT_EDGE_AT: Record<'CHECK_IN' | 'CHECK_OUT', Record<ShiftName, string>> = {
   CHECK_IN: { MORNING: '08:00', AFTERNOON: '13:30' },
   CHECK_OUT: { MORNING: '12:00', AFTERNOON: '17:30' },
 };
@@ -58,7 +58,7 @@ export class SiteSim {
   }
 
   /**
-   * Màn chấm công người nhận thấy lúc đầu khung (08:00, 12:00, 13:30, 17:30). Clock được đặt về giờ gửi.
+   * Màn chấm công người nhận thấy lúc vào ca, hết ca (08:00, 12:00, 13:30, 17:30). Clock được đặt về giờ đó.
    */
   async punchView(
     personnelId: string,
@@ -66,7 +66,7 @@ export class SiteSim {
     card: 'CHECK_IN' | 'CHECK_OUT',
     shift: ShiftName,
   ): Promise<View> {
-    this.at(date, SENT_AT[card][shift]);
+    this.at(date, SHIFT_EDGE_AT[card][shift]);
     const workDate = parseLocalDate(date);
     const intent: ViewIntent =
       card === 'CHECK_IN' ? { kind: 'CHECK_IN', workDate, shift } : { kind: 'CHECK_OUT', workDate, shift };

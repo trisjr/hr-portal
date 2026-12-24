@@ -23,9 +23,9 @@ export async function reportWeek() {
     ...WEEK.flatMap((day) =>
       REQUIRED.flatMap((p): ClockEvent[] => [
         { at: vn(day, LATE[`${p} ${day}`] ?? '08:02'), run: () => sim.pressSent(p, 'CHECK_IN', 'MORNING') },
-        { at: vn(day, '12:01'), run: () => sim.pressSent(p, 'CHECK_OUT', 'MORNING') },
+        { at: vn(day, '12:06'), run: () => sim.pressSent(p, 'CHECK_OUT', 'MORNING') },
         { at: vn(day, '13:32'), run: () => sim.pressSent(p, 'CHECK_IN', 'AFTERNOON') },
-        { at: vn(day, '17:35'), run: () => sim.pressSent(p, 'CHECK_OUT', 'AFTERNOON') },
+        { at: vn(day, '17:36'), run: () => sim.pressSent(p, 'CHECK_OUT', 'AFTERNOON') },
       ]),
     ),
     ...['Làm API', 'Viết test', 'Review PR'].map((c) => line(WEEK[0]!, c)),
