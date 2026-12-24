@@ -7,7 +7,7 @@ import type { LocalDate } from '../shared/time.js';
 import { isScheduled, leaveFor } from './schedule.js';
 
 /** Người `personnelId` đã có mốc In của ca `shift` ngày `date` trong `records`. */
-export const hasIn = (records: AttendanceRecord[], date: LocalDate, personnelId: string, shift: ShiftName) => {
+const hasIn = (records: AttendanceRecord[], date: LocalDate, personnelId: string, shift: ShiftName) => {
   const id = recordIdOf(date, personnelId);
   const r = records.find((x) => x.recordId === id);
   return (shift === 'MORNING' ? r?.inMorning : r?.inAfternoon) != null;

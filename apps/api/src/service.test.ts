@@ -152,7 +152,7 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
   };
   const events = ['TNM001', 'TNM002', 'TNM010', 'TNM020'].flatMap((p) => [
     { at: vn(D, '08:05'), run: press(p, 'CHECK_IN', 'MORNING') },
-    { at: vn(D, '12:01'), run: press(p, 'CHECK_OUT', 'MORNING') },
+    { at: vn(D, '12:06'), run: press(p, 'CHECK_OUT', 'MORNING') },
     { at: vn(D, '13:31'), run: press(p, 'CHECK_IN', 'AFTERNOON') },
     // TNM002 quên check-out chiều.
     ...(p === 'TNM002' ? [] : [{ at: vn(D, '17:40'), run: press(p, 'CHECK_OUT', 'AFTERNOON') }]),
@@ -201,9 +201,9 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
     [
       ...['TNM001', 'TNM002', 'TNM010', 'TNM020'].flatMap((p) => [
         `08:00 ${p} CHECK_IN MORNING`,
-        `12:00 ${p} CHECK_OUT MORNING`,
+        `12:05 ${p} CHECK_OUT MORNING`,
         `13:30 ${p} CHECK_IN AFTERNOON`,
-        `17:30 ${p} CHECK_OUT AFTERNOON`,
+        `17:35 ${p} CHECK_OUT AFTERNOON`,
       ]),
       '18:00 TNM020 REPORT DAILY Admin',
       '18:00 TNM030 REPORT DAILY Admin',

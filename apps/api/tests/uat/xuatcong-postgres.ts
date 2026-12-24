@@ -98,6 +98,7 @@ export async function xuatcongOnPostgres() {
     ...data,
     config,
     refreshCache: () => cache.refresh(),
+    checkOutReminderDelayMinutes: 5,
     clickUp: null,
     units: db.units,
     clickUpArchives: db.clickUpArchives,

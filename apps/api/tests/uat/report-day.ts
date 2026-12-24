@@ -59,16 +59,16 @@ export async function reportDay() {
     at(date, time, () => sim.pressSent(p, card, shift));
   const full = (date: string, p: string) => [
     press(date, '08:02', p, 'CHECK_IN', 'MORNING'),
-    press(date, '12:01', p, 'CHECK_OUT', 'MORNING'),
+    press(date, '12:06', p, 'CHECK_OUT', 'MORNING'),
     press(date, '13:32', p, 'CHECK_IN', 'AFTERNOON'),
-    press(date, '17:35', p, 'CHECK_OUT', 'AFTERNOON'),
+    press(date, '17:36', p, 'CHECK_OUT', 'AFTERNOON'),
   ];
   const day1: ClockEvent[] = [
     ...['TNM002', 'TNM011', 'TNM012', 'TNM020', 'TNM021'].flatMap((p) => full(DAY1, p)),
     // TNM001 quên Out chiều ngày 07/12.
     ...full(DAY1, 'TNM001').slice(0, 3),
     press(DAY1, '08:05', 'TNM010', 'CHECK_IN', 'MORNING'),
-    press(DAY1, '12:01', 'TNM010', 'CHECK_OUT', 'MORNING'),
+    press(DAY1, '12:06', 'TNM010', 'CHECK_OUT', 'MORNING'),
     press(DAY1, '17:40', 'TNM010', 'CHECK_OUT', 'AFTERNOON'),
   ];
   const day2: ClockEvent[] = [
@@ -76,9 +76,9 @@ export async function reportDay() {
       const late = await sim.pressSent('TNM001', 'CHECK_IN', 'MORNING');
       return sim.pressLateReason('TNM001', late, 'Kẹt xe');
     }),
-    press(DAY2, '12:01', 'TNM001', 'CHECK_OUT', 'MORNING'),
+    press(DAY2, '12:06', 'TNM001', 'CHECK_OUT', 'MORNING'),
     press(DAY2, '13:32', 'TNM001', 'CHECK_IN', 'AFTERNOON'),
-    press(DAY2, '17:35', 'TNM001', 'CHECK_OUT', 'AFTERNOON'),
+    press(DAY2, '17:36', 'TNM001', 'CHECK_OUT', 'AFTERNOON'),
     ...full(DAY2, 'TNM002'),
     ...full(DAY2, 'TNM021'),
     at(DAY2, '09:00', () =>
@@ -92,14 +92,14 @@ export async function reportDay() {
       }),
     ),
     press(DAY2, '08:05', 'TNM010', 'CHECK_IN', 'MORNING'),
-    press(DAY2, '12:01', 'TNM010', 'CHECK_OUT', 'MORNING'),
+    press(DAY2, '12:06', 'TNM010', 'CHECK_OUT', 'MORNING'),
     press(DAY2, '17:40', 'TNM010', 'CHECK_OUT', 'AFTERNOON'),
     press(DAY2, '08:03', 'TNM011', 'CHECK_IN', 'MORNING'),
-    press(DAY2, '12:02', 'TNM011', 'CHECK_OUT', 'MORNING'),
+    press(DAY2, '12:06', 'TNM011', 'CHECK_OUT', 'MORNING'),
     press(DAY2, '13:31', 'TNM011', 'CHECK_IN', 'AFTERNOON'),
-    press(DAY2, '12:01', 'TNM020', 'CHECK_OUT', 'MORNING'),
+    press(DAY2, '12:06', 'TNM020', 'CHECK_OUT', 'MORNING'),
     press(DAY2, '13:32', 'TNM020', 'CHECK_IN', 'AFTERNOON'),
-    press(DAY2, '17:35', 'TNM020', 'CHECK_OUT', 'AFTERNOON'),
+    press(DAY2, '17:36', 'TNM020', 'CHECK_OUT', 'AFTERNOON'),
   ];
 
   await h.jobs.bootstrap();

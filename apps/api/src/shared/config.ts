@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import type { ShiftConfig } from './ports/attendance-rules.js';
-import { parseLocalDate, parseLocalTime, type LocalDate } from './time.js';
+import { parseLocalDate, parseLocalTime, type LocalDate, type LocalTime } from './time.js';
 
 export interface Config {
   appEnv: 'development' | 'production';
   port: number;
   goLiveDate: LocalDate;
   shifts: ShiftConfig;
+  /** Số phút sau giờ hết ca mới gửi thông báo Check-out, chung cho hai ca. Không đổi khung bấm. */
+  checkOutReminderDelayMinutes: number;
   /** `baseUrl` không có `/` ở cuối. */
   site: { baseUrl: string; sessionSecret: string; trustPrivateProxy?: boolean };
   /** Người vận hành hệ thống: nhận cùng các thông báo của Admin, không cần có trong `HR_Employees`. */
@@ -46,6 +48,7 @@ const DEFAULTS: Record<string, string> = {
   SHIFT_AFTERNOON_END: '17:30',
   ON_TIME_WINDOW_MINUTES: '15',
   CHECK_IN_OPENS_BEFORE_MINUTES: '15',
+  CHECK_OUT_REMINDER_DELAY_MINUTES: '5',
   DATA_DIR: './data',
   TRUST_PROXY: 'loopback',
 };
@@ -96,6 +99,8 @@ function isHttps(s: string): boolean {
 
 const localTime = parsed(parseLocalTime, 'phải có dạng HH:MM');
 
+const minutesOf = (t: LocalTime): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+
 const siteBaseUrl = parsed((s) => {
   const url = new URL(s);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('bad protocol');
@@ -116,6 +121,7 @@ const schema = z
     SHIFT_AFTERNOON_END: localTime,
     ON_TIME_WINDOW_MINUTES: z.coerce.number().int().min(0).max(60),
     CHECK_IN_OPENS_BEFORE_MINUTES: z.coerce.number().int().min(0).max(60),
+    CHECK_OUT_REMINDER_DELAY_MINUTES: z.coerce.number().int().min(0).max(60),
     SITE_BASE_URL: siteBaseUrl,
     SESSION_SECRET: z.string().min(32, 'phải có ít nhất 32 ký tự'),
     TRUST_PROXY: z.enum(['loopback', 'private'], 'phải là loopback hoặc private'),
@@ -154,6 +160,15 @@ const schema = z
         ctx.addIssue({ code: 'custom', path: [prevName], message });
         ctx.addIssue({ code: 'custom', path: [name], message });
       }
+    }
+    // Thông báo Check-out sáng hết hạn lúc vào ca chiều: gửi từ giờ đó trở đi thì không bao giờ gửi được.
+    const breakMinutes = minutesOf(v.SHIFT_AFTERNOON_START) - minutesOf(v.SHIFT_MORNING_END);
+    if (breakMinutes > 0 && v.CHECK_OUT_REMINDER_DELAY_MINUTES >= breakMinutes) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CHECK_OUT_REMINDER_DELAY_MINUTES'],
+        message: `phải nhỏ hơn ${breakMinutes} phút nghỉ giữa SHIFT_MORNING_END và SHIFT_AFTERNOON_START`,
+      });
     }
     if (v.APP_ENV === 'production' && typeof v.SITE_BASE_URL === 'string' && !/^https:/i.test(v.SITE_BASE_URL)) {
       ctx.addIssue({
@@ -230,6 +245,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       onTimeWindowMinutes: v.ON_TIME_WINDOW_MINUTES,
       checkInOpensBeforeMinutes: v.CHECK_IN_OPENS_BEFORE_MINUTES,
     },
+    checkOutReminderDelayMinutes: v.CHECK_OUT_REMINDER_DELAY_MINUTES,
     site: {
       baseUrl: v.SITE_BASE_URL,
       sessionSecret: v.SESSION_SECRET,

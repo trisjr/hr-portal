@@ -24,6 +24,7 @@ const MONTH_CLOSE_AT = parseLocalTime('10:30');
 /** Giờ sync Bảng giờ (ADR 0008). */
 export const TIMESHEET_SYNC_AT = parseLocalTime('23:00');
 const MIDNIGHT = parseLocalTime('00:00');
+const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
 const MONTH_CLOSE_WINDOW_MS = 7 * DAY_MS;
 
@@ -60,6 +61,7 @@ export interface DayScheduleInput {
   /** Lịch phủ `date`. */
   calendar: WorkCalendar;
   shifts: ShiftConfig;
+  checkOutReminderDelayMinutes: number;
   goLiveDate: LocalDate;
   rules: CalendarRules;
 }
@@ -68,21 +70,25 @@ function slotOf(kind: SlotKind, date: LocalDate, at: Date, until: Date): Slot {
   return { id: `${kind}:${date}`, kind, workDate: date, at, until, month: null };
 }
 
-/** Slot có `at` rơi vào ngày `date`. Ngày trước `GoLiveDate` và ngày không làm việc không có slot (Q20). */
+/**
+ * Slot có `at` rơi vào ngày `date`. Ngày trước `GoLiveDate` và ngày không làm việc không có slot (Q20). Slot Check-out chạy
+ * sau giờ hết ca `checkOutReminderDelayMinutes` phút, để người bấm Out ngay lúc hết ca không bị nhắc.
+ */
 export function daySlots(i: DayScheduleInput): Slot[] {
   if (i.date < i.goLiveDate) return [];
   if (!i.rules.isWorkingDay(i.date, i.calendar)) return [];
   const at = (t: typeof MIDNIGHT) => instantAt(i.date, t);
+  const checkOutAt = (end: typeof MIDNIGHT) => new Date(at(end).getTime() + i.checkOutReminderDelayMinutes * MINUTE_MS);
   const { morning, afternoon } = i.shifts;
   const eod = at(END_OF_DAY_AT);
   const d = i.date;
   return [
     slotOf('CHECK_IN_AM', d, at(morning.start), at(morning.end)),
     slotOf('ABSENT_AM', d, at(ABSENT_AM_AT), at(morning.end)),
-    slotOf('CHECK_OUT_AM', d, at(morning.end), at(afternoon.start)),
+    slotOf('CHECK_OUT_AM', d, checkOutAt(morning.end), at(afternoon.start)),
     slotOf('CHECK_IN_PM', d, at(afternoon.start), at(afternoon.end)),
     slotOf('ABSENT_PM', d, at(ABSENT_PM_AT), at(afternoon.end)),
-    slotOf('CHECK_OUT_PM', d, at(afternoon.end), eod),
+    slotOf('CHECK_OUT_PM', d, checkOutAt(afternoon.end), eod),
     slotOf('CHAIN_1800', d, at(CHAIN_1800_AT), eod),
     // Mở tới hết ngày hôm sau: bot chết lúc 23:59 thì lần khởi động sau vẫn chạy bù.
     slotOf('END_OF_DAY', d, eod, endOfDay(addDays(d, 1))),
@@ -134,6 +140,7 @@ export interface ScheduleInput {
   /** Lịch phủ [đầu tháng trước, hôm nay + 32]. */
   calendar: WorkCalendar;
   shifts: ShiftConfig;
+  checkOutReminderDelayMinutes: number;
   goLiveDate: LocalDate;
   rules: CalendarRules;
 }

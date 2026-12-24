@@ -17,21 +17,21 @@ const d = parseLocalDate;
 const rules = attendanceRules;
 const GO_LIVE = d('2026-12-01');
 
-const slotsOf = (date: LocalDate, holidays: LocalDate[] = [], shifts = SHIFTS) =>
-  daySlots({ date, calendar: workCalendar(holidays), shifts, goLiveDate: GO_LIVE, rules });
+const slotsOf = (date: LocalDate, holidays: LocalDate[] = [], shifts = SHIFTS, checkOutReminderDelayMinutes = 5) =>
+  daySlots({ date, calendar: workCalendar(holidays), shifts, checkOutReminderDelayMinutes, goLiveDate: GO_LIVE, rules });
 
 const fmt = (date: Date) => new Date(date.getTime() + 7 * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
 const table = (list: ReturnType<typeof slotsOf>) => list.map((s) => [s.kind, fmt(s.at), fmt(s.until)]);
 
 describe('daySlots', () => {
-  test('ngày làm việc: giờ ca lấy từ config, các mốc 18:00, 23:59 cố định, không còn slot hạn giải trình 10:00, `until` theo design mục 8', () => {
+  test('ngày làm việc: giờ ca lấy từ config, thẻ Check-out sau giờ hết ca 5 phút, các mốc 18:00, 23:59 cố định, không còn slot hạn giải trình 10:00, `until` theo design mục 8', () => {
     expect(table(slotsOf(d('2026-12-08')))).toEqual([
       ['CHECK_IN_AM', '2026-12-08 08:00', '2026-12-08 12:00'],
       ['ABSENT_AM', '2026-12-08 08:30', '2026-12-08 12:00'],
-      ['CHECK_OUT_AM', '2026-12-08 12:00', '2026-12-08 13:30'],
+      ['CHECK_OUT_AM', '2026-12-08 12:05', '2026-12-08 13:30'],
       ['CHECK_IN_PM', '2026-12-08 13:30', '2026-12-08 17:30'],
       ['ABSENT_PM', '2026-12-08 14:00', '2026-12-08 17:30'],
-      ['CHECK_OUT_PM', '2026-12-08 17:30', '2026-12-08 23:59'],
+      ['CHECK_OUT_PM', '2026-12-08 17:35', '2026-12-08 23:59'],
       ['CHAIN_1800', '2026-12-08 18:00', '2026-12-08 23:59'],
       ['END_OF_DAY', '2026-12-08 23:59', '2026-12-10 00:00'],
     ]);
@@ -46,10 +46,19 @@ describe('daySlots', () => {
     };
     const byKind = new Map(slotsOf(d('2026-12-08'), [], shifts).map((s) => [s.kind, [fmt(s.at), fmt(s.until)]]));
     expect(byKind.get('CHECK_IN_AM')).toEqual(['2026-12-08 07:30', '2026-12-08 11:30']);
-    expect(byKind.get('CHECK_OUT_AM')).toEqual(['2026-12-08 11:30', '2026-12-08 13:00']);
+    expect(byKind.get('CHECK_OUT_AM')).toEqual(['2026-12-08 11:35', '2026-12-08 13:00']);
     expect(byKind.get('CHECK_IN_PM')).toEqual(['2026-12-08 13:00', '2026-12-08 17:00']);
-    expect(byKind.get('CHECK_OUT_PM')).toEqual(['2026-12-08 17:00', '2026-12-08 23:59']);
+    expect(byKind.get('CHECK_OUT_PM')).toEqual(['2026-12-08 17:05', '2026-12-08 23:59']);
     expect(byKind.get('CHAIN_1800')).toEqual(['2026-12-08 18:00', '2026-12-08 23:59']);
+  });
+
+  test('checkOutReminderDelayMinutes 0: thẻ Check-out đúng giờ hết ca; 45: slot chiều sau báo cáo 18:00', () => {
+    const outs = (delay: number) =>
+      slotsOf(d('2026-12-08'), [], SHIFTS, delay)
+        .filter((s) => s.kind === 'CHECK_OUT_AM' || s.kind === 'CHECK_OUT_PM')
+        .map((s) => fmt(s.at));
+    expect(outs(0)).toEqual(['2026-12-08 12:00', '2026-12-08 17:30']);
+    expect(outs(45)).toEqual(['2026-12-08 12:45', '2026-12-08 18:15']);
   });
 
   test('Thứ 6 hay trước kỳ nghỉ lễ: việc 23:59 vẫn chỉ mở tới hết ngày hôm sau', () => {
@@ -92,7 +101,7 @@ describe('monthCloseSlot', () => {
 describe('candidateSlots, isDue', () => {
   test('Thứ 7 lúc 07:00: việc 23:00, 23:59 của Thứ 6 còn mở (gửi bù được), thẻ của Thứ 6 thì không', () => {
     const now = vn('2026-12-12', '07:00');
-    const due = candidateSlots({ now, calendar: workCalendar([]), shifts: SHIFTS, goLiveDate: GO_LIVE, rules })
+    const due = candidateSlots({ now, calendar: workCalendar([]), shifts: SHIFTS, checkOutReminderDelayMinutes: 5, goLiveDate: GO_LIVE, rules })
       .filter((s) => isDue(s, now))
       .map((s) => s.id);
     expect(due).toEqual(['TIMESHEET_SYNC:2026-12-11', 'END_OF_DAY:2026-12-11', 'ERASE_DEVICES:2026-12-11']);

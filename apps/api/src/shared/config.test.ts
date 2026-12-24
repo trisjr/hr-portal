@@ -49,6 +49,21 @@ describe('loadConfig', () => {
     }
   });
 
+  test('CHECK_OUT_REMINDER_DELAY_MINUTES mặc định 5, nhận 0 và 60, từ chối -1, 61 và số lẻ', () => {
+    expect(loadConfig(valid).checkOutReminderDelayMinutes).toBe(5);
+    expect(loadConfig({ ...valid, CHECK_OUT_REMINDER_DELAY_MINUTES: '0' }).checkOutReminderDelayMinutes).toBe(0);
+    expect(loadConfig({ ...valid, CHECK_OUT_REMINDER_DELAY_MINUTES: '60' }).checkOutReminderDelayMinutes).toBe(60);
+    for (const bad of ['-1', '61', '7.5', 'abc']) {
+      expect(errorOf({ ...valid, CHECK_OUT_REMINDER_DELAY_MINUTES: bad }).variables).toEqual(['CHECK_OUT_REMINDER_DELAY_MINUTES']);
+    }
+  });
+
+  test('CHECK_OUT_REMINDER_DELAY_MINUTES chạm giờ vào ca chiều thì từ chối: thông báo Check-out sáng sẽ không bao giờ gửi', () => {
+    const shortBreak = { ...valid, SHIFT_AFTERNOON_START: '12:30' };
+    expect(loadConfig({ ...shortBreak, CHECK_OUT_REMINDER_DELAY_MINUTES: '29' }).checkOutReminderDelayMinutes).toBe(29);
+    expect(errorOf({ ...shortBreak, CHECK_OUT_REMINDER_DELAY_MINUTES: '30' }).variables).toEqual(['CHECK_OUT_REMINDER_DELAY_MINUTES']);
+  });
+
   test('thiếu cả 3 biến site và owner thì báo đủ tên', () => {
     const e = errorOf({ ...valid, SITE_BASE_URL: undefined, SESSION_SECRET: undefined, OWNER_EMAIL: undefined });
     expect(e.variables).toEqual(['SITE_BASE_URL', 'SESSION_SECRET', 'OWNER_EMAIL']);
