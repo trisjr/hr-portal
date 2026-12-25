@@ -54,7 +54,7 @@ test('dự án, dòng logwork, bản nháp và bản lưu ClickUp còn nguyên m
     },
   ]);
   expect((await db.query('SELECT * FROM click_up_archives')).rows).toEqual([
-    { personnel_id: 'TNM001', iso_week: '2026-W50', project: 'GLA Talent Platform', task_id: 'task-1', list_id: 'L24', url: 'https://app.clickup.com/t/task-1' },
+    { personnel_id: 'TNM001', iso_week: '2026-W50', project: 'GLA Talent Platform', task_id: 'task-1', list_id: 'L24', url: 'https://app.clickup.com/t/task-1', closed_at: null },
   ]);
 });
 

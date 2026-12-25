@@ -139,7 +139,7 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
     if (list === null) return { ok: false, kind: 'failed', error: NO_SPRINT_LIST } as const;
     const created = await writeTask((a) => deps.clickUp.createTask(list.id, content, a));
     if (created.ok) {
-      const archive: ClickUpArchive = { personnelId, week, project, taskId: created.value.id, listId: list.id, url: created.value.url };
+      const archive: ClickUpArchive = { personnelId, week, project, taskId: created.value.id, listId: list.id, url: created.value.url, closedAt: null };
       await deps.clickUpArchives.save(archive);
     }
     return created;
@@ -174,6 +174,40 @@ async function writeArchives(deps: ClickUpSyncDeps, person: Employee, week: IsoW
   return errors.length === 0
     ? { outcome: 'synced', error: null, failure: null }
     : { outcome: 'failed', error: errors.join('; '), failure };
+}
+
+/**
+ * Đóng các bản lưu tuần `week` của `person` mà HR Portal chưa đóng (ADR 0017), trừ khi người đó chưa bật Sync ClickUp.
+ * Mỗi bản lưu chỉ đóng một lần: ai mở lại task trên ClickUp thì giữ nguyên. Task không còn trên ClickUp thì coi như đã
+ * đóng. Lỗi thì bản lưu đó còn chờ, lần gọi sau đóng tiếp. Xếp chung hàng với `syncWeek` cùng người, cùng tuần.
+ */
+export function closeWeek(
+  deps: Pick<ClickUpSyncDeps, 'clock' | 'logger' | 'clickUpArchives' | 'clickUp'>,
+  person: Employee,
+  week: IsoWeek,
+): Promise<Pick<ClickUpSyncResult, 'error' | 'failure'>> {
+  if (!person.clickUpSyncEnabled) return Promise.resolve({ error: null, failure: null });
+  const { personnelId } = person;
+  return syncTurns.run(`${personnelId}:${isoWeekLabel(week)}`, async () => {
+    const errors: string[] = [];
+    for (const archive of await deps.clickUpArchives.listWeek(personnelId, week)) {
+      if (archive.closedAt !== null) continue;
+      const closed = await deps.clickUp.closeTask(archive.taskId, archive.listId);
+      if (closed.ok || closed.kind === 'notFound') {
+        await deps.clickUpArchives.save({ ...archive, closedAt: deps.clock.now() });
+        continue;
+      }
+      deps.logger.error('Không đóng được bản lưu ClickUp', {
+        personnelId,
+        week: isoWeekLabel(week),
+        project: archive.project,
+        error: closed.error,
+      });
+      errors.push(`${archive.project}: ${closed.error}`);
+      if (closed.kind === 'auth') return { error: errors.join('; '), failure: 'auth' };
+    }
+    return errors.length === 0 ? { error: null, failure: null } : { error: errors.join('; '), failure: 'other' };
+  });
 }
 
 /**

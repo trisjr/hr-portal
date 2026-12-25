@@ -1081,6 +1081,7 @@ export function describeRepoContract(
       taskId: 'task-1',
       listId: 'list-1',
       url: 'https://app.clickup.com/t/task-1',
+      closedAt: null,
       ...patch,
     });
 
@@ -1104,6 +1105,15 @@ export function describeRepoContract(
       const replaced = archive({ taskId: 'task-9', listId: 'list-2', url: 'https://app.clickup.com/t/task-9' });
       await clickUpArchives.save(replaced);
       expect(await clickUpArchives.listWeek('TNM001', w48)).toEqual([replaced]);
+    });
+
+    test('closedAt được lưu; ghi task mới thay task đã đóng thì closedAt về null', async () => {
+      const { clickUpArchives } = await make();
+      const closed = archive({ closedAt: new Date('2026-11-30T16:59:00Z') });
+      await clickUpArchives.save(closed);
+      expect(await clickUpArchives.listWeek('TNM001', w48)).toEqual([closed]);
+      await clickUpArchives.save(archive({ taskId: 'task-9' }));
+      expect(await clickUpArchives.listWeek('TNM001', w48)).toEqual([archive({ taskId: 'task-9' })]);
     });
 
     test('trạng thái sync: chưa có thì null; saveStatus ghi đè theo người và tuần', async () => {

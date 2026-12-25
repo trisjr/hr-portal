@@ -168,6 +168,15 @@ export function candidateSlots(i: ScheduleInput): Slot[] {
 /** Slot đến hạn: `at ≤ now < until`. */
 export const isDue = (s: Slot, now: Date): boolean => s.at.getTime() <= now.getTime() && now.getTime() < s.until.getTime();
 
+/** Ngày làm việc gần nhất trước `date`, trong `LOOKBACK_DAYS` ngày. */
+export function previousWorkingDay(date: LocalDate, calendar: WorkCalendar, rules: CalendarRules): LocalDate | null {
+  for (let back = 1; back <= LOOKBACK_DAYS; back++) {
+    const d = addDays(date, -back);
+    if (rules.isWorkingDay(d, calendar)) return d;
+  }
+  return null;
+}
+
 /** Ngày làm việc cuối của tuần ISO chứa `date` (Q20). */
 export function isLastWorkingDayOfWeek(date: LocalDate, calendar: WorkCalendar, rules: CalendarRules): boolean {
   if (!rules.isWorkingDay(date, calendar)) return false;
