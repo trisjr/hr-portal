@@ -44,4 +44,6 @@ export interface ClickUpPort {
   createTask(listId: string, content: ClickUpTaskContent, assignee: string | null): Promise<ClickUpResult<ClickUpTask>>;
   /** Ghi đè tên và mô tả của task `taskId`; `assignee` khác `null` thì thêm người đó vào assignee, không bỏ ai. */
   updateTask(taskId: string, content: ClickUpTaskContent, assignee: string | null): Promise<ClickUpResult<ClickUpTask>>;
+  /** Chuyển task sang trạng thái đóng của List `listId` (tên trạng thái khác nhau giữa các List). Task đã đóng thì giữ nguyên. */
+  closeTask(taskId: string, listId: string): Promise<ClickUpResult<null>>;
 }

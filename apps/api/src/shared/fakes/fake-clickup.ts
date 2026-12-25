@@ -12,10 +12,11 @@ import type {
 export interface FakeClickUpTask extends ClickUpTask, ClickUpTaskContent {
   listId: string;
   assignees: string[];
+  closed: boolean;
 }
 
 export interface FakeClickUpCall {
-  op: 'listLists' | 'listMembers' | 'createTask' | 'updateTask';
+  op: 'listLists' | 'listMembers' | 'createTask' | 'updateTask' | 'closeTask';
   /** Id Folder, List hoặc task được gọi; `listMembers` thì rỗng. */
   id: string;
 }
@@ -83,6 +84,7 @@ export class FakeClickUp implements ClickUpPort {
         listId,
         ...content,
         assignees: kept === null ? [] : [kept],
+        closed: false,
       };
       this.tasks.set(id, task);
       return task;
@@ -100,6 +102,16 @@ export class FakeClickUp implements ClickUpPort {
       if (kept !== null && !task.assignees.includes(kept)) task.assignees.push(kept);
       return task;
     });
+  }
+
+  closeTask(taskId: string): Promise<ClickUpResult<null>> {
+    this.calls.push({ op: 'closeTask', id: taskId });
+    if (this.tokenRejected) return fail('auth', 'ClickUp 401 Token invalid', 401);
+    const task = this.tasks.get(taskId);
+    if (task === undefined) return fail('notFound', 'ClickUp 404 Task not found', 404);
+    if (this.writesFail) return fail('failed', 'ClickUp 500 Internal error', 500);
+    task.closed = true;
+    return Promise.resolve({ ok: true, value: null });
   }
 
   /**

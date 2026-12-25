@@ -12,6 +12,8 @@ export interface ClickUpArchive {
   /** List chứa task lúc tạo; task ở lại List đó. */
   listId: string;
   url: string;
+  /** Lúc HR Portal đóng task (job cuối ngày, sau khi tuần đã qua); `null` khi chưa đóng. Đóng một lần, không đóng lại. */
+  closedAt: Date | null;
 }
 
 /**

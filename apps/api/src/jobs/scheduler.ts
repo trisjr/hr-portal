@@ -13,7 +13,7 @@ import { reportItems } from './reports.js';
 import { Rescanner } from './rescan.js';
 import { syncClickUpArchives } from './clickup-sync.js';
 import { syncTimesheet, type TimesheetSyncTrigger } from './timesheet-sync.js';
-import { candidateSlots, calendarWindow, isDue, isLastWorkingDayOfWeek, LOOKBACK_DAYS } from './schedule.js';
+import { candidateSlots, calendarWindow, isDue, isLastWorkingDayOfWeek, previousWorkingDay } from './schedule.js';
 import { clip, loadCardLog, sendAdminAlert, sendOnce, shortHash, type SendItem } from './send.js';
 import type { JobContext, JobDeps, Jobs, RunMode, Slot, SlotKind, TimesheetSyncStart } from './types.js';
 
@@ -234,15 +234,6 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     }
   }
 
-  /** Ngày làm việc gần nhất trước `date`, trong `LOOKBACK_DAYS` ngày. */
-  function previousWorkingDay(date: LocalDate, calendar: WorkCalendar): LocalDate | null {
-    for (let back = 1; back <= LOOKBACK_DAYS; back++) {
-      const d = addDays(date, -back);
-      if (deps.rules.isWorkingDay(d, calendar)) return d;
-    }
-    return null;
-  }
-
   /**
    * Q9: slot thẻ, báo cáo của hôm nay và của ngày làm việc liền trước (bot chết từ chiều tới sáng hôm sau) đã quá
    * `until` mà nhật ký thiếu thẻ của người phải nhận thì báo Admin một lần, không gửi bù. Thẻ `FAILED` không tính:
@@ -250,7 +241,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
    */
   async function alertMissedWindows(now: Date): Promise<void> {
     const today = localDateOf(now);
-    const previous = previousWorkingDay(today, await calendarAround(now));
+    const previous = previousWorkingDay(today, await calendarAround(now), deps.rules);
     const days = new Set<LocalDate>(previous === null ? [today] : [today, previous]);
     const past = (await loadSchedule(now)).filter((s) => days.has(s.workDate) && s.until.getTime() <= now.getTime());
     const planned = (await Promise.all(past.map(async (slot) => (await plannedItems(slot)).map((item) => ({ slot, item }))))).flat();

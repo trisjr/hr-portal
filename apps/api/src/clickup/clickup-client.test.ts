@@ -161,6 +161,33 @@ describe('create và update', () => {
   });
 });
 
+describe('closeTask', () => {
+  const list = (...statuses: { status: string; type: string }[]) => json({ id: '901', name: 'Sprint 12', statuses });
+
+  test('đọc trạng thái của List rồi PUT task chỉ với tên trạng thái loại closed', async () => {
+    const { client, calls } = setup(
+      list({ status: 'to do', type: 'open' }, { status: 'shipped', type: 'done' }, { status: 'Hoàn tất', type: 'closed' }),
+      json(TASK),
+    );
+    expect(await client.closeTask('86abc', '901')).toEqual({ ok: true, value: null });
+    expect(calls.map((c) => [c.method, c.url, c.body])).toEqual([
+      ['GET', 'https://api.clickup.com/api/v2/list/901', undefined],
+      ['PUT', 'https://api.clickup.com/api/v2/task/86abc', { status: 'Hoàn tất' }],
+    ]);
+  });
+
+  test('List không có trạng thái loại closed: failed, không ghi task', async () => {
+    const { client, calls } = setup(list({ status: 'to do', type: 'open' }));
+    expect(await client.closeTask('86abc', '901')).toMatchObject({ ok: false, kind: 'failed' });
+    expect(calls).toHaveLength(1);
+  });
+
+  test('task không còn: notFound', async () => {
+    const { client } = setup(list({ status: 'Closed', type: 'closed' }), json({ err: 'Task not found' }, 404));
+    expect(await client.closeTask('86abc', '901')).toMatchObject({ ok: false, kind: 'notFound' });
+  });
+});
+
 describe('lỗi', () => {
   test('429: chờ tới X-RateLimit-Reset rồi gọi lại', async () => {
     const reset = String(NOW.getTime() / 1000 + 12);
@@ -184,6 +211,7 @@ describe('lỗi', () => {
     ['listLists', (c: ReturnType<typeof createClickUpClient>) => c.listLists('901')],
     ['createTask', (c: ReturnType<typeof createClickUpClient>) => c.createTask('901', CONTENT, null)],
     ['updateTask', (c: ReturnType<typeof createClickUpClient>) => c.updateTask('86abc', CONTENT, null)],
+    ['closeTask', (c: ReturnType<typeof createClickUpClient>) => c.closeTask('86abc', '901')],
   ])('%s: 401 là auth, 404 là notFound, 500 là failed; lỗi không lộ token', async (_name, call) => {
     const { client } = setup(
       json({ err: `Token invalid ${TOKEN}`, ECODE: 'OAUTH_025' }, 401),

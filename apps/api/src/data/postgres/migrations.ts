@@ -451,6 +451,10 @@ export const MIGRATIONS: readonly string[] = [
     matched_at timestamptz NOT NULL
   );
   `,
+  // Lúc HR Portal đóng bản lưu ClickUp của tuần đã qua (ADR 0017). Bản lưu cũ để NULL.
+  `
+  ALTER TABLE click_up_archives ADD COLUMN closed_at timestamptz;
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

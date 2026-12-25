@@ -57,6 +57,10 @@ const toTask = (t: RawTask): ClickUpTask => ({
   assignees: t.assignees === undefined ? null : t.assignees.map((a) => String(a.id)),
 });
 
+interface RawListDetail {
+  statuses?: { status: string; type: string }[];
+}
+
 interface RawTeam {
   members?: { user: { id: number | string; email?: string | null } }[];
 }
@@ -147,6 +151,14 @@ export function createClickUpClient(o: {
     async updateTask(taskId, content, assignee) {
       const r = await call<RawTask>('PUT', `/task/${id(taskId)}`, updateBody(content, assignee));
       return r.ok ? { ok: true, value: toTask(r.value) } : r;
+    },
+    async closeTask(taskId, listId) {
+      const list = await call<RawListDetail>('GET', `/list/${id(listId)}`);
+      if (!list.ok) return list;
+      const closed = list.value.statuses?.find((s) => s.type === 'closed');
+      if (closed === undefined) return failure('failed', `ClickUp List ${listId} has no closed status`);
+      const r = await call<RawTask>('PUT', `/task/${id(taskId)}`, { status: closed.status });
+      return r.ok ? { ok: true, value: null } : r;
     },
   };
 }

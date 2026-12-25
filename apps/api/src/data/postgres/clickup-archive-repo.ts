@@ -10,6 +10,7 @@ interface ArchiveRow {
   task_id: string;
   list_id: string;
   url: string;
+  closed_at: Date | null;
 }
 
 interface StatusRow {
@@ -36,16 +37,18 @@ export class PgClickUpArchiveRepo implements ClickUpArchiveRepo {
       taskId: r.task_id,
       listId: r.list_id,
       url: r.url,
+      closedAt: r.closed_at,
     }));
   }
 
   async save(a: ClickUpArchive): Promise<void> {
     await this.db.query(
-      `INSERT INTO click_up_archives (personnel_id, iso_week, project, task_id, list_id, url)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO click_up_archives (personnel_id, iso_week, project, task_id, list_id, url, closed_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (personnel_id, iso_week, project) DO UPDATE SET
-         task_id = EXCLUDED.task_id, list_id = EXCLUDED.list_id, url = EXCLUDED.url`,
-      [a.personnelId, isoWeekLabel(a.week), a.project, a.taskId, a.listId, a.url],
+         task_id = EXCLUDED.task_id, list_id = EXCLUDED.list_id, url = EXCLUDED.url,
+         closed_at = EXCLUDED.closed_at`,
+      [a.personnelId, isoWeekLabel(a.week), a.project, a.taskId, a.listId, a.url, a.closedAt],
     );
   }
 

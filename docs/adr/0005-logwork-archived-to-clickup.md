@@ -4,7 +4,7 @@ status: accepted
 
 # Sync logwork một chiều sang ClickUp để lưu trữ
 
-Một phần bị thay bởi ADR 0016: bản lưu được gán cho chính người đó, tìm tài khoản ClickUp theo email.
+Một phần bị thay bởi ADR 0016: bản lưu được gán cho chính người đó, tìm tài khoản ClickUp theo email. ADR 0017 thêm việc đóng bản lưu khi tuần đã qua.
 
 ADR 0003 bỏ việc đọc logwork từ ClickUp, nhưng các Unit vẫn muốn có bản weekly report trên ClickUp như trước. Ta cho HR Portal ghi logwork sang ClickUp theo một chiều: mỗi người, mỗi tuần, mỗi hạng mục là một task (bản lưu ClickUp), nội dung luôn ghi đè từ logwork trên HR Portal. ClickUp chỉ là nơi lưu trữ; HR Portal không đọc lại, nên logwork, ngày thiếu logwork và báo cáo không phụ thuộc ClickUp. Tính năng là phần hỗ trợ: mỗi người tự bật cho mình, mặc định tắt.
 

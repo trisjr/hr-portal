@@ -199,7 +199,7 @@ Dòng công việc agent AI của một người ghi bằng token cá nhân lúc
 _Avoid_: dòng chờ duyệt, logwork chưa duyệt
 
 **Bản lưu ClickUp** (`ClickUpArchive`):
-Task ClickUp chứa logwork một tuần của một người cho một dự án, nằm trong nơi lưu ClickUp của Unit. Chỉ để lưu trữ: nội dung luôn chép lại từ logwork trên HR Portal (không gồm chi tiết dòng logwork), sửa trên ClickUp sẽ bị ghi đè; xóa hết dòng thì bản lưu còn lại với nội dung rỗng. Bản lưu được gán cho chính người đó khi email của họ khớp một member của Workspace ClickUp. Mỗi người tự bật cho mình, mặc định tắt.
+Task ClickUp chứa logwork một tuần của một người cho một dự án, nằm trong nơi lưu ClickUp của Unit. Chỉ để lưu trữ: nội dung luôn chép lại từ logwork trên HR Portal (không gồm chi tiết dòng logwork), sửa trên ClickUp sẽ bị ghi đè; xóa hết dòng thì bản lưu còn lại với nội dung rỗng. Bản lưu được gán cho chính người đó khi email của họ khớp một member của Workspace ClickUp. Khi tuần đã qua, HR Portal đóng bản lưu một lần; sync sau đó vẫn cập nhật nội dung mà không mở lại. Mỗi người tự bật cho mình, mặc định tắt.
 _Avoid_: task report, báo cáo tuần, nguồn logwork
 
 **Tài khoản ClickUp đã khớp** (`ClickUpUserLink`):
