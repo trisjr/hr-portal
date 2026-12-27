@@ -67,7 +67,7 @@ const entry = z.object({
 /** Dòng logwork trong kết quả tool liệt kê: `detail` chỉ có khi agent xin `includeDetail`. */
 const listedLine = entry.extend({ detail: z.string().nullable().optional() });
 /** Dự án đang dùng có mã: agent gửi `code` làm `project`; `description` giải thích dự án, `null` khi chưa có. */
-const projectOption = z.object({ code: z.string(), name: z.string(), description: z.string().nullable() });
+const projectOption = z.object({ code: z.string(), name: z.string(), description: z.string().nullable(), hasChat: z.boolean() });
 const PROJECT_INPUT = 'The code of an active project, exactly as listed by get_logwork_context.';
 /** Chi tiết dòng logwork (#292): chỉ nằm trên HR Portal, không chép sang ClickUp. */
 const DETAIL_INPUT =
@@ -145,7 +145,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
     {
       title: 'Get Logwork context',
       description:
-        "Who you act for, today in Asia/Ho_Chi_Minh, the active Logwork projects in Admin order (code to send as project, name, and a description of what the project covers or null), the close time of this month and last month, and all the person's drafts (flagged draft: not Logwork until the person confirms them on the Logwork page). Call this before writing Logwork.",
+        "Who you act for, today in Asia/Ho_Chi_Minh, the active Logwork projects in Admin order (code to send as project, name, a description of what the project covers or null, and hasChat: whether the project has a Teams group chat), the close time of this month and last month, and all the person's drafts (flagged draft: not Logwork until the person confirms them on the Logwork page). Call this before writing Logwork.",
       outputSchema: z.object({
         person: z.object({ personnelId: z.string(), fullName: z.string() }),
         required: z.boolean(),
@@ -378,7 +378,8 @@ export function registerMessageTool(
     {
       title: 'Send a Teams message',
       description: [
-        'Send one Teams message from the token owner to one colleague. It cannot be edited or recalled, so show the user the recipient and the full text and send only after they agree.',
+        "Send one Teams message from the token owner to a project's group chat or to one colleague. It cannot be edited or recalled, so show the user the recipient and the full text and send only after they agree.",
+        'Send exactly one of project and person. project is the code of a project with hasChat true in get_logwork_context; everyone in that chat sees the message.',
         'person is the email or short name of an active person, or the owner themselves. Ask the user when you do not know it: there is no tool to look people up.',
         `title is 1 to ${TITLE_MAX} characters and content is 1 to ${CONTENT_MAX}. Line breaks, **bold** and lists work. Markdown links and images are refused: put one link in link, which becomes a button named after its host.`,
         'The card always says who sent it and that an AI agent sent it; do not add a signature.',
@@ -386,7 +387,8 @@ export function registerMessageTool(
         'Returns status "queued" (accepted, not delivered yet), "sent" or "failed". Do not repeat the call just to wait for "sent".',
       ].join(' '),
       inputSchema: z.object({
-        person: z.string().describe('Email or short name of the colleague, ignoring case.'),
+        project: z.string().optional().describe('Code of the project whose group chat gets the message, ignoring case. Leave out when sending person.'),
+        person: z.string().optional().describe('Email or short name of the colleague, ignoring case. Leave out when sending project.'),
         title: z.string().describe(`Title, 1 to ${TITLE_MAX} characters.`),
         content: z.string().describe(`Message text, 1 to ${CONTENT_MAX} characters.`),
         link: z.string().optional().describe('Optional http or https URL for the button.'),

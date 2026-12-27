@@ -145,11 +145,106 @@ describe('người nhận 1-1', () => {
     const t = await setup();
     const { send } = await t.agent(AN);
     for (const person of ['ai-do', 'Bình', 'NghiL', 'tnm003@tenomad.test', 'NoMail', '   ']) {
-      await expectRefused(t, send({ person }), /^(No single active person with an email matches person|person must be)/);
+      await expectRefused(t, send({ person }), /^(No single active person with an email matches person|Send exactly one of project)/);
       const { content } = await send({ person });
       expect(content[0]!.text).not.toMatch(/BinhTT|Trần|Nghỉ|tenomad/);
     }
-    await expectRefused(t, send({ person: undefined }), /person/);
+    await expectRefused(t, send({ person: undefined }), /Send exactly one of project/);
+  });
+});
+
+describe('Nhóm dự án (#328)', () => {
+  const CHAT = '19:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@thread.v2';
+  const CHAT_2 = '19:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb@thread.v2';
+  /** Dự án có mã `code`, thêm thẳng vào kho (không qua kiểm Nhóm Admin của trang dự án). */
+  const addProject = async (t: Setup, code: string | null, chatId: string | null) => {
+    const p = await t.s.pg.repos.logworkProjects.add(`Dự án ${code ?? 'không mã'}`, { code, chatId });
+    if (typeof p === 'string') throw new Error(p);
+    return p;
+  };
+  const toProject = (project: string, over: Record<string, unknown> = {}) => ({ project, person: undefined, ...over });
+
+  test('project khớp mã không phân biệt hoa thường: flow nhận tin group tới đúng nhóm; hai dự án chung nhóm đều gửi được', async () => {
+    const t = await setup();
+    await addProject(t, 'WEB', CHAT);
+    await addProject(t, 'APP', CHAT);
+    const { send } = await t.agent(AN);
+    expect(status(await send(toProject(' web ')))).toBe('queued');
+    await t.s.service.dispatcher.drain();
+    expect(status(await send(toProject('APP', { requestId: 'req-2' })))).toBe('queued');
+    const calls = await t.delivered();
+    expect(calls.map((c) => [c.kind, c.target, c.recipient])).toEqual([
+      ['AGENT_MESSAGE', 'group', CHAT],
+      ['AGENT_MESSAGE', 'group', CHAT],
+    ]);
+    expect(calls[0]!.card.body.at(-1)!.text).toBe('Sent by Nguyễn Văn An via AI agent');
+    expect(t.s.logs.map((l) => l.meta)).toEqual([expect.objectContaining({ target: 'group' }), expect.objectContaining({ target: 'group' })]);
+    expect(JSON.stringify(t.s.logs)).not.toContain(CHAT);
+  });
+
+  test('gửi cả project lẫn person, hoặc không gửi gì: từ chối', async () => {
+    const t = await setup();
+    await addProject(t, 'WEB', CHAT);
+    const { send } = await t.agent(AN);
+    await expectRefused(t, send({ project: 'WEB' }), /exactly one of project .* or person/);
+    await expectRefused(t, send(toProject('  ')), /exactly one of project .* or person/);
+  });
+
+  test('mã lạ, dự án ngừng dùng, chưa có nhóm, nhóm là Nhóm Admin: mỗi trường hợp một lời báo riêng', async () => {
+    const t = await setup({ adminChatId: CHAT_2 });
+    const old = await addProject(t, 'OLD', CHAT);
+    await t.s.pg.repos.logworkProjects.update(old.id, { active: false });
+    await addProject(t, 'NOCHAT', null);
+    await addProject(t, 'ADM', CHAT_2);
+    const { send } = await t.agent(AN);
+    await expectRefused(t, send(toProject('LA')), /No project has this code/);
+    await expectRefused(t, send(toProject('Dự án NOCHAT')), /No project has this code/);
+    await expectRefused(t, send(toProject('OLD')), /no longer active/);
+    await expectRefused(t, send(toProject('NOCHAT')), /has no Teams group chat/);
+    await expectRefused(t, send(toProject('ADM')), /Admin chat/);
+  });
+
+  test('gọi lại vẫn trả trạng thái khi dự án đổi nhóm, bỏ nhóm hay ngừng dùng; cùng requestId cho dự án khác: từ chối', async () => {
+    const t = await setup();
+    const web = await addProject(t, 'WEB', CHAT);
+    await addProject(t, 'APP', CHAT);
+    const { send } = await t.agent(AN);
+    await send(toProject('WEB'));
+    await t.s.service.dispatcher.drain();
+    for (const patch of [{ chatId: CHAT_2 }, { chatId: null }, { active: false }]) {
+      await t.s.pg.repos.logworkProjects.update(web.id, patch);
+      expect(status(await send(toProject('WEB'))), JSON.stringify(patch)).toBe('sent');
+    }
+    await expectRefused(t, send(toProject('APP')), /already used for a different message/);
+    await expectRefused(t, send(), /already used for a different message/);
+    expect(await t.delivered()).toHaveLength(1);
+  });
+
+  test('get_logwork_context nói dự án nào có nhóm, không trả ID; không dự án nào có mã thì danh sách rỗng', async () => {
+    const t = await setup();
+    await addProject(t, null, CHAT);
+    const { client } = await t.agent(AN);
+    const context = async () => (await client.callTool({ name: 'get_logwork_context', arguments: {} })) as unknown as { structuredContent: { projects: object[] } };
+    expect((await context()).structuredContent.projects).toEqual([]);
+    await addProject(t, 'WEB', CHAT);
+    await addProject(t, 'APP', null);
+    const result = await context();
+    expect(result.structuredContent.projects).toEqual([
+      { code: 'WEB', name: 'Dự án WEB', description: null, hasChat: true },
+      { code: 'APP', name: 'Dự án APP', description: null, hasChat: false },
+    ]);
+    expect(JSON.stringify(result)).not.toContain('thread.v2');
+  });
+
+  test('tin vào nhóm gửi lỗi hiện trong báo cáo ngày Admin như tin 1-1', async () => {
+    const t = await setup();
+    await addProject(t, 'WEB', CHAT);
+    const { send } = await t.agent(AN);
+    t.flow.reply.status = 202;
+    await send(toProject('WEB'));
+    await t.s.service.dispatcher.drain();
+    const doc = await loadReport(t.s.service.siteDeps, { period: 'DAILY', audience: { role: 'Admin' }, date: D });
+    expect(listOf(doc, 'Failed Notifications')).toEqual([expect.stringContaining(`${CHAT}: Agent message`)]);
   });
 });
 

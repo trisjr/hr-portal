@@ -1,9 +1,14 @@
 import type { NotificationStatus, NotificationTarget } from '../model/notification.js';
 
-/** Nguyên văn agent gửi, đã cắt khoảng trắng; `person` viết thường. Lượt gọi lại được so theo đúng các trường này. */
+/**
+ * Nguyên văn agent gửi, đã cắt khoảng trắng; `project`, `person` viết thường, đúng một trong hai khác `null`. Lượt gọi
+ * lại được so theo đúng các trường này.
+ */
 export interface AgentMessageInput {
+  /** Mã dự án agent gửi, không phải ID Nhóm dự án đã tìm ra. */
+  project: string | null;
   /** Email hoặc Tên ngắn agent gửi, không phải người đã tìm ra. */
-  person: string;
+  person: string | null;
   title: string;
   content: string;
   link: string | null;
@@ -22,7 +27,7 @@ export interface NewAgentMessage {
   tokenId: string;
   requestId: string;
   input: AgentMessageInput;
-  /** Email người nhận. */
+  /** Email người nhận, hoặc ID Nhóm dự án khi `target = 'group'`. */
   recipient: string;
   target: NotificationTarget;
   card: unknown;

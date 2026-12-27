@@ -1,6 +1,7 @@
 import { agentMessageCard } from '../notify/notification-card.js';
 import type { Employee } from '../shared/model/employee.js';
 import { isLogworkLink } from '../shared/model/logwork.js';
+import type { NotificationTarget } from '../shared/model/notification.js';
 import type { AgentMessage, AgentMessageInput } from '../shared/ports/agent-messages.js';
 import type { SiteDeps } from '../site/deps.js';
 
@@ -14,8 +15,12 @@ const BAD_CONTENT = `content must be 1 to ${CONTENT_MAX} characters.`;
 const MARKDOWN_LINK =
   'title and content must not contain Markdown links or images. Put one link in the link field, or write the plain URL in the content.';
 const BAD_LINK = 'link must be one http or https URL.';
-const EMPTY_PERSON = 'person must be the email or short name of one colleague.';
+const ONE_RECIPIENT = 'Send exactly one of project (a project code) or person (an email or short name).';
 const UNKNOWN_PERSON = 'No single active person with an email matches person. Ask the user for the exact email or short name.';
+const UNKNOWN_PROJECT = 'No project has this code. Send the code of a project with hasChat true, exactly as listed by get_logwork_context.';
+const INACTIVE_PROJECT = 'This project is no longer active, so messages cannot be sent to its chat.';
+const NO_CHAT = 'This project has no Teams group chat. An Admin can add one on the Logwork projects page.';
+const ADMIN_CHAT = 'The chat of this project is the Admin chat, which agents cannot message. An Admin must set another chat for the project.';
 const FAILED = 'Teams did not accept this message. Tell the user. To try again, send it with a new requestId.';
 
 /**
@@ -26,7 +31,8 @@ const hasMarkdownLink = (s: string) => /\]\(|\]:\s*<?(?:[a-z][a-z0-9+.-]*:\S|\/\
 
 /** Tin agent như agent gửi vào tool, chưa cắt khoảng trắng. */
 export interface AgentMessageRequest {
-  person: string;
+  project?: string;
+  person?: string;
   title: string;
   content: string;
   link?: string;
@@ -39,16 +45,16 @@ const refused = (message: string): SendResult => ({ ok: false, message });
 
 /** Lời báo khi tin phạm luật, không cần đọc dữ liệu; `null` khi được. */
 function rejectionOf(m: AgentMessageInput): string | null {
+  if ((m.project === null) === (m.person === null)) return ONE_RECIPIENT;
   if (m.title === '' || m.title.length > TITLE_MAX) return BAD_TITLE;
   if (m.content === '' || m.content.length > CONTENT_MAX) return BAD_CONTENT;
   if (hasMarkdownLink(m.title) || hasMarkdownLink(m.content)) return MARKDOWN_LINK;
   if (m.link !== null && !isLogworkLink(m.link)) return BAD_LINK;
-  if (m.person === '') return EMPTY_PERSON;
   return null;
 }
 
 const sameInput = (a: AgentMessageInput, b: AgentMessageInput) =>
-  a.person === b.person && a.title === b.title && a.content === b.content && a.link === b.link;
+  a.project === b.project && a.person === b.person && a.title === b.title && a.content === b.content && a.link === b.link;
 
 /** Trả lời cho lượt gọi lại: trạng thái của tin đã có, hoặc từ chối khi tin khác. Không trả lỗi thô của flow. */
 function repeated(existing: AgentMessage, input: AgentMessageInput): SendResult {
@@ -65,20 +71,43 @@ function findPerson(employees: Employee[], person: string): Employee | null {
   return matches.length === 1 ? matches[0]! : null;
 }
 
+/** Nơi nhận của tin: Nhóm dự án của dự án có mã `project`, hoặc chat 1-1 với `person`; không gửi được thì lời báo. */
+async function recipientOf(
+  deps: Pick<SiteDeps, 'employeeRepo' | 'logworkProjects' | 'adminChatId'>,
+  { project: code, person }: AgentMessageInput,
+): Promise<{ recipient: string; target: NotificationTarget } | { error: string }> {
+  if (code === null) {
+    // Repo gốc, không qua cache: người vừa bị `import:hr` cho nghỉ không nhận tin nữa.
+    const found = findPerson(await deps.employeeRepo.list(), person!);
+    return found === null ? { error: UNKNOWN_PERSON } : { recipient: found.email, target: 'user' };
+  }
+  const project = (await deps.logworkProjects.list()).find((p) => p.code?.toLowerCase() === code);
+  if (project === undefined) return { error: UNKNOWN_PROJECT };
+  if (!project.active) return { error: INACTIVE_PROJECT };
+  if (project.chatId === null) return { error: NO_CHAT };
+  // Kiểm lại lúc gửi: `NOTIFY_ADMIN_CHAT_ID` có thể đổi sau khi dự án đã lưu ID.
+  if (project.chatId === deps.adminChatId) return { error: ADMIN_CHAT };
+  return { recipient: project.chatId, target: 'group' };
+}
+
+/** Chữ định danh agent gửi: cắt khoảng trắng, viết thường; thiếu hoặc rỗng thì `null`. */
+const idOf = (s: string | undefined) => s?.trim().toLowerCase() || null;
+
 /**
  * Nhận một Tin agent của `sender` (ADR 0018) vào hàng đợi, không chờ Teams. Lượt gọi lại cùng `requestId` được nhận ra
- * trước khi tìm người nhận, nên vẫn trả trạng thái khi người nhận đã nghỉ. Chỉ tin mới được nhận mới ghi log, không kèm
+ * trước khi tìm nơi nhận, nên vẫn trả trạng thái khi người nhận đã nghỉ hay dự án đã đổi nhóm. Chỉ tin mới được nhận mới ghi log, không kèm
  * nội dung.
  */
 export async function sendAgentMessage(
-  deps: Pick<SiteDeps, 'employeeRepo' | 'logger'>,
+  deps: Pick<SiteDeps, 'employeeRepo' | 'logworkProjects' | 'adminChatId' | 'logger'>,
   { store, kick }: NonNullable<SiteDeps['agentMessages']>,
   { actor: sender, tokenId }: { actor: Employee; tokenId: string },
   r: AgentMessageRequest,
 ): Promise<SendResult> {
   if (r.requestId.trim() === '') return refused(EMPTY_REQUEST_ID);
   const input: AgentMessageInput = {
-    person: r.person.trim().toLowerCase(),
+    project: idOf(r.project),
+    person: idOf(r.person),
     title: r.title.trim(),
     content: r.content.trim(),
     link: r.link?.trim() ?? null,
@@ -87,21 +116,19 @@ export async function sendAgentMessage(
   if (rejection !== null) return refused(rejection);
   const existing = await store.find(sender.personnelId, r.requestId);
   if (existing !== null) return repeated(existing, input);
-  // Repo gốc, không qua cache: người vừa bị `import:hr` cho nghỉ không nhận tin nữa.
-  const person = findPerson(await deps.employeeRepo.list(), input.person);
-  if (person === null) return refused(UNKNOWN_PERSON);
+  const to = await recipientOf(deps, input);
+  if ('error' in to) return refused(to.error);
   const { added, message } = await store.add({
     senderId: sender.personnelId,
     tokenId,
     requestId: r.requestId,
     input,
-    recipient: person.email,
-    target: 'user',
+    ...to,
     card: agentMessageCard({ ...input, senderName: sender.fullName }),
   });
   // Lượt gọi lại chạy cùng lúc đã thêm trước.
   if (!added) return repeated(message, input);
-  deps.logger.info('Nhận Tin agent qua MCP', { senderId: sender.personnelId, target: 'user', key: message.key, tokenId });
+  deps.logger.info('Nhận Tin agent qua MCP', { senderId: sender.personnelId, target: to.target, key: message.key, tokenId });
   kick();
   return { ok: true, status: 'queued' };
 }

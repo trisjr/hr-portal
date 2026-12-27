@@ -107,11 +107,15 @@ export interface AgentProjectOption {
   code: string;
   name: string;
   description: string | null;
+  /** Dự án có Nhóm dự án (ADR 0018); agent không bao giờ thấy ID nhóm. */
+  hasChat: boolean;
 }
 
 /** Các dự án đang dùng có mã, giữ thứ tự: dự án chưa có mã thì agent không thấy và không chọn được. */
 export const agentProjectOptions = (projects: LogworkProject[]): AgentProjectOption[] =>
-  projects.flatMap(({ active, code, name, description }) => (active && code !== null ? [{ code, name, description }] : []));
+  projects.flatMap(({ active, code, name, description, chatId }) =>
+    active && code !== null ? [{ code, name, description, hasChat: chatId !== null }] : [],
+  );
 
 /**
  * Tên dự án có mã `code` (không phân biệt hoa thường, kể cả dự án ngừng dùng để lượt ghi báo đúng lỗi "ngừng

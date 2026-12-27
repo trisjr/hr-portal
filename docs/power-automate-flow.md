@@ -5,7 +5,7 @@ Tài liệu cho owner. HR Portal không còn dùng App registration trong Entra 
 1. Service gọi `POST` tới URL của flow, kèm header `X-HR-Secret` và body JSON `{ action, target, key, recipient, kind, card, messageId }`.
 2. Flow kiểm secret rồi làm một trong ba việc:
    - `post` + `user`: gửi `card` (một Adaptive Card) vào chat 1-1 giữa Flow bot và `recipient` (nhắc chấm công, báo cáo, link đăng nhập).
-   - `post` + `group`: gửi `card` vào **Nhóm Admin** (group chat gồm các Admin), `recipient` là ID group chat; trả lại ID tin Teams (`messageId`). Dùng cho việc cần Admin quyết (đơn ân hạn).
+   - `post` + `group`: gửi `card` vào **Nhóm Admin** (group chat gồm các Admin), `recipient` là ID group chat; trả lại ID tin Teams (`messageId`). Dùng cho việc cần Admin quyết (đơn ân hạn). Tin agent gửi vào **Nhóm dự án** cũng đi đường này (mục 2.11).
    - `update` + `group`: thay nội dung tin `messageId` trong Nhóm Admin bằng `card` mới, sau khi Admin quyết trên site ("Accepted by Ngọc at 09:12").
 3. Flow trả mã HTTP cho service biết đã gửi được hay chưa (bảng ở mục 6).
 
@@ -101,11 +101,11 @@ Giữ chuỗi này để dán vào bước 2.2 và vào `/etc/hr-portal.env` ở
 | Trường | Nội dung |
 | :--- | :--- |
 | `action` | `post` (gửi tin mới) hoặc `update` (thay nội dung tin đã gửi vào Nhóm Admin). |
-| `target` | `user` (chat 1-1) hoặc `group` (Nhóm Admin). `update` luôn đi với `group`. |
+| `target` | `user` (chat 1-1) hoặc `group` (Nhóm Admin, Nhóm dự án). `update` luôn đi với `group`. |
 | `key` | Mã duy nhất của thông báo. Flow không bắt buộc dùng; có thể dùng để tự chống trùng nếu muốn. |
-| `recipient` | `target = user`: email (UPN) Microsoft 365 của người nhận. `target = group`: ID group chat Nhóm Admin (dạng `19:...@thread.v2`, lấy từ `NOTIFY_ADMIN_CHAT_ID`). |
+| `recipient` | `target = user`: email (UPN) Microsoft 365 của người nhận. `target = group`: ID group chat (dạng `19:...@thread.v2`) của Nhóm Admin (lấy từ `NOTIFY_ADMIN_CHAT_ID`) hoặc của Nhóm dự án. |
 | `kind` | Loại thông báo (`CHECK_IN`, `APPROVAL`, `LOGIN_LINK`, ...). Chỉ để xem trong lịch sử chạy. |
-| `card` | Adaptive Card 1.4 hoàn chỉnh: dòng `[HR PORTAL - TENOMAD]`, tiêu đề, 1-3 dòng chữ và đúng một nút `Action.OpenUrl` mở trang trên site. |
+| `card` | Adaptive Card 1.4 hoàn chỉnh: dòng `[HR PORTAL - TENOMAD]`, tiêu đề, 1-3 dòng chữ và đúng một nút `Action.OpenUrl` mở trang trên site. Riêng Tin agent (`kind = AGENT_MESSAGE`): nút mở link người gửi đưa, không có link thì không có nút. |
 | `messageId` | Chỉ có khi `action = update`: ID tin Teams mà flow đã trả ở lần `post` + `group`. |
 
 URL của trigger chỉ hiện **sau khi lưu flow lần đầu** (mục 2.8).
@@ -302,6 +302,15 @@ Service gọi tối đa **5 request cùng lúc** (cộng mọi bản flow), chia
 - Nếu bật thì đặt **Degree of parallelism** ít nhất là **5**. Đặt thấp hơn thì các lần gọi dư phải xếp hàng trong Power Automate; xếp quá 30 giây là service tính hết giờ và gửi lại sau, tin có thể đến hai lần.
 - Giới hạn đồng thời không giúp né giới hạn 25 tin mỗi 5 phút của Teams: muốn nhanh hơn thì thêm bản flow (mục 2.9).
 
+### 2.11 Nhóm dự án
+
+Agent AI của nhân viên gửi được tin vào group chat của một dự án logwork (ADR 0018). Tin đi qua case `post-group` có sẵn, **không phải sửa flow**. Với mỗi nhóm:
+
+1. Thêm **tài khoản của connection Teams ở mọi bản flow** (mục 2.9) vào group chat. Service chia tin vòng tròn cho các bản, nên thiếu tài khoản của một bản thì tin lúc gửi được lúc lỗi. **[cần kiểm]** điều kiện này trên tenant.
+2. Mở group chat trong Teams trên trình duyệt và copy địa chỉ trang, hoặc lấy ID như bước 2 của mục 2.6.
+3. Admin hoặc CEO vào trang **Logwork projects** (`/admin/du-an-logwork`), sửa dự án, dán địa chỉ hoặc ID vào ô **Teams group chat**. Dự án phải có mã thì agent mới gửi được. Channel, chat 1-1 và Nhóm Admin bị từ chối.
+4. Chạy thử (g) ở mục 4 với `CHAT_ID` là ID nhóm này, **qua từng bản flow**.
+
 ## 3. Lưu URL và secret
 
 **URL của trigger là bí mật.** Ai có URL và secret là gửi được tin Teams tới bất kỳ ai trong công ty dưới danh nghĩa Flow bot của owner.
@@ -464,6 +473,8 @@ group post "A new request is waiting for an Admin decision."
 ```
 
 Mong đợi: `HTTP 200`, body `{"ok":true,"messageId":"..."}` với `messageId` khác rỗng; thẻ hiện trong Nhóm Admin. Body thiếu `messageId` thì xem lại Response 200 ở mục 2.6.
+
+Trước khi mở tính năng gửi Tin agent, chạy lại bước này với một group chat **khác** Nhóm Admin (mục 2.11).
 
 ### (h) Cập nhật thẻ trong Nhóm Admin
 

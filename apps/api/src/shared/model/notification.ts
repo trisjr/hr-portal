@@ -7,7 +7,7 @@ export type NotificationStatus = 'QUEUED' | 'SENT' | 'FAILED';
 /** Loại thông báo: thẻ của HR Portal, hoặc Tin agent (ADR 0018). */
 export type NotificationKind = CardIntent['kind'] | 'AGENT_MESSAGE';
 
-/** `user`: chat 1-1 với `recipient` (UPN). `group`: group chat có ID `recipient` (Nhóm Admin). */
+/** `user`: chat 1-1 với `recipient` (UPN). `group`: group chat có ID `recipient` (Nhóm Admin, Nhóm dự án). */
 export type NotificationTarget = 'user' | 'group';
 
 /** Item của `HR_Notifications`, `Title = key` (design Power Automate mục 5.2). */
