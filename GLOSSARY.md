@@ -182,6 +182,10 @@ _Avoid_: hạng mục, category (tên cũ), `LogworkCategory`, loại việc, lo
 Chữ ngắn của dự án, ví dụ `GLA` cho "GLA Talent Platform". Thay cho tên dự án trong tên bản lưu ClickUp, và là thứ agent AI gửi để chọn dự án qua MCP. Không bắt buộc; dự án không có mã thì bản lưu dùng tên dự án, còn agent AI không thấy và không chọn được dự án đó. Không hai dự án nào trùng mã (không phân biệt hoa thường). Dòng logwork vẫn giữ tên dự án, không giữ mã; mã không đổi việc gom dòng vào bản lưu. Không phải mã enum lưu trữ.
 _Avoid_: mã hạng mục, category code, mã dự án (thiếu chữ ClickUp)
 
+**Nhóm dự án** (`ProjectChat`):
+Group Chat trên Teams của một dự án logwork, nơi nhận Tin agent về dự án đó. Mỗi dự án có tối đa một Nhóm dự án, do Admin và CEO gắn; nhiều dự án dùng chung một nhóm được. HR Portal không biết ai ở trong nhóm.
+_Avoid_: nhóm team, group dự án, kênh dự án (channel của Teams là thứ khác), Nhóm Admin
+
 **Ngày nhập logwork** (`LogworkDay`):
 Ngày một người Active ghi được logwork: ngày làm việc, không phải ngày lễ, từ ngày go-live và ngày vào làm tới hôm nay, chưa quá ngày nghỉ việc. Như nhau cho người phải logwork và người ghi tự nguyện, có chấm công hay không; nghỉ phép cả ngày vẫn là ngày nhập logwork.
 _Avoid_: ngày phải logwork
@@ -191,8 +195,12 @@ Ngày làm việc mà người phải logwork (có `LogworkRequired` và có ch�
 _Avoid_: giải trình (không còn đơn giải trình), thiếu task
 
 **Token cá nhân** (`PersonalAccessToken`):
-Mã do một người Active tự tạo trên HR Portal để agent AI của mình đọc và ghi logwork của chính mình. Có tên, có hạn, chủ token tự thu hồi; hết tác dụng khi người đó không còn Active.
+Mã do một người Active tự tạo trên HR Portal để agent AI của mình đọc và ghi logwork của chính mình. Token chỉ gửi được Tin agent khi chủ bật quyền gửi lúc tạo. Có tên, có hạn, chủ token tự thu hồi; hết tác dụng khi người đó không còn Active.
 _Avoid_: API key, PAT, token MCP
+
+**Tin agent** (`AgentMessage`):
+Tin Teams một người Active nhờ agent AI của mình soạn và gửi qua HR Portal, vào một Nhóm dự án hoặc chat 1-1 với một người Active. Luôn ghi tên người gửi, và người đó chịu trách nhiệm về nội dung. Không sửa hay thu hồi được sau khi gửi.
+_Avoid_: thông báo (đó là tin HR Portal tự gửi), báo cáo (đó là báo cáo ngày, báo cáo tuần), report
 
 **Bản nháp logwork** (`LogworkDraft`):
 Dòng công việc agent AI của một người ghi bằng token cá nhân lúc người đó không đang trong ca (không có ca nào đã có mốc In, chưa có mốc Out mà khung Out còn mở), chờ chính người đó xác nhận trên HR Portal. Chỉ chủ bản nháp thấy bản nháp. Bản nháp chưa phải logwork: không tính cho ngày thiếu logwork, không vào báo cáo, không Sync ClickUp. Agent không xác nhận được; Head và Admin không xác nhận hộ. Trước khi xác nhận, chủ bản nháp sửa được hoặc bỏ. Bản nháp không mang ngày: xác nhận biến nó thành một dòng logwork của ngày xác nhận, giờ nhập là lúc xác nhận; ngày xác nhận không phải ngày nhập logwork hoặc người đó nghỉ phép cả ngày thì chưa xác nhận được. Bản nháp không tự hết hạn.
