@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { OverviewDto, PersonalAccessTokenCreatedDto } from '@hr-portal/contract';
+import type { OverviewDto } from '@hr-portal/contract';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { listOf } from '../../tests/uat/support.js';
 import { vn } from '../bot/testing/fixtures.js';
@@ -11,8 +11,8 @@ import { FakeClock } from '../shared/fakes/fake-clock.js';
 import { hashPersonalAccessToken } from '../shared/model/personal-access-token.js';
 import { parseLocalDate } from '../shared/time.js';
 import { loadReport } from '../site/reports.js';
-import { postForm, sessionCookie, TEST_ORIGIN } from '../site/testing.js';
-import { connectMcp } from './testing.js';
+import { postForm } from '../site/testing.js';
+import { apiClient, connectMcp } from './testing.js';
 
 const D = parseLocalDate('2026-12-08');
 const MIN = 60_000;
@@ -48,20 +48,11 @@ async function setup(o: { flow?: null; adminChatId?: string } = {}) {
   };
   const s = await start();
 
-  const api = async (method: string, target: string, upn: string, body?: unknown) =>
-    s.app.request(target, {
-      method,
-      headers: { Cookie: await sessionCookie(s.service.siteDeps, upn), Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  const createToken = async (upn: string, canSendMessages = true) => {
-    const res = await api('POST', '/api/personal-tokens', upn, { name: 'Laptop', days: 30, canSendMessages });
-    return (await res.json()) as PersonalAccessTokenCreatedDto;
-  };
-  /** Client của một token mới của `upn`; `send` gửi `MESSAGE` với các trường trong `over` thay vào. */
-  const agent = async (upn: string, on = s) => {
-    const token = await createToken(upn);
-    const { client } = await connectMcp(on.app, token.secret);
+  const { api, createToken } = apiClient(s.app, s.service.siteDeps);
+  /** Client của một token gửi được, mới tạo của `upn`; `send` gửi `MESSAGE` với các trường trong `over` thay vào. */
+  const agent = async (upn: string) => {
+    const token = await createToken(upn, { canSendMessages: true });
+    const { client } = await connectMcp(s.app, token.secret);
     const send = async (over: Record<string, unknown> = {}) =>
       (await client.callTool({ name: 'send_teams_message', arguments: { ...MESSAGE, ...over } })) as ToolResult;
     return { client, send, ...token };
@@ -106,7 +97,7 @@ describe('quyền gọi send_teams_message', () => {
     expect(tool._meta).toMatchObject({ 'anthropic/requiresUserInteraction': true });
     expect(tool.annotations).toMatchObject({ readOnlyHint: false, openWorldHint: true });
 
-    const plain = await connectMcp(t.s.app, (await t.createToken(AN, false)).secret);
+    const plain = await connectMcp(t.s.app, (await t.createToken(AN)).secret);
     expect((await plain.client.listTools()).tools.map((x) => x.name)).toEqual(tools.map((x) => x.name).filter((n) => n !== 'send_teams_message'));
     const call = plain.client.callTool({ name: 'send_teams_message', arguments: MESSAGE }).then((r) => {
       if (r.isError) throw new Error('isError');

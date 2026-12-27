@@ -1,8 +1,8 @@
 // Migration đổi tên hạng mục logwork thành dự án logwork (issue #299): chỉ đổi tên bảng, index, cột; dữ liệu giữ nguyên.
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { openMemoryDatabase } from '../testing/pglite-database.js';
+import { migrateTo, openMemoryDatabase } from '../testing/pglite-database.js';
 import type { Database } from './db.js';
-import { MIGRATIONS, migrate } from './migrations.js';
+import { migrate } from './migrations.js';
 
 /** Phiên bản ngay trước migration đổi tên. */
 const PREVIOUS = 26;
@@ -13,11 +13,7 @@ let db: Database;
 
 beforeEach(async () => {
   db = await openMemoryDatabase();
-  await db.exec('CREATE TABLE schema_version (version integer PRIMARY KEY, applied_at timestamptz NOT NULL)');
-  for (let version = 1; version <= PREVIOUS; version++) {
-    await db.exec(MIGRATIONS[version - 1]!);
-    await db.query('INSERT INTO schema_version (version, applied_at) VALUES ($1, now())', [version]);
-  }
+  await migrateTo(db, PREVIOUS);
   await db.exec(`
     INSERT INTO logwork_categories (name, active, position, code, description) VALUES
       ('GLA Talent Platform', true, 3, 'GLA', 'Sản phẩm GLA'),

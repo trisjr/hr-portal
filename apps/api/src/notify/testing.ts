@@ -30,7 +30,8 @@ export interface FlowCall {
 }
 
 /**
- * Máy chủ HTTP giả đóng vai flow: sai secret thì 401, đúng thì ghi lại body và trả `reply` (mặc định 200).
+ * Máy chủ HTTP giả đóng vai flow: sai secret thì 401, đúng thì ghi lại body và trả `reply` (mặc định 200, tin vào
+ * group chat kèm `messageId` như flow thật).
  * Nơi gọi phải `close`.
  */
 export async function startFlow() {
@@ -45,8 +46,10 @@ export async function startFlow() {
         res.writeHead(401).end();
         return;
       }
-      calls.push({ secret, body: JSON.parse(raw) as FlowCall['body'] });
-      res.writeHead(reply.status).end(reply.body);
+      const body = JSON.parse(raw) as FlowCall['body'];
+      calls.push({ secret, body });
+      const messageId = body.target === 'group' ? JSON.stringify({ ok: true, messageId: `MSG-${body.key}` }) : '';
+      res.writeHead(reply.status).end(reply.status === 200 ? messageId : reply.body);
     });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));

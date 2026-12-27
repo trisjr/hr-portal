@@ -1,6 +1,6 @@
 import { agentMessageCard } from '../notify/notification-card.js';
 import type { Employee } from '../shared/model/employee.js';
-import { isLogworkLink } from '../shared/model/logwork.js';
+import { isLogworkLink, projectByCode } from '../shared/model/logwork.js';
 import type { NotificationTarget } from '../shared/model/notification.js';
 import { AGENT_MESSAGE_LIMITS, type AgentMessage, type AgentMessageInput } from '../shared/ports/agent-messages.js';
 import type { SiteDeps } from '../site/deps.js';
@@ -89,8 +89,8 @@ async function recipientOf(
     const found = findPerson(await deps.employeeRepo.list(), person!);
     return found === null ? { error: UNKNOWN_PERSON } : { recipient: found.email, target: 'user' };
   }
-  const project = (await deps.logworkProjects.list()).find((p) => p.code?.toLowerCase() === code);
-  if (project === undefined) return { error: UNKNOWN_PROJECT };
+  const project = projectByCode(await deps.logworkProjects.list(), code);
+  if (project === null) return { error: UNKNOWN_PROJECT };
   if (!project.active) return { error: INACTIVE_PROJECT };
   if (project.chatId === null) return { error: NO_CHAT };
   // Kiểm lại lúc gửi: `NOTIFY_ADMIN_CHAT_ID` có thể đổi sau khi dự án đã lưu ID.
@@ -135,10 +135,9 @@ export async function sendAgentMessage(
     card: agentMessageCard({ ...input, senderName: sender.fullName }),
   });
   if ('limited' in result) return refused(LIMITED[result.limited]);
-  const { added, message } = result;
   // Lượt gọi lại chạy cùng lúc đã thêm trước.
-  if (!added) return repeated(message, input);
-  deps.logger.info('Nhận Tin agent qua MCP', { senderId: sender.personnelId, target: to.target, key: message.key, tokenId });
+  if ('existing' in result) return repeated(result.existing, input);
+  deps.logger.info('Nhận Tin agent qua MCP', { senderId: sender.personnelId, target: to.target, key: result.added, tokenId });
   kick();
   return { ok: true, status: 'queued' };
 }

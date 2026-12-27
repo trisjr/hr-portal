@@ -118,12 +118,12 @@ export const agentProjectOptions = (projects: LogworkProject[]): AgentProjectOpt
   );
 
 /**
- * Tên dự án có mã `code` (không phân biệt hoa thường, kể cả dự án ngừng dùng để lượt ghi báo đúng lỗi "ngừng
- * dùng"); không dự án nào có mã đó thì `null`.
+ * Dự án có mã `code` (không phân biệt hoa thường, kể cả dự án ngừng dùng để nơi gọi báo đúng lỗi "ngừng dùng");
+ * không dự án nào có mã đó thì `null`.
  */
-export function projectNameByCode(projects: LogworkProject[], code: string): string | null {
+export function projectByCode(projects: LogworkProject[], code: string): LogworkProject | null {
   const key = code.trim().toLowerCase();
-  return projects.find((p) => p.code?.toLowerCase() === key)?.name ?? null;
+  return projects.find((p) => p.code?.toLowerCase() === key) ?? null;
 }
 
 /**

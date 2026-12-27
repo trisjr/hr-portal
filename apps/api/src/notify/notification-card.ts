@@ -1,5 +1,6 @@
 // Thẻ thông báo tĩnh cho Power Automate: tiêu đề, 1-3 dòng và đúng một nút mở trang trên site (design Power
-// Automate mục 5.2, 5.4). Không có ô nhập, không có nút ghi dữ liệu.
+// Automate mục 5.2, 5.4); Tin agent thì nút mở link người gửi đưa, không có link thì không có nút.
+// Không có ô nhập, không có nút ghi dữ liệu.
 import type { CardIntent } from '../shared/ports/card-sender.js';
 import { formatDate, formatTime } from '../shared/format.js';
 import { isoWeekOf } from '../shared/time.js';
@@ -9,7 +10,7 @@ export interface NotificationCard {
   $schema: string;
   version: '1.4';
   body: unknown[];
-  actions: [{ type: 'Action.OpenUrl'; title: string; url: string }];
+  actions: { type: 'Action.OpenUrl'; title: string; url: string }[];
 }
 
 /** Trang trên site mà nút của thông báo mở. `baseUrl` không có `/` ở cuối. */
@@ -100,6 +101,19 @@ function copyOf(intent: CardIntent): Copy {
 /** Tiêu đề chung của mọi thẻ: tin đến từ "Workflows", nên dòng này cho người nhận biết là của HR Portal. */
 const HEADING = { type: 'TextBlock', text: '[HR PORTAL - TENOMAD]', weight: 'Bolder', size: 'Medium', wrap: true };
 
+const textBlock = (text: string) => ({ type: 'TextBlock', text, wrap: true });
+
+/** Khung chung của mọi thẻ: dòng `HEADING`, tiêu đề đậm, các dòng `blocks` và nút (nếu có). */
+function cardOf(title: string, blocks: object[], button: { title: string; url: string } | null): NotificationCard {
+  return {
+    type: 'AdaptiveCard',
+    $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+    version: '1.4',
+    body: [HEADING, { ...textBlock(title), weight: 'Bolder' }, ...blocks],
+    actions: button === null ? [] : [{ type: 'Action.OpenUrl', ...button }],
+  };
+}
+
 const isListItem = (line: string) => /^\s*([-*+]|\d+[.)])\s/.test(line);
 
 /**
@@ -118,52 +132,25 @@ function teamsText(content: string): string {
 }
 
 /** Thẻ Tin agent (ADR 0018): dòng người gửi do server thêm; nút ghi tên miền của `link`, không có link thì không có nút. */
-export function agentMessageCard(m: { title: string; content: string; link: string | null; senderName: string }) {
+export function agentMessageCard(m: { title: string; content: string; link: string | null; senderName: string }): NotificationCard {
   const url = m.link === null ? null : new URL(m.link);
-  return {
-    type: 'AdaptiveCard',
-    $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
-    version: '1.4',
-    body: [
-      HEADING,
-      { type: 'TextBlock', text: m.title.replace(/\s+/g, ' '), weight: 'Bolder', wrap: true },
-      { type: 'TextBlock', text: teamsText(m.content), wrap: true },
-      { type: 'TextBlock', text: `Sent by ${m.senderName} via AI agent`, isSubtle: true, separator: true, wrap: true },
-    ],
-    actions: url === null ? [] : [{ type: 'Action.OpenUrl', title: `Open ${url.host}`, url: url.href }],
-  };
+  return cardOf(
+    m.title.replace(/\s+/g, ' '),
+    [textBlock(teamsText(m.content)), { ...textBlock(`Sent by ${m.senderName} via AI agent`), isSubtle: true, separator: true }],
+    url === null ? null : { title: `Open ${url.host}`, url: url.href },
+  );
 }
 
 /** Thẻ gửi link đăng nhập (spec mục 7). */
 export function loginLinkCard(url: string): NotificationCard {
-  return {
-    type: 'AdaptiveCard',
-    $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
-    version: '1.4',
-    body: [
-      HEADING,
-      { type: 'TextBlock', text: 'Sign in to HR Portal', weight: 'Bolder', wrap: true },
-      {
-        type: 'TextBlock',
-        text: 'Click the button below to sign in. This link can be used once and expires in 10 minutes.',
-        wrap: true,
-      },
-    ],
-    actions: [{ type: 'Action.OpenUrl', title: 'Sign in', url }],
-  };
+  return cardOf(
+    'Sign in to HR Portal',
+    [textBlock('Click the button below to sign in. This link can be used once and expires in 10 minutes.')],
+    { title: 'Sign in', url },
+  );
 }
 
 export function notificationCard(intent: CardIntent, baseUrl: string): NotificationCard {
   const { title, lines, button } = copyOf(intent);
-  return {
-    type: 'AdaptiveCard',
-    $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
-    version: '1.4',
-    body: [
-      HEADING,
-      { type: 'TextBlock', text: title, weight: 'Bolder', wrap: true },
-      ...lines.map((line) => ({ type: 'TextBlock', text: line, wrap: true })),
-    ],
-    actions: [{ type: 'Action.OpenUrl', title: button, url: linkFor(intent, baseUrl) }],
-  };
+  return cardOf(title, lines.map(textBlock), { title: button, url: linkFor(intent, baseUrl) });
 }

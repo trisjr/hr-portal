@@ -11,10 +11,30 @@ import { createServer } from '../server.js';
 import { createMcpApp } from './app.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import { parseLocalDate } from '../shared/time.js';
+import type { SiteDeps } from '../site/deps.js';
 import { sessionCookie, stubLogin, TEST_ORIGIN } from '../site/testing.js';
 
 /** Bản giao thức client dùng: `legacy` là 2025-11-25 (mặc định của client SDK), còn lại là bản 2026. */
 export type McpVersion = 'legacy' | '2026-07-28';
+
+/** Gọi API của `app` bằng phiên của một người, và tạo token cá nhân qua đó. */
+export function apiClient(app: Pick<Hono, 'request'>, siteDeps: SiteDeps) {
+  /** Gọi `/api` như trang web: cookie phiên của `upn`, `Origin` đúng, body JSON. */
+  const api = async (method: string, target: string, upn: string, body?: unknown) =>
+    app.request(target, {
+      method,
+      headers: { Cookie: await sessionCookie(siteDeps, upn), Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+
+  /** Tạo token qua API cho `upn` và trả token (chỉ lần tạo mới thấy). */
+  const createToken = async (upn: string, body: { name?: string; days?: number; canSendMessages?: boolean } = {}) => {
+    const res = await api('POST', '/api/personal-tokens', upn, { name: 'Claude Code laptop', days: 30, ...body });
+    if (res.status !== 200) throw new Error(`Tạo token lỗi ${res.status}: ${await res.text()}`);
+    return (await res.json()) as PersonalAccessTokenCreatedDto;
+  };
+  return { api, createToken };
+}
 
 /** Client MCP SDK nói chuyện với `/mcp` của `app` ngay trong tiến trình (không mở cổng); tự đóng khi hết test. */
 export async function connectMcp(app: Pick<Hono, 'fetch'>, secret: string, version: McpVersion = 'legacy') {
@@ -55,13 +75,7 @@ export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?:
   onTestFinished(() => mcp.close());
   const app = createServer(siteDeps, stubLogin, { distDir: o.distDir ?? '/khong-co-ban-build', mcp });
 
-  /** Gọi `/api` như trang web: cookie phiên của `upn`, `Origin` đúng, body JSON. */
-  const api = async (method: string, target: string, upn: string, body?: unknown) =>
-    app.request(target, {
-      method,
-      headers: { Cookie: await sessionCookie(siteDeps, upn), Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+  const { api, createToken } = apiClient(app, siteDeps);
 
   /** `upn` tự bấm mốc ngày 07/12 lúc giờ hiện tại của đồng hồ qua `/api/actions`; mốc không được ghi thì ném lỗi. */
   const punch = async (upn: string, card: 'CHECK_IN' | 'CHECK_OUT', shift: ShiftName) => {
@@ -72,13 +86,6 @@ export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?:
     const record = await siteDeps.attendance.get(recordIdOf(parseLocalDate('2026-12-07'), me.personnelId));
     const slot = card === 'CHECK_IN' ? (shift === 'MORNING' ? 'inMorning' : 'inAfternoon') : shift === 'MORNING' ? 'outMorning' : 'outAfternoon';
     if (res.status !== 200 || !record?.[slot]) throw new Error(`Bấm ${slot} lỗi ${res.status}: ${await res.text()}`);
-  };
-
-  /** Tạo token qua API cho `upn` và trả token (chỉ lần tạo mới thấy). */
-  const createToken = async (upn: string, body: { name?: string; days?: number; canSendMessages?: boolean } = {}) => {
-    const res = await api('POST', '/api/personal-tokens', upn, { name: 'Claude Code laptop', days: 30, ...body });
-    if (res.status !== 200) throw new Error(`Tạo token lỗi ${res.status}: ${await res.text()}`);
-    return (await res.json()) as PersonalAccessTokenCreatedDto;
   };
 
   const connect = (secret: string, version?: McpVersion) => connectMcp(app, secret, version);

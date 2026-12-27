@@ -1,10 +1,11 @@
 import type { NewNotification, NotificationEntry, NotificationTarget } from '../../shared/model/notification.js';
+import type { AgentMessageInput } from '../../shared/ports/agent-messages.js';
 import type { Clock } from '../../shared/ports/clock.js';
 import type { NotificationOutbox, PendingNotification } from '../../shared/ports/outbox.js';
 import type { NotificationRepo } from '../../shared/ports/repos.js';
 import { localDateOf, type LocalDate } from '../../shared/time.js';
 import { decodeJson, encodeJson } from './codec.js';
-import type { Database } from './db.js';
+import type { Database, Queryable } from './db.js';
 
 const LOGIN_LINK = 'LOGIN_LINK';
 
@@ -27,6 +28,32 @@ interface Row {
 
 const cardOf = (r: Row): unknown => (r.card === null ? null : decodeJson<unknown>(r.card));
 
+/** Thêm một dòng `QUEUED` gửi được ngay; `key` đã có thì không làm gì. `agent` chỉ Tin agent có (ADR 0018). */
+export async function insertNotification(
+  db: Queryable,
+  n: Omit<NewNotification, 'kind'> & { kind: string; agent?: { senderId: string; tokenId: string; input: AgentMessageInput } },
+  now: Date,
+): Promise<void> {
+  await db.query(
+    `INSERT INTO notifications (key, recipient, target, kind, work_date, card, status, error, attempts,
+       next_attempt_at, created_at, updated_at, sender_id, token_id, agent_input)
+     VALUES ($1, $2, $3, $4, $5, $6, 'QUEUED', NULL, 0, $7, $7, $7, $8, $9, $10)
+     ON CONFLICT (key) DO NOTHING`,
+    [
+      n.key,
+      n.recipient,
+      n.target,
+      n.kind,
+      n.workDate,
+      encodeJson(n.card),
+      now,
+      n.agent?.senderId ?? null,
+      n.agent?.tokenId ?? null,
+      n.agent === undefined ? null : encodeJson(n.agent.input),
+    ],
+  );
+}
+
 /**
  * Bảng `notifications`: hàng đợi gửi qua flow. Link đăng nhập (`LOGIN_LINK`) bị xóa `card`
  * khi gửi xong hoặc thành `FAILED`, và không xuất hiện trong `listInRange` (báo cáo).
@@ -38,7 +65,7 @@ export class PgNotificationRepo implements NotificationRepo, NotificationOutbox 
   ) {}
 
   enqueue(n: NewNotification): Promise<void> {
-    return this.insert(n.key, n.recipient, n.target, n.kind, n.workDate, n.card);
+    return insertNotification(this.db, n, this.clock.now());
   }
 
   async replaceCard(key: string, card: unknown): Promise<boolean> {
@@ -53,7 +80,8 @@ export class PgNotificationRepo implements NotificationRepo, NotificationOutbox 
   }
 
   enqueueLoginLink(n: { key: string; recipient: string; card: unknown }): Promise<void> {
-    return this.insert(n.key, n.recipient, 'user', LOGIN_LINK, localDateOf(this.clock.now()), n.card);
+    const now = this.clock.now();
+    return insertNotification(this.db, { ...n, target: 'user', kind: LOGIN_LINK, workDate: localDateOf(now) }, now);
   }
 
   async listInRange(from: LocalDate, to: LocalDate): Promise<NotificationEntry[]> {
@@ -128,25 +156,6 @@ export class PgNotificationRepo implements NotificationRepo, NotificationOutbox 
       `UPDATE notifications SET status = 'FAILED', error = $1, card = NULL, updated_at = $2
        WHERE kind = $3 AND status = 'QUEUED' AND lower(recipient) = lower($4)`,
       [reason, this.clock.now(), LOGIN_LINK, recipient],
-    );
-  }
-
-  /** `key` đã có thì không làm gì. */
-  private async insert(
-    key: string,
-    recipient: string,
-    target: NotificationTarget,
-    kind: string,
-    workDate: LocalDate,
-    card: unknown,
-  ): Promise<void> {
-    const now = this.clock.now();
-    await this.db.query(
-      `INSERT INTO notifications (key, recipient, target, kind, work_date, card, status, error, attempts,
-         next_attempt_at, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, 'QUEUED', NULL, 0, $7, $7, $7)
-       ON CONFLICT (key) DO NOTHING`,
-      [key, recipient, target, kind, workDate, encodeJson(card), now],
     );
   }
 }

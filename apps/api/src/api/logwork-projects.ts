@@ -1,7 +1,7 @@
 import type { LogworkProjectDto } from '@hr-portal/contract';
 import type { LogworkProject } from '../shared/model/logwork.js';
 import { groupChatIdOf } from '../shared/model/project-chat.js';
-import type { LogworkProjectConflict, LogworkProjectPatch } from '../shared/ports/repos.js';
+import type { LogworkProjectAddFields, LogworkProjectConflict, LogworkProjectPatch } from '../shared/ports/repos.js';
 import type { SiteDeps } from '../site/deps.js';
 
 export const MAX_PROJECT_NAME = 100;
@@ -76,6 +76,23 @@ function chatIdOf(value: unknown, adminChatId: string | null): { value: string |
   return id === adminChatId ? { error: ADMIN_CHAT } : { value: id };
 }
 
+/** Các trường không bắt buộc có trong `body` (mã, mô tả, Nhóm dự án), hoặc câu lỗi đầu tiên. Trường không gửi thì không có. */
+function optionalFieldsOf(body: Record<string, unknown>, adminChatId: string | null): { fields: LogworkProjectAddFields } | { error: string } {
+  const parsers = {
+    code: (v: unknown) => optionalTextOf(v, PROJECT_CODE),
+    description: (v: unknown) => optionalTextOf(v, DESCRIPTION),
+    chatId: (v: unknown) => chatIdOf(v, adminChatId),
+  };
+  const fields: LogworkProjectAddFields = {};
+  for (const key of ['code', 'description', 'chatId'] as const) {
+    if (!(key in body)) continue;
+    const parsed = parsers[key](body[key]);
+    if ('error' in parsed) return parsed;
+    fields[key] = parsed.value;
+  }
+  return { fields };
+}
+
 function conflictError(conflict: LogworkProjectConflict, fields: LogworkProjectPatch): string {
   return conflict === 'duplicate-code' ? duplicateCode(fields.code!) : duplicate(fields.name!);
 }
@@ -91,19 +108,11 @@ export async function addProject(
 ): Promise<ProjectWrite<LogworkProjectDto>> {
   const parsed = nameOf(body.name);
   if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
-  const code = 'code' in body ? optionalTextOf(body.code, PROJECT_CODE) : { value: null };
-  if ('error' in code) return { kind: 'invalid', error: code.error };
-  const description = 'description' in body ? optionalTextOf(body.description, DESCRIPTION) : { value: null };
-  if ('error' in description) return { kind: 'invalid', error: description.error };
-  const chatId = 'chatId' in body ? chatIdOf(body.chatId, deps.adminChatId) : { value: null };
-  if ('error' in chatId) return { kind: 'invalid', error: chatId.error };
-  const created = await deps.logworkProjects.add(parsed.name, {
-    code: code.value,
-    description: description.value,
-    chatId: chatId.value,
-  });
+  const optional = optionalFieldsOf(body, deps.adminChatId);
+  if ('error' in optional) return { kind: 'invalid', error: optional.error };
+  const created = await deps.logworkProjects.add(parsed.name, optional.fields);
   return typeof created === 'string'
-    ? { kind: 'invalid', error: conflictError(created, { name: parsed.name, code: code.value }) }
+    ? { kind: 'invalid', error: conflictError(created, { name: parsed.name, ...optional.fields }) }
     : { kind: 'ok', value: toDto(created) };
 }
 
@@ -126,21 +135,9 @@ export async function updateProject(
     if (typeof body.active !== 'boolean') return { kind: 'invalid', error: BAD_ACTIVE };
     patch.active = body.active;
   }
-  if ('code' in body) {
-    const parsed = optionalTextOf(body.code, PROJECT_CODE);
-    if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
-    patch.code = parsed.value;
-  }
-  if ('description' in body) {
-    const parsed = optionalTextOf(body.description, DESCRIPTION);
-    if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
-    patch.description = parsed.value;
-  }
-  if ('chatId' in body) {
-    const parsed = chatIdOf(body.chatId, deps.adminChatId);
-    if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
-    patch.chatId = parsed.value;
-  }
+  const optional = optionalFieldsOf(body, deps.adminChatId);
+  if ('error' in optional) return { kind: 'invalid', error: optional.error };
+  Object.assign(patch, optional.fields);
   if (Object.keys(patch).length === 0) return { kind: 'invalid', error: NOTHING_TO_CHANGE };
   const result = await deps.logworkProjects.update(id, patch);
   if (result === 'not-found') return { kind: 'not-found' };

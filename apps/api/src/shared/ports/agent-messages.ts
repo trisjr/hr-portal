@@ -16,7 +16,6 @@ export interface AgentMessageInput {
 
 /** Một Tin agent đã nhận (ADR 0018). */
 export interface AgentMessage {
-  key: string;
   status: NotificationStatus;
   input: AgentMessageInput;
 }
@@ -40,8 +39,10 @@ export interface NewAgentMessage {
 export const AGENT_MESSAGE_LIMITS = { perPerson: 5, company: 10, windowMs: 5 * 60_000 } as const;
 
 export type AddAgentMessageResult =
-  /** `added: false`: người đó đã dùng `requestId` này, `message` là tin đã có. */
-  | { added: boolean; message: AgentMessage }
+  /** Khóa thông báo của tin mới. */
+  | { added: string }
+  /** Người đó đã dùng `requestId` này: tin đã có, không ghi gì. */
+  | { existing: AgentMessage }
   /** Hết hạn mức của người gửi hoặc của cả công ty; không ghi gì. */
   | { limited: 'person' | 'company' };
 

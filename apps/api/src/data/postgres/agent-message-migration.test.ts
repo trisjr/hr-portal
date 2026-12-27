@@ -1,8 +1,8 @@
 // Migration của Tin agent (ADR 0018): DB có sẵn dữ liệu nâng cấp được, không ai và không dự án nào tự có thêm quyền hay nhóm chat.
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { openMemoryDatabase } from '../testing/pglite-database.js';
+import { migrateTo, openMemoryDatabase } from '../testing/pglite-database.js';
 import type { Database } from './db.js';
-import { MIGRATIONS, migrate } from './migrations.js';
+import { migrate } from './migrations.js';
 import { PgPersonalAccessTokenStore } from './personal-access-token-store.js';
 
 /** Phiên bản ngay trước các migration của Tin agent. */
@@ -12,11 +12,7 @@ let db: Database;
 
 beforeEach(async () => {
   db = await openMemoryDatabase();
-  await db.exec('CREATE TABLE schema_version (version integer PRIMARY KEY, applied_at timestamptz NOT NULL)');
-  for (let version = 1; version <= PREVIOUS; version++) {
-    await db.exec(MIGRATIONS[version - 1]!);
-    await db.query('INSERT INTO schema_version (version, applied_at) VALUES ($1, now())', [version]);
-  }
+  await migrateTo(db, PREVIOUS);
 });
 
 afterEach(() => db.close());

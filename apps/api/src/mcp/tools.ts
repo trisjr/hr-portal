@@ -6,7 +6,7 @@ import { addFromAgent, logDraftWrite } from '../bot/handlers/logwork.js';
 import { discardDraft, editDraft } from '../bot/handlers/logwork-draft.js';
 import { firstDayOf, lastDayOf, monthClosesAt, monthOf, previousMonthOf } from '../jobs/schedule.js';
 import { mustLogwork, type Employee } from '../shared/model/employee.js';
-import { agentProjectOptions, projectNameByCode, DRAFT_ID_PREFIX, type LogworkEntry } from '../shared/model/logwork.js';
+import { agentProjectOptions, projectByCode, DRAFT_ID_PREFIX, type LogworkEntry } from '../shared/model/logwork.js';
 import { addDays, dayOfWeek, localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { CONTENT_MAX, LIMITS_NOTE, sendAgentMessage, TITLE_MAX } from './agent-message.js';
@@ -136,7 +136,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       `This is a Logwork line, not a draft, and it was not changed. You can edit or discard only drafts. Tell ${actor.fullName} to change the line on the Logwork page: ${logworkPage()}`,
     );
   /** Mã agent gửi đổi sang tên dự án để ghi lên dòng; không có dự án mang mã đó thì `null`. */
-  const projectNameOf = async (code: string) => projectNameByCode(await deps.logworkProjects.list(), code);
+  const projectNameOf = async (code: string) => projectByCode(await deps.logworkProjects.list(), code)?.name ?? null;
   const logDraft = (draftId: string, verb: 'editDraft' | 'discardDraft') =>
     logDraftWrite(deps, { personnelId: actor.personnelId, draftId, verb, tokenId: caller.tokenId });
 
