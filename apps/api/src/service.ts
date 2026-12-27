@@ -186,6 +186,7 @@ export function buildCore(config: Config, adapters: CoreAdapters): Core {
     clickUpUserLinks: repos.clickUpUserLinks,
     logworkDrafts: repos.logworkDrafts,
     events,
+    adminChatId: config.notify.adminChatId,
     personalAccessTokens: config.mcp.enabled ? (adapters.personalAccessTokens ?? null) : null,
     syncTimesheetNow: config.timesheet === null ? null : (requestedBy) => current.syncTimesheetNow(requestedBy),
   };

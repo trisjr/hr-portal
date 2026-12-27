@@ -30,6 +30,8 @@ export type SiteDeps = BotDeps & {
   /** Bản nháp logwork (ADR 0011): chỉ site và `/mcp` dùng; job, báo cáo, xuất công không bao giờ đọc. */
   logworkDrafts: LogworkDraftRepo;
   events: EventHub;
+  /** ID group chat Nhóm Admin (`NOTIFY_ADMIN_CHAT_ID`), `null` khi chưa cấu hình: không bao giờ được là Nhóm dự án (ADR 0018). */
+  adminChatId: string | null;
   /** Kho token cá nhân; `null` hoặc thiếu khi `MCP_ENABLED` tắt: `/mcp` và API token trả 404 (ADR 0010). */
   personalAccessTokens?: PersonalAccessTokenStore | null;
   /** Admin chạy sync Bảng giờ ngay (`Jobs.syncTimesheetNow`); `null` hoặc thiếu khi chưa đặt `TIMESHEET_FLOW_URL`: route trả 404. */

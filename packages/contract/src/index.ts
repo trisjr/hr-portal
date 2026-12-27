@@ -646,6 +646,8 @@ export interface LogworkProjectDto {
   code: string | null;
   /** Mô tả: chữ thuần giải thích dự án dùng cho việc gì; `null` khi chưa có. */
   description: string | null;
+  /** ID group chat Teams của Nhóm dự án (ADR 0018); `null` khi chưa gắn. Lúc ghi gửi ID hoặc URL chat Teams. */
+  chatId: string | null;
 }
 
 /**

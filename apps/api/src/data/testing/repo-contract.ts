@@ -810,7 +810,7 @@ export function describeRepoContract(
       expect(await logworkProjects.list()).toEqual([]);
       const a = (await logworkProjects.add('HR Portal')) as LogworkProject;
       const b = (await logworkProjects.add('Internal')) as LogworkProject;
-      expect(a).toEqual({ id: expect.any(String) as string, name: 'HR Portal', active: true, code: null, description: null });
+      expect(a).toEqual({ id: expect.any(String) as string, name: 'HR Portal', active: true, code: null, description: null, chatId: null });
       expect(b.id).not.toBe(a.id);
       expect(await logworkProjects.list()).toEqual([a, b]);
     });
@@ -854,6 +854,7 @@ export function describeRepoContract(
         active: true,
         code: 'BE',
         description: null,
+        chatId: null,
       });
       expect(await logworkProjects.update(a.id, { active: false })).toEqual({ ...a, active: false });
       expect(await logworkProjects.update(a.id, { code: 'be dev' })).toEqual({ ...a, active: false, code: 'be dev' });
@@ -865,7 +866,7 @@ export function describeRepoContract(
       const { logworkProjects } = await make();
       const description = 'Việc phía server: API, database, job.\nKhông gồm deploy.';
       const a = (await logworkProjects.add('Backend', { code: 'BE', description })) as LogworkProject;
-      expect(a).toEqual({ id: expect.any(String) as string, name: 'Backend', active: true, code: 'BE', description });
+      expect(a).toEqual({ id: expect.any(String) as string, name: 'Backend', active: true, code: 'BE', description, chatId: null });
       expect(await logworkProjects.update(a.id, { active: false })).toEqual({ ...a, active: false });
       expect(await logworkProjects.update(a.id, { description: 'Server' })).toEqual({ ...a, active: false, description: 'Server' });
       expect(await logworkProjects.update(a.id, { code: 'B' })).toEqual({ ...a, active: false, code: 'B', description: 'Server' });
@@ -873,6 +874,17 @@ export function describeRepoContract(
       expect(await logworkProjects.list()).toEqual([{ ...a, active: false, code: 'B', description: null }]);
       const b = (await logworkProjects.add('Internal', { description: 'Họp nội bộ' })) as LogworkProject;
       expect(b).toMatchObject({ code: null, description: 'Họp nội bộ' });
+    });
+
+    test('add kèm Nhóm dự án; update đổi, gỡ (null), không gửi thì giữ; hai dự án dùng chung một nhóm', async () => {
+      const { logworkProjects } = await make();
+      const a = (await logworkProjects.add('Backend', { chatId: '19:a@thread.v2' })) as LogworkProject;
+      const b = (await logworkProjects.add('Frontend', { chatId: '19:a@thread.v2' })) as LogworkProject;
+      expect([a.chatId, b.chatId]).toEqual(['19:a@thread.v2', '19:a@thread.v2']);
+      expect(await logworkProjects.update(a.id, { active: false })).toEqual({ ...a, active: false });
+      expect(await logworkProjects.update(a.id, { chatId: '19:b@thread.v2' })).toEqual({ ...a, active: false, chatId: '19:b@thread.v2' });
+      expect(await logworkProjects.update(a.id, { chatId: null })).toEqual({ ...a, active: false, chatId: null });
+      expect(await logworkProjects.list()).toEqual([{ ...a, active: false, chatId: null }, b]);
     });
 
     test('nhiều dự án không có mã cùng tồn tại; mã của chính dự án đó đổi hoa thường được', async () => {

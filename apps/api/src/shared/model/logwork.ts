@@ -84,6 +84,8 @@ export interface LogworkProject {
   code: string | null;
   /** Mô tả: chữ thuần giải thích dự án dùng cho việc gì; `null` khi chưa có. Không đưa vào bản lưu ClickUp. */
   description: string | null;
+  /** ID group chat Teams của Nhóm dự án (ADR 0018); `null` khi chưa gắn. Nhiều dự án dùng chung một nhóm được. */
+  chatId: string | null;
 }
 
 /** Tên các dự án đang dùng, giữ thứ tự: danh sách lượt ghi chấp nhận. */

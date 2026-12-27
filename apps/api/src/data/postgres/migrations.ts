@@ -455,6 +455,10 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE click_up_archives ADD COLUMN closed_at timestamptz;
   `,
+  // Nhóm dự án: ID group chat Teams của dự án (ADR 0018, issue #325). Dự án cũ để NULL.
+  `
+  ALTER TABLE logwork_projects ADD COLUMN chat_id text;
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

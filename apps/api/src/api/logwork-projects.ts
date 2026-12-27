@@ -1,5 +1,6 @@
 import type { LogworkProjectDto } from '@hr-portal/contract';
 import type { LogworkProject } from '../shared/model/logwork.js';
+import { groupChatIdOf } from '../shared/model/project-chat.js';
 import type { LogworkProjectConflict, LogworkProjectPatch } from '../shared/ports/repos.js';
 import type { SiteDeps } from '../site/deps.js';
 
@@ -9,6 +10,9 @@ export const MAX_PROJECT_DESCRIPTION = 500;
 const NAME_REQUIRED = 'Enter a project name.';
 const NAME_TOO_LONG = `Project name must be at most ${MAX_PROJECT_NAME} characters.`;
 const BAD_ACTIVE = 'Active must be true or false.';
+const BAD_CHAT =
+  'Enter the link or ID of a Teams group chat. The ID looks like 19:...@thread.v2. Channels and 1-1 chats are not supported.';
+const ADMIN_CHAT = 'This is the Admin group chat. Choose another group chat.';
 const NOTHING_TO_CHANGE = 'Nothing to change.';
 const BAD_ORDER = 'The project list has changed. Reload the page and try again.';
 const BAD_IDS = 'ids must be a list of project IDs.';
@@ -23,6 +27,7 @@ const toDto = (p: LogworkProject): LogworkProjectDto => ({
   active: p.active,
   code: p.code,
   description: p.description,
+  chatId: p.chatId,
 });
 
 /** Tên đã cắt khoảng trắng, hoặc câu lỗi. */
@@ -63,6 +68,14 @@ function optionalTextOf(value: unknown, rule: OptionalTextRule): { value: string
   return { value: text === '' ? null : text };
 }
 
+/** Nhóm dự án: ID hoặc URL group chat Teams, trả ID; rỗng hay `null` thành `null`. Không nhận Nhóm Admin (ADR 0018). */
+function chatIdOf(value: unknown, adminChatId: string | null): { value: string | null } | { error: string } {
+  if (value === null || (typeof value === 'string' && value.trim() === '')) return { value: null };
+  const id = typeof value === 'string' ? groupChatIdOf(value) : null;
+  if (id === null) return { error: BAD_CHAT };
+  return id === adminChatId ? { error: ADMIN_CHAT } : { value: id };
+}
+
 function conflictError(conflict: LogworkProjectConflict, fields: LogworkProjectPatch): string {
   return conflict === 'duplicate-code' ? duplicateCode(fields.code!) : duplicate(fields.name!);
 }
@@ -73,7 +86,7 @@ export async function projectList(deps: Pick<SiteDeps, 'logworkProjects'>): Prom
 
 /** Thêm vào cuối danh sách, đang dùng. */
 export async function addProject(
-  deps: Pick<SiteDeps, 'logworkProjects'>,
+  deps: Pick<SiteDeps, 'logworkProjects' | 'adminChatId'>,
   body: Record<string, unknown>,
 ): Promise<ProjectWrite<LogworkProjectDto>> {
   const parsed = nameOf(body.name);
@@ -82,18 +95,24 @@ export async function addProject(
   if ('error' in code) return { kind: 'invalid', error: code.error };
   const description = 'description' in body ? optionalTextOf(body.description, DESCRIPTION) : { value: null };
   if ('error' in description) return { kind: 'invalid', error: description.error };
-  const created = await deps.logworkProjects.add(parsed.name, { code: code.value, description: description.value });
+  const chatId = 'chatId' in body ? chatIdOf(body.chatId, deps.adminChatId) : { value: null };
+  if ('error' in chatId) return { kind: 'invalid', error: chatId.error };
+  const created = await deps.logworkProjects.add(parsed.name, {
+    code: code.value,
+    description: description.value,
+    chatId: chatId.value,
+  });
   return typeof created === 'string'
     ? { kind: 'invalid', error: conflictError(created, { name: parsed.name, code: code.value }) }
     : { kind: 'ok', value: toDto(created) };
 }
 
 /**
- * Đổi tên (`name`), đặt hoặc xóa mã ClickUp (`code`) và mô tả (`description`) (chuỗi rỗng là xóa) và/hoặc ngừng
- * dùng, dùng lại (`active`); trường không gửi thì giữ nguyên. Các dòng logwork đã có giữ tên cũ.
+ * Đổi tên (`name`), đặt hoặc xóa mã ClickUp (`code`), mô tả (`description`) và Nhóm dự án (`chatId`) (chuỗi rỗng là
+ * xóa) và/hoặc ngừng dùng, dùng lại (`active`); trường không gửi thì giữ nguyên. Các dòng logwork đã có giữ tên cũ.
  */
 export async function updateProject(
-  deps: Pick<SiteDeps, 'logworkProjects'>,
+  deps: Pick<SiteDeps, 'logworkProjects' | 'adminChatId'>,
   id: string,
   body: Record<string, unknown>,
 ): Promise<ProjectWrite<LogworkProjectDto>> {
@@ -116,6 +135,11 @@ export async function updateProject(
     const parsed = optionalTextOf(body.description, DESCRIPTION);
     if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
     patch.description = parsed.value;
+  }
+  if ('chatId' in body) {
+    const parsed = chatIdOf(body.chatId, deps.adminChatId);
+    if ('error' in parsed) return { kind: 'invalid', error: parsed.error };
+    patch.chatId = parsed.value;
   }
   if (Object.keys(patch).length === 0) return { kind: 'invalid', error: NOTHING_TO_CHANGE };
   const result = await deps.logworkProjects.update(id, patch);

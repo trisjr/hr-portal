@@ -37,9 +37,9 @@ afterEach(() => db.close());
 
 test('dự án, dòng logwork, bản nháp và bản lưu ClickUp còn nguyên mọi giá trị dưới tên mới', async () => {
   expect((await db.query('SELECT * FROM logwork_projects ORDER BY position')).rows).toEqual([
-    { id: 2, name: 'Internal', active: true, position: 1, code: null, description: null },
-    { id: 3, name: 'Dự án cũ', active: false, position: 2, code: 'OLD', description: null },
-    { id: 1, name: 'GLA Talent Platform', active: true, position: 3, code: 'GLA', description: 'Sản phẩm GLA' },
+    { id: 2, name: 'Internal', active: true, position: 1, code: null, description: null, chat_id: null },
+    { id: 3, name: 'Dự án cũ', active: false, position: 2, code: 'OLD', description: null, chat_id: null },
+    { id: 1, name: 'GLA Talent Platform', active: true, position: 3, code: 'GLA', description: 'Sản phẩm GLA', chat_id: null },
   ]);
   expect((await db.query('SELECT * FROM logwork_entries')).rows).toEqual([
     {
