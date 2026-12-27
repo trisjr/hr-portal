@@ -1,12 +1,12 @@
 # Triển khai bằng Dokploy
 
-Cách triển khai đang dùng: Dokploy build image từ `Dockerfile` ở gốc repo, chạy **đúng 1 container**, Traefik của Dokploy cấp HTTPS cho `hr-portal.nomad.id.vn`. Dữ liệu nằm trong một service PostgreSQL của Dokploy; file xuất công nằm trong volume `hr-portal-data` gắn vào `/data`. Những gì không nói ở đây (ý nghĩa biến, `import:hr`, CSP, đăng nhập, health check) giống [deploy.md](deploy.md); bỏ qua phần systemd và Caddy ở đó.
+Cách triển khai đang dùng: Dokploy build image từ `Dockerfile` ở gốc repo, chạy **đúng 1 container**, Traefik của Dokploy cấp HTTPS cho `hr.nomad.id.vn`. Dữ liệu nằm trong một service PostgreSQL của Dokploy; file xuất công nằm trong volume `hr-portal-data` gắn vào `/data`. Những gì không nói ở đây (ý nghĩa biến, `import:hr`, CSP, đăng nhập, health check) giống [deploy.md](deploy.md); bỏ qua phần systemd và Caddy ở đó.
 
 Image đã đặt sẵn `APP_ENV=production`, `NODE_ENV=production`, `DATA_DIR=/data`, `TRUST_PROXY=private`, chạy bằng user `node` và nghe cổng 3978. Header an toàn (CSP, HSTS, X-Frame-Options, Referrer-Policy, `no-store` cho `/api/*`) do app tự đặt, không cần middleware Traefik.
 
 ## 1. DNS
 
-Bản ghi `A` `hr-portal.nomad.id.vn` trỏ về IP VPS. Nếu dùng Cloudflare thì để **DNS only** (mây xám): bật proxy thì phần tử cuối của `X-Forwarded-For` là IP Cloudflare, giới hạn tốc độ theo IP sẽ gộp mọi người làm một.
+Bản ghi `A` `hr.nomad.id.vn` trỏ về IP VPS. Nếu dùng Cloudflare thì để **DNS only** (mây xám): bật proxy thì phần tử cuối của `X-Forwarded-For` là IP Cloudflare, giới hạn tốc độ theo IP sẽ gộp mọi người làm một.
 
 ## 2. Tạo PostgreSQL trong Dokploy
 
@@ -21,7 +21,7 @@ Cùng Project → **Create Service → Database → PostgreSQL**, đặt tên `h
    ```bash
    GO_LIVE_DATE=2026-12-07
    DATABASE_URL=<Internal Connection URL của hr-portal-db>
-   SITE_BASE_URL=https://hr-portal.nomad.id.vn
+   SITE_BASE_URL=https://hr.nomad.id.vn
    SESSION_SECRET=<openssl rand -hex 32>
    OWNER_EMAIL=<email Microsoft 365 của owner>
    NOTIFY_FLOW_URLS=<URL bản 1>,<URL bản 2>,...
@@ -39,7 +39,7 @@ Cùng Project → **Create Service → Database → PostgreSQL**, đặt tên `h
 
    Bắt buộc `stop-first`: jobs và dispatcher thông báo chạy trong tiến trình, hai container cùng lúc sẽ gửi thông báo đôi và chạy job hai lần trên cùng DB. Container cũ nhận SIGTERM và có 10 giây dừng gọn.
 6. **Advanced → Ports:** để trống. Chỉ Traefik được nói chuyện với container; `TRUST_PROXY=private` tin `X-Forwarded-For` từ mạng nội bộ nên không được mở cổng 3978 ra ngoài.
-7. **Domains:** Host `hr-portal.nomad.id.vn`, Path `/`, Container Port `3978`, bật **HTTPS**, Certificate **Let's Encrypt**.
+7. **Domains:** Host `hr.nomad.id.vn`, Path `/`, Container Port `3978`, bật **HTTPS**, Certificate **Let's Encrypt**.
 
 ## 4. Deploy lần đầu và nạp dữ liệu
 
@@ -68,9 +68,9 @@ hrportal import:hr --employees /import/nhan-vien.csv --leaves /import/nghi-phep.
 Kiểm tra:
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' https://hr-portal.nomad.id.vn/dang-nhap   # 200
-curl -s -o /dev/null -w '%{http_code}\n' https://hr-portal.nomad.id.vn/api/me      # 401
-curl -sI 'https://hr-portal.nomad.id.vn/auth/verify?token=x' | grep -i referrer     # same-origin
+curl -s -o /dev/null -w '%{http_code}\n' https://hr.nomad.id.vn/dang-nhap   # 200
+curl -s -o /dev/null -w '%{http_code}\n' https://hr.nomad.id.vn/api/me      # 401
+curl -sI 'https://hr.nomad.id.vn/auth/verify?token=x' | grep -i referrer     # same-origin
 ```
 
 ## 5. Vận hành
