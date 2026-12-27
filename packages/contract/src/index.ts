@@ -187,14 +187,16 @@ export interface PersonalAccessTokenDto {
   expired: boolean;
   /** `null` khi chưa dùng lần nào. */
   lastUsedAt: IsoDateTime | null;
+  /** Agent dùng token này gửi được Tin agent (ADR 0018). Chọn lúc tạo, không đổi được sau đó. */
+  canSendMessages: boolean;
 }
 
 /** Hạn chọn được khi tạo token cá nhân, theo ngày. */
 export const PERSONAL_ACCESS_TOKEN_LIFETIMES = [30, 60, 90] as const;
 
 /**
- * Kết quả tạo token (`POST /api/personal-tokens` với `{ name, days }`, `days` thuộc `PERSONAL_ACCESS_TOKEN_LIFETIMES`). Chỉ ở đây có
- * `secret`: trang hiện một lần rồi không lấy lại được.
+ * Kết quả tạo token (`POST /api/personal-tokens` với `{ name, days, canSendMessages? }`, `days` thuộc `PERSONAL_ACCESS_TOKEN_LIFETIMES`,
+ * không gửi `canSendMessages` là `false`). Chỉ ở đây có `secret`: trang hiện một lần rồi không lấy lại được.
  */
 export interface PersonalAccessTokenCreatedDto {
   token: PersonalAccessTokenDto;
@@ -646,6 +648,8 @@ export interface LogworkProjectDto {
   code: string | null;
   /** Mô tả: chữ thuần giải thích dự án dùng cho việc gì; `null` khi chưa có. */
   description: string | null;
+  /** ID group chat Teams của Nhóm dự án (ADR 0018); `null` khi chưa gắn. Lúc ghi gửi ID hoặc URL chat Teams. */
+  chatId: string | null;
 }
 
 /**

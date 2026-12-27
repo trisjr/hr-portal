@@ -1,8 +1,8 @@
 import { datasetCalendar } from '../dataset-loader.js';
 import type { AttendanceRecord } from '../../shared/model/attendance.js';
+import type { NotificationKind } from '../../shared/model/notification.js';
 import { sameUnit, unitNeedsHead } from '../../shared/model/unit.js';
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
-import type { CardIntent } from '../../shared/ports/card-sender.js';
 import type { ReportDataset } from '../../shared/ports/reports.js';
 import type { LocalDate } from '../../shared/time.js';
 import { LABELS } from '../labels.js';
@@ -100,7 +100,7 @@ export function dataErrors(dataset: ReportDataset, date: LocalDate, rules: Atten
 
 export interface NotificationFailure {
   recipient: string;
-  kind: CardIntent['kind'];
+  kind: NotificationKind;
   /** `null` khi thông báo vẫn `QUEUED` quá 15 phút, flow chưa ghi lỗi. */
   error: string | null;
 }

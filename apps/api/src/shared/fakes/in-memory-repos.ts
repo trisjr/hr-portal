@@ -455,7 +455,7 @@ export class InMemoryLogworkProjectRepo implements LogworkProjectRepo {
     const code = fields.code ?? null;
     const conflict = this.conflictOf({ name, code }, null);
     if (conflict !== null) return Promise.resolve(conflict);
-    const created = { id: String(++this.seq), name, active: true, code, description: fields.description ?? null };
+    const created = { id: String(++this.seq), name, active: true, code, description: fields.description ?? null, chatId: fields.chatId ?? null };
     this.projects.push(created);
     return Promise.resolve(copy(created));
   }
@@ -472,6 +472,7 @@ export class InMemoryLogworkProjectRepo implements LogworkProjectRepo {
       active: patch.active ?? current.active,
       code: patch.code === undefined ? current.code : patch.code,
       description: patch.description === undefined ? current.description : patch.description,
+      chatId: patch.chatId === undefined ? current.chatId : patch.chatId,
     };
     this.projects[i] = next;
     return Promise.resolve(copy(next));

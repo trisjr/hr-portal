@@ -6,15 +6,18 @@ import { addFromAgent, logDraftWrite } from '../bot/handlers/logwork.js';
 import { discardDraft, editDraft } from '../bot/handlers/logwork-draft.js';
 import { firstDayOf, lastDayOf, monthClosesAt, monthOf, previousMonthOf } from '../jobs/schedule.js';
 import { mustLogwork, type Employee } from '../shared/model/employee.js';
-import { agentProjectOptions, projectNameByCode, DRAFT_ID_PREFIX, type LogworkEntry } from '../shared/model/logwork.js';
+import { agentProjectOptions, projectByCode, DRAFT_ID_PREFIX, type LogworkEntry } from '../shared/model/logwork.js';
 import { addDays, dayOfWeek, localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
+import { CONTENT_MAX, LIMITS_NOTE, sendAgentMessage, TITLE_MAX } from './agent-message.js';
 import { TOOL_CALLS_PER_MINUTE, type ToolKind, type ToolRateLimiter } from './rate-limit.js';
 
 /** Người gọi `/mcp`: chủ token, lấy từ token chứ không từ input của tool. */
 export interface McpCaller {
   tokenId: string;
   actor: Employee;
+  /** Token được bật quyền gửi Tin agent (ADR 0018). */
+  canSendMessages: boolean;
 }
 
 const BAD_LIST_DATE = 'date must be a date in YYYY-MM-DD format, e.g. 2026-12-07.';
@@ -46,6 +49,9 @@ const RULES = [
   DRAFTS_ONLY,
 ].join(' ');
 
+/** Client như Claude hỏi người dùng xác nhận trước mỗi lượt gọi. */
+const ASK_USER = { 'anthropic/requiresUserInteraction': true };
+
 const READ_ONLY = { readOnlyHint: true, idempotentHint: true, openWorldHint: false } as const;
 
 const monthStatus = z.object({ month: z.string(), closesAt: z.string(), closed: z.boolean() });
@@ -61,7 +67,7 @@ const entry = z.object({
 /** Dòng logwork trong kết quả tool liệt kê: `detail` chỉ có khi agent xin `includeDetail`. */
 const listedLine = entry.extend({ detail: z.string().nullable().optional() });
 /** Dự án đang dùng có mã: agent gửi `code` làm `project`; `description` giải thích dự án, `null` khi chưa có. */
-const projectOption = z.object({ code: z.string(), name: z.string(), description: z.string().nullable() });
+const projectOption = z.object({ code: z.string(), name: z.string(), description: z.string().nullable(), hasChat: z.boolean() });
 const PROJECT_INPUT = 'The code of an active project, exactly as listed by get_logwork_context.';
 /** Chi tiết dòng logwork (#292): chỉ nằm trên HR Portal, không chép sang ClickUp. */
 const DETAIL_INPUT =
@@ -130,7 +136,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       `This is a Logwork line, not a draft, and it was not changed. You can edit or discard only drafts. Tell ${actor.fullName} to change the line on the Logwork page: ${logworkPage()}`,
     );
   /** Mã agent gửi đổi sang tên dự án để ghi lên dòng; không có dự án mang mã đó thì `null`. */
-  const projectNameOf = async (code: string) => projectNameByCode(await deps.logworkProjects.list(), code);
+  const projectNameOf = async (code: string) => projectByCode(await deps.logworkProjects.list(), code)?.name ?? null;
   const logDraft = (draftId: string, verb: 'editDraft' | 'discardDraft') =>
     logDraftWrite(deps, { personnelId: actor.personnelId, draftId, verb, tokenId: caller.tokenId });
 
@@ -139,7 +145,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
     {
       title: 'Get Logwork context',
       description:
-        "Who you act for, today in Asia/Ho_Chi_Minh, the active Logwork projects in Admin order (code to send as project, name, and a description of what the project covers or null), the close time of this month and last month, and all the person's drafts (flagged draft: not Logwork until the person confirms them on the Logwork page). Call this before writing Logwork.",
+        "Who you act for, today in Asia/Ho_Chi_Minh, the active Logwork projects in Admin order (code to send as project, name, a description of what the project covers or null, and hasChat: whether the project has a Teams group chat), the close time of this month and last month, and all the person's drafts (flagged draft: not Logwork until the person confirms them on the Logwork page). Call this before writing Logwork.",
       outputSchema: z.object({
         person: z.object({ personnelId: z.string(), fullName: z.string() }),
         required: z.boolean(),
@@ -345,8 +351,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       outputSchema: z.object({ deleted: z.boolean() }),
       // Bỏ lần hai trả isError: không idempotent.
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-      // Client như Claude hỏi người dùng xác nhận trước mỗi lượt xóa.
-      _meta: { 'anthropic/requiresUserInteraction': true },
+      _meta: ASK_USER,
     },
     async ({ draftId }) => {
       const limited = writeLimited();
@@ -356,6 +361,50 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       if (!result.ok) return failure(result.message);
       logDraft(draftId, 'discardDraft');
       return json({ deleted: true });
+    },
+  );
+}
+
+/** Đăng ký tool gửi Tin agent (ADR 0018); chỉ cho token có quyền gửi. Tính vào hạn mức ghi của token. */
+export function registerMessageTool(
+  server: McpServer,
+  deps: SiteDeps,
+  outbox: NonNullable<SiteDeps['agentMessages']>,
+  caller: McpCaller,
+  limiter: ToolRateLimiter,
+): void {
+  server.registerTool(
+    'send_teams_message',
+    {
+      title: 'Send a Teams message',
+      description: [
+        "Send one Teams message from the token owner to a project's group chat or to one colleague. It cannot be edited or recalled, so show the user the recipient and the full text and send only after they agree.",
+        'Send exactly one of project and person. project is the code of a project with hasChat true in get_logwork_context; everyone in that chat sees the message.',
+        'person is the email or short name of an active person, or the owner themselves. Ask the user when you do not know it: there is no tool to look people up.',
+        `title is 1 to ${TITLE_MAX} characters and content is 1 to ${CONTENT_MAX}. Line breaks, **bold** and lists work. Markdown links and images are refused: put one link in link, which becomes a button named after its host.`,
+        'The card always says who sent it and that an AI agent sent it; do not add a signature.',
+        'Send a new requestId for each new message and reuse it only to repeat the same call: a repeat never sends again, it returns the current status.',
+        LIMITS_NOTE,
+        'Returns status "queued" (accepted, not delivered yet), "sent" or "failed". Do not repeat the call just to wait for "sent".',
+      ].join(' '),
+      inputSchema: z.object({
+        project: z.string().optional().describe('Code of the project whose group chat gets the message, ignoring case. Leave out when sending person.'),
+        person: z.string().optional().describe('Email or short name of the colleague, ignoring case. Leave out when sending project.'),
+        title: z.string().describe(`Title, 1 to ${TITLE_MAX} characters.`),
+        content: z.string().describe(`Message text, 1 to ${CONTENT_MAX} characters.`),
+        link: z.string().optional().describe('Optional http or https URL for the button.'),
+        requestId: z.string().describe('A unique id for this message, e.g. a UUID. Reuse it only when repeating the same call.'),
+      }),
+      outputSchema: z.object({ status: z.enum(['queued', 'sent', 'failed']), message: z.string().optional() }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      _meta: ASK_USER,
+    },
+    async (input) => {
+      if (!limiter.take(caller.tokenId, 'write')) return failure(rateLimited('write'));
+      const result = await sendAgentMessage(deps, outbox, caller, input);
+      if (!result.ok) return failure(result.message);
+      const { status, message } = result;
+      return json({ status, ...(message === undefined ? {} : { message }) });
     },
   );
 }

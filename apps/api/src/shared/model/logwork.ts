@@ -84,6 +84,8 @@ export interface LogworkProject {
   code: string | null;
   /** Mô tả: chữ thuần giải thích dự án dùng cho việc gì; `null` khi chưa có. Không đưa vào bản lưu ClickUp. */
   description: string | null;
+  /** ID group chat Teams của Nhóm dự án (ADR 0018); `null` khi chưa gắn. Nhiều dự án dùng chung một nhóm được. */
+  chatId: string | null;
 }
 
 /** Tên các dự án đang dùng, giữ thứ tự: danh sách lượt ghi chấp nhận. */
@@ -105,19 +107,23 @@ export interface AgentProjectOption {
   code: string;
   name: string;
   description: string | null;
+  /** Dự án có Nhóm dự án (ADR 0018); agent không bao giờ thấy ID nhóm. */
+  hasChat: boolean;
 }
 
 /** Các dự án đang dùng có mã, giữ thứ tự: dự án chưa có mã thì agent không thấy và không chọn được. */
 export const agentProjectOptions = (projects: LogworkProject[]): AgentProjectOption[] =>
-  projects.flatMap(({ active, code, name, description }) => (active && code !== null ? [{ code, name, description }] : []));
+  projects.flatMap(({ active, code, name, description, chatId }) =>
+    active && code !== null ? [{ code, name, description, hasChat: chatId !== null }] : [],
+  );
 
 /**
- * Tên dự án có mã `code` (không phân biệt hoa thường, kể cả dự án ngừng dùng để lượt ghi báo đúng lỗi "ngừng
- * dùng"); không dự án nào có mã đó thì `null`.
+ * Dự án có mã `code` (không phân biệt hoa thường, kể cả dự án ngừng dùng để nơi gọi báo đúng lỗi "ngừng dùng");
+ * không dự án nào có mã đó thì `null`.
  */
-export function projectNameByCode(projects: LogworkProject[], code: string): string | null {
+export function projectByCode(projects: LogworkProject[], code: string): LogworkProject | null {
   const key = code.trim().toLowerCase();
-  return projects.find((p) => p.code?.toLowerCase() === key)?.name ?? null;
+  return projects.find((p) => p.code?.toLowerCase() === key) ?? null;
 }
 
 /**

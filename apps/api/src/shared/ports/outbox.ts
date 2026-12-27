@@ -19,7 +19,7 @@ export interface PendingNotification {
 export interface NotificationOutbox {
   /** `kind = 'LOGIN_LINK'`, `workDate` là ngày VN hiện tại. `key` đã có thì không làm gì. */
   enqueueLoginLink(n: { key: string; recipient: string; card: unknown }): Promise<void>;
-  /** Dòng `QUEUED` có `next_attempt_at <= now`: `LOGIN_LINK` trước, rồi theo `created_at` tăng. */
+  /** Dòng `QUEUED` có `next_attempt_at <= now`: `LOGIN_LINK` trước, Tin agent sau cùng (ADR 0018), mỗi nhóm theo `created_at` tăng. */
   listPending(limit: number, now: Date): Promise<PendingNotification[]>;
   /**
    * `SENT`; `LOGIN_LINK` bị xóa `card`. `messageId` khác `null` thì lưu lại. Thẻ đã bị thay sau lượt gửi này

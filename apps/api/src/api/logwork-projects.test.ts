@@ -11,9 +11,9 @@ const ADMIN = 'tnm020@tenomad.test';
 const CEO = 'tnm030@tenomad.test';
 const PATH = '/api/admin/logwork-projects';
 
-function setup() {
+function setup(adminChatId: string | null = null) {
   const h = createHarness({ now: vn(DAY, '17:40'), employees: FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL });
-  const app = createApi(h.siteDeps);
+  const app = createApi({ ...h.siteDeps, adminChatId });
   const send = async (method: string, path: string, body?: unknown, upn = ADMIN) =>
     app.request(path, {
       method,
@@ -36,7 +36,7 @@ describe('Dự án logwork do Admin quản lý (#67)', () => {
     const { send, add, checkOutProjects } = setup();
     const res = await send('POST', PATH, { name: '  HR Portal  ' });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ id: expect.any(String) as string, name: 'HR Portal', active: true, code: null, description: null });
+    expect(await res.json()).toEqual({ id: expect.any(String) as string, name: 'HR Portal', active: true, code: null, description: null, chatId: null });
     await add('Internal');
     expect(await checkOutProjects()).toEqual(['HR Portal', 'Internal']);
     expect(await (await send('GET', PATH)).json()).toEqual([
@@ -126,6 +126,7 @@ describe('Mã ClickUp của dự án (#244)', () => {
       active: true,
       code: 'BE',
       description: null,
+      chatId: null,
     });
     for (const [name, code] of [['Internal', '   '], ['Meeting', '']] as const) {
       expect(await (await send('POST', PATH, { name, code })).json()).toMatchObject({ name, code: null });
@@ -203,6 +204,7 @@ describe('Mô tả của dự án (#245)', () => {
       active: true,
       code: null,
       description: 'API, database.\nKhông gồm deploy.',
+      chatId: null,
     });
     for (const [name, description] of [['Internal', '   '], ['Meeting', '']] as const) {
       expect(await (await send('POST', PATH, { name, description })).json()).toMatchObject({ name, description: null });
@@ -250,5 +252,87 @@ describe('Mô tả của dự án (#245)', () => {
     const { send, add } = setup();
     const a = await add('Backend');
     expect(await (await send('PUT', `${PATH}/${a.id}`, { description: 'Server' }, CEO)).json()).toEqual({ ...a, description: 'Server' });
+  });
+});
+
+describe('Nhóm dự án (#325)', () => {
+  const CHAT = '19:0123456789abcdef0123456789abcdef@thread.v2';
+  const OTHER = '19:meeting_NjA3ZTk-x_1@thread.v2';
+  const ADMIN_CHAT = '19:ffffffffffffffffffffffffffffffff@thread.v2';
+  const ENCODED = encodeURIComponent(CHAT);
+
+  test('nhận ID hoặc URL chat Teams, đã mã hóa hay chưa, đều lưu cùng một ID; ô trống thì không có nhóm', async () => {
+    const { send } = setup(ADMIN_CHAT);
+    const forms = [
+      CHAT,
+      `  ${CHAT}  `,
+      ENCODED,
+      `https://teams.microsoft.com/l/chat/${ENCODED}/conversations?context=%7B%22contextType%22%3A%22chat%22%7D`,
+      `https://teams.microsoft.com/_#/conversations/${CHAT}?ctx=chat`,
+      `https://teams.cloud.microsoft/l/message/${ENCODED}/1765000000000`,
+    ];
+    for (const [i, chatId] of forms.entries()) {
+      const res = await send('POST', PATH, { name: `P${i}`, chatId });
+      expect(res.status, chatId).toBe(200);
+      expect(await res.json(), chatId).toMatchObject({ chatId: CHAT });
+    }
+    for (const [name, chatId] of [['Rỗng', ''], ['Trắng', '  '], ['Null', null]] as const) {
+      expect(await (await send('POST', PATH, { name, chatId })).json()).toMatchObject({ name, chatId: null });
+    }
+  });
+
+  test('sửa: đổi nhóm; không gửi thì giữ; chuỗi rỗng hay null thì gỡ; hai dự án dùng chung một nhóm', async () => {
+    const { send, add } = setup();
+    const a = await add('Backend');
+    const b = await add('Frontend');
+    expect(await (await send('PUT', `${PATH}/${a.id}`, { chatId: CHAT })).json()).toEqual({ ...a, chatId: CHAT });
+    expect(await (await send('PUT', `${PATH}/${b.id}`, { chatId: CHAT }, CEO)).json()).toEqual({ ...b, chatId: CHAT });
+    expect(await (await send('PUT', `${PATH}/${a.id}`, { code: 'BE' })).json()).toEqual({ ...a, code: 'BE', chatId: CHAT });
+    expect(await (await send('PUT', `${PATH}/${a.id}`, { chatId: OTHER })).json()).toEqual({ ...a, code: 'BE', chatId: OTHER });
+    expect(await (await send('PUT', `${PATH}/${a.id}`, { chatId: '' })).json()).toEqual({ ...a, code: 'BE', chatId: null });
+    expect(await (await send('PUT', `${PATH}/${b.id}`, { chatId: null })).json()).toEqual(b);
+  });
+
+  test('channel, chat 1-1, ID chép sai, nhiều ID, sai kiểu và Nhóm Admin: 400 kèm lý do, không đổi gì', async () => {
+    const { h, send, add } = setup(ADMIN_CHAT);
+    const a = await add('Backend');
+    const bad = [
+      '19:0123456789abcdef0123456789abcdef@thread.tacv2',
+      'https://teams.microsoft.com/l/channel/19%3Aabc%40thread.tacv2/General',
+      '19:11111111-2222-3333-4444-555555555555_66666666-7777-8888-9999-000000000000@unq.gbl.spaces',
+      '19:3A0123456789abcdef0123456789abcdef@thread.v2',
+      `${CHAT} ${OTHER}`,
+      `Nhóm: ${CHAT}`,
+      `${CHAT}.evil`,
+      'https://teams.microsoft.com/',
+      '%E0%A4%A',
+      'abc',
+      5,
+    ];
+    for (const chatId of bad) {
+      for (const res of [await send('PUT', `${PATH}/${a.id}`, { chatId }), await send('POST', PATH, { name: 'Ops', chatId })]) {
+        expect(res.status, String(chatId)).toBe(400);
+        expect(((await res.json()) as { error: string }).error).toContain('19:...@thread.v2');
+      }
+    }
+    const admin = await send('PUT', `${PATH}/${a.id}`, { chatId: encodeURIComponent(ADMIN_CHAT) });
+    expect(admin.status).toBe(400);
+    expect(await admin.json()).toEqual({ error: 'This is the Admin group chat. Choose another group chat.' });
+    expect(await h.repos.logworkProjects.list()).toEqual([a]);
+  });
+
+  test('Member nhận 403, không đổi gì; form logwork không có ID nhóm', async () => {
+    const { h, send, add } = setup();
+    const a = await add('Backend');
+    expect((await send('PUT', `${PATH}/${a.id}`, { chatId: CHAT }, MEMBER)).status).toBe(403);
+    expect(await h.repos.logworkProjects.list()).toEqual([a]);
+    await send('PUT', `${PATH}/${a.id}`, { chatId: CHAT });
+    for (const path of ['/api/today', '/api/logwork/2026-12']) {
+      const res = await send('GET', path, undefined, MEMBER);
+      expect(res.status).toBe(200);
+      const text = await res.text();
+      expect(text).toContain('Backend');
+      expect(text).not.toContain('thread.v2');
+    }
   });
 });

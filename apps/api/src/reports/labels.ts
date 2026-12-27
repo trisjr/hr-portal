@@ -1,5 +1,5 @@
 import { CARD_KIND_LABELS } from '../shared/model/enums.js';
-import type { CardIntent } from '../shared/ports/card-sender.js';
+import type { NotificationKind } from '../shared/model/notification.js';
 
 const plural = (n: number, word: string) => (n === 1 ? word : `${word}s`);
 
@@ -75,7 +75,7 @@ export const LABELS = {
     absentLine: (name: string, shift: string, workDate: string, status: string) =>
       `${name}: ${shift} shift on ${workDate}, ${status}`,
     missingLogworkLine: (name: string, workDate: string, status: string) => `${name}: ${workDate}, ${status}`,
-    notificationLine: (recipient: string, kind: CardIntent['kind'], error: string | null) =>
+    notificationLine: (recipient: string, kind: NotificationKind, error: string | null) =>
       `${recipient}: ${CARD_KIND_LABELS[kind]} (${error ?? 'not sent after 15 minutes'})`,
   },
   headDaily: {

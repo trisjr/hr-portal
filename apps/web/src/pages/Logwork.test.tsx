@@ -1167,6 +1167,7 @@ describe('Connect an AI agent', () => {
     expiresAt: '2027-03-01T02:30:00.000Z',
     expired: false,
     lastUsedAt: null,
+    canSendMessages: false,
     ...over,
   });
   const panel = () => screen.getByRole('dialog', { name: 'Connect an AI agent' });
@@ -1237,6 +1238,15 @@ describe('Connect an AI agent', () => {
     expect(within(panel()).queryByText('No tokens yet')).not.toBeInTheDocument();
   });
 
+  test('chỉ token có quyền gửi Tin agent mang dấu "Can send messages" (#326)', async () => {
+    setupAgent([token({ canSendMessages: true }), token({ id: 'T2', name: 'VS Code' })]);
+    renderRoute(`/logwork/${MONTH}`);
+    const list = within(await within(await openAgent()).findByRole('list', { name: 'Your tokens' }));
+    const [first, second] = list.getAllByRole('listitem');
+    expect(within(first!).getByText('Can send messages')).toBeInTheDocument();
+    expect(within(second!).queryByText('Can send messages')).not.toBeInTheDocument();
+  });
+
   test('chưa có token: trạng thái trống mời tạo token', async () => {
     setupAgent([]);
     renderRoute(`/logwork/${MONTH}`);
@@ -1280,7 +1290,7 @@ describe('Connect an AI agent', () => {
       fireEvent.click(form.getByRole('button', { name: 'Create' }));
 
       const dialog = within(await screen.findByRole('dialog', { name: 'Token created' }));
-      expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Claude Code laptop', days: 60 });
+      expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Claude Code laptop', days: 60, canSendMessages: false });
       expect(dialog.getByRole('textbox', { name: 'Token' })).toHaveValue(SECRET);
       expect(dialog.getByRole('textbox', { name: 'Claude Code command' })).toHaveValue(
         `claude mcp add --transport http --scope user hr-portal-logwork ${siteMcp} --header "Authorization: Bearer ${SECRET}"`,
@@ -1297,6 +1307,21 @@ describe('Connect an AI agent', () => {
       expect(dialog.queryByText(/mcp\.json entry/)).not.toBeInTheDocument();
       // Danh sách phía sau đã tải lại và có token mới.
       await waitFor(() => expect(callsTo(mock, TOKENS)).toHaveLength(2));
+    });
+
+    test('quyền gửi Tin agent (#326): công tắc mặc định tắt, nói rõ tin mang tên mình; bật thì gửi true', async () => {
+      const mock = setupAgent([], { 'POST /api/personal-tokens': () => json(created()) });
+      renderRoute(`/logwork/${MONTH}`);
+      await within(await openAgent()).findByText('No tokens yet');
+      const form = openCreate();
+      const send = form.getByRole('switch', { name: 'Send Teams messages' });
+      expect(send).not.toBeChecked();
+      expect(send).toHaveAccessibleDescription(/Every message carries your name/);
+      fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'Laptop' } });
+      fireEvent.click(send);
+      fireEvent.click(form.getByRole('button', { name: 'Create' }));
+      await screen.findByRole('dialog', { name: 'Token created' });
+      expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Laptop', days: 30, canSendMessages: true });
     });
 
     test('đóng dialog: secret biến mất; tải lại trang cũng không có lại', async () => {

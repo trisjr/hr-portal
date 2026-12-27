@@ -1,7 +1,7 @@
 // Migration mã tiếng Anh (ADR 0014, issue #219): DB dữ liệu cũ (giá trị enum là nhãn tiếng Việt) migrate sang mã.
 // Các ticket con thêm SQL vào migration `ENGLISH_CODES_VERSION` và thêm assert vào file này; seed đã phủ mọi bảng.
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { openMemoryDatabase } from '../testing/pglite-database.js';
+import { migrateTo, openMemoryDatabase } from '../testing/pglite-database.js';
 import { NotificationSender } from '../../notify/notification-sender.js';
 import { requestIdOf } from '../../shared/model/request.js';
 import { cardKey, type CardIntent } from '../../shared/ports/card-sender.js';
@@ -30,15 +30,6 @@ const EXPIRED_GRACE = 'REQ-20261202-TNM010-LATE_GRACE-Sáng';
 
 /** Mã HR giữ nguyên dù có dấu (ADR 0014). */
 const HR_CODES = new Set(['Ô']);
-
-/** Chạy các migration tới hết `version`, như DB production trước khi deploy bản mới. */
-async function migrateTo(db: Database, version: number): Promise<void> {
-  await db.exec('CREATE TABLE schema_version (version integer PRIMARY KEY, applied_at timestamptz NOT NULL)');
-  for (let v = 1; v <= version; v++) {
-    await db.exec(MIGRATIONS[v - 1]!);
-    await db.query('INSERT INTO schema_version (version, applied_at) VALUES ($1, now())', [v]);
-  }
-}
 
 /** Dữ liệu dạng cũ ở mọi bảng #219 đổi, có tham chiếu chéo đơn ↔ log ↔ thẻ (`bot_state`, `notifications`). */
 async function seedOldFormat(db: Database): Promise<void> {

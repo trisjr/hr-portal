@@ -47,13 +47,13 @@ describe('notificationCard', () => {
     expect(card.type).toBe('AdaptiveCard');
     expect(card.version).toBe('1.4');
     expect(card.actions).toHaveLength(1);
-    expect(card.actions[0].type).toBe('Action.OpenUrl');
-    expect(card.actions[0].url).toBe(linkFor(intent, BASE));
+    expect(card.actions[0]!.type).toBe('Action.OpenUrl');
+    expect(card.actions[0]!.url).toBe(linkFor(intent, BASE));
   });
 
-  const blocks = (card: { body: unknown[]; actions: [{ title: string }] }) => {
+  const blocks = (card: { body: unknown[]; actions: { title: string }[] }) => {
     const [heading, title, ...rest] = card.body as { text: string; weight?: string }[];
-    return { heading: heading!.text, bold: heading!.weight, title: title!.text, lines: rest.map((b) => b.text), button: card.actions[0].title };
+    return { heading: heading!.text, bold: heading!.weight, title: title!.text, lines: rest.map((b) => b.text), button: card.actions[0]!.title };
   };
   const view = (key: string) => blocks(notificationCard(intents[key]!, BASE));
 
@@ -81,7 +81,7 @@ describe('notificationCard', () => {
     expect(blocks(notificationCard(decided('Pending'), BASE)).lines).toEqual(['Pending by Ngọc at 09:12']);
     expect(blocks(notificationCard(decided('Rejected'), BASE)).lines).toEqual(['Rejected by Ngọc at 09:12']);
     expect(blocks(notificationCard(decided('Reopened'), BASE)).lines).toEqual(['Reopened by Ngọc at 09:12']);
-    expect(notificationCard(decided('Accepted'), BASE).actions[0].url).toBe(linkFor(intents.approval!, BASE));
+    expect(notificationCard(decided('Accepted'), BASE).actions[0]!.url).toBe(linkFor(intents.approval!, BASE));
   });
 
   test('câu chữ từng loại theo design mục 5.4', () => {

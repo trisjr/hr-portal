@@ -4,7 +4,7 @@ import { canUsePersonalAccessTokens, hashPersonalAccessToken } from '../shared/m
 import type { PersonalAccessTokenStore } from '../shared/ports/personal-access-tokens.js';
 import type { SiteDeps } from '../site/deps.js';
 import { createToolRateLimiter } from './rate-limit.js';
-import { registerLogworkTools, type McpCaller } from './tools.js';
+import { registerLogworkTools, registerMessageTool, type McpCaller } from './tools.js';
 
 export interface McpApp {
   app: Hono;
@@ -29,7 +29,7 @@ async function authenticate(deps: SiteDeps, store: PersonalAccessTokenStore, hea
   const actor = (await deps.employeeRepo.list()).find((e) => e.personnelId === token.personnelId) ?? null;
   if (!canUsePersonalAccessTokens(actor)) return null;
   await store.touch(token.id, now);
-  return { tokenId: token.id, actor };
+  return { tokenId: token.id, actor, canSendMessages: token.canSendMessages };
 }
 
 /**
@@ -43,7 +43,9 @@ export function createMcpApp(deps: SiteDeps): McpApp {
   const limiter = createToolRateLimiter(deps.clock);
   const handler = createMcpHandler(({ authInfo }) => {
     const server = new McpServer({ name: 'hr-portal-logwork', version: '1.0.0' });
-    registerLogworkTools(server, deps, authInfo!.extra!.caller as McpCaller, limiter);
+    const caller = authInfo!.extra!.caller as McpCaller;
+    registerLogworkTools(server, deps, caller, limiter);
+    if (caller.canSendMessages && deps.agentMessages) registerMessageTool(server, deps, deps.agentMessages, caller, limiter);
     return server;
   });
   const app = new Hono();

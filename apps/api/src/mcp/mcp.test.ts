@@ -170,8 +170,8 @@ describe('get_logwork_context', () => {
       required: true,
       today: '2026-12-07',
       projects: [
-        { code: 'MTG', name: 'Meeting', description: null },
-        { code: 'DEV', name: 'Dev', description: 'Viết và sửa code' },
+        { code: 'MTG', name: 'Meeting', description: null, hasChat: false },
+        { code: 'DEV', name: 'Dev', description: 'Viết và sửa code', hasChat: false },
       ],
       months: [
         { month: '2026-12', closesAt: '2027-01-01T03:30:00.000Z', closed: false },

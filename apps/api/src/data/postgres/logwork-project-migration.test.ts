@@ -1,8 +1,8 @@
 // Migration đổi tên hạng mục logwork thành dự án logwork (issue #299): chỉ đổi tên bảng, index, cột; dữ liệu giữ nguyên.
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { openMemoryDatabase } from '../testing/pglite-database.js';
+import { migrateTo, openMemoryDatabase } from '../testing/pglite-database.js';
 import type { Database } from './db.js';
-import { MIGRATIONS, migrate } from './migrations.js';
+import { migrate } from './migrations.js';
 
 /** Phiên bản ngay trước migration đổi tên. */
 const PREVIOUS = 26;
@@ -13,11 +13,7 @@ let db: Database;
 
 beforeEach(async () => {
   db = await openMemoryDatabase();
-  await db.exec('CREATE TABLE schema_version (version integer PRIMARY KEY, applied_at timestamptz NOT NULL)');
-  for (let version = 1; version <= PREVIOUS; version++) {
-    await db.exec(MIGRATIONS[version - 1]!);
-    await db.query('INSERT INTO schema_version (version, applied_at) VALUES ($1, now())', [version]);
-  }
+  await migrateTo(db, PREVIOUS);
   await db.exec(`
     INSERT INTO logwork_categories (name, active, position, code, description) VALUES
       ('GLA Talent Platform', true, 3, 'GLA', 'Sản phẩm GLA'),
@@ -37,9 +33,9 @@ afterEach(() => db.close());
 
 test('dự án, dòng logwork, bản nháp và bản lưu ClickUp còn nguyên mọi giá trị dưới tên mới', async () => {
   expect((await db.query('SELECT * FROM logwork_projects ORDER BY position')).rows).toEqual([
-    { id: 2, name: 'Internal', active: true, position: 1, code: null, description: null },
-    { id: 3, name: 'Dự án cũ', active: false, position: 2, code: 'OLD', description: null },
-    { id: 1, name: 'GLA Talent Platform', active: true, position: 3, code: 'GLA', description: 'Sản phẩm GLA' },
+    { id: 2, name: 'Internal', active: true, position: 1, code: null, description: null, chat_id: null },
+    { id: 3, name: 'Dự án cũ', active: false, position: 2, code: 'OLD', description: null, chat_id: null },
+    { id: 1, name: 'GLA Talent Platform', active: true, position: 3, code: 'GLA', description: 'Sản phẩm GLA', chat_id: null },
   ]);
   expect((await db.query('SELECT * FROM logwork_entries')).rows).toEqual([
     {

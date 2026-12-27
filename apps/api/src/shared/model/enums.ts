@@ -1,4 +1,5 @@
 // Các tập giá trị enum của model, dùng chung cho mọi lớp lưu trữ và báo cáo.
+import type { NotificationKind } from './notification.js';
 
 export const SHIFT_STATUSES = [
   'ON_TIME',
@@ -19,18 +20,8 @@ export const REQUEST_TYPES = ['LATE_GRACE', 'MISSING_PUNCH', 'NO_LOGWORK', 'ABSE
 export const REQUEST_STATUSES = ['OPEN', 'PENDING', 'ACCEPTED', 'REJECTED', 'EXPIRED', 'CANCELLED', 'HAS_LOGWORK'] as const;
 export const ADJUSTMENT_SOURCES = ['ADMIN_PROXY', 'ADMIN_DECISION', 'REOPENED', 'ABSENCE_CANCELLED', 'HAS_LOGWORK'] as const;
 export const BOT_STATE_KINDS = ['CONVERSATION', 'CARD'] as const;
-export const CARD_KINDS = [
-  'CHECK_IN',
-  'CHECK_OUT',
-  'APPROVAL',
-  'REPORT',
-  'EXPORT_READY',
-  'ADMIN_ALERT',
-  'ABSENT_SHIFT',
-  'ABSENT_DIGEST',
-] as const;
-/** Nhãn hiển thị của từng `CARD_KINDS`, để báo cáo không lộ mã. */
-export const CARD_KIND_LABELS: Record<(typeof CARD_KINDS)[number], string> = {
+/** Nhãn hiển thị của từng loại thông báo, để báo cáo không lộ mã. */
+export const CARD_KIND_LABELS: Record<NotificationKind, string> = {
   CHECK_IN: 'Check-in',
   CHECK_OUT: 'Check-out',
   APPROVAL: 'Approval',
@@ -39,6 +30,7 @@ export const CARD_KIND_LABELS: Record<(typeof CARD_KINDS)[number], string> = {
   ADMIN_ALERT: 'Alert',
   ABSENT_SHIFT: 'Absent shift',
   ABSENT_DIGEST: 'Absent shifts',
+  AGENT_MESSAGE: 'Agent message',
 };
 export const CARD_STATUSES = ['SENDING', 'SENT', 'FAILED'] as const;
 export const NOTIFICATION_STATUSES = ['QUEUED', 'SENT', 'FAILED'] as const;

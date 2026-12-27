@@ -14,9 +14,10 @@ interface Row {
   active: boolean;
   code: string | null;
   description: string | null;
+  chat_id: string | null;
 }
 
-const COLUMNS = 'id, name, active, code, description';
+const COLUMNS = 'id, name, active, code, description, chat_id';
 const UNIQUE_VIOLATION = '23505';
 const CODE_INDEX = 'logwork_projects_code';
 
@@ -26,6 +27,7 @@ const toProject = (r: Row): LogworkProject => ({
   active: r.active,
   code: r.code,
   description: r.description,
+  chatId: r.chat_id,
 });
 
 /** `value` đã có ở cột `column` của dự án khác `exceptId`, không phân biệt hoa thường. `column` chỉ là hằng, không lấy từ dữ liệu người dùng. */
@@ -75,10 +77,10 @@ export class PgLogworkProjectRepo implements LogworkProjectRepo {
         const conflict = await conflictOf(tx, { name, code }, null);
         if (conflict !== null) return conflict;
         const { rows } = await tx.query<Row>(
-          `INSERT INTO logwork_projects (name, active, position, code, description)
-           SELECT $1, true, COALESCE(MAX(position), 0) + 1, $2, $3 FROM logwork_projects
+          `INSERT INTO logwork_projects (name, active, position, code, description, chat_id)
+           SELECT $1, true, COALESCE(MAX(position), 0) + 1, $2, $3, $4 FROM logwork_projects
            RETURNING ${COLUMNS}`,
-          [name, code, description],
+          [name, code, description, fields.chatId ?? null],
         );
         return toProject(rows[0]!);
       })
@@ -94,11 +96,12 @@ export class PgLogworkProjectRepo implements LogworkProjectRepo {
         if (current.rows.length === 0) return 'not-found';
         const conflict = await conflictOf(tx, patch, key);
         if (conflict !== null) return conflict;
-        // $4, $6: có gửi mã, mô tả không; gửi `null` là xóa, nên không dùng COALESCE cho hai trường này.
+        // $4, $6, $8: có gửi mã, mô tả, Nhóm dự án không; gửi `null` là xóa, nên không dùng COALESCE cho các trường này.
         const { rows } = await tx.query<Row>(
           `UPDATE logwork_projects SET name = COALESCE($2, name), active = COALESCE($3, active),
              code = CASE WHEN $4 THEN $5 ELSE code END,
-             description = CASE WHEN $6 THEN $7 ELSE description END
+             description = CASE WHEN $6 THEN $7 ELSE description END,
+             chat_id = CASE WHEN $8 THEN $9 ELSE chat_id END
            WHERE id = $1 RETURNING ${COLUMNS}`,
           [
             key,
@@ -108,6 +111,8 @@ export class PgLogworkProjectRepo implements LogworkProjectRepo {
             patch.code ?? null,
             patch.description !== undefined,
             patch.description ?? null,
+            patch.chatId !== undefined,
+            patch.chatId ?? null,
           ],
         );
         return toProject(rows[0]!);

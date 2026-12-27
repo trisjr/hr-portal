@@ -18,12 +18,14 @@ const project = (
   active = true,
   code: string | null = null,
   description: string | null = null,
+  chatId: string | null = null,
 ): LogworkProjectDto => ({
   id,
   name,
   active,
   code,
   description,
+  chatId,
 });
 
 /** Danh sách sống trong mock: mỗi lần ghi thì GET sau trả bản mới. */
@@ -95,7 +97,7 @@ test('thêm dự án: gửi tên, đóng dialog, danh sách tải lại', async 
   fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Internal' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save project' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  expect(bodyOf(callsTo(s.mock, `POST ${API}`)[0]!)).toEqual({ name: 'Internal', code: '', description: '' });
+  expect(bodyOf(callsTo(s.mock, `POST ${API}`)[0]!)).toEqual({ name: 'Internal', code: '', description: '', chatId: '' });
   expect(await within(await table()).findByText('Internal')).toBeInTheDocument();
 });
 
@@ -126,7 +128,7 @@ test('sửa: dialog điền sẵn tên, gửi PUT với tên mới', async () =>
   fireEvent.change(input, { target: { value: 'Payroll' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'Payroll', code: '', description: '' });
+  expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'Payroll', code: '', description: '', chatId: '' });
   expect(await within(await table()).findByText('Payroll')).toBeInTheDocument();
 });
 
@@ -180,7 +182,7 @@ describe('Mã ClickUp (#244)', () => {
     fireEvent.change(within(dialog).getByLabelText('Code'), { target: { value: ' BE ' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save project' }));
     await waitFor(() => expect(callsTo(s.mock, `POST ${API}`)).toHaveLength(1));
-    expect(bodyOf(callsTo(s.mock, `POST ${API}`)[0]!)).toEqual({ name: 'Backend', code: 'BE', description: '' });
+    expect(bodyOf(callsTo(s.mock, `POST ${API}`)[0]!)).toEqual({ name: 'Backend', code: 'BE', description: '', chatId: '' });
   });
 
   test('sửa: dialog điền sẵn mã; xóa mã gửi chuỗi rỗng', async () => {
@@ -193,7 +195,7 @@ describe('Mã ClickUp (#244)', () => {
     fireEvent.change(code, { target: { value: '' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(callsTo(s.mock, `PUT ${API}/1`)).toHaveLength(1));
-    expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'Backend', code: '', description: '' });
+    expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'Backend', code: '', description: '', chatId: '' });
   });
 
   test('mã trùng: hiện lỗi server trong dialog', async () => {
@@ -232,6 +234,7 @@ describe('Mô tả (#245)', () => {
       name: 'Backend',
       code: '',
       description: 'API, database.\nKhông gồm deploy.',
+      chatId: '',
     });
   });
 
@@ -245,6 +248,54 @@ describe('Mô tả (#245)', () => {
     fireEvent.change(description, { target: { value: '' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(callsTo(s.mock, `PUT ${API}/1`)).toHaveLength(1));
-    expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'Backend', code: 'BE', description: '' });
+    expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'Backend', code: 'BE', description: '', chatId: '' });
+  });
+});
+
+describe('Nhóm dự án (#325)', () => {
+  const CHAT = '19:0123456789abcdef0123456789abcdef@thread.v2';
+
+  test('danh sách cho biết dự án nào có nhóm chat', async () => {
+    setup([project('1', 'Backend', true, 'BE', null, CHAT), project('2', 'Internal')]);
+    renderRoute(PATH);
+    expect(within(await rowOf('Backend')).getByText('Connected')).toBeInTheDocument();
+    expect(within(await rowOf('Internal')).queryByText('Connected')).not.toBeInTheDocument();
+  });
+
+  test('thêm dự án kèm link nhóm chat: gửi nguyên link, server tách ID', async () => {
+    const s = setup([], adminMe, { [`POST ${API}`]: () => json(project('1', 'Backend', true, null, null, CHAT)) });
+    renderRoute(PATH);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add project' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add project' });
+    const link = `https://teams.microsoft.com/l/chat/${encodeURIComponent(CHAT)}/conversations`;
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Backend' } });
+    fireEvent.change(within(dialog).getByLabelText('Teams group chat'), { target: { value: ` ${link} ` } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save project' }));
+    await waitFor(() => expect(callsTo(s.mock, `POST ${API}`)).toHaveLength(1));
+    expect(bodyOf(callsTo(s.mock, `POST ${API}`)[0]!)).toEqual({ name: 'Backend', code: '', description: '', chatId: link });
+  });
+
+  test('sửa: dialog điền sẵn ID; xóa thì gửi chuỗi rỗng', async () => {
+    const s = setup([project('1', 'Backend', true, null, null, CHAT)], adminMe, { [`PUT ${API}/1`]: () => json(project('1', 'Backend')) });
+    renderRoute(PATH);
+    fireEvent.click(within(await rowOf('Backend')).getByRole('button', { name: 'Edit Backend' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit project' });
+    const chat = within(dialog).getByLabelText('Teams group chat');
+    expect(chat).toHaveValue(CHAT);
+    fireEvent.change(chat, { target: { value: '' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(callsTo(s.mock, `PUT ${API}/1`)).toHaveLength(1));
+    expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'Backend', code: '', description: '', chatId: '' });
+  });
+
+  test('server từ chối ID: hiện lý do trong dialog, dialog vẫn mở', async () => {
+    const error = 'This is the Admin group chat. Choose another group chat.';
+    setup([project('1', 'Backend')], adminMe, { [`PUT ${API}/1`]: () => json({ error }, 400) });
+    renderRoute(PATH);
+    fireEvent.click(within(await rowOf('Backend')).getByRole('button', { name: 'Edit Backend' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit project' });
+    fireEvent.change(within(dialog).getByLabelText('Teams group chat'), { target: { value: CHAT } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(await within(dialog).findByText(error)).toBeInTheDocument();
   });
 });

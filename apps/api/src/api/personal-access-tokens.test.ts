@@ -42,6 +42,7 @@ describe('tạo và liệt kê token', () => {
       expiresAt: '2027-01-06T02:00:00.000Z',
       expired: false,
       lastUsedAt: null,
+      canSendMessages: false,
     });
 
     const res = await api('GET', '/api/personal-tokens', MEMBER);
@@ -49,7 +50,31 @@ describe('tạo và liệt kê token', () => {
     expect(text).not.toContain(created.secret);
     const list = JSON.parse(text) as PersonalAccessTokenDto[];
     expect(list).toEqual([created.token]);
-    expect(Object.keys(list[0]!).sort()).toEqual(['createdAt', 'expired', 'expiresAt', 'id', 'lastUsedAt', 'name']);
+    expect(Object.keys(list[0]!).sort()).toEqual(['canSendMessages', 'createdAt', 'expired', 'expiresAt', 'id', 'lastUsedAt', 'name']);
+  });
+
+  test('quyền gửi Tin agent (#326): bật lúc tạo thì có, tắt hay không gửi thì không; danh sách trả đúng từng token', async () => {
+    const { api, createToken } = await setupMcpServer({ now: NOW });
+    const on = await createToken(MEMBER, { name: 'Gửi được', canSendMessages: true });
+    const off = await createToken(MEMBER, { name: 'Tắt', canSendMessages: false });
+    const missing = await createToken(MEMBER, { name: 'Không gửi trường' });
+    expect([on, off, missing].map((c) => c.token.canSendMessages)).toEqual([true, false, false]);
+    expect(await (await api('GET', '/api/personal-tokens', MEMBER)).json()).toEqual([missing.token, off.token, on.token]);
+  });
+
+  test('quyền gửi không phải true hay false: 400, không tạo token; không có API đổi quyền sau khi tạo', async () => {
+    const { api, createToken } = await setupMcpServer({ now: NOW });
+    for (const canSendMessages of ['true', 1, null, {}]) {
+      const res = await api('POST', '/api/personal-tokens', MEMBER, { name: 'x', days: 30, canSendMessages });
+      expect(res.status, JSON.stringify(canSendMessages)).toBe(400);
+      expect(await res.json()).toEqual({ error: 'canSendMessages must be true or false.' });
+    }
+    expect(await (await api('GET', '/api/personal-tokens', MEMBER)).json()).toEqual([]);
+    const { token } = await createToken(MEMBER);
+    for (const method of ['PUT', 'PATCH', 'POST']) {
+      expect((await api(method, `/api/personal-tokens/${token.id}`, MEMBER, { canSendMessages: true })).status, method).toBe(404);
+    }
+    expect(await (await api('GET', '/api/personal-tokens', MEMBER)).json()).toEqual([token]);
   });
 
   test('token tới giờ hết hạn theo đồng hồ của service vẫn trong danh sách, có expired', async () => {

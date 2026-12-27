@@ -455,6 +455,25 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE click_up_archives ADD COLUMN closed_at timestamptz;
   `,
+  // Nhóm dự án: ID group chat Teams của dự án (ADR 0018, issue #325). Dự án cũ để NULL.
+  `
+  ALTER TABLE logwork_projects ADD COLUMN chat_id text;
+  `,
+  // Quyền gửi Tin agent của token cá nhân (ADR 0018, issue #326). Token cũ không có quyền.
+  `
+  ALTER TABLE personal_access_tokens ADD COLUMN can_send_messages boolean NOT NULL DEFAULT false;
+  `,
+  // Tin agent (ADR 0018, issue #327): người gửi, token và nguyên văn agent đã gửi; thông báo khác để NULL.
+  `
+  ALTER TABLE notifications
+    ADD COLUMN sender_id text,
+    ADD COLUMN token_id text,
+    ADD COLUMN agent_input jsonb;
+  `,
+  // Đếm Tin agent trong 5 phút gần nhất ở mỗi lượt gửi (issue #329).
+  `
+  CREATE INDEX notifications_agent_messages ON notifications (created_at) WHERE kind = 'AGENT_MESSAGE';
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

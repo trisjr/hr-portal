@@ -138,17 +138,18 @@ export interface LogworkDraftRepo {
 export type LogworkProjectConflict = 'duplicate-name' | 'duplicate-code';
 
 /**
- * Sửa dự án: trường không có trong patch thì giữ nguyên; `code: null` xóa mã, `description: null` xóa mô tả.
+ * Sửa dự án: trường không có trong patch thì giữ nguyên; `code: null` xóa mã, `description: null` xóa mô tả, `chatId: null` gỡ Nhóm dự án.
  */
 export interface LogworkProjectPatch {
   name?: string;
   active?: boolean;
   code?: string | null;
   description?: string | null;
+  chatId?: string | null;
 }
 
 /** Trường không bắt buộc khi thêm dự án; không gửi thì `null`. */
-export type LogworkProjectAddFields = Pick<LogworkProjectPatch, 'code' | 'description'>;
+export type LogworkProjectAddFields = Pick<LogworkProjectPatch, 'code' | 'description' | 'chatId'>;
 
 /**
  * Dự án logwork (issue #67). Tên không trùng nhau, mã ClickUp khác `null` cũng không trùng nhau, đều không phân biệt
@@ -160,7 +161,7 @@ export interface LogworkProjectRepo {
   /** Thêm vào cuối, đang dùng. Tên hoặc mã đã có thì trả xung đột (tên xét trước), không thêm. */
   add(name: string, fields?: LogworkProjectAddFields): Promise<LogworkProject | LogworkProjectConflict>;
   /**
-   * Đổi tên, mã ClickUp, mô tả, bật tắt `active`, giữ thứ tự. Tên hoặc mã thuộc dự án khác thì trả xung đột (tên xét
+   * Đổi tên, mã ClickUp, mô tả, Nhóm dự án, bật tắt `active`, giữ thứ tự. Tên hoặc mã thuộc dự án khác thì trả xung đột (tên xét
    * trước); khi đó không đổi gì.
    */
   update(id: string, patch: LogworkProjectPatch): Promise<LogworkProject | 'not-found' | LogworkProjectConflict>;

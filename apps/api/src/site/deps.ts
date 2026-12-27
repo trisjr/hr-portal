@@ -1,5 +1,6 @@
 import type { BotDeps } from '../bot/deps.js';
 import type { TimesheetSyncStart } from '../jobs/types.js';
+import type { AgentMessageStore } from '../shared/ports/agent-messages.js';
 import type { ClickUpPort } from '../shared/ports/clickup.js';
 import type { EventHub } from '../shared/ports/events.js';
 import type { ExportReader } from '../shared/ports/export-store.js';
@@ -30,8 +31,12 @@ export type SiteDeps = BotDeps & {
   /** Bản nháp logwork (ADR 0011): chỉ site và `/mcp` dùng; job, báo cáo, xuất công không bao giờ đọc. */
   logworkDrafts: LogworkDraftRepo;
   events: EventHub;
+  /** ID group chat Nhóm Admin (`NOTIFY_ADMIN_CHAT_ID`), `null` khi chưa cấu hình: không bao giờ được là Nhóm dự án (ADR 0018). */
+  adminChatId: string | null;
   /** Kho token cá nhân; `null` hoặc thiếu khi `MCP_ENABLED` tắt: `/mcp` và API token trả 404 (ADR 0010). */
   personalAccessTokens?: PersonalAccessTokenStore | null;
+  /** Kho Tin agent và cách báo dispatcher gửi ngay (ADR 0018); `null` hoặc thiếu thì `/mcp` không có tool gửi tin. */
+  agentMessages?: { store: AgentMessageStore; kick: () => void } | null;
   /** Admin chạy sync Bảng giờ ngay (`Jobs.syncTimesheetNow`); `null` hoặc thiếu khi chưa đặt `TIMESHEET_FLOW_URL`: route trả 404. */
   syncTimesheetNow?: ((requestedBy: string) => TimesheetSyncStart) | null;
 };

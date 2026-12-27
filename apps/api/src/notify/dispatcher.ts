@@ -64,7 +64,7 @@ export function createDispatcher(d: {
       const posted = await slot.client.post({ key: n.key, recipient: n.recipient, kind: n.kind, target: n.target, card: n.card });
       if (posted.ok) messageId = posted.messageId;
       if (posted.ok && n.target === 'group' && messageId === null) {
-        d.logger.error('Flow không trả messageId cho thẻ Nhóm Admin: thẻ này không cập nhật được sau khi quyết', { key: n.key });
+        d.logger.error('Flow không trả messageId cho tin vào group chat: tin này không cập nhật được, kiểm bước Response của flow', { key: n.key });
       }
       result = posted;
     } else {

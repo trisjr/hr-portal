@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { FakeClock } from '../../shared/fakes/fake-clock.js';
 import { parseLocalDate } from '../../shared/time.js';
 import { openTestDatabase } from '../testing/pglite.js';
+import { PgAgentMessageStore } from './agent-message-store.js';
 import { PgNotificationRepo } from './notification-repo.js';
 
 const d = parseLocalDate;
@@ -44,6 +45,29 @@ test('listPending xếp LOGIN_LINK trước thông báo thường dù vào sau',
     key: 'L1', recipient: 'a@x.com', kind: 'LOGIN_LINK', target: 'user', card, attempts: 0, createdAt: clock.now(), messageId: null, revision: 0,
   });
   expect(await repo.listPending(1, clock.now())).toHaveLength(1);
+});
+
+test('listPending: LOGIN_LINK, thông báo của HR Portal, rồi Tin agent; trong mỗi nhóm cũ trước (#329)', async () => {
+  const { clock, repo, db } = await setup();
+  const messages = new PgAgentMessageStore(db, clock);
+  const agentMessage = async (requestId: string) => {
+    const input = { project: null, person: 'a', title: requestId, content: 'x', link: null };
+    await messages.add({ senderId: 'TNM001', tokenId: '1', requestId, input, recipient: 'a@x.com', target: 'user', card: { requestId } });
+  };
+  const steps = [
+    () => agentMessage('A1'),
+    () => repo.enqueue(checkIn('N1')),
+    () => agentMessage('A2'),
+    () => repo.enqueueLoginLink({ key: 'L1', recipient: 'a@x.com', card }),
+    () => repo.enqueue(checkIn('N2')),
+    () => repo.enqueueLoginLink({ key: 'L2', recipient: 'b@x.com', card }),
+  ];
+  for (const step of steps) {
+    await step();
+    clock.advance(1_000);
+  }
+  const got = await repo.listPending(10, clock.now());
+  expect(got.map((n) => (n.kind === 'AGENT_MESSAGE' ? (n.card as { requestId: string }).requestId : n.key))).toEqual(['L1', 'L2', 'N1', 'N2', 'A1', 'A2']);
 });
 
 test('markAttemptFailed hẹn lại thì chờ tới mốc, null thì thành Lỗi', async () => {
