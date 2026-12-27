@@ -100,6 +100,40 @@ function copyOf(intent: CardIntent): Copy {
 /** Tiêu đề chung của mọi thẻ: tin đến từ "Workflows", nên dòng này cho người nhận biết là của HR Portal. */
 const HEADING = { type: 'TextBlock', text: '[HR PORTAL - TENOMAD]', weight: 'Bolder', size: 'Medium', wrap: true };
 
+const isListItem = (line: string) => /^\s*([-*+]|\d+[.)])\s/.test(line);
+
+/**
+ * Nội dung Tin agent cho một TextBlock: Teams chỉ hiểu `\n` giữa các mục danh sách, chỗ khác phải là `\n\n` mới xuống
+ * dòng. Dòng ngoài danh sách bỏ thụt đầu, để Markdown không coi là khối code.
+ */
+function teamsText(content: string): string {
+  const lines = content.split(/\r\n|\r|\n/).filter((line) => line.trim() !== '');
+  return lines
+    .map((line, i) => {
+      if (i === 0) return line;
+      const inList = isListItem(line) && isListItem(lines[i - 1]!);
+      return `${inList ? '\n' : '\n\n'}${isListItem(line) ? line : line.trimStart()}`;
+    })
+    .join('');
+}
+
+/** Thẻ Tin agent (ADR 0018): dòng người gửi do server thêm; nút ghi tên miền của `link`, không có link thì không có nút. */
+export function agentMessageCard(m: { title: string; content: string; link: string | null; senderName: string }) {
+  const url = m.link === null ? null : new URL(m.link);
+  return {
+    type: 'AdaptiveCard',
+    $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+    version: '1.4',
+    body: [
+      HEADING,
+      { type: 'TextBlock', text: m.title.replace(/\s+/g, ' '), weight: 'Bolder', wrap: true },
+      { type: 'TextBlock', text: teamsText(m.content), wrap: true },
+      { type: 'TextBlock', text: `Sent by ${m.senderName} via AI agent`, isSubtle: true, separator: true, wrap: true },
+    ],
+    actions: url === null ? [] : [{ type: 'Action.OpenUrl', title: `Open ${url.host}`, url: url.href }],
+  };
+}
+
 /** Thẻ gửi link đăng nhập (spec mục 7). */
 export function loginLinkCard(url: string): NotificationCard {
   return {

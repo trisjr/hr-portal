@@ -19,6 +19,7 @@ import { createReportBuilder, createReportDatasetLoader } from './reports/index.
 import { clockFromConfig } from './shared/clock.js';
 import { createTimesheetFlowClient } from './timesheet/flow-client.js';
 import type { Config } from './shared/config.js';
+import type { AgentMessageStore } from './shared/ports/agent-messages.js';
 import type { AppRepos } from './shared/ports/app-repos.js';
 import type { CardSender } from './shared/ports/card-sender.js';
 import type { ClickUpPort } from './shared/ports/clickup.js';
@@ -35,11 +36,13 @@ import type { SiteDeps } from './site/deps.js';
 import { createLoginService } from './site/login-service.js';
 
 /** Adapter chung của lõi (trừ kênh gửi thẻ và cổng Bảng giờ, `buildService` tự dựng) cộng phần riêng của production. */
-export interface ServicePorts extends Omit<CoreAdapters, 'cards' | 'timesheet'> {
+export interface ServicePorts extends Omit<CoreAdapters, 'cards' | 'timesheet' | 'agentMessages'> {
   outbox: NotificationOutbox;
   loginStore: LoginStore;
   /** Các bản flow gửi thông báo; ít nhất một. */
   flows: FlowClient[];
+  /** Kho Tin agent; bỏ trống thì `/mcp` không có tool gửi tin. */
+  agentMessages?: AgentMessageStore;
 }
 
 export interface Service {
@@ -80,6 +83,8 @@ export interface CoreAdapters {
   timesheet?: TimesheetPort;
   /** Kho token cá nhân; chỉ dùng khi `config.mcp.enabled` (`MCP_ENABLED` bật). */
   personalAccessTokens?: PersonalAccessTokenStore;
+  /** Gửi Tin agent; `buildService` ghép kho với dispatcher. */
+  agentMessages?: SiteDeps['agentMessages'];
   /** Mặc định: `clockFromConfig(config)` (giờ dev khi có `DEV_CLOCK_START`). */
   clock?: Clock;
   logger?: BotLogger;
@@ -188,6 +193,7 @@ export function buildCore(config: Config, adapters: CoreAdapters): Core {
     events,
     adminChatId: config.notify.adminChatId,
     personalAccessTokens: config.mcp.enabled ? (adapters.personalAccessTokens ?? null) : null,
+    agentMessages: adapters.agentMessages ?? null,
     syncTimesheetNow: config.timesheet === null ? null : (requestedBy) => current.syncTimesheetNow(requestedBy),
   };
   return {
@@ -231,6 +237,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     clickUp: ports.clickUp,
     timesheetFetch: ports.timesheetFetch,
     personalAccessTokens: ports.personalAccessTokens,
+    agentMessages: ports.agentMessages ? { store: ports.agentMessages, kick: () => dispatcher.kick() } : null,
     clock,
     logger,
   });

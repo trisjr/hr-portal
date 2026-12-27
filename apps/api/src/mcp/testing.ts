@@ -1,6 +1,7 @@
 // Chỉ test dùng: server đã ghép (`createServer`) trên harness, với kho token cá nhân trên PGlite và client MCP SDK trong tiến trình.
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { PersonalAccessTokenCreatedDto } from '@hr-portal/contract';
+import type { Hono } from 'hono';
 import { onTestFinished } from 'vitest';
 import { OWNER_EMAIL } from '../bot/testing/fixtures.js';
 import { PgPersonalAccessTokenStore } from '../data/postgres/personal-access-token-store.js';
@@ -14,6 +15,21 @@ import { sessionCookie, stubLogin, TEST_ORIGIN } from '../site/testing.js';
 
 /** Bản giao thức client dùng: `legacy` là 2025-11-25 (mặc định của client SDK), còn lại là bản 2026. */
 export type McpVersion = 'legacy' | '2026-07-28';
+
+/** Client MCP SDK nói chuyện với `/mcp` của `app` ngay trong tiến trình (không mở cổng); tự đóng khi hết test. */
+export async function connectMcp(app: Pick<Hono, 'fetch'>, secret: string, version: McpVersion = 'legacy') {
+  const client = new Client(
+    { name: 'test', version: '0.0.0' },
+    version === 'legacy' ? {} : { versionNegotiation: { mode: { pin: version } } },
+  );
+  const transport = new StreamableHTTPClientTransport(new URL('/mcp', TEST_ORIGIN), {
+    fetch: (url, init) => Promise.resolve(app.fetch(new Request(url, init))),
+    requestInit: { headers: { Authorization: `Bearer ${secret}` } },
+  });
+  onTestFinished(() => client.close());
+  await client.connect(transport);
+  return { client, protocolVersion: () => transport.protocolVersion };
+}
 
 /**
  * `t` là harness (`clock`, `repos` gốc, `logger`, `employee()`); `deps` là `siteDeps` của nó, không ClickUp, không Bảng giờ.
@@ -65,20 +81,7 @@ export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?:
     return (await res.json()) as PersonalAccessTokenCreatedDto;
   };
 
-  /** Client MCP SDK nói chuyện với `/mcp` ngay trong tiến trình (không mở cổng); tự đóng khi hết test. */
-  const connect = async (secret: string, version: McpVersion = 'legacy') => {
-    const client = new Client(
-      { name: 'test', version: '0.0.0' },
-      version === 'legacy' ? {} : { versionNegotiation: { mode: { pin: version } } },
-    );
-    const transport = new StreamableHTTPClientTransport(new URL('/mcp', TEST_ORIGIN), {
-      fetch: (url, init) => Promise.resolve(app.fetch(new Request(url, init))),
-      requestInit: { headers: { Authorization: `Bearer ${secret}` } },
-    });
-    onTestFinished(() => client.close());
-    await client.connect(transport);
-    return { client, protocolVersion: () => transport.protocolVersion };
-  };
+  const connect = (secret: string, version?: McpVersion) => connectMcp(app, secret, version);
 
   /** Một request JSON-RPC thô tới `/mcp` (bản 2025), để xem mã HTTP. */
   const rawMcp = (headers: Record<string, string>, method = 'tools/list') =>

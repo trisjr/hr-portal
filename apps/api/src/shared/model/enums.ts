@@ -29,8 +29,8 @@ export const CARD_KINDS = [
   'ABSENT_SHIFT',
   'ABSENT_DIGEST',
 ] as const;
-/** Nhãn hiển thị của từng `CARD_KINDS`, để báo cáo không lộ mã. */
-export const CARD_KIND_LABELS: Record<(typeof CARD_KINDS)[number], string> = {
+/** Nhãn hiển thị của từng `CARD_KINDS` và của Tin agent, để báo cáo không lộ mã. */
+export const CARD_KIND_LABELS: Record<(typeof CARD_KINDS)[number] | 'AGENT_MESSAGE', string> = {
   CHECK_IN: 'Check-in',
   CHECK_OUT: 'Check-out',
   APPROVAL: 'Approval',
@@ -39,6 +39,7 @@ export const CARD_KIND_LABELS: Record<(typeof CARD_KINDS)[number], string> = {
   ADMIN_ALERT: 'Alert',
   ABSENT_SHIFT: 'Absent shift',
   ABSENT_DIGEST: 'Absent shifts',
+  AGENT_MESSAGE: 'Agent message',
 };
 export const CARD_STATUSES = ['SENDING', 'SENT', 'FAILED'] as const;
 export const NOTIFICATION_STATUSES = ['QUEUED', 'SENT', 'FAILED'] as const;

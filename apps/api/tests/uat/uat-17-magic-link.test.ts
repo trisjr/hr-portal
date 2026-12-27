@@ -7,22 +7,14 @@
  * `login_tokens` không chứa token thô).
  */
 import { mkdtempSync } from 'node:fs';
-import { createServer as createHttpServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MeDto } from '@hr-portal/contract';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
 import type { Database } from '../../src/data/postgres/db.js';
-import { createPgRepos, type PgRepos } from '../../src/data/postgres/index.js';
-import { openTestDatabase } from '../../src/data/testing/pglite.js';
-import { createFlowClient } from '../../src/notify/flow-client.js';
-import { createServer } from '../../src/server.js';
-import { buildService, type Service } from '../../src/service.js';
+import { FLOW_SECRET, startFlow, startService, type Flow } from '../../src/notify/testing.js';
 import { FakeClock } from '../../src/shared/fakes/fake-clock.js';
-import { testConfig } from '../../src/shared/testing/config.js';
-import { newEmployee } from '../../src/shared/testing/fixtures.js';
 import { parseLocalDate } from '../../src/shared/time.js';
 import { loadReport } from '../../src/site/reports.js';
 import { postForm, TEST_ORIGIN } from '../../src/site/testing.js';
@@ -30,52 +22,9 @@ import { listOf } from './support.js';
 
 const D = parseLocalDate('2026-12-08');
 const BASE = TEST_ORIGIN;
-const SECRET = 'flow-secret-uat-17';
 const MEMBER = 'tnm001@tenomad.test';
 const ADMIN = 'tnm020@tenomad.test';
 const MIN = 60_000;
-
-// Site gốc của `testConfig` là `TEST_ORIGIN` (= `BASE`).
-const config = testConfig({
-  goLiveDate: D,
-  ownerEmail: 'owner@tenomad.test',
-  notify: { flowUrls: [], flowSecret: SECRET, adminChatId: null },
-});
-
-interface FlowCall {
-  secret: string | undefined;
-  body: { key: string; recipient: string; kind: string; card: { actions?: { url: string }[] } };
-}
-
-/** Máy chủ HTTP giả đóng vai flow: sai secret thì 401, đúng thì ghi lại body và trả 200. */
-async function startFlow() {
-  const calls: FlowCall[] = [];
-  const server: Server = createHttpServer((req, res) => {
-    let raw = '';
-    req.on('data', (chunk: Buffer) => (raw += chunk.toString()));
-    req.on('end', () => {
-      const secret = req.headers['x-hr-secret'] as string | undefined;
-      if (secret !== SECRET) {
-        res.writeHead(401).end();
-        return;
-      }
-      calls.push({ secret, body: JSON.parse(raw) as FlowCall['body'] });
-      res.writeHead(200).end();
-    });
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/flow`;
-  let closed = false;
-  const close = () => {
-    if (closed) return Promise.resolve();
-    closed = true;
-    server.closeAllConnections();
-    return new Promise<void>((resolve) => server.close(() => resolve()));
-  };
-  return { calls, url, close };
-}
-
-type Flow = Awaited<ReturnType<typeof startFlow>>;
 
 /** Dọn sau mỗi ca: dừng service, đóng DB, tắt flow giả. */
 const cleanups: (() => Promise<void>)[] = [];
@@ -84,54 +33,16 @@ async function cleanup() {
 }
 
 const PEOPLE = [
-  { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', email: MEMBER, unit: 'Ocean' as string | null, role: 'Member' as const },
-  { personnelId: 'TNM020', fullName: 'Hoàng Admin', email: ADMIN, unit: null as string | null, role: 'Admin' as const },
+  { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', email: MEMBER, unitName: 'Ocean', role: 'Member' as const, logworkRequired: false },
+  { personnelId: 'TNM020', fullName: 'Hoàng Admin', email: ADMIN, role: 'Admin' as const, logworkRequired: false },
 ];
 
-/**
- * Service trên `db` (không truyền thì một DB mới, nạp sẵn nhân viên), gửi thông báo tới `flowUrl`.
- * `stop` không đóng DB, để lần khởi động sau dùng lại đúng DB đó.
- */
-async function startService(dir: string, flowUrl: string, clock: FakeClock, existing?: Database) {
-  const db = existing ?? (await openTestDatabase());
-  if (!existing) cleanups.push(() => db.close());
-  const pg: PgRepos = await createPgRepos({
-    db,
-    exportsDir: join(dir, 'exports'),
-    baseUrl: BASE,
-    clock,
-    create: !existing,
-  });
-  if (!existing) {
-    // employees.unit_id có khóa ngoại tới units: tạo Unit trước rồi dùng id thật.
-    const ocean = await pg.repos.units.add('Ocean');
-    for (const p of PEOPLE) {
-      await pg.writer.upsertEmployee(
-        newEmployee({ ...p, unit: p.unit === null ? null : { id: ocean!.id, name: ocean!.name }, logworkRequired: false }),
-      );
-    }
-  }
-  const service: Service = await buildService(config, {
-    repos: pg.repos,
-    outbox: pg.outbox,
-    loginStore: pg.loginStore,
-    exportReader: pg.exportReader,
-    hrWriter: pg.writer,
-    flows: [createFlowClient({ url: flowUrl, secret: SECRET, clock })],
-    clock,
-    logger: { info: () => undefined, error: () => undefined },
-  });
-  await service.cache.refresh();
-  const app = createServer(service.siteDeps, service.login, { distDir: join(dir, 'khong-co-dist') });
-  let stopped = false;
-  const stop = async () => {
-    if (stopped) return;
-    stopped = true;
-    await service.jobs.stop();
-    await service.dispatcher.stop();
-  };
-  cleanups.push(stop);
-  return { pg, service, app, stop };
+/** `startService` với nhân viên của UAT này; DB mới thì đóng khi dọn. */
+async function startUat(dir: string, flowUrl: string, clock: FakeClock, db?: Database) {
+  const s = await startService({ dir, flowUrl, clock, db, people: PEOPLE });
+  if (!db) cleanups.push(() => s.pg.db.close());
+  cleanups.push(s.stop);
+  return s;
 }
 
 const tempDir = () => mkdtempSync(join(tmpdir(), 'hr-portal-uat17-'));
@@ -140,14 +51,14 @@ const verify = (app: Parameters<typeof postForm>[0], token: string) => postForm(
 
 describe('UAT #17: magic link qua flow giả, trên Postgres', () => {
   let flow: Flow;
-  let s: Awaited<ReturnType<typeof startService>>;
+  let s: Awaited<ReturnType<typeof startUat>>;
   let link: URL;
   let session: string | undefined;
 
   beforeAll(async () => {
     flow = await startFlow();
     cleanups.push(flow.close);
-    s = await startService(tempDir(), flow.url, new FakeClock(vn(D, '09:00')));
+    s = await startUat(tempDir(), flow.url, new FakeClock(vn(D, '09:00')));
   });
   afterAll(cleanup);
 
@@ -161,7 +72,7 @@ describe('UAT #17: magic link qua flow giả, trên Postgres', () => {
 
     expect(flow.calls).toHaveLength(1);
     const [call] = flow.calls;
-    expect(call!.secret).toBe(SECRET);
+    expect(call!.secret).toBe(FLOW_SECRET);
     expect(call!.body).toMatchObject({ recipient: MEMBER, kind: 'LOGIN_LINK' });
     link = new URL(call!.body.card.actions![0]!.url);
     expect(`${link.origin}${link.pathname}`).toBe(`${BASE}/auth/verify`);
@@ -200,7 +111,7 @@ describe('UAT #17: flow chết và khởi động lại', () => {
     const flow = await startFlow();
     await flow.close();
     const clock = new FakeClock(vn(D, '07:50'));
-    const s = await startService(tempDir(), flow.url, clock);
+    const s = await startUat(tempDir(), flow.url, clock);
     await s.service.jobs.bootstrap();
     clock.set(vn(D, '08:00'));
     // Slot 08:00 ghi thông báo Check-in và gọi `kick`; `drain` này chờ chính lượt đó (lần thử 1).
@@ -247,7 +158,7 @@ describe('UAT #17: flow chết và khởi động lại', () => {
     const clock = new FakeClock(vn(D, '09:00'));
     const dead = await startFlow();
     await dead.close();
-    const first = await startService(dir, dead.url, clock);
+    const first = await startUat(dir, dead.url, clock);
 
     await postForm(first.app, '/auth/request', { email: MEMBER, returnTo: '/' });
     await first.pg.repos.notifications.enqueue({
@@ -276,7 +187,7 @@ describe('UAT #17: flow chết và khởi động lại', () => {
     const flow = await startFlow();
     cleanups.push(flow.close);
     clock.advance(2 * MIN);
-    const second = await startService(dir, flow.url, clock, first.pg.db);
+    const second = await startUat(dir, flow.url, clock, first.pg.db);
     await second.service.dispatcher.drain();
 
     expect(flow.calls.map((c) => c.body.key).sort()).toEqual(pending.map((r) => r.key).sort());

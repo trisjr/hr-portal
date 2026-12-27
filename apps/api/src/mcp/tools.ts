@@ -9,12 +9,15 @@ import { mustLogwork, type Employee } from '../shared/model/employee.js';
 import { agentProjectOptions, projectNameByCode, DRAFT_ID_PREFIX, type LogworkEntry } from '../shared/model/logwork.js';
 import { addDays, dayOfWeek, localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
+import { CONTENT_MAX, sendAgentMessage, TITLE_MAX } from './agent-message.js';
 import { TOOL_CALLS_PER_MINUTE, type ToolKind, type ToolRateLimiter } from './rate-limit.js';
 
 /** Người gọi `/mcp`: chủ token, lấy từ token chứ không từ input của tool. */
 export interface McpCaller {
   tokenId: string;
   actor: Employee;
+  /** Token được bật quyền gửi Tin agent (ADR 0018). */
+  canSendMessages: boolean;
 }
 
 const BAD_LIST_DATE = 'date must be a date in YYYY-MM-DD format, e.g. 2026-12-07.';
@@ -45,6 +48,9 @@ const RULES = [
   SHIFT_RULE,
   DRAFTS_ONLY,
 ].join(' ');
+
+/** Client như Claude hỏi người dùng xác nhận trước mỗi lượt gọi. */
+const ASK_USER = { 'anthropic/requiresUserInteraction': true };
 
 const READ_ONLY = { readOnlyHint: true, idempotentHint: true, openWorldHint: false } as const;
 
@@ -345,8 +351,7 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       outputSchema: z.object({ deleted: z.boolean() }),
       // Bỏ lần hai trả isError: không idempotent.
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-      // Client như Claude hỏi người dùng xác nhận trước mỗi lượt xóa.
-      _meta: { 'anthropic/requiresUserInteraction': true },
+      _meta: ASK_USER,
     },
     async ({ draftId }) => {
       const limited = writeLimited();
@@ -356,6 +361,47 @@ export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: 
       if (!result.ok) return failure(result.message);
       logDraft(draftId, 'discardDraft');
       return json({ deleted: true });
+    },
+  );
+}
+
+/** Đăng ký tool gửi Tin agent (ADR 0018); chỉ cho token có quyền gửi. Tính vào hạn mức ghi của token. */
+export function registerMessageTool(
+  server: McpServer,
+  deps: SiteDeps,
+  outbox: NonNullable<SiteDeps['agentMessages']>,
+  caller: McpCaller,
+  limiter: ToolRateLimiter,
+): void {
+  server.registerTool(
+    'send_teams_message',
+    {
+      title: 'Send a Teams message',
+      description: [
+        'Send one Teams message from the token owner to one colleague. It cannot be edited or recalled, so show the user the recipient and the full text and send only after they agree.',
+        'person is the email or short name of an active person, or the owner themselves. Ask the user when you do not know it: there is no tool to look people up.',
+        `title is 1 to ${TITLE_MAX} characters and content is 1 to ${CONTENT_MAX}. Line breaks, **bold** and lists work. Markdown links and images are refused: put one link in link, which becomes a button named after its host.`,
+        'The card always says who sent it and that an AI agent sent it; do not add a signature.',
+        'Send a new requestId for each new message and reuse it only to repeat the same call: a repeat never sends again, it returns the current status.',
+        'Returns status "queued" (accepted, not delivered yet), "sent" or "failed". Do not repeat the call just to wait for "sent".',
+      ].join(' '),
+      inputSchema: z.object({
+        person: z.string().describe('Email or short name of the colleague, ignoring case.'),
+        title: z.string().describe(`Title, 1 to ${TITLE_MAX} characters.`),
+        content: z.string().describe(`Message text, 1 to ${CONTENT_MAX} characters.`),
+        link: z.string().optional().describe('Optional http or https URL for the button.'),
+        requestId: z.string().describe('A unique id for this message, e.g. a UUID. Reuse it only when repeating the same call.'),
+      }),
+      outputSchema: z.object({ status: z.enum(['queued', 'sent', 'failed']), message: z.string().optional() }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      _meta: ASK_USER,
+    },
+    async (input) => {
+      if (!limiter.take(caller.tokenId, 'write')) return failure(rateLimited('write'));
+      const result = await sendAgentMessage(deps, outbox, caller, input);
+      if (!result.ok) return failure(result.message);
+      const { status, message } = result;
+      return json({ status, ...(message === undefined ? {} : { message }) });
     },
   );
 }

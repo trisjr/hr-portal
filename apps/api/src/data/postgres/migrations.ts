@@ -463,6 +463,13 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE personal_access_tokens ADD COLUMN can_send_messages boolean NOT NULL DEFAULT false;
   `,
+  // Tin agent (ADR 0018, issue #327): người gửi, token và nguyên văn agent đã gửi; thông báo khác để NULL.
+  `
+  ALTER TABLE notifications
+    ADD COLUMN sender_id text,
+    ADD COLUMN token_id text,
+    ADD COLUMN agent_input jsonb;
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */
