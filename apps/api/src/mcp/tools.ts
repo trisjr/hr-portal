@@ -9,7 +9,7 @@ import { mustLogwork, type Employee } from '../shared/model/employee.js';
 import { agentProjectOptions, projectNameByCode, DRAFT_ID_PREFIX, type LogworkEntry } from '../shared/model/logwork.js';
 import { addDays, dayOfWeek, localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
-import { CONTENT_MAX, sendAgentMessage, TITLE_MAX } from './agent-message.js';
+import { CONTENT_MAX, LIMITS_NOTE, sendAgentMessage, TITLE_MAX } from './agent-message.js';
 import { TOOL_CALLS_PER_MINUTE, type ToolKind, type ToolRateLimiter } from './rate-limit.js';
 
 /** Người gọi `/mcp`: chủ token, lấy từ token chứ không từ input của tool. */
@@ -384,6 +384,7 @@ export function registerMessageTool(
         `title is 1 to ${TITLE_MAX} characters and content is 1 to ${CONTENT_MAX}. Line breaks, **bold** and lists work. Markdown links and images are refused: put one link in link, which becomes a button named after its host.`,
         'The card always says who sent it and that an AI agent sent it; do not add a signature.',
         'Send a new requestId for each new message and reuse it only to repeat the same call: a repeat never sends again, it returns the current status.',
+        LIMITS_NOTE,
         'Returns status "queued" (accepted, not delivered yet), "sent" or "failed". Do not repeat the call just to wait for "sent".',
       ].join(' '),
       inputSchema: z.object({

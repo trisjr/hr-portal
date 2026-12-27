@@ -78,7 +78,7 @@ export class PgNotificationRepo implements NotificationRepo, NotificationOutbox 
   async listPending(limit: number, now: Date): Promise<PendingNotification[]> {
     const { rows } = await this.db.query<Row>(
       `SELECT * FROM notifications WHERE status = 'QUEUED' AND next_attempt_at <= $1
-       ORDER BY kind = $2 DESC, created_at, key COLLATE "C" LIMIT $3`,
+       ORDER BY CASE kind WHEN $2 THEN 0 WHEN 'AGENT_MESSAGE' THEN 2 ELSE 1 END, created_at, key COLLATE "C" LIMIT $3`,
       [now, LOGIN_LINK, limit],
     );
     return rows.map((r) => ({

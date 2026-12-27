@@ -470,6 +470,10 @@ export const MIGRATIONS: readonly string[] = [
     ADD COLUMN token_id text,
     ADD COLUMN agent_input jsonb;
   `,
+  // Đếm Tin agent trong 5 phút gần nhất ở mỗi lượt gửi (issue #329).
+  `
+  CREATE INDEX notifications_agent_messages ON notifications (created_at) WHERE kind = 'AGENT_MESSAGE';
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

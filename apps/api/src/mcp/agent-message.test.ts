@@ -11,7 +11,7 @@ import { FakeClock } from '../shared/fakes/fake-clock.js';
 import { hashPersonalAccessToken } from '../shared/model/personal-access-token.js';
 import { parseLocalDate } from '../shared/time.js';
 import { loadReport } from '../site/reports.js';
-import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
+import { postForm, sessionCookie, TEST_ORIGIN } from '../site/testing.js';
 import { connectMcp } from './testing.js';
 
 const D = parseLocalDate('2026-12-08');
@@ -365,6 +365,115 @@ describe('gọi lại và trạng thái', () => {
     expect(await t.delivered()).toHaveLength(1);
     expect(await t.stored()).toHaveLength(1);
     expect(t.s.logs).toHaveLength(1);
+  });
+});
+
+describe('hạn mức 5 phút và thứ tự gửi (#329)', () => {
+  /** Gửi `n` tin liên tiếp, requestId `<prefix><i>`; trả trạng thái từng lượt, `null` khi bị từ chối. */
+  const sendMany = async (send: (over: Record<string, unknown>) => Promise<ToolResult>, prefix: string, n: number) => {
+    const out: (string | null)[] = [];
+    for (let i = 0; i < n; i++) out.push(status(await send({ requestId: `${prefix}${i}` })) ?? null);
+    return out;
+  };
+  const queued = (n: number) => Array<string>(n).fill('queued');
+
+  test('một người 5 tin mỗi 5 phút, tính chung mọi token và cả tin vào Nhóm dự án; tin thứ 6 bị từ chối, qua 5 phút gửi lại được', async () => {
+    const t = await setup();
+    await t.s.pg.repos.logworkProjects.add('Web', { code: 'WEB', chatId: '19:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@thread.v2' });
+    const one = await t.agent(AN);
+    const two = await t.agent(AN);
+    expect(await sendMany(one.send, 'a', 2)).toEqual(queued(2));
+    t.clock.advance(MIN);
+    expect(await sendMany((over) => two.send({ ...over, project: 'WEB', person: undefined }), 'b', 3)).toEqual(queued(3));
+    expect(await t.delivered()).toHaveLength(5);
+    await expectRefused(t, two.send({ requestId: 'c' }), /this person has already sent 5 messages in the last 5 minutes\. Wait/);
+    await expectRefused(t, one.send({ requestId: 'c' }), /this person has already sent 5/);
+
+    // Hai tin đầu vừa đủ 5 phút: còn đúng hai chỗ, gửi lại bằng requestId đã bị từ chối được.
+    t.clock.advance(4 * MIN - 1);
+    await expectRefused(t, one.send({ requestId: 'c' }), /this person has already sent 5/);
+    t.clock.advance(1);
+    expect(await sendMany(one.send, 'c', 2)).toEqual(queued(2));
+    await t.delivered();
+    await expectRefused(t, one.send({ requestId: 'd' }), /this person has already sent 5/);
+  });
+
+  test('cả công ty 10 tin mỗi 5 phút: tin thứ 11 bị từ chối kể cả người chưa gửi tin nào', async () => {
+    const t = await setup();
+    expect(await sendMany((await t.agent(AN)).send, 'r', 5)).toEqual(queued(5));
+    expect(await sendMany((await t.agent(BINH)).send, 'r', 5)).toEqual(queued(5));
+    expect(await t.delivered()).toHaveLength(10);
+    const admin = await t.agent(ADMIN);
+    await expectRefused(t, admin.send(), /whole company has already sent 10 agent messages/);
+    t.clock.advance(5 * MIN);
+    expect(status(await admin.send())).toBe('queued');
+  });
+
+  test('lượt bị từ chối và lượt gọi lại không tính; đang hết hạn mức thì gọi lại vẫn trả trạng thái', async () => {
+    const t = await setup();
+    const { send } = await t.agent(AN);
+    for (let i = 0; i < 6; i++) await send({ person: 'ai-do', requestId: `x${i}` });
+    expect(await sendMany(send, 'r', 4)).toEqual(queued(4));
+    await t.delivered();
+    for (let i = 0; i < 3; i++) expect(status(await send({ requestId: 'r0' }))).toBe('sent');
+    expect(status(await send({ requestId: 'r4' }))).toBe('queued');
+    await t.delivered();
+    await expectRefused(t, send({ requestId: 'r5' }), /this person has already sent 5/);
+    expect(status(await send({ requestId: 'r0' }))).toBe('sent');
+  });
+
+  test('hạn mức còn nguyên sau khi service khởi động lại', async () => {
+    const t = await setup();
+    const first = await t.agent(AN);
+    expect(await sendMany(first.send, 'r', 5)).toEqual(queued(5));
+    await t.delivered();
+    await t.s.stop();
+    const again = await t.start(t.s.pg.db);
+    const { client } = await connectMcp(again.app, first.secret);
+    const r = (await client.callTool({ name: 'send_teams_message', arguments: { ...MESSAGE, requestId: 'r5' } })) as ToolResult;
+    expect(r).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('already sent 5') as string }] });
+  });
+
+  test('gọi cùng lúc không vượt hạn mức nào', async () => {
+    const t = await setup();
+    const agents = [await t.agent(AN), await t.agent(BINH), await t.agent(ADMIN)];
+    const results = await Promise.all(agents.flatMap((a) => Array.from({ length: 7 }, (_, i) => a.send({ requestId: `r${i}` }))));
+    expect(results.filter((r) => !r.isError)).toHaveLength(10);
+    const rows = await t.stored();
+    expect(rows).toHaveLength(10);
+    for (const id of ['TNM001', 'TNM002', 'TNM020']) expect(rows.filter((r) => r.sender_id === id).length).toBeLessThanOrEqual(5);
+    expect(await t.delivered()).toHaveLength(10);
+  });
+
+  test('thông báo của HR Portal và link đăng nhập đi trước Tin agent dù vào sau, không bị giới hạn và không tính vào hạn mức', async () => {
+    const t = await setup();
+    const { send } = await t.agent(AN);
+    const enqueue = (key: string) =>
+      t.s.pg.repos.notifications.enqueue({ key, recipient: BINH, target: 'user', workDate: D, kind: 'CHECK_IN', card: {} });
+    for (let i = 0; i < 12; i++) await enqueue(`TRUOC-${i}`);
+    await t.delivered();
+    // Flow báo 429: mọi thứ dồn lại trong hàng đợi, Tin agent vào trước.
+    t.flow.reply.status = 429;
+    expect(await sendMany(send, 'r', 5)).toEqual(queued(5));
+    await t.s.service.dispatcher.drain();
+    t.clock.advance(1000);
+    for (let i = 0; i < 4; i++) await enqueue(`SAU-${i}`);
+    await postForm(t.s.app, '/auth/request', { email: BINH, returnTo: '/' });
+    await t.s.service.dispatcher.drain();
+    t.flow.reply.status = 200;
+    t.flow.calls.length = 0;
+    t.clock.advance(MIN);
+    const kinds = (await t.delivered()).map((c) => c.kind);
+    // Dispatcher gửi mỗi lượt 5 tin song song, nên chỉ thứ tự giữa các lượt là chắc chắn.
+    expect(kinds.slice(0, 5).sort()).toEqual(['CHECK_IN', 'CHECK_IN', 'CHECK_IN', 'CHECK_IN', 'LOGIN_LINK']);
+    expect(kinds.slice(5)).toEqual(Array(5).fill('AGENT_MESSAGE'));
+  });
+
+  test('mô tả tool nói cả hai hạn mức', async () => {
+    const t = await setup();
+    const { client } = await t.agent(AN);
+    const tool = (await client.listTools()).tools.find((x) => x.name === 'send_teams_message')!;
+    expect(tool.description).toContain('5 messages per person and 10 for the whole company in any 5 minutes');
   });
 });
 

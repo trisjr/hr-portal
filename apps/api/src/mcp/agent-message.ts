@@ -2,7 +2,7 @@ import { agentMessageCard } from '../notify/notification-card.js';
 import type { Employee } from '../shared/model/employee.js';
 import { isLogworkLink } from '../shared/model/logwork.js';
 import type { NotificationTarget } from '../shared/model/notification.js';
-import type { AgentMessage, AgentMessageInput } from '../shared/ports/agent-messages.js';
+import { AGENT_MESSAGE_LIMITS, type AgentMessage, type AgentMessageInput } from '../shared/ports/agent-messages.js';
 import type { SiteDeps } from '../site/deps.js';
 
 export const TITLE_MAX = 100;
@@ -21,6 +21,14 @@ const UNKNOWN_PROJECT = 'No project has this code. Send the code of a project wi
 const INACTIVE_PROJECT = 'This project is no longer active, so messages cannot be sent to its chat.';
 const NO_CHAT = 'This project has no Teams group chat. An Admin can add one on the Logwork projects page.';
 const ADMIN_CHAT = 'The chat of this project is the Admin chat, which agents cannot message. An Admin must set another chat for the project.';
+const LIMIT_MINUTES = AGENT_MESSAGE_LIMITS.windowMs / 60_000;
+/** Lượt bị từ chối không được lưu, nên gửi lại bằng chính `requestId` đó được. */
+const LIMITED = {
+  person: `Not sent: this person has already sent ${AGENT_MESSAGE_LIMITS.perPerson} messages in the last ${LIMIT_MINUTES} minutes. Wait a few minutes, then make the same call again.`,
+  company: `Not sent: the whole company has already sent ${AGENT_MESSAGE_LIMITS.company} agent messages in the last ${LIMIT_MINUTES} minutes. Wait a few minutes, then make the same call again.`,
+};
+/** Hạn mức, nói cho agent trong mô tả tool. */
+export const LIMITS_NOTE = `Limits: ${AGENT_MESSAGE_LIMITS.perPerson} messages per person and ${AGENT_MESSAGE_LIMITS.company} for the whole company in any ${LIMIT_MINUTES} minutes. Over a limit, wait a few minutes before trying again.`;
 const FAILED = 'Teams did not accept this message. Tell the user. To try again, send it with a new requestId.';
 
 /**
@@ -94,8 +102,8 @@ async function recipientOf(
 const idOf = (s: string | undefined) => s?.trim().toLowerCase() || null;
 
 /**
- * Nhận một Tin agent của `sender` (ADR 0018) vào hàng đợi, không chờ Teams. Lượt gọi lại cùng `requestId` được nhận ra
- * trước khi tìm nơi nhận, nên vẫn trả trạng thái khi người nhận đã nghỉ hay dự án đã đổi nhóm. Chỉ tin mới được nhận mới ghi log, không kèm
+ * Nhận một Tin agent của `sender` (ADR 0018) vào hàng đợi khi còn hạn mức, không chờ Teams. Lượt gọi lại cùng `requestId` được nhận ra
+ * trước khi tìm nơi nhận và kiểm hạn mức, nên vẫn trả trạng thái khi người nhận đã nghỉ hay dự án đã đổi nhóm. Chỉ tin mới được nhận mới ghi log, không kèm
  * nội dung.
  */
 export async function sendAgentMessage(
@@ -118,7 +126,7 @@ export async function sendAgentMessage(
   if (existing !== null) return repeated(existing, input);
   const to = await recipientOf(deps, input);
   if ('error' in to) return refused(to.error);
-  const { added, message } = await store.add({
+  const result = await store.add({
     senderId: sender.personnelId,
     tokenId,
     requestId: r.requestId,
@@ -126,6 +134,8 @@ export async function sendAgentMessage(
     ...to,
     card: agentMessageCard({ ...input, senderName: sender.fullName }),
   });
+  if ('limited' in result) return refused(LIMITED[result.limited]);
+  const { added, message } = result;
   // Lượt gọi lại chạy cùng lúc đã thêm trước.
   if (!added) return repeated(message, input);
   deps.logger.info('Nhận Tin agent qua MCP', { senderId: sender.personnelId, target: to.target, key: message.key, tokenId });
