@@ -459,6 +459,10 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE logwork_projects ADD COLUMN chat_id text;
   `,
+  // Quyền gửi Tin agent của token cá nhân (ADR 0018, issue #326). Token cũ không có quyền.
+  `
+  ALTER TABLE personal_access_tokens ADD COLUMN can_send_messages boolean NOT NULL DEFAULT false;
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

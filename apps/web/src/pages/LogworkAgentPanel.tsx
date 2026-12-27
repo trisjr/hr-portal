@@ -29,6 +29,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDateTime, formatDayMonthYear } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
@@ -87,22 +88,24 @@ function CopyField({ label, value, hint, multiline = false }: { label: string; v
 type Failure = { title: string; message: string; retry: () => void };
 
 /**
- * Dialog tạo token: tên và hạn, rồi hiện secret một lần cùng cấu hình cho Claude Code và VS Code. Dialog chỉ dựng khi mở,
+ * Dialog tạo token: tên, hạn và quyền gửi Tin agent (mặc định tắt), rồi hiện secret một lần cùng cấu hình cho Claude Code và VS Code. Dialog chỉ dựng khi mở,
  * nên đóng là mất secret: không có đường nào lấy lại.
  */
 function CreateTokenDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const [name, setName] = useState('');
   const [days, setDays] = useState<(typeof LIFETIMES)[number]>(LIFETIMES[0]);
+  const [canSendMessages, setCanSendMessages] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [created, setCreated] = useState<PersonalAccessTokenCreatedDto | null>(null);
   const lifetimeId = useId();
+  const sendId = useId();
 
   const create = () => {
     if (busy) return;
     setBusy(true);
     setFailure(null);
-    api.post<PersonalAccessTokenCreatedDto>('/api/personal-tokens', { name: name.trim(), days }).then(
+    api.post<PersonalAccessTokenCreatedDto>('/api/personal-tokens', { name: name.trim(), days, canSendMessages }).then(
       (result) => {
         setBusy(false);
         setCreated(result);
@@ -150,6 +153,17 @@ function CreateTokenDialog({ onClose, onCreated }: { onClose: () => void; onCrea
                     </Button>
                   ))}
                 </div>
+              </div>
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-col gap-1">
+                  <label htmlFor={sendId} className="text-sm font-medium">
+                    Send Teams messages
+                  </label>
+                  <p id={`${sendId}-hint`} className="text-xs text-muted-foreground">
+                    Lets the agent message colleagues and project chats. Every message carries your name. You cannot change this later.
+                  </p>
+                </div>
+                <Switch id={sendId} aria-describedby={`${sendId}-hint`} checked={canSendMessages} onCheckedChange={setCanSendMessages} />
               </div>
               {failure !== null && (
                 <ErrorState title={failure.title} onRetry={failure.retry} className="py-4">
@@ -224,6 +238,7 @@ function TokenRow({
       <p className="col-start-1 row-start-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-sm font-medium [overflow-wrap:anywhere]">{token.name}</span>
         {token.expired && <Badge variant="destructive">Expired</Badge>}
+        {token.canSendMessages && <Badge variant="secondary">Can send messages</Badge>}
       </p>
       <p className="col-start-1 row-start-2 flex flex-col gap-x-4 gap-y-0.5 text-xs text-muted-foreground @xl:flex-row @xl:flex-wrap [&_time]:text-[0.93em]">
         {token.lastUsedAt === null ? (

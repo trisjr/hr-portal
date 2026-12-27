@@ -195,16 +195,16 @@ let tokens: PersonalAccessTokenDto[] =
   params.get('tokens') === '0'
     ? []
     : [
-        { id: 'T1', name: 'Claude Code laptop', createdAt: ago(26), expiresAt: ago(26 - 90 * 24), expired: false, lastUsedAt: ago(3) },
-        { id: 'T2', name: 'VS Code on the shared build machine in the Hanoi office (Ubuntu 24.04)', createdAt: ago(85 * 24), expiresAt: ago(-5 * 24), expired: false, lastUsedAt: ago(50) },
-        { id: 'T3', name: 'Copilot CLI', createdAt: ago(4), expiresAt: ago(4 - 30 * 24), expired: false, lastUsedAt: null },
-        { id: 'T4', name: 'Old laptop', createdAt: ago(40 * 24), expiresAt: ago(10 * 24), expired: true, lastUsedAt: ago(12 * 24) },
+        { id: 'T1', name: 'Claude Code laptop', createdAt: ago(26), expiresAt: ago(26 - 90 * 24), expired: false, lastUsedAt: ago(3), canSendMessages: true },
+        { id: 'T2', name: 'VS Code on the shared build machine in the Hanoi office (Ubuntu 24.04)', createdAt: ago(85 * 24), expiresAt: ago(-5 * 24), expired: false, lastUsedAt: ago(50), canSendMessages: true },
+        { id: 'T3', name: 'Copilot CLI', createdAt: ago(4), expiresAt: ago(4 - 30 * 24), expired: false, lastUsedAt: null, canSendMessages: false },
+        { id: 'T4', name: 'Old laptop', createdAt: ago(40 * 24), expiresAt: ago(10 * 24), expired: true, lastUsedAt: ago(12 * 24), canSendMessages: false },
       ];
 
 function personalTokens(url: URL, init?: RequestInit): Promise<Response> {
   if (init?.method === 'POST') {
-    const { name, days } = JSON.parse(init.body as string) as { name: string; days: number };
-    const token = { id: `T${++seq}`, name, createdAt: ago(0), expiresAt: ago(-days * 24), expired: false, lastUsedAt: null };
+    const { name, days, canSendMessages } = JSON.parse(init.body as string) as { name: string; days: number; canSendMessages: boolean };
+    const token = { id: `T${++seq}`, name, createdAt: ago(0), expiresAt: ago(-days * 24), expired: false, lastUsedAt: null, canSendMessages };
     tokens = [token, ...tokens];
     return json({ token, secret: 'hrp_dev_0123456789abcdefghijklmnopqrstuv' } satisfies PersonalAccessTokenCreatedDto);
   }

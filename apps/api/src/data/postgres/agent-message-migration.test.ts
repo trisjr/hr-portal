@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { openMemoryDatabase } from '../testing/pglite-database.js';
 import type { Database } from './db.js';
 import { MIGRATIONS, migrate } from './migrations.js';
+import { PgPersonalAccessTokenStore } from './personal-access-token-store.js';
 
 /** Phiên bản ngay trước các migration của Tin agent. */
 const PREVIOUS = 29;
@@ -33,7 +34,21 @@ test('dự án cũ giữ nguyên mọi giá trị và chưa có Nhóm dự án (
   ]);
 });
 
+test('token cũ còn nguyên và không gửi được Tin agent (#326)', async () => {
+  await db.exec(`
+    INSERT INTO personal_access_tokens (personnel_id, name, token_hash, created_at, expires_at) VALUES
+      ('TNM001', 'Claude Code laptop', 'hash-1', '2026-12-01T02:00:00Z', '2027-03-01T02:00:00Z'),
+      ('TNM002', 'VS Code', 'hash-2', '2026-12-02T02:00:00Z', '2027-03-02T02:00:00Z');
+  `);
+  await migrate(db);
+  const store = new PgPersonalAccessTokenStore(db);
+  const now = new Date('2026-12-27T02:00:00Z');
+  expect(await store.findUsable('hash-1', now)).toMatchObject({ personnelId: 'TNM001', name: 'Claude Code laptop', canSendMessages: false });
+  expect(await store.findUsable('hash-2', now)).toMatchObject({ personnelId: 'TNM002', name: 'VS Code', canSendMessages: false });
+});
+
 test('DB chưa có dữ liệu nào vẫn nâng cấp được', async () => {
   await migrate(db);
   expect((await db.query('SELECT * FROM logwork_projects')).rows).toEqual([]);
+  expect((await db.query('SELECT * FROM personal_access_tokens')).rows).toEqual([]);
 });

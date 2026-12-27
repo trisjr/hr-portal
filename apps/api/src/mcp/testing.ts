@@ -59,7 +59,7 @@ export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?:
   };
 
   /** Tạo token qua API cho `upn` và trả token (chỉ lần tạo mới thấy). */
-  const createToken = async (upn: string, body: { name?: string; days?: number } = {}) => {
+  const createToken = async (upn: string, body: { name?: string; days?: number; canSendMessages?: boolean } = {}) => {
     const res = await api('POST', '/api/personal-tokens', upn, { name: 'Claude Code laptop', days: 30, ...body });
     if (res.status !== 200) throw new Error(`Tạo token lỗi ${res.status}: ${await res.text()}`);
     return (await res.json()) as PersonalAccessTokenCreatedDto;

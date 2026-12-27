@@ -11,6 +11,8 @@ export interface PersonalAccessToken {
   expiresAt: Date;
   revokedAt: Date | null;
   lastUsedAt: Date | null;
+  /** Gửi được Tin agent (ADR 0018). Chủ chọn lúc tạo, không đổi được sau đó. */
+  canSendMessages: boolean;
 }
 
 /** SHA-256 của token: kho chỉ lưu giá trị này, như token đăng nhập. */
