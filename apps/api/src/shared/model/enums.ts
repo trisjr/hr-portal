@@ -24,6 +24,7 @@ export const BOT_STATE_KINDS = ['CONVERSATION', 'CARD'] as const;
 export const CARD_KIND_LABELS: Record<NotificationKind, string> = {
   CHECK_IN: 'Check-in',
   CHECK_OUT: 'Check-out',
+  PHONE_CHECK_IN: 'Phone check-in',
   APPROVAL: 'Approval',
   REPORT: 'Report',
   EXPORT_READY: 'Timesheet',

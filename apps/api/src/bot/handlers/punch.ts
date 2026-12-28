@@ -1,3 +1,4 @@
+import { deviceSummary } from '../../shared/device-label.js';
 import { recordIdOf, type AttendanceRecord, type PunchDevice, type PunchNote } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
 import { formatTime } from '../../shared/format.js';
@@ -7,7 +8,7 @@ import type { ActionData, PunchSlot } from '../action-data.js';
 import { writeDay } from '../day-write.js';
 import { notice, type BotDeps } from '../deps.js';
 import { punchCardOf } from '../punch-card.js';
-import { applyPunch, slotOf, UNKNOWN_DEVICE } from '../punches.js';
+import { applyPunch, slotOf, UNKNOWN_DEVICE, type PunchChange } from '../punches.js';
 import { viewResult, type ActionResult } from '../view.js';
 import { isOpen, punchWindow } from '../windows.js';
 import { voidAbsentShift } from './absence.js';
@@ -31,8 +32,8 @@ async function writeSelfPunch(
     device: PunchDevice;
     note?: PunchNote | null;
   },
-): Promise<AttendanceRecord> {
-  const { record } = await writeDay(deps, {
+): Promise<{ record: AttendanceRecord; changes: PunchChange[] }> {
+  return writeDay(deps, {
     employee: i.employee,
     workDate: i.workDate,
     now: i.now,
@@ -61,7 +62,6 @@ async function writeSelfPunch(
       return { ...r, record: { ...r.record, logworkStatus, clickUpTasks } };
     },
   });
-  return record;
 }
 
 /** Thẻ chấm công `card` của người bấm lúc `now`, đọc lại qua `punchCardOf` (sau lượt ghi nếu có). */
@@ -78,10 +78,27 @@ async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now
   const inSlot = slotOf('CHECK_IN', a.shift);
   const window = punchWindow(a.workDate, 'CHECK_IN', a.shift, deps.config.shifts);
   if (!isOpen(window, now)) return cardResult(deps, actor, a, now);
-  const record = await writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot: inSlot, at: now, now, daily: null, device });
+  const { record, changes } = await writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot: inSlot, at: now, now, daily: null, device });
   const inAt = record[inSlot]!;
   await voidAbsentShift(deps, { person: actor, workDate: a.workDate, shift: a.shift, inAt, actor: actor.personnelId, now });
+  // Bấm lại không ghi mốc (`changes` trống) thì không báo.
+  if (changes.length > 0 && deviceSummary(device.userAgent)?.kind === 'phone') await notifyPhoneCheckIn(deps, actor, a);
   return cardResult(deps, actor, a, now);
+}
+
+/** Best-effort: mốc In đã ghi, lỗi gửi chỉ ghi log của service. */
+async function notifyPhoneCheckIn(deps: BotDeps, actor: Employee, a: PunchAction): Promise<void> {
+  try {
+    await deps.cards.send(
+      { kind: 'person', personnelId: actor.personnelId },
+      { kind: 'PHONE_CHECK_IN', workDate: a.workDate, shift: a.shift },
+    );
+  } catch (e) {
+    deps.logger.error('Không gửi được thông báo Check-in bằng điện thoại', {
+      recordId: recordIdOf(a.workDate, actor.personnelId),
+      error: String(e),
+    });
+  }
 }
 
 /**

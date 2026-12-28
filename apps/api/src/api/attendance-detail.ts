@@ -7,12 +7,12 @@ import type {
 } from '@hr-portal/contract';
 import { mustPunch } from '../jobs/recipients.js';
 import { isHoliday, loadCalendar } from '../shared/calendar.js';
+import { deviceLabel, deviceSummary } from '../shared/device-label.js';
 import { punchNoteOf, recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import { hasAdminRights, type Employee } from '../shared/model/employee.js';
 import { sameUnit, type Unit } from '../shared/model/unit.js';
 import { addDays, parseLocalDate, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
-import { deviceLabel, deviceSummary } from './device-label.js';
 import { byPersonnelId } from './employees.js';
 
 const SLOTS: PunchSlotDto[] = ['inMorning', 'outMorning', 'inAfternoon', 'outAfternoon'];

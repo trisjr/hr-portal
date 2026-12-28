@@ -29,6 +29,8 @@ type WithDate<T> = T & { workDate: LocalDate };
 export type CardIntent =
   | WithDate<{ kind: 'CHECK_IN'; shift: ShiftName }>
   | WithDate<{ kind: 'CHECK_OUT'; shift: ShiftName }>
+  /** Báo cho chính người vừa Check-in bằng điện thoại, nhắc họ báo HR hoặc Head. */
+  | WithDate<{ kind: 'PHONE_CHECK_IN'; shift: ShiftName }>
   | WithDate<{ kind: 'APPROVAL'; requestId: string; outcome: ApprovalOutcome | null }>
   | WithDate<{ kind: 'REPORT'; period: 'DAILY' | 'WEEKLY'; audience: ReportAudience }>
   | WithDate<{ kind: 'EXPORT_READY'; month: string; url: string }>
@@ -55,6 +57,7 @@ function discriminator(intent: CardIntent): string[] {
   switch (intent.kind) {
     case 'CHECK_IN':
     case 'CHECK_OUT':
+    case 'PHONE_CHECK_IN':
       return [intent.shift];
     case 'APPROVAL':
     case 'ABSENT_SHIFT':

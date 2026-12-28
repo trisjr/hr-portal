@@ -24,9 +24,9 @@ const action = (card: Punch['card'], shift: Punch['shift'], workDate = D): Punch
   choice: 'confirm',
 });
 
-async function press(t: TestDeps, time: Date, a: Punch) {
+async function press(t: TestDeps, time: Date, a: Punch, userAgent: string | null = null) {
   t.clock.set(time);
-  return handlePunch(t.deps, t.employee('TNM001'), a);
+  return handlePunch(t.deps, t.employee('TNM001'), a, { ip: 'unknown', userAgent });
 }
 
 /** Bấm thẻ Check-in và lấy view Check-in trả về. */
@@ -206,6 +206,56 @@ describe('Check-in', () => {
     expect((await recordOf(t, 'TNM001'))?.inMorning).toEqual(at('08:05'));
     expect(await t.repos.logs.listInRange(D, D)).toEqual([]);
     for (const v of views) expect(v.state).toMatchObject({ kind: 'done', inAt: at('08:05') });
+  });
+});
+
+describe('Check-in bằng điện thoại: báo cho chính người bấm', () => {
+  const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+  const TABLET = 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+  const DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  const TNM001 = { kind: 'person', personnelId: 'TNM001' } as const;
+
+  test.each([
+    ['MORNING', '08:05'],
+    ['AFTERNOON', '13:35'],
+  ] as const)('ca %s lúc %s: gửi đúng một PHONE_CHECK_IN của ca đó', async (shift, time) => {
+    const t = makeTestDeps(at(time));
+    await press(t, at(time), action('CHECK_IN', shift), PHONE);
+    expect(t.cards.sent).toEqual([{ target: TNM001, intent: { kind: 'PHONE_CHECK_IN', workDate: D, shift }, at: at(time) }]);
+  });
+
+  test.each([
+    ['máy tính', DESKTOP],
+    ['máy tính bảng', TABLET],
+    ['thiết bị không nhận ra', null],
+  ])('%s: ghi In, không gửi', async (_, userAgent) => {
+    const t = makeTestDeps(at('08:05'));
+    await press(t, at('08:05'), action('CHECK_IN', 'MORNING'), userAgent);
+    expect((await recordOf(t, 'TNM001'))?.inMorning).toEqual(at('08:05'));
+    expect(t.cards.sent).toEqual([]);
+  });
+
+  test('đã có In từ máy tính, bấm lại bằng điện thoại trong khung In: không gửi', async () => {
+    const t = makeTestDeps(at('08:05'));
+    await press(t, at('08:05'), action('CHECK_IN', 'MORNING'), DESKTOP);
+    await press(t, at('08:20'), action('CHECK_IN', 'MORNING'), PHONE);
+    expect(t.cards.sent).toEqual([]);
+  });
+
+  test('Check-out bằng điện thoại: ghi Out, không gửi', async () => {
+    const t = makeTestDeps(at('12:01'));
+    await press(t, at('12:01'), action('CHECK_OUT', 'MORNING'), PHONE);
+    expect((await recordOf(t, 'TNM001'))?.outMorning).toEqual(at('12:01'));
+    expect(t.cards.sent).toEqual([]);
+  });
+
+  test('gửi lỗi: vẫn ghi In, trả view đã check-in và ghi log lỗi', async () => {
+    const t = makeTestDeps(at('08:05'));
+    t.cards.failFor(TNM001);
+    const result = await press(t, at('08:05'), action('CHECK_IN', 'MORNING'), PHONE);
+    expect(expectView(result, 'checkIn').view.state).toMatchObject({ kind: 'done', inAt: at('08:05') });
+    expect((await recordOf(t, 'TNM001'))?.inMorning).toEqual(at('08:05'));
+    expect(t.logger.lines).toEqual([expect.stringMatching(/^ERROR Không gửi được thông báo Check-in bằng điện thoại /)]);
   });
 });
 
