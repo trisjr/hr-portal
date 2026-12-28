@@ -54,9 +54,8 @@ test('bấm Check-in gọi POST /api/actions với workDate của view', async (
   const done = checkInCard(doneIn({ inAt: IN_AT }));
   const mock = stubFetch(json({ kind: 'view', view: done } satisfies ActionResultDto));
   renderCard(checkInCard({ kind: 'open' }, { workDate: '2026-11-27' }));
-  expect(line('Click to record your shift check-in.')).toBeInTheDocument();
   expect(screen.getByText('Date 27/11/2026')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Check-in' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check in' }));
   expect(await screen.findByText(/Checked in at/)).toBeInTheDocument();
   expect(mock).toHaveBeenCalledWith('/api/actions', expect.objectContaining({ method: 'POST' }));
   expect(postedBody(mock)).toEqual({
@@ -68,24 +67,24 @@ test('bấm Check-in gọi POST /api/actions với workDate của view', async (
     choice: 'confirm',
   });
   expect(onResult).toHaveBeenCalledWith({ kind: 'view', view: done });
-  expect(screen.queryByRole('button', { name: 'Check-in' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Check in' })).not.toBeInTheDocument();
 });
 
 test('nút khóa lúc đang gửi', async () => {
   let release: (r: Response) => void = () => undefined;
   vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise<Response>((r) => (release = r))));
   renderCard(checkInCard({ kind: 'open' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Check-in' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Check-in' })).toBeDisabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Check in' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Check in' })).toBeDisabled());
   release(json({ kind: 'message', text: 'Done' }));
   await screen.findByText('Done');
-  expect(screen.getByRole('button', { name: 'Check-in' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Check in' })).toBeEnabled();
 });
 
 test('kết quả message hiện ngay, thẻ giữ nguyên', async () => {
   stubFetch(json({ kind: 'message', text: 'You have already checked in.' }));
   renderCard(checkInCard({ kind: 'open' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Check-in' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check in' }));
   expect(await screen.findByText('You have already checked in.')).toBeInTheDocument();
 });
 
@@ -146,7 +145,7 @@ test('check-in xong không có nút Leave early', () => {
 test('xác nhận check-out gửi choice=confirm', async () => {
   const mock = stubFetch(json({ kind: 'message', text: 'Ok' }));
   renderCard(checkOutCard({ kind: 'open' }, { shift: 'MORNING' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm check-out' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check out' }));
   await screen.findByText('Ok');
   expect(postedBody(mock)).toEqual({
     verb: 'punch',
@@ -162,6 +161,7 @@ test('Out sớm (trước giờ hết ca): huy hiệu "Early", không phải "Op
   renderCard(checkOutCard({ kind: 'early', endsAt: OUT_AT }));
   expect(screen.getByText('Early')).toBeInTheDocument();
   expect(screen.queryByText('Open')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Check out early' }));
   expect(screen.getByRole('button', { name: 'Check out early' })).toBeDisabled();
 });
 
@@ -173,31 +173,31 @@ test('check-out xong: giờ ra, không nút', () => {
 
 test('hết hạn giữ mốc đã ghi, không nút', () => {
   const { unmount } = renderCard(checkInCard({ kind: 'expired', inAt: IN_AT, outAt: OUT_AT }));
-  expect(screen.getByText('Expired — ask Admin for a proxy punch if needed')).toBeInTheDocument();
+  expect(screen.getByText('Not recorded. Ask Admin to add it, or this shift stays incomplete.')).toBeInTheDocument();
   expect(line('Checked in at 08:05')).toBeInTheDocument();
   expect(line('Left early at 17:30')).toBeInTheDocument();
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
   unmount();
   renderCard(checkOutCard({ kind: 'expired', outAt: OUT_AT }));
-  expect(screen.getByText('Expired — ask Admin for a proxy punch if needed')).toBeInTheDocument();
+  expect(screen.getByText('Not recorded. Ask Admin to add it, or this shift stays incomplete.')).toBeInTheDocument();
   expect(line('Checked out at 17:30')).toBeInTheDocument();
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });
 
 test('hết hạn không có mốc thì chỉ có câu hết hạn', () => {
   renderCard(checkInCard({ kind: 'expired', inAt: null, outAt: null }));
-  expect(screen.getByText('Expired — ask Admin for a proxy punch if needed')).toBeInTheDocument();
+  expect(screen.getByText('Not recorded. Ask Admin to add it, or this shift stays incomplete.')).toBeInTheDocument();
   expect(document.body).not.toHaveTextContent('Checked in at');
 });
 
 test('lỗi gửi hiện alert', async () => {
   stubFetch(json({ error: 'Bot encountered an error processing your action. Please try again in a few minutes.' }, 500));
   renderCard(checkInCard({ kind: 'open' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Check-in' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check in' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Bot encountered an error processing your action. Please try again in a few minutes.');
   expect(onResult).not.toHaveBeenCalled();
   expect(onError).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole('button', { name: 'Check-in' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Check in' })).toBeEnabled();
 });
 
 test('bấm lần hai khi lần đầu còn đang gửi thì chỉ có một request', async () => {
@@ -205,7 +205,7 @@ test('bấm lần hai khi lần đầu còn đang gửi thì chỉ có một req
   const mock = vi.fn().mockReturnValue(new Promise<Response>((r) => (release = r)));
   vi.stubGlobal('fetch', mock);
   renderCard(checkInCard({ kind: 'open' }));
-  const button = screen.getByRole('button', { name: 'Check-in' });
+  const button = screen.getByRole('button', { name: 'Check in' });
   // Hai click liền nhau trước khi React kịp vẽ lại nút bị khóa (fireEvent bọc act nên vẽ lại giữa hai lần).
   button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -223,7 +223,7 @@ test('lỗi mạng hiện alert lỗi và toast lỗi', async () => {
       <Toaster />
     </>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Check-in' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check in' }));
   const toasts = await waitFor(() => {
     const list = container.querySelector('[data-sonner-toaster]');
     expect(list).not.toBeNull();
@@ -236,10 +236,40 @@ test('lỗi mạng hiện alert lỗi và toast lỗi', async () => {
   toast.dismiss();
 });
 
+test('bấm mốc xong: toast ghi rõ mốc và giờ, focus ở lại thẻ', async () => {
+  stubFetch(json({ kind: 'view', view: checkInCard(doneIn({ inAt: IN_AT })) } satisfies ActionResultDto));
+  const { container } = render(
+    <>
+      <ViewCard view={checkInCard({ kind: 'open' })} returnTo="/" onResult={onResult} />
+      <Toaster />
+    </>,
+  );
+  const button = screen.getByRole('button', { name: 'Check in' });
+  button.focus();
+  fireEvent.click(button);
+  expect(await screen.findByText('Morning Check-in recorded at 08:05.')).toBeInTheDocument();
+  expect(document.activeElement).not.toBe(document.body);
+  expect(container.firstElementChild).toHaveFocus();
+  toast.dismiss();
+});
+
+test('trong panel ca: lỗi hiện tại chỗ, không lặp ở toast', async () => {
+  stubFetch(json({ error: 'Server did not respond.' }, 500));
+  const { container } = render(
+    <>
+      <ViewCard view={checkOutCard({ kind: 'open' })} returnTo="/" onResult={onResult} inPanel />
+      <Toaster />
+    </>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Check out' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Server did not respond.');
+  expect(container.querySelector('[data-sonner-toast]')).toBeNull();
+});
+
 test('verb lạ hiện thẻ không hợp lệ', async () => {
   stubFetch(json({ error: 'This card is invalid or no longer usable.' }, 400));
   renderCard(checkInCard({ kind: 'open' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Check-in' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check in' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('This card is invalid or no longer usable.');
 });
 
@@ -248,11 +278,11 @@ test('đổi view từ ngoài (tải lại) thay cho kết quả đã giữ', as
   stubFetch(json({ kind: 'view', view: done } satisfies ActionResultDto));
   const open = checkInCard({ kind: 'open' });
   const { rerender } = renderCard(open);
-  fireEvent.click(screen.getByRole('button', { name: 'Check-in' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check in' }));
   await screen.findByText(/Checked in at/);
   const expired = checkInCard({ kind: 'expired', inAt: IN_AT, outAt: null });
   rerender(<ViewCard view={expired} returnTo="/" onResult={onResult} />);
-  expect(screen.getByText('Expired — ask Admin for a proxy punch if needed')).toBeInTheDocument();
+  expect(screen.getByText('Not recorded. Ask Admin to add it, or this shift stays incomplete.')).toBeInTheDocument();
 });
 
 test('notice', () => {

@@ -98,11 +98,12 @@ interface Geometry {
   hand: readonly [number, number];
   /** Cỡ chữ callout (px của viewBox; mỗi bản vẽ gần 1:1 với px màn hình). */
   nameSize: number;
+  nameTracking: string;
   valueSize: number;
   clock: string;
   clockY: number;
-  zone: string;
-  zoneY: number;
+  /** Dòng múi giờ dưới đồng hồ; bản gọn không đủ chỗ cho cỡ chữ đọc được nên bỏ. */
+  zone: { className: string; y: number } | null;
 }
 
 /**
@@ -133,11 +134,12 @@ const GEOMETRY: Record<'compact' | 'roomy', Geometry> = {
     trackWidth: 1,
     hand: [12, 6],
     nameSize: 11,
+    // Hẹp hơn 0.12em của Label để "AFTERNOON OUT" không chạm vỏ vòng.
+    nameTracking: '0.08em',
     valueSize: 13,
     clock: 'text-[15px]',
     clockY: 5,
-    zone: 'text-[8px]',
-    zoneY: 18,
+    zone: null,
   },
   // Vuông, vòng gần kín cột; callout vẫn ở bốn góc, ngoài vỏ.
   roomy: {
@@ -163,11 +165,11 @@ const GEOMETRY: Record<'compact' | 'roomy', Geometry> = {
     trackWidth: 1.5,
     hand: [30, 12],
     nameSize: 12,
+    nameTracking: '0.12em',
     valueSize: 14,
     clock: 'text-[30px]',
     clockY: 10,
-    zone: 'text-[11px]',
-    zoneY: 30,
+    zone: { className: 'text-[11px]', y: 30 },
   },
 };
 
@@ -426,9 +428,9 @@ export function DayRing({
               x={x}
               y={row.name}
               textAnchor={anchor}
-              style={{ fontSize: g.nameSize }}
+              style={{ fontSize: g.nameSize, letterSpacing: g.nameTracking }}
               // Nhãn callout là Label Blue như "MUON CHAMBERS" của ảnh; mốc hết hạn giữ đỏ để trạng thái có chữ và màu.
-              className={cn('font-semibold tracking-[0.12em]', s.tone === 'expired' ? 'fill-destructive' : 'fill-label')}
+              className={cn('font-semibold', s.tone === 'expired' ? 'fill-destructive' : 'fill-label')}
             >
               {s.name}
             </text>
@@ -449,9 +451,11 @@ export function DayRing({
       <text x={g.CX} y={g.CY + g.clockY} textAnchor="middle" className={cn('fill-foreground font-semibold', g.clock)}>
         {formatTimeSeconds(now)}
       </text>
-      <text x={g.CX} y={g.CY + g.zoneY} textAnchor="middle" className={cn('fill-muted-foreground tracking-[0.14em]', g.zone)}>
-        GMT+7
-      </text>
+      {g.zone !== null && (
+        <text x={g.CX} y={g.CY + g.zone.y} textAnchor="middle" className={cn('fill-muted-foreground tracking-[0.14em]', g.zone.className)}>
+          GMT+7
+        </text>
+      )}
     </svg>
   );
 }

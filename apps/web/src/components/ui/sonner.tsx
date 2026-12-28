@@ -15,7 +15,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={resolved}
       position="bottom-right"
-      className="toaster group"
+      // Dưới md có nav đáy: toast đứng trên nav, không che nó.
+      className="toaster group max-md:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]!"
       icons={{
         success: <CircleCheckIcon className="size-4 text-success" />,
         info: <InfoIcon className="size-4 text-info" />,

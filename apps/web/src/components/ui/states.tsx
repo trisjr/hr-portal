@@ -67,7 +67,7 @@ export function ErrorState({ title = 'Unable to load data', children, icon, onRe
       {hasActions && (
         <EmptyContent className="mt-2 flex-row flex-wrap justify-center gap-2">
           {onRetry !== undefined && (
-            <Button variant="outline" onClick={onRetry}>
+            <Button variant="outline" size="lg" onClick={onRetry}>
               <RefreshCwIcon className="size-4" aria-hidden="true" />
               Retry
             </Button>
@@ -134,7 +134,7 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
 
       {variant === 'today' && (
         <div className="grid gap-3 sm:gap-4 lg:grid-cols-[24rem_minmax(0,1fr)] lg:items-start lg:gap-8 xl:grid-cols-[28rem_minmax(0,1fr)]">
-          <div className="rounded-md border bg-card py-4 lg:border-0 lg:bg-transparent lg:py-0">
+          <div className="order-last rounded-md border bg-card py-3 lg:order-none lg:border-0 lg:bg-transparent lg:py-0">
             <div className="hidden items-center justify-between gap-3 border-b pb-2 lg:flex">
               <Skeleton className="h-3 w-24" />
               <Skeleton className="h-3 w-20" />

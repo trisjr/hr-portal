@@ -1,8 +1,8 @@
 import type { ActionRequestDto, CheckInViewDto, CheckOutViewDto, LatePromptDto } from '@hr-portal/contract';
 import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
 import CheckCircle2Icon from '~icons/solar/check-circle-linear';
-import LogInIcon from '~icons/solar/login-2-linear';
-import LogOutIcon from '~icons/solar/logout-2-linear';
+import StopwatchPauseIcon from '~icons/solar/stopwatch-pause-linear';
+import StopwatchPlayIcon from '~icons/solar/stopwatch-play-linear';
 import SunriseIcon from '~icons/solar/sunrise-linear';
 import SunsetIcon from '~icons/solar/sunset-linear';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -74,13 +74,12 @@ const notOpenBadge = (
   </Badge>
 );
 
-/** Dòng hết hạn trong panel ca, thẳng hàng với tiêu đề (bỏ qua chấm trạng thái). */
+/** Dòng hết hạn trong panel ca. Việc cần làm tiếp ghi một lần ở cuối panel (`ShiftPanel`), không lặp theo mốc. */
 function ExpiredHead({ title }: { title: string }) {
   return (
-    <div className="flex flex-col gap-1">
-      <PunchHead title={title} tone="expired" />
-      <p className="pl-4.5 text-sm font-medium text-destructive">{EXPIRED_TEXT}</p>
-    </div>
+    <PunchHead title={title} tone="expired">
+      <p className="text-[13px] font-medium text-destructive">Not recorded</p>
+    </PunchHead>
   );
 }
 
@@ -155,7 +154,7 @@ export const REASON_NOT_SENT = 'Check-in window closed. Your reason was not sent
 
 /**
  * Form một ô chữ (tối đa 500 ký tự) và nút gửi, dùng cho lý do muộn và ghi chú mốc. `required`: nút khóa tới khi ô có chữ
- * (khoảng trắng không tính). `onSubmit` nhận chữ đúng như đã gõ.
+ * (khoảng trắng không tính) và chỉ thành nút amber khi bấm được. `onSubmit` nhận chữ đúng như đã gõ.
  */
 function TextNoteForm(p: {
   act: Act;
@@ -164,6 +163,7 @@ function TextNoteForm(p: {
   label: string;
   placeholder: string;
   required?: boolean;
+  autoFocus?: boolean;
   intro?: ReactNode;
   onChange?: (text: string) => void;
   onSubmit: (text: string) => void;
@@ -171,6 +171,7 @@ function TextNoteForm(p: {
 }) {
   const [text, setText] = useState('');
   const busy = busyProps(p.act, p.busyKey);
+  const missing = p.required === true && text.trim() === '';
   const submit = (e: FormEvent) => {
     e.preventDefault();
     p.onSubmit(text);
@@ -181,6 +182,7 @@ function TextNoteForm(p: {
       <FormField label={p.label} required={p.required} counter={`${text.length}/500`}>
         <Textarea
           name={p.name}
+          autoFocus={p.autoFocus}
           maxLength={500}
           rows={3}
           placeholder={p.placeholder}
@@ -194,9 +196,10 @@ function TextNoteForm(p: {
       <Button
         type="submit"
         size="lg"
+        variant={missing ? 'outline' : 'default'}
         className="self-start"
         {...busy}
-        disabled={busy.disabled || (p.required === true && text.trim() === '')}
+        disabled={busy.disabled || missing}
       >
         {p.children}
       </Button>
@@ -285,13 +288,10 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
     );
 
   const checkIn = (
-    <>
-      <p className="text-sm text-muted-foreground">Click to record your shift check-in.</p>
-      <Button size="punch" onClick={() => act.run('confirm', { ...base, choice: 'confirm' })} {...busyProps(act, 'confirm')}>
-        <LogInIcon aria-hidden="true" />
-        Check-in
-      </Button>
-    </>
+    <Button size="punch" onClick={() => act.run('confirm', { ...base, choice: 'confirm' })} {...busyProps(act, 'confirm')}>
+      <StopwatchPlayIcon aria-hidden="true" />
+      Check in
+    </Button>
   );
 
   const doneDetails = s.kind === 'done' && (
@@ -324,7 +324,7 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
         {s.kind === 'done' && (
           <>
             <PunchHead title={title} tone="recorded">
-              <Mark size="small" label="Checked in at" iso={s.inAt} className="text-[13px] [&_time]:text-info" />
+              <Mark size="small" label="In at" iso={s.inAt} className="text-[13px] [&_time]:text-info" />
             </PunchHead>
             {doneDetails}
           </>
@@ -394,10 +394,20 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
 }
 
 /**
- * Form Out trước giờ hết ca (ADR 0009): ghi chú mốc bắt buộc, nút khóa tới khi ô có chữ (khoảng trắng không tính).
- * Ghi chú gửi kèm thao tác Check-out, đã bỏ khoảng trắng hai đầu.
+ * Out trước giờ hết ca (ADR 0009): thẻ ở trạng thái này suốt từ lúc Check-in tới hết ca, nên form chỉ mở khi bấm nút.
+ * Ghi chú mốc bắt buộc, nút gửi khóa tới khi ô có chữ (khoảng trắng không tính). Ghi chú gửi kèm thao tác Check-out,
+ * đã bỏ khoảng trắng hai đầu.
  */
 function EarlyOutForm({ base, endsAt, act }: { base: PunchBase; endsAt: string; act: Act }) {
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <Button variant="outline" size="lg" className="self-start" disabled={act.busy !== null} onClick={() => setOpen(true)}>
+        <StopwatchPauseIcon aria-hidden="true" />
+        Check out early
+      </Button>
+    );
+  }
   return (
     <TextNoteForm
       act={act}
@@ -406,6 +416,7 @@ function EarlyOutForm({ base, endsAt, act }: { base: PunchBase; endsAt: string; 
       label="Reason for leaving early"
       placeholder="Briefly explain why you are leaving before the end of the shift..."
       required
+      autoFocus
       intro={
         <p className="text-sm text-muted-foreground">
           The shift ends at {formatTime(endsAt)}. Checking out now counts as leaving early, and Admin will read your note.
@@ -413,7 +424,7 @@ function EarlyOutForm({ base, endsAt, act }: { base: PunchBase; endsAt: string; 
       }
       onSubmit={(note) => act.run('early', { ...base, choice: 'confirm', note: note.trim() })}
     >
-      <LogOutIcon aria-hidden="true" />
+      <StopwatchPauseIcon aria-hidden="true" />
       Check out early
     </TextNoteForm>
   );
@@ -428,8 +439,21 @@ function PunchNoteLine({ note }: { note: string }) {
   );
 }
 
-/** Thẻ Check-out. `inPanel` như ở `CheckInCard`. */
-export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOutViewDto; act: Act; inPanel?: boolean }) {
+/**
+ * Thẻ Check-out. `inPanel` như ở `CheckInCard`. Nút bấm mốc đứng trước khối logwork để không bị form dài đẩy khỏi màn hình
+ * đầu. `feedback` là lời báo của lượt bấm mốc, đặt ngay dưới nút thay vì dưới form logwork.
+ */
+export function CheckOutCard({
+  view: v,
+  act,
+  inPanel = false,
+  feedback,
+}: {
+  view: CheckOutViewDto;
+  act: Act;
+  inPanel?: boolean;
+  feedback?: ReactNode;
+}) {
   const title = punchTitle('checkOut', v.shift);
   const base: PunchBase = { verb: 'punch', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, card: 'CHECK_OUT' };
   const s = v.state;
@@ -464,29 +488,19 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
       </Badge>
     );
 
-  const outRow = (outAt: string, className?: string) => (
-    <Mark size="small" label="Checked out at" iso={outAt} className={className} />
+  // Một chỗ dựng chung cho mọi trạng thái, nên dòng đang gõ không mất khi thẻ đổi từ Out sớm sang mở khung.
+  const logwork = v.logworkEditor !== null && (actionable || s.kind === 'done') && (
+    <LogworkEditorBlock v={v} editor={v.logworkEditor} act={act} onDraftChange={setPending} />
   );
-
-  const logwork =
-    v.logworkEditor !== null ? <LogworkEditorBlock v={v} editor={v.logworkEditor} act={act} onDraftChange={setPending} /> : null;
 
   const checkOut = (
-    <>
-      {logwork}
-      <Button size="punch" onClick={() => act.run('confirm', { ...punchBase, choice: 'confirm' })} {...busyProps(act, 'confirm')}>
-        <LogOutIcon aria-hidden="true" />
-        Confirm check-out
-      </Button>
-    </>
+    <Button size="punch" onClick={() => act.run('confirm', { ...punchBase, choice: 'confirm' })} {...busyProps(act, 'confirm')}>
+      <StopwatchPauseIcon aria-hidden="true" />
+      Check out
+    </Button>
   );
 
-  const early = s.kind === 'early' && (
-    <>
-      {logwork}
-      <EarlyOutForm base={punchBase} endsAt={s.endsAt} act={act} />
-    </>
-  );
+  const early = s.kind === 'early' && <EarlyOutForm base={punchBase} endsAt={s.endsAt} act={act} />;
 
   if (inPanel) {
     return (
@@ -510,18 +524,19 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
         {s.kind === 'done' && (
           <>
             <PunchHead title={title} tone="recorded">
-              {outRow(s.outAt, 'text-[13px] [&_time]:text-info')}
+              <Mark size="small" label="Out at" iso={s.outAt} className="text-[13px] [&_time]:text-info" />
             </PunchHead>
             {s.note !== null && <PunchNoteLine note={s.note} />}
-            {logwork}
           </>
         )}
         {s.kind === 'expired' && (
           <>
             <ExpiredHead title={title} />
-            {s.outAt !== null && outRow(s.outAt)}
+            {s.outAt !== null && <Mark size="small" label="Checked out at" iso={s.outAt} />}
           </>
         )}
+        {feedback}
+        {logwork}
       </div>
     );
   }
@@ -574,9 +589,10 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
               <Mark label="Checked out at" iso={s.outAt} className="[&_time]:text-info-soft-foreground" />
             </div>
             {s.note !== null && <PunchNoteLine note={s.note} />}
-            {logwork}
           </div>
         )}
+        {feedback}
+        {logwork}
       </CardContent>
     </Card>
   );

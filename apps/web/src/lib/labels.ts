@@ -2,7 +2,10 @@ import type { AbsenceDecisionDto, RequestStatus, RequestType, Role, ShiftName, S
 
 /** Display labels matching `apps/api/src/bot/labels.ts`. */
 
-export const EXPIRED_TEXT = 'Expired — ask Admin for a proxy punch if needed';
+export const EXPIRED_TEXT = 'Not recorded. Ask Admin to add it, or this shift stays incomplete.';
+
+/** Bước tiếp theo ở cuối panel ca có mốc hết hạn (trang Hôm nay), một lần cho cả ca. */
+export const EXPIRED_NEXT_STEP = 'Ask Admin to add the missing punch, or this shift stays incomplete.';
 
 export const REQUEST_TITLE: Record<RequestType, string> = {
   LATE_GRACE: 'Late grace request',

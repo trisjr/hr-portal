@@ -57,7 +57,7 @@ test('hiển thị thẻ chấm công theo thứ tự', async () => {
 test('khung đang mở có nút Check-in', async () => {
   setup(today({ punches: [checkIn('MORNING', { kind: 'open' })] }));
   renderRoute('/');
-  expect(await screen.findByRole('button', { name: 'Check-in' })).toBeEnabled();
+  expect(await screen.findByRole('button', { name: 'Check in' })).toBeEnabled();
 });
 
 test('khung chưa mở hiện "Opens at 12:00" và không có nút', async () => {
@@ -132,12 +132,6 @@ const manyPending = (n: number): ApprovalListItemDto[] =>
 const needsAction = async () => screen.findByRole('region', { name: 'Needs action' });
 const linksIn = (list: HTMLElement) => within(list).getAllByRole('link');
 
-test('Needs action trống hiện Nothing to handle', async () => {
-  setup(today({ punches: [checkIn('MORNING', { kind: 'open' })] }), headMe);
-  renderRoute('/');
-  expect(within(await needsAction()).getByText('Nothing to handle')).toBeInTheDocument();
-});
-
 test('Needs action chỉ có đơn chờ duyệt: mỗi dòng ghi người nộp, loại đơn, ngày, ca và link tới đơn', async () => {
   setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], pending: PENDING }), adminMe);
   renderRoute('/');
@@ -151,7 +145,6 @@ test('Needs action chỉ có đơn chờ duyệt: mỗi dòng ghi người nộp
   expect(links[1]).toHaveTextContent('Trần Văn C');
   expect(links[1]).toHaveTextContent('Missing logwork explanation');
   expect(within(block).queryByRole('link', { name: /View all/ })).not.toBeInTheDocument();
-  expect(within(block).queryByText('Nothing to handle')).not.toBeInTheDocument();
 });
 
 test('hơn 5 đơn chờ: hiện 5 đơn chờ lâu nhất và View all (n) tới Approvals', async () => {
@@ -163,12 +156,19 @@ test('hơn 5 đơn chờ: hiện 5 đơn chờ lâu nhất và View all (n) tớ
   expect(within(block).getByRole('link', { name: 'View all (7)' })).toHaveAttribute('href', '/duyet');
 });
 
-test('Member nhận pending rỗng từ server thì không thấy nhóm đơn chờ duyệt', async () => {
+test('pending rỗng thì không hiện khối Needs action', async () => {
   setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], pending: [] }), memberMe);
   renderRoute('/');
-  const block = await needsAction();
-  expect(within(block).queryByRole('list', { name: 'Waiting for your approval' })).not.toBeInTheDocument();
-  expect(within(block).getByText('Nothing to handle')).toBeInTheDocument();
+  await screen.findByRole('button', { name: 'Check in' });
+  expect(screen.queryByRole('region', { name: 'Needs action' })).not.toBeInTheDocument();
+});
+
+test('ca có hai mốc hết hạn: mỗi mốc ghi Not recorded, việc cần làm chỉ nói một lần', async () => {
+  setup(today({ punches: [checkIn('MORNING', { kind: 'expired', inAt: null, outAt: null }), checkOut('MORNING', { kind: 'expired', outAt: null })] }));
+  renderRoute('/');
+  const region = within(await screen.findByRole('region', { name: 'Morning shift' }));
+  expect(region.getAllByText('Not recorded')).toHaveLength(2);
+  expect(region.getAllByText('Ask Admin to add the missing punch, or this shift stays incomplete.')).toHaveLength(1);
 });
 
 test('đơn chờ duyệt lấy thẳng từ pending server gửi, web không lọc lại theo vai trò', async () => {
@@ -184,7 +184,7 @@ test('thẻ chấm công đứng trước Needs action', async () => {
   setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], pending: PENDING }), headMe);
   renderRoute('/');
   const block = await needsAction();
-  const punch = screen.getByRole('button', { name: 'Check-in' });
+  const punch = screen.getByRole('button', { name: 'Check in' });
   expect(punch.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
@@ -213,7 +213,7 @@ test('owner có hồ sơ vẫn thấy thẻ chấm công ở /', async () => {
     meDto('owner', { employee: { personnelId: 'P9', fullName: 'Chủ A', role: 'Member', unit: null } }),
   );
   renderRoute('/');
-  expect(await screen.findByRole('button', { name: 'Check-in' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Check in' })).toBeInTheDocument();
 });
 
 test('đang tải hiện trạng thái đang tải', async () => {
@@ -231,7 +231,7 @@ test('lỗi tải hiện Retry', async () => {
   renderRoute('/');
   expect(await screen.findByRole('alert')).toHaveTextContent('Server error.');
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-  expect(await screen.findByRole('button', { name: 'Check-in' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Check in' })).toBeInTheDocument();
   expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
 });
 
@@ -242,8 +242,8 @@ test('bấm Check-in gọi POST /api/actions đúng body và hiện view trả v
     'POST /api/actions': () => json({ kind: 'view', view: done } satisfies ActionResultDto),
   });
   renderRoute('/');
-  fireEvent.click(await screen.findByRole('button', { name: 'Check-in' }));
-  expect(await screen.findByText(/Checked in at/)).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: 'Check in' }));
+  expect(await screen.findByText('In at')).toBeInTheDocument();
   const posts = callsTo(mock, 'POST /api/actions');
   expect(posts).toHaveLength(1);
   expect(bodyOf(posts[0] as never)).toEqual({
@@ -265,7 +265,7 @@ test('trang cũ bấm Check-in khi khung chưa mở: thẻ thay bằng thẻ ch�
     'POST /api/actions': () => json({ kind: 'view', view: fresh.view } satisfies ActionResultDto),
   });
   renderRoute('/');
-  fireEvent.click(await screen.findByRole('button', { name: 'Check-in' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Check in' }));
   expect(
     await screen.findByText((_, el) => el instanceof HTMLElement && el.tagName === 'P' && el.textContent === 'Opens at 12:00'),
   ).toBeInTheDocument();
@@ -307,13 +307,13 @@ test('sau lượt bấm tải lại /api/today và thẻ Check-out sáng hiện 
     },
   );
   renderRoute('/');
-  await screen.findByText('Expired — ask Admin for a proxy punch if needed');
-  const buttons = screen.getAllByRole('button', { name: 'Check-in' });
+  await screen.findByText('Not recorded');
+  const buttons = screen.getAllByRole('button', { name: 'Check in' });
   fireEvent.click(buttons[0]!);
   expect(
-    await screen.findByText((_, el) => el instanceof HTMLElement && el.tagName === 'P' && el.textContent === 'Checked out at 12:00'),
+    await screen.findByText((_, el) => el instanceof HTMLElement && el.tagName === 'P' && el.textContent === 'Out at 12:00'),
   ).toBeInTheDocument();
-  expect(screen.queryByText('Expired — ask Admin for a proxy punch if needed')).not.toBeInTheDocument();
+  expect(screen.queryByText('Not recorded')).not.toBeInTheDocument();
   expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
 });
 
@@ -328,8 +328,8 @@ test('bấm khi khung vừa đóng hiện hết hạn kèm các mốc đã ghi',
     'POST /api/actions': () => json(expired),
   });
   renderRoute('/');
-  fireEvent.click(await screen.findByRole('button', { name: 'Check-in' }));
-  expect(await screen.findByText('Expired — ask Admin for a proxy punch if needed')).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: 'Check in' }));
+  expect(await screen.findByText('Not recorded')).toBeInTheDocument();
   expect(screen.getByText(/Checked in at/)).toBeInTheDocument();
   expect(mainButtons()).toHaveLength(0);
 });
@@ -339,7 +339,7 @@ test('inAt null không hiện Invalid Date', async () => {
   const state = { kind: 'done', inAt: null, late: { kind: 'none' }, outAt: null } as unknown as CheckInViewDto['state'];
   setup(today({ punches: [checkIn('MORNING', state)] }));
   renderRoute('/');
-  await screen.findByText(/Checked in at/);
+  await screen.findByText('In at');
   expect(document.body).not.toHaveTextContent('Invalid Date');
 });
 
@@ -353,10 +353,10 @@ test('lỗi khi gửi vẫn tải lại /api/today (server có thể đã ghi m�
     { 'POST /api/actions': () => json({ error: ERROR }, 500) },
   );
   renderRoute('/');
-  fireEvent.click(await screen.findByRole('button', { name: 'Check-in' }));
-  expect(await screen.findByText(/Checked in at/)).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: 'Check in' }));
+  expect(await screen.findByText('In at')).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent(ERROR);
-  expect(screen.queryByRole('button', { name: 'Check-in' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Check in' })).not.toBeInTheDocument();
   expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
 });
 
@@ -408,7 +408,7 @@ test('logwork trống: hiện cảnh báo, không có Check logwork, nút Check-
   renderRoute('/');
   expect(await screen.findByText(NO_LOGWORK_YET)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Check logwork' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Confirm check-out' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Check out' })).toBeEnabled();
 });
 
 test('thêm dòng logwork gửi addLogwork với dự án, nội dung và link đã cắt khoảng trắng; dòng mới hiện, cảnh báo mất', async () => {
@@ -462,11 +462,11 @@ describe('Check-out chiều khi form Add logwork còn chữ chưa thêm', () => 
     fireEvent.change(within(form).getByRole('textbox', { name: 'Content' }), { target: { value: '  Fix login bug  ' } });
   }
 
-  test('Confirm check-out gửi một punch kèm dòng logwork đang gõ', async () => {
+  test('Check out gửi một punch kèm dòng logwork đang gõ', async () => {
     const mock = setup(afternoonCheckOut({ kind: 'open' }, editor()), memberMe, { 'POST /api/actions': () => json(doneResult) });
     renderRoute('/');
     await typeLine();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm check-out' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check out' }));
     await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
     expect(bodyOf(callsTo(mock, 'POST /api/actions')[0] as never)).toEqual({
       ...PUNCH,
@@ -483,6 +483,7 @@ describe('Check-out chiều khi form Add logwork còn chữ chưa thêm', () => 
     });
     renderRoute('/');
     await typeLine();
+    fireEvent.click(screen.getByRole('button', { name: 'Check out early' }));
     fireEvent.change(screen.getByRole('textbox', { name: /Reason for leaving early/ }), { target: { value: 'Đi khám' } });
     fireEvent.click(screen.getByRole('button', { name: 'Check out early' }));
     await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
@@ -501,17 +502,21 @@ describe('Check-out chiều khi form Add logwork còn chữ chưa thêm', () => 
     const mock = setup(afternoonCheckOut({ kind: 'open' }, editor()), memberMe, { 'POST /api/actions': () => json(rejected) });
     renderRoute('/');
     await typeLine();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm check-out' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check out' }));
     await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
     const form = await screen.findByRole('form', { name: 'Add logwork' });
     expect(within(form).getByRole('textbox', { name: 'Content' })).toHaveValue('  Fix login bug  ');
-    expect(screen.getByRole('button', { name: 'Confirm check-out' })).toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'Check out' });
+    // Nút, rồi lời từ chối, rồi mới tới form logwork; panel ca không lặp lời báo ở toast.
+    const message = await screen.findByText(/Your logwork line was not saved/);
+    expect(button.compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(message.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  test('form trống: Confirm check-out chỉ gửi punch, không có trường logwork', async () => {
+  test('form trống: Check out chỉ gửi punch, không có trường logwork', async () => {
     const mock = setup(afternoonCheckOut({ kind: 'open' }, editor()), memberMe, { 'POST /api/actions': () => json(doneResult) });
     renderRoute('/');
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm check-out' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Check out' }));
     await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
     expect(bodyOf(callsTo(mock, 'POST /api/actions')[0] as never)).toEqual(PUNCH);
   });
@@ -558,13 +563,13 @@ test('người ghi tự nguyện (required false), logwork trống: có form th�
   renderRoute('/');
   expect(await screen.findByRole('form', { name: 'Add logwork' })).toBeInTheDocument();
   expect(screen.queryByText(NO_LOGWORK_YET)).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Confirm check-out' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Check out' })).toBeEnabled();
 });
 
 test('logworkEditor null: không có form logwork, không cảnh báo, chỉ có nút Check-out', async () => {
   setup(afternoonCheckOut({ kind: 'open' }, null));
   renderRoute('/');
-  expect(await screen.findByRole('button', { name: 'Confirm check-out' })).toBeEnabled();
+  expect(await screen.findByRole('button', { name: 'Check out' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: 'Check logwork' })).not.toBeInTheDocument();
   expect(screen.queryByRole('form', { name: 'Add logwork' })).not.toBeInTheDocument();
   expect(screen.queryByText(NO_LOGWORK_YET)).not.toBeInTheDocument();
@@ -660,7 +665,7 @@ test('đã check-out: khối logwork vẫn hiện để thêm dòng; dòng có g
   expect(within(list).getByText('09:10')).toBeInTheDocument();
   expect(within(list).getByRole('link', { name: 'PR #1118' })).toHaveAttribute('href', LINE.links[0]);
   expect(screen.getByRole('form', { name: 'Add logwork' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Confirm check-out' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Check out' })).not.toBeInTheDocument();
 });
 
 describe('Out trước giờ hết ca kèm ghi chú mốc', () => {
@@ -670,12 +675,13 @@ describe('Out trước giờ hết ca kèm ghi chú mốc', () => {
   const NOTE_BOX = { name: /Reason for leaving early/ };
   const morning = (out: TodayPunchDto) => today({ now: TEN, punches: [checkIn('MORNING', doneIn()), out] });
 
-  test('ca đã có In, trước giờ hết ca: có form Out sớm; ca chưa có In thì chỉ có giờ mở, không form', async () => {
+  test('ca đã có In, trước giờ hết ca: form Out sớm chỉ mở khi bấm nút; ca chưa có In thì chỉ có giờ mở, không form', async () => {
     setup(morning(checkOut('MORNING', EARLY)));
     const { unmount } = renderRoute('/');
     const region = await screen.findByRole('region', { name: 'Morning shift' });
-    expect(within(region).getByRole('textbox', NOTE_BOX)).toBeInTheDocument();
-    expect(within(region).getByRole('button', { name: 'Check out early' })).toBeInTheDocument();
+    expect(within(region).queryByRole('textbox', NOTE_BOX)).not.toBeInTheDocument();
+    fireEvent.click(within(region).getByRole('button', { name: 'Check out early' }));
+    expect(within(region).getByRole('textbox', NOTE_BOX)).toHaveFocus();
     unmount();
 
     setup(today({ now: TEN, punches: [checkIn('MORNING', { kind: 'expired', inAt: null, outAt: null }), checkOut('MORNING', notOpen(NOON))] }));
@@ -692,7 +698,8 @@ describe('Out trước giờ hết ca kèm ghi chú mốc', () => {
     };
     const mock = setup(morning(checkOut('MORNING', EARLY)), memberMe, { 'POST /api/actions': () => json(done) });
     renderRoute('/');
-    const button = await screen.findByRole('button', { name: 'Check out early' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Check out early' }));
+    const button = screen.getByRole('button', { name: 'Check out early' });
     expect(button).toBeDisabled();
     const box = screen.getByRole('textbox', NOTE_BOX);
     fireEvent.change(box, { target: { value: '   ' } });
@@ -712,7 +719,7 @@ describe('Out trước giờ hết ca kèm ghi chú mốc', () => {
     });
   });
 
-  test('Out sớm ca chiều: form logwork vẫn hiện cùng form Out sớm', async () => {
+  test('Out sớm ca chiều: form logwork vẫn hiện cùng nút Out sớm', async () => {
     setup(afternoonCheckOut({ kind: 'early', endsAt: '2026-12-01T10:30:00.000Z' }, editor()));
     renderRoute('/');
     expect(await screen.findByText(NO_LOGWORK_YET)).toBeInTheDocument();
@@ -750,11 +757,11 @@ describe('tự tải lại theo giờ của server', () => {
     const mock = setupOpening();
     renderRoute('/');
     expect(await screen.findByText('Opens at')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Check-in' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Check in' })).toBeNull();
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(1);
 
     await vi.advanceTimersByTimeAsync(65_000);
-    expect(await screen.findByRole('button', { name: 'Check-in' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Check in' })).toBeEnabled();
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
   });
 
@@ -769,7 +776,7 @@ describe('tự tải lại theo giờ của server', () => {
     await vi.advanceTimersByTimeAsync(30_000);
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(35_000);
-    expect(await screen.findByRole('button', { name: 'Check-in' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Check in' })).toBeEnabled();
   });
 
   test('tab hiện lại thì tải lại ngầm', async () => {
@@ -778,7 +785,7 @@ describe('tự tải lại theo giờ của server', () => {
     expect(await screen.findByText('Opens at')).toBeInTheDocument();
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     document.dispatchEvent(new Event('visibilitychange'));
-    expect(await screen.findByRole('button', { name: 'Check-in' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Check in' })).toBeEnabled();
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
     visibility.mockRestore();
   });
@@ -797,20 +804,20 @@ describe('tải lại theo tín hiệu realtime', () => {
   test('tín hiệu today thì tải lại ngầm /api/today', async () => {
     const mock = setupCheckedInElsewhere();
     renderRoute('/');
-    expect(await screen.findByRole('button', { name: 'Check-in' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Check in' })).toBeEnabled();
     act(() => {
       liveEvents().open();
       liveEvents().emit('today');
     });
-    expect(await screen.findByText('Checked in at')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Check-in' })).toBeNull();
+    expect(await screen.findByText('In at')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check in' })).toBeNull();
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
   });
 
   test('tín hiệu ngoài today và approvals không tải lại', async () => {
     const mock = setupCheckedInElsewhere();
     renderRoute('/');
-    await screen.findByRole('button', { name: 'Check-in' });
+    await screen.findByRole('button', { name: 'Check in' });
     act(() => {
       liveEvents().open();
       liveEvents().emit('attendance');
@@ -822,12 +829,12 @@ describe('tải lại theo tín hiệu realtime', () => {
   test('Member cũng nghe tín hiệu approvals: server mới quyết ai nhận chủ đề nào (ADR 0006)', async () => {
     const mock = setupCheckedInElsewhere();
     renderRoute('/');
-    expect(await screen.findByRole('button', { name: 'Check-in' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Check in' })).toBeEnabled();
     act(() => {
       liveEvents().open();
       liveEvents().emit('approvals');
     });
-    expect(await screen.findByText('Checked in at')).toBeInTheDocument();
+    expect(await screen.findByText('In at')).toBeInTheDocument();
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
   });
 
@@ -838,7 +845,8 @@ describe('tải lại theo tín hiệu realtime', () => {
       return json(today({ punches: [checkIn('MORNING', { kind: 'open' })], pending: calls === 1 ? [] : PENDING }));
     }, adminMe);
     renderRoute('/');
-    expect(within(await needsAction()).getByText('Nothing to handle')).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Check in' });
+    expect(screen.queryByRole('region', { name: 'Needs action' })).not.toBeInTheDocument();
     act(() => {
       liveEvents().open();
       liveEvents().emit('approvals');
@@ -850,14 +858,14 @@ describe('tải lại theo tín hiệu realtime', () => {
   test('SSE nối lại thì tải lại để bắt tín hiệu lỡ mất lúc đứt', async () => {
     const mock = setupCheckedInElsewhere();
     renderRoute('/');
-    await screen.findByRole('button', { name: 'Check-in' });
+    await screen.findByRole('button', { name: 'Check in' });
     act(() => liveEvents().open());
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(1);
     act(() => {
       liveEvents().drop();
       liveEvents().open();
     });
-    expect(await screen.findByText('Checked in at')).toBeInTheDocument();
+    expect(await screen.findByText('In at')).toBeInTheDocument();
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
   });
 
@@ -865,7 +873,7 @@ describe('tải lại theo tín hiệu realtime', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const mock = setupCheckedInElsewhere();
     renderRoute('/');
-    await screen.findByRole('button', { name: 'Check-in' });
+    await screen.findByRole('button', { name: 'Check in' });
     const first = liveEvents();
     act(() => first.open());
     act(() => first.fail());
@@ -874,16 +882,16 @@ describe('tải lại theo tín hiệu realtime', () => {
     const second = liveEvents();
     expect(second).not.toBe(first);
     act(() => second.open());
-    expect(await screen.findByText('Checked in at')).toBeInTheDocument();
+    expect(await screen.findByText('In at')).toBeInTheDocument();
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
   });
 
   test('trình duyệt có mạng lại thì tải lại ngầm', async () => {
     const mock = setupCheckedInElsewhere();
     renderRoute('/');
-    await screen.findByRole('button', { name: 'Check-in' });
+    await screen.findByRole('button', { name: 'Check in' });
     window.dispatchEvent(new Event('online'));
-    expect(await screen.findByText('Checked in at')).toBeInTheDocument();
+    expect(await screen.findByText('In at')).toBeInTheDocument();
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
   });
 });
