@@ -18,6 +18,7 @@ export function linkFor(intent: CardIntent, baseUrl: string): string {
   switch (intent.kind) {
     case 'CHECK_IN':
     case 'CHECK_OUT':
+    case 'PHONE_CHECK_IN':
       return `${baseUrl}/`;
     case 'APPROVAL':
     case 'ABSENT_SHIFT':
@@ -54,6 +55,15 @@ function copyOf(intent: CardIntent): Copy {
         button: 'Open attendance page',
       };
     }
+    case 'PHONE_CHECK_IN':
+      return {
+        title: 'Checked in by phone',
+        lines: [
+          `You checked in by phone for the ${shiftWord(intent.shift)} shift on ${date}.`,
+          'Please make sure you have told HR or your Head.',
+        ],
+        button: 'Open attendance page',
+      };
     case 'APPROVAL': {
       const o = intent.outcome;
       return {

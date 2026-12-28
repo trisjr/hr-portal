@@ -23,7 +23,7 @@ export type PunchSlot = 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfterno
 /** Ai ghi một mốc: nhân viên tự bấm hay Admin chấm hộ. */
 export type PunchTrigger = 'self' | 'proxy';
 
-/** Thiết bị bấm (ADR 0007): IP và User-Agent của request đã ghi mốc. Chỉ để tra cứu, không ảnh hưởng cách tính công. */
+/** Thiết bị bấm (ADR 0007): IP và User-Agent của request đã ghi mốc. Không ảnh hưởng cách tính công. */
 export interface PunchDevice {
   /** `'unknown'` khi không xác định được IP. */
   ip: string;

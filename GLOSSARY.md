@@ -89,7 +89,7 @@ Lời nhân viên tự ghi kèm một mốc mình tự bấm (In muộn hoặc O
 _Avoid_: giải trình, đơn, lý do (khi không rõ là lý do của chấm hộ hay của đơn ân hạn)
 
 **Thiết bị bấm** (`PunchDevice`):
-IP và thiết bị (hệ điều hành, trình duyệt) mà nhân viên dùng để tự bấm một mốc. Chỉ để cấp trên tra cứu khi có tranh chấp, không ảnh hưởng cách tính công. Mốc chấm hộ không có thiết bị bấm; chấm hộ đè lên mốc tự bấm thì thiết bị bấm của mốc đó mất theo. Chỉ giữ 3 tháng.
+IP và thiết bị (hệ điều hành, trình duyệt) mà nhân viên dùng để tự bấm một mốc. Để cấp trên tra cứu khi có tranh chấp và để nhắc chính người vừa check-in bằng điện thoại (ADR 0007), không ảnh hưởng cách tính công. Mốc chấm hộ không có thiết bị bấm; chấm hộ đè lên mốc tự bấm thì thiết bị bấm của mốc đó mất theo. Chỉ giữ 3 tháng.
 _Avoid_: device tracking, vân tay thiết bị
 
 **Ngày lễ** (`Holiday`):

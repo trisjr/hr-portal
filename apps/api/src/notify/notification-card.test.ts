@@ -9,6 +9,7 @@ const workDate = parseLocalDate('2026-12-07');
 const intents: Record<string, CardIntent> = {
   checkIn: { kind: 'CHECK_IN', workDate, shift: 'MORNING' },
   checkOut: { kind: 'CHECK_OUT', workDate, shift: 'AFTERNOON' },
+  phoneCheckIn: { kind: 'PHONE_CHECK_IN', workDate, shift: 'MORNING' },
   approval: { kind: 'APPROVAL', workDate, requestId: 'MISSING_PUNCH-2026-12-07-TNM001-MORNING', outcome: null },
   reportDay: { kind: 'REPORT', workDate, period: 'DAILY', audience: { role: 'Admin' } },
   reportWeek: { kind: 'REPORT', workDate: parseLocalDate('2026-12-11'), period: 'WEEKLY', audience: { role: 'Admin' } },
@@ -17,8 +18,8 @@ const intents: Record<string, CardIntent> = {
 };
 
 describe('linkFor', () => {
-  test('check-in, check-out mở trang Hôm nay', () => {
-    for (const key of ['checkIn', 'checkOut']) expect(linkFor(intents[key]!, BASE)).toBe('https://hr.example.com/');
+  test('check-in, check-out, báo Check-in bằng điện thoại mở trang Hôm nay', () => {
+    for (const key of ['checkIn', 'checkOut', 'phoneCheckIn']) expect(linkFor(intents[key]!, BASE)).toBe('https://hr.example.com/');
   });
 
   test('đơn cần duyệt mở trang đơn, mã hóa requestId', () => {
@@ -93,6 +94,14 @@ describe('notificationCard', () => {
     expect(view('checkOut')).toMatchObject({
       title: 'Afternoon check-out',
       lines: ['It is time to check-out for the afternoon shift on 07/12/2026.'],
+      button: 'Open attendance page',
+    });
+    expect(view('phoneCheckIn')).toMatchObject({
+      title: 'Checked in by phone',
+      lines: [
+        'You checked in by phone for the morning shift on 07/12/2026.',
+        'Please make sure you have told HR or your Head.',
+      ],
       button: 'Open attendance page',
     });
     expect(view('approval')).toMatchObject({
