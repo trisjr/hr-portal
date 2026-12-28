@@ -15,7 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { formatDate, formatLongDate, todayVn } from '@/lib/format';
-import { REQUEST_TITLE, SHIFT_LABELS } from '@/lib/labels';
+import { EXPIRED_NEXT_STEP, REQUEST_TITLE, SHIFT_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
 import { useLiveReload } from '@/lib/use-live-reload';
 import { cn } from '@/lib/utils';
@@ -67,7 +67,7 @@ function shiftStatus(slots: DaySlot[]): { text: string; tone: string } {
     : { text: 'In shift', tone: 'text-muted-foreground' };
 }
 
-/** Panel một ca: nhãn ca kèm giờ, trạng thái ca, rồi các mốc của ca theo thứ tự. Ca đang mở mốc thì viền amber. */
+/** Panel một ca: nhãn ca kèm giờ, trạng thái ca, các mốc theo thứ tự, và một dòng việc cần làm khi có mốc hết hạn. Ca đang mở mốc thì viền amber. */
 function ShiftPanel({
   label,
   hours,
@@ -96,7 +96,12 @@ function ShiftPanel({
         </p>
         <p className={cn('label-caps shrink-0', status.tone)}>{status.text}</p>
       </div>
-      <div className="divide-y border-t">{children}</div>
+      <div className="divide-y border-t">
+        {children}
+        {slots.some((s) => s.tone === 'expired') && (
+          <p className="px-3.5 py-2.5 text-sm text-muted-foreground">{EXPIRED_NEXT_STEP}</p>
+        )}
+      </div>
     </section>
   );
 }
@@ -141,53 +146,51 @@ function RowChevron() {
 }
 
 /**
- * Mọi việc người xem phải xử lý, luôn hiện: đơn còn mở chờ Admin quyết (server chỉ gửi cho Admin và CEO, tối đa 5 đơn
- * chờ lâu nhất kèm "View all (n)"). Không có gì thì một dòng "Nothing to handle".
+ * Mọi việc người xem phải xử lý: đơn còn mở chờ Admin quyết (server chỉ gửi cho Admin và CEO, tối đa 5 đơn chờ lâu nhất
+ * kèm "View all (n)"). Không có gì thì không hiện.
  */
 function NeedsActionPanel({ pending: approvals }: { pending: TodayDto['pending'] }) {
   const total = approvals.length;
+  if (total === 0) return null;
   return (
     <section aria-label="Needs action" className="rounded-md border bg-card">
       <div className="flex items-center justify-between gap-3 px-3.5 py-2">
-        <p className={cn('label-caps flex items-center gap-2', total > 0 ? 'text-warning' : 'text-label')}>
+        <p className="label-caps flex items-center gap-2 text-warning">
           <AlertTriangleIcon className="size-3.5" aria-hidden="true" />
           Needs action
         </p>
-        {total > 0 && <Badge variant="warning">{total}</Badge>}
+        <Badge variant="warning">{total}</Badge>
       </div>
-      {total === 0 && <p className="border-t px-3.5 py-3 text-sm text-muted-foreground">Nothing to handle</p>}
-      {approvals.length > 0 && (
-        <div className="border-t">
-          <p className="label-caps flex items-center gap-2 px-3.5 pt-2.5 pb-1 text-label">
-            <ClipboardCheckIcon className="size-3.5" aria-hidden="true" />
-            Waiting for your approval
-          </p>
-          <ul aria-label="Waiting for your approval" className="divide-y">
-            {approvals.slice(0, PENDING_ROWS).map((r) => (
-              <li key={r.requestId}>
-                <Link to={`/duyet/${encodeURIComponent(r.requestId)}`} className={rowLink}>
-                  <span className="min-w-0 leading-snug">
-                    <span className="block">{r.requesterName}</span>
-                    <span className="block text-xs font-normal text-muted-foreground">
-                      {REQUEST_TITLE[r.type]} · <span className="tabular-nums">{formatDate(r.date)}</span>
-                      {r.shift !== null && <> · {SHIFT_LABELS[r.shift]}</>}
-                    </span>
+      <div className="border-t">
+        <p className="label-caps flex items-center gap-2 px-3.5 pt-2.5 pb-1 text-label">
+          <ClipboardCheckIcon className="size-3.5" aria-hidden="true" />
+          Waiting for your approval
+        </p>
+        <ul aria-label="Waiting for your approval" className="divide-y">
+          {approvals.slice(0, PENDING_ROWS).map((r) => (
+            <li key={r.requestId}>
+              <Link to={`/duyet/${encodeURIComponent(r.requestId)}`} className={rowLink}>
+                <span className="min-w-0 leading-snug">
+                  <span className="block">{r.requesterName}</span>
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {REQUEST_TITLE[r.type]} · <span className="tabular-nums">{formatDate(r.date)}</span>
+                    {r.shift !== null && <> · {SHIFT_LABELS[r.shift]}</>}
                   </span>
-                  <RowChevron />
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {approvals.length > PENDING_ROWS && (
-            <div className="border-t px-3.5 py-2.5">
-              <Link to="/duyet" className="inline-flex items-center gap-1.5 text-sm font-medium">
-                View all ({approvals.length})
-                <ArrowRightIcon className="size-3.5" aria-hidden="true" />
+                </span>
+                <RowChevron />
               </Link>
-            </div>
-          )}
-        </div>
-      )}
+            </li>
+          ))}
+        </ul>
+        {total > PENDING_ROWS && (
+          <div className="border-t px-3.5">
+            <Link to="/duyet" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium">
+              View all ({total})
+              <ArrowRightIcon className="size-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -219,7 +222,7 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
           title={emptyTitle(data.dayOff)}
           icon={<CheckCircle2Icon className="size-5 text-info" aria-hidden="true" />}
         >
-          Have a productive workday or a restful day off.
+          {data.dayOff !== null ? 'No punches needed today.' : undefined}
         </EmptyState>
         {extras}
       </div>
@@ -228,10 +231,10 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
 
   return (
     <div className="grid gap-3 sm:gap-4 lg:grid-cols-[24rem_minmax(0,1fr)] lg:items-start lg:gap-8 xl:grid-cols-[28rem_minmax(0,1fr)]">
-      {/* Điện thoại: vòng gọn trong panel. Desktop: vòng lớn đứng trần trên nền như detector của ảnh, kèm dòng đọc số mốc đã ghi. */}
+      {/* Một cột: vòng gọn trong panel, đứng sau các panel ca để nút chấm công lên cao. Desktop: vòng lớn đứng trần trên nền như detector của ảnh, kèm dòng đọc số mốc đã ghi. */}
       <section
         aria-label="Shift clock"
-        className="rounded-md border bg-card py-1 lg:sticky lg:top-20 lg:border-0 lg:bg-transparent lg:py-0"
+        className="order-last rounded-md border bg-card py-1 lg:sticky lg:top-20 lg:order-none lg:border-0 lg:bg-transparent lg:py-0"
       >
         <div className="hidden items-center justify-between gap-3 border-b pb-2 lg:flex">
           <p className="label-caps text-label">Shift clock</p>

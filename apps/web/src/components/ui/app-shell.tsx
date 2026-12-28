@@ -365,7 +365,7 @@ function ShellLayout() {
       <div className="relative flex min-h-svh min-w-0 flex-1 flex-col bg-background">
         <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-4 lg:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
-            <SidebarTrigger className="-ml-1 text-muted-foreground hover:text-foreground" aria-label="Toggle navigation sidebar" />
+            <SidebarTrigger className="-mr-2 -ml-3 size-11 text-muted-foreground md:mr-0 md:-ml-1 md:size-7 hover:text-foreground" aria-label="Toggle navigation sidebar" />
             <Separator orientation="vertical" className="h-4" />
             <Breadcrumb className="min-w-0">
               <BreadcrumbList className="flex-nowrap">

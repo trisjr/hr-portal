@@ -43,8 +43,8 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 page.on('pageerror', (e) => console.log('PAGEERROR', e));
 page.on('response', (r) => r.status() >= 400 && console.log(r.status(), r.url()));
 await page.goto(BASE + '/dev-login?as=member&theme=light');
-await page.getByRole('button', { name: 'Check-in' }).click();
-await page.getByText('Checked in at').waitFor();
+await page.getByRole('button', { name: 'Check in' }).click();
+await page.getByText('In at', { exact: true }).waitFor();
 await page.screenshot({ path: 'after-check-in.png', fullPage: true });
 await browser.close();
 ```
