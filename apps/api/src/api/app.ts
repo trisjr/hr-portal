@@ -47,7 +47,7 @@ import { canReadLogwork, logworkMonth, logworkPeople, parseMonth } from './logwo
 import { permissionsOf } from './permissions.js';
 import { createPersonalAccessToken, listPersonalAccessTokens, PERSONAL_ACCESS_TOKENS_FORBIDDEN } from './personal-access-tokens.js';
 import { CLICKUP_OWN_ONLY, clickUpWeek, currentIsoWeek, setClickUpSync, syncOwnWeek, type ClickUpSiteDeps } from './clickup-sync.js';
-import { addProject, projectList, reorderProjects, updateProject, type ProjectWrite } from './logwork-projects.js';
+import { addProject, PROJECT_NOT_FOUND, projectList, reorderProjects, updateProject, type ProjectWrite } from './logwork-projects.js';
 import {
   addEmployee,
   canManageEmployees,
@@ -80,7 +80,6 @@ const BAD_MONTH = 'Month must be in YYYY-MM format, e.g. 2026-11.';
 const NO_FILE = 'No file selected.';
 const FILE_TOO_LARGE = 'File exceeds 2 MB.';
 const EMPLOYEE_NOT_FOUND = 'Employee not found.';
-const PROJECT_NOT_FOUND = 'Project not found.';
 const UNIT_NOT_FOUND = 'Unit not found.';
 export const TIMESHEET_SYNC_BUSY = 'A timesheet sync is already running. Try again when it finishes.';
 
