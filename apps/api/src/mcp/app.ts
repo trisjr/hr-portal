@@ -1,11 +1,13 @@
 import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server';
 import { Hono } from 'hono';
 import { canManageEmployees } from '../api/employees.js';
+import { hasAdminRights } from '../shared/model/employee.js';
 import { canUsePersonalAccessTokens, hashPersonalAccessToken } from '../shared/model/personal-access-token.js';
 import type { PersonalAccessTokenStore } from '../shared/ports/personal-access-tokens.js';
 import type { SiteDeps } from '../site/deps.js';
 import { isOwnerEmail } from '../site/viewer.js';
 import { registerHolidayTools } from './holiday-tools.js';
+import { registerProjectTools } from './project-tools.js';
 import { createToolRateLimiter } from './rate-limit.js';
 import { registerLogworkTools, registerMessageTool, type McpCaller } from './tools.js';
 
@@ -38,6 +40,7 @@ async function authenticate(deps: SiteDeps, store: PersonalAccessTokenStore, hea
     actor,
     canSendMessages: token.canSendMessages,
     canManageHolidays: token.canManageHolidays && canManageEmployees(viewer),
+    canManageProjects: token.canManageProjects && hasAdminRights(actor.role),
   };
 }
 
@@ -56,6 +59,7 @@ export function createMcpApp(deps: SiteDeps): McpApp {
     registerLogworkTools(server, deps, caller, limiter);
     if (caller.canSendMessages && deps.agentMessages) registerMessageTool(server, deps, deps.agentMessages, caller, limiter);
     if (caller.canManageHolidays) registerHolidayTools(server, deps, caller, limiter);
+    if (caller.canManageProjects) registerProjectTools(server, deps, caller, limiter);
     return server;
   });
   const app = new Hono();

@@ -107,9 +107,9 @@ function PermissionSwitch({ label, hint, checked, onChange }: { label: string; h
 }
 
 /**
- * Dialog tạo token: tên, hạn, quyền gửi Tin agent và quyền quản lý Ngày lễ (ADR 0020, chỉ hiện với người có `manageHrData`),
- * cả hai mặc định tắt, rồi hiện secret một lần cùng cấu hình cho Claude Code và VS Code. Dialog chỉ dựng khi mở,
- * nên đóng là mất secret: không có đường nào lấy lại.
+ * Dialog tạo token: tên, hạn, quyền gửi Tin agent, quyền quản lý Ngày lễ (ADR 0020, chỉ hiện với người có `manageHrData`) và
+ * quyền quản lý Dự án logwork (ADR 0021, chỉ hiện với người có `adminRights`), đều mặc định tắt, rồi hiện secret một lần cùng
+ * cấu hình cho Claude Code và VS Code. Dialog chỉ dựng khi mở, nên đóng là mất secret: không có đường nào lấy lại.
  */
 function CreateTokenDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const [name, setName] = useState('');
@@ -117,6 +117,7 @@ function CreateTokenDialog({ onClose, onCreated }: { onClose: () => void; onCrea
   const me = useMe();
   const [canSendMessages, setCanSendMessages] = useState(false);
   const [canManageHolidays, setCanManageHolidays] = useState(false);
+  const [canManageProjects, setCanManageProjects] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [created, setCreated] = useState<PersonalAccessTokenCreatedDto | null>(null);
@@ -126,7 +127,8 @@ function CreateTokenDialog({ onClose, onCreated }: { onClose: () => void; onCrea
     if (busy) return;
     setBusy(true);
     setFailure(null);
-    api.post<PersonalAccessTokenCreatedDto>('/api/personal-tokens', { name: name.trim(), days, canSendMessages, canManageHolidays }).then(
+    const body = { name: name.trim(), days, canSendMessages, canManageHolidays, canManageProjects };
+    api.post<PersonalAccessTokenCreatedDto>('/api/personal-tokens', body).then(
       (result) => {
         setBusy(false);
         setCreated(result);
@@ -187,6 +189,14 @@ function CreateTokenDialog({ onClose, onCreated }: { onClose: () => void; onCrea
                   hint="Lets the agent add, rename and delete holidays and swap workdays for the whole company. You cannot change this later."
                   checked={canManageHolidays}
                   onChange={setCanManageHolidays}
+                />
+              )}
+              {me.can.adminRights && (
+                <PermissionSwitch
+                  label="Manage logwork projects"
+                  hint="Lets the agent list, add and change logwork projects for the whole company. You cannot change this later."
+                  checked={canManageProjects}
+                  onChange={setCanManageProjects}
                 />
               )}
               {failure !== null && (
@@ -264,6 +274,7 @@ function TokenRow({
         {token.expired && <Badge variant="destructive">Expired</Badge>}
         {token.canSendMessages && <Badge variant="secondary">Can send messages</Badge>}
         {token.canManageHolidays && <Badge variant="secondary">Can manage holidays</Badge>}
+        {token.canManageProjects && <Badge variant="secondary">Can manage projects</Badge>}
       </p>
       <p className="col-start-1 row-start-2 flex flex-col gap-x-4 gap-y-0.5 text-xs text-muted-foreground @xl:flex-row @xl:flex-wrap [&_time]:text-[0.93em]">
         {token.lastUsedAt === null ? (

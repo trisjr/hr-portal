@@ -4,7 +4,7 @@ import {
   type PersonalAccessTokenDto,
 } from '@hr-portal/contract';
 import { randomBytes } from 'node:crypto';
-import type { Employee } from '../shared/model/employee.js';
+import { hasAdminRights, type Employee } from '../shared/model/employee.js';
 import { hashPersonalAccessToken, type PersonalAccessToken } from '../shared/model/personal-access-token.js';
 import type { Clock } from '../shared/ports/clock.js';
 import type { PersonalAccessTokenStore } from '../shared/ports/personal-access-tokens.js';
@@ -15,6 +15,8 @@ const BAD_DAYS = `days must be one of ${PERSONAL_ACCESS_TOKEN_LIFETIMES.join(', 
 const BAD_CAN_SEND = 'canSendMessages must be true or false.';
 const BAD_CAN_MANAGE_HOLIDAYS = 'canManageHolidays must be true or false.';
 const HOLIDAYS_FORBIDDEN = 'Only owner, Admin and CEO can create a token that manages holidays.';
+const BAD_CAN_MANAGE_PROJECTS = 'canManageProjects must be true or false.';
+const PROJECTS_FORBIDDEN = 'Only Admin and CEO can create a token that manages logwork projects.';
 const MAX_NAME = 100;
 const DAY_MS = 86_400_000;
 
@@ -28,6 +30,7 @@ const toDto = (t: PersonalAccessToken, now: Date): PersonalAccessTokenDto => ({
   lastUsedAt: t.lastUsedAt?.toISOString() ?? null,
   canSendMessages: t.canSendMessages,
   canManageHolidays: t.canManageHolidays,
+  canManageProjects: t.canManageProjects,
 });
 
 export async function listPersonalAccessTokens(
@@ -39,9 +42,9 @@ export async function listPersonalAccessTokens(
 }
 
 /**
- * Tạo token `{ name, days, canSendMessages?, canManageHolidays? }` cho `owner`; không gửi quyền nào thì token không có quyền
- * đó. `mayManageHolidays`: `owner` đang có quyền quản lý Ngày lễ; không có mà xin thì từ chối (ADR 0020). Token 32 byte
- * ngẫu nhiên chỉ trả ở đây; kho giữ hash.
+ * Tạo token `{ name, days, canSendMessages?, canManageHolidays?, canManageProjects? }` cho `owner`; không gửi quyền nào thì
+ * token không có quyền đó. `mayManageHolidays`: `owner` đang có quyền quản lý Ngày lễ; không có mà xin thì từ chối (ADR 0020).
+ * Quyền quản lý Dự án logwork chỉ cho Admin và CEO (ADR 0021). Token 32 byte ngẫu nhiên chỉ trả ở đây; kho giữ hash.
  */
 export async function createPersonalAccessToken(
   d: { store: PersonalAccessTokenStore; clock: Clock },
@@ -58,6 +61,9 @@ export async function createPersonalAccessToken(
   const canManageHolidays = 'canManageHolidays' in body ? body.canManageHolidays : false;
   if (typeof canManageHolidays !== 'boolean') return { kind: 'invalid', error: BAD_CAN_MANAGE_HOLIDAYS };
   if (canManageHolidays && !mayManageHolidays) return { kind: 'forbidden', error: HOLIDAYS_FORBIDDEN };
+  const canManageProjects = 'canManageProjects' in body ? body.canManageProjects : false;
+  if (typeof canManageProjects !== 'boolean') return { kind: 'invalid', error: BAD_CAN_MANAGE_PROJECTS };
+  if (canManageProjects && !hasAdminRights(owner.role)) return { kind: 'forbidden', error: PROJECTS_FORBIDDEN };
   const secret = randomBytes(32).toString('base64url');
   const now = d.clock.now();
   const token = await d.store.create({
@@ -68,6 +74,7 @@ export async function createPersonalAccessToken(
     expiresAt: new Date(now.getTime() + days * DAY_MS),
     canSendMessages,
     canManageHolidays,
+    canManageProjects,
   });
   return { kind: 'ok', value: { token: toDto(token, now), secret } };
 }
