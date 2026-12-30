@@ -142,6 +142,14 @@ _Avoid_: vi phạm khác
 Người có từ 2 vi phạm trở lên trong một tuần.
 _Avoid_: người vi phạm nhiều
 
+**Mail nhắc đi muộn** (`LateReminder`):
+Mail HR gửi riêng cho từng người có ít nhất một ca đi muộn trên 15 phút trong một tháng, liệt kê mọi lần người đó In sau giờ bắt đầu ca trong tháng, kể cả lần từ 15 phút trở xuống và lần được ân hạn. Head của Unit hiện tại được CC. Chỉ để nhắc, không đổi cách tính công.
+_Avoid_: báo cáo tháng, cảnh báo
+
+**Tin nhắc đi muộn** (`WeeklyLateReminder`):
+Tin Teams HR Portal tự gửi riêng cho từng người có ít nhất một ca đi muộn trên 15 phút trong tuần, vào ngày làm việc cuối tuần, liệt kê các lần đi muộn trong tuần theo cùng quy tắc với Mail nhắc đi muộn. Không gửi kèm cho Head của người đó. Chỉ để nhắc, không đổi cách tính công.
+_Avoid_: báo cáo tuần (đó là báo cáo cho Admin và Head), báo trước đi muộn
+
 **Ân hạn** (`Grace`):
 Quyền được làm bù cuối ngày cho một lần đi muộn dưới 30 phút, khi Admin duyệt. Mỗi tuần tối đa 1 lần; đơn bị từ chối không tính là đã dùng.
 _Avoid_: miễn trừ, tha muộn
