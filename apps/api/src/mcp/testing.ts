@@ -28,7 +28,7 @@ export function apiClient(app: Pick<Hono, 'request'>, siteDeps: SiteDeps) {
     });
 
   /** Tạo token qua API cho `upn` và trả token (chỉ lần tạo mới thấy). */
-  const createToken = async (upn: string, body: { name?: string; days?: number; canSendMessages?: boolean } = {}) => {
+  const createToken = async (upn: string, body: { name?: string; days?: number; canSendMessages?: boolean; canManageHolidays?: boolean } = {}) => {
     const res = await api('POST', '/api/personal-tokens', upn, { name: 'Claude Code laptop', days: 30, ...body });
     if (res.status !== 200) throw new Error(`Tạo token lỗi ${res.status}: ${await res.text()}`);
     return (await res.json()) as PersonalAccessTokenCreatedDto;
@@ -56,7 +56,7 @@ export async function connectMcp(app: Pick<Hono, 'fetch'>, secret: string, versi
  * `cachedEmployees`: làm mới cache một lần lúc dựng như `main.ts`, để `deps.employees` đọc từ cache thay vì rơi xuống
  * repo gốc; thấy chỗ nào còn đọc người từ cache thay vì repo gốc.
  */
-export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?: boolean; cachedEmployees?: boolean }) {
+export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?: boolean; cachedEmployees?: boolean; goLiveDate?: string }) {
   const db = await openTestDatabase();
   // Đóng ngay khi hết test: mỗi clone PGlite là một Postgres WASM riêng, để tới hết file thì RAM của runner CI cứ tăng.
   onTestFinished(() => db.close());
@@ -67,6 +67,7 @@ export async function setupMcpServer(o: { now: Date; distDir?: string; enabled?:
     clickUpArchiveEnabled: false,
     timesheetSyncEnabled: false,
     personalAccessTokens: o.enabled === false ? undefined : tokens,
+    ...(o.goLiveDate === undefined ? {} : { goLiveDate: parseLocalDate(o.goLiveDate) }),
   });
   const siteDeps = t.siteDeps;
   onTestFinished(() => siteDeps.events.closeAll());

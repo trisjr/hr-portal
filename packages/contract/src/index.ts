@@ -189,14 +189,16 @@ export interface PersonalAccessTokenDto {
   lastUsedAt: IsoDateTime | null;
   /** Agent dùng token này gửi được Tin agent (ADR 0018). Chọn lúc tạo, không đổi được sau đó. */
   canSendMessages: boolean;
+  /** Agent dùng token này quản lý được Ngày lễ và Ngày làm thay (ADR 0020). Chọn lúc tạo, chỉ người có `manageHrData`. */
+  canManageHolidays: boolean;
 }
 
 /** Hạn chọn được khi tạo token cá nhân, theo ngày. */
 export const PERSONAL_ACCESS_TOKEN_LIFETIMES = [30, 60, 90] as const;
 
 /**
- * Kết quả tạo token (`POST /api/personal-tokens` với `{ name, days, canSendMessages? }`, `days` thuộc `PERSONAL_ACCESS_TOKEN_LIFETIMES`,
- * không gửi `canSendMessages` là `false`). Chỉ ở đây có `secret`: trang hiện một lần rồi không lấy lại được.
+ * Kết quả tạo token (`POST /api/personal-tokens` với `{ name, days, canSendMessages?, canManageHolidays? }`, `days` thuộc `PERSONAL_ACCESS_TOKEN_LIFETIMES`,
+ * không gửi quyền nào thì quyền đó là `false`). Chỉ ở đây có `secret`: trang hiện một lần rồi không lấy lại được.
  */
 export interface PersonalAccessTokenCreatedDto {
   token: PersonalAccessTokenDto;

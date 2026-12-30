@@ -1,8 +1,11 @@
 import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server';
 import { Hono } from 'hono';
+import { canManageEmployees } from '../api/employees.js';
 import { canUsePersonalAccessTokens, hashPersonalAccessToken } from '../shared/model/personal-access-token.js';
 import type { PersonalAccessTokenStore } from '../shared/ports/personal-access-tokens.js';
 import type { SiteDeps } from '../site/deps.js';
+import { isOwnerEmail } from '../site/viewer.js';
+import { registerHolidayTools } from './holiday-tools.js';
 import { createToolRateLimiter } from './rate-limit.js';
 import { registerLogworkTools, registerMessageTool, type McpCaller } from './tools.js';
 
@@ -29,7 +32,13 @@ async function authenticate(deps: SiteDeps, store: PersonalAccessTokenStore, hea
   const actor = (await deps.employeeRepo.list()).find((e) => e.personnelId === token.personnelId) ?? null;
   if (!canUsePersonalAccessTokens(actor)) return null;
   await store.touch(token.id, now);
-  return { tokenId: token.id, actor, canSendMessages: token.canSendMessages };
+  const viewer = { upn: actor.email, employee: actor, isOwner: isOwnerEmail(deps, actor.email) };
+  return {
+    tokenId: token.id,
+    actor,
+    canSendMessages: token.canSendMessages,
+    canManageHolidays: token.canManageHolidays && canManageEmployees(viewer),
+  };
 }
 
 /**
@@ -46,6 +55,7 @@ export function createMcpApp(deps: SiteDeps): McpApp {
     const caller = authInfo!.extra!.caller as McpCaller;
     registerLogworkTools(server, deps, caller, limiter);
     if (caller.canSendMessages && deps.agentMessages) registerMessageTool(server, deps, deps.agentMessages, caller, limiter);
+    if (caller.canManageHolidays) registerHolidayTools(server, deps, caller, limiter);
     return server;
   });
   const app = new Hono();

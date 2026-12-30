@@ -474,6 +474,10 @@ export const MIGRATIONS: readonly string[] = [
   `
   CREATE INDEX notifications_agent_messages ON notifications (created_at) WHERE kind = 'AGENT_MESSAGE';
   `,
+  // Quyền quản lý Ngày lễ của token cá nhân (ADR 0020, issue #343). Token cũ không có quyền.
+  `
+  ALTER TABLE personal_access_tokens ADD COLUMN can_manage_holidays boolean NOT NULL DEFAULT false;
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */
