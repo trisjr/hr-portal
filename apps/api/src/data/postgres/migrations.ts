@@ -478,6 +478,10 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE personal_access_tokens ADD COLUMN can_manage_holidays boolean NOT NULL DEFAULT false;
   `,
+  // Quyền quản lý Dự án logwork của token cá nhân (ADR 0021, issue #346). Token cũ không có quyền.
+  `
+  ALTER TABLE personal_access_tokens ADD COLUMN can_manage_projects boolean NOT NULL DEFAULT false;
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

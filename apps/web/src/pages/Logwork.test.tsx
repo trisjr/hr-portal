@@ -11,6 +11,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { routes } from '@/App';
 import { SessionProvider } from '@/session';
+import { NO_RIGHTS, OWNER_RIGHTS } from '@/test-permissions';
 import { bodyOf, callsTo, json, liveEvents, mockApi, renderRoute } from '@/test-utils';
 import { LOGWORK_PROJECTS } from '@/testing/logwork';
 import { meDto, memberMe } from '@/testing/me';
@@ -1169,6 +1170,7 @@ describe('Connect an AI agent', () => {
     lastUsedAt: null,
     canSendMessages: false,
     canManageHolidays: false,
+    canManageProjects: false,
     ...over,
   });
   const panel = () => screen.getByRole('dialog', { name: 'Connect an AI agent' });
@@ -1257,6 +1259,15 @@ describe('Connect an AI agent', () => {
     expect(within(second!).queryByText('Can manage holidays')).not.toBeInTheDocument();
   });
 
+  test('chỉ token có quyền quản lý Dự án logwork mang dấu "Can manage projects" (#346)', async () => {
+    setupAgent([token({ canManageProjects: true }), token({ id: 'T2', name: 'VS Code', canSendMessages: true, canManageHolidays: true })]);
+    renderRoute(`/logwork/${MONTH}`);
+    const list = within(await within(await openAgent()).findByRole('list', { name: 'Your tokens' }));
+    const [first, second] = list.getAllByRole('listitem');
+    expect(within(first!).getByText('Can manage projects')).toBeInTheDocument();
+    expect(within(second!).queryByText('Can manage projects')).not.toBeInTheDocument();
+  });
+
   test('chưa có token: trạng thái trống mời tạo token', async () => {
     setupAgent([]);
     renderRoute(`/logwork/${MONTH}`);
@@ -1300,7 +1311,7 @@ describe('Connect an AI agent', () => {
       fireEvent.click(form.getByRole('button', { name: 'Create' }));
 
       const dialog = within(await screen.findByRole('dialog', { name: 'Token created' }));
-      expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Claude Code laptop', days: 60, canSendMessages: false, canManageHolidays: false });
+      expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Claude Code laptop', days: 60, canSendMessages: false, canManageHolidays: false, canManageProjects: false });
       expect(dialog.getByRole('textbox', { name: 'Token' })).toHaveValue(SECRET);
       expect(dialog.getByRole('textbox', { name: 'Claude Code command' })).toHaveValue(
         `claude mcp add --transport http --scope user hr-portal-logwork ${siteMcp} --header "Authorization: Bearer ${SECRET}"`,
@@ -1331,7 +1342,7 @@ describe('Connect an AI agent', () => {
       fireEvent.click(send);
       fireEvent.click(form.getByRole('button', { name: 'Create' }));
       await screen.findByRole('dialog', { name: 'Token created' });
-      expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Laptop', days: 30, canSendMessages: true, canManageHolidays: false });
+      expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Laptop', days: 30, canSendMessages: true, canManageHolidays: false, canManageProjects: false });
     });
 
     test('quyền quản lý Ngày lễ (#343): người có quyền thấy công tắc mặc định tắt, bật thì gửi true', async () => {
@@ -1350,7 +1361,7 @@ describe('Connect an AI agent', () => {
       fireEvent.click(manage);
       fireEvent.click(form.getByRole('button', { name: 'Create' }));
       await screen.findByRole('dialog', { name: 'Token created' });
-      expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Laptop', days: 30, canSendMessages: false, canManageHolidays: true });
+      expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Laptop', days: 30, canSendMessages: false, canManageHolidays: true, canManageProjects: false });
     });
 
     test('quyền quản lý Ngày lễ (#343): người không có quyền không thấy công tắc', async () => {
@@ -1358,6 +1369,38 @@ describe('Connect an AI agent', () => {
       renderRoute(`/logwork/${MONTH}`);
       await within(await openAgent()).findByText('No tokens yet');
       expect(openCreate().queryByRole('switch', { name: 'Manage holidays' })).not.toBeInTheDocument();
+    });
+
+    test('quyền quản lý Dự án logwork (#346): Admin và CEO thấy công tắc mặc định tắt, bật thì gửi true', async () => {
+      const mock = setupAgent([], {
+        'GET /api/me': () => json(meDto('Member', { logworkMcpEnabled: true, can: meDto('Admin').can })),
+        'GET /api/logwork-people': () => json([]),
+        'POST /api/personal-tokens': () => json(created()),
+      });
+      renderRoute(`/logwork/${MONTH}`);
+      await within(await openAgent()).findByText('No tokens yet');
+      const form = openCreate();
+      const manage = form.getByRole('switch', { name: 'Manage logwork projects' });
+      expect(manage).not.toBeChecked();
+      expect(manage).toHaveAccessibleDescription(/for the whole company\. You cannot change this later\./);
+      fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'Laptop' } });
+      fireEvent.click(manage);
+      fireEvent.click(form.getByRole('button', { name: 'Create' }));
+      await screen.findByRole('dialog', { name: 'Token created' });
+      expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Laptop', days: 30, canSendMessages: false, canManageHolidays: false, canManageProjects: true });
+    });
+
+    test.each([
+      ['Member', NO_RIGHTS],
+      ['owner không phải Admin, CEO', OWNER_RIGHTS],
+    ])('quyền quản lý Dự án logwork (#346): %s không thấy công tắc', async (_, can) => {
+      setupAgent([], {
+        'GET /api/me': () => json(meDto('Member', { logworkMcpEnabled: true, can })),
+        'GET /api/logwork-people': () => json([]),
+      });
+      renderRoute(`/logwork/${MONTH}`);
+      await within(await openAgent()).findByText('No tokens yet');
+      expect(openCreate().queryByRole('switch', { name: 'Manage logwork projects' })).not.toBeInTheDocument();
     });
 
     test('đóng dialog: secret biến mất; tải lại trang cũng không có lại', async () => {

@@ -28,7 +28,10 @@ export function apiClient(app: Pick<Hono, 'request'>, siteDeps: SiteDeps) {
     });
 
   /** Tạo token qua API cho `upn` và trả token (chỉ lần tạo mới thấy). */
-  const createToken = async (upn: string, body: { name?: string; days?: number; canSendMessages?: boolean; canManageHolidays?: boolean } = {}) => {
+  const createToken = async (
+    upn: string,
+    body: { name?: string; days?: number; canSendMessages?: boolean; canManageHolidays?: boolean; canManageProjects?: boolean } = {},
+  ) => {
     const res = await api('POST', '/api/personal-tokens', upn, { name: 'Claude Code laptop', days: 30, ...body });
     if (res.status !== 200) throw new Error(`Tạo token lỗi ${res.status}: ${await res.text()}`);
     return (await res.json()) as PersonalAccessTokenCreatedDto;

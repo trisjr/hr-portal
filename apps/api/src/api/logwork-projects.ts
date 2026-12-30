@@ -16,6 +16,7 @@ const ADMIN_CHAT = 'This is the Admin group chat. Choose another group chat.';
 const NOTHING_TO_CHANGE = 'Nothing to change.';
 const BAD_ORDER = 'The project list has changed. Reload the page and try again.';
 const BAD_IDS = 'ids must be a list of project IDs.';
+export const PROJECT_NOT_FOUND = 'Project not found.';
 const duplicate = (name: string) => `Project "${name}" already exists.`;
 const duplicateCode = (code: string) => `Code "${code}" is already used by another project.`;
 

@@ -20,6 +20,8 @@ export interface McpCaller {
   canSendMessages: boolean;
   /** Token được bật quyền quản lý Ngày lễ và chủ token đang là Admin, CEO hoặc owner (ADR 0020). */
   canManageHolidays: boolean;
+  /** Token được bật quyền quản lý Dự án logwork và chủ token đang là Admin hoặc CEO (ADR 0021). */
+  canManageProjects: boolean;
 }
 
 const BAD_LIST_DATE = 'date must be a date in YYYY-MM-DD format, e.g. 2026-12-07.';

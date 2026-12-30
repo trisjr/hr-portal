@@ -1,4 +1,4 @@
-import type { MeDto, PersonalAccessTokenDto } from '@hr-portal/contract';
+import type { MeDto, PersonalAccessTokenCreatedDto, PersonalAccessTokenDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { setupMcpServer } from '../mcp/testing.js';
@@ -7,6 +7,7 @@ const NOW = vn('2026-12-07', '09:00');
 const MEMBER = 'tnm001@tenomad.test';
 const OTHER_MEMBER = 'tnm002@tenomad.test';
 const ADMIN = 'tnm020@tenomad.test';
+const CEO = 'tnm030@tenomad.test';
 
 describe('MCP_ENABLED tắt', () => {
   test('API token cá nhân trả 404 và /api/me báo tính năng tắt', async () => {
@@ -44,6 +45,7 @@ describe('tạo và liệt kê token', () => {
       lastUsedAt: null,
       canSendMessages: false,
       canManageHolidays: false,
+      canManageProjects: false,
     });
 
     const res = await api('GET', '/api/personal-tokens', MEMBER);
@@ -51,7 +53,7 @@ describe('tạo và liệt kê token', () => {
     expect(text).not.toContain(created.secret);
     const list = JSON.parse(text) as PersonalAccessTokenDto[];
     expect(list).toEqual([created.token]);
-    expect(Object.keys(list[0]!).sort()).toEqual(['canManageHolidays', 'canSendMessages', 'createdAt', 'expired', 'expiresAt', 'id', 'lastUsedAt', 'name']);
+    expect(Object.keys(list[0]!).sort()).toEqual(['canManageHolidays', 'canManageProjects', 'canSendMessages', 'createdAt', 'expired', 'expiresAt', 'id', 'lastUsedAt', 'name']);
   });
 
   test('quyền gửi Tin agent (#326): bật lúc tạo thì có, tắt hay không gửi thì không; danh sách trả đúng từng token', async () => {
@@ -99,6 +101,39 @@ describe('tạo và liệt kê token', () => {
       const res = await api('POST', '/api/personal-tokens', ADMIN, { name: 'x', days: 30, canManageHolidays });
       expect(res.status, JSON.stringify(canManageHolidays)).toBe(400);
       expect(await res.json()).toEqual({ error: 'canManageHolidays must be true or false.' });
+    }
+    expect(await (await api('GET', '/api/personal-tokens', ADMIN)).json()).toEqual([]);
+  });
+
+  test('quyền quản lý Dự án logwork (#346): Admin và CEO bật được; không gửi thì không có; độc lập với hai quyền kia', async () => {
+    const { api, createToken } = await setupMcpServer({ now: NOW });
+    const rights = ({ token: { canSendMessages, canManageHolidays, canManageProjects } }: PersonalAccessTokenCreatedDto) => ({
+      canSendMessages,
+      canManageHolidays,
+      canManageProjects,
+    });
+    for (const upn of [ADMIN, CEO]) {
+      const on = await createToken(upn, { canManageProjects: true });
+      expect(rights(on), upn).toEqual({ canSendMessages: false, canManageHolidays: false, canManageProjects: true });
+      const others = await createToken(upn, { canSendMessages: true, canManageHolidays: true });
+      expect(rights(others), upn).toEqual({ canSendMessages: true, canManageHolidays: true, canManageProjects: false });
+      expect(await (await api('GET', '/api/personal-tokens', upn)).json()).toEqual([others.token, on.token]);
+    }
+  });
+
+  test('quyền quản lý Dự án logwork (#346): Member, Head và owner không phải Admin, CEO xin thì 403; giá trị không phải true hay false thì 400; không tạo token', async () => {
+    const { t, api } = await setupMcpServer({ now: NOW });
+    t.repos.employees.update(t.employee('TNM001').id, { email: OWNER_EMAIL });
+    for (const upn of [OTHER_MEMBER, 'tnm010@tenomad.test', OWNER_EMAIL]) {
+      const res = await api('POST', '/api/personal-tokens', upn, { name: 'x', days: 30, canManageProjects: true });
+      expect(res.status, upn).toBe(403);
+      expect(await res.json()).toEqual({ error: 'Only Admin and CEO can create a token that manages logwork projects.' });
+      expect(await (await api('GET', '/api/personal-tokens', upn)).json()).toEqual([]);
+    }
+    for (const canManageProjects of ['true', 1, null]) {
+      const res = await api('POST', '/api/personal-tokens', ADMIN, { name: 'x', days: 30, canManageProjects });
+      expect(res.status, JSON.stringify(canManageProjects)).toBe(400);
+      expect(await res.json()).toEqual({ error: 'canManageProjects must be true or false.' });
     }
     expect(await (await api('GET', '/api/personal-tokens', ADMIN)).json()).toEqual([]);
   });
