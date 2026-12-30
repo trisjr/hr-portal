@@ -9,6 +9,7 @@ export interface PersonalAccessTokenStore {
     createdAt: Date;
     expiresAt: Date;
     canSendMessages: boolean;
+    canManageHolidays: boolean;
   }): Promise<PersonalAccessToken>;
   /** Token chưa thu hồi của `personnelId` (kể cả đã hết hạn), mới tạo trước. */
   listOwn(personnelId: string): Promise<PersonalAccessToken[]>;

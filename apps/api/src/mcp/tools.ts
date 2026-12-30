@@ -18,6 +18,8 @@ export interface McpCaller {
   actor: Employee;
   /** Token được bật quyền gửi Tin agent (ADR 0018). */
   canSendMessages: boolean;
+  /** Token được bật quyền quản lý Ngày lễ và chủ token đang là Admin, CEO hoặc owner (ADR 0020). */
+  canManageHolidays: boolean;
 }
 
 const BAD_LIST_DATE = 'date must be a date in YYYY-MM-DD format, e.g. 2026-12-07.';
@@ -26,7 +28,7 @@ const BAD_DATE = 'workDate must be a date in YYYY-MM-DD format, e.g. 2026-12-07.
 const unknownCode = (code: string) =>
   `No project has the code "${code}". Send the code of an active project, exactly as listed by get_logwork_context.`;
 const EMPTY_REQUEST_ID = 'requestId must not be empty. Send a new unique id, e.g. a UUID, for each new line.';
-const rateLimited = (kind: ToolKind) =>
+export const rateLimited = (kind: ToolKind) =>
   `Too many ${kind} calls: at most ${TOOL_CALLS_PER_MINUTE[kind]} per minute for this token. Stop and try again in a minute.`;
 
 const WRITE_NOTE =
@@ -50,9 +52,9 @@ const RULES = [
 ].join(' ');
 
 /** Client như Claude hỏi người dùng xác nhận trước mỗi lượt gọi. */
-const ASK_USER = { 'anthropic/requiresUserInteraction': true };
+export const ASK_USER = { 'anthropic/requiresUserInteraction': true };
 
-const READ_ONLY = { readOnlyHint: true, idempotentHint: true, openWorldHint: false } as const;
+export const READ_ONLY = { readOnlyHint: true, idempotentHint: true, openWorldHint: false } as const;
 
 const monthStatus = z.object({ month: z.string(), closesAt: z.string(), closed: z.boolean() });
 const entry = z.object({
@@ -115,11 +117,11 @@ function localDate(s: string): LocalDate | null {
   }
 }
 
-const json = <T extends Record<string, unknown>>(output: T) => ({
+export const json = <T extends Record<string, unknown>>(output: T) => ({
   content: [{ type: 'text' as const, text: JSON.stringify(output) }],
   structuredContent: output,
 });
-const failure = (message: string) => ({ content: [{ type: 'text' as const, text: message }], isError: true });
+export const failure = (message: string) => ({ content: [{ type: 'text' as const, text: message }], isError: true });
 
 /** Đăng ký tool logwork cho `caller`. Mỗi lượt gọi tool trừ vào hạn mức theo loại của token trước khi chạy. */
 export function registerLogworkTools(server: McpServer, deps: SiteDeps, caller: McpCaller, limiter: ToolRateLimiter): void {

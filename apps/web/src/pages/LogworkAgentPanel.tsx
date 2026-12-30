@@ -33,6 +33,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDateTime, formatDayMonthYear } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
+import { useMe } from '@/session';
 
 /** Tên server trong cấu hình agent. */
 const SERVER_NAME = 'hr-portal-logwork';
@@ -87,25 +88,45 @@ function CopyField({ label, value, hint, multiline = false }: { label: string; v
 /** Lỗi của một lượt ghi, kèm hàm chạy lại. */
 type Failure = { title: string; message: string; retry: () => void };
 
+/** Một quyền chọn lúc tạo token: nhãn, giải thích và công tắc. */
+function PermissionSwitch({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (on: boolean) => void }) {
+  const id = useId();
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col gap-1">
+        <label htmlFor={id} className="text-sm font-medium">
+          {label}
+        </label>
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      </div>
+      <Switch id={id} aria-describedby={`${id}-hint`} checked={checked} onCheckedChange={onChange} />
+    </div>
+  );
+}
+
 /**
- * Dialog tạo token: tên, hạn và quyền gửi Tin agent (mặc định tắt), rồi hiện secret một lần cùng cấu hình cho Claude Code và VS Code. Dialog chỉ dựng khi mở,
+ * Dialog tạo token: tên, hạn, quyền gửi Tin agent và quyền quản lý Ngày lễ (ADR 0020, chỉ hiện với người có `manageHrData`),
+ * cả hai mặc định tắt, rồi hiện secret một lần cùng cấu hình cho Claude Code và VS Code. Dialog chỉ dựng khi mở,
  * nên đóng là mất secret: không có đường nào lấy lại.
  */
 function CreateTokenDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const [name, setName] = useState('');
   const [days, setDays] = useState<(typeof LIFETIMES)[number]>(LIFETIMES[0]);
+  const me = useMe();
   const [canSendMessages, setCanSendMessages] = useState(false);
+  const [canManageHolidays, setCanManageHolidays] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [created, setCreated] = useState<PersonalAccessTokenCreatedDto | null>(null);
   const lifetimeId = useId();
-  const sendId = useId();
 
   const create = () => {
     if (busy) return;
     setBusy(true);
     setFailure(null);
-    api.post<PersonalAccessTokenCreatedDto>('/api/personal-tokens', { name: name.trim(), days, canSendMessages }).then(
+    api.post<PersonalAccessTokenCreatedDto>('/api/personal-tokens', { name: name.trim(), days, canSendMessages, canManageHolidays }).then(
       (result) => {
         setBusy(false);
         setCreated(result);
@@ -154,17 +175,20 @@ function CreateTokenDialog({ onClose, onCreated }: { onClose: () => void; onCrea
                   ))}
                 </div>
               </div>
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex flex-col gap-1">
-                  <label htmlFor={sendId} className="text-sm font-medium">
-                    Send Teams messages
-                  </label>
-                  <p id={`${sendId}-hint`} className="text-xs text-muted-foreground">
-                    Lets the agent message colleagues and project chats. Every message carries your name. You cannot change this later.
-                  </p>
-                </div>
-                <Switch id={sendId} aria-describedby={`${sendId}-hint`} checked={canSendMessages} onCheckedChange={setCanSendMessages} />
-              </div>
+              <PermissionSwitch
+                label="Send Teams messages"
+                hint="Lets the agent message colleagues and project chats. Every message carries your name. You cannot change this later."
+                checked={canSendMessages}
+                onChange={setCanSendMessages}
+              />
+              {me.can.manageHrData && (
+                <PermissionSwitch
+                  label="Manage holidays"
+                  hint="Lets the agent add, rename and delete holidays and swap workdays for the whole company. You cannot change this later."
+                  checked={canManageHolidays}
+                  onChange={setCanManageHolidays}
+                />
+              )}
               {failure !== null && (
                 <ErrorState title={failure.title} onRetry={failure.retry} className="py-4">
                   {failure.message}
@@ -239,6 +263,7 @@ function TokenRow({
         <span className="text-sm font-medium [overflow-wrap:anywhere]">{token.name}</span>
         {token.expired && <Badge variant="destructive">Expired</Badge>}
         {token.canSendMessages && <Badge variant="secondary">Can send messages</Badge>}
+        {token.canManageHolidays && <Badge variant="secondary">Can manage holidays</Badge>}
       </p>
       <p className="col-start-1 row-start-2 flex flex-col gap-x-4 gap-y-0.5 text-xs text-muted-foreground @xl:flex-row @xl:flex-wrap [&_time]:text-[0.93em]">
         {token.lastUsedAt === null ? (

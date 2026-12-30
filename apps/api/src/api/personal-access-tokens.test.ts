@@ -43,6 +43,7 @@ describe('tạo và liệt kê token', () => {
       expired: false,
       lastUsedAt: null,
       canSendMessages: false,
+      canManageHolidays: false,
     });
 
     const res = await api('GET', '/api/personal-tokens', MEMBER);
@@ -50,7 +51,7 @@ describe('tạo và liệt kê token', () => {
     expect(text).not.toContain(created.secret);
     const list = JSON.parse(text) as PersonalAccessTokenDto[];
     expect(list).toEqual([created.token]);
-    expect(Object.keys(list[0]!).sort()).toEqual(['canSendMessages', 'createdAt', 'expired', 'expiresAt', 'id', 'lastUsedAt', 'name']);
+    expect(Object.keys(list[0]!).sort()).toEqual(['canManageHolidays', 'canSendMessages', 'createdAt', 'expired', 'expiresAt', 'id', 'lastUsedAt', 'name']);
   });
 
   test('quyền gửi Tin agent (#326): bật lúc tạo thì có, tắt hay không gửi thì không; danh sách trả đúng từng token', async () => {
@@ -75,6 +76,31 @@ describe('tạo và liệt kê token', () => {
       expect((await api(method, `/api/personal-tokens/${token.id}`, MEMBER, { canSendMessages: true })).status, method).toBe(404);
     }
     expect(await (await api('GET', '/api/personal-tokens', MEMBER)).json()).toEqual([token]);
+  });
+
+  test('quyền quản lý Ngày lễ (#343): Admin, CEO và owner có hồ sơ bật được; không gửi thì không có', async () => {
+    const { t, createToken } = await setupMcpServer({ now: NOW });
+    t.repos.employees.update(t.employee('TNM001').id, { email: OWNER_EMAIL });
+    for (const upn of [ADMIN, 'tnm030@tenomad.test', OWNER_EMAIL]) {
+      expect((await createToken(upn, { canManageHolidays: true })).token.canManageHolidays, upn).toBe(true);
+    }
+    expect((await createToken(ADMIN)).token.canManageHolidays).toBe(false);
+  });
+
+  test('quyền quản lý Ngày lễ (#343): Member, Head xin thì 403; giá trị không phải true hay false thì 400; không tạo token', async () => {
+    const { api } = await setupMcpServer({ now: NOW });
+    for (const upn of [MEMBER, 'tnm010@tenomad.test']) {
+      const res = await api('POST', '/api/personal-tokens', upn, { name: 'x', days: 30, canManageHolidays: true });
+      expect(res.status, upn).toBe(403);
+      expect(await res.json()).toEqual({ error: 'Only owner, Admin and CEO can create a token that manages holidays.' });
+      expect(await (await api('GET', '/api/personal-tokens', upn)).json()).toEqual([]);
+    }
+    for (const canManageHolidays of ['true', 1, null]) {
+      const res = await api('POST', '/api/personal-tokens', ADMIN, { name: 'x', days: 30, canManageHolidays });
+      expect(res.status, JSON.stringify(canManageHolidays)).toBe(400);
+      expect(await res.json()).toEqual({ error: 'canManageHolidays must be true or false.' });
+    }
+    expect(await (await api('GET', '/api/personal-tokens', ADMIN)).json()).toEqual([]);
   });
 
   test('token tới giờ hết hạn theo đồng hồ của service vẫn trong danh sách, có expired', async () => {

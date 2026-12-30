@@ -13,6 +13,8 @@ export interface PersonalAccessToken {
   lastUsedAt: Date | null;
   /** Gửi được Tin agent (ADR 0018). Chủ chọn lúc tạo, không đổi được sau đó. */
   canSendMessages: boolean;
+  /** Quản lý được Ngày lễ và Ngày làm thay khi chủ còn quyền đó (ADR 0020). Chủ chọn lúc tạo, không đổi được sau đó. */
+  canManageHolidays: boolean;
 }
 
 /** SHA-256 của token: kho chỉ lưu giá trị này, như token đăng nhập. */

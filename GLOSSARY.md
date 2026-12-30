@@ -203,7 +203,7 @@ Ngày làm việc mà người phải logwork (có `LogworkRequired` và có ch�
 _Avoid_: giải trình (không còn đơn giải trình), thiếu task
 
 **Token cá nhân** (`PersonalAccessToken`):
-Mã do một người Active tự tạo trên HR Portal để agent AI của mình đọc và ghi logwork của chính mình. Token chỉ gửi được Tin agent khi chủ bật quyền gửi lúc tạo. Có tên, có hạn, chủ token tự thu hồi; hết tác dụng khi người đó không còn Active.
+Mã do một người Active tự tạo trên HR Portal để agent AI của mình đọc và ghi logwork của chính mình. Token chỉ gửi được Tin agent khi chủ bật quyền gửi lúc tạo. Token của Admin, CEO hoặc owner còn quản lý được Ngày lễ và Ngày làm thay khi chủ bật quyền đó lúc tạo; chủ thôi giữ vai đó thì token mất quyền này ngay. Có tên, có hạn, chủ token tự thu hồi; hết tác dụng khi người đó không còn Active.
 _Avoid_: API key, PAT, token MCP
 
 **Tin agent** (`AgentMessage`):

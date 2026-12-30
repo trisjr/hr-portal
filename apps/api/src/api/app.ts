@@ -365,8 +365,10 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     const body = await readJsonObject(c.req);
     if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
     const store = deps.personalAccessTokens!;
-    const result = await createPersonalAccessToken({ store, clock: deps.clock }, c.get('viewer').employee!, body);
-    return result.kind === 'ok' ? c.json(result.value) : c.json({ error: result.error } satisfies ApiError, 400);
+    const viewer = c.get('viewer');
+    const result = await createPersonalAccessToken({ store, clock: deps.clock }, viewer.employee!, body, canManageEmployees(viewer));
+    if (result.kind === 'ok') return c.json(result.value);
+    return c.json({ error: result.error } satisfies ApiError, result.kind === 'forbidden' ? 403 : 400);
   });
 
   // Chỉ thu hồi token của chính mình: id của người khác trả 404 như id không có thật.

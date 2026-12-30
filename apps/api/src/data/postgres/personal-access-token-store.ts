@@ -12,9 +12,10 @@ interface Row {
   revoked_at: Date | null;
   last_used_at: Date | null;
   can_send_messages: boolean;
+  can_manage_holidays: boolean;
 }
 
-const COLUMNS = 'id, personnel_id, name, created_at, expires_at, revoked_at, last_used_at, can_send_messages';
+const COLUMNS = 'id, personnel_id, name, created_at, expires_at, revoked_at, last_used_at, can_send_messages, can_manage_holidays';
 
 const fromRow = (r: Row): PersonalAccessToken => ({
   id: String(r.id),
@@ -25,6 +26,7 @@ const fromRow = (r: Row): PersonalAccessToken => ({
   revokedAt: r.revoked_at,
   lastUsedAt: r.last_used_at,
   canSendMessages: r.can_send_messages,
+  canManageHolidays: r.can_manage_holidays,
 });
 
 /** Bảng `personal_access_tokens` (chỉ lưu SHA-256 của token). */
@@ -33,9 +35,9 @@ export class PgPersonalAccessTokenStore implements PersonalAccessTokenStore {
 
   async create(t: Parameters<PersonalAccessTokenStore['create']>[0]) {
     const { rows } = await this.db.query<Row>(
-      `INSERT INTO personal_access_tokens (personnel_id, name, token_hash, created_at, expires_at, can_send_messages)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${COLUMNS}`,
-      [t.personnelId, t.name, t.tokenHash, t.createdAt, t.expiresAt, t.canSendMessages],
+      `INSERT INTO personal_access_tokens (personnel_id, name, token_hash, created_at, expires_at, can_send_messages, can_manage_holidays)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${COLUMNS}`,
+      [t.personnelId, t.name, t.tokenHash, t.createdAt, t.expiresAt, t.canSendMessages, t.canManageHolidays],
     );
     return fromRow(rows[0]!);
   }
