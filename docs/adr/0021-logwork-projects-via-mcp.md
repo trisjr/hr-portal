@@ -20,7 +20,7 @@ Admin và CEO muốn nhờ agent AI thêm và sửa Dự án logwork thay vì nh
 - Agent chỉ biết dự án có Nhóm dự án hay chưa, không thấy ID nhóm. Đổi thứ tự vẫn làm trên trang. Không có tool xóa vì dự án không bao giờ bị xóa, và không có tool thêm nhiều dự án một lượt.
 - Quyền chọn lúc tạo, không đổi được sau đó; token đã có không tự có quyền này. Chủ thôi là Admin hoặc CEO thì mất quyền ở request kế tiếp, token vẫn ghi logwork được.
 - Mọi lượt ghi mang cờ để client hỏi người dùng trước. Cờ do client thực hiện, server không ép được.
-- Dự án thêm mà không có mã thì agent của mọi người không thấy và không ghi logwork vào được; mô tả tool dặn agent hỏi người dùng về mã.
+- Dự án thêm mà không có mã thì `get_logwork_context` bỏ qua và không agent nào ghi logwork vào được; chỉ token quản lý được dự án vẫn thấy nó qua `list_logwork_projects`. Mô tả tool dặn agent hỏi người dùng về mã.
 - Mô tả tool cảnh báo hai hệ quả có sẵn của lượt đổi tên và ngừng dùng, giống như trên trang. Bản nháp logwork giữ tên cũ, nên chủ bản nháp phải chọn lại dự án mới xác nhận được. Đổi tên giữa tuần thì logwork tuần đó tách thành hai bản lưu ClickUp: bản cũ mất mã và hiện tên cũ, bản mới dùng mã.
 - Lượt thêm không cần `requestId`: gọi lại thì bị từ chối vì trùng tên.
 - Lượt ghi qua MCP để lại một dòng log của service (người, token, tool, dự án), và tính vào hạn mức đọc, ghi chung của token.

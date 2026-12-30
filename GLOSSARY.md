@@ -187,7 +187,7 @@ Dự án, sản phẩm hoặc mảng việc thường xuyên (ví dụ Internal,
 _Avoid_: hạng mục, category (tên cũ), `LogworkCategory`, loại việc, loại task, nhóm việc
 
 **Mã ClickUp của dự án** (`code`):
-Chữ ngắn của dự án, ví dụ `GLA` cho "GLA Talent Platform". Thay cho tên dự án trong tên bản lưu ClickUp, và là thứ agent AI gửi để chọn dự án qua MCP. Không bắt buộc; dự án không có mã thì bản lưu dùng tên dự án, còn agent AI không thấy và không chọn được dự án đó. Không hai dự án nào trùng mã (không phân biệt hoa thường). Dòng logwork vẫn giữ tên dự án, không giữ mã; mã không đổi việc gom dòng vào bản lưu. Không phải mã enum lưu trữ.
+Chữ ngắn của dự án, ví dụ `GLA` cho "GLA Talent Platform". Thay cho tên dự án trong tên bản lưu ClickUp, và là thứ agent AI gửi để chọn dự án qua MCP. Không bắt buộc; dự án không có mã thì bản lưu dùng tên dự án, còn agent AI không chọn được dự án đó để ghi logwork; chỉ token quản lý được dự án vẫn thấy nó trong danh sách quản lý. Không hai dự án nào trùng mã (không phân biệt hoa thường). Dòng logwork vẫn giữ tên dự án, không giữ mã; mã không đổi việc gom dòng vào bản lưu. Không phải mã enum lưu trữ.
 _Avoid_: mã hạng mục, category code, mã dự án (thiếu chữ ClickUp)
 
 **Nhóm dự án** (`ProjectChat`):

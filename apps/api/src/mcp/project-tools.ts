@@ -58,7 +58,7 @@ export function registerProjectTools(server: McpServer, deps: SiteDeps, caller: 
     {
       title: 'List logwork projects',
       description:
-        "All of the company's Logwork projects, in the order of the Logwork projects page, including the ones get_logwork_context leaves out: inactive projects (active is false) and projects without a code (code is null). Nobody can log to an inactive project, and no agent can see or log to a project without a code. hasChat: whether the project has a Teams group chat.",
+        "All of the company's Logwork projects, in the order of the Logwork projects page, including the ones get_logwork_context leaves out: inactive projects (active is false) and projects without a code (code is null). Nobody can log to an inactive project, and no agent can log to a project without a code. hasChat: whether the project has a Teams group chat.",
       outputSchema: z.object({ projects: z.array(project) }),
       annotations: READ_ONLY,
     },
@@ -73,11 +73,11 @@ export function registerProjectTools(server: McpServer, deps: SiteDeps, caller: 
     'add_logwork_project',
     {
       title: 'Add a logwork project',
-      description: `Add one Logwork project for the whole company. It is active and last in the list. Call list_logwork_projects first to see whether the project already exists, and call it again before you retry a call that failed or timed out. If the user gave no code, ask for one: without a code no agent can see the project or log to it. Add it without a code only when the user chooses to. ${UNIQUE_NOTE} ${PAGE_ONLY_NOTE}`,
+      description: `Add one Logwork project for the whole company. It is active and last in the list. Call list_logwork_projects first to see whether the project already exists, and call it again before you retry a call that failed or timed out. If the user gave no code, ask for one: without a code get_logwork_context leaves the project out and no agent can log to it. Add it without a code only when the user chooses to. ${UNIQUE_NOTE} ${PAGE_ONLY_NOTE}`,
       inputSchema: z.object({
         name: z.string().describe(NAME_INPUT),
-        code: z.string().optional().describe(`${CODE_INPUT} Ask the user when they did not give one.`),
-        description: z.string().optional().describe(DESCRIPTION_INPUT),
+        code: z.string().nullable().optional().describe(`${CODE_INPUT} Ask the user when they did not give one. null or an empty string: no code.`),
+        description: z.string().nullable().optional().describe(`${DESCRIPTION_INPUT} null or an empty string: no description.`),
       }),
       outputSchema: z.object({ project }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
@@ -90,12 +90,12 @@ export function registerProjectTools(server: McpServer, deps: SiteDeps, caller: 
     'update_logwork_project',
     {
       title: 'Change a logwork project',
-      description: `Change the name, code, description or active state of one Logwork project for the whole company. Fields you leave out do not change. Set active to false to stop using a project and to true to use it again. Warn the user before you call: clearing the code hides the project from every agent, and none can log to it; after a rename or after a project is no longer used, people with a Logwork draft on it must choose a project again before they can confirm the draft; a rename in the middle of a week splits that week's Logwork into two ClickUp archives. Logwork lines already recorded keep the old name. ${UNIQUE_NOTE} ${PAGE_ONLY_NOTE}`,
+      description: `Change the name, code, description or active state of one Logwork project for the whole company. Fields you leave out do not change. Set active to false to stop using a project and to true to use it again. Warn the user before you call: after the code is cleared, get_logwork_context leaves the project out and no agent can log to it; after a rename or after a project is no longer used, people with a Logwork draft on it must choose a project again before they can confirm the draft; a rename in the middle of a week splits that week's Logwork into two ClickUp archives. Logwork lines already recorded keep the old name. ${UNIQUE_NOTE} ${PAGE_ONLY_NOTE}`,
       inputSchema: z.object({
         id: z.string().describe('Project id from list_logwork_projects.'),
         name: z.string().optional().describe(NAME_INPUT),
-        code: z.string().optional().describe(`${CODE_INPUT} An empty string clears it.`),
-        description: z.string().optional().describe(`${DESCRIPTION_INPUT} An empty string clears it.`),
+        code: z.string().nullable().optional().describe(`${CODE_INPUT} null or an empty string clears it.`),
+        description: z.string().nullable().optional().describe(`${DESCRIPTION_INPUT} null or an empty string clears it.`),
         active: z.boolean().optional().describe('false: stop using the project. true: use it again.'),
       }),
       outputSchema: z.object({ project }),

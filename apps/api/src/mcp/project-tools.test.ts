@@ -134,6 +134,14 @@ describe('add_logwork_project', () => {
     expect((await s.list()).structuredContent).toEqual({ projects: [gla, internal] });
     expect(await s.contextCodes()).toEqual(['GLA']);
   });
+
+  test('mã và mô tả gửi null thì như chuỗi rỗng: dự án mới không có mã, không có mô tả', async () => {
+    const s = await setup();
+    for (const [name, empty] of [['Internal', null], ['Vận hành', '']] as const) {
+      const added = await s.write(ADD, { name, code: empty, description: empty });
+      expect(added).toEqual({ id: added.id, name, code: null, description: null, active: true, hasChat: false });
+    }
+  });
 });
 
 describe('update_logwork_project', () => {
@@ -153,6 +161,17 @@ describe('update_logwork_project', () => {
     expect(cleared).toEqual({ ...before, name: 'GLA Talent Platform', code: null, description: null });
     expect((await s.list()).structuredContent).toEqual({ projects: [cleared] });
     expect((await s.stored())[0]!.chatId).toBe(CHAT);
+  });
+
+  test('null xóa mã và mô tả như chuỗi rỗng; trường không gửi vẫn giữ nguyên', async () => {
+    const s = await setup();
+    const { id } = await s.siteAdd({ name: 'GLA', code: 'GLA', description: 'Sản phẩm GLA', chatId: CHAT });
+    const before = { id, name: 'GLA', code: 'GLA', description: 'Sản phẩm GLA', active: true, hasChat: true };
+
+    expect(await s.write(UPDATE, { id, code: null })).toEqual({ ...before, code: null });
+    const cleared = await s.write(UPDATE, { id, description: null });
+    expect(cleared).toEqual({ ...before, code: null, description: null });
+    expect((await s.list()).structuredContent).toEqual({ projects: [cleared] });
   });
 
   test('ngừng dùng thì dự án biến khỏi get_logwork_context, dùng lại thì hiện lại', async () => {
@@ -249,11 +268,11 @@ describe('luật chung của hai tool ghi', () => {
     const s = await setup();
     const tools = (await s.client.listTools()).tools;
     const description = (name: string) => tools.find((x) => x.name === name)!.description;
-    for (const text of [/Call list_logwork_projects first/, /again before you retry/, /ask for one: without a code no agent can see the project or log to it/]) {
+    for (const text of [/Call list_logwork_projects first/, /again before you retry/, /ask for one: without a code get_logwork_context leaves the project out and no agent can log to it/]) {
       expect(description(ADD)).toMatch(text);
     }
     for (const text of [
-      /clearing the code hides the project from every agent/,
+      /Warn the user before you call: after the code is cleared, get_logwork_context leaves the project out and no agent can log to it/,
       /after a rename or after a project is no longer used, people with a Logwork draft on it must choose a project again/,
       /a rename in the middle of a week splits that week's Logwork into two ClickUp archives/,
     ]) {
