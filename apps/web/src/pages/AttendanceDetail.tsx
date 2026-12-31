@@ -28,6 +28,7 @@ import { Fragment, useId, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
 import { ApiHttpError } from '@/api';
+import { ShiftBar } from '@/components/ShiftBar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { OverflowCue, PINNED_COLUMN, PINNED_COLUMN_CAP, useOverflowCue } from '@/components/ui/data-table';
@@ -39,7 +40,7 @@ import { PeriodLink } from '@/components/ui/period-link';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
-import { formatDate, formatLongDate, formatTime, todayVn, vnMinutes } from '@/lib/format';
+import { formatDate, formatLongDate, formatTime, minutesOf, todayVn, vnMinutes } from '@/lib/format';
 import { SHIFT_LABELS, SHIFT_STATUS_BADGES, SLOT_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
 import { useLiveReload } from '@/lib/use-live-reload';
@@ -201,12 +202,6 @@ interface Now {
   date: string;
   minutes: number;
   starts: Record<ShiftName, number>;
-}
-
-/** Phút trong ngày của `HH:MM`. */
-function minutesOf(hhmm: string): number {
-  const [h = 0, m = 0] = hhmm.split(':').map(Number);
-  return h * 60 + m;
 }
 
 function nowFor(shifts: AttendanceTableDto['shifts']): Now {
@@ -896,48 +891,6 @@ function AttendanceToolbar({ view, date, live, onDate }: { view: View; date: str
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-/**
- * Thanh giờ một ca: rãnh là giờ ca theo cấu hình, khe mỗi giờ tròn; phần Track Cyan là từ In tới Out (ca đang mở: tới giờ
- * hiện tại), phần Signal Orange là từ đầu ca tới In khi ca Muộn. Chỉ có một mốc thì là một vạch. Mốc ngoài giờ ca nằm ở mép.
- */
-function ShiftBar({
-  hours,
-  status,
-  inAt,
-  outAt,
-}: {
-  hours: { start: string; end: string };
-  status: ShiftStatusDto | null;
-  inAt: number | null;
-  outAt: number | null;
-}) {
-  const start = minutesOf(hours.start);
-  const end = minutesOf(hours.end);
-  const at = (minutes: number) => (Math.min(Math.max(minutes, start), end) - start) / (end - start);
-  const marks = [];
-  for (let m = Math.floor(start / 60) * 60 + 60; m < end; m += 60) marks.push(m);
-  const from = inAt ?? outAt;
-  const to = outAt ?? inAt;
-  return (
-    <div className="flex items-center gap-2.5 font-mono text-xs text-muted-foreground tabular-nums">
-      {hours.start}
-      <div aria-hidden="true" className="relative h-2 flex-1 overflow-hidden rounded-sm bg-chart-track">
-        {status === 'LATE' && inAt !== null && <span className="absolute inset-y-0 left-0 bg-warning" style={{ width: `${at(inAt) * 100}%` }} />}
-        {from !== null && to !== null && (
-          <span
-            className="absolute inset-y-0 min-w-0.5 bg-info"
-            style={{ left: `min(${at(from) * 100}%, 100% - 2px)`, width: `${Math.max(at(to) - at(from), 0) * 100}%` }}
-          />
-        )}
-        {marks.map((m) => (
-          <span key={m} className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-card" style={{ left: `${at(m) * 100}%` }} />
-        ))}
-      </div>
-      {hours.end}
     </div>
   );
 }
