@@ -111,7 +111,7 @@ interface Geometry {
  * Hai cỡ vòng: `compact` thấp để trên điện thoại nút chấm công vẫn nằm trong tầm ngón cái, `roomy` vuông và lớn
  * khi vòng có cột riêng trên desktop. Từ trong ra: lõi đồng hồ, vòng thang giờ, cung ca, khối calorimeter, vỏ.
  */
-const GEOMETRY: Record<'compact' | 'roomy', Geometry> = {
+export const GEOMETRY: Record<'compact' | 'roomy', Geometry> = {
   compact: {
     W: 356,
     H: 166,
@@ -184,22 +184,22 @@ const CORNER: Record<string, { left: boolean; top: boolean }> = {
   'checkOut-AFTERNOON': { left: false, top: false },
 };
 
-const deg = (minute: number) => ((((minute % 720) + 720) % 720) / 720) * 360;
-const polar = (g: Geometry, r: number, d: number) => ({
+export const deg = (minute: number) => ((((minute % 720) + 720) % 720) / 720) * 360;
+export const polar = (g: Geometry, r: number, d: number) => ({
   x: g.CX + r * Math.sin((d * Math.PI) / 180),
   y: g.CY - r * Math.cos((d * Math.PI) / 180),
 });
-const f = (n: number) => n.toFixed(1);
+export const f = (n: number) => n.toFixed(1);
 
-function arc(g: Geometry, from: number, to: number, r = g.R) {
+export function arc(g: Geometry, from: number, to: number, r = g.R) {
   const span = (to - from) / 2;
   const a = polar(g, r, deg(from));
   const b = polar(g, r, deg(from) + span);
   return `M${f(a.x)} ${f(a.y)}A${r} ${r} 0 ${span > 180 ? 1 : 0} 1 ${f(b.x)} ${f(b.y)}`;
 }
 
-/** Nét đứt chia một vòng bán kính `r` thành module 15 phút, khe `gap`. */
-const modules = (r: number, gap: number) => `${((Math.PI * r) / 24 - gap).toFixed(2)} ${gap}`;
+/** Nét đứt chia một vòng bán kính `r` thành module dài `minutes` phút của mặt (mặc định 15), khe `gap`. */
+export const modules = (r: number, gap: number, minutes = MODULE) => `${((Math.PI * r * minutes) / 360 - gap).toFixed(2)} ${gap}`;
 
 /** Module đã làm (từ giờ vào tới giờ ra, hoặc tới giờ hiện tại) và đoạn đi muộn của một ca (số lớp calorimeter theo số phút). */
 function track(g: Geometry, shift: ShiftName, start: number, end: number, slots: DaySlot[], now: number) {
@@ -224,12 +224,15 @@ const TONE = {
   expired: { fill: 'fill-destructive', stroke: 'stroke-destructive' },
 } satisfies Record<PunchTone, { fill: string; stroke: string }>;
 
+/** Phần của một mốc mà callout cần; `key` chọn góc, không có trong `CORNER` thì góc trên bên trái. */
+type Callout = Pick<DaySlot, 'key' | 'name' | 'value' | 'late'>;
+
 /** Bề rộng ước tính của callout (JetBrains Mono: mỗi ký tự 0.6em). */
-const calloutWidth = (g: Geometry, s: DaySlot) =>
+const calloutWidth = (g: Geometry, s: Callout) =>
   Math.max(s.name.length * g.nameSize * 0.72, (s.value.length + (s.late ? 5 : 0)) * g.valueSize * 0.6);
 
 /** Đường dẫn gấp khúc từ điểm track ra callout ở góc, không cắt qua vòng. */
-function leader(g: Geometry, s: DaySlot, minute: number) {
+export function leader(g: Geometry, s: Callout, minute: number) {
   const { left, top } = CORNER[s.key] ?? { left: true, top: true };
   const row = top ? g.rows.top : g.rows.bottom;
   const d = deg(minute);

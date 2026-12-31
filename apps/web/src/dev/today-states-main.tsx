@@ -60,6 +60,34 @@ const doneIn = (hhmm: string, late: Extract<CheckInViewDto['state'], { kind: 'do
 const doneOut = (hhmm: string) => build.doneOut({ outAt: at(hhmm) });
 const notOpenAt = (hhmm: string) => build.notOpen(at(hhmm));
 
+/** Ngày cách hôm nay `n` ngày. */
+const day = (n: number) => new Date(Date.parse(DAY) + n * 86_400_000).toISOString().slice(0, 10);
+type Ahead = NonNullable<TodayDto['timeOff']>['ahead'];
+/** Đợt nghỉ từ `from` (số ngày tính từ hôm nay), rồi các đoạn từ hôm nay: số ngày và lý do. Vào ca 08:00 ngày kế tiếp. */
+const timeOff = (from: number, ...parts: [days: number, reason: Ahead[number]['reason']][]): TodayDto['timeOff'] => {
+  const ahead: Ahead = [];
+  let next = 0;
+  for (const [days, reason] of parts) {
+    ahead.push({ from: day(next), to: day(next + days - 1), reason });
+    next += days;
+  }
+  const at8 = Date.parse(`${day(next)}T08:00:00+07:00`);
+  return {
+    from: day(from),
+    to: day(next - 1),
+    ahead,
+    next: { startsAt: new Date(at8).toISOString(), checkInOpensAt: new Date(at8 - 15 * 60_000).toISOString(), shifts: ['MORNING', 'AFTERNOON'] },
+  };
+};
+/** Các Ngày lễ liền nhau cùng tên, bắt đầu sau hôm nay `from` ngày. */
+const holidayRun = (name: string, from: number, count: number) => Array.from({ length: count }, (_, i) => ({ date: day(from + i), name }));
+const HOLIDAYS: TodayDto['holidays'] = [
+  ...holidayRun('Tết Nguyên Đán', 35, 7),
+  ...holidayRun('Giỗ Tổ Hùng Vương', 105, 1),
+  ...holidayRun('Ngày Giải phóng miền Nam', 119, 1),
+  ...holidayRun('Quốc tế Lao động', 120, 1),
+];
+
 const morningDone = [checkIn('MORNING', doneIn('08:04')), checkOut('MORNING', doneOut('12:01'))];
 
 const PENDING: ApprovalListItemDto[] = [
@@ -77,6 +105,8 @@ interface Scene {
   pending?: ApprovalListItemDto[];
   shiftsOnLeave?: TodayDto['shiftsOnLeave'];
   dayOff?: TodayDto['dayOff'];
+  timeOff?: TodayDto['timeOff'];
+  holidays?: TodayDto['holidays'];
   sources?: TodayDto['sources'];
   /** Người xem của cảnh; mặc định là `memberMe`. */
   viewer?: MeDto;
@@ -91,6 +121,12 @@ const memberMe = meDto('Member', {
 const headMe = meDto('Head', {
   upn: 'anh@tenomad.vn',
   employee: { personnelId: 'TNM001', fullName: 'Nguyễn Văn Ánh', role: 'Head', unit: 'Kỹ thuật' },
+});
+
+/** CEO: duyệt đơn và nhập được Ngày lễ. */
+const ceoMe = meDto('CEO', {
+  upn: 'ceo@tenomad.vn',
+  employee: { personnelId: 'TNM030', fullName: 'Hoàng Thị Mai', role: 'CEO', unit: null },
 });
 
 const SCENES: Record<string, Scene> = {
@@ -178,10 +214,26 @@ const SCENES: Record<string, Scene> = {
     ],
     sources: { hasProxyPunch: true },
   },
-  empty: { now: '09:00', punches: [] },
-  holiday: { now: '09:00', punches: [], dayOff: { kind: 'holiday', name: 'Giỗ Tổ Hùng Vương' } },
-  weekend: { now: '09:00', punches: [], dayOff: { kind: 'weekend' } },
-  leave: { now: '09:00', punches: [], dayOff: { kind: 'leave', type: 'P' } },
+  empty: { now: '09:00', punches: [], holidays: HOLIDAYS },
+  holiday: {
+    now: '09:00',
+    punches: [],
+    dayOff: { kind: 'holiday', name: 'Tết Dương lịch' },
+    timeOff: timeOff(0, [1, { kind: 'holiday', name: 'Tết Dương lịch' }], [2, { kind: 'weekend' }]),
+    holidays: [...holidayRun('Tết Dương lịch', 0, 1), ...HOLIDAYS],
+  },
+  // Giữa kỳ nghỉ dài, người quản lý dữ liệu, chưa ai nhập Ngày lễ nào sau đó, còn đơn chờ duyệt.
+  'long-holiday': {
+    now: '20:15',
+    viewer: ceoMe,
+    punches: [],
+    dayOff: { kind: 'holiday', name: 'Tết Nguyên Đán' },
+    timeOff: timeOff(-3, [4, { kind: 'holiday', name: 'Tết Nguyên Đán' }], [1, { kind: 'leave', types: ['P'] }], [2, { kind: 'weekend' }]),
+    holidays: holidayRun('Tết Nguyên Đán', 0, 4),
+    pending: PENDING.slice(0, 2),
+  },
+  weekend: { now: '21:40', punches: [], dayOff: { kind: 'weekend' }, timeOff: timeOff(-1, [1, { kind: 'weekend' }]), holidays: HOLIDAYS },
+  leave: { now: '09:00', punches: [], dayOff: { kind: 'leave', type: 'P' }, timeOff: timeOff(0, [1, { kind: 'leave', types: ['P'] }]), holidays: HOLIDAYS },
   head: {
     now: '13:42',
     viewer: headMe,
@@ -205,6 +257,8 @@ const today = (): TodayDto =>
     pending: scene.pending ?? [],
     dayOff: scene.dayOff ?? null,
     shiftsOnLeave: scene.shiftsOnLeave ?? [],
+    timeOff: scene.timeOff ?? null,
+    holidays: scene.holidays ?? [],
     sources: scene.sources ?? { hasProxyPunch: false },
     now: at(scene.now),
     // Cảnh chụp màn hình đứng yên: không hẹn giờ tải lại.

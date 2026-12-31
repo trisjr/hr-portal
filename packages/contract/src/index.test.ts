@@ -153,6 +153,13 @@ describe('contract DTO types', () => {
       pending: [{ requestId: 'R1', requesterName: 'A', type: 'LATE_GRACE', date: DAY, shift: 'MORNING' }],
       dayOff: { kind: 'holiday', name: 'Tết' },
       shiftsOnLeave: [{ shift: 'MORNING', type: 'Ô' }],
+      timeOff: {
+        from: DAY,
+        to: DAY,
+        ahead: [{ from: DAY, to: DAY, reason: { kind: 'leave', types: ['P', 'KL'] } }],
+        next: { startsAt: ISO, checkInOpensAt: ISO, shifts: ['MORNING'] },
+      },
+      holidays: [{ date: DAY, name: 'Tết' }],
       sources: { hasProxyPunch: false },
       shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
       now: ISO,
@@ -169,6 +176,11 @@ describe('contract DTO types', () => {
       { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null
     >();
     expectTypeOf(today.shiftsOnLeave).toEqualTypeOf<{ shift: 'MORNING' | 'AFTERNOON'; type: LeaveType }[]>();
+    expectTypeOf(today.timeOff!.next).toEqualTypeOf<{ startsAt: string; checkInOpensAt: string; shifts: ('MORNING' | 'AFTERNOON')[] }>();
+    expectTypeOf(today.timeOff!.ahead[0]!.reason).toEqualTypeOf<
+      { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; types: LeaveType[] }
+    >();
+    expectTypeOf(today.holidays).toEqualTypeOf<{ date: string; name: string }[]>();
   });
 
   it('ActionVerb khớp phần tử của ACTION_VERBS', () => {

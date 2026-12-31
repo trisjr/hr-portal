@@ -42,6 +42,7 @@ import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { formatDate, formatLongDate, todayVn } from '@/lib/format';
+import { runsOf, type HolidayRun } from '@/lib/holidays';
 import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
@@ -50,31 +51,6 @@ import { STACK_ICON_ACTION } from './Units';
 
 /** Lý do một ngày chỉ xem: trước ngày 1 tháng trước, hệ thống không tính lại công nữa. */
 const LOCKED_REASON = 'Before the previous month. Attendance for these days is no longer recomputed.';
-
-/** Một dòng của bảng: các Ngày lễ liền nhau cùng tên. Chỉ để hiển thị, server lưu từng ngày. */
-interface HolidayRun {
-  name: string;
-  days: HolidayDto[];
-}
-
-/** Ngày kế tiếp của `YYYY-MM-DD`. */
-function nextDay(date: string): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
-}
-
-/** Gộp các ngày liền nhau cùng tên (danh sách đã theo ngày); cùng tên mà cách ngày thì thành dòng riêng. */
-function runsOf(list: HolidayDto[]): HolidayRun[] {
-  const runs: HolidayRun[] = [];
-  for (const day of list) {
-    const last = runs.at(-1);
-    const prev = last?.days.at(-1);
-    if (last !== undefined && prev !== undefined && last.name === day.name && nextDay(prev.date) === day.date) last.days.push(day);
-    else runs.push({ name: day.name, days: [day] });
-  }
-  return runs;
-}
 
 const daysLabel = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
