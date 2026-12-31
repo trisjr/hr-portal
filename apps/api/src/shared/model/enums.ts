@@ -31,6 +31,7 @@ export const CARD_KIND_LABELS: Record<NotificationKind, string> = {
   ADMIN_ALERT: 'Alert',
   ABSENT_SHIFT: 'Absent shift',
   ABSENT_DIGEST: 'Absent shifts',
+  WEEKLY_LATE_REMINDER: 'Weekly late reminder',
   AGENT_MESSAGE: 'Agent message',
 };
 export const CARD_STATUSES = ['SENDING', 'SENT', 'FAILED'] as const;
