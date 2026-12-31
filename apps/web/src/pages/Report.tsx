@@ -409,7 +409,8 @@ function MatrixSection({ section }: { section: MatrixDto }) {
         <EmptyPanel text={section.emptyText} />
       ) : (
         <figure className="@container overflow-hidden rounded-md border bg-card">
-          <div role="region" aria-label={section.heading} tabIndex={0} className="overflow-x-auto focus-visible:outline-none">
+          {/* `relative` giữ nhãn sr-only (absolute) của các ô trong vùng cuộn; thiếu nó thì cả trang tràn ngang trên điện thoại. */}
+          <div role="region" aria-label={section.heading} tabIndex={0} className="relative overflow-x-auto focus-visible:outline-none">
             <table className="w-full min-w-max border-collapse text-sm">
               <caption className="sr-only">{section.heading}</caption>
               <thead>
@@ -587,8 +588,8 @@ function ReportBody({ report }: { report: ReportDto }) {
 }
 
 /**
- * Thanh điều hướng kỳ: công tắc Daily/Weekly và bộ chuyển ngày. Container rộng từ 42rem thì một dòng; hẹp hơn thì hai
- * dòng, nút lùi/tiến còn chevron 44px (tên đầy đủ vẫn đọc cho trình đọc màn hình) khi container dưới 28rem.
+ * Thanh điều hướng kỳ: công tắc Daily/Weekly và bộ chuyển ngày. Container rộng từ 48rem thì một dòng; hẹp hơn thì hai
+ * dòng, nút lùi/tiến còn chevron 44px (tên đầy đủ vẫn đọc cho trình đọc màn hình) khi container dưới 32rem.
  */
 function ReportToolbar({
   period,
@@ -603,12 +604,12 @@ function ReportToolbar({
   const { step, prev, next } = PERIOD[period];
   const today = todayVn();
   const link = (n: number) => `/bao-cao/${period}/${addDays(ymd, n)}`;
-  const pager = 'h-11 w-11 px-0 md:h-9 @md:w-auto @md:px-3';
+  const pager = 'h-11 w-11 px-0 md:h-9 @lg:w-auto @lg:px-3';
 
   return (
     <div className="@container mb-6">
-      <div className="flex flex-col gap-2 @2xl:flex-row @2xl:items-center @2xl:justify-between @2xl:gap-4">
-        <div role="group" aria-label="Switch report period" className="grid grid-cols-2 gap-1.5 @2xl:flex">
+      <div className="flex flex-col gap-2 @3xl:flex-row @3xl:items-center @3xl:justify-between @3xl:gap-4">
+        <div role="group" aria-label="Switch report period" className="grid grid-cols-2 gap-1.5 @3xl:flex">
           <PeriodLink to={`/bao-cao/ngay/${date}`} current={period === 'ngay'}>
             <CalendarDaysIcon className="size-4" aria-hidden="true" />
             Daily
@@ -623,7 +624,7 @@ function ReportToolbar({
           <Button asChild variant="outline" className={pager}>
             <Link to={link(-step)}>
               <ChevronLeftIcon className="size-4" aria-hidden="true" />
-              <span className="sr-only @md:not-sr-only">{prev}</span>
+              <span className="sr-only @lg:not-sr-only">{prev}</span>
             </Link>
           </Button>
 
@@ -635,12 +636,12 @@ function ReportToolbar({
             }}
             placeholder="Select a date"
             align="end"
-            className="min-w-0 flex-1 @2xl:w-44 @2xl:flex-none"
+            className="min-w-0 flex-1 @3xl:w-44 @3xl:flex-none"
           />
 
           <Button asChild variant="outline" className={pager}>
             <Link to={link(step)}>
-              <span className="sr-only @md:not-sr-only">{next}</span>
+              <span className="sr-only @lg:not-sr-only">{next}</span>
               <ChevronRightIcon className="size-4" aria-hidden="true" />
             </Link>
           </Button>

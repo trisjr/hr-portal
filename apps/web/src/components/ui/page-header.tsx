@@ -21,13 +21,13 @@ export function PageHeader({ title, documentTitle, badge, description, actions }
 
   return (
     <div className="mb-6 flex flex-col gap-3 border-b border-border/80 pb-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-      {/* Từ sm khối tiêu đề lấy chỗ còn lại (mô tả tự xuống dòng) nhưng không hẹp hơn h1: thiếu chỗ cho h1 thì actions xuống hàng dưới. */}
-      <div className="min-w-0 space-y-1 sm:min-w-auto sm:flex-1">
+      {/* Từ sm khối tiêu đề rộng theo h1, không tính mô tả (`w-0 min-w-full`): thiếu chỗ thì actions xuống hàng dưới, h1 dài hơn cả hàng thì tự xuống dòng. */}
+      <div className="min-w-0 space-y-1 sm:flex-auto">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="font-display text-2xl font-bold text-foreground sm:whitespace-nowrap lg:text-3xl">{title}</h1>
+          <h1 className="font-display text-2xl font-bold text-foreground lg:text-3xl">{title}</h1>
           {badge}
         </div>
-        {description !== undefined && <p className="text-sm text-muted-foreground">{description}</p>}
+        {description !== undefined && <p className="text-sm text-muted-foreground sm:w-0 sm:min-w-full">{description}</p>}
       </div>
       {actions !== undefined && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
