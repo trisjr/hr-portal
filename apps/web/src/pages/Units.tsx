@@ -33,6 +33,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { isoWeekOf, todayVn } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
@@ -52,15 +53,18 @@ function HeadCell({ unit }: { unit: UnitDto }) {
   if (needsHead && heads.length !== 1) {
     return (
       <span className="flex flex-wrap items-center gap-2 @max-[36rem]:justify-end @max-[36rem]:text-right">
-        <Badge variant="warning">{heads.length === 0 ? 'No Head' : `${heads.length} Heads`}</Badge>
         {heads.length > 0 && <span>{heads.join(', ')}</span>}
+        <Badge variant="warning">{heads.length === 0 ? 'No Head' : `${heads.length} Heads`}</Badge>
       </span>
     );
   }
-  return heads[0] ?? '—';
+  return heads[0] ?? <span className="text-muted-foreground">—</span>;
 }
 
-type UnitTarget = { kind: 'add' } | { kind: 'rename'; unit: UnitDto };
+type UnitTarget = { kind: 'add' } | { kind: 'edit'; unit: UnitDto };
+
+/** Server bật bản lưu ClickUp thì dialog sửa được cả Folder, nên không còn là "Rename". */
+const editLabelOf = (clickUpArchiveEnabled: boolean) => (clickUpArchiveEnabled ? 'Edit' : 'Rename');
 
 /**
  * Dialog thêm Unit hoặc đổi tên một Unit. Lỗi 400 của server (tên rỗng hoặc trùng) hiện dưới ô tên và ô nhận focus;
@@ -88,14 +92,14 @@ function UnitDialog({
   const inputRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
   if (target !== null && target !== shown) {
-    const start = target.kind === 'rename' ? { name: target.unit.name, folder: target.unit.clickUpFolderId ?? '' } : { name: '', folder: '' };
+    const start = target.kind === 'edit' ? { name: target.unit.name, folder: target.unit.clickUpFolderId ?? '' } : { name: '', folder: '' };
     setShown(target);
     setInitial(start);
     setName(start.name);
     setFolder(start.folder);
     setServerError(null);
   }
-  const renaming = shown?.kind === 'rename' ? shown.unit : null;
+  const editing = shown?.kind === 'edit' ? shown.unit : null;
   const dirty = name !== initial.name || folder !== initial.folder;
 
   const submit = (e: FormEvent) => {
@@ -106,14 +110,14 @@ function UnitDialog({
     // Server chưa bật bản lưu ClickUp thì không gửi Folder.
     const body = clickUpArchiveEnabled ? { name, clickUpFolderId: folder } : { name };
     const request =
-      renaming === null
+      editing === null
         ? api.post<UnitDto>(API, body)
-        : api.put<UnitDto>(`${API}/${encodeURIComponent(renaming.id)}`, body);
+        : api.put<UnitDto>(`${API}/${encodeURIComponent(editing.id)}`, body);
     request
       .then(
         (saved) => {
           toast.success(
-            renaming === null ? `Added ${saved.name}.` : clickUpArchiveEnabled ? `Saved ${saved.name}.` : `Renamed to ${saved.name}.`,
+            editing === null ? `Added ${saved.name}.` : clickUpArchiveEnabled ? `Saved ${saved.name}.` : `Renamed to ${saved.name}.`,
           );
           onSaved();
           onClose();
@@ -141,11 +145,11 @@ function UnitDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle>{renaming === null ? 'Add Unit' : 'Rename Unit'}</DialogTitle>
+          <DialogTitle>{editing === null ? 'Add Unit' : `${editLabelOf(clickUpArchiveEnabled)} Unit`}</DialogTitle>
           <DialogDescription>
-            {renaming === null
+            {editing === null
               ? 'Employees can be assigned to the new Unit right away.'
-              : 'The new name shows everywhere, including past reports and the timesheet export.'}
+              : 'A new name shows everywhere, including past reports and the timesheet export.'}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
@@ -183,8 +187,8 @@ function UnitDialog({
               Cancel
             </Button>
             <Button type="submit" loading={busy}>
-              {renaming === null ? <PlusIcon aria-hidden="true" /> : <SaveIcon aria-hidden="true" />}
-              {renaming === null ? 'Add Unit' : 'Save changes'}
+              {editing === null ? <PlusIcon aria-hidden="true" /> : <SaveIcon aria-hidden="true" />}
+              {editing === null ? 'Add Unit' : 'Save changes'}
             </Button>
           </DialogFooter>
         </form>
@@ -320,58 +324,66 @@ export const STACK_ICON_ACTION =
   '@max-[36rem]:h-11 @max-[36rem]:w-auto @max-[36rem]:flex-1 @max-[36rem]:border @max-[36rem]:border-input @max-[36rem]:px-3';
 
 /**
- * Trạng thái Unit là công tắc: bật là Active, tắt là ngừng dùng, ghi ngay. Server từ chối ngừng dùng Unit còn nhân
- * viên Active, nên công tắc khóa sẵn và nói lý do, đừng để bấm rồi mới báo lỗi.
+ * Trạng thái Unit là công tắc, ghi ngay. Server từ chối ngừng dùng Unit còn nhân viên Active, nên Unit đó không có công
+ * tắc mà có icon khóa kèm lý do: công tắc trong bảng nghĩa là bấm được (DESIGN.md "Form field").
  */
 function UnitStatus({ unit: u, busy, onToggle }: { unit: UnitDto; busy: boolean; onToggle: () => void }) {
-  const locked = u.active && u.activeMembers > 0;
-  const lockReason = `Has ${u.activeMembers} active ${u.activeMembers === 1 ? 'member' : 'members'}. Move or deactivate them first.`;
-  const lockId = `unit-${u.id}-lock`;
+  if (u.active && u.activeMembers > 0) {
+    const reason = `Move or deactivate ${u.activeMembers} ${u.activeMembers === 1 ? 'member' : 'members'} first.`;
+    const reasonId = `unit-${u.id}-lock`;
+    return (
+      <div className="flex flex-col gap-0.5 @max-[36rem]:items-end">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            {/* Là button để bàn phím tới được và mở tooltip; bấm không làm gì. Lề âm để icon thẳng mép với công tắc. */}
+            <button
+              type="button"
+              aria-label={`Active, locked: ${u.name}`}
+              aria-describedby={reasonId}
+              className="-ml-1 flex size-6 cursor-default items-center justify-center rounded-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring @max-[36rem]:-mr-1 @max-[36rem]:ml-0"
+            >
+              <LockIcon aria-hidden="true" className="size-4" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="top">Active. {reason}</TooltipContent>
+        </Tooltip>
+        {/* Màn hình cảm ứng không có hover: dạng xếp chồng ghi lý do ngay bên dưới. */}
+        <p id={reasonId} className="hidden text-xs text-muted-foreground @max-[36rem]:block">
+          {reason}
+        </p>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-1 @max-[36rem]:items-end">
-      {/* Công tắc disabled không nhận hover; title đặt ở label bọc ngoài để chuột vẫn thấy lý do. */}
-      <label
-        className={cn('inline-flex items-center gap-2.5 @max-[36rem]:min-h-11', !locked && 'cursor-pointer')}
-        title={locked ? lockReason : undefined}
-      >
-        <Switch
-          checked={u.active}
-          // Chỉ khóa theo quy tắc mới disabled (nhìn như bị khóa); đang ghi thì chặn bấm thêm nhưng không đổi giao diện.
-          disabled={locked}
-          aria-label={`Active: ${u.name}`}
-          aria-describedby={locked ? lockId : undefined}
-          onCheckedChange={() => {
-            if (!busy) onToggle();
-          }}
-        />
-        <span aria-hidden="true" className={cn('text-sm', u.active ? 'text-foreground' : 'text-muted-foreground')}>
-          {u.active ? 'Active' : 'Inactive'}
-        </span>
-        {locked && <LockIcon aria-hidden="true" className="size-3.5 text-muted-foreground" />}
-      </label>
-      {locked && (
-        // Màn hình cảm ứng không có hover: dạng xếp chồng ghi lý do ngay dưới công tắc. Trình đọc màn hình đọc qua aria-describedby.
-        <p id={lockId} className="hidden text-xs text-muted-foreground @max-[36rem]:block @max-[36rem]:text-right">
-          {lockReason}
-        </p>
-      )}
-    </div>
+    // Label bọc ngoài để vùng chạm cao 44px ở dạng xếp chồng.
+    <label className="inline-flex cursor-pointer items-center @max-[36rem]:min-h-11">
+      <Switch
+        checked={u.active}
+        aria-label={`Active: ${u.name}`}
+        onCheckedChange={() => {
+          // Đang ghi thì chặn bấm thêm nhưng không đổi giao diện.
+          if (!busy) onToggle();
+        }}
+      />
+    </label>
   );
 }
 
-/** Thao tác của một dòng Unit: sync ClickUp (chỉ khi có `onSync`), đổi tên, xóa (chỉ Unit chưa từng dùng). */
+/** Thao tác của một dòng Unit: sync ClickUp (chỉ khi có `onSync`), xóa (chỉ Unit chưa từng dùng), sửa. */
 function UnitActions({
   unit: u,
   busy,
+  editLabel,
   onSync,
-  onRename,
+  onEdit,
   onDelete,
 }: {
   unit: UnitDto;
   busy: boolean;
+  editLabel: string;
   onSync: (() => void) | null;
-  onRename: () => void;
+  onEdit: () => void;
   onDelete: () => void;
 }) {
   return (
@@ -382,20 +394,18 @@ function UnitActions({
           <span className="hidden @max-[36rem]:inline">Sync</span>
         </Button>
       )}
-      <Button variant="ghost" size="icon" className={STACK_ICON_ACTION} aria-label={`Rename ${u.name}`} disabled={busy} onClick={onRename}>
-        <PencilIcon aria-hidden="true" />
-        <span className="hidden @max-[36rem]:inline">Rename</span>
-      </Button>
       {/* Unit đã có nhân viên hoặc chấm công chỉ ngừng dùng được, không xóa (ADR 0004). */}
-      {u.used ? (
-        // Giữ chỗ nút xóa để bút chì thẳng cột giữa các dòng.
-        <span aria-hidden="true" className="size-9 shrink-0 @max-[36rem]:hidden" />
-      ) : (
+      {!u.used && (
         <Button variant="ghost" size="icon" className={STACK_ICON_ACTION} aria-label={`Delete ${u.name}`} disabled={busy} onClick={onDelete}>
           <Trash2Icon aria-hidden="true" />
           <span className="hidden @max-[36rem]:inline">Delete</span>
         </Button>
       )}
+      {/* Dòng nào cũng có nút sửa: đứng cuối để thẳng cột ở mép phải. */}
+      <Button variant="ghost" size="icon" className={STACK_ICON_ACTION} aria-label={`${editLabel} ${u.name}`} disabled={busy} onClick={onEdit}>
+        <PencilIcon aria-hidden="true" />
+        <span className="hidden @max-[36rem]:inline">{editLabel}</span>
+      </Button>
     </div>
   );
 }
@@ -456,20 +466,32 @@ function UnitsContent() {
             columns={clickUpArchiveEnabled ? ['Name', 'Head', 'Active members', 'ClickUp Folder', 'Status', ''] : ['Name', 'Head', 'Active members', 'Status', '']}
             rowHeader
             stack
+            numericColumns={[2]}
+            // Dạng xếp chồng: tên Unit là tiêu đề của khối, đứng trái và bỏ nhãn "Name".
+            className="@max-[36rem]:[&_tbody_th]:before:content-none!"
             rows={state.data.map((u) => [
               // Ô tiêu đề dòng mang label-caps của TableHead; tên Unit là tên, không in hoa (Selective Caps Rule).
-              <span className="font-sans text-sm font-medium tracking-normal whitespace-normal normal-case">{u.name}</span>,
+              <span className="font-sans text-sm font-medium tracking-normal whitespace-normal normal-case @max-[36rem]:text-left @max-[36rem]:font-display @max-[36rem]:text-base @max-[36rem]:font-semibold">
+                {u.name}
+              </span>,
               <HeadCell unit={u} />,
-              String(u.activeMembers),
+              <span className={cn(u.activeMembers === 0 && 'text-muted-foreground')}>{u.activeMembers}</span>,
               ...(clickUpArchiveEnabled
-                ? [u.clickUpFolderId ?? <span className="text-muted-foreground">Not set</span>]
+                ? [
+                    u.clickUpFolderId === null ? (
+                      <span className="text-muted-foreground">Not set</span>
+                    ) : (
+                      <span className="font-mono text-[13px]">{u.clickUpFolderId}</span>
+                    ),
+                  ]
                 : []),
               <UnitStatus unit={u} busy={busy} onToggle={() => toggle(u)} />,
               <UnitActions
                 unit={u}
                 busy={busy}
+                editLabel={editLabelOf(clickUpArchiveEnabled)}
                 onSync={canSync && u.clickUpFolderId !== null ? () => setSyncing(u) : null}
-                onRename={() => setDialog({ kind: 'rename', unit: u })}
+                onEdit={() => setDialog({ kind: 'edit', unit: u })}
                 onDelete={() => setDeleting(u)}
               />,
             ])}
