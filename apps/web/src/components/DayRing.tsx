@@ -13,7 +13,7 @@ export interface DaySlot {
   tone: PunchTone;
   /** Phút trong ngày (giờ VN) của điểm track: giờ đã ghi, chưa ghi thì giờ danh nghĩa của mốc. */
   minute: number;
-  /** Giá trị callout: giờ đã ghi, "Open now", "Opens 17:30", "Ends 12:00" (Out sớm), "Expired". */
+  /** Giá trị callout: giờ đã ghi, "Open now", "Opens 17:30", "Ends 12:00" (Out sớm), "Not recorded" (hết hạn). */
   value: string;
   late: boolean;
   /** Giờ đã ghi (ISO). */
@@ -58,7 +58,7 @@ export function daySlots(punches: TodayPunchDto[], shifts: TodayDto['shifts']): 
           : tone === 'recorded'
             ? formatTime(at)
             : tone === 'expired'
-              ? 'Expired'
+              ? 'Not recorded'
               : 'Open now',
       late,
       at,
@@ -69,11 +69,12 @@ export function daySlots(punches: TodayPunchDto[], shifts: TodayDto['shifts']): 
 
 // Mặt 12 giờ: 12 giờ ở đỉnh, ca sáng là cung bên trái, ca chiều là cung bên phải. Mỗi module là 15 phút (7,5°).
 const MODULE = 15;
-const PAD = 16;
 
 interface Geometry {
   W: number;
   H: number;
+  /** Lề ngang của callout: bản gọn bằng lề chữ của panel chứa nó, bản lớn đứng trần nên sát mép cột. */
+  pad: number;
   CX: number;
   CY: number;
   /** Cung ca; vòng thang giờ bên trong; vỏ ngoài cùng; lõi đồng hồ. */
@@ -114,6 +115,7 @@ const GEOMETRY: Record<'compact' | 'roomy', Geometry> = {
   compact: {
     W: 356,
     H: 166,
+    pad: 14,
     CX: 178,
     CY: 86,
     R: 58,
@@ -137,7 +139,7 @@ const GEOMETRY: Record<'compact' | 'roomy', Geometry> = {
     // Hẹp hơn 0.12em của Label để "AFTERNOON OUT" không chạm vỏ vòng.
     nameTracking: '0.08em',
     valueSize: 13,
-    clock: 'text-[15px]',
+    clock: 'text-[14px]',
     clockY: 5,
     zone: null,
   },
@@ -145,6 +147,7 @@ const GEOMETRY: Record<'compact' | 'roomy', Geometry> = {
   roomy: {
     W: 448,
     H: 448,
+    pad: 0,
     CX: 224,
     CY: 224,
     R: 146,
@@ -232,7 +235,7 @@ function leader(g: Geometry, s: DaySlot, minute: number) {
   const d = deg(minute);
   const m = polar(g, g.R, d);
   const p = polar(g, g.SHELL + g.stub, d);
-  const ax = left ? PAD + calloutWidth(g, s) + 6 : g.W - PAD - calloutWidth(g, s) - 6;
+  const ax = left ? g.pad + calloutWidth(g, s) + 6 : g.W - g.pad - calloutWidth(g, s) - 6;
   const sameHalf = top ? p.y < g.CY : p.y > g.CY;
   const sameSide = left ? p.x <= g.CX : p.x >= g.CX;
   let tail: { x: number; y: number }[];
@@ -394,7 +397,7 @@ export function DayRing({
         const m = polar(g, g.R, deg(minute));
         const tone = TONE[s.tone];
         const fresh = s.at !== null && now.getTime() - Date.parse(s.at) < 90_000;
-        const x = left ? PAD : g.W - PAD;
+        const x = left ? g.pad : g.W - g.pad;
         const anchor = left ? 'start' : 'end';
         return (
           <g key={s.key}>

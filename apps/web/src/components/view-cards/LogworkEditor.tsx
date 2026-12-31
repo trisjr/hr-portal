@@ -1,7 +1,6 @@
 import type { CheckOutViewDto, LogworkEditorDto, LogworkEntryDto, LogworkProjectOptionDto } from '@hr-portal/contract';
 import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
 import ChevronDownIcon from '~icons/solar/alt-arrow-down-linear';
-import ClipboardListIcon from '~icons/solar/clipboard-list-linear';
 import LinkIcon from '~icons/solar/link-linear';
 import PencilIcon from '~icons/solar/pen-linear';
 import Trash2Icon from '~icons/solar/trash-bin-trash-linear';
@@ -20,7 +19,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -476,16 +474,11 @@ export function LogworkEditorBlock({
   const count = entries.length;
   const [open, setOpen] = useState(false);
   const listId = useId();
-  const title = (
-    <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-      <ClipboardListIcon className="size-3.5 text-info" aria-hidden="true" />
-      Today's logwork
-    </span>
-  );
-  const badge = (
-    <Badge variant="outline" className="text-[11px] tabular-nums">
+  const title = <span className="label-caps text-label">Today's logwork</span>;
+  const total = (
+    <span className="label-caps text-muted-foreground tabular-nums">
       {count} {count === 1 ? 'item' : 'items'}
-    </Badge>
+    </span>
   );
 
   return (
@@ -493,7 +486,7 @@ export function LogworkEditorBlock({
       {count === 0 ? (
         <div className="flex items-center justify-between gap-2">
           {title}
-          {badge}
+          {total}
         </div>
       ) : (
         <button
@@ -505,7 +498,7 @@ export function LogworkEditorBlock({
         >
           {title}
           <span className="flex items-center gap-1.5">
-            {badge}
+            {total}
             <ChevronDownIcon
               aria-hidden="true"
               className={cn('size-4 text-muted-foreground transition-transform duration-150 ease-out motion-reduce:transition-none', open && 'rotate-180')}
