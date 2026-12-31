@@ -1,13 +1,12 @@
 import type { CheckOutViewDto, LogworkEditorDto, LogworkEntryDto, LogworkProjectOptionDto } from '@hr-portal/contract';
-import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
 import ChevronDownIcon from '~icons/solar/alt-arrow-down-linear';
 import LinkIcon from '~icons/solar/link-linear';
 import PencilIcon from '~icons/solar/pen-linear';
+import PlusIcon from '~icons/solar/add-linear';
 import Trash2Icon from '~icons/solar/trash-bin-trash-linear';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 
 import { FormField } from '@/components/FormField';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,7 +19,15 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { formatLogworkStamp, formatLongDate, linkLabel } from '@/lib/format';
@@ -56,36 +63,40 @@ function isHttpLink(s: string): boolean {
  * `http(s)`, Chi tiết quá 5.000 ký tự sau khi cắt khoảng trắng (báo lỗi dưới ô, không cắt bớt chữ đã dán), hoặc chưa đổi
  * gì so với `initial`. Gửi nội dung đã cắt khoảng trắng và các link không trống, mỗi link một dòng.
  * Luôn gửi `detail` đã cắt khoảng trắng, kể cả `""` khi xóa hết: server chỉ giữ Chi tiết cũ khi thiếu khóa.
- * `variant`: `panel` là khung viền nằm trong panel (màn Check-out), `dialog` là thân của `LineDialog`, nút gửi amber ở chân.
+ * Là thân của `LineDialog`, nút gửi amber ở chân.
+ * `draft`: chữ gõ dở lần mở trước, điền sẵn vào các ô; vẫn so với `initial` để biết đã đổi gì chưa.
  * `onDraftChange`: nhận các ô đã cắt khoảng trắng khi nội dung, link hoặc Chi tiết có chữ, `null` khi không (cả lúc form dựng lại rỗng).
  */
 export function LineForm({
   name,
   projects,
   initial,
+  draft = null,
   submitLabel,
+  cancelLabel = 'Cancel',
   busyKey,
   act,
   onSubmit,
   onCancel,
   onDraftChange,
-  variant = 'panel',
 }: {
   name: string;
   projects: LogworkProjectOptionDto[];
   initial: LineFields;
+  draft?: LineFields | null;
   submitLabel: string;
+  cancelLabel?: string;
   busyKey: string;
   act: Act;
   onSubmit: (fields: LineFields) => void;
-  onCancel?: () => void;
+  onCancel: () => void;
   onDraftChange?: (fields: LineFields | null) => void;
-  variant?: 'panel' | 'dialog';
 }) {
-  const [project, setProject] = useState(initial.project);
-  const [content, setContent] = useState(initial.content);
-  const [links, setLinks] = useState(initial.links);
-  const [detail, setDetail] = useState(initial.detail);
+  const start = draft ?? initial;
+  const [project, setProject] = useState(start.project);
+  const [content, setContent] = useState(start.content);
+  const [links, setLinks] = useState(start.links);
+  const [detail, setDetail] = useState(start.detail);
   const linkList = linesOf(links);
   const badLink = linkList.some((l) => !isHttpLink(l));
   const fields: LineFields = {
@@ -120,11 +131,7 @@ export function LineForm({
   };
 
   return (
-    <form
-      aria-label={name}
-      onSubmit={submit}
-      className={cn('flex flex-col gap-3', variant === 'panel' && 'rounded-md border bg-muted/30 p-3')}
-    >
+    <form aria-label={name} onSubmit={submit} className="flex flex-col gap-3">
       <FormField
         label="Project"
         hint={options.length === 0 ? 'No logwork projects yet. Ask Admin to add one.' : description}
@@ -148,8 +155,8 @@ export function LineForm({
           maxLength={500}
           rows={2}
           placeholder="What did you finish?"
-          // Dialog đã có dự án (sửa dòng, hay thêm dòng tiếp theo): vào thẳng ô nội dung.
-          autoFocus={variant === 'dialog' && initial.project !== ''}
+          // Đã có dự án (sửa dòng, thêm dòng tiếp theo, gõ tiếp dòng dở): vào thẳng ô nội dung.
+          autoFocus={start.project !== ''}
           value={content}
           onChange={(e) => setContent(e.target.value)}
         />
@@ -182,50 +189,40 @@ export function LineForm({
           onChange={(e) => setLinks(e.target.value)}
         />
       </FormField>
-      {variant === 'dialog' ? (
-        <DialogFooter>
-          {onCancel !== undefined && (
-            <Button variant="ghost" size="lg" onClick={onCancel} disabled={busy.disabled}>
-              Cancel
-            </Button>
-          )}
-          <Button type="submit" size="lg" loading={busy.loading} disabled={busy.disabled || !ready}>
-            {submitLabel}
-          </Button>
-        </DialogFooter>
-      ) : (
-        <div className="flex gap-2">
-          {/* Nút viền: amber trong panel này chỉ dành cho nút Check-out. */}
-          <Button type="submit" variant="outline" size="lg" loading={busy.loading} disabled={busy.disabled || !ready}>
-            {submitLabel}
-          </Button>
-          {onCancel !== undefined && (
-            <Button variant="ghost" size="lg" onClick={onCancel} disabled={busy.disabled}>
-              Cancel
-            </Button>
-          )}
-        </div>
-      )}
+      <DialogFooter>
+        <Button variant="ghost" size="lg" onClick={onCancel} disabled={busy.disabled}>
+          {cancelLabel}
+        </Button>
+        <Button type="submit" size="lg" loading={busy.loading} disabled={busy.disabled || !ready}>
+          {submitLabel}
+        </Button>
+      </DialogFooter>
     </form>
   );
 }
 
-/** Dialog chứa một `LineForm` (`variant="dialog"`): thêm hay sửa một dòng logwork mà không phải cuộn tới form. */
+/**
+ * Dialog chứa một `LineForm`: thêm hay sửa một dòng logwork mà không phải cuộn tới form. `trigger`: nút mở dialog, nhận
+ * lại focus khi đóng.
+ */
 export function LineDialog({
   open,
   onOpenChange,
+  trigger,
   title,
   description,
   children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  trigger?: ReactNode;
   title: string;
   description: string;
   children: ReactNode;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
+      {trigger !== undefined && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -407,7 +404,6 @@ export function EntryRow({
       {/* Sửa thành công thì khóa của dòng đổi, dòng dựng lại và dialog đóng; server từ chối thì bản nháp còn nguyên. */}
       <LineDialog open={editing} onOpenChange={setEditing} title="Edit logwork line" description={formatLongDate(base.workDate)}>
         <LineForm
-          variant="dialog"
           name="Edit logwork line"
           projects={projects}
           initial={{ project: entry.project, content: entry.content, links: entry.links.join('\n'), detail: entry.detail ?? '' }}
@@ -453,96 +449,140 @@ export function EntryRow({
 }
 
 /**
- * Logwork hôm nay nhập ngay trên màn Check-out chiều: các dòng đã nhập, cảnh báo khi người phải logwork chưa có dòng nào
- * (người ghi tự nguyện không có cảnh báo, ADR 0013), và form thêm dòng.
+ * Lượt thêm dòng ở màn Check-out chiều: dialog đang mở hay không, và dòng gõ dở (`draft`). Dòng gõ dở còn nguyên khi đóng
+ * dialog, để gõ tiếp hoặc gửi kèm lượt Check-out; chỉ mất khi chính dòng đó đã thành một dòng logwork (thêm ở dialog hoặc
+ * lưu kèm Check-out), không mất vì dòng khác vừa về (agent AI, thiết bị khác). `added` tăng mỗi lần như vậy, làm khóa để
+ * form dựng lại rỗng, còn giữ `project` của dòng vừa thêm; dòng bị từ chối thì không nhớ dự án của nó. `entries` phải giữ nguyên tham chiếu giữa các lượt render khi dữ liệu không đổi.
+ */
+export function useAddLine(entries: LogworkEntryDto[]) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<LineFields | null>(null);
+  const [project, setProject] = useState('');
+  const [added, setAdded] = useState(0);
+  const [seen, setSeen] = useState(entries);
+  if (entries !== seen) {
+    setSeen(entries);
+    const isDraft = (e: LogworkEntryDto) =>
+      e.project === draft?.project && e.content === draft.content && !seen.some((s) => s.lineId === e.lineId);
+    const own = entries.find(isDraft);
+    if (own !== undefined) {
+      setDraft(null);
+      setProject(own.project);
+      setAdded((n) => n + 1);
+    }
+  }
+  return { open, setOpen, draft, setDraft, project, added };
+}
+
+/**
+ * Logwork hôm nay trên màn Check-out chiều: một hàng gồm số dòng đã ghi và nút mở dialog thêm dòng, rồi dòng gõ dở chưa
+ * thêm. Người phải logwork chưa có dòng nào thì chỗ số dòng là lời nhắc màu cam (người ghi tự nguyện không có, ADR 0013).
  * Danh sách dòng mặc định thu gọn (cuối ngày có thể rất dài), bấm tiêu đề để mở. Không chặn Check-out.
+ * Thêm xong dialog vẫn mở, giữ dự án vừa chọn, để ghi tiếp dòng sau; `feedback` (server từ chối) hiện ngay trong dialog.
  */
 export function LogworkEditorBlock({
   v,
   editor,
   act,
-  onDraftChange,
+  line,
+  sentWithCheckOut,
+  feedback,
 }: {
   v: CheckOutViewDto;
   editor: LogworkEditorDto;
   act: Act;
-  /** Dòng đang gõ ở form thêm dòng, để nút Check-out gửi kèm (`LineForm`). */
-  onDraftChange?: (fields: LineFields | null) => void;
+  line: ReturnType<typeof useAddLine>;
+  /** Còn bấm Check-out được, nên dòng gõ dở sẽ được gửi kèm. */
+  sentWithCheckOut: boolean;
+  feedback: ReactNode;
 }) {
   const { required, projects, entries } = editor;
+  // Đang gõ trong dialog thì trang phía sau đứng yên; đóng lại mới báo có dòng gõ dở.
+  const leftover = line.open ? null : line.draft;
   const base = { personnelId: v.personnelId, workDate: v.workDate };
   const count = entries.length;
+  const total = `${count} ${count === 1 ? 'item' : 'items'}`;
   const [open, setOpen] = useState(false);
   const listId = useId();
-  const title = <span className="label-caps text-label">Today's logwork</span>;
-  const total = (
-    <span className="label-caps text-muted-foreground tabular-nums">
-      {count} {count === 1 ? 'item' : 'items'}
+  const missing = required && count === 0;
+  // Panel hẹp thì số dòng xuống dưới nhãn, như giờ ca ở đầu panel, để nút vẫn cùng hàng.
+  const title = (
+    <span className="label-caps min-w-0 text-left text-label">
+      Today's logwork
+      <span className="hidden text-muted-foreground @min-[25rem]:inline"> · </span>
+      <span className={cn('block tabular-nums @min-[25rem]:inline', missing ? 'text-warning' : 'text-muted-foreground')}>
+        {missing ? 'At least 1 line needed' : total}
+      </span>
     </span>
   );
 
   return (
     <div className="flex flex-col gap-2.5">
-      {count === 0 ? (
-        <div className="flex items-center justify-between gap-2">
-          {title}
-          {total}
-        </div>
-      ) : (
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={listId}
-          onClick={() => setOpen((o) => !o)}
-          className="-mx-1.5 flex min-h-11 items-center justify-between gap-2 rounded-md px-1.5 transition-colors duration-150 ease-out hover:bg-accent md:min-h-8"
-        >
-          {title}
-          <span className="flex items-center gap-1.5">
-            {total}
+      <div className="flex items-center justify-between gap-3">
+        {count === 0 ? (
+          title
+        ) : (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={listId}
+            onClick={() => setOpen((o) => !o)}
+            className="-ml-1.5 flex min-h-11 min-w-0 items-center gap-1.5 rounded-md px-1.5 transition-colors duration-150 ease-out hover:bg-accent md:min-h-8"
+          >
+            {title}
             <ChevronDownIcon
               aria-hidden="true"
-              className={cn('size-4 text-muted-foreground transition-transform duration-150 ease-out motion-reduce:transition-none', open && 'rotate-180')}
+              className={cn('size-4 shrink-0 text-muted-foreground transition-transform duration-150 ease-out motion-reduce:transition-none', open && 'rotate-180')}
             />
-          </span>
-        </button>
+          </button>
+        )}
+        <LineDialog
+          open={line.open}
+          onOpenChange={line.setOpen}
+          title="Add logwork"
+          description={`${formatLongDate(v.workDate)} · ${total}`}
+          // Nút không viền, chữ thẳng mép phải với giờ ở trên: nút nổi trong panel này chỉ có Check-out.
+          trigger={
+            <Button variant="ghost" size="sm" className="-mr-2.5 h-11 text-label md:h-8" disabled={act.busy !== null}>
+              <PlusIcon aria-hidden="true" />
+              Add line
+            </Button>
+          }
+        >
+          <LineForm
+            key={line.added}
+            name="Add logwork"
+            projects={projects}
+            initial={{ project: line.project, content: '', links: '', detail: '' }}
+            draft={line.draft}
+            submitLabel="Add line"
+            // "Close", không phải "Cancel": đóng dialog vẫn giữ dòng gõ dở.
+            cancelLabel="Close"
+            busyKey="logwork-add"
+            act={act}
+            onSubmit={(fields) => act.run('logwork-add', { verb: 'addLogwork', ...base, ...fields })}
+            onCancel={() => line.setOpen(false)}
+            onDraftChange={line.setDraft}
+          />
+          {feedback}
+        </LineDialog>
+      </div>
+      {leftover !== null && (
+        <div className="text-sm text-muted-foreground">
+          <p className="truncate">
+            <span className="font-medium text-foreground">Not added yet:</span> {leftover.content || leftover.detail || leftover.links}
+          </p>
+          {sentWithCheckOut && <p>Checking out adds this line too.</p>}
+        </div>
       )}
-      {count === 0 ? (
-        required && (
-          <Alert variant="warning" role="status">
-            <AlertTriangleIcon aria-hidden="true" />
-            <AlertDescription>
-              <p>No logwork for today yet. Add at least one line.</p>
-            </AlertDescription>
-          </Alert>
-        )
-      ) : (
-        open && (
+      {count > 0 && open && (
         <ul id={listId} aria-label="Today's logwork" className="flex flex-col divide-y rounded-md border">
           {/* Khóa theo cả nội dung: sửa thành công thì dòng dựng lại và đóng form sửa. */}
           {entries.map((e) => (
-            <EntryRow
-              key={entryKey(e)}
-              entry={e}
-              projects={projects}
-              base={base}
-              act={act}
-            />
+            <EntryRow key={entryKey(e)} entry={e} projects={projects} base={base} act={act} />
           ))}
         </ul>
-        )
       )}
-      {/* Dòng mới về thì danh sách lineId đổi, form dựng lại rỗng; server từ chối thì bản nháp còn nguyên. */}
-      <LineForm
-        key={entries.map((e) => e.lineId).join(' ')}
-        name="Add logwork"
-        projects={projects}
-        initial={{ project: '', content: '', links: '', detail: '' }}
-        submitLabel="Add line"
-        busyKey="logwork-add"
-        act={act}
-        onSubmit={(fields) => act.run('logwork-add', { verb: 'addLogwork', ...base, ...fields })}
-        onDraftChange={onDraftChange}
-      />
     </div>
   );
 }
