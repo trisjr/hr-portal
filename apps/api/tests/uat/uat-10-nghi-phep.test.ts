@@ -146,7 +146,7 @@ describe('UAT #10: nghỉ phép không nhận thông báo, vào mục Nghỉ ph�
     expect(await sim.record('TNM002', DAY)).toMatchObject({ shift1Status: 'Ro', shift2Status: 'ON_TIME' });
     const report = await reportDoc(h, { role: 'Admin' });
     expect(listOf(report, 'Leave')).toEqual([]);
-    expect(listOf(report, 'Missing Data').some((t) => t.startsWith('Trần Thị B: missing morning Check-in'))).toBe(true);
+    expect(listOf(report, 'Missing data').some((t) => t.startsWith('Trần Thị B: missing morning Check-in'))).toBe(true);
     expect(cardsOf(h, 'TNM002')).not.toContain('EXPLANATION');
   });
 });

@@ -44,7 +44,7 @@ describe('Right now: Chưa check-in rồi ca vắng', () => {
     expect(r.notYetIn.phase === 'notCheckedIn' && r.notYetIn.people.map((p) => p.personnelId).sort()).toEqual(except('TNM001', 'TNM010'));
     // Trước 08:30 chỉ ca sáng có khung In mở: cùng danh sách với mục "Not Checked In" của báo cáo ngày.
     const report = await s.report();
-    expect(report.sections.find((x) => x.heading === 'Not Checked In')).toMatchObject({ items: { length: 6 } });
+    expect(report.sections.find((x) => x.heading === 'Not checked in')).toMatchObject({ items: { length: 6 } });
   });
 
   test('từ 08:30: ô là ca vắng chờ quyết, kể cả Pending; quyết P, KL rời danh sách sang nghỉ, quyết Ro sang Ro', async () => {
@@ -104,7 +104,7 @@ describe('Right now: Chưa check-in rồi ca vắng', () => {
     // "Checked in x/y" vẫn đếm như báo cáo: có In ở bất kỳ ca nào.
     expect(r).toMatchObject({ mustPunch: 8, checkedIn: 7 });
     // Báo cáo ngày chỉ liệt kê người chưa có In cả ngày: chênh lệch này đã được chấp nhận.
-    expect((await s.report()).sections.find((x) => x.heading === 'Not Checked In')).toMatchObject({ items: { length: 1 } });
+    expect((await s.report()).sections.find((x) => x.heading === 'Not checked in')).toMatchObject({ items: { length: 1 } });
 
     await punchIn(s, '13:35', 'AFTERNOON', ['TNM010']);
     await s.at('14:00');
@@ -213,7 +213,7 @@ describe('Right now: Ca thiếu mốc', () => {
     const r = working(await s.overview());
     expect(r.missingEntries).toBe(0);
     expect(r.notYetIn).toMatchObject({ phase: 'absent', total: 16 });
-    expect((await s.report()).sections.find((x) => x.heading === 'Missing Data')).toMatchObject({ items: { length: 0 } });
+    expect((await s.report()).sections.find((x) => x.heading === 'Missing data')).toMatchObject({ items: { length: 0 } });
   });
 
   test('23:59: In cả hai ca mà không Out ca nào là 2 Ca thiếu mốc, báo cáo một mục; người có ca vắng không thuộc đây', async () => {
@@ -228,7 +228,7 @@ describe('Right now: Ca thiếu mốc', () => {
     const r = working(await s.overview());
     expect(r.missingEntries).toBe(2);
     expect(r.notYetIn).toMatchObject({ phase: 'absent', total: 2 });
-    expect((await s.report()).sections.find((x) => x.heading === 'Missing Data')).toMatchObject({ items: { length: 1 } });
+    expect((await s.report()).sections.find((x) => x.heading === 'Missing data')).toMatchObject({ items: { length: 1 } });
   });
 });
 
@@ -310,14 +310,14 @@ describe('Right now: cùng số với báo cáo ngày hôm nay', () => {
     const report = await s.report(ADMIN);
     const checkedIn = sectionOf(report, 'metrics', 'Check-in / Check-out').items.find((i) => i.label === 'Checked in')!;
     expect(checkedIn.figure).toEqual({ value: r.checkedIn, max: r.mustPunch });
-    expect(sectionOf(report, 'metrics', 'Total Active Personnel').items.find((i) => i.label === 'Open shifts')!.value).toBe(String(r.openShifts));
-    expect(sectionOf(report, 'list', 'Not Checked Out').items).toHaveLength(r.notCheckedOut);
+    expect(sectionOf(report, 'metrics', 'Active personnel').items.find((i) => i.label === 'Open shifts')!.value).toBe(String(r.openShifts));
+    expect(sectionOf(report, 'list', 'Not checked out').items).toHaveLength(r.notCheckedOut);
     const late = sectionOf(report, 'ranking', 'Late').rows;
     expect(late).toHaveLength(r.late.total);
     expect(late.filter((row) => row.tone === 'neutral')).toHaveLength(r.late.graced);
     expect(sectionOf(report, 'list', 'Leave').items).toHaveLength(r.absence.P + r.absence.Ô + r.absence.KL);
     // Mỗi mục "Missing Data" ở đây thiếu đúng một ca, nên số mục bằng số ca.
-    expect(sectionOf(report, 'list', 'Missing Data').items).toHaveLength(r.missingEntries);
+    expect(sectionOf(report, 'list', 'Missing data').items).toHaveLength(r.missingEntries);
   });
 
   test('Head: chỉ Unit mình theo Unit trên bản ghi của ngày, số bằng báo cáo ngày Head', async () => {
@@ -335,7 +335,7 @@ describe('Right now: cùng số với báo cáo ngày hôm nay', () => {
     expect(r.late).toEqual({ total: 2, graced: 1 });
 
     const report = await s.report(HEAD);
-    expect(sectionOf(report, 'list', 'Not Checked Out').items).toHaveLength(r.notCheckedOut);
+    expect(sectionOf(report, 'list', 'Not checked out').items).toHaveLength(r.notCheckedOut);
     const late = sectionOf(report, 'ranking', 'Late').rows;
     expect(late).toHaveLength(r.late.total);
     expect(late.filter((row) => row.tone === 'neutral')).toHaveLength(r.late.graced);

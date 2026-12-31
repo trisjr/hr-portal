@@ -56,15 +56,15 @@ describe('UAT #15: Thứ 6 báo cáo tuần', () => {
 
   it('Admin: đối soát toàn công ty, đi muộn và phút thiếu hụt lũy kế, người cần theo dõi tuần sau', async () => {
     const doc = await weeklyDoc({ role: 'Admin' });
-    expect(metricsOf(doc, 'Personnel Overview')).toEqual({ Active: '8', Joined: '0', Left: '0', 'Transferred Unit': '0' });
-    expect(metricsOf(doc, 'Attendance Summary')).toEqual({
+    expect(metricsOf(doc, 'Personnel')).toEqual({ Active: '8', Joined: '0', Left: '0', 'Transferred Unit': '0' });
+    expect(metricsOf(doc, 'Attendance')).toEqual({
       'Check-ins': '80',
       'Check-outs': '80',
       'Full days': '40',
       'Missing-data shifts': '0',
     });
-    expect(metricsOf(doc, 'Punctuality Compliance')).toEqual({ 'Late arrivals': '2', 'Early departures': '0', 'Shortfall minutes': '45' });
-    expect(rankingOf(doc, 'Follow-up Next Week').map((r) => [r.label, r.value, r.display])).toEqual([
+    expect(metricsOf(doc, 'Punctuality')).toEqual({ 'Late arrivals': '2', 'Early departures': '0', 'Shortfall minutes': '45' });
+    expect(rankingOf(doc, 'Follow-up next week').map((r) => [r.label, r.value, r.display])).toEqual([
       ['Nguyễn Văn A', 2, '2 violations'],
     ]);
   });
@@ -72,17 +72,17 @@ describe('UAT #15: Thứ 6 báo cáo tuần', () => {
   it('Head Ocean: kỷ luật Unit, đi muộn từng thành viên, vi phạm lặp lại, số dòng logwork', async () => {
     const doc = await weeklyDoc({ role: 'Head', unit: unitOf('Ocean') });
     expect(metricsOf(doc, 'Headcount')).toEqual({ Members: '2' });
-    expect(metricsOf(doc, 'Attendance')['Attendance Rate']).toMatch(/^100/);
-    expect(metricsOf(doc, 'Attendance')['On-time Rate']).toMatch(/^90/);
-    expect(rankingOf(doc, 'Member Compliance').map((r) => [r.label, r.display])).toEqual([
+    expect(metricsOf(doc, 'Attendance')['Attendance rate']).toMatch(/^100/);
+    expect(metricsOf(doc, 'Attendance')['On-time rate']).toMatch(/^90/);
+    expect(rankingOf(doc, 'Member compliance').map((r) => [r.label, r.display])).toEqual([
       ['Nguyễn Văn A', '2 late, 0 early'],
       ['Phạm Head Ocean', '0 late, 0 early'],
     ]);
-    expect(rankingOf(doc, 'Repeat Violations').map((r) => [r.label, r.display])).toEqual([
+    expect(rankingOf(doc, 'Repeat violations').map((r) => [r.label, r.display])).toEqual([
       ['Nguyễn Văn A', '2 violations'],
     ]);
     // 3 dòng Thứ 2 + 2 dòng Thứ 5 (trùng dự án và nội dung vẫn đếm 2) của Nguyễn Văn A.
-    expect(metricsOf(doc, 'Logwork')).toEqual({ 'Logwork Lines': '5' });
+    expect(metricsOf(doc, 'Logwork')).toEqual({ 'Logwork lines': '5' });
     expect(textOf(doc)).not.toContain('Lê Văn C');
   });
 
