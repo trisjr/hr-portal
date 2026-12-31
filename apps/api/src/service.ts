@@ -17,6 +17,7 @@ import { withCacheSignals } from './realtime/signalling-cache.js';
 import { withSignals } from './realtime/signalling-repos.js';
 import { createReportBuilder, createReportDatasetLoader } from './reports/index.js';
 import { clockFromConfig } from './shared/clock.js';
+import { createLateReminderFlowClient, createLogOnlyLateReminderClient } from './late-reminder/flow-client.js';
 import { createTimesheetFlowClient } from './timesheet/flow-client.js';
 import type { Config } from './shared/config.js';
 import type { AgentMessageStore } from './shared/ports/agent-messages.js';
@@ -27,6 +28,7 @@ import type { Clock } from './shared/ports/clock.js';
 import type { EventHub } from './shared/ports/events.js';
 import type { ExportReader } from './shared/ports/export-store.js';
 import type { HrDataWriter } from './shared/ports/hr-writer.js';
+import type { LateReminderMailPort } from './shared/ports/late-reminder-mail.js';
 import type { LoginService, LoginStore } from './shared/ports/login.js';
 import type { NotificationOutbox } from './shared/ports/outbox.js';
 import type { PersonalAccessTokenStore } from './shared/ports/personal-access-tokens.js';
@@ -35,8 +37,8 @@ import type { EmployeeRepo } from './shared/ports/repos.js';
 import type { SiteDeps } from './site/deps.js';
 import { createLoginService } from './site/login-service.js';
 
-/** Adapter chung của lõi (trừ kênh gửi thẻ và cổng Bảng giờ, `buildService` tự dựng) cộng phần riêng của production. */
-export interface ServicePorts extends Omit<CoreAdapters, 'cards' | 'timesheet' | 'agentMessages'> {
+/** Adapter chung của lõi (trừ kênh gửi thẻ, cổng Bảng giờ và cổng Mail nhắc đi muộn, `buildService` tự dựng) cộng phần riêng của production. */
+export interface ServicePorts extends Omit<CoreAdapters, 'cards' | 'timesheet' | 'lateReminderMail' | 'agentMessages'> {
   outbox: NotificationOutbox;
   loginStore: LoginStore;
   /** Các bản flow gửi thông báo; ít nhất một. */
@@ -81,6 +83,10 @@ export interface CoreAdapters {
   timesheetFetch?: typeof fetch;
   /** Cổng Bảng giờ dựng sẵn (test truyền List giả); bỏ trống thì dựng client flow từ `config.timesheet`. `config.timesheet = null` thì luôn không có cổng. */
   timesheet?: TimesheetPort;
+  /** `fetch` của client flow Mail nhắc đi muộn; mặc định `fetch` toàn cục. Test truyền bản giả. */
+  lateReminderFetch?: typeof fetch;
+  /** Cổng gửi Mail nhắc đi muộn dựng sẵn (bản giả); bỏ trống thì dựng từ `config.lateReminder`. `config.lateReminder = null` thì luôn không có cổng. */
+  lateReminderMail?: LateReminderMailPort;
   /** Kho token cá nhân; chỉ dùng khi `config.mcp.enabled` (`MCP_ENABLED` bật). */
   personalAccessTokens?: PersonalAccessTokenStore;
   /** Gửi Tin agent; `buildService` ghép kho với dispatcher. */
@@ -195,6 +201,19 @@ export function buildCore(config: Config, adapters: CoreAdapters): Core {
     personalAccessTokens: config.mcp.enabled ? (adapters.personalAccessTokens ?? null) : null,
     agentMessages: adapters.agentMessages ?? null,
     syncTimesheetNow: config.timesheet === null ? null : (requestedBy) => current.syncTimesheetNow(requestedBy),
+    lateReminderMail:
+      config.lateReminder === null
+        ? null
+        : (adapters.lateReminderMail ??
+          // Development không bao giờ gửi mail thật, kể cả khi `.env` chép từ production.
+          (config.appEnv === 'production'
+            ? createLateReminderFlowClient({
+                url: config.lateReminder.flowUrl,
+                secret: config.lateReminder.flowSecret,
+                fetch: adapters.lateReminderFetch,
+              })
+            : createLogOnlyLateReminderClient(logger))),
+    lateReminderSends: repos.lateReminderSends,
   };
   return {
     deps,
@@ -236,6 +255,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     hrWriter: ports.hrWriter,
     clickUp: ports.clickUp,
     timesheetFetch: ports.timesheetFetch,
+    lateReminderFetch: ports.lateReminderFetch,
     personalAccessTokens: ports.personalAccessTokens,
     agentMessages: ports.agentMessages ? { store: ports.agentMessages, kick: () => dispatcher.kick() } : null,
     clock,

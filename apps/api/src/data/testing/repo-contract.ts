@@ -6,6 +6,7 @@ import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance
 import type { CardLogEntry } from '../../shared/model/bot-state.js';
 import type { ClickUpArchive, ClickUpUserLink } from '../../shared/model/clickup-archive.js';
 import type { Employee } from '../../shared/model/employee.js';
+import type { LateReminderSend, NewLateReminderSend } from '../../shared/model/late-reminder.js';
 import type { Holiday, Leave } from '../../shared/model/leave.js';
 import type { LogworkProject, LogworkDraft, LogworkEntry } from '../../shared/model/logwork.js';
 import type { NewHrRequest } from '../../shared/model/request.js';
@@ -19,6 +20,7 @@ import type {
   EmployeeRepo,
   HolidayRepo,
   HolidayWriter,
+  LateReminderSendRepo,
   LeaveRepo,
   LogworkProjectRepo,
   LogworkDraftRepo,
@@ -53,6 +55,7 @@ export interface ContractHarness {
   clickUpArchives: ClickUpArchiveRepo;
   clickUpUserLinks: ClickUpUserLinkRepo;
   timesheetHashes: TimesheetHashRepo;
+  lateReminderSends: LateReminderSendRepo;
   exportStore: ExportStore;
   /** Nội dung file trong `HR_Exports`, đọc thẳng từ nơi lưu. */
   readExport(fileName: string): Uint8Array | undefined;
@@ -78,6 +81,7 @@ export type ContractGroup =
   | 'clickUpArchives'
   | 'clickUpUserLinks'
   | 'timesheetHashes'
+  | 'lateReminderSends'
   | 'exports';
 
 export const employee: Omit<Employee, 'id'> = newEmployee({
@@ -1192,6 +1196,116 @@ export function describeRepoContract(
       );
       await timesheetHashes.save([]);
       expect(await timesheetHashes.get([])).toEqual(new Map());
+    });
+  });
+
+  group('lateReminderSends', `${label}: lượt gửi Mail nhắc đi muộn`, () => {
+    const send = (patch: Partial<NewLateReminderSend> = {}): NewLateReminderSend => ({
+      personnelId: 'TNM001',
+      month: '2026-12',
+      message: { to: 'a@example.com', cc: ['head@example.com'], subject: 'Tiêu đề', html: '<p>Mail</p>' },
+      sentBy: 'TNM020',
+      ...patch,
+    });
+    const seconds = (n: number) => n * 1000;
+    /** Ghi một lượt phải được nhận. */
+    async function started(repo: LateReminderSendRepo, s: NewLateReminderSend, lastSeenId: string | null = null): Promise<LateReminderSend> {
+      const r = await repo.start(s, lastSeenId);
+      if (!('started' in r)) throw new Error(`Bị từ chối: ${r.refused}`);
+      return r.started;
+    }
+
+    test('lượt mới là SENDING kèm giờ bấm; finish ghi kết quả; chưa gửi ai thì latest rỗng', async () => {
+      const { lateReminderSends: repo, clock } = await make();
+      expect(await repo.latest('2026-12')).toEqual(new Map());
+      const at = clock.now();
+
+      const s = await started(repo, send());
+      expect(s).toEqual({ id: s.id, personnelId: 'TNM001', at, result: 'SENDING' });
+      expect(await repo.latest('2026-12')).toEqual(new Map([['TNM001', s]]));
+
+      clock.advance(seconds(5));
+      await repo.finish(s.id, 'SENT');
+      expect(await repo.latest('2026-12')).toEqual(new Map([['TNM001', { ...s, result: 'SENT' }]]));
+    });
+
+    test('latest: lượt mới nhất của từng người, không lẫn người khác, tháng khác', async () => {
+      const { lateReminderSends: repo } = await make();
+      const failed = await started(repo, send());
+      await repo.finish(failed.id, 'FAILED');
+      const again = await started(repo, send(), failed.id);
+      await repo.finish(again.id, 'SENT');
+      const other = await started(repo, send({ personnelId: 'TNM002' }));
+      const november = await started(repo, send({ month: '2026-11' }));
+
+      expect(await repo.latest('2026-12')).toEqual(
+        new Map([
+          ['TNM001', { ...again, result: 'SENT' }],
+          ['TNM002', other],
+        ]),
+      );
+      expect(await repo.latest('2026-11')).toEqual(new Map([['TNM001', november]]));
+    });
+
+    test('đang có lượt SENDING cùng người cùng tháng thì từ chối; người khác, tháng khác thì không vướng', async () => {
+      const { lateReminderSends: repo } = await make();
+      const first = await started(repo, send());
+
+      expect(await repo.start(send(), null)).toEqual({ refused: 'sending' });
+      expect(await repo.start(send(), first.id)).toEqual({ refused: 'sending' });
+
+      expect(await repo.start(send({ personnelId: 'TNM002' }), null)).toHaveProperty('started');
+      expect(await repo.start(send({ month: '2026-11' }), null)).toHaveProperty('started');
+      expect(await repo.latest('2026-12')).toHaveProperty('size', 2);
+    });
+
+    test('đã có lượt mới hơn lượt người bấm nhìn thấy thì từ chối; thấy đúng lượt mới nhất thì gửi lại được', async () => {
+      const { lateReminderSends: repo } = await make();
+      const first = await started(repo, send());
+      await repo.finish(first.id, 'SENT');
+
+      expect(await repo.start(send(), null)).toEqual({ refused: 'newer' });
+      expect(await repo.start(send(), 'không-phải-id')).toEqual({ refused: 'newer' });
+      const second = await started(repo, send(), first.id);
+      await repo.finish(second.id, 'SENT');
+      expect(await repo.start(send(), first.id)).toEqual({ refused: 'newer' });
+      expect((await repo.latest('2026-12')).get('TNM001')!.id).toBe(second.id);
+    });
+
+    test('20 lượt cùng lúc cho một người: đúng một lượt được ghi', async () => {
+      const { lateReminderSends: repo } = await make();
+      // Mở sẵn các kết nối của pool, không thì trên Postgres thật lượt đầu xong trước khi các lượt khác kịp kết nối.
+      await Promise.all(Array.from({ length: 20 }, () => repo.latest('2026-12')));
+      const results = await Promise.all(Array.from({ length: 20 }, () => repo.start(send(), null)));
+      expect(results.filter((r) => 'started' in r)).toHaveLength(1);
+      expect(results.filter((r) => 'refused' in r && r.refused === 'sending')).toHaveLength(19);
+    });
+
+    test('lượt bị ngắt giữa chừng: sau 2 phút thành UNKNOWN và không chặn lượt mới', async () => {
+      const { lateReminderSends: repo, clock } = await make();
+      const first = await started(repo, send());
+
+      clock.advance(seconds(119));
+      expect((await repo.latest('2026-12')).get('TNM001')!.result).toBe('SENDING');
+      expect(await repo.start(send(), first.id)).toEqual({ refused: 'sending' });
+
+      clock.advance(seconds(1));
+      // Người bấm chưa thấy lượt bị ngắt thì vẫn phải xem lại trước.
+      expect(await repo.start(send(), null)).toEqual({ refused: 'newer' });
+      expect((await repo.latest('2026-12')).get('TNM001')).toEqual({ ...first, result: 'UNKNOWN' });
+      expect(await repo.start(send(), first.id)).toHaveProperty('started');
+    });
+
+    test('kết quả về muộn vẫn thay UNKNOWN, không đụng lượt khác', async () => {
+      const { lateReminderSends: repo, clock } = await make();
+      const slow = await started(repo, send());
+      const other = await started(repo, send({ personnelId: 'TNM002' }));
+      clock.advance(seconds(120));
+      await repo.latest('2026-12');
+      await repo.finish(slow.id, 'SENT');
+      const latest = await repo.latest('2026-12');
+      expect([latest.get('TNM001')!.result, latest.get('TNM002')!.result]).toEqual(['SENT', 'UNKNOWN']);
+      expect(latest.get('TNM002')!.id).toBe(other.id);
     });
   });
 

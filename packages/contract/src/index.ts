@@ -758,6 +758,16 @@ export interface LateReminderLineDto {
   grace: 'none' | 'pending' | 'approved';
 }
 
+/**
+ * Một lượt gửi Mail nhắc đi muộn. `SENDING`: flow chưa trả lời. `UNKNOWN`: không có câu trả lời, nên mail có thể đã đi.
+ */
+export interface LateReminderSendDto {
+  id: string;
+  /** Lúc bấm Send. */
+  at: IsoDateTime;
+  result: 'SENDING' | 'SENT' | 'FAILED' | 'UNKNOWN';
+}
+
 /** Một người trên trang Late reminders, `lines` theo ngày rồi theo ca. */
 export interface LateReminderPersonDto {
   personnelId: string;
@@ -769,6 +779,10 @@ export interface LateReminderPersonDto {
   /** Có dòng đang chờ Admin quyết đơn ân hạn. */
   graceWaiting: boolean;
   lines: LateReminderLineDto[];
+  /** Phiên bản nội dung mail, gửi lại trong `LateReminderSendRequestDto`. Ngày gửi và hạn phản hồi không làm nó đổi. */
+  version: string;
+  /** Lượt gửi mới nhất của tháng này; chưa gửi lần nào thì `null`. */
+  lastSend: LateReminderSendDto | null;
 }
 
 /**
@@ -780,6 +794,8 @@ export interface LateReminderMonthDto {
   month: string;
   /** Khung đúng giờ theo cấu hình: muộn hơn số phút này ít nhất một ca thì có trong danh sách. */
   onTimeWindowMinutes: number;
+  /** `false`: chưa đặt `LATE_REMINDER_FLOW_URL`, chỉ xem được, mọi lượt gửi bị từ chối. */
+  sendingEnabled: boolean;
   people: LateReminderPersonDto[];
 }
 
@@ -794,6 +810,20 @@ export interface LateReminderPreviewDto {
   subject: string;
   /** Cả tài liệu HTML của mail; chỉ hiện trong iframe `sandbox`. */
   html: string;
+  /** `version` và `lastSend` như `LateReminderPersonDto`. */
+  version: string;
+  lastSend: LateReminderSendDto | null;
+}
+
+/**
+ * Body của `POST /api/admin/late-reminders/:month/:personnelId/send`: gửi mail cho một người, trả `LateReminderSendDto`
+ * (200 kể cả khi gửi lỗi hoặc không rõ). 409 kèm lý do và không gửi gì khi số liệu đã khác `version`, có lượt gửi khác sau
+ * `lastSendId`, đang có lượt gửi, hoặc chưa cấu hình flow: trang tải lại cho HR xem lại. 404 khi người đó không có mail.
+ */
+export interface LateReminderSendRequestDto {
+  version: string;
+  /** `lastSend.id` trang đang hiện; `null` khi trang chưa thấy lượt gửi nào. */
+  lastSendId: string | null;
 }
 
 export type PunchSlotDto = 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon';

@@ -8,6 +8,7 @@ import type {
   EmployeeRepo,
   HolidayRepo,
   HolidayWriter,
+  LateReminderSendRepo,
   LeaveRepo,
   LogworkProjectRepo,
   LogworkDraftRepo,
@@ -36,6 +37,7 @@ export interface AppRepos {
   clickUpArchives: ClickUpArchiveRepo;
   clickUpUserLinks: ClickUpUserLinkRepo;
   timesheetHashes: TimesheetHashRepo;
+  lateReminderSends: LateReminderSendRepo;
   botState: BotStateRepo;
   notifications: NotificationRepo;
   exportStore: ExportStore;

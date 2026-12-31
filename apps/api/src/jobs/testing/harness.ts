@@ -4,6 +4,7 @@ import { SHIFTS } from '../../shared/testing/fixtures.js';
 import { buildCore } from '../../service.js';
 import { FakeClickUp } from '../../shared/fakes/fake-clickup.js';
 import { FakeClock } from '../../shared/fakes/fake-clock.js';
+import { FakeLateReminderMail } from '../../shared/fakes/fake-late-reminder-mail.js';
 import { FakeTimesheetList } from '../../shared/fakes/fake-timesheet-list.js';
 import { InMemoryExportStore } from '../../shared/fakes/in-memory-export-store.js';
 import { InMemoryEmployeeWriter } from '../../shared/fakes/in-memory-employee-writer.js';
@@ -34,6 +35,8 @@ export interface HarnessOptions {
   clickUpArchiveEnabled?: boolean;
   /** `false`: như chưa đặt `TIMESHEET_FLOW_URL` (jobs không có cổng Bảng giờ). Mặc định bật, dùng List giả. */
   timesheetSyncEnabled?: boolean;
+  /** `false`: như chưa đặt `LATE_REMINDER_FLOW_URL` (không gửi được Mail nhắc đi muộn). Mặc định bật, dùng flow giả. */
+  lateReminderEnabled?: boolean;
   /** Có kho token: như bật `MCP_ENABLED` (`/mcp` và API token cá nhân). Mặc định tắt. */
   personalAccessTokens?: PersonalAccessTokenStore;
 }
@@ -59,6 +62,7 @@ export function createHarness(options: HarnessOptions) {
   const exportStore = new InMemoryExportStore();
   const clickUp = new FakeClickUp();
   const timesheet = new FakeTimesheetList();
+  const lateReminderMail = new FakeLateReminderMail();
   const recorder = new RecordingCardSender(clock);
   const faults = new FaultyCardSender(recorder);
   const hrWriter = new InMemoryEmployeeWriter(repos.employees);
@@ -77,6 +81,8 @@ export function createHarness(options: HarnessOptions) {
       ownerEmail: options.ownerEmail ?? HARNESS_OWNER_EMAIL,
       // Có mục `timesheet` là bật sync Bảng giờ như production; cổng thật được thay bằng List giả bên dưới.
       timesheet: timesheetEnabled ? { flowUrl: 'https://flow.example.com/timesheet', flowSecret: 'harness-timesheet-secret' } : null,
+      lateReminder:
+        options.lateReminderEnabled === false ? null : { flowUrl: 'https://flow.example.com/late', flowSecret: 'harness-late-secret' },
       mcp: { enabled: options.personalAccessTokens !== undefined },
     }),
     {
@@ -86,6 +92,7 @@ export function createHarness(options: HarnessOptions) {
       hrWriter,
       clickUp: clickUpEnabled ? clickUp : null,
       timesheet,
+      lateReminderMail,
       personalAccessTokens: options.personalAccessTokens,
       clock,
       logger,
@@ -101,6 +108,8 @@ export function createHarness(options: HarnessOptions) {
     clickUp,
     /** List Bảng giờ giả: dòng ở `timesheet.rows`, các lô đã gửi ở `timesheet.calls`. */
     timesheet,
+    /** Flow Mail nhắc đi muộn giả: mail đã nhận ở `lateReminderMail.mails`, đổi câu trả lời bằng `answer`. */
+    lateReminderMail,
     recorder,
     cards: core.cards,
     rules: core.deps.rules,

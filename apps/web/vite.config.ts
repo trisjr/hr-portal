@@ -36,6 +36,7 @@ export default defineConfig({
       '/dev-login': API_ORIGIN,
       '/dev-clock': API_ORIGIN,
       '/dev-timesheet': API_ORIGIN,
+      '/dev-mails': API_ORIGIN,
     },
   },
   test: {

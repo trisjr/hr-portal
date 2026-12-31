@@ -3,7 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import type { ActionResultDto, HolidayDto, LateReminderMonthDto, LogworkMonthDto, MeDto, SwapWorkdayDto, TodayDto, UnitDto } from '@hr-portal/contract';
+import type { ActionResultDto, HolidayDto, LateReminderMonthDto, LateReminderPreviewDto, LogworkMonthDto, MeDto, SwapWorkdayDto, TodayDto, UnitDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { vn } from '../src/bot/testing/fixtures.js';
 import { createHarness } from '../src/jobs/testing/harness.js';
@@ -294,6 +294,27 @@ describe('/dev-timesheet', () => {
     expect(punch.status).toBe(200);
 
     expect((await rowsOf()).rows.find((r) => r.key === 'ATT-20261207-TNM001')).toMatchObject({ morningIn: '08:05' });
+  });
+});
+
+describe('/dev-mails', () => {
+  test('mail HR đã bấm Send hiện đủ người nhận, CC, tiêu đề và nội dung trong iframe sandbox; chưa gửi thì trang trống', async () => {
+    const { app } = createDevFakeApp(DEV_ENV);
+    const page = async () => (await app.request('/dev-mails')).text();
+    expect(await page()).toContain('Chưa có mail nào');
+
+    const headers = { Cookie: sessionOf(await app.request('/dev-login?as=admin')), Origin: ORIGIN };
+    const path = '/api/admin/late-reminders/2026-12/TNM001';
+    const preview = (await (await app.request(`${path}/preview`, { headers })).json()) as LateReminderPreviewDto;
+    const body = JSON.stringify({ version: preview.version, lastSendId: null });
+    expect((await app.request(`${path}/send`, { method: 'POST', headers, body })).status).toBe(200);
+
+    const html = await page();
+    expect(html).toContain(preview.to.email);
+    expect(html).toContain(preview.cc[0]!.email);
+    expect(html).toContain(preview.subject);
+    expect(html.match(/<iframe sandbox="" /g)).toHaveLength(1);
+    expect(html).toContain('&lt;!DOCTYPE html&gt;');
   });
 });
 

@@ -15,11 +15,13 @@ import { createServer, webDistDir } from '../src/server.js';
 import { buildCore } from '../src/service.js';
 import { FakeClickUp } from '../src/shared/fakes/fake-clickup.js';
 import { FakeClock } from '../src/shared/fakes/fake-clock.js';
+import { FakeLateReminderMail } from '../src/shared/fakes/fake-late-reminder-mail.js';
 import { FakeTimesheetList } from '../src/shared/fakes/fake-timesheet-list.js';
 import { InMemoryEmployeeWriter } from '../src/shared/fakes/in-memory-employee-writer.js';
 import { InMemoryExportStore } from '../src/shared/fakes/in-memory-export-store.js';
 import { createInMemoryRepos } from '../src/shared/fakes/in-memory-repos.js';
 import { RecordingCardSender } from '../src/shared/fakes/recording-card-sender.js';
+import { escapeHtml } from '../src/shared/html.js';
 import { testConfig } from '../src/shared/testing/config.js';
 import { instantAt, localDateOf, parseLocalDate, parseLocalTime } from '../src/shared/time.js';
 import type { SiteDeps } from '../src/site/deps.js';
@@ -167,6 +169,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
   const exportStore = new InMemoryExportStore();
   // List Bảng giờ giả: không có lịch jobs, nên `/dev-timesheet` chạy một lượt sync tay qua `jobs` của lõi thay cho slot 23:00.
   const timesheet = new FakeTimesheetList();
+  const lateReminderMail = new FakeLateReminderMail();
   // Lắp như production (luật tính công, module dữ liệu nền, cache và tín hiệu realtime thật), chỉ thay adapter: thẻ chỉ
   // được thu lại, List Bảng giờ giả. Không khởi động lịch jobs: đồng hồ giả đứng yên nên lịch không chạy như thật.
   const core = buildCore(
@@ -176,6 +179,8 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
       ownerEmail: OWNER_EMAIL,
       // Có mục `timesheet` là bật sync Bảng giờ; cổng thật được thay bằng List giả bên dưới.
       timesheet: { flowUrl: 'https://flow.example.com/timesheet', flowSecret: 'dev-timesheet-secret' },
+      // Tương tự cho Mail nhắc đi muộn: mail chỉ được giữ lại, xem ở `/dev-mails`.
+      lateReminder: { flowUrl: 'https://flow.example.com/late', flowSecret: 'dev-late-secret' },
     }),
     {
       repos: { ...repos, exportStore },
@@ -184,6 +189,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
       hrWriter: new InMemoryEmployeeWriter(repos.employees),
       clickUp,
       timesheet,
+      lateReminderMail,
       clock,
     },
   );
@@ -235,6 +241,21 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     await run.done;
     const rows = [...timesheet.rows.values()].sort((a, b) => a.date.localeCompare(b.date) || a.employeeId.localeCompare(b.employeeId));
     return c.json({ workDate, rows });
+  });
+  // Các Mail nhắc đi muộn (ADR 0019) đáng lẽ đã gửi, mới nhất trước.
+  app.get('/dev-mails', (c) => {
+    const mails = lateReminderMail.mails.toReversed().map(
+      ({ to, cc, subject, html }) => `<h2>${escapeHtml(subject)}</h2>
+<p>To: ${escapeHtml(to)}<br>CC: ${escapeHtml(cc.join(', ')) || 'không có'}</p>
+<iframe sandbox="" srcdoc="${escapeHtml(html)}" style="width: 100%; height: 640px; border: 1px solid #ccc"></iframe>`,
+    );
+    return c.html(`<!DOCTYPE html>
+<html lang="vi">
+<head><meta charset="utf-8"><title>Mail đáng lẽ đã gửi</title></head>
+<body style="font-family: sans-serif; max-width: 760px; margin: 24px auto">
+${mails.length === 0 ? '<p>Chưa có mail nào. Bấm Send trên trang Late reminders rồi mở lại.</p>' : mails.join('\n')}
+</body>
+</html>`);
   });
   app.route('/', createServer(core.siteDeps, stubLogin, { distDir: webDistDir(env) }));
   return { app, deps: core.siteDeps, baseUrl };

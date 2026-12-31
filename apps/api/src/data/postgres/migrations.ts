@@ -482,6 +482,22 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE personal_access_tokens ADD COLUMN can_manage_projects boolean NOT NULL DEFAULT false;
   `,
+  // Các lượt gửi Mail nhắc đi muộn (ADR 0019, issue #337): mỗi lần HR bấm Send một dòng, giữ nguyên văn mail đã gửi.
+  `
+  CREATE TABLE late_reminder_sends (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    personnel_id text NOT NULL,
+    month text NOT NULL,
+    recipient text NOT NULL,
+    cc jsonb NOT NULL,
+    subject text NOT NULL,
+    html text NOT NULL,
+    sent_by text NOT NULL,
+    started_at timestamptz NOT NULL,
+    result text NOT NULL CHECK (result IN ('SENDING', 'SENT', 'FAILED', 'UNKNOWN'))
+  );
+  CREATE INDEX late_reminder_sends_latest ON late_reminder_sends (month, personnel_id, id);
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

@@ -1,19 +1,36 @@
 import { ADMIN_ONLY } from '@hr-portal/contract';
-import type { LateReminderLineDto, LateReminderMonthDto, LateReminderPersonDto, LateReminderPreviewDto } from '@hr-portal/contract';
+import type {
+  LateReminderLineDto,
+  LateReminderMonthDto,
+  LateReminderPersonDto,
+  LateReminderPreviewDto,
+  LateReminderSendDto,
+  LateReminderSendRequestDto,
+} from '@hr-portal/contract';
 import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
 import CheckCircleIcon from '~icons/solar/check-circle-linear';
 import ChevronLeftIcon from '~icons/solar/alt-arrow-left-linear';
 import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
-import { Fragment, useId } from 'react';
+import { Fragment, useId, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
+import { api, ApiHttpError } from '@/api';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
-import { formatDate, formatTime, todayVn } from '@/lib/format';
+import { formatDate, formatDateTime, formatTime, todayVn } from '@/lib/format';
 import { SHIFT_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
 import { useMe } from '@/session';
@@ -39,14 +56,105 @@ function GraceCell({ grace }: Pick<LateReminderLineDto, 'grace'>) {
 
 const contactLabel = ({ fullName, email }: LateReminderPreviewDto['to']) => `${fullName} <${email}>`;
 
-/** Mail server dựng. Iframe `sandbox` rỗng: nội dung mail không chạy script và không đụng được trang chứa nó. */
-function MailPreview({ month, personnelId }: { month: string; personnelId: string }) {
-  const { state, retry } = useApi<LateReminderPreviewDto>(
-    `/api/admin/late-reminders/${month}/${encodeURIComponent(personnelId)}/preview`,
+/** Nhãn ngắn trên panel và câu trong dialog cho kết quả của một lượt gửi. `sentence` nhận giờ bấm Send. */
+const SEND_RESULTS = {
+  SENDING: { badge: 'info', label: 'Sending mail', sentence: () => 'A mail is being sent right now.' },
+  SENT: { badge: 'success', label: 'Mail sent', sentence: (at) => `Mail sent ${at}.` },
+  FAILED: { badge: 'destructive', label: 'Mail failed', sentence: (at) => `Sending failed ${at}.` },
+  UNKNOWN: {
+    badge: 'warning',
+    label: 'Mail unconfirmed',
+    sentence: (at) =>
+      `No confirmation for the mail sent ${at}. It may already have gone out: check Sent Items of the sending mailbox before sending again.`,
+  },
+} satisfies Record<
+  LateReminderSendDto['result'],
+  { badge: 'info' | 'success' | 'destructive' | 'warning'; label: string; sentence: (at: string) => string }
+>;
+
+const NO_ANSWER =
+  'No answer from the server. The mail may already have gone out: check Sent Items of the sending mailbox before sending again.';
+
+/** `role="status"` thay cho `alert`: câu này có sẵn khi mở dialog, không phải lúc nào cũng là tin mới. */
+function Note({ variant, children }: { variant: 'info' | 'success' | 'destructive' | 'warning'; children: string }) {
+  return (
+    <Alert variant={variant} role="status">
+      <AlertDescription>{children}</AlertDescription>
+    </Alert>
   );
-  if (state.status === 'loading') return <LoadingState variant="text" />;
-  if (state.status === 'error') return <ErrorState onRetry={retry}>{state.error.message}</ErrorState>;
-  const { to, cc, subject, html } = state.data;
+}
+
+interface MailPreviewProps {
+  month: string;
+  personnelId: string;
+  sendingEnabled: boolean;
+  /** Có lượt gửi mới: danh sách phía sau cần tải lại. */
+  onSent: () => void;
+}
+
+/**
+ * Mail server dựng, và nút Send cho đúng bản đang xem. Iframe `sandbox` rỗng: nội dung mail không chạy script và không đụng
+ * được trang chứa nó. Gửi xong thì hết nút Send tới khi mở lại dialog, để bấm đúp không thành gửi lại.
+ */
+function MailPreview({ month, personnelId, sendingEnabled, onSent }: MailPreviewProps) {
+  const path = `/api/admin/late-reminders/${month}/${encodeURIComponent(personnelId)}`;
+  const { state, retry } = useApi<LateReminderPreviewDto>(`${path}/preview`);
+  const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
+  /** Kết quả của lượt vừa gửi từ dialog này, mới hơn `lastSend` của bản xem trước. */
+  const [outcome, setOutcome] = useState<LateReminderSendDto | null>(null);
+  /** Vì sao lượt vừa bấm không có kết quả. */
+  const [problem, setProblem] = useState<string | null>(null);
+  const reasonId = useId();
+
+  const reload = (why: string | null) => {
+    setProblem(why);
+    setOutcome(null);
+    retry();
+  };
+
+  const send = (request: LateReminderSendRequestDto) => {
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setProblem(null);
+    api
+      .post<LateReminderSendDto>(`${path}/send`, request)
+      .then(
+        (result) => {
+          setOutcome(result);
+          onSent();
+        },
+        (e: unknown) => {
+          // 4xx là server từ chối, chưa gửi gì. Còn lại (mất kết nối, 5xx) thì không biết mail đã đi chưa.
+          const refused = e instanceof ApiHttpError && e.status < 500;
+          reload(refused ? e.message : NO_ANSWER);
+          if (!refused) onSent();
+        },
+      )
+      .finally(() => {
+        sending.current = false;
+        setBusy(false);
+      });
+  };
+
+  // Người không còn mail thì bản tải lại báo đúng lý do đó, không ghi hai lần.
+  const repeated = state.status === 'error' && state.error.message === problem;
+  const problemNote = problem !== null && !repeated && <Note variant="warning">{problem}</Note>;
+  if (state.status !== 'ready') {
+    return (
+      <>
+        {problemNote}
+        {state.status === 'loading' ? (
+          <LoadingState variant="text" />
+        ) : (
+          <ErrorState onRetry={retry}>{state.error.message}</ErrorState>
+        )}
+      </>
+    );
+  }
+  const { to, cc, subject, html, version } = state.data;
+  const last = outcome ?? state.data.lastSend;
   const fields = [
     ['To', contactLabel(to)],
     ['CC', cc.length === 0 ? 'No CC' : cc.map(contactLabel).join(', ')],
@@ -54,6 +162,10 @@ function MailPreview({ month, personnelId }: { month: string; personnelId: strin
   ];
   return (
     <>
+      {problemNote}
+      {last !== null && (
+        <Note variant={SEND_RESULTS[last.result].badge}>{SEND_RESULTS[last.result].sentence(formatDateTime(last.at))}</Note>
+      )}
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
         {fields.map(([label, value]) => (
           <Fragment key={label}>
@@ -62,14 +174,49 @@ function MailPreview({ month, personnelId }: { month: string; personnelId: strin
           </Fragment>
         ))}
       </dl>
-      <iframe title="Mail content" sandbox="" srcDoc={html} className="min-h-0 w-full flex-1 rounded-md border" />
+      {/* `select-none`: bấm đúp Send thì nút mất sau lần đầu, lần hai không bôi vàng cả khung mail. Chữ trong mail vẫn chọn được. */}
+      <iframe title="Mail content" sandbox="" srcDoc={html} className="min-h-0 w-full flex-1 rounded-md border select-none" />
+      {last?.result === 'SENDING' ? (
+        <DialogFooter>
+          <Button variant="outline" className="h-11 md:h-9" onClick={() => reload(null)}>
+            Check again
+          </Button>
+        </DialogFooter>
+      ) : (
+        outcome?.result !== 'SENT' && (
+          <DialogFooter className="sm:items-center">
+            {!sendingEnabled && (
+              <p id={reasonId} className="text-sm text-muted-foreground">
+                Sending is not set up yet.
+              </p>
+            )}
+            <Button
+              className="h-11 md:h-9"
+              loading={busy}
+              disabled={!sendingEnabled}
+              aria-describedby={sendingEnabled ? undefined : reasonId}
+              onClick={() => send({ version, lastSendId: last?.id ?? null })}
+            >
+              {last === null ? 'Send' : 'Send again'}
+            </Button>
+          </DialogFooter>
+        )
+      )}
     </>
   );
 }
 
-function PreviewButton({ month, person }: { month: string; person: LateReminderPersonDto }) {
+interface PersonProps {
+  month: string;
+  person: LateReminderPersonDto;
+  sendingEnabled: boolean;
+  onSent: () => void;
+}
+
+/** Đóng dialog cũng tải lại danh sách: lượt gửi bị từ chối nghĩa là danh sách đang hiện đã cũ. */
+function PreviewButton({ month, person, sendingEnabled, onSent }: PersonProps) {
   return (
-    <Dialog>
+    <Dialog onOpenChange={(open) => !open && onSent()}>
       <DialogTrigger asChild>
         <Button variant="outline" className="h-11 md:h-9">
           Preview mail
@@ -81,13 +228,14 @@ function PreviewButton({ month, person }: { month: string; person: LateReminderP
           <DialogTitle>Mail to {person.fullName}</DialogTitle>
           <DialogDescription>What this person would receive if the mail were sent today.</DialogDescription>
         </DialogHeader>
-        <MailPreview month={month} personnelId={person.personnelId} />
+        <MailPreview month={month} personnelId={person.personnelId} sendingEnabled={sendingEnabled} onSent={onSent} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function PersonPanel({ month, person }: { month: string; person: LateReminderPersonDto }) {
+function PersonPanel(props: PersonProps) {
+  const { person } = props;
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="@container overflow-hidden rounded-md border bg-card">
@@ -97,14 +245,20 @@ function PersonPanel({ month, person }: { month: string; person: LateReminderPer
             {person.fullName}
           </h2>
           <p className="text-sm break-words text-muted-foreground">
-            {person.personnelId} · {person.unit ?? 'No Unit'} · {person.email}
+            {person.personnelId} · {person.unit ?? 'No Unit'} · {person.email.trim() || 'No email'}
           </p>
+          {person.lastSend !== null && (
+            <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <Badge variant={SEND_RESULTS[person.lastSend.result].badge}>{SEND_RESULTS[person.lastSend.result].label}</Badge>
+              <span className="tabular-nums">{formatDateTime(person.lastSend.at)}</span>
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="text-sm text-muted-foreground">
             {person.cc.length === 0 ? 'No CC' : `CC ${person.cc.map((h) => h.fullName).join(', ')}`}
           </p>
-          <PreviewButton month={month} person={person} />
+          <PreviewButton {...props} />
         </div>
       </div>
       {person.graceWaiting && (
@@ -138,10 +292,10 @@ function PersonPanel({ month, person }: { month: string; person: LateReminderPer
 }
 
 function LateList({ month }: { month: string }) {
-  const { state, retry } = useApi<LateReminderMonthDto>(`/api/admin/late-reminders/${month}`);
+  const { state, retry, refresh } = useApi<LateReminderMonthDto>(`/api/admin/late-reminders/${month}`);
   if (state.status === 'loading') return <LoadingState />;
   if (state.status === 'error') return <ErrorState onRetry={retry}>{state.error.message}</ErrorState>;
-  const { people, onTimeWindowMinutes } = state.data;
+  const { people, onTimeWindowMinutes, sendingEnabled } = state.data;
   if (people.length === 0) {
     return (
       <EmptyState
@@ -159,7 +313,7 @@ function LateList({ month }: { month: string }) {
         minutes late. Their shorter delays are listed too.
       </p>
       {people.map((p) => (
-        <PersonPanel key={p.personnelId} month={month} person={p} />
+        <PersonPanel key={p.personnelId} month={month} person={p} sendingEnabled={sendingEnabled} onSent={refresh} />
       ))}
     </div>
   );

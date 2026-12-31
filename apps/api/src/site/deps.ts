@@ -4,9 +4,17 @@ import type { AgentMessageStore } from '../shared/ports/agent-messages.js';
 import type { ClickUpPort } from '../shared/ports/clickup.js';
 import type { EventHub } from '../shared/ports/events.js';
 import type { ExportReader } from '../shared/ports/export-store.js';
+import type { LateReminderMailPort } from '../shared/ports/late-reminder-mail.js';
 import type { PersonalAccessTokenStore } from '../shared/ports/personal-access-tokens.js';
 import type { ReferenceDataWriter } from '../shared/ports/reference-data.js';
-import type { ClickUpArchiveRepo, ClickUpUserLinkRepo, EmployeeRepo, LogworkDraftRepo, UnitRepo } from '../shared/ports/repos.js';
+import type {
+  ClickUpArchiveRepo,
+  ClickUpUserLinkRepo,
+  EmployeeRepo,
+  LateReminderSendRepo,
+  LogworkDraftRepo,
+  UnitRepo,
+} from '../shared/ports/repos.js';
 import type { ReportBuilder, ReportDatasetLoader } from '../shared/ports/reports.js';
 
 /**
@@ -39,4 +47,7 @@ export type SiteDeps = BotDeps & {
   agentMessages?: { store: AgentMessageStore; kick: () => void } | null;
   /** Admin chạy sync Bảng giờ ngay (`Jobs.syncTimesheetNow`); `null` hoặc thiếu khi chưa đặt `TIMESHEET_FLOW_URL`: route trả 404. */
   syncTimesheetNow?: ((requestedBy: string) => TimesheetSyncStart) | null;
+  /** Flow gửi Mail nhắc đi muộn (ADR 0019); `null` khi chưa đặt `LATE_REMINDER_FLOW_URL`: chỉ xem được, không gửi được. */
+  lateReminderMail: LateReminderMailPort | null;
+  lateReminderSends: LateReminderSendRepo;
 };
