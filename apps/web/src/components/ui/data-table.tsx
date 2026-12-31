@@ -11,8 +11,11 @@ export interface DataTableProps {
   rows: ReactNode[][];
   /** Ô đầu mỗi dòng là tiêu đề dòng (`<th scope="row">`). */
   rowHeader?: boolean;
-  /** Container hẹp (`< 36rem`): mỗi dòng thành một khối dọc có nhãn cột, ngăn bằng Hairline trong cùng panel. */
-  stack?: boolean;
+  /**
+   * Container hẹp (`< 36rem`): mỗi dòng thành một khối dọc có nhãn cột, ngăn bằng Hairline trong cùng panel. `compact` bỏ
+   * nhãn cột, tiêu đề dòng và cột thao tác đứng chung hàng đầu: cho dòng đọc hiểu được mà không cần tên cột.
+   */
+  stack?: boolean | 'compact';
   /**
    * Cột đầu (vẫn là `td`) dính bên trái khi bảng cuộn ngang. Bảng tràn thì có Hairline ngăn cột đầu và ô chevron ở mép
    * phải đầu bảng tới khi cuộn hết; container hẹp (`< 36rem`) thì nội dung cột đầu rộng tối đa 8rem, chữ dài xuống dòng.
@@ -107,6 +110,7 @@ export function DataTable({
         className={cn(
           'w-full border-separate border-spacing-0 caption-bottom text-sm tabular-nums',
           stack ? 'enterprise-table-stack' : 'min-w-max',
+          stack === 'compact' && 'enterprise-table-compact',
         )}
       >
         <caption className="sr-only">{caption}</caption>

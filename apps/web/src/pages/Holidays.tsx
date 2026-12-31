@@ -47,14 +47,76 @@ import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
 import { Forbidden } from './Forbidden';
-import { STACK_ICON_ACTION } from './Units';
-
-/** Lý do một ngày chỉ xem: trước ngày 1 tháng trước, hệ thống không tính lại công nữa. */
-const LOCKED_REASON = 'Before the previous month. Attendance for these days is no longer recomputed.';
+import { DayRange } from './Today';
 
 const daysLabel = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
-/** Khoảng ngày của dòng; dòng nhiều ngày có nút mở ra liệt kê từng ngày. Mũi tên, nút xóa và icon khóa thẳng một cột. */
+/** Tên của dòng; dạng xếp chồng thì là tiêu đề của khối. Cao bằng nút mở để các ô thẳng hàng khi dòng mở ra. */
+function RunName({ children }: { children: string }) {
+  return (
+    <span className="flex min-h-8 items-center font-sans text-sm font-medium tracking-normal whitespace-normal normal-case @max-[36rem]:min-h-6 @max-[36rem]:font-display @max-[36rem]:text-base @max-[36rem]:leading-6 @max-[36rem]:font-semibold">
+      {children}
+    </span>
+  );
+}
+
+/**
+ * Hai bảng của trang. Ô bám đỉnh dòng: mở lịch tuần thì tên và nút vẫn ngang hàng ngày, không trôi xuống giữa. Cột tên
+ * cùng bề rộng để cột ngày của hai bảng thẳng nhau.
+ */
+const TABLE = '[&_tbody_:is(th,td)]:align-top [&_thead_th:first-child]:w-2/5';
+
+/** Hàng ngày của dòng; dạng xếp chồng thì chừa chỗ cho hai nút đứng cạnh cả tên lẫn ngày. */
+const DATE_LINE = 'flex min-h-8 flex-wrap items-center gap-x-2 text-[13px] @max-[36rem]:mr-17 @max-[36rem]:min-h-6 @max-[36rem]:gap-x-1.5';
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/**
+ * Các ngày của dòng đặt trên lịch tuần T2–CN, để thấy đợt nghỉ nằm đâu so với cuối tuần. Ngày còn sửa được là nút xóa
+ * ngày đó, ngày chỉ xem có icon khóa.
+ */
+function RunDays({ id, days, onDelete }: { id: string; days: HolidayDto[]; onDelete: (day: HolidayDto) => void }) {
+  const firstColumn = ((new Date(`${days[0]!.date}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
+  const cell =
+    'flex h-12 w-full flex-col items-center justify-center gap-1 rounded-sm border bg-info-soft font-mono text-sm leading-none font-semibold text-info-soft-foreground tabular-nums';
+  return (
+    <div id={id} className="mt-2 w-80 @max-[36rem]:w-full">
+      <div aria-hidden="true" className="grid grid-cols-7 gap-1 text-center font-mono text-[11px] font-medium text-muted-foreground uppercase">
+        {WEEKDAYS.map((name) => (
+          <span key={name}>{name}</span>
+        ))}
+      </div>
+      <ol className="mt-1 grid grid-cols-7 gap-1">
+        {days.map((d, i) => (
+          <li key={d.date} style={i === 0 ? { gridColumnStart: firstColumn } : undefined}>
+            {d.editable ? (
+              <button
+                type="button"
+                aria-label={`Delete ${formatLongDate(d.date)}`}
+                className={cn(
+                  cell,
+                  'cursor-pointer border-input transition-colors hover:border-destructive-border hover:bg-destructive-soft hover:text-destructive-soft-foreground',
+                )}
+                onClick={() => onDelete(d)}
+              >
+                {Number(d.date.slice(8))}
+                <Trash2Icon aria-hidden="true" className="size-3.5" />
+              </button>
+            ) : (
+              <span className={cn(cell, 'border-info-border')}>
+                <span aria-hidden="true">{Number(d.date.slice(8))}</span>
+                <LockIcon aria-hidden="true" className="size-3.5" />
+                <span className="sr-only">{`${formatLongDate(d.date)}, read-only`}</span>
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** Khoảng ngày của dòng; dòng nhiều ngày thì cả hàng là nút mở lịch tuần của các ngày đó. */
 function RunDates({
   run,
   open,
@@ -68,62 +130,52 @@ function RunDates({
 }) {
   const first = run.days[0]!;
   const last = run.days.at(-1)!;
-  if (run.days.length === 1) return formatDate(first.date);
+  const range = <DayRange from={first.date} to={last.date} />;
+  if (run.days.length === 1) return <span className={DATE_LINE}>{range}</span>;
   const listId = `holiday-${first.date}-days`;
   return (
-    <div className="flex w-fit flex-col gap-1.5">
-      <span className="flex items-center justify-between gap-1">
-        {`${formatDate(first.date)} – ${formatDate(last.date)}`}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="@max-[36rem]:-my-1.5 @max-[36rem]:size-11"
-          aria-label={`${open ? 'Hide' : 'Show'} days of ${run.name}`}
-          aria-expanded={open}
-          aria-controls={listId}
-          onClick={onToggle}
-        >
-          <ChevronDownIcon aria-hidden="true" className={cn('transition-transform', open && 'rotate-180')} />
-        </Button>
-      </span>
-      {open && (
-        <ul id={listId} className="flex flex-col gap-0.5 text-muted-foreground">
-          {run.days.map((d) => (
-            <li key={d.date} className="flex items-center justify-between gap-1.5">
-              {formatLongDate(d.date)}
-              {d.editable ? (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="@max-[36rem]:size-11"
-                  aria-label={`Delete ${formatLongDate(d.date)}`}
-                  onClick={() => onDeleteDay(d)}
-                >
-                  <Trash2Icon aria-hidden="true" />
-                </Button>
-              ) : (
-                <LockIcon role="img" aria-hidden={false} aria-label="Read-only" className="mx-2.25 size-3.5 @max-[36rem]:mx-3.75" />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+    // Bề rộng bằng lịch tuần, để cột không giãn khi mở dòng.
+    <div className="min-w-80 @max-[36rem]:min-w-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={listId}
+        className={cn(
+          DATE_LINE,
+          'group/toggle relative cursor-pointer rounded-sm text-left after:absolute after:-inset-y-1.5 after:right-0 after:-left-2 @max-[36rem]:after:-inset-y-2.5',
+        )}
+        onClick={onToggle}
+      >
+        <span className="whitespace-nowrap">{range}</span>{' '}
+        <span className="flex items-center gap-1 whitespace-nowrap text-muted-foreground transition-colors group-hover/toggle:text-foreground">
+          {daysLabel(run.days.length)}
+          <ChevronDownIcon aria-hidden="true" className={cn('size-4 transition-transform', open && 'rotate-180')} />
+        </span>
+      </button>
+      {open && <RunDays id={listId} days={run.days} onDelete={onDeleteDay} />}
     </div>
   );
 }
 
-/** Dòng có ngày ngoài khung sửa được: ghi rõ chỉ xem và lý do; mọi ngày còn sửa được thì ghi "Editable". */
-function RunStatus({ run }: { run: HolidayRun }) {
-  const locked = run.days.filter((d) => !d.editable).length;
-  if (locked === 0) return <span className="text-muted-foreground">Editable</span>;
+/** Dòng có ngày ngoài khung sửa được: đứng ở chỗ hai nút đổi tên, xóa; lý do ghi một lần dưới bảng (`LockedNote`). */
+function LockedBadge({ partly = false }: { partly?: boolean }) {
   return (
-    <div className="flex flex-col gap-1 @max-[36rem]:items-end">
-      <Badge variant="secondary" className="w-fit">
+    <div className="flex min-h-10 items-center justify-end @max-[36rem]:min-h-6">
+      <Badge variant="outline">
         <LockIcon aria-hidden="true" />
-        {locked === run.days.length ? 'Read-only' : 'Partly read-only'}
+        {partly ? 'Partly read-only' : 'Read-only'}
       </Badge>
-      <p className="text-xs whitespace-normal text-muted-foreground @max-[36rem]:text-right">{LOCKED_REASON}</p>
     </div>
+  );
+}
+
+/** Vì sao có ngày chỉ xem: trước ngày 1 tháng trước, hệ thống không tính lại công nữa. */
+function LockedNote({ days }: { days: { editable: boolean }[] }) {
+  if (days.every((d) => d.editable)) return null;
+  return (
+    <p className="mt-2 text-[13px] text-muted-foreground">
+      Read-only days are before the previous month. Their attendance is no longer recomputed.
+    </p>
   );
 }
 
@@ -160,28 +212,30 @@ function HolidayYear({ year, reload }: { year: number; reload: number }) {
     <>
       <DataTable
         caption="Holiday list"
-        columns={['Name', 'Dates', 'Days', 'Status', '']}
+        columns={['Name', 'Dates', '']}
         rowHeader
-        stack
+        stack="compact"
+        className={TABLE}
         rows={runsOf(state.data).map((run) => {
           const key = run.days[0]!.date;
           return [
-            <span className="font-sans text-sm font-medium tracking-normal whitespace-normal normal-case">{run.name}</span>,
+            <RunName>{run.name}</RunName>,
             <RunDates
               run={run}
               open={open.has(key)}
               onToggle={() => toggle(key)}
               onDeleteDay={(d) => setDeleting({ name: run.name, days: [d] })}
             />,
-            daysLabel(run.days.length),
-            <RunStatus run={run} />,
             // Dòng có ngày chỉ xem thì không đổi tên, xóa cả dòng được (API từ chối); ngày còn sửa được xóa lẻ khi mở dòng.
             run.days.every((d) => d.editable) ? (
               <RunActions run={run} onRename={() => setRenaming(run)} onDelete={() => setDeleting(run)} />
-            ) : null,
+            ) : (
+              <LockedBadge partly={run.days.some((d) => d.editable)} />
+            ),
           ];
         })}
       />
+      <LockedNote days={state.data} />
       <RenameDialog
         target={renaming}
         title="Rename holiday"
@@ -427,17 +481,18 @@ function PastDaysNotice({ lead, closed }: { lead: string; closed: string[] }) {
   );
 }
 
+const ROW_ACTION = 'text-muted-foreground @max-[36rem]:h-11 @max-[36rem]:w-10';
+
 /** Đổi tên, xóa cả dòng: chỉ hiện khi mọi ngày của dòng còn sửa được. */
 function RunActions({ run, onRename, onDelete }: { run: HolidayRun; onRename: () => void; onDelete: () => void }) {
   return (
-    <div className="flex justify-end gap-1 @max-[36rem]:w-full @max-[36rem]:gap-2">
-      <Button variant="ghost" size="icon" className={STACK_ICON_ACTION} aria-label={`Rename ${run.name}`} onClick={onRename}>
+    // Dạng xếp chồng: nút cao 44px đứng giữa hàng tên và hàng ngày; lề âm để hàng tên không cao thêm và icon thẳng mép panel.
+    <div className="flex min-h-10 items-center justify-end gap-1 @max-[36rem]:mt-0.5 @max-[36rem]:-mr-3 @max-[36rem]:-mb-5.5 @max-[36rem]:gap-0">
+      <Button variant="ghost" size="icon" className={ROW_ACTION} aria-label={`Rename ${run.name}`} onClick={onRename}>
         <PencilIcon aria-hidden="true" />
-        <span className="hidden @max-[36rem]:inline">Rename</span>
       </Button>
-      <Button variant="ghost" size="icon" className={STACK_ICON_ACTION} aria-label={`Delete ${run.name}`} onClick={onDelete}>
+      <Button variant="ghost" size="icon" className={ROW_ACTION} aria-label={`Delete ${run.name}`} onClick={onDelete}>
         <Trash2Icon aria-hidden="true" />
-        <span className="hidden @max-[36rem]:inline">Delete</span>
       </Button>
     </div>
   );
@@ -663,34 +718,31 @@ function SwapWorkdaySection({ year }: { year: number }) {
     );
   } else {
     body = (
-      <DataTable
-        caption="Swap workday list"
-        columns={['Name', 'Date', 'Status', '']}
-        rowHeader
-        stack
-        rows={state.data.map((s) => [
-          <span className="font-sans text-sm font-medium tracking-normal whitespace-normal normal-case">{s.name}</span>,
-          formatLongDate(s.date),
-          s.editable ? (
-            <span className="text-muted-foreground">Editable</span>
-          ) : (
-            <div className="flex flex-col gap-1 @max-[36rem]:items-end">
-              <Badge variant="secondary" className="w-fit">
-                <LockIcon aria-hidden="true" />
-                Read-only
-              </Badge>
-              <p className="text-xs whitespace-normal text-muted-foreground @max-[36rem]:text-right">{LOCKED_REASON}</p>
-            </div>
-          ),
-          s.editable ? (
-            <RunActions
-              run={{ name: s.name, days: [s] }}
-              onRename={() => setRenaming(s)}
-              onDelete={() => setDeleting(s)}
-            />
-          ) : null,
-        ])}
-      />
+      <div>
+        <DataTable
+          caption="Swap workday list"
+          columns={['Name', 'Date', '']}
+          rowHeader
+          stack="compact"
+          className={TABLE}
+          rows={state.data.map((s) => [
+            <RunName>{s.name}</RunName>,
+            <span className={DATE_LINE}>
+              <DayRange from={s.date} to={s.date} />
+            </span>,
+            s.editable ? (
+              <RunActions
+                run={{ name: s.name, days: [s] }}
+                onRename={() => setRenaming(s)}
+                onDelete={() => setDeleting(s)}
+              />
+            ) : (
+              <LockedBadge />
+            ),
+          ])}
+        />
+        <LockedNote days={state.data} />
+      </div>
     );
   }
 

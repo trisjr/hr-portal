@@ -130,7 +130,7 @@ function TimeOffStep({ dot, label, children }: { dot: string; label: ReactNode; 
 }
 
 /** Khoảng ngày `Sat 02/01 – Sun 03/01`, một ngày thì chỉ ghi ngày đó; `start` thay cho chữ của ngày đầu. */
-function DayRange({ from, to, start }: { from: string; to: string; start?: string }) {
+export function DayRange({ from, to, start }: { from: string; to: string; start?: string }) {
   return (
     <>
       <time dateTime={from}>{start ?? formatShortDay(from)}</time>
