@@ -725,7 +725,7 @@ function WeekDays({
   return (
     <>
       {optional}
-      <div className="grid gap-3 sm:gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8">
         {/* Từ `lg` dải tuần dính khi cuộn: nhìn tổng quan và nhảy sang ngày khác không phải cuộn ngược lên. */}
         <div className="lg:sticky lg:top-20 lg:z-10 lg:col-start-1 lg:row-start-1">
           <WeekStrip week={week} monday={monday} months={months} person={person} missing={missingDates(months)} />
