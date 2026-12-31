@@ -47,9 +47,9 @@ test('hiện Unit theo tên với trạng thái', async () => {
   const rows = within(await table()).getAllByRole('row');
   expect(rows).toHaveLength(3);
   expect(within(rows[1]!).getByText('Ocean')).toBeInTheDocument();
-  expect(within(rows[1]!).getByText('Active')).toBeInTheDocument();
+  expect(within(rows[1]!).getByRole('switch', { name: 'Active: Ocean' })).toBeChecked();
   expect(within(rows[2]!).getByText('Old')).toBeInTheDocument();
-  expect(within(rows[2]!).getByText('Inactive')).toBeInTheDocument();
+  expect(within(rows[2]!).getByRole('switch', { name: 'Active: Old' })).not.toBeChecked();
 });
 
 test('mỗi Unit hiện Head và số nhân viên Active; cảnh báo khi Unit cần Head mà không đúng 1 Head', async () => {
@@ -70,7 +70,7 @@ test('mỗi Unit hiện Head và số nhân viên Active; cảnh báo khi Unit c
     'Actions',
   ]);
   expect((await cells('Ocean')).slice(0, 2)).toEqual(['Phạm Head Ocean', '2']);
-  expect((await cells('Pixel')).slice(0, 2)).toEqual(['2 HeadsĐỗ Head 2, Võ Head 1', '3']);
+  expect((await cells('Pixel')).slice(0, 2)).toEqual(['Đỗ Head 2, Võ Head 12 Heads', '3']);
   expect((await cells('Sea')).slice(0, 2)).toEqual(['No Head', '4']);
   expect((await cells('BOD')).slice(0, 2)).toEqual(['—', '2']);
   expect((await cells('Moon')).slice(0, 2)).toEqual(['—', '0']);});
@@ -183,7 +183,7 @@ test('công tắc Active: tắt là ngừng dùng, bật là dùng lại, gửi 
   fireEvent.click(ocean);
   await waitFor(() => expect(callsTo(s.mock, `PUT ${API}/1`)).toHaveLength(1));
   expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ active: false });
-  expect(await within(await rowOf('Ocean')).findByText('Inactive')).toBeInTheDocument();
+  await waitFor(() => expect(ocean).not.toBeChecked());
   const old = within(await rowOf('Old')).getByRole('switch', { name: 'Active: Old' });
   expect(old).not.toBeChecked();
   fireEvent.click(old);
@@ -191,14 +191,16 @@ test('công tắc Active: tắt là ngừng dùng, bật là dùng lại, gửi 
   expect(bodyOf(callsTo(s.mock, `PUT ${API}/2`)[0]!)).toEqual({ active: true });
 });
 
-test('Unit còn nhân viên Active: công tắc khóa kèm lý do, không gửi PUT; Unit ngừng dùng vẫn bật lại được', async () => {
-  const s = setup([unit('1', 'Ocean', true, true, ['Phạm Head Ocean'], 8), unit('2', 'Old', false)]);
+test('Unit còn nhân viên Active: không có công tắc, trạng thái kèm lý do khóa; Unit ngừng dùng vẫn bật lại được', async () => {
+  setup([unit('1', 'Ocean', true, true, ['Phạm Head Ocean'], 8), unit('2', 'Old', false)]);
   renderRoute(PATH);
-  const ocean = within(await rowOf('Ocean')).getByRole('switch', { name: 'Active: Ocean' });
-  expect(ocean).toBeDisabled();
-  expect(ocean).toHaveAccessibleDescription('Has 8 active members. Move or deactivate them first.');
-  fireEvent.click(ocean);
-  expect(callsTo(s.mock, `PUT ${API}/1`)).toHaveLength(0);
+  const ocean = within(await rowOf('Ocean'));
+  expect(ocean.queryByRole('switch')).not.toBeInTheDocument();
+  const status = ocean.getByRole('button', { name: 'Active, locked: Ocean' });
+  expect(status).toHaveAccessibleDescription('Move or deactivate 8 members first.');
+  // Bàn phím tới được thì thấy lý do, không cần rê chuột.
+  fireEvent.focus(status);
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('Active. Move or deactivate 8 members first.');
   expect(within(await rowOf('Old')).getByRole('switch', { name: 'Active: Old' })).toBeEnabled();
 });
 
@@ -258,8 +260,8 @@ describe('Folder ClickUp', () => {
       [`PUT ${API}/1`]: () => json({ ...unit('1', 'Ocean'), clickUpFolderId: '901800000000' }),
     });
     renderRoute(PATH);
-    fireEvent.click(within(await rowOf('Ocean')).getByRole('button', { name: 'Rename Ocean' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Rename Unit' });
+    fireEvent.click(within(await rowOf('Ocean')).getByRole('button', { name: 'Edit Ocean' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Unit' });
     const folder = within(dialog).getByLabelText('ClickUp Folder id');
     expect(folder).toHaveValue(FOLDER);
     fireEvent.change(folder, { target: { value: '901800000000' } });
@@ -273,8 +275,8 @@ describe('Folder ClickUp', () => {
       [`PUT ${API}/1`]: () => json(unit('1', 'Ocean')),
     });
     renderRoute(PATH);
-    fireEvent.click(within(await rowOf('Ocean')).getByRole('button', { name: 'Rename Ocean' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Rename Unit' });
+    fireEvent.click(within(await rowOf('Ocean')).getByRole('button', { name: 'Edit Ocean' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Unit' });
     fireEvent.change(within(dialog).getByLabelText('ClickUp Folder id'), { target: { value: '' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(callsTo(s.mock, `PUT ${API}/1`)).toHaveLength(1));
@@ -300,8 +302,8 @@ describe('Folder ClickUp', () => {
       [`PUT ${API}/1`]: () => json({ error: 'Folder 123 is missing.', field: 'clickUpFolderId' } satisfies UnitErrorDto, 400),
     });
     renderRoute(PATH);
-    fireEvent.click(within(await rowOf('Ocean')).getByRole('button', { name: 'Rename Ocean' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Rename Unit' });
+    fireEvent.click(within(await rowOf('Ocean')).getByRole('button', { name: 'Edit Ocean' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Unit' });
     const folder = within(dialog).getByLabelText('ClickUp Folder id');
     fireEvent.change(folder, { target: { value: '123' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
@@ -309,7 +311,7 @@ describe('Folder ClickUp', () => {
     expect(folder).toHaveAttribute('aria-invalid', 'true');
     expect(within(dialog).getByLabelText('Unit name')).not.toHaveAttribute('aria-invalid', 'true');
     expect(folder).toHaveFocus();
-    expect(screen.getByRole('dialog', { name: 'Rename Unit' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Edit Unit' })).toBeInTheDocument();
   });
 
   test('lỗi không có field: hiện dưới ô tên, kể cả khi câu lỗi nhắc ClickUp', async () => {
@@ -317,8 +319,8 @@ describe('Folder ClickUp', () => {
       [`PUT ${API}/1`]: () => json({ error: 'ClickUp is not a valid Unit name.' } satisfies UnitErrorDto, 400),
     });
     renderRoute(PATH);
-    fireEvent.click(within(await rowOf('Ocean')).getByRole('button', { name: 'Rename Ocean' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Rename Unit' });
+    fireEvent.click(within(await rowOf('Ocean')).getByRole('button', { name: 'Edit Ocean' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Unit' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
     expect(await within(dialog).findByText('ClickUp is not a valid Unit name.')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Unit name')).toHaveAttribute('aria-invalid', 'true');
