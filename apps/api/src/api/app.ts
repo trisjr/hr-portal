@@ -43,7 +43,7 @@ import { adminClickUpSync } from './admin-clickup-sync.js';
 import { approvalDetailView } from './approvals.js';
 import { attendanceDetailDto, attendanceTable, attendanceScope, BAD_RANGE, parseRange } from './attendance-detail.js';
 import { openEvents } from './events.js';
-import { lateReminderMonth } from './late-reminders.js';
+import { lateReminderMonth, lateReminderPreview } from './late-reminders.js';
 import { canReadLogwork, logworkMonth, logworkPeople, parseMonth } from './logwork.js';
 import { permissionsOf } from './permissions.js';
 import { createPersonalAccessToken, listPersonalAccessTokens, PERSONAL_ACCESS_TOKENS_FORBIDDEN } from './personal-access-tokens.js';
@@ -569,6 +569,13 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     const month = parseMonth(c.req.param('month'));
     if (month === null) return c.json({ error: BAD_MONTH } satisfies ApiError, 400);
     return c.json(await lateReminderMonth(deps, month));
+  });
+
+  app.get('/api/admin/late-reminders/:month/:personnelId/preview', async (c) => {
+    const month = parseMonth(c.req.param('month'));
+    if (month === null) return c.json({ error: BAD_MONTH } satisfies ApiError, 400);
+    const preview = await lateReminderPreview(deps, month, c.req.param('personnelId'));
+    return preview.kind === 'ok' ? c.json(preview.value) : c.json({ error: preview.reason } satisfies ApiError, 404);
   });
 
   // Dự án logwork (#67): chỉ Admin, qua middleware `/api/admin/*`.

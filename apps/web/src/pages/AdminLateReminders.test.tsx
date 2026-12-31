@@ -1,6 +1,6 @@
-import type { LateReminderLineDto, LateReminderMonthDto, LateReminderPersonDto } from '@hr-portal/contract';
+import type { LateReminderLineDto, LateReminderMonthDto, LateReminderPersonDto, LateReminderPreviewDto } from '@hr-portal/contract';
 import { fireEvent, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { callsTo, json, mockApi, renderRoute } from '@/test-utils';
 import { adminMe, headMe, memberMe } from '@/testing/me';
 
@@ -87,6 +87,46 @@ test('không có người CC thì ghi No CC', async () => {
   setup([person({ unit: null, cc: [] })]);
   renderRoute(PAGE);
   expect(within(await panel('Nguyễn Văn A')).getByText('No CC')).toBeInTheDocument();
+});
+
+describe('xem trước mail', () => {
+  const PREVIEW = `GET ${MONTH}/TNM001/preview`;
+  const mail = (over: Partial<LateReminderPreviewDto> = {}): LateReminderPreviewDto => ({
+    to: { fullName: 'Nguyễn Văn A', email: 'a@x.vn' },
+    cc: [{ fullName: 'Phạm Head Ocean', email: 'head@x.vn' }],
+    subject: 'Tiêu đề của server',
+    html: '<p>Nội dung của server</p>',
+    ...over,
+  });
+  const open = async () => {
+    renderRoute(PAGE);
+    fireEvent.click(within(await panel('Nguyễn Văn A')).getByRole('button', { name: 'Preview mail' }));
+    return screen.findByRole('dialog', { name: 'Mail to Nguyễn Văn A' });
+  };
+
+  test('có người nhận, CC, tiêu đề và nội dung server dựng; nội dung nằm trong iframe không có quyền gì', async () => {
+    const mock = setup([person()], { [PREVIEW]: () => json(mail()) });
+    const dialog = await open();
+    expect(await within(dialog).findByText('Nguyễn Văn A <a@x.vn>')).toBeInTheDocument();
+    expect(within(dialog).getByText('Phạm Head Ocean <head@x.vn>')).toBeInTheDocument();
+    expect(within(dialog).getByText('Tiêu đề của server')).toBeInTheDocument();
+    const frame = within(dialog).getByTitle('Mail content');
+    expect(frame).toHaveAttribute('srcdoc', '<p>Nội dung của server</p>');
+    expect(frame).toHaveAttribute('sandbox', '');
+    expect(callsTo(mock, PREVIEW)).toHaveLength(1);
+  });
+
+  test('không có CC thì ghi No CC', async () => {
+    setup([person({ cc: [] })], { [PREVIEW]: () => json(mail({ cc: [] })) });
+    expect(await within(await open()).findByText('No CC')).toBeInTheDocument();
+  });
+
+  test('người không còn đủ điều kiện: hiện lý do của server, không có nội dung mail', async () => {
+    setup([person()], { [PREVIEW]: () => json({ error: 'Nguyễn Văn A has no shift more than 15 minutes late in 12/2026.' }, 404) });
+    const dialog = await open();
+    expect(await within(dialog).findByText(/has no shift more than 15 minutes late/)).toBeInTheDocument();
+    expect(within(dialog).queryByTitle('Mail content')).not.toBeInTheDocument();
+  });
 });
 
 test('không ai đủ điều kiện: trang ghi rõ tháng và ngưỡng', async () => {

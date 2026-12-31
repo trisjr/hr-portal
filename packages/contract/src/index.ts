@@ -783,6 +783,19 @@ export interface LateReminderMonthDto {
   people: LateReminderPersonDto[];
 }
 
+/**
+ * Mail nhắc đi muộn của một người, đúng như người đó sẽ nhận nếu gửi hôm nay
+ * (`GET /api/admin/late-reminders/:month/:personnelId/preview`). Người không đủ điều kiện trong tháng thì 404 kèm lý do.
+ */
+export interface LateReminderPreviewDto {
+  to: { fullName: string; email: string };
+  /** Rỗng là không có CC. */
+  cc: { fullName: string; email: string }[];
+  subject: string;
+  /** Cả tài liệu HTML của mail; chỉ hiện trong iframe `sandbox`. */
+  html: string;
+}
+
 export type PunchSlotDto = 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon';
 
 /** Nguồn của một mốc: tự bấm, chấm hộ, hay `unknown` khi mốc ghi trước khi có Thiết bị bấm. */

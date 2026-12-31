@@ -1,7 +1,7 @@
 // Lịch ngày làm việc (ADR 0015): ngày làm việc = (Thứ 2–Thứ 6 ∪ Ngày làm thay) − Ngày lễ. Mọi chỗ cần biết một ngày có
 // phải ngày làm việc hay cuối tuần không đều hỏi qua đây, không tự suy từ thứ trong tuần.
 import type { HolidayRepo, SwapWorkdayRepo } from './ports/repos.js';
-import { dayOfWeek, type LocalDate } from './time.js';
+import { addDays, dayOfWeek, type LocalDate } from './time.js';
 
 /**
  * Lịch của một khoảng ngày. Dữ liệu thuần (clone, so sánh, JSON được) để nằm trong `DayInput`; chỉ đọc qua các hàm
@@ -54,4 +54,10 @@ export async function loadCalendar(repos: CalendarRepos, from: LocalDate, to: Lo
     holidays.map((h) => h.date),
     swapWorkdays.map((s) => s.date),
   );
+}
+
+/** Ngày làm việc liền sau `date`. */
+export async function nextWorkingDay(repos: CalendarRepos, date: LocalDate): Promise<LocalDate> {
+  const next = addDays(date, 1);
+  return isWorkingDay(next, await loadCalendar(repos, next, next)) ? next : nextWorkingDay(repos, next);
 }

@@ -1,8 +1,6 @@
 // Trang đăng nhập do server dựng: HTML thuần, không script, mọi giá trị chèn vào đều được escape.
+import { escapeHtml as esc } from '../shared/html.js';
 import { TOKEN_TTL_MS } from './login-service.js';
-
-const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const esc = (value: string) => value.replace(/[&<>"']/g, (ch) => ESCAPES[ch]!);
 
 // Ba bước của magic link nối thành một "đường tín hiệu": dây liền là đã qua, dây đứt là chưa tới.
 // Màu nhấn indigo trùng --primary của web. Chuyển động duy nhất: tín hiệu chạy tới bước hiện tại khi tải trang.

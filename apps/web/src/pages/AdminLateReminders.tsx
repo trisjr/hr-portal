@@ -1,15 +1,16 @@
 import { ADMIN_ONLY } from '@hr-portal/contract';
-import type { LateReminderLineDto, LateReminderMonthDto, LateReminderPersonDto } from '@hr-portal/contract';
+import type { LateReminderLineDto, LateReminderMonthDto, LateReminderPersonDto, LateReminderPreviewDto } from '@hr-portal/contract';
 import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
 import CheckCircleIcon from '~icons/solar/check-circle-linear';
 import ChevronLeftIcon from '~icons/solar/alt-arrow-left-linear';
 import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
-import { useId } from 'react';
+import { Fragment, useId } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { formatDate, formatTime, todayVn } from '@/lib/format';
@@ -36,7 +37,57 @@ function GraceCell({ grace }: Pick<LateReminderLineDto, 'grace'>) {
   return <span className="text-muted-foreground">—</span>;
 }
 
-function PersonPanel({ person }: { person: LateReminderPersonDto }) {
+const contactLabel = ({ fullName, email }: LateReminderPreviewDto['to']) => `${fullName} <${email}>`;
+
+/** Mail server dựng. Iframe `sandbox` rỗng: nội dung mail không chạy script và không đụng được trang chứa nó. */
+function MailPreview({ month, personnelId }: { month: string; personnelId: string }) {
+  const { state, retry } = useApi<LateReminderPreviewDto>(
+    `/api/admin/late-reminders/${month}/${encodeURIComponent(personnelId)}/preview`,
+  );
+  if (state.status === 'loading') return <LoadingState variant="text" />;
+  if (state.status === 'error') return <ErrorState onRetry={retry}>{state.error.message}</ErrorState>;
+  const { to, cc, subject, html } = state.data;
+  const fields = [
+    ['To', contactLabel(to)],
+    ['CC', cc.length === 0 ? 'No CC' : cc.map(contactLabel).join(', ')],
+    ['Subject', subject],
+  ];
+  return (
+    <>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+        {fields.map(([label, value]) => (
+          <Fragment key={label}>
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="break-words">{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
+      <iframe title="Mail content" sandbox="" srcDoc={html} className="min-h-0 w-full flex-1 rounded-md border" />
+    </>
+  );
+}
+
+function PreviewButton({ month, person }: { month: string; person: LateReminderPersonDto }) {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="outline" className="h-11 md:h-9">
+          Preview mail
+        </Button>
+      </DialogTrigger>
+      {/* Lề hẹp trên điện thoại để mail (hẹp nhất 312px) vừa khung ở màn hình 360px. */}
+      <DialogContent className="flex h-[90dvh] max-w-[calc(100%-1rem)] flex-col p-3 sm:max-w-3xl sm:p-6">
+        <DialogHeader>
+          <DialogTitle>Mail to {person.fullName}</DialogTitle>
+          <DialogDescription>What this person would receive if the mail were sent today.</DialogDescription>
+        </DialogHeader>
+        <MailPreview month={month} personnelId={person.personnelId} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PersonPanel({ month, person }: { month: string; person: LateReminderPersonDto }) {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="@container overflow-hidden rounded-md border bg-card">
@@ -49,9 +100,12 @@ function PersonPanel({ person }: { person: LateReminderPersonDto }) {
             {person.personnelId} · {person.unit ?? 'No Unit'} · {person.email}
           </p>
         </div>
-        <p className="text-sm text-muted-foreground">
-          {person.cc.length === 0 ? 'No CC' : `CC ${person.cc.map((h) => h.fullName).join(', ')}`}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-sm text-muted-foreground">
+            {person.cc.length === 0 ? 'No CC' : `CC ${person.cc.map((h) => h.fullName).join(', ')}`}
+          </p>
+          <PreviewButton month={month} person={person} />
+        </div>
       </div>
       {person.graceWaiting && (
         <p className="flex items-start gap-2 border-t bg-warning-soft px-3.5 py-2.5 text-sm text-warning-soft-foreground">
@@ -105,7 +159,7 @@ function LateList({ month }: { month: string }) {
         minutes late. Their shorter delays are listed too.
       </p>
       {people.map((p) => (
-        <PersonPanel key={p.personnelId} person={p} />
+        <PersonPanel key={p.personnelId} month={month} person={p} />
       ))}
     </div>
   );
