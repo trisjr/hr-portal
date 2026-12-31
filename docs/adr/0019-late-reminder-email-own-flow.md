@@ -13,6 +13,7 @@ HR muốn nhắc từng người về số liệu đi muộn: hằng tuần nh�
 - Hệ thống tự gửi mail tháng theo lịch: có thể gửi khi đơn ân hạn chưa duyệt hoặc mốc chưa sửa xong. Không chọn; xem lại khi cách gửi tay đã chạy ổn.
 - Thêm nhánh email vào flow thông báo Teams: bớt một flow, nhưng sửa nhầm hoặc kết nối Outlook hỏng thì ảnh hưởng nhắc chấm công và link đăng nhập. Không chọn.
 - Gửi mail qua hàng đợi thông báo: có sẵn thử lại tối đa 5 lần, nhưng flow trả lời chậm thì mail có thể đã đi, thử lại là gửi trùng. Không chọn cho mail; tin Teams hằng tuần vẫn dùng, vì nhận trùng một tin nhắc không đáng ngại.
+- Gửi qua dịch vụ email như Resend: có khóa chống gửi trùng và không phụ thuộc kết nối Outlook của một người, nhưng số liệu đi muộn phải qua bên thứ ba, lưu ở Mỹ, và mail không đi từ hộp thư HR. Không chọn; xem lại khi HR Portal cần gửi nhiều loại mail tự động.
 - Hộp thư chung của HR: đúng hơn về lâu dài, nhưng HR chọn tạm dùng hộp thư cá nhân. Đổi sau chỉ cần đổi kết nối trong flow.
 
 ## Consequences
