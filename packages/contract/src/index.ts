@@ -749,6 +749,40 @@ export interface AdminEmployeeOptionDto {
   label: string;
 }
 
+/** Một lần In sau giờ bắt đầu ca. `lateMinutes` là phút trọn, từ 1. `grace`: đơn ân hạn của ca, bị từ chối thì `none`. */
+export interface LateReminderLineDto {
+  date: LocalDateStr;
+  shift: ShiftName;
+  checkIn: IsoDateTime;
+  lateMinutes: number;
+  grace: 'none' | 'pending' | 'approved';
+}
+
+/** Một người trên trang Late reminders, `lines` theo ngày rồi theo ca. */
+export interface LateReminderPersonDto {
+  personnelId: string;
+  fullName: string;
+  unit: string | null;
+  email: string;
+  /** Head đang hoạt động của Unit hiện tại; rỗng là không có CC. */
+  cc: { fullName: string; email: string }[];
+  /** Có dòng đang chờ Admin quyết đơn ân hạn. */
+  graceWaiting: boolean;
+  lines: LateReminderLineDto[];
+}
+
+/**
+ * Trang Late reminders của Admin và CEO (`GET /api/admin/late-reminders/:month`): người có ít nhất một ca In muộn quá khung
+ * đúng giờ trong tháng, sắp theo mã nhân viên, kèm mọi lần In muộn trong tháng.
+ */
+export interface LateReminderMonthDto {
+  /** `YYYY-MM`. */
+  month: string;
+  /** Khung đúng giờ theo cấu hình: muộn hơn số phút này ít nhất một ca thì có trong danh sách. */
+  onTimeWindowMinutes: number;
+  people: LateReminderPersonDto[];
+}
+
 export type PunchSlotDto = 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon';
 
 /** Nguồn của một mốc: tự bấm, chấm hộ, hay `unknown` khi mốc ghi trước khi có Thiết bị bấm. */

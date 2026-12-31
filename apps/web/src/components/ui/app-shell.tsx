@@ -1,4 +1,5 @@
 import type { MeDto } from '@hr-portal/contract';
+import AlarmIcon from '~icons/solar/alarm-linear';
 import BarChart3Icon from '~icons/solar/chart-2-linear';
 import Building2Icon from '~icons/solar/buildings-2-linear';
 import BuildingIcon from '~icons/solar/buildings-linear';
@@ -96,6 +97,7 @@ export function navItemsFor(me: MeDto): NavItem[] {
     items.push(
       { to: '/admin/cham-ho', label: 'Proxy punch', shortLabel: 'Proxy', group: 'HR Admin', Icon: UserCheckIcon },
       { to: '/admin/xuat-cong', label: 'Export timesheet', shortLabel: 'Export', group: 'HR Admin', Icon: FileSpreadsheetIcon },
+      { to: '/admin/nhac-di-muon', label: 'Late reminders', shortLabel: 'Late', group: 'HR Admin', Icon: AlarmIcon },
     );
   }
   if (can.manageHrData) {
@@ -126,6 +128,7 @@ function breadcrumbsFor(pathname: string): Crumb[] {
   if (pathname === '/chi-tiet-cham-cong') return [{ label: 'Attendance detail' }];
   if (pathname === '/admin/cham-ho') return [{ label: 'HR Admin' }, { label: 'Proxy punch' }];
   if (pathname === '/admin/xuat-cong') return [{ label: 'HR Admin' }, { label: 'Export timesheet' }];
+  if (pathname === '/admin/nhac-di-muon') return [{ label: 'HR Admin' }, { label: 'Late reminders' }];
   if (pathname === '/admin/nhan-vien') return [{ label: 'HR Admin' }, { label: 'Employees' }];
   if (pathname === '/admin/don-vi') return [{ label: 'HR Admin' }, { label: 'Units' }];
   if (pathname === '/admin/ngay-le') return [{ label: 'HR Admin' }, { label: 'Holidays' }];

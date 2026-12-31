@@ -3,7 +3,13 @@
 // Dựng một server giả dữ liệu cho FE chạy thử khi chưa có `.env` thật (Entra, SharePoint): lõi `buildCore` của production
 // trên repo trong bộ nhớ, đăng nhập giả bằng `/dev-login`. Từ chối chạy khi `APP_ENV` khác `development`.
 import { Hono } from 'hono';
-import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../src/bot/testing/fixtures.js';
+import type { PunchSlot } from '../src/bot/action-data.js';
+import { writeDay } from '../src/bot/day-write.js';
+import { emptyRecord } from '../src/bot/punches.js';
+import { FIXTURE_EMPLOYEES, newRequest, OWNER_EMAIL, vn } from '../src/bot/testing/fixtures.js';
+import type { ShiftName } from '../src/shared/model/attendance.js';
+import type { Employee } from '../src/shared/model/employee.js';
+import type { RequestStatus } from '../src/shared/model/request.js';
 import { SHIFTS } from '../src/shared/testing/fixtures.js';
 import { createServer, webDistDir } from '../src/server.js';
 import { buildCore } from '../src/service.js';
@@ -43,6 +49,58 @@ export const DEV_ROLES = ['member', 'head', 'admin', 'ceo', 'owner', 'unknown'] 
 export type DevRole = (typeof DEV_ROLES)[number];
 
 const isDevRole = (value: string): value is DevRole => (DEV_ROLES as readonly string[]).includes(value);
+
+type LateSample = [
+  personnelId: string,
+  date: string,
+  punches: Partial<Record<PunchSlot, string>>,
+  grace?: { shift: ShiftName; status: RequestStatus },
+];
+
+/**
+ * Các lần đi muộn tuần trước ngày đồng hồ đứng, để thử trang Late reminders (#335): ân hạn đã duyệt (TNM001) và đang chờ
+ * (TNM002, không thuộc Unit nên không có CC), ca thành Ro sau khi In muộn (TNM003), Head đi muộn (TNM010, không có CC).
+ * TNM011 chỉ muộn 5 phút nên không có trong danh sách.
+ */
+const LATE_SAMPLES: LateSample[] = [
+  ['TNM001', '2026-12-01', { inMorning: '08:05', outMorning: '12:00', inAfternoon: '13:30', outAfternoon: '17:30' }],
+  ['TNM001', '2026-12-02', { inMorning: '07:58', outMorning: '12:00', inAfternoon: '13:40', outAfternoon: '17:30' }],
+  [
+    'TNM001',
+    '2026-12-03',
+    { inMorning: '08:22', outMorning: '12:00', inAfternoon: '13:30', outAfternoon: '17:52' },
+    { shift: 'MORNING', status: 'ACCEPTED' },
+  ],
+  [
+    'TNM002',
+    '2026-12-02',
+    { inMorning: '08:18', outMorning: '12:00', inAfternoon: '13:29', outAfternoon: '17:30' },
+    { shift: 'MORNING', status: 'OPEN' },
+  ],
+  ['TNM003', '2026-12-04', { inMorning: '07:55', outMorning: '12:00', inAfternoon: '14:17' }],
+  ['TNM010', '2026-12-01', { inMorning: '08:33', outMorning: '12:00', inAfternoon: '13:28', outAfternoon: '17:30' }],
+  ['TNM011', '2026-12-03', { inMorning: '08:05', outMorning: '12:00', inAfternoon: '13:30', outAfternoon: '17:30' }],
+];
+
+/** Ghi `LATE_SAMPLES` qua `writeDay` như một lượt bấm thật, nên trạng thái ca và phút thiếu hụt được tính đúng. */
+async function seedLateSamples(deps: SiteDeps, employees: Employee[]): Promise<void> {
+  await Promise.all(
+    LATE_SAMPLES.map(async ([personnelId, date, punches, grace]) => {
+      const employee = employees.find((e) => e.personnelId === personnelId)!;
+      const workDate = parseLocalDate(date);
+      if (grace !== undefined) await deps.requests.create(newRequest({ type: 'LATE_GRACE', personnelId, workDate, reason: 'Kẹt xe', ...grace }));
+      const times = Object.fromEntries(Object.entries(punches).map(([slot, time]) => [slot, vn(date, time)]));
+      await writeDay(deps, {
+        employee,
+        workDate,
+        now: deps.clock.now(),
+        actor: personnelId,
+        reason: null,
+        apply: () => ({ record: { ...emptyRecord(employee, workDate), ...times, sourceAudit: ['SELF'] }, changes: [] }),
+      });
+    }),
+  );
+}
 
 export function createDevFakeApp(env: Record<string, string | undefined>): { app: Hono; deps: SiteDeps; baseUrl: string } {
   assertDevelopment(env);
@@ -129,6 +187,8 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
       clock,
     },
   );
+
+  void seedLateSamples(core.siteDeps, people);
 
   const emailOf = (personnelId: string) => people.find((p) => p.personnelId === personnelId)!.email;
   const upns: Record<DevRole, string> = {
