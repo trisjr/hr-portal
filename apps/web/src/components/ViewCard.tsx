@@ -2,14 +2,13 @@ import type { ActionRequestDto, ActionResultDto, ViewDto } from '@hr-portal/cont
 import AlertCircleIcon from '~icons/solar/danger-circle-linear';
 import CheckCircle2Icon from '~icons/solar/check-circle-linear';
 import ExternalLinkIcon from '~icons/solar/square-arrow-right-up-linear';
-import FileSpreadsheetIcon from '~icons/solar/file-spreadsheet-linear';
 import InfoIcon from '~icons/solar/info-circle-linear';
 import { useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatTime } from '@/lib/format';
 import { useAction } from '@/lib/use-action';
 import { cn } from '@/lib/utils';
@@ -154,27 +153,18 @@ function Body({ view, act, inPanel, feedback }: { view: ViewDto; act: Act; inPan
       );
     case 'exportReady':
       return (
-        <Card className="gap-4 border-success-border bg-success-soft/35 py-5 shadow-2xs">
-          <CardHeader className="flex flex-row items-start gap-3 px-5">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-success-border bg-card text-success">
-              <FileSpreadsheetIcon className="size-5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0 space-y-0.5">
-              <CardTitle className="text-base text-success-soft-foreground">Timesheet is ready</CardTitle>
-              <CardDescription className="text-xs text-success-soft-foreground/80">
-                The monthly Excel timesheet for {view.month} has been exported successfully.
-              </CardDescription>
-            </div>
-          </CardHeader>
-          <CardContent className="px-5">
-            <Button asChild size="lg" className="w-full sm:w-auto">
-              <a href={view.url} target="_blank" rel="noreferrer">
-                Open timesheet for {view.month}
-                <ExternalLinkIcon className="size-4" aria-hidden="true" />
-              </a>
-            </Button>
-          </CardContent>
-        </Card>
+        <div className="flex flex-col gap-3 rounded-md border border-success-border bg-success-soft p-3.5">
+          <p className="flex items-center gap-2 text-sm font-medium text-success-soft-foreground">
+            <CheckCircle2Icon className="size-4 shrink-0" aria-hidden="true" />
+            Timesheet is ready
+          </p>
+          <Button asChild size="lg" className="w-full">
+            <a href={view.url} target="_blank" rel="noreferrer">
+              Open timesheet for {view.month}
+              <ExternalLinkIcon aria-hidden="true" />
+            </a>
+          </Button>
+        </div>
       );
     case 'approval':
       return <ApprovalCard view={view.view} act={act} />;

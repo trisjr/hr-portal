@@ -1,4 +1,4 @@
-import type { ActionResultDto } from '@hr-portal/contract';
+import type { ActionResultDto, HolidayDto, SwapWorkdayDto } from '@hr-portal/contract';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, mockApi, renderRoute } from '@/test-utils';
@@ -14,7 +14,14 @@ const ready = (month: string): ActionResultDto => ({
   view: { kind: 'exportReady', month, url: 'https://files.example/bang-cong.xlsx' },
 });
 
-const setup = (extra: Parameters<typeof mockApi>[0] = {}) => mockApi({ 'GET /api/me': () => json(adminMe), ...extra });
+/** Lịch nghỉ của năm mà dải tháng đọc. */
+const calendar = (year: number, holidays: HolidayDto[] = [], swapWorkdays: SwapWorkdayDto[] = []): Parameters<typeof mockApi>[0] => ({
+  [`GET /api/holidays?year=${year}`]: () => json(holidays),
+  [`GET /api/swap-workdays?year=${year}`]: () => json(swapWorkdays),
+});
+
+const setup = (extra: Parameters<typeof mockApi>[0] = {}) =>
+  mockApi({ 'GET /api/me': () => json(adminMe), ...calendar(2026), ...calendar(2027), ...extra });
 
 const monthInput = () => screen.findByLabelText('Month (MM/YYYY)');
 const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Export timesheet' }));
@@ -103,6 +110,93 @@ test('lượt sau thay kết quả lượt trước', async () => {
   expect(within(screen.getByRole('main')).getAllByRole('link')).toHaveLength(1);
 });
 
+test('đổi tháng sau khi xuất thì bỏ kết quả của tháng cũ', async () => {
+  setup({ 'POST /api/admin/export': () => json(ready('11/2026')) });
+  renderRoute('/admin/xuat-cong');
+  fireEvent.change(await monthInput(), { target: { value: '11/2026' } });
+  submit();
+  await screen.findByRole('link', { name: 'Open timesheet for 11/2026' });
+  fireEvent.change(screen.getByLabelText('Month (MM/YYYY)'), { target: { value: '10/2026' } });
+  expect(screen.queryByText('Timesheet is ready')).not.toBeInTheDocument();
+  expect(within(screen.getByRole('main')).queryByRole('link')).not.toBeInTheDocument();
+});
+
+describe('File của tháng gồm gì', () => {
+  const at = (iso: string) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(iso));
+  };
+  const contents = (name: string) => screen.findByRole('region', { name });
+  const legend = (panel: HTMLElement) => within(panel).getAllByRole('listitem').map((li) => li.textContent);
+
+  test('tháng đang chạy: đếm ngày đã có trong file, Ngày lễ và Ngày làm thay theo lịch, ngày sau hôm nay để trống', async () => {
+    at('2026-12-16T05:00:00.000Z'); // Thứ Tư 16/12, giờ VN
+    setup(
+      calendar(
+        2026,
+        [
+          { date: '2026-12-10', name: 'Nghỉ bù', editable: true },
+          { date: '2026-12-13', name: 'Lễ rơi vào Chủ nhật', editable: true },
+        ],
+        [{ date: '2026-12-12', name: 'Làm thay', editable: true }],
+      ),
+    );
+    renderRoute('/admin/xuat-cong');
+    const panel = await contents('December 2026');
+    expect(within(panel).getByText('In progress')).toBeInTheDocument();
+    expect(within(panel).getByText(/The month closes on 01\/01\/2027 10:30/)).toBeInTheDocument();
+    // T2–T6 từ 01 tới 16/12 là 12 ngày, trừ lễ 10/12, thêm Thứ 7 12/12 làm thay; Chủ nhật 13/12 vẫn là cuối tuần.
+    await vi.waitFor(() =>
+      expect(legend(panel)).toEqual([
+        'Working days in the file12',
+        'Holidays, coded L1',
+        'Not reached yet11',
+        'Weekend7',
+      ]),
+    );
+  });
+
+  test('tháng trước chỉ là đã chốt từ 10:30 ngày 1', async () => {
+    at('2026-12-01T03:29:00.000Z'); // 10:29 giờ VN
+    setup();
+    const { unmount } = renderRoute('/admin/xuat-cong');
+    fireEvent.click(await screen.findByRole('button', { name: 'Last month (11/2026)' }));
+    expect(within(await contents('November 2026')).getByText('In progress')).toBeInTheDocument();
+    unmount();
+
+    at('2026-12-01T03:30:00.000Z');
+    renderRoute('/admin/xuat-cong');
+    fireEvent.click(await screen.findByRole('button', { name: 'Last month (11/2026)' }));
+    const panel = await contents('November 2026');
+    expect(within(panel).getByText('Closed')).toBeInTheDocument();
+    expect(within(panel).getByText(/Closed on 01\/12\/2026 10:30/)).toBeInTheDocument();
+  });
+
+  test('tháng chưa tới báo file trống; tháng sai dạng thì chưa có tháng', async () => {
+    at('2026-12-16T05:00:00.000Z');
+    setup();
+    renderRoute('/admin/xuat-cong');
+    fireEvent.change(await monthInput(), { target: { value: '01/2027' } });
+    expect(within(await contents('January 2027')).getByText('Not started')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Month (MM/YYYY)'), { target: { value: '01/20' } });
+    expect(await contents('No month selected')).toBeInTheDocument();
+  });
+
+  test('không tải được lịch nghỉ: không vẽ dải tháng, vẫn xuất được', async () => {
+    at('2026-12-16T05:00:00.000Z');
+    setup({
+      'GET /api/holidays?year=2026': () => json({ error: 'down' }, 500),
+      'POST /api/admin/export': () => json(ready('12/2026')),
+    });
+    renderRoute('/admin/xuat-cong');
+    const panel = await contents('December 2026');
+    expect(await within(panel).findByText(/Unable to load the holiday calendar/)).toBeInTheDocument();
+    expect(within(panel).queryByRole('listitem')).not.toBeInTheDocument();
+    submit();
+    expect(await screen.findByRole('link', { name: 'Open timesheet for 12/2026' })).toBeInTheDocument();
+  });
+});
+
 test('không phải Admin hiện 403, không có form', async () => {
   const mock = mockApi({
     'GET /api/me': () => json(memberMe),
@@ -132,7 +226,7 @@ test('nút chọn nhanh Last month điền đúng tháng liền trước', async
 
 describe('Sync Bảng giờ tay', () => {
   const syncMe = meDto('Admin', { timesheetSyncEnabled: true });
-  const setupSync = (extra: Parameters<typeof mockApi>[0] = {}) => mockApi({ 'GET /api/me': () => json(syncMe), ...extra });
+  const setupSync = (extra: Parameters<typeof mockApi>[0] = {}) => setup({ 'GET /api/me': () => json(syncMe), ...extra });
   const syncButton = () => screen.findByRole('button', { name: 'Sync now' });
 
   test('server chưa bật sync Bảng giờ: không có nút', async () => {
