@@ -66,6 +66,12 @@ export function formatLongDate(date: string | null | undefined): string {
   return `${capitalized}, ${m[3]}/${m[2]}/${m[1]}`;
 }
 
+/** `Mon 04/01` từ ngày công `YYYY-MM-DD`; thiếu hoặc sai thì "—". */
+export function formatShortDay(date: string | null | undefined): string {
+  const long = formatLongDate(date);
+  return long === DASH ? DASH : `${long.slice(0, 3)} ${long.slice(-10, -5)}`;
+}
+
 /** `DD/MM/YYYY HH:MM` theo giờ VN; thiếu hoặc sai thì "—". */
 export function formatDateTime(iso: string | null | undefined): string {
   const p = vnParts(iso);

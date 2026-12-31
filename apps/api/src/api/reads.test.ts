@@ -332,6 +332,13 @@ describe('GET /api/today', () => {
     await h.cache.refresh();
     const today = (await (await get('/api/today')).json()) as TodayDto;
     expect(today.dayOff).toEqual({ kind: 'holiday', name: 'Giỗ Tổ' });
+    // Mốc `D` là Thứ 2 nên hôm sau đi làm lại; khung In sáng mở 07:45 giờ VN.
+    expect(today.nextShift).toEqual({
+      date: '2026-12-08',
+      shifts: ['MORNING', 'AFTERNOON'],
+      opensAt: '2026-12-08T00:45:00.000Z',
+      daysOff: [{ date: DAY, reason: { kind: 'holiday', name: 'Giỗ Tổ' } }],
+    });
     expect(today.shiftsOnLeave).toEqual([]);
     expect(today.punches).toEqual([]);
   });
@@ -340,6 +347,7 @@ describe('GET /api/today', () => {
     const { get } = setup('08:05');
     const today = (await (await get('/api/today')).json()) as TodayDto;
     expect(today.dayOff).toBeNull();
+    expect(today.nextShift).toBeNull();
     expect(today.shiftsOnLeave).toEqual([]);
   });
 

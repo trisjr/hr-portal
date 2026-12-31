@@ -63,6 +63,7 @@ export const todayDto = (over: Partial<TodayDto> = {}): TodayDto => ({
   punches: [],
   pending: [],
   dayOff: null,
+  nextShift: null,
   shiftsOnLeave: [],
   sources: { hasProxyPunch: false },
   shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },

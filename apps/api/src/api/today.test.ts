@@ -3,7 +3,7 @@ import { emptyRecord } from '../bot/punches.js';
 import { FIXTURE_EMPLOYEES, newRequest, vn } from '../bot/testing/fixtures.js';
 import { createHarness } from '../jobs/testing/harness.js';
 import type { AttendanceRecord } from '../shared/model/attendance.js';
-import { parseLocalDate } from '../shared/time.js';
+import { addDays, parseLocalDate } from '../shared/time.js';
 import { todayPage } from './today.js';
 
 const DAY = '2026-12-07';
@@ -24,6 +24,78 @@ describe('todayPage: không còn việc giải trình', () => {
     expect(page).not.toHaveProperty('todo');
     expect(page).not.toHaveProperty('explanations');
     expect(page.sources).toEqual({ hasProxyPunch: false });
+  });
+});
+
+describe('todayPage: nextShift', () => {
+  type Harness = ReturnType<typeof createHarness>;
+  /** Trang của TNM001 lúc 09:00 Thứ 6 01/01/2027, Ngày lễ. */
+  const newYear = async (seed: (h: Harness) => void = () => undefined, over: { endDate?: string } = {}) => {
+    const employees = FIXTURE_EMPLOYEES.map((e) =>
+      e.personnelId === 'TNM001' && over.endDate !== undefined ? { ...e, endDate: parseLocalDate(over.endDate) } : e,
+    );
+    const h = createHarness({ now: vn('2027-01-01', '09:00'), employees });
+    h.repos.holidays.seed([{ date: parseLocalDate('2027-01-01'), name: 'Tết Dương lịch' }]);
+    seed(h);
+    await h.cache.refresh();
+    return (await todayPage(h.siteDeps, h.people.find((p) => p.personnelId === 'TNM001')!, h.clock.now())).nextShift;
+  };
+  const leave = (date: string, half: 'FULL_DAY' | 'MORNING' | 'AFTERNOON', type: 'P' | 'KL' = 'P') => ({
+    personnelId: 'TNM001',
+    date: parseLocalDate(date),
+    type,
+    half,
+  });
+  const HOLIDAY = { date: '2027-01-01', reason: { kind: 'holiday', name: 'Tết Dương lịch' } };
+  const SAT = { date: '2027-01-02', reason: { kind: 'weekend' } };
+  const SUN = { date: '2027-01-03', reason: { kind: 'weekend' } };
+
+  test('Ngày lễ Thứ 6: đợt nghỉ gồm cả cuối tuần, ca kế tiếp là Thứ 2, khung In sáng mở 07:45', async () => {
+    expect(await newYear()).toEqual({
+      date: '2027-01-04',
+      shifts: ['MORNING', 'AFTERNOON'],
+      opensAt: vn('2027-01-04', '07:45'),
+      daysOff: [HOLIDAY, SAT, SUN],
+    });
+  });
+
+  test('Thứ 7 là Ngày làm thay: ca kế tiếp là Thứ 7', async () => {
+    const next = await newYear((h) => h.repos.swapWorkdays.seed([{ date: parseLocalDate('2027-01-02'), name: 'Làm thay' }]));
+    expect(next).toMatchObject({ date: '2027-01-02', daysOff: [HOLIDAY] });
+  });
+
+  test('nghỉ phép nối sau cuối tuần: nghỉ cả ngày và nghỉ hai nửa ngày đều nằm trong đợt nghỉ; ngày nghỉ ca sáng thì đi làm từ ca chiều, khung In mở 13:15', async () => {
+    const next = await newYear((h) =>
+      h.repos.leaves.seed([
+        leave('2027-01-04', 'FULL_DAY'),
+        leave('2027-01-05', 'MORNING', 'KL'),
+        leave('2027-01-05', 'AFTERNOON'),
+        leave('2027-01-06', 'MORNING'),
+      ]),
+    );
+    expect(next).toEqual({
+      date: '2027-01-06',
+      shifts: ['AFTERNOON'],
+      opensAt: vn('2027-01-06', '13:15'),
+      daysOff: [
+        HOLIDAY,
+        SAT,
+        SUN,
+        { date: '2027-01-04', reason: { kind: 'leave', type: 'P' } },
+        { date: '2027-01-05', reason: { kind: 'leave', type: 'KL' } },
+      ],
+    });
+  });
+
+  test('nghỉ việc trước ngày làm việc tiếp theo: null', async () => {
+    expect(await newYear(undefined, { endDate: '2027-01-03' })).toBeNull();
+  });
+
+  test('nghỉ phép quá 60 ngày tới: null, không đoán ngày đi làm lại', async () => {
+    const next = await newYear((h) =>
+      h.repos.leaves.seed(Array.from({ length: 70 }, (_, i) => leave(addDays(parseLocalDate('2027-01-02'), i), 'FULL_DAY', 'KL'))),
+    );
+    expect(next).toBeNull();
   });
 });
 

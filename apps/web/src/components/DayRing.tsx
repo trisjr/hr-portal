@@ -198,6 +198,16 @@ function arc(g: Geometry, from: number, to: number, r = g.R) {
   return `M${f(a.x)} ${f(a.y)}A${r} ${r} 0 ${span > 180 ? 1 : 0} 1 ${f(b.x)} ${f(b.y)}`;
 }
 
+/** Viền của cung ca, không tô: đi theo mép ngoài rồi quay về theo mép trong. */
+function slot(g: Geometry, from: number, to: number) {
+  const inner = g.R - g.band / 2;
+  const outer = g.R + g.band / 2;
+  const span = (to - from) / 2;
+  const end = polar(g, inner, deg(from) + span);
+  const start = polar(g, inner, deg(from));
+  return `${arc(g, from, to, outer)}L${f(end.x)} ${f(end.y)}A${inner} ${inner} 0 ${span > 180 ? 1 : 0} 0 ${f(start.x)} ${f(start.y)}Z`;
+}
+
 /** Nét đứt chia một vòng bán kính `r` thành module 15 phút, khe `gap`. */
 const modules = (r: number, gap: number) => `${((Math.PI * r) / 24 - gap).toFixed(2)} ${gap}`;
 
@@ -319,7 +329,7 @@ export function DayRing({
     }),
   ];
 
-  const summary = slots.map((s) => `${s.name} ${s.value}${s.late ? ' late' : ''}`).join(', ');
+  const summary = slots.map((s) => `${s.name} ${s.value}${s.late ? ' late' : ''}`).join(', ') || 'no shifts';
 
   return (
     <svg
@@ -341,6 +351,12 @@ export function DayRing({
         />
         {elapsed > first && <path d={arc(g, first, elapsed, g.dial)} className="stroke-module" />}
       </g>
+
+      {/* Ngày không có ca nào: chỗ của hai ca để rỗng viền đứt, như panel của ca nghỉ, để kim vẫn chạy trên thang giờ. */}
+      {present.length === 0 &&
+        [shifts.morning, shifts.afternoon].map((hours) => (
+          <path key={hours.start} d={slot(g, hm(hours.start), hm(hours.end))} strokeDasharray="3 4" className="fill-none stroke-input" />
+        ))}
 
       {present.map(({ shift, base, track: t }) => (
         <g key={shift} fill="none" strokeWidth={g.band} strokeDasharray={modules(g.R, 2)}>

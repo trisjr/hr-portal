@@ -465,6 +465,20 @@ export interface TodayPunchDto {
   view: ViewDto;
 }
 
+/** Lý do một người nghỉ cả ngày: Ngày lễ, cuối tuần công ty nghỉ, hoặc Nghỉ phép cả ngày. */
+export type DayOffDto = { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType };
+
+/** Ca kế tiếp: ngày gần nhất sau đợt nghỉ mà người xem phải chấm công. */
+export interface NextShiftDto {
+  date: LocalDateStr;
+  /** Các ca phải chấm công ngày đó, theo thứ tự ca; có nghỉ phép nửa ngày thì chỉ còn một ca. */
+  shifts: ShiftName[];
+  /** Lúc khung In của ca đầu tiên trong `shifts` mở. */
+  opensAt: IsoDateTime;
+  /** Mọi ngày nghỉ từ hôm nay tới trước `date`, liền nhau, hôm nay đứng đầu. */
+  daysOff: { date: LocalDateStr; reason: DayOffDto }[];
+}
+
 export interface TodayDto {
   punches: TodayPunchDto[];
   /** Mọi đơn người xem duyệt được, đơn nộp sớm nhất trước. */
@@ -475,7 +489,9 @@ export interface TodayDto {
    */
   sources: { hasProxyPunch: boolean };
   /** Lý do cả ngày không có thẻ chấm công; `null` là ngày làm việc bình thường hoặc người xem không phải chấm công hôm nay. */
-  dayOff: { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null;
+  dayOff: DayOffDto | null;
+  /** Có khi `dayOff` khác `null` và trong 60 ngày tới người xem còn ca phải chấm công; còn lại là `null`. */
+  nextShift: NextShiftDto | null;
   /** Ca nghỉ nửa ngày: không có thẻ chấm công cho ca đó. */
   shiftsOnLeave: { shift: ShiftName; type: LeaveType }[];
   /** Giờ ca theo cấu hình, `HH:MM` giờ VN. */

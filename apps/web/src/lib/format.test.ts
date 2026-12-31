@@ -1,5 +1,11 @@
 import { expect, test } from 'vitest';
-import { linkLabel } from './format';
+import { formatShortDay, linkLabel } from './format';
+
+test('formatShortDay: thứ viết tắt kèm ngày/tháng, thiếu hoặc sai thì "—"', () => {
+  expect(formatShortDay('2027-01-04')).toBe('Mon 04/01');
+  expect(formatShortDay(null)).toBe('—');
+  expect(formatShortDay('04/01')).toBe('—');
+});
 
 test.each([
   ['https://github.com/trisjr/hr-portal/pull/171', 'PR #171'],

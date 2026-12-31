@@ -109,16 +109,69 @@ test('nghỉ cả hai nửa ngày: hai panel nghỉ phép, không hiện không 
 });
 
 test.each([
-  [{ kind: 'holiday', name: 'Giỗ Tổ Hùng Vương' }, 'Public holiday: Giỗ Tổ Hùng Vương'],
-  [{ kind: 'weekend' }, 'Weekend'],
-  [{ kind: 'leave', type: 'P' }, 'On leave (P)'],
-  [{ kind: 'leave', type: 'Ô' }, 'On leave (Ô)'],
-  [{ kind: 'leave', type: 'KL' }, 'On leave (KL)'],
-] as const)('ngày nghỉ %o hiện "%s" thay cho không có ca', async (dayOff, text) => {
+  [{ kind: 'holiday', name: 'Giỗ Tổ Hùng Vương' }, 'Giỗ Tổ Hùng Vương', 'Public holiday. No punches or logwork needed today.'],
+  [{ kind: 'weekend' }, 'Weekend', 'No punches or logwork needed today.'],
+  [{ kind: 'leave', type: 'P' }, 'On leave (P)', 'No punches or logwork needed today.'],
+  [{ kind: 'leave', type: 'Ô' }, 'On leave (Ô)', 'No punches or logwork needed today.'],
+  [{ kind: 'leave', type: 'KL' }, 'On leave (KL)', 'No punches or logwork needed today.'],
+] as const)('ngày nghỉ %o hiện "%s" thay cho không có ca', async (dayOff, title, detail) => {
   setup(today({ dayOff }));
   renderRoute('/');
-  expect(await screen.findByText(text)).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+  expect(screen.getByText(detail)).toBeInTheDocument();
   expect(screen.queryByText('No shifts today')).not.toBeInTheDocument();
+  // Server không biết ca kế tiếp thì trang không đoán ngày đi làm lại.
+  expect(screen.queryByText(/^Back/)).not.toBeInTheDocument();
+});
+
+const HOLIDAY = { kind: 'holiday', name: 'Tết Dương lịch' } as const;
+const WEEKEND = { kind: 'weekend' } as const;
+/** Chữ của từng chặng trong panel ngày nghỉ, theo thứ tự. */
+const restStops = async () => within(await screen.findByRole('region', { name: 'Day off' })).getAllByRole('listitem').map((li) => li.textContent);
+
+test('Ngày lễ liền cuối tuần: đợt nghỉ đọc từ hôm nay, gộp Thứ 7 và CN, tới ngày đi làm lại kèm giờ hai ca', async () => {
+  setup(
+    today({
+      dayOff: HOLIDAY,
+      nextShift: {
+        date: '2027-01-04',
+        shifts: ['MORNING', 'AFTERNOON'],
+        opensAt: '2027-01-04T00:45:00.000Z',
+        daysOff: [
+          { date: '2027-01-01', reason: HOLIDAY },
+          { date: '2027-01-02', reason: WEEKEND },
+          { date: '2027-01-03', reason: WEEKEND },
+        ],
+      },
+    }),
+  );
+  renderRoute('/');
+  expect(await restStops()).toEqual([
+    'TodayTết Dương lịchPublic holiday. No punches or logwork needed today.',
+    'Sat 02/01 – Sun 03/01Weekend',
+    'Mon 04/01Back on MondayMorning check-in opens at 07:45.Morning shift08:0012:00Afternoon shift13:3017:30',
+  ]);
+  expect(screen.getByText('Back in 3 days')).toBeInTheDocument();
+});
+
+test('CN, sáng mai nghỉ phép: mai đi làm lại từ ca chiều, không hiện ca sáng', async () => {
+  setup(
+    today({
+      dayOff: WEEKEND,
+      nextShift: {
+        date: '2027-01-04',
+        shifts: ['AFTERNOON'],
+        opensAt: '2027-01-04T06:15:00.000Z',
+        daysOff: [{ date: '2027-01-03', reason: WEEKEND }],
+      },
+    }),
+  );
+  renderRoute('/');
+  expect(await restStops()).toEqual([
+    'TodayWeekendNo punches or logwork needed today.',
+    'Mon 04/01Back on MondayAfternoon check-in opens at 13:15.Afternoon shift13:3017:30',
+  ]);
+  expect(screen.getByText('Back tomorrow')).toBeInTheDocument();
 });
 
 const PENDING: ApprovalListItemDto[] = [

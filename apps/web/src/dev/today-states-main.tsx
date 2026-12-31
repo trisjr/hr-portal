@@ -4,9 +4,11 @@ import type {
   ApprovalListItemDto,
   CheckInViewDto,
   CheckOutViewDto,
+  DayOffDto,
   LogworkEditorDto,
   LogworkEntryDto,
   MeDto,
+  NextShiftDto,
   ShiftName,
   TodayDto,
   TodayPunchDto,
@@ -36,6 +38,7 @@ if (theme === 'light' || theme === 'dark') window.localStorage.setItem('color-sc
 const DAY = todayVn();
 const at = (hhmm: string) => new Date(`${DAY}T${hhmm}:00+07:00`).toISOString();
 const NONE = { kind: 'none' } as const;
+const WEEKEND = { kind: 'weekend' } as const;
 const EDITOR_EMPTY = logworkEditor();
 const EDITOR = logworkEditor({
   entries: [
@@ -77,6 +80,10 @@ interface Scene {
   pending?: ApprovalListItemDto[];
   shiftsOnLeave?: TodayDto['shiftsOnLeave'];
   dayOff?: TodayDto['dayOff'];
+  /** Đợt nghỉ từ hôm nay, mỗi phần tử một ngày; ca kế tiếp là ngày ngay sau. */
+  daysOff?: DayOffDto[];
+  /** Các ca phải chấm công ngày đi làm lại; mặc định cả hai. */
+  nextShifts?: ShiftName[];
   sources?: TodayDto['sources'];
   /** Người xem của cảnh; mặc định là `memberMe`. */
   viewer?: MeDto;
@@ -179,9 +186,32 @@ const SCENES: Record<string, Scene> = {
     sources: { hasProxyPunch: true },
   },
   empty: { now: '09:00', punches: [] },
-  holiday: { now: '09:00', punches: [], dayOff: { kind: 'holiday', name: 'Giỗ Tổ Hùng Vương' } },
-  weekend: { now: '09:00', punches: [], dayOff: { kind: 'weekend' } },
-  leave: { now: '09:00', punches: [], dayOff: { kind: 'leave', type: 'P' } },
+  holiday: { now: '09:00', punches: [], daysOff: [{ kind: 'holiday', name: 'Tết Dương lịch' }, WEEKEND, WEEKEND] },
+  'holiday-admin': {
+    now: '09:00',
+    viewer: meDto('Admin'),
+    punches: [],
+    daysOff: [{ kind: 'holiday', name: 'Tết Dương lịch' }, WEEKEND, WEEKEND],
+    pending: PENDING,
+  },
+  // Đợt nghỉ dài, tên Ngày lễ dài, ngày đi làm lại nghỉ phép ca sáng.
+  'holiday-long': {
+    now: '09:00',
+    punches: [],
+    daysOff: [
+      { kind: 'holiday', name: 'Ngày Giải phóng miền Nam, thống nhất đất nước và Quốc tế Lao động' },
+      WEEKEND,
+      WEEKEND,
+      ...Array.from({ length: 5 }, () => ({ kind: 'leave', type: 'P' }) as const),
+      WEEKEND,
+      WEEKEND,
+    ],
+    nextShifts: ['AFTERNOON'],
+  },
+  weekend: { now: '09:00', punches: [], daysOff: [WEEKEND, WEEKEND] },
+  leave: { now: '09:00', punches: [], daysOff: [{ kind: 'leave', type: 'P' }] },
+  // Nghỉ dài hơn khoảng server tìm: không biết ca kế tiếp.
+  'leave-open-ended': { now: '09:00', punches: [], dayOff: { kind: 'leave', type: 'KL' } },
   head: {
     now: '13:42',
     viewer: headMe,
@@ -199,11 +229,25 @@ const scene = SCENES[state] ?? SCENES.afternoon!;
 const me: MeDto =
   state === 'unknown' ? meDto('Member', { upn: 'la@tenomad.vn', employee: null }) : (scene.viewer ?? memberMe);
 
+const dayAfter = (n: number) => new Date(Date.parse(`${DAY}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Ca kế tiếp như server trả: ngày ngay sau `daysOff`, khung In mở 15 phút trước ca đầu. */
+function nextShiftAfter(daysOff: DayOffDto[], shifts: ShiftName[] = ['MORNING', 'AFTERNOON']): NextShiftDto {
+  const date = dayAfter(daysOff.length);
+  return {
+    date,
+    shifts,
+    opensAt: new Date(`${date}T${shifts[0] === 'MORNING' ? '07:45' : '13:15'}:00+07:00`).toISOString(),
+    daysOff: daysOff.map((reason, i) => ({ date: dayAfter(i), reason })),
+  };
+}
+
 const today = (): TodayDto =>
   build.todayDto({
     punches: scene.punches,
     pending: scene.pending ?? [],
-    dayOff: scene.dayOff ?? null,
+    dayOff: scene.dayOff ?? scene.daysOff?.[0] ?? null,
+    nextShift: scene.daysOff === undefined ? null : nextShiftAfter(scene.daysOff, scene.nextShifts),
     shiftsOnLeave: scene.shiftsOnLeave ?? [],
     sources: scene.sources ?? { hasProxyPunch: false },
     now: at(scene.now),

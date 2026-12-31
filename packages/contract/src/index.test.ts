@@ -152,6 +152,7 @@ describe('contract DTO types', () => {
       ],
       pending: [{ requestId: 'R1', requesterName: 'A', type: 'LATE_GRACE', date: DAY, shift: 'MORNING' }],
       dayOff: { kind: 'holiday', name: 'Tết' },
+      nextShift: { date: DAY, shifts: ['MORNING'], opensAt: ISO, daysOff: [{ date: DAY, reason: { kind: 'weekend' } }] },
       shiftsOnLeave: [{ shift: 'MORNING', type: 'Ô' }],
       sources: { hasProxyPunch: false },
       shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
