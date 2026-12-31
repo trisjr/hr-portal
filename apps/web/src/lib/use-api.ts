@@ -8,10 +8,16 @@ const toError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
 
 /**
  * Tải `GET path` khi vào trang. `retry` tải lại và hiện trạng thái đang tải; `refresh` tải lại ngầm:
- * dữ liệu cũ vẫn hiện, bản mới thay vào khi về, lỗi thì giữ bản cũ.
+ * dữ liệu cũ vẫn hiện, bản mới thay vào khi về, lỗi thì giữ bản cũ. `update` sửa ngay dữ liệu đang hiện
+ * bằng thứ trang vừa biết, không gọi API.
  * Đổi `path` thì đặt `key` cho component gọi hook để bắt đầu lại từ trạng thái đang tải.
  */
-export function useApi<T>(path: string): { state: ApiState<T>; retry: () => void; refresh: () => void } {
+export function useApi<T>(path: string): {
+  state: ApiState<T>;
+  retry: () => void;
+  refresh: () => void;
+  update: (change: (data: T) => T) => void;
+} {
   const [state, setState] = useState<ApiState<T>>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   // Chỉ lượt tải mới nhất được ghi vào state (tránh bản cũ về trễ đè bản mới).
@@ -44,5 +50,9 @@ export function useApi<T>(path: string): { state: ApiState<T>; retry: () => void
     );
   }, [path]);
 
-  return { state, retry, refresh };
+  const update = useCallback((change: (data: T) => T) => {
+    setState((s) => (s.status === 'ready' ? { status: 'ready', data: change(s.data) } : s));
+  }, []);
+
+  return { state, retry, refresh, update };
 }

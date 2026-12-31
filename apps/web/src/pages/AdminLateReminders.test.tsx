@@ -334,6 +334,308 @@ describe('gửi mail', () => {
   });
 });
 
+describe('gửi cho cả danh sách', () => {
+  const B = { personnelId: 'TNM002', fullName: 'Trần Thị B', email: 'b@x.vn', version: 'b1' };
+  const C = { personnelId: 'TNM003', fullName: 'Lê Văn C', email: 'c@x.vn', version: 'c1' };
+  const sendKey = (id: string) => `POST ${MONTH}/${id}/send`;
+  const pending = () => new Promise<Response>(() => undefined);
+  const lost = () => Promise.reject(new TypeError('Failed to fetch'));
+
+  const box = (name: string) => screen.findByRole('checkbox', { name: `Send to ${name}` });
+  const all = () => screen.findByRole('checkbox', { name: 'Select all' });
+  const sendButton = (name: string | RegExp) => screen.findByRole('button', { name });
+  /** Bấm Send của danh sách rồi xác nhận. */
+  const sendAll = async (name: string) => {
+    fireEvent.click(await sendButton(name));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name }));
+  };
+
+  test('tick sẵn mọi người, trừ người lượt gần nhất đã gửi, chưa rõ hoặc đang gửi; lỗi và đang chờ ân hạn vẫn tick', async () => {
+    setup([
+      person(),
+      person({ ...B, graceWaiting: true }),
+      person({ ...C, lastSend: attempt({ result: 'FAILED' }) }),
+      person({ personnelId: 'TNM004', fullName: 'Đã Gửi', lastSend: attempt() }),
+      person({ personnelId: 'TNM005', fullName: 'Chưa Rõ', lastSend: attempt({ result: 'UNKNOWN' }) }),
+      person({ personnelId: 'TNM006', fullName: 'Đang Gửi', lastSend: attempt({ result: 'SENDING' }) }),
+    ]);
+    renderRoute(PAGE);
+    for (const name of ['Nguyễn Văn A', 'Trần Thị B', 'Lê Văn C']) expect(await box(name)).toBeChecked();
+    for (const name of ['Đã Gửi', 'Chưa Rõ', 'Đang Gửi']) expect(await box(name)).not.toBeChecked();
+    expect(within(await panel('Trần Thị B')).getByText(/grace request is still pending/i)).toBeInTheDocument();
+    expect(screen.getByText('3 of 6 selected')).toBeInTheDocument();
+    expect(await sendButton('Send 3 mails')).toBeEnabled();
+  });
+
+  test('bỏ tick, tick từng người hoặc tất cả; không ai được tick thì Send bị khóa kèm lý do', async () => {
+    setup([person(), person({ ...B, lastSend: attempt() })]);
+    renderRoute(PAGE);
+    fireEvent.click(await box('Nguyễn Văn A'));
+    const none = await sendButton('Send');
+    expect(none).toBeDisabled();
+    expect(none).toHaveAccessibleDescription('Select at least one person to send.');
+
+    fireEvent.click(await box('Trần Thị B'));
+    expect(await sendButton('Send 1 mail')).toBeEnabled();
+    fireEvent.click(await all());
+    expect(await box('Nguyễn Văn A')).toBeChecked();
+    expect(await all()).toBeChecked();
+    fireEvent.click(await all());
+    expect(await box('Nguyễn Văn A')).not.toBeChecked();
+    expect(await box('Trần Thị B')).not.toBeChecked();
+  });
+
+  test('người không có email không tick được và không tính vào số mail', async () => {
+    setup([person(), person({ ...B, email: '' })]);
+    renderRoute(PAGE);
+    expect(await box('Trần Thị B')).toBeDisabled();
+    expect(await box('Trần Thị B')).not.toBeChecked();
+    expect(await all()).toBeChecked();
+    expect(await sendButton('Send 1 mail')).toBeEnabled();
+  });
+
+  test('chưa cấu hình gửi: Send bị khóa kèm lý do, vẫn xem được danh sách', async () => {
+    setup([], { [`GET ${MONTH}`]: () => json(month([person()], { sendingEnabled: false })) });
+    renderRoute(PAGE);
+    const button = await sendButton('Send 1 mail');
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription('Sending is not set up yet.');
+  });
+
+  test('xác nhận ghi số người sẽ nhận, và bao nhiêu người đã gửi hoặc có thể đã gửi; Cancel thì không gửi gì', async () => {
+    const mock = setup([
+      person(),
+      person({ ...B, lastSend: attempt() }),
+      person({ ...C, lastSend: attempt({ result: 'UNKNOWN' }) }),
+    ]);
+    renderRoute(PAGE);
+    fireEvent.click(await sendButton('Send 1 mail'));
+    const first = await screen.findByRole('alertdialog', { name: 'Send 1 mail?' });
+    expect(first).toHaveAccessibleDescription('1 person will be mailed about 12/2026.');
+    fireEvent.click(within(first).getByRole('button', { name: 'Cancel' }));
+
+    fireEvent.click(await all());
+    fireEvent.click(await sendButton('Send 3 mails'));
+    expect(await screen.findByRole('alertdialog', { name: 'Send 3 mails?' })).toHaveAccessibleDescription(
+      '3 people will be mailed about 12/2026. 1 was already mailed for this month. 1 may already have been mailed for this month.',
+    );
+    expect(mock.mock.calls.every(([, init]) => init?.method !== 'POST')).toBe(true);
+  });
+
+  test('gửi lần lượt từng người đúng bản đang hiện, kết quả hiện ngay khi có; xong thì đếm và bỏ tick người đã gửi', async () => {
+    let answerB!: (res: Response) => void;
+    let people = [person(), person({ ...B, lastSend: attempt({ id: '3', result: 'FAILED' }) })];
+    const mock = setup([], {
+      [`GET ${MONTH}`]: () => json(month(people)),
+      [sendKey('TNM001')]: () => json(attempt({ id: '8' })),
+      [sendKey('TNM002')]: () => new Promise<Response>((resolve) => (answerB = resolve)),
+    });
+    renderRoute(PAGE);
+    await sendAll('Send 2 mails');
+
+    expect(await screen.findByText('Sending 2 of 2: Trần Thị B')).toBeInTheDocument();
+    expect(within(await panel('Nguyễn Văn A')).getByText('Mail sent')).toBeInTheDocument();
+    expect(within(await panel('Trần Thị B')).getByText('Sending mail')).toBeInTheDocument();
+    expect(callsTo(mock, sendKey('TNM001')).map(bodyOf)).toEqual([{ version: 'v1', lastSendId: null }]);
+    expect(callsTo(mock, sendKey('TNM002')).map(bodyOf)).toEqual([{ version: 'b1', lastSendId: '3' }]);
+
+    people = [person({ lastSend: attempt({ id: '8' }) }), person({ ...B, lastSend: attempt({ id: '9' }) })];
+    answerB(json(attempt({ id: '9' })));
+    expect(await screen.findByText('2 sent, 0 failed, 0 unconfirmed')).toBeInTheDocument();
+    expect(await box('Nguyễn Văn A')).not.toBeChecked();
+    expect(await box('Trần Thị B')).not.toBeChecked();
+    expect(await sendButton('Send')).toBeDisabled();
+  });
+
+  test('người đầu đang gửi thì chưa gọi người sau; không đổi được tháng và không đổi được tick', async () => {
+    const mock = setup([person(), person(B)], { [sendKey('TNM001')]: pending });
+    renderRoute(`${PAGE}?month=2026-12`);
+    await sendAll('Send 2 mails');
+    expect(await screen.findByText('Sending 1 of 2: Nguyễn Văn A')).toBeInTheDocument();
+    expect(callsTo(mock, sendKey('TNM002'))).toHaveLength(0);
+    expect(await sendButton('Previous month')).toBeDisabled();
+    expect(await box('Trần Thị B')).toBeDisabled();
+    expect(await all()).toBeDisabled();
+    // Link của menu về cùng trang (không có `?month=`) cũng là đổi tháng.
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('link', { name: 'Late reminders' }));
+    expect(screen.getByText('Sending 1 of 2: Nguyễn Văn A')).toBeInTheDocument();
+  });
+
+  test('lỗi, chưa rõ hoặc số liệu đổi ở một người không dừng những người sau; gửi lại được đúng người lỗi', async () => {
+    const reason = 'The data of Lê Văn C changed after you opened this page, so nothing was sent. Review the mail again.';
+    const D = person({ personnelId: 'TNM004', fullName: 'Phạm Thị D' });
+    let people = [person(), person(B), person(C), D];
+    const mock = setup([], {
+      [`GET ${MONTH}`]: () => json(month(people)),
+      [sendKey('TNM001')]: () => {
+        people = [person({ lastSend: attempt({ id: '1', result: 'FAILED' }) }), ...people.slice(1)];
+        return json(attempt({ id: '1', result: 'FAILED' }));
+      },
+      [sendKey('TNM002')]: () => {
+        people = people.with(1, person({ ...B, lastSend: attempt({ id: '2', result: 'UNKNOWN' }) }));
+        return json(attempt({ id: '2', result: 'UNKNOWN' }));
+      },
+      [sendKey('TNM003')]: () => {
+        people = people.with(2, person({ ...C, version: 'c2', lines: [line({ lateMinutes: 47 })] }));
+        return json({ error: reason }, 409);
+      },
+      [sendKey('TNM004')]: () => {
+        people = people.with(3, { ...D, lastSend: attempt({ id: '4' }) });
+        return json(attempt({ id: '4' }));
+      },
+    });
+    renderRoute(PAGE);
+    await sendAll('Send 4 mails');
+
+    expect(await screen.findByText('1 sent, 1 failed, 1 unconfirmed, 1 not sent')).toBeInTheDocument();
+    const c = await panel('Lê Văn C');
+    expect(within(c).getByText(reason)).toBeInTheDocument();
+    expect(within(c).getByText('47 min')).toBeInTheDocument();
+    expect(await box('Nguyễn Văn A')).toBeChecked();
+    for (const name of ['Trần Thị B', 'Lê Văn C', 'Phạm Thị D']) expect(await box(name)).not.toBeChecked();
+
+    // Không tự gửi lại; lượt sau chỉ có người lỗi, kèm id lượt lỗi.
+    expect(callsTo(mock, sendKey('TNM001'))).toHaveLength(1);
+    await sendAll('Send 1 mail');
+    await screen.findByText('0 sent, 1 failed, 0 unconfirmed');
+    expect(callsTo(mock, sendKey('TNM001')).map(bodyOf)[1]).toEqual({ version: 'v1', lastSendId: '1' });
+    expect(callsTo(mock, sendKey('TNM003'))).toHaveLength(1);
+
+    // HR xem lại rồi tick: gửi bản mới.
+    fireEvent.click(await box('Nguyễn Văn A'));
+    fireEvent.click(await box('Lê Văn C'));
+    await sendAll('Send 1 mail');
+    await vi.waitFor(() => expect(callsTo(mock, sendKey('TNM003')).map(bodyOf)[1]).toEqual({ version: 'c2', lastSendId: null }));
+  });
+
+  test('người sau cũng đổi số liệu giữa lượt gửi: vẫn gửi theo bản HR đã xem, không theo bản vừa tải lại', async () => {
+    let people = [person(), person(B)];
+    const mock = setup([], {
+      [`GET ${MONTH}`]: () => json(month(people)),
+      [sendKey('TNM001')]: () => {
+        people = [person({ version: 'v2' }), person({ ...B, version: 'b2' })];
+        return json({ error: 'Changed.' }, 409);
+      },
+      [sendKey('TNM002')]: () => json({ error: 'Changed too.' }, 409),
+    });
+    renderRoute(PAGE);
+    await sendAll('Send 2 mails');
+    await screen.findByText('0 sent, 0 failed, 0 unconfirmed, 2 not sent');
+    expect(callsTo(mock, sendKey('TNM002')).map(bodyOf)).toEqual([{ version: 'b1', lastSendId: null }]);
+  });
+
+  test('người vừa mất email hoặc hết đủ điều kiện: không gửi, lý do vẫn đọc được kể cả khi người đó rời danh sách', async () => {
+    let people = [person(), person(B), person(C)];
+    setup([], {
+      [`GET ${MONTH}`]: () => json(month(people)),
+      [sendKey('TNM001')]: () => {
+        people = [person({ email: '' }), person(B), person(C)];
+        return json({ error: 'Nguyễn Văn A has no email address.' }, 404);
+      },
+      [sendKey('TNM002')]: () => {
+        people = [person({ email: '' }), person(C)];
+        return json({ error: 'Trần Thị B has no shift more than 15 minutes late in 12/2026.' }, 404);
+      },
+      [sendKey('TNM003')]: () => json(attempt()),
+    });
+    renderRoute(PAGE);
+    await sendAll('Send 3 mails');
+    expect(await screen.findByText('1 sent, 0 failed, 0 unconfirmed, 2 not sent')).toBeInTheDocument();
+    expect(within(await panel('Nguyễn Văn A')).getByText('Nguyễn Văn A has no email address.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Trần Thị B' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Trần Thị B has no shift more than 15 minutes late/)).toBeInTheDocument();
+  });
+
+  test('cả danh sách hết người giữa lượt gửi: kết quả và lý do vẫn còn trên trang', async () => {
+    let people = [person()];
+    setup([], {
+      [`GET ${MONTH}`]: () => json(month(people)),
+      [sendKey('TNM001')]: () => {
+        people = [];
+        return json({ error: 'Nguyễn Văn A has no shift more than 15 minutes late in 12/2026.' }, 404);
+      },
+    });
+    renderRoute(PAGE);
+    await sendAll('Send 1 mail');
+    expect(await screen.findByText('0 sent, 0 failed, 0 unconfirmed, 1 not sent')).toBeInTheDocument();
+    expect(screen.getByText(/Nguyễn Văn A has no shift more than/)).toBeInTheDocument();
+    expect(screen.getByText('Nobody to remind in 12/2026')).toBeInTheDocument();
+  });
+
+  test('mất kết nối ở một người mà server vẫn trả lời: lấy kết quả thật nếu có, không thì là chưa rõ, và gửi tiếp', async () => {
+    let people = [person(), person(B), person(C)];
+    setup([], {
+      [`GET ${MONTH}`]: () => json(month(people)),
+      [sendKey('TNM001')]: () => {
+        people = people.with(0, person({ lastSend: attempt() }));
+        return lost();
+      },
+      [sendKey('TNM002')]: lost,
+      [sendKey('TNM003')]: () => json(attempt({ id: '9' })),
+    });
+    renderRoute(PAGE);
+    await sendAll('Send 3 mails');
+    expect(await screen.findByText('2 sent, 0 failed, 1 unconfirmed')).toBeInTheDocument();
+    expect(within(await panel('Nguyễn Văn A')).queryByText(/No answer from the server/)).not.toBeInTheDocument();
+    expect(within(await panel('Trần Thị B')).getByText(/may already have gone out.*Sent Items/)).toBeInTheDocument();
+    expect(await box('Trần Thị B')).not.toBeChecked();
+  });
+
+  test('không liên lạc được server nữa: dừng, người chưa tới lượt vẫn tick và không bị ghi là chưa rõ', async () => {
+    let online = true;
+    const mock = setup([], {
+      [`GET ${MONTH}`]: () => (online ? json(month([person(), person(B), person(C)])) : lost()),
+      [sendKey('TNM001')]: () => {
+        online = false;
+        return lost();
+      },
+    });
+    renderRoute(PAGE);
+    await sendAll('Send 3 mails');
+    expect(await screen.findByText('0 sent, 0 failed, 1 unconfirmed')).toBeInTheDocument();
+    expect(screen.getByText(/could not be reached, so sending stopped\. 2 people were not mailed/)).toBeInTheDocument();
+    expect(callsTo(mock, sendKey('TNM002'))).toHaveLength(0);
+    expect(await box('Nguyễn Văn A')).not.toBeChecked();
+    expect(await box('Trần Thị B')).toBeChecked();
+    expect(await sendButton('Send 2 mails')).toBeEnabled();
+  });
+
+  test('rời trang khi đang gửi: không gửi tiếp cho những người còn lại', async () => {
+    let answer!: (res: Response) => void;
+    const mock = setup([person(), person(B)], {
+      [sendKey('TNM001')]: () => new Promise<Response>((resolve) => (answer = resolve)),
+    });
+    renderRoute(PAGE);
+    await sendAll('Send 2 mails');
+    await screen.findByText('Sending 1 of 2: Nguyễn Văn A');
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('link', { name: 'Export timesheet' }));
+    await screen.findByRole('heading', { level: 1, name: 'Export timesheet' });
+    answer(json(attempt()));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(callsTo(mock, sendKey('TNM002'))).toHaveLength(0);
+  });
+
+  test('gửi lại từ dialog sau khi đã tick: tick cũ hết hiệu lực, không gửi lần nữa', async () => {
+    let last = attempt();
+    setup([], {
+      [`GET ${MONTH}`]: () => json(month([person({ lastSend: last })])),
+      [PREVIEW]: () => json(mail({ lastSend: last })),
+      [sendKey('TNM001')]: () => {
+        last = attempt({ id: '8' });
+        return json(last);
+      },
+    });
+    renderRoute(PAGE);
+    fireEvent.click(await box('Nguyễn Văn A'));
+    await openPreview();
+    const dialog = await screen.findByRole('dialog', { name: 'Mail to Nguyễn Văn A' });
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Send again' }));
+    await vi.waitFor(() => expect(within(dialog).queryByRole('button', { name: /^Send/ })).not.toBeInTheDocument());
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await vi.waitFor(async () => expect(await box('Nguyễn Văn A')).not.toBeChecked());
+  });
+});
+
 test('không ai đủ điều kiện: trang ghi rõ tháng và ngưỡng', async () => {
   setup([]);
   renderRoute(PAGE);
