@@ -182,7 +182,7 @@ components:
 
 **Reference image:** `.impeccable/reference/scientific-notation-particle-detector-event-display-hero.webp` (tính từ gốc repo). Đây là hình duy nhất của thế giới này và là neo cho mọi lần build: màu, nhãn, khung panel và vòng detector lấy từ đây. Ảnh là một hero dashboard trên desktop; mọi thứ dưới đây là bản dịch của nó sang app thao tác hằng ngày, ưu tiên điện thoại.
 
-Mọi đường dẫn code trong tài liệu này tính từ `apps/web/`. Tài liệu ghi theo code đã ship ở màn Hôm nay (`src/pages/Today.tsx`), hai màn duyệt đơn (`src/pages/Approvals.tsx`, `src/components/view-cards/ApprovalCard.tsx`) và màn Báo cáo (`src/pages/Report.tsx`). Token gốc nằm ở `src/styles/tokens.css`; component nền ở `src/components/ui/`. Khi tài liệu và code lệch nhau, sửa một trong hai trong cùng PR, đừng để lệch tiếp.
+Mọi đường dẫn code trong tài liệu này tính từ `apps/web/`. Tài liệu ghi theo code đã ship ở màn Hôm nay (`src/pages/Today.tsx`), hai màn duyệt đơn (`src/pages/Approvals.tsx`, `src/components/view-cards/ApprovalCard.tsx`), màn Báo cáo (`src/pages/Report.tsx`) và màn Export timesheet (`src/pages/AdminExport.tsx`). Token gốc nằm ở `src/styles/tokens.css`; component nền ở `src/components/ui/`. Khi tài liệu và code lệch nhau, sửa một trong hai trong cùng PR, đừng để lệch tiếp.
 
 ## Overview
 
@@ -308,7 +308,7 @@ Góc gần vuông, ba bậc từ `--radius` (4px): `rounded-sm` 2px cho badge v�
 
 ## Components
 
-Phần này là chuẩn cho các màn sắp redesign (Employees, AdminExport, Forbidden, NotFound). Mỗi mục có dòng **Mẫu:** trỏ tới file làm chuẩn; component nào còn lệch thế giới thì ghi ở dòng **Lệch đã biết**, và PR redesign màn dùng nó sửa luôn chỗ lệch đó.
+Phần này là chuẩn cho các màn sắp redesign (Employees, Forbidden, NotFound). Mỗi mục có dòng **Mẫu:** trỏ tới file làm chuẩn; component nào còn lệch thế giới thì ghi ở dòng **Lệch đã biết**, và PR redesign màn dùng nó sửa luôn chỗ lệch đó.
 
 ### Page header
 Tiêu đề trang Chakra Petch 700 (24px, 30px từ `lg`), một badge tùy chọn cạnh tiêu đề, dòng mô tả 14px Muted Gray bên dưới, nhóm nút căn phải từ `sm`. Viền Hairline dưới, cách nội dung 24px. Component tự đặt `<title>` của tab thành `<title> - HR`.
@@ -361,6 +361,13 @@ Trang Chấm hộ (`/admin/cham-ho`) để Admin thêm hoặc sửa một mốc 
 - **Everyone:** cùng khung hai ca, tên ca kèm giờ ca, không có thanh giờ. Mỗi ô mốc ghi số người thiếu (mono 24px), meter 6px Track Cyan của số đã ghi và "m of n recorded", không tính người có mã nghỉ P, Ô, KL, L; mốc không ai thiếu bị khóa, nền `muted` ("All n recorded"). Chọn mốc thì thêm panel "2 people get Morning In at 08:00" (họ tên, mã; giờ đổi theo ô Time) và "Already recorded, no change" (họ tên, giờ), hai cột từ 36rem, quá 10 thì gập, chân panel ghi "People on leave that day are skipped.". Nút gửi mở Dialog xác nhận nêu số người, mốc, giờ, ngày và lý do; kết quả là các dòng server trả. Ngày lễ hoặc cuối tuần: phần mốc chỉ còn khung viền đứt nói lý do, panel quyết định theo mẫu Bị khóa (Alert `warning`, nút viền "Record punch for everyone" kèm icon khóa).
 - **Mẫu:** `src/pages/AdminProxy.tsx`; skeleton là biến thể `proxy` và `proxy-list` (chưa chọn ai) của `LoadingState`; trạng thái ở `proxy-states.html`.
 
+### Export timesheet
+Trang `/admin/xuat-cong`: xuất file bảng công một tháng, và Sync Bảng giờ. Form đứng trước để nút xuất và kết quả nằm trong màn hình đầu của điện thoại; từ 56rem (`@4xl`) chia cột trái 22rem (form) và cột phải co giãn (file gồm gì), cách nhau 32px.
+- **Form:** panel viền Amber Edge: hai nút chọn nhanh This month / Last month (`aria-pressed`, đang chọn thì viền Amber Edge nền amber mềm; chữ 13px để hai nút đứng cạnh nhau, 44px trên điện thoại, 36px từ `md`), ô tháng `MM/YYYY` chữ mono, nút `lg` tràn ngang. Kết quả hiện ngay dưới nút, không có toast: "Generating…", khối `success` mềm kèm link mở file, hoặc Alert `destructive`. Mỗi lúc một nút amber: xuất xong thì nút xuất thành `outline`, link mở file là nút amber. Đổi tháng thì bỏ kết quả cũ.
+- **File gồm gì:** panel có tên tháng (h2, 18px), trạng thái theo Chốt tháng căn phải (`NOT STARTED` Muted Gray, `IN PROGRESS` chữ chính, `CLOSED` Track Cyan) và một đoạn nói file phủ tới đâu, khi nào cần xuất lại. Cuối panel là ba sheet: tên mono đúng như trong file, bên cạnh là nội dung.
+- **Dải tháng** (điểm nhấn duy nhất của màn): mỗi cột một ngày, hai hàng AM / PM như các cột của sheet `Monthly_Detail`; module cao 20px, khe 2px. Ngày có mã trong file là Track Cyan, Ngày lễ nền `info` mềm có viền, ngày chưa tới là `chart-track`, cuối tuần chỉ là vạch 2px nên các tuần tách nhau; Ngày làm thay tính như ngày thường. Hôm nay có gạch 2px chữ chính dưới cột (không amber). Panel hẹp dưới 36rem chỉ ghi số ngày đầu mỗi tuần. Hình `aria-hidden`; legend 13px có tên và số ngày của từng loại là bản đọc được. Đang tải lịch nghỉ hoặc chưa có tháng thì vẽ rãnh trống cùng cỡ; không tải được lịch thì thay bằng một dòng báo và nút Retry, không vẽ theo T2–T6.
+- **Mẫu:** `FileContents`, `MonthStrip` trong `src/pages/AdminExport.tsx`; khối kết quả là view `exportReady` trong `src/components/ViewCard.tsx`.
+
 ### Trạng thái loading, error, empty
 - **Loading:** `LoadingState` dựng skeleton theo đúng bố cục màn (`role="status"`, chữ "Loading" cho trình đọc màn hình), khối skeleton nền `accent` nhấp nháy. Skeleton phải có cùng khung với màn thật để trang không nhảy khi dữ liệu về.
 - **Error:** `ErrorState` (`role="alert"`), nền `destructive-soft`, viền `destructive-border`, ô icon 44px, tiêu đề mặc định "Unable to load data", nút viền "Retry" khi có `onRetry`. Lỗi của một thao tác trong panel dùng `Alert variant="destructive"` ngay dưới dòng đó, không lặp ở toast (`inPanel` trong `src/components/ViewCard.tsx`); lỗi của lượt Check-out nằm ngay dưới nút, trước form logwork. Dưới `md`, toast đứng trên nav đáy.
@@ -394,7 +401,7 @@ Badge là mã trạng thái: chữ Label (mono in hoa 11px, 0.12em), góc 2px, v
 - Trong dòng mốc, trạng thái là một chấm 8px trước tiêu đề: Track Cyan đã ghi, Amber Ink đang mở, vòng rỗng Muted Gray chưa tới, Alarm Red hết hạn (`DOT`, `PunchHead` trong `src/components/view-cards/PunchCards.tsx`); chấm luôn đi cùng chữ hoặc giờ.
 - Loại đơn là ô vuông 8px góc 2px đặt trước tên loại đơn (bảng Approvals, nhãn panel đơn), theo họ màu trạng thái: Signal Orange cho ân hạn đi muộn, Alarm Red cho thiếu mốc và ca vắng, Track Cyan cho thiếu logwork. Không dùng amber; ô màu luôn đi cùng chữ.
 - **Mẫu:** `src/components/ui/badge.tsx`; badge Recorded / Expired trong `src/components/view-cards/PunchCards.tsx`; ô màu loại đơn `RequestTypeMark` trong `src/components/view-cards/shared.tsx`; badge số đếm `warning` ở `NeedsActionPanel` trong `src/pages/Today.tsx`.
-- **Lệch đã biết:** badge `primary` cạnh tiêu đề trang ở `src/pages/AdminExport.tsx`, `src/pages/Employees.tsx`; avatar chữ tắt trong menu tài khoản nền amber mềm. Hai chỗ này là trạng thái hoặc trang trí, trái The One Signal Rule. Badge "Open" của thẻ chấm công đầy đủ dùng `primary`; ở ranh giới vì nó đi cùng nút mời bấm, nhưng trong panel ca trạng thái đang mở đã được chấm Amber Ink và viền panel nói thay.
+- **Lệch đã biết:** badge `primary` cạnh tiêu đề trang ở `src/pages/Employees.tsx`; avatar chữ tắt trong menu tài khoản nền amber mềm. Hai chỗ này là trạng thái hoặc trang trí, trái The One Signal Rule. Badge "Open" của thẻ chấm công đầy đủ dùng `primary`; ở ranh giới vì nó đi cùng nút mời bấm, nhưng trong panel ca trạng thái đang mở đã được chấm Amber Ink và viền panel nói thay.
 
 ### Buttons
 - **Shape:** góc 4px, chữ Be Vietnam Pro 500 14px, sentence case, icon 16px.
