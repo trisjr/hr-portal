@@ -1,4 +1,4 @@
-import type { ActionRequestDto, CheckInViewDto, CheckOutViewDto, LatePromptDto } from '@hr-portal/contract';
+import type { ActionRequestDto, CheckInViewDto, CheckOutViewDto, LatePromptDto, LogworkEntryDto } from '@hr-portal/contract';
 import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
 import CheckCircle2Icon from '~icons/solar/check-circle-linear';
 import StopwatchPauseIcon from '~icons/solar/stopwatch-pause-linear';
@@ -17,7 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { formatTime } from '@/lib/format';
 import { EXPIRED_TEXT } from '@/lib/labels';
 import { cn } from '@/lib/utils';
-import { LogworkEditorBlock, type LineFields } from './LogworkEditor';
+import { LogworkEditorBlock, useAddLine } from './LogworkEditor';
 import { busyProps, dateLine, Mark, shiftLabel, type Act, type PunchTone } from './shared';
 
 /** Phần chung của thao tác bấm mốc trên một thẻ; nút nào gửi thì thêm `choice` (và `note`). */
@@ -435,9 +435,11 @@ function PunchNoteLine({ note }: { note: string }) {
   );
 }
 
+const NO_ENTRIES: LogworkEntryDto[] = [];
+
 /**
- * Thẻ Check-out. `inPanel` như ở `CheckInCard`. Nút bấm mốc đứng trước khối logwork để không bị form dài đẩy khỏi màn hình
- * đầu. `feedback` là lời báo của lượt bấm mốc, đặt ngay dưới nút thay vì dưới form logwork.
+ * Thẻ Check-out. `inPanel` như ở `CheckInCard`. Nút bấm mốc đứng trước khối logwork. `feedback` là lời báo của lượt gửi:
+ * ngay dưới nút, hoặc trong dialog thêm dòng khi dialog đang mở.
  */
 export function CheckOutCard({
   view: v,
@@ -455,9 +457,9 @@ export function CheckOutCard({
   const s = v.state;
   // Thẻ còn thao tác được: khung Check-out đang mở, hoặc trước giờ hết ca mà ca đã có In (Out sớm).
   const actionable = s.kind === 'open' || s.kind === 'early';
-  // Dòng logwork còn gõ dở ở form thêm dòng: gửi kèm lượt Check-out, server lưu dòng trước rồi mới ghi Out.
-  const [pending, setPending] = useState<LineFields | null>(null);
-  const punchBase = { ...base, ...pending };
+  // Dòng logwork còn gõ dở ở dialog thêm dòng: gửi kèm lượt Check-out, server lưu dòng trước rồi mới ghi Out.
+  const line = useAddLine(v.logworkEditor?.entries ?? NO_ENTRIES);
+  const punchBase = { ...base, ...line.draft };
 
   const badge =
     s.kind === 'notOpen' ? (
@@ -486,8 +488,9 @@ export function CheckOutCard({
 
   // Một chỗ dựng chung cho mọi trạng thái, nên dòng đang gõ không mất khi thẻ đổi từ Out sớm sang mở khung.
   const logwork = v.logworkEditor !== null && (actionable || s.kind === 'done') && (
-    <LogworkEditorBlock v={v} editor={v.logworkEditor} act={act} onDraftChange={setPending} />
+    <LogworkEditorBlock v={v} editor={v.logworkEditor} act={act} line={line} sentWithCheckOut={actionable} feedback={feedback} />
   );
+  const cardFeedback = logwork !== false && line.open ? null : feedback;
 
   const checkOut = (
     <Button size="punch" onClick={() => act.run('confirm', { ...punchBase, choice: 'confirm' })} {...busyProps(act, 'confirm')}>
@@ -526,8 +529,8 @@ export function CheckOutCard({
             {s.outAt !== null && <Mark size="small" label="Checked out at" iso={s.outAt} />}
           </>
         )}
-        {feedback}
-        {logwork}
+        {cardFeedback}
+        {logwork !== false && <div className="-mx-3.5 border-t px-3.5 pt-2.5">{logwork}</div>}
       </div>
     );
   }
@@ -582,7 +585,7 @@ export function CheckOutCard({
             {s.note !== null && <PunchNoteLine note={s.note} />}
           </div>
         )}
-        {feedback}
+        {cardFeedback}
         {logwork}
       </CardContent>
     </Card>

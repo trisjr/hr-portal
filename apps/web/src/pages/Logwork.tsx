@@ -279,7 +279,6 @@ function AddLine({
       >
         <LineForm
           key={day.entries.map((e) => e.lineId).join(' ')}
-          variant="dialog"
           name="Add logwork"
           projects={projects}
           initial={{ project, content: '', links: '', detail: '' }}
@@ -381,7 +380,6 @@ function DraftRow({
         </Button>
         <LineDialog open={editing} onOpenChange={setEditing} title="Edit draft" description={`Created ${formatDateTime(draft.createdAt)}`}>
           <LineForm
-            variant="dialog"
             name="Edit draft"
             projects={projects}
             initial={{ project: draft.project, content: draft.content, links: draft.links.join('\n'), detail: draft.detail ?? '' }}
