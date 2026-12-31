@@ -146,7 +146,7 @@ function weekOf(people: [string, string][], gridHeading: string, emptyText: stri
     .map(([n, l]) => `${n} ${l}`);
   const breakdown: ReportSectionDto = {
     kind: 'breakdown',
-    heading: 'Shifts by Day',
+    heading: 'Shifts by day',
     summary: `${all} scheduled shifts: ${parts.join(', ')}.`,
     emptyText: 'No scheduled shifts',
     parts: SHIFT_PARTS,
@@ -186,13 +186,13 @@ const COMPANY: [string, string][] = [
   ['Quách Tuấn Kiệt', 'X X|X X|X X|X X|X X'],
   ['Tôn Nữ Minh Châu', 'X X|X X|X X|X X|X X'],
 ];
-const ADMIN_GRID = weekOf(COMPANY, 'Attendance Grid', 'No attendance data');
-const OCEAN_GRID = weekOf(OCEAN, 'Member Grid', 'No members in this Unit');
+const ADMIN_GRID = weekOf(COMPANY, 'Attendance grid', 'No attendance data');
+const OCEAN_GRID = weekOf(OCEAN, 'Member grid', 'No members in this Unit');
 
 const ADMIN_DAY: ReportDto = {
-  title: `Daily Attendance Report — ${D} (Admin)`,
+  title: `Daily attendance report ${D}`,
   sections: [
-    metrics('Total Active Personnel', [['Active', '25'], ['Open shifts', '3']]),
+    metrics('Active personnel', [['Active', '25'], ['Open shifts', '3']]),
     {
       kind: 'metrics',
       heading: 'Check-in / Check-out',
@@ -219,7 +219,7 @@ const ADMIN_DAY: ReportDto = {
     },
     {
       kind: 'breakdown',
-      heading: 'Shift Status',
+      heading: 'Shift status',
       summary: '50 scheduled shifts: 37 on time, 3 late, 4 leave, 3 missing, 3 open.',
       emptyText: 'No scheduled shifts',
       parts: SHIFT_PARTS,
@@ -239,7 +239,7 @@ const ADMIN_DAY: ReportDto = {
     },
     {
       kind: 'list',
-      heading: 'Immediate Actions',
+      heading: 'Immediate actions',
       emptyText: 'No immediate actions needed',
       items: [
         item('Đỗ Quang Huy: missing morning Check-in, morning Check-out, add by proxy punch if there is a valid reason'),
@@ -249,7 +249,7 @@ const ADMIN_DAY: ReportDto = {
     },
     {
       kind: 'list',
-      heading: 'Pending Approvals',
+      heading: 'Pending approvals',
       emptyText: 'No pending requests',
       items: [
         req('R101', `Trần Thị Bích Ngọc: Late grace request on ${D} (Kẹt xe trên cầu Sài Gòn, đã nhắn trưởng nhóm lúc 08:20.)`),
@@ -259,13 +259,13 @@ const ADMIN_DAY: ReportDto = {
     },
     {
       kind: 'list',
-      heading: 'Not Checked In',
+      heading: 'Not checked in',
       emptyText: 'Everyone has checked in',
       items: [item('Võ Thị Hà'), item('Đỗ Quang Huy'), item('Bùi Thu Lan')],
     },
     {
       kind: 'list',
-      heading: 'Not Checked Out',
+      heading: 'Not checked out',
       emptyText: 'Everyone has checked out',
       items: [item('Lê Văn Cường'), item('Phạm Minh Đức')],
     },
@@ -277,7 +277,7 @@ const ADMIN_DAY: ReportDto = {
     },
     {
       kind: 'list',
-      heading: 'Missing Data',
+      heading: 'Missing data',
       emptyText: 'No missing data',
       items: [item('Đỗ Quang Huy: missing morning Check-in, morning Check-out')],
     },
@@ -285,17 +285,17 @@ const ADMIN_DAY: ReportDto = {
       kind: 'metrics',
       heading: 'Exceptions',
       items: [
-        { label: 'Proxy punch (ADMIN_PROXY)', value: '1' },
+        { label: 'Proxy punches', value: '1' },
         { label: 'Data errors', value: '1', figure: { value: 1, tone: 'critical' } },
       ],
     },
-    { kind: 'list', heading: 'Data Errors', emptyText: 'No data errors', items: [item('Unit Pixel has 0 active Head(s) (requires exactly 1)')] },
-    { kind: 'list', heading: 'Failed Notifications', emptyText: 'All notifications sent', items: [] },
+    { kind: 'list', heading: 'Data errors', emptyText: 'No data errors', items: [item('Unit Pixel has 0 active Head(s) (requires exactly 1)')] },
+    { kind: 'list', heading: 'Failed notifications', emptyText: 'All notifications sent', items: [] },
   ],
 };
 
 const HEAD_DAY: ReportDto = {
-  title: `Daily Report — Unit Ocean — ${D}`,
+  title: `Unit Ocean daily report ${D}`,
   sections: [
     metrics('Headcount', [['Members', '7'], ['Present', '6']]),
     {
@@ -303,7 +303,7 @@ const HEAD_DAY: ReportDto = {
       heading: 'On-time',
       items: [
         {
-          label: 'On-time Rate',
+          label: 'On-time rate',
           value: '83.3% (5/6)',
           figure: rate([1, 0.857, 0.833, 1, 0.833], WORKDAYS.map(formatDate), 'Prev. day'),
         },
@@ -311,7 +311,7 @@ const HEAD_DAY: ReportDto = {
     },
     {
       kind: 'breakdown',
-      heading: 'Member Status',
+      heading: 'Member status',
       summary: '7 members: 4 on time, 2 late, 1 leave.',
       emptyText: 'No members in this Unit',
       parts: SHIFT_PARTS,
@@ -329,8 +329,8 @@ const HEAD_DAY: ReportDto = {
       ],
     },
     { kind: 'list', heading: 'Absent', emptyText: 'No absences', items: [item('Võ Thị Hà: Annual leave (P), full day')] },
-    { kind: 'list', heading: 'Not Checked Out', emptyText: 'Everyone has checked out', items: [item('Lê Văn Cường')] },
-    { kind: 'list', heading: 'Without Logwork', emptyText: 'Everyone has logged work', items: [item('Lê Văn Cường')] },
+    { kind: 'list', heading: 'Not checked out', emptyText: 'Everyone has checked out', items: [item('Lê Văn Cường')] },
+    { kind: 'list', heading: 'Without logwork', emptyText: 'Everyone has logged work', items: [item('Lê Văn Cường')] },
     { kind: 'list', heading: 'Exceptions', emptyText: 'No exceptions', items: [] },
   ],
 };
@@ -350,20 +350,20 @@ const CEO_DAY: ReportDto = {
 };
 
 const ADMIN_WEEK: ReportDto = {
-  title: `Weekly Attendance Report — ${W} (Admin)`,
+  title: `Weekly attendance report ${W}`,
   sections: [
-    metrics('Personnel Overview', [['Active', '25'], ['Joined', '1'], ['Left', '0'], ['Transferred Unit', '1']]),
+    metrics('Personnel', [['Active', '25'], ['Joined', '1'], ['Left', '0'], ['Transferred Unit', '1']]),
     {
       kind: 'metrics',
       heading: 'Rates',
       items: [
-        { label: 'Attendance Rate', value: '95.1% (194/204 shifts, 25 open)', figure: rate([0.962, 0.938, 0.951], WEEKS, 'Prev. week') },
-        { label: 'On-time Rate', value: '90.2% (175/194)', figure: rate([0.931, 0.92, 0.902], WEEKS, 'Prev. week') },
+        { label: 'Attendance rate', value: '95.1% (194/204 shifts, 25 open)', figure: rate([0.962, 0.938, 0.951], WEEKS, 'Prev. week') },
+        { label: 'On-time rate', value: '90.2% (175/194)', figure: rate([0.931, 0.92, 0.902], WEEKS, 'Prev. week') },
       ],
     },
     {
       kind: 'metrics',
-      heading: 'Attendance Summary',
+      heading: 'Attendance',
       items: [
         { label: 'Check-ins', value: '104' },
         { label: 'Check-outs', value: '101' },
@@ -371,12 +371,12 @@ const ADMIN_WEEK: ReportDto = {
         { label: 'Missing-data shifts', value: '3', figure: { value: 3, tone: 'critical' } },
       ],
     },
-    metrics('Punctuality Compliance', [['Late arrivals', '9'], ['Early departures', '2'], ['Shortfall minutes', '146']]),
+    metrics('Punctuality', [['Late arrivals', '9'], ['Early departures', '2'], ['Shortfall minutes', '146']]),
     metrics('Leave', [['Annual leave (P)', '2.5'], ['Unpaid leave (KL)', '0'], ['Sick leave (Ô)', '1']]),
     ADMIN_GRID.breakdown,
     {
       kind: 'ranking',
-      heading: 'Follow-up Next Week',
+      heading: 'Follow-up next week',
       summary: '3 repeat violators, up to 3 violations.',
       emptyText: 'No repeat violators',
       rows: [
@@ -396,28 +396,28 @@ const ADMIN_WEEK: ReportDto = {
       ],
     },
     metrics('Explanations', [['Approved', '4'], ['Rejected', '1'], ['Pending', '2']]),
-    metrics('Attendance Adjustments', [['Cases', '3'], ['Trần Thị Admin', '2'], ['Nguyễn Văn Ánh', '1']]),
+    metrics('Attendance adjustments', [['Cases', '3'], ['Trần Thị Admin', '2'], ['Nguyễn Văn Ánh', '1']]),
   ],
 };
 
 const HEAD_WEEK: ReportDto = {
-  title: `Weekly Report — ${W} — Unit Ocean`,
+  title: `Unit Ocean weekly report ${W}`,
   sections: [
     metrics('Headcount', [['Members', '7']]),
     {
       kind: 'metrics',
       heading: 'Attendance',
       items: [
-        { label: 'Attendance Rate', value: '94.3% (50/53)', figure: rate([0.971, 0.957, 0.943], WEEKS, 'Prev. week') },
-        { label: 'On-time Rate', value: '88.6% (39/44)', figure: rate([0.9, 0.912, 0.886], WEEKS, 'Prev. week') },
+        { label: 'Attendance rate', value: '94.3% (50/53)', figure: rate([0.971, 0.957, 0.943], WEEKS, 'Prev. week') },
+        { label: 'On-time rate', value: '88.6% (39/44)', figure: rate([0.9, 0.912, 0.886], WEEKS, 'Prev. week') },
       ],
     },
     metrics('Leave', [['Annual leave (P)', '1'], ['Unpaid leave (KL)', '0'], ['Sick leave (Ô)', '0.5']]),
-    metrics('Logwork', [['Logwork Lines', '42']]),
+    metrics('Logwork', [['Logwork lines', '42']]),
     OCEAN_GRID.breakdown,
     {
       kind: 'ranking',
-      heading: 'Member Compliance',
+      heading: 'Member compliance',
       summary: '7 members, 4 with late or early departures.',
       emptyText: 'No members in this Unit',
       rows: [
@@ -433,14 +433,14 @@ const HEAD_WEEK: ReportDto = {
     OCEAN_GRID.matrix,
     {
       kind: 'ranking',
-      heading: 'Repeat Violations',
+      heading: 'Repeat violations',
       summary: '1 repeat violator, up to 3 violations.',
       emptyText: 'No repeat violators',
       rows: [{ label: 'Lê Văn Cường', value: 3, display: '3 violations', tone: 'warning' }],
     },
     {
       kind: 'list',
-      heading: 'Pending Actions',
+      heading: 'Pending actions',
       emptyText: 'No pending actions',
       items: [
         req('R101', 'Trần Thị Bích Ngọc: Late grace request pending your approval'),

@@ -1,22 +1,19 @@
 import { REPORT_FORBIDDEN } from '@hr-portal/contract';
-import type { ReportDto, ReportFigureDto, ReportSectionDto } from '@hr-portal/contract';
-import CalendarDaysIcon from '~icons/solar/calendar-date-linear';
-import CalendarRangeIcon from '~icons/solar/calendar-range-linear';
+import type { ReportDto, ReportSectionDto, ReportTone } from '@hr-portal/contract';
 import ChevronLeftIcon from '~icons/solar/alt-arrow-left-linear';
 import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
-import { Fragment, useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 
 import { ApiHttpError } from '@/api';
-import { RankBar, StackedBar, TONE_CHIP, TONE_FILL } from '@/components/charts';
-import { MetricStrip } from '@/components/metric-strip';
+import { fillOf, Sparkline, StackedBar, TONE_CHIP, TONE_FILL, TONE_TEXT } from '@/components/charts';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { DatePicker } from '@/components/ui/date-picker';
 import { PageHeader } from '@/components/ui/page-header';
 import { PeriodLink } from '@/components/ui/period-link';
 import { ErrorState, LoadingState } from '@/components/ui/states';
-import { todayVn } from '@/lib/format';
+import { formatDate, todayVn } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
@@ -25,6 +22,7 @@ import { NotFoundPage } from './NotFound';
 
 type Period = 'ngay' | 'tuan';
 type MetricsDto = Extract<ReportSectionDto, { kind: 'metrics' }>;
+type MetricItem = MetricsDto['items'][number];
 type ListDto = Extract<ReportSectionDto, { kind: 'list' }>;
 type TableDto = Extract<ReportSectionDto, { kind: 'table' }>;
 type BreakdownDto = Extract<ReportSectionDto, { kind: 'breakdown' }>;
@@ -52,6 +50,16 @@ function addDays([y, mo, d]: [number, number, number], n: number): string {
   return new Date(Date.UTC(y, mo - 1, d + n)).toISOString().slice(0, 10);
 }
 
+const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' });
+
+/** Dòng dưới tiêu đề: điều tiêu đề chưa nói, là thứ của ngày hoặc khoảng Thứ 2 tới Chủ nhật của tuần chứa ngày. */
+function periodNote(period: Period, ymd: [number, number, number]): string {
+  const day = new Date(Date.UTC(ymd[0], ymd[1] - 1, ymd[2]));
+  if (period === 'ngay') return weekday.format(day);
+  const sinceMonday = (day.getUTCDay() + 6) % 7;
+  return `${formatDate(addDays(ymd, -sinceMonday))} to ${formatDate(addDays(ymd, 6 - sinceMonday))}`;
+}
+
 /** Ô số liệu: số nguyên, thập phân, phần trăm, có thể kèm tỷ lệ trong ngoặc. */
 const NUMERIC_CELL = /^[+-]?\d+([.,]\d+)?%?(\s*\(\d+([.,]\d+)?%\))?$/;
 
@@ -68,317 +76,367 @@ function detectNumericColumns(rows: string[][], colCount: number): number[] {
   return numericCols;
 }
 
-/** Số trong chữ của server (số đếm, tỷ lệ, ngày, giờ): đoạn bắt đầu và kết thúc bằng chữ số, có thể kèm `%`. */
-const FIGURE = /(\d+(?:[.,:/]\d+)*%?)/;
+/** Phần "(…)" ở cuối giá trị (vd `92.0% (46/50 shifts, 2 open)`) tách thành chi tiết; không dựa vào tên chỉ số. */
+const VALUE_DETAIL = /^(.*\S)\s+\(([^()]*)\)$/;
 
-/** Chữ server trả giữ nguyên; riêng các con số đổi sang JetBrains Mono tabular để đọc như số đo. */
-function Figures({ text }: { text: string }) {
-  const parts = text.split(FIGURE);
-  if (parts.length === 1) return text;
-  return parts.map((part, i) =>
-    i % 2 === 1 ? (
-      <span key={i} className="font-mono text-[0.93em] tabular-nums">
-        {part}
-      </span>
-    ) : (
-      part
-    ),
-  );
+function splitValue(value: string): { main: string; detail?: string } {
+  if (value === '' || value === '—') return { main: '—' };
+  const match = VALUE_DETAIL.exec(value);
+  // Chưa có số thì tử/mẫu "0/0" không nói thêm gì.
+  if (match === null || match[1] === '—') return { main: match?.[1] ?? value };
+  return { main: match[1]!, detail: match[2]! };
 }
 
-/** Nhãn của một section: h2 Label in hoa màu Label Blue bên trái, số đọc Muted Gray bên phải; đứng trên vùng nó gọi tên. */
-function SectionHead({ heading, readout }: { heading: string; readout?: ReactNode }) {
+const sum = (values: number[]) => values.reduce((total, v) => total + v, 0);
+
+/** Tỷ lệ của khối đầu trang: số Chakra Petch 40px, sparkline bên phải, dưới là tử/mẫu và kỳ trước. */
+function Rate({ item }: { item: MetricItem }) {
+  const { main, detail } = splitValue(item.value);
+  const { tone, trend, compare } = item.figure ?? {};
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <h2 className="label-caps text-label">
-        {heading}
-      </h2>
-      {readout !== undefined && <p className="label-caps shrink-0 text-muted-foreground tabular-nums">{readout}</p>}
+    <div className="flex min-w-0 flex-col gap-2 px-3.5 py-3.5">
+      <dt className="text-sm text-subtle-foreground">{item.label}</dt>
+      <dd className="flex flex-col gap-2">
+        <span className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+          <span
+            className={cn(
+              'font-display text-[2rem] leading-none font-semibold tabular-nums @3xl:text-[2.5rem]',
+              main === '—' ? 'text-muted-foreground' : TONE_TEXT[tone ?? 'neutral'],
+            )}
+          >
+            {main}
+          </span>
+          {trend !== undefined && <Sparkline points={trend.map((p) => p.value)} width={72} height={28} />}
+        </span>
+        <span className="flex flex-wrap gap-x-3 text-[13px] leading-5 text-muted-foreground tabular-nums">
+          {detail !== undefined && <span>{detail}</span>}
+          {compare !== undefined && (
+            <span>
+              {compare.label} {compare.display}
+            </span>
+          )}
+        </span>
+        {trend !== undefined && (
+          <span className="sr-only">Trend: {trend.map((p) => `${p.label} ${p.display}`).join(', ')}</span>
+        )}
+      </dd>
     </div>
   );
 }
 
-/**
- * Bề rộng ô (rem) để nhãn đủ một dòng: nhãn là JetBrains Mono 11px giãn 0.12em, mỗi ký tự 0.72em ≈ 0.495rem, cộng 2rem lề.
- * Ô có sparkline cần thêm chỗ cạnh số.
- */
-const cellRem = ({ label, figure }: { label: string; figure?: ReportFigureDto }) =>
-  Math.max(figure?.trend !== undefined ? 11 : 8, label.length * 0.495 + 2);
+/** Ô màu của một phần trong thanh xếp chồng; `open` là rãnh trống nên có viền để còn thấy. */
+function Swatch({ tone }: { tone: ReportTone | 'open' }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn('size-2.5 shrink-0 rounded-[2px]', tone === 'open' ? 'border border-input/60 bg-chart-track' : TONE_FILL[tone])}
+    />
+  );
+}
 
 /**
- * Section `metrics` như một khối "RUN SNAPSHOT": các ô chỉ số trong một panel, ngăn bằng Hairline, số chính của các ô
- * cùng hàng nằm trên một đường. Dải rộng từ 48rem: ô xếp hàng, nhãn không xuống dòng (ô giãn cho vừa nhãn), panel lấy cơ
- * sở bằng tổng bề rộng các ô rồi giãn theo số chỉ số (`--cells`), mỗi ô tối đa một phần tư dải nên mép phải panel rơi
- * đúng các vạch 1/4, 1/2, 3/4 hoặc tràn hết; ô thiếu chỗ thì xuống dòng, ô cuối giãn cho kín hàng. Dải hẹp hơn: lưới hai
- * cột đều, nhãn được xuống dòng, hàng nhãn và hàng số dùng chung track (subgrid); ô lẻ cuối trải hai cột.
+ * Section `breakdown`: thanh xếp chồng, số của từng phần luôn hiện nên không cần nút mở bảng. Một hàng thì thanh dày và
+ * số lớn dưới thanh. Nhiều hàng (theo ngày) thì từ 36rem số đứng thành cột cạnh thanh, tên phần ở đầu cột; hẹp hơn thì
+ * mỗi ngày ghi các phần khác 0 dưới thanh.
  */
-function MetricsSection({ section }: { section: MetricsDto }) {
-  const cells = Math.max(section.items.length, 1);
-  const basis = section.items.reduce((sum, item) => sum + cellRem(item), 0) || 9;
+function Breakdown({ section }: { section: BreakdownDto }) {
+  const tones = section.parts.map((p) => p.tone);
+  const rowTotal = (row: BreakdownDto['rows'][number]) => sum(row.values) + row.open;
+  const scale = Math.max(0, ...section.rows.map(rowTotal));
+  if (scale === 0) return <p className="text-sm text-muted-foreground">{section.emptyText}</p>;
+
+  const hasOpen = section.rows.some((row) => row.open > 0);
+  const parts: { label: string; tone: ReportTone | 'open'; of: (row: BreakdownDto['rows'][number]) => number }[] = [
+    ...section.parts.map((p, i) => ({ ...p, of: (row: BreakdownDto['rows'][number]) => row.values[i] ?? 0 })),
+    ...(hasOpen ? [{ label: section.openLabel, tone: 'open' as const, of: (row: BreakdownDto['rows'][number]) => row.open }] : []),
+  ];
+
+  if (section.rows.length === 1) {
+    const row = section.rows[0]!;
+    return (
+      <figure className="flex flex-col gap-4">
+        <StackedBar values={row.values} tones={tones} open={row.open} scale={scale} className="h-7" />
+        <ul className="grid grid-cols-3 gap-x-4 gap-y-3 @3xl:flex @3xl:flex-wrap @3xl:gap-x-6">
+          {parts.map((part) => (
+            <li key={part.label} className="flex flex-col gap-1">
+              <span className="flex items-center gap-1.5 text-[13px] leading-5 text-subtle-foreground">
+                <Swatch tone={part.tone} />
+                {part.label}
+              </span>
+              <span className={cn('font-display text-2xl leading-none font-semibold tabular-nums', part.of(row) === 0 && 'text-muted-foreground')}>
+                {part.of(row)}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <figcaption className="sr-only">{section.summary}</figcaption>
+      </figure>
+    );
+  }
+
   return (
-    <section
-      style={{ '--cells': cells, '--basis': `${basis}rem` } as CSSProperties}
-      className="flex min-w-0 grow-(--cells) basis-(--basis) flex-col gap-2 @3xl:max-w-[calc(var(--cells)*(100%_-_3rem)/4_+_(var(--cells)_-_1)*1rem)]"
-    >
-      <SectionHead heading={section.heading} />
-      {section.items.length === 0 ? (
-        <p className="rounded-md border bg-card px-3.5 py-2.5 font-mono text-sm text-muted-foreground">—</p>
-      ) : (
-        <MetricStrip items={section.items} />
+    <figure className="@container">
+      <div
+        style={{ '--parts': parts.length } as CSSProperties}
+        className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-3 @xl:grid-cols-[auto_minmax(0,1fr)_repeat(var(--parts),auto)_auto] @xl:items-center @xl:gap-y-2.5"
+      >
+        <div aria-hidden="true" className="hidden text-xs text-subtle-foreground @xl:col-span-full @xl:grid @xl:grid-cols-subgrid">
+          <span className="col-start-3 -col-end-2 grid grid-cols-subgrid">
+            {parts.map((part) => (
+              <span key={part.label} className="flex items-center justify-end gap-1.5">
+                <Swatch tone={part.tone} />
+                {part.label}
+              </span>
+            ))}
+          </span>
+          <span className="text-right">Total</span>
+        </div>
+        <ol className="contents">
+          {section.rows.map((row) => (
+            <li key={row.label} className="col-span-full grid grid-cols-subgrid items-center gap-y-1.5">
+              <span className="col-start-1 row-start-1 text-[13px] whitespace-nowrap text-subtle-foreground tabular-nums">{row.label}</span>
+              <StackedBar
+                values={row.values}
+                tones={tones}
+                open={row.open}
+                scale={scale}
+                className="col-span-full row-start-2 h-3 @xl:col-span-1 @xl:col-start-2 @xl:row-start-1"
+              />
+              <span className="col-span-full row-start-3 flex flex-wrap gap-x-3 gap-y-0.5 text-xs @xl:col-start-3 @xl:-col-end-2 @xl:row-start-1 @xl:grid @xl:grid-cols-subgrid">
+                {parts.map((part) => {
+                  const n = part.of(row);
+                  return (
+                    <span
+                      key={part.label}
+                      className={cn(
+                        'relative items-center gap-1.5 @xl:justify-end',
+                        n === 0 ? 'hidden text-muted-foreground @xl:flex' : 'flex text-foreground',
+                      )}
+                    >
+                      <span className="contents @xl:hidden">
+                        <Swatch tone={part.tone} />
+                      </span>
+                      <span className="font-mono tabular-nums">{n}</span>
+                      <span className="text-subtle-foreground @xl:sr-only"> {part.label}</span>
+                    </span>
+                  );
+                })}
+              </span>
+              <span className="relative -col-end-1 row-start-1 text-right font-mono text-xs font-semibold tabular-nums">
+                <span className="sr-only">Total </span>
+                {rowTotal(row)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <figcaption className="sr-only">{section.summary}</figcaption>
+    </figure>
+  );
+}
+
+/**
+ * Khối đầu trang: các tỷ lệ và cơ cấu ca trong một panel; vùng rộng từ 48rem thì tỷ lệ bên trái, cơ cấu ca bên phải. Cơ
+ * cấu một hàng thấp hơn hai tỷ lệ xếp chồng, nên từ 56rem hai tỷ lệ đứng cạnh nhau để hai bên cao bằng nhau.
+ */
+function Lead({ rates, breakdown }: { rates: MetricsDto[]; breakdown: BreakdownDto | undefined }) {
+  const split = rates.length > 0 && breakdown !== undefined;
+  const abreast = split && breakdown.rows.length <= 1 && sum(rates.map((section) => section.items.length)) === 2;
+  return (
+    <div
+      className={cn(
+        'divide-y rounded-md border bg-card',
+        split && '@3xl:grid @3xl:grid-cols-[17rem_minmax(0,1fr)] @3xl:divide-x @3xl:divide-y-0',
+        abreast && '@4xl:grid-cols-[31rem_minmax(0,1fr)]',
       )}
+    >
+      {rates.length > 0 && (
+        <div className={cn('grid content-start @md:grid-cols-2', split && '@3xl:grid-cols-1', abreast && '@4xl:grid-cols-2')}>
+          {rates.map((section, i) => (
+            <section key={i} className="contents">
+              <h2 className="sr-only">{section.heading}</h2>
+              <dl className="contents">
+                {section.items.map((item, j) => (
+                  <Rate key={j} item={item} />
+                ))}
+              </dl>
+            </section>
+          ))}
+        </div>
+      )}
+      {breakdown !== undefined && (
+        <section className="flex min-w-0 flex-col gap-3.5 px-3.5 py-3.5 @3xl:px-5">
+          <h2 className={SECTION_TITLE}>{breakdown.heading}</h2>
+          <Breakdown section={breakdown} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** Tiêu đề section: cỡ Title của DESIGN.md, sentence case như server gửi. */
+const SECTION_TITLE = 'text-[0.9375rem] leading-snug';
+
+/** Một dòng của sổ: tiêu đề (kèm số mục) ở lề trái, nội dung bên phải; vùng hẹp dưới 48rem thì tiêu đề nằm trên. */
+function LedgerRow({ heading, count, children }: { heading: string; count?: number; children: ReactNode }) {
+  return (
+    <section className="grid gap-x-6 gap-y-2 px-3.5 py-3.5 @3xl:grid-cols-[13rem_minmax(0,1fr)]">
+      <div className="flex items-baseline gap-2">
+        <h2 className={SECTION_TITLE}>{heading}</h2>
+        {count !== undefined && <p className="font-mono text-[13px] text-muted-foreground tabular-nums">{count}</p>}
+      </div>
+      <div className="@container min-w-0">{children}</div>
     </section>
   );
 }
 
-/** Các section `metrics` đứng liền nhau chung một dải, như hàng "RUN SNAPSHOT" của ảnh; thứ tự giữ đúng như server. */
-function SnapshotBand({ sections }: { sections: MetricsDto[] }) {
+/** Số đếm trong sổ: số đứng trước tên, xếp bốn cột cố định nên các dòng thẳng cột với nhau; số 0 lùi về Muted. */
+function Counts({ section }: { section: MetricsDto }) {
+  if (section.items.length === 0) return <p className="text-sm text-muted-foreground">—</p>;
   return (
-    <div className="@container flex flex-wrap gap-x-4 gap-y-6">
-      {sections.map((section, i) => (
-        <MetricsSection key={i} section={section} />
-      ))}
-    </div>
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 @2xl:grid-cols-4">
+      {section.items.map((item, i) => {
+        const { main, detail } = splitValue(item.value);
+        const quiet = main === '0' || main === '—';
+        const numeric = quiet || /^[+-]?\d/.test(main);
+        return (
+          <div
+            key={i}
+            className={cn(
+              'flex min-w-0 flex-row-reverse items-baseline justify-end gap-2',
+              // Giá trị dài (chữ, hoặc có chi tiết): tên xuống dưới giá trị, để cột hẹp không đẩy tên tràn panel.
+              (!numeric || detail !== undefined) && 'flex-col-reverse items-start gap-0.5',
+            )}
+          >
+            <dt className={cn('min-w-0 text-sm leading-snug', quiet ? 'text-muted-foreground' : 'text-subtle-foreground')}>{item.label}</dt>
+            <dd
+              className={cn(
+                numeric ? 'min-w-7 shrink-0 font-mono text-[0.9375rem] font-semibold tabular-nums' : 'min-w-0 text-sm leading-snug font-medium',
+                quiet ? 'text-muted-foreground' : TONE_TEXT[item.figure?.tone ?? 'neutral'],
+              )}
+            >
+              {main}
+              {detail !== undefined && <span className="block text-xs font-normal text-muted-foreground">{detail}</span>}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }
 
 /** List dài quá ngưỡng thì gập, chỉ hiện vài dòng đầu kèm nút mở hết. */
 const LIST_FOLD = 10;
 const LIST_SHOWN = 8;
-/** Mục ngắn (vd chỉ có tên) và không có nút thì list xếp nhiều cột cho gọn. */
+/** Mục ngắn (vd chỉ có tên) và không có link thì list xếp nhiều cột cho gọn. */
 const COMPACT_TEXT = 32;
+/** Phần trước ": " dài hơn mức này thì không phải tên người hay Unit. */
+const SUBJECT_MAX = 40;
 
-/** List rỗng hoặc chart không có dữ liệu: một dòng Muted trong khung viền đứt. */
-function EmptyPanel({ text }: { text: string }) {
-  return <p className="rounded-md border border-dashed px-3.5 py-2.5 text-sm text-muted-foreground">{text}</p>;
+/** Dòng có tên ở đầu: từ 36rem cột tên rộng đúng một phần tư, thẳng với bốn cột của `Counts`. */
+const NAME_ROW = 'grid gap-x-4 @xl:grid-cols-[calc((100%-3rem)/4)_minmax(0,1fr)_auto]';
+
+/** Mục "Tên: nội dung" của server tách thành hai cột để dò theo tên; mục không có dạng đó thì tràn cả hàng. */
+function ListText({ text }: { text: string }) {
+  const cut = text.indexOf(': ');
+  if (cut <= 0 || cut > SUBJECT_MAX) return <span className="min-w-0 wrap-anywhere @xl:col-span-2">{text}</span>;
+  return (
+    <>
+      <span className="min-w-0 font-medium wrap-anywhere">
+        {text.slice(0, cut)}
+        <span className="sr-only">: </span>
+      </span>
+      <span className="min-w-0 wrap-anywhere text-subtle-foreground tabular-nums">{text.slice(cut + 2)}</span>
+    </>
+  );
 }
 
-/**
- * Section `list` như nhật ký event: dòng ngăn Hairline, số trong dòng mono. Mục có đơn có link "View request" (ghost
- * kèm chevron; khi panel hẹp dưới 36rem thành nút viền tràn ngang cao 44px). Mục đều ngắn và không có nút thì xếp nhiều
- * cột không kẻ dòng. Quá 10 mục thì gập còn 8, nút cuối panel mở hết. List rỗng là một dòng Muted trong khung đứt.
- */
-function ListSection({ section, orderLinks }: { section: ListDto; orderLinks: boolean }) {
+/** Section `list` trong sổ: mục chỉ có tên xếp nhiều cột; còn lại mỗi mục một dòng tên, nội dung, link tới đơn. */
+function ItemList({ section, orderLinks }: { section: ListDto; orderLinks: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
   const total = section.items.length;
   const linked = (item: ListDto['items'][number]) => item.approvalRequestId !== null && orderLinks;
-  const compact = section.items.every((item) => item.text.length <= COMPACT_TEXT && !linked(item));
+  const compact = section.items.every((item) => item.text.length <= COMPACT_TEXT && !linked(item) && !item.text.includes(': '));
   const foldable = total > LIST_FOLD;
   const items = foldable && !expanded ? section.items.slice(0, LIST_SHOWN) : section.items;
   return (
-    <section className="flex flex-col gap-2">
-      <SectionHead heading={section.heading} readout={total} />
-      {total === 0 ? (
-        <EmptyPanel text={section.emptyText} />
-      ) : (
-        <div className="@container overflow-hidden rounded-md border bg-card">
-          <ul
-            id={listId}
-            className={cn(
-              compact ? 'grid gap-x-6 px-3.5 py-2 @xl:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4' : 'divide-y',
-            )}
-          >
-            {items.map((item, i) => (
-              <li
-                key={i}
-                className={
-                  compact
-                    ? 'min-w-0 py-1 text-sm leading-normal text-foreground'
-                    : 'flex flex-col gap-2 px-3.5 py-2.5 @xl:flex-row @xl:items-center @xl:justify-between @xl:gap-4'
-                }
-              >
-                <span className="min-w-0 text-sm leading-normal text-foreground">
-                  <Figures text={item.text} />
-                </span>
-                {linked(item) && (
-                  <Link
-                    to={`/duyet/${encodeURIComponent(item.approvalRequestId!)}`}
-                    className="group/view inline-flex h-11 w-full shrink-0 items-center justify-center gap-1 rounded-md border border-input px-2.5 text-sm font-medium whitespace-nowrap text-foreground no-underline transition-colors duration-150 ease-out hover:bg-accent @xl:-my-1 @xl:h-8 @xl:w-auto @xl:border-transparent"
-                  >
-                    View request
-                    <ChevronRightIcon
-                      className="size-4 text-muted-foreground transition-transform group-hover/view:translate-x-0.5 group-hover/view:text-foreground"
-                      aria-hidden="true"
-                    />
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ul>
-          {foldable && (
-            <button
-              type="button"
-              aria-expanded={expanded}
-              aria-controls={listId}
-              onClick={() => setExpanded((v) => !v)}
-              className="flex h-11 w-full items-center justify-center gap-1 border-t text-sm font-medium text-foreground transition-colors duration-150 ease-out hover:bg-accent md:h-9"
-            >
-              {expanded ? 'Show fewer' : `Show all ${total}`}
-            </button>
-          )}
-        </div>
-      )}
-    </section>
-  );
-}
-
-/** Nút mở bảng số thay cho chart, đặt ở chỗ số đọc của nhãn section; vùng bấm nới ra 44px. */
-function TableToggle({ open, controls, onToggle }: { open: boolean; controls: string; onToggle: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-expanded={open}
-      aria-controls={controls}
-      onClick={onToggle}
-      className="relative -my-1 rounded-sm px-1 py-1 text-muted-foreground transition-colors duration-150 ease-out after:absolute after:-inset-x-1 after:-inset-y-3 hover:text-foreground"
-    >
-      {open ? 'Hide table' : 'Show table'}
-    </button>
-  );
-}
-
-const sum = (values: number[]) => values.reduce((total, v) => total + v, 0);
-
-/**
- * Section `breakdown`: thanh xếp chồng. Một hàng là một thanh tràn panel; nhiều hàng (vd theo ngày) thì mỗi hàng một
- * thanh có nhãn trái, tổng phải, cùng một thang nên độ dài so được. Legend dưới thanh ghi tên và tổng từng phần, phần
- * `open` là rãnh trống. Câu `summary` là figcaption; "Show table" mở bảng số cùng dữ liệu.
- */
-function BreakdownSection({ section }: { section: BreakdownDto }) {
-  const [showTable, setShowTable] = useState(false);
-  const tableId = useId();
-  const tones = section.parts.map((p) => p.tone);
-  const rowTotal = (row: BreakdownDto['rows'][number]) => sum(row.values) + row.open;
-  const scale = Math.max(0, ...section.rows.map(rowTotal));
-  const totals = section.parts.map((_, i) => sum(section.rows.map((r) => r.values[i] ?? 0)));
-  const openTotal = sum(section.rows.map((r) => r.open));
-  const empty = scale === 0;
-  return (
-    <section className="flex min-w-0 flex-col gap-2">
-      <SectionHead
-        heading={section.heading}
-        readout={
-          empty ? undefined : (
-            <TableToggle open={showTable} controls={tableId} onToggle={() => setShowTable((v) => !v)} />
-          )
-        }
-      />
-      {empty ? (
-        <EmptyPanel text={section.emptyText} />
-      ) : (
-        <>
-          <figure className="flex flex-col gap-3.5 rounded-md border bg-card px-3.5 pt-3.5 pb-3">
-            {section.rows.length === 1 ? (
-              <StackedBar values={section.rows[0]!.values} tones={tones} open={section.rows[0]!.open} scale={scale} />
-            ) : (
-              <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5">
-                {section.rows.map((row, i) => (
-                  <Fragment key={i}>
-                    <span className="font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">{row.label}</span>
-                    <StackedBar values={row.values} tones={tones} open={row.open} scale={scale} />
-                    <span className="text-right font-mono text-xs text-foreground tabular-nums">{rowTotal(row)}</span>
-                  </Fragment>
-                ))}
-              </div>
-            )}
-            <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
-              {section.parts.map((part, i) => (
-                <li key={i} className="flex items-center gap-1.5 text-[13px] leading-5">
-                  <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-[2px]', TONE_FILL[part.tone])} />
-                  <span className="text-subtle-foreground">{part.label}</span>
-                  <span className="font-mono font-medium text-foreground tabular-nums">{totals[i]}</span>
-                </li>
-              ))}
-              {openTotal > 0 && (
-                <li className="flex items-center gap-1.5 text-[13px] leading-5">
-                  <span aria-hidden="true" className="size-2.5 shrink-0 rounded-[2px] border border-input/60 bg-chart-track" />
-                  <span className="text-subtle-foreground">{section.openLabel}</span>
-                  <span className="font-mono font-medium text-foreground tabular-nums">{openTotal}</span>
-                </li>
+    <>
+      <ul
+        id={listId}
+        className={cn('text-sm leading-normal', compact ? 'grid gap-x-4 gap-y-1.5 @md:grid-cols-2 @2xl:grid-cols-4' : 'flex flex-col gap-3 @xl:gap-1.5')}
+      >
+        {items.map((item, i) =>
+          compact ? (
+            <li key={i}>{item.text}</li>
+          ) : (
+            <li key={i} className={NAME_ROW}>
+              <ListText text={item.text} />
+              {linked(item) && (
+                <Link
+                  to={`/duyet/${encodeURIComponent(item.approvalRequestId!)}`}
+                  className="relative justify-self-start font-medium whitespace-nowrap text-label underline-offset-4 after:absolute after:-inset-x-2 after:-inset-y-3 hover:underline @xl:after:-inset-y-1"
+                >
+                  View request
+                </Link>
               )}
-            </ul>
-            <figcaption className="text-[13px] leading-normal text-muted-foreground">{section.summary}</figcaption>
-          </figure>
-          <div id={tableId} hidden={!showTable}>
-            {showTable && (
-              <DataTable
-                caption={section.heading}
-                columns={[section.heading, ...section.parts.map((p) => p.label), section.openLabel, 'Total']}
-                rows={section.rows.map((row) => [
-                  row.label,
-                  ...section.parts.map((_, i) => String(row.values[i] ?? 0)),
-                  String(row.open),
-                  String(rowTotal(row)),
-                ])}
-                rowHeader
-                numericColumns={section.parts.map((_, i) => i + 1).concat(section.parts.length + 1, section.parts.length + 2)}
-                pinFirstColumn
-              />
-            )}
-          </div>
-        </>
+            </li>
+          ),
+        )}
+      </ul>
+      {foldable && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onClick={() => setExpanded((v) => !v)}
+          className="relative mt-2 text-sm font-medium text-label underline-offset-4 after:absolute after:-inset-x-2 after:-inset-y-3 hover:underline"
+        >
+          {expanded ? 'Show fewer' : `Show all ${total}`}
+        </button>
       )}
-    </section>
+    </>
   );
 }
 
-/**
- * Section `ranking`: danh sách xếp hạng có thanh ngang. Panel rộng từ 36rem: tên | thanh | số; hẹp hơn: tên và số
- * cùng dòng, thanh tràn dưới. Thanh màu theo tone (không có thì màu chuỗi), số mono căn phải. Bản thân list đã là
- * dạng đọc được của chart nên không có nút bảng.
- */
-function RankingSection({ section }: { section: RankingDto }) {
+/** Section `ranking` trong sổ: tên, thanh dài theo giá trị, số ngay cuối thanh rồi tới ghi chú; giá trị 0 không có thanh. */
+function Ranking({ section }: { section: RankingDto }) {
   const max = section.max ?? Math.max(0, ...section.rows.map((r) => r.value));
   return (
-    <section className="flex min-w-0 flex-col gap-2">
-      <SectionHead heading={section.heading} readout={section.rows.length} />
-      {section.rows.length === 0 ? (
-        <EmptyPanel text={section.emptyText} />
-      ) : (
-        <figure className="@container overflow-hidden rounded-md border bg-card">
-          <ol className="divide-y">
-            {section.rows.map((row, i) => (
-              <li
-                key={i}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-3.5 py-2.5 @xl:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_minmax(4.5rem,auto)]"
-              >
-                <span className="col-start-1 row-start-1 flex min-w-0 flex-col">
-                  <span className="text-sm leading-snug font-medium text-foreground">{row.label}</span>
-                  {row.note !== undefined && <span className="text-xs leading-snug text-muted-foreground">{row.note}</span>}
-                </span>
+    <figure>
+      <ol className="flex flex-col gap-3 text-sm leading-normal @xl:gap-1.5">
+        {section.rows.map((row, i) => (
+          <li key={i} className={NAME_ROW}>
+            <span className="min-w-0 font-medium">{row.label}</span>
+            <span className="flex min-w-0 items-center gap-2.5">
+              {row.value > 0 && max > 0 && (
                 <span
-                  className={cn(
-                    'col-start-2 row-start-1 text-right font-mono text-sm whitespace-nowrap text-foreground tabular-nums @xl:col-start-3',
-                  )}
-                >
-                  {row.display}
-                </span>
-                <RankBar
-                  value={row.value}
-                  max={max}
-                  tone={row.tone}
-                  className="col-span-2 row-start-2 @xl:col-span-1 @xl:col-start-2 @xl:row-start-1"
+                  aria-hidden="true"
+                  className={cn('h-2 min-w-0.5 shrink-0 rounded-[2px]', fillOf(row.tone))}
+                  style={{ width: `${Math.min(row.value / max, 1) * 40}%` }}
                 />
-              </li>
-            ))}
-          </ol>
-          <figcaption className="border-t px-3.5 py-2 text-[13px] leading-normal text-muted-foreground">
-            {section.summary}
-          </figcaption>
-        </figure>
-      )}
-    </section>
+              )}
+              <span className={cn('whitespace-nowrap tabular-nums', row.value === 0 && 'text-muted-foreground')}>
+                {row.display}
+              </span>
+              {row.note !== undefined && <span className="min-w-0 text-[13px] leading-snug text-muted-foreground">{row.note}</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <figcaption className="sr-only">{section.summary}</figcaption>
+    </figure>
   );
 }
 
-/** Mã chữ trong một ô lưới: chip 24px mono; nghĩa đầy đủ (`title`) đọc cho trình đọc màn hình và hiện khi rê chuột. */
+/** Mã chữ trong một ô lưới, tràn bề ngang ô; nghĩa đầy đủ (`title`) đọc cho trình đọc màn hình và hiện khi rê chuột. */
 function MatrixCell({ cell }: { cell: MatrixDto['rows'][number]['cells'][number] }) {
   if (cell === null) return <span aria-hidden="true" className="text-muted-foreground/50">·</span>;
   return (
     <span
       title={cell.title}
       className={cn(
-        'inline-flex h-6 min-w-7 items-center justify-center rounded-[3px] px-1 font-mono text-[11px] font-medium whitespace-nowrap tabular-nums',
+        'flex h-6 min-w-7 items-center justify-center rounded-[2px] px-1 font-mono text-[11px] font-medium whitespace-nowrap tabular-nums',
         TONE_CHIP[cell.tone],
       )}
     >
@@ -388,10 +446,20 @@ function MatrixCell({ cell }: { cell: MatrixDto['rows'][number]['cells'][number]
   );
 }
 
+/** Tiêu đề của khối đứng riêng (lưới, bảng), câu tóm tắt nằm cùng hàng khi đủ chỗ. */
+function BlockHead({ heading, summary }: { heading: string; summary?: string }) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+      <h2 className={SECTION_TITLE}>{heading}</h2>
+      {summary !== undefined && <p className="text-[13px] leading-5 text-muted-foreground">{summary}</p>}
+    </div>
+  );
+}
+
 /**
  * Section `matrix`: lưới hàng × cột có mã chữ, là `table` thật (tên là tiêu đề dòng, cột gom theo `group`). Ô bình thường
- * chỉ có chữ, ô có tín hiệu mới có nền mềm, nên vấn đề nổi lên giữa lưới. Lưới tràn thì cuộn ngang, cột tên dính trái.
- * Legend và `summary` ở chân panel.
+ * chỉ có chữ, ô có tín hiệu mới có nền, nên vấn đề nổi lên giữa lưới. Cột ca rộng đều nhau; lưới tràn thì cuộn ngang,
+ * cột tên dính trái. Legend ở chân panel.
  */
 function MatrixSection({ section }: { section: MatrixDto }) {
   const groups: { label: string; span: number; upcoming: boolean }[] = [];
@@ -401,106 +469,105 @@ function MatrixSection({ section }: { section: MatrixDto }) {
     else groups.push({ label: column.group, span: 1, upcoming: column.upcoming === true });
   }
   const groupStart = new Set(groups.map((_, i) => sum(groups.slice(0, i).map((g) => g.span))));
-  const rows = section.rows.length;
   return (
     <section className="flex flex-col gap-2">
-      <SectionHead heading={section.heading} readout={`${rows} ${rows === 1 ? 'row' : 'rows'}`} />
-      {rows === 0 ? (
-        <EmptyPanel text={section.emptyText} />
-      ) : (
-        <figure className="@container overflow-hidden rounded-md border bg-card">
-          {/* `relative` giữ nhãn sr-only (absolute) của các ô trong vùng cuộn; thiếu nó thì cả trang tràn ngang trên điện thoại. */}
-          <div role="region" aria-label={section.heading} tabIndex={0} className="relative overflow-x-auto focus-visible:outline-none">
-            <table className="w-full min-w-max border-collapse text-sm">
-              <caption className="sr-only">{section.heading}</caption>
-              <thead>
-                <tr>
-                  <td rowSpan={2} className="sticky left-0 z-[1] border-r border-b bg-card" />
-                  {groups.map((group, i) => (
-                    <th
-                      key={i}
-                      colSpan={group.span}
-                      scope="colgroup"
-                      className={cn(
-                        'label-caps px-1.5 pt-2.5 pb-1 text-center font-normal whitespace-nowrap text-label',
-                        i > 0 && 'border-l',
-                        group.upcoming && 'text-muted-foreground/60',
-                      )}
-                    >
-                      {group.label}
-                    </th>
-                  ))}
-                </tr>
-                <tr className="border-b">
-                  {section.columns.map((column, i) => (
-                    <th
-                      key={i}
-                      scope="col"
-                      className={cn(
-                        'px-0.5 pb-1.5 text-center font-mono text-[10px] font-normal text-muted-foreground',
-                        i > 0 && groupStart.has(i) && 'border-l',
-                        column.upcoming && 'text-muted-foreground/60',
-                      )}
-                    >
-                      {column.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {section.rows.map((row, r) => (
-                  <tr key={r} className="transition-colors duration-150 ease-out hover:bg-accent">
-                    <th
-                      scope="row"
-                      className="sticky left-0 z-[1] border-r bg-card px-3.5 py-1 text-left text-sm font-medium whitespace-nowrap text-foreground @max-xl:max-w-36 @max-xl:min-w-32 @max-xl:whitespace-normal"
-                    >
-                      {row.label}
-                    </th>
-                    {row.cells.map((cell, i) => (
-                      <td key={i} className={cn('px-0.5 py-1 text-center', i > 0 && groupStart.has(i) && 'border-l')}>
-                        {section.columns[i]?.upcoming !== true && <MatrixCell cell={cell} />}
-                      </td>
-                    ))}
-                  </tr>
+      <BlockHead heading={section.heading} summary={section.summary} />
+      <div className="@container overflow-hidden rounded-md border bg-card">
+        {/* `relative` giữ nhãn sr-only (absolute) của các ô trong vùng cuộn; thiếu nó thì cả trang tràn ngang trên điện thoại. */}
+        <div
+          role="region"
+          aria-label={section.heading}
+          tabIndex={0}
+          className="relative overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        >
+          <table
+            style={{ '--cols': section.columns.length } as CSSProperties}
+            className="w-full min-w-[calc(8rem+var(--cols)*3.5rem)] table-fixed border-collapse text-sm @xl:min-w-[calc(14rem+var(--cols)*3.5rem)]"
+          >
+            <caption className="sr-only">{section.heading}</caption>
+            <thead>
+              <tr>
+                <td rowSpan={2} className="sticky left-0 z-[1] w-32 border-r border-b bg-card @xl:w-56" />
+                {groups.map((group, i) => (
+                  <th
+                    key={i}
+                    colSpan={group.span}
+                    scope="colgroup"
+                    className={cn(
+                      'px-1.5 pt-2.5 pb-0.5 text-center text-[13px] font-medium whitespace-nowrap text-foreground tabular-nums',
+                      i > 0 && 'border-l',
+                      group.upcoming && 'text-muted-foreground/60',
+                    )}
+                  >
+                    {group.label}
+                  </th>
                 ))}
-              </tbody>
-            </table>
-          </div>
-          <figcaption className="flex flex-col gap-2 border-t px-3.5 py-2.5">
-            <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
-              {section.legend.map((entry, i) => (
-                <li key={i} className="flex items-center gap-1.5 text-[13px] leading-5 text-subtle-foreground">
-                  <MatrixCell cell={{ code: entry.code, tone: entry.tone, title: '' }} />
-                  {entry.label}
-                </li>
+              </tr>
+              <tr className="border-b">
+                {section.columns.map((column, i) => (
+                  <th
+                    key={i}
+                    scope="col"
+                    className={cn(
+                      'px-0.5 pb-1.5 text-center text-[11px] font-normal text-muted-foreground',
+                      i > 0 && groupStart.has(i) && 'border-l',
+                      column.upcoming && 'text-muted-foreground/60',
+                    )}
+                  >
+                    {column.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {section.rows.map((row, r) => (
+                <tr key={r} className="group transition-colors duration-150 ease-out hover:bg-accent">
+                  <th
+                    scope="row"
+                    className="sticky left-0 z-[1] border-r bg-card px-3.5 py-1 text-left text-sm leading-snug font-medium text-foreground group-hover:bg-accent"
+                  >
+                    {row.label}
+                  </th>
+                  {row.cells.map((cell, i) => (
+                    <td key={i} className={cn('px-0.5 py-0.5 text-center', i > 0 && groupStart.has(i) && 'border-l')}>
+                      {section.columns[i]?.upcoming !== true && <MatrixCell cell={cell} />}
+                    </td>
+                  ))}
+                </tr>
               ))}
-            </ul>
-            <p className="text-[13px] leading-normal text-muted-foreground">{section.summary}</p>
-          </figcaption>
-        </figure>
-      )}
+            </tbody>
+          </table>
+        </div>
+        <ul className="flex flex-wrap gap-x-4 gap-y-1.5 border-t px-3.5 py-2.5">
+          {section.legend.map((entry, i) => (
+            <li key={i} className="flex items-center gap-1.5 text-[13px] leading-5 text-subtle-foreground">
+              <MatrixCell cell={{ code: entry.code, tone: entry.tone, title: '' }} />
+              {entry.label}
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
 
-/** Ô bảng: ô rỗng là "—" Muted, cột đầu đậm hơn để dẫn mắt theo dòng, số đổi sang mono; ô chữ trong cột số lùi về Muted. */
+/** Ô bảng: ô rỗng là "—" Muted, ô số là mono, ô chữ lẻ trong cột số lùi về Muted, cột đầu đậm hơn để dẫn mắt theo dòng. */
 function cellOf(cell: string, col: number, numeric: boolean): ReactNode {
   if (cell === '' || cell === '—') return <span className="text-muted-foreground">—</span>;
-  const aside = numeric && !NUMERIC_CELL.test(cell.trim());
+  const isNumber = NUMERIC_CELL.test(cell.trim());
   return (
-    <span className={cn(col === 0 && 'font-medium text-foreground', aside && 'text-muted-foreground')}>
-      <Figures text={cell} />
+    <span className={cn(isNumber && 'font-mono', col === 0 && 'font-medium text-foreground', numeric && !isNumber && 'text-muted-foreground')}>
+      {cell}
     </span>
   );
 }
 
 /** Section `table` là bảng event; bảng tràn thì cuộn ngang, cột đầu dính bên trái để còn so theo cột. */
 function TableSection({ section }: { section: TableDto }) {
-  const rows = section.rows.length;
   const numericColumns = detectNumericColumns(section.rows, section.columns.length);
   return (
     <section className="flex flex-col gap-2">
-      <SectionHead heading={section.heading} readout={`${rows} ${rows === 1 ? 'row' : 'rows'}`} />
+      <BlockHead heading={section.heading} />
       <DataTable
         caption={section.heading}
         columns={section.columns}
@@ -512,77 +579,119 @@ function TableSection({ section }: { section: TableDto }) {
   );
 }
 
-type ChartDto = BreakdownDto | RankingDto;
-type Block =
-  | { kind: 'band'; sections: MetricsDto[] }
-  | { kind: 'charts'; sections: ChartDto[] }
-  | { kind: 'single'; section: ListDto | TableDto | MatrixDto };
+type LedgerDto = MetricsDto | ListDto | RankingDto | BreakdownDto;
+type Block = { kind: 'ledger'; sections: LedgerDto[] } | { kind: 'single'; section: TableDto | MatrixDto };
 
 /**
- * Gom theo `kind`, thứ tự giữ nguyên như server: `metrics` liền nhau thành một dải, `breakdown`/`ranking` liền nhau
- * thành lưới chart, `list`/`table`/`matrix` đứng riêng. Kind lạ (server mới hơn trang đang mở) bị bỏ qua.
+ * Chia section thành ba phần: `rates` (section `metrics` có xu hướng) và `breakdown` đầu tiên lên khối đầu trang;
+ * `blocks` giữ thứ tự của server, các section liền nhau chung một sổ, lưới và bảng đứng riêng; `clear` là `emptyText` của
+ * các section rỗng, gom về một dòng cuối. Kind lạ (server mới hơn trang đang mở) bị bỏ qua.
  */
-function blocksOf(sections: ReportSectionDto[]): Block[] {
+function layoutOf(sections: ReportSectionDto[]) {
+  const rates: MetricsDto[] = [];
   const blocks: Block[] = [];
-  for (const section of sections) {
+  const clear = new Set<string>();
+  let breakdown: BreakdownDto | undefined;
+  const toLedger = (section: LedgerDto) => {
     const last = blocks.at(-1);
+    if (last?.kind === 'ledger') last.sections.push(section);
+    else blocks.push({ kind: 'ledger', sections: [section] });
+  };
+  for (const section of sections) {
     switch (section.kind) {
       case 'metrics':
-        if (last?.kind === 'band') last.sections.push(section);
-        else blocks.push({ kind: 'band', sections: [section] });
+        if (section.items.some((item) => item.figure?.trend !== undefined)) rates.push(section);
+        else toLedger(section);
         break;
       case 'breakdown':
-      case 'ranking':
-        if (last?.kind === 'charts') last.sections.push(section);
-        else blocks.push({ kind: 'charts', sections: [section] });
+        if (breakdown === undefined) breakdown = section;
+        else toLedger(section);
         break;
       case 'list':
-      case 'table':
+        if (section.items.length === 0) clear.add(section.emptyText);
+        else toLedger(section);
+        break;
+      case 'ranking':
+        if (section.rows.length === 0) clear.add(section.emptyText);
+        else toLedger(section);
+        break;
       case 'matrix':
+        if (section.rows.length === 0) clear.add(section.emptyText);
+        else blocks.push({ kind: 'single', section });
+        break;
+      case 'table':
         blocks.push({ kind: 'single', section });
         break;
     }
   }
-  return blocks;
+  return { rates, breakdown, blocks, clear: [...clear] };
 }
 
-function SingleSection({ section, orderLinks }: { section: ListDto | TableDto | MatrixDto; orderLinks: boolean }) {
+function LedgerSection({ section, orderLinks }: { section: LedgerDto; orderLinks: boolean }) {
   switch (section.kind) {
+    case 'metrics':
+      return (
+        <LedgerRow heading={section.heading}>
+          <Counts section={section} />
+        </LedgerRow>
+      );
     case 'list':
-      return <ListSection section={section} orderLinks={orderLinks} />;
-    case 'table':
-      return <TableSection section={section} />;
-    case 'matrix':
-      return <MatrixSection section={section} />;
+      return (
+        <LedgerRow heading={section.heading} count={section.items.length}>
+          <ItemList section={section} orderLinks={orderLinks} />
+        </LedgerRow>
+      );
+    case 'ranking':
+      return (
+        <LedgerRow heading={section.heading} count={section.rows.length}>
+          <Ranking section={section} />
+        </LedgerRow>
+      );
+    case 'breakdown':
+      return (
+        <LedgerRow heading={section.heading}>
+          <Breakdown section={section} />
+        </LedgerRow>
+      );
   }
 }
 
+const LEDGER = 'divide-y rounded-md border bg-card';
+
 function ReportBody({ report }: { report: ReportDto }) {
-  // Owner không có hồ sơ nhân viên nên không mở được trang duyệt đơn -> ẩn nút "Xem đơn".
+  // Owner không có hồ sơ nhân viên nên không mở được trang duyệt đơn -> ẩn link "View request".
   const orderLinks = useMe().employee !== null;
+  const { rates, breakdown, blocks, clear } = layoutOf(report.sections);
   return (
     <div className="@container flex flex-col gap-6">
-      {blocksOf(report.sections).map((block, i) => {
-        switch (block.kind) {
-          case 'band':
-            return <SnapshotBand key={i} sections={block.sections} />;
-          case 'charts':
-            // Chart cạnh nhau hai cột khi vùng nội dung từ 64rem; chart lẻ giữ nửa bề rộng cho thẳng lưới.
-            return (
-              <div key={i} className="grid items-start gap-6 @5xl:grid-cols-2">
-                {block.sections.map((section, j) =>
-                  section.kind === 'breakdown' ? (
-                    <BreakdownSection key={j} section={section} />
-                  ) : (
-                    <RankingSection key={j} section={section} />
-                  ),
-                )}
-              </div>
-            );
-          case 'single':
-            return <SingleSection key={i} section={block.section} orderLinks={orderLinks} />;
+      {(rates.length > 0 || breakdown !== undefined) && <Lead rates={rates} breakdown={breakdown} />}
+      {blocks.map((block, i) => {
+        if (block.kind === 'ledger') {
+          return (
+            <div key={i} className={LEDGER}>
+              {block.sections.map((section, j) => (
+                <LedgerSection key={j} section={section} orderLinks={orderLinks} />
+              ))}
+            </div>
+          );
         }
+        return block.section.kind === 'table' ? (
+          <TableSection key={i} section={block.section} />
+        ) : (
+          <MatrixSection key={i} section={block.section} />
+        );
       })}
+      {clear.length > 0 && (
+        <div className={cn(LEDGER, 'border-dashed bg-transparent')}>
+          <LedgerRow heading="Nothing to report">
+            <ul className="grid gap-x-4 gap-y-1.5 text-sm leading-normal text-muted-foreground @md:grid-cols-2 @3xl:grid-cols-3">
+              {clear.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
+          </LedgerRow>
+        </div>
+      )}
     </div>
   );
 }
@@ -611,11 +720,9 @@ function ReportToolbar({
       <div className="flex flex-col gap-2 @3xl:flex-row @3xl:items-center @3xl:justify-between @3xl:gap-4">
         <div role="group" aria-label="Switch report period" className="grid grid-cols-2 gap-1.5 @3xl:flex">
           <PeriodLink to={`/bao-cao/ngay/${date}`} current={period === 'ngay'}>
-            <CalendarDaysIcon className="size-4" aria-hidden="true" />
             Daily
           </PeriodLink>
           <PeriodLink to={`/bao-cao/tuan/${date}`} current={period === 'tuan'}>
-            <CalendarRangeIcon className="size-4" aria-hidden="true" />
             Weekly
           </PeriodLink>
         </div>
@@ -647,7 +754,7 @@ function ReportToolbar({
           </Button>
 
           {date !== today && (
-            <Button asChild variant="secondary" className="h-11 md:h-9">
+            <Button asChild variant="secondary" className="h-11 px-2.5 md:h-9 @lg:px-4">
               <Link to={`/bao-cao/${period}/${today}`}>Today</Link>
             </Button>
           )}
@@ -671,7 +778,7 @@ function ReportLoader({ period, date, ymd }: { period: Period; date: string; ymd
     <section>
       <PageHeader
         title={state.status === 'ready' ? state.data.title : title}
-        description="Track attendance rate, punctuality, violations, and pending requests"
+        description={periodNote(period, ymd)}
       />
       <ReportToolbar period={period} date={date} ymd={ymd} />
       {state.status === 'loading' && <LoadingState variant="report" />}

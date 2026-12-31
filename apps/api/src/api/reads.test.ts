@@ -591,7 +591,7 @@ describe('GET /api/reports/:period/:date', () => {
       expect(daily.title).toBe(LABELS.adminDaily.title(date));
       expect(headings(daily)).toEqual(expect.arrayContaining([LABELS.adminDaily.headings.notifications, LABELS.adminDaily.headings.pending]));
       const weekly = await load(get, 'tuan', ADMIN);
-      expect(weekly.title).toContain('(Admin)');
+      expect(weekly.title).toContain('Weekly attendance report');
       expect(headings(weekly)).toContain(LABELS.adminWeekly.headings.personnel);
       expect(kinds(daily)).toEqual(new Set(['metrics', 'breakdown', 'ranking', 'list']));
       expect(kinds(weekly)).toEqual(new Set(['metrics', 'breakdown', 'ranking', 'matrix', 'list']));
@@ -603,7 +603,7 @@ describe('GET /api/reports/:period/:date', () => {
       expect(daily.title).toBe(LABELS.adminDaily.title(date));
       expect(headings(daily)).toContain(LABELS.adminDaily.headings.notifications);
       const weekly = await load(get, 'tuan', OWNER_EMAIL);
-      expect(weekly.title).toContain('(Admin)');
+      expect(weekly.title).toContain('Weekly attendance report');
       expect(headings(weekly)).toContain(LABELS.adminWeekly.headings.personnel);
     });
 
@@ -652,7 +652,7 @@ describe('GET /api/reports/:period/:date', () => {
       expect(daily.title).toBe(LABELS.adminDaily.title(date));
       expect(headings(daily)).toContain(LABELS.adminDaily.headings.notifications);
       const weekly = await load(get, 'tuan', CEO);
-      expect(weekly.title).toContain('(Admin)');
+      expect(weekly.title).toContain('Weekly attendance report');
       expect(headings(weekly)).toContain(LABELS.adminWeekly.headings.personnel);
     });
   });
@@ -666,13 +666,13 @@ describe('GET /api/reports/:period/:date', () => {
       const res = await get(`/api/reports/ngay/${DAY}`, MEMBER);
       expect(res.status).toBe(200);
       expect(((await res.json()) as ReportDto).title).toBe(LABELS.adminDaily.title(formatDate(D)));
-      expect(await titleOf(get, MEMBER, 'tuan')).toContain('(Admin)');
+      expect(await titleOf(get, MEMBER, 'tuan')).toContain('Weekly attendance report');
     });
 
     test('owner có hồ sơ Head: báo cáo Admin toàn công ty, không phải báo cáo Unit', async () => {
       const { get } = setup('18:05', FIXTURE_EMPLOYEES, HEAD);
       expect(await titleOf(get, HEAD, 'ngay')).toBe(LABELS.adminDaily.title(formatDate(D)));
-      expect(await titleOf(get, HEAD, 'tuan')).toContain('(Admin)');
+      expect(await titleOf(get, HEAD, 'tuan')).toContain('Weekly attendance report');
     });
 
     test('owner có hồ sơ CEO: vẫn báo cáo Admin', async () => {
