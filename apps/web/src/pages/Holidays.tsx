@@ -54,7 +54,7 @@ const LOCKED_REASON = 'Before the previous month. Attendance for these days is n
 
 const daysLabel = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
-/** Khoảng ngày của dòng; dòng nhiều ngày có nút mở ra liệt kê từng ngày. */
+/** Khoảng ngày của dòng; dòng nhiều ngày có nút mở ra liệt kê từng ngày. Mũi tên, nút xóa và icon khóa thẳng một cột. */
 function RunDates({
   run,
   open,
@@ -71,12 +71,13 @@ function RunDates({
   if (run.days.length === 1) return formatDate(first.date);
   const listId = `holiday-${first.date}-days`;
   return (
-    <div className="flex flex-col gap-1.5 @max-[36rem]:items-end">
-      <span className="flex items-center gap-1">
+    <div className="flex w-fit flex-col gap-1.5">
+      <span className="flex items-center justify-between gap-1">
         {`${formatDate(first.date)} – ${formatDate(last.date)}`}
         <Button
           variant="ghost"
           size="icon-sm"
+          className="@max-[36rem]:-my-1.5 @max-[36rem]:size-11"
           aria-label={`${open ? 'Hide' : 'Show'} days of ${run.name}`}
           aria-expanded={open}
           aria-controls={listId}
@@ -88,7 +89,7 @@ function RunDates({
       {open && (
         <ul id={listId} className="flex flex-col gap-0.5 text-muted-foreground">
           {run.days.map((d) => (
-            <li key={d.date} className="flex items-center gap-1.5">
+            <li key={d.date} className="flex items-center justify-between gap-1.5">
               {formatLongDate(d.date)}
               {d.editable ? (
                 <Button
@@ -101,7 +102,7 @@ function RunDates({
                   <Trash2Icon aria-hidden="true" />
                 </Button>
               ) : (
-                <LockIcon role="img" aria-hidden={false} aria-label="Read-only" className="size-3.5" />
+                <LockIcon role="img" aria-hidden={false} aria-label="Read-only" className="mx-2.25 size-3.5 @max-[36rem]:mx-3.75" />
               )}
             </li>
           ))}

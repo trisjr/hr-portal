@@ -134,7 +134,7 @@ export function DataTable({
         </TableHeader>
         <TableBody>
           {rows.map((row, r) => (
-            <TableRow key={r} className="group hover:bg-accent">
+            <TableRow key={r} className="group bg-card hover:bg-accent has-aria-expanded:bg-muted">
               {row.map((cell, i) => {
                 const label = columns[i] ?? '';
                 const isAction = label === '';
@@ -153,7 +153,7 @@ export function DataTable({
                       data-label={label}
                       className={cn(
                         cellClass,
-                        'sticky left-0 bg-card font-medium text-foreground group-hover:bg-accent',
+                        'sticky left-0 bg-inherit font-medium text-foreground',
                       )}
                     >
                       {cell}
