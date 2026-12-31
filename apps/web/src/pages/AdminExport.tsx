@@ -1,25 +1,21 @@
 import { ADMIN_ONLY } from '@hr-portal/contract';
-import type { ActionResultDto, AdminTimesheetSyncDto } from '@hr-portal/contract';
+import type { ActionResultDto, AdminTimesheetSyncDto, HolidayDto, SwapWorkdayDto } from '@hr-portal/contract';
 import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
-import CalendarIcon from '~icons/solar/calendar-linear';
 import DownloadIcon from '~icons/solar/download-minimalistic-linear';
-import FileSpreadsheetIcon from '~icons/solar/file-spreadsheet-linear';
-import Loader2Icon from '~icons/solar/loader-linear';
 import RefreshCwIcon from '~icons/solar/refresh-linear';
-import { useRef, useState, type FormEvent } from 'react';
+import { Fragment, useId, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
 import { api } from '@/api';
 import { FormField } from '@/components/FormField';
 import { ViewCard } from '@/components/ViewCard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
-import { Separator } from '@/components/ui/separator';
-import { todayVn } from '@/lib/format';
+import { formatDateTime, todayVn } from '@/lib/format';
+import { useApi } from '@/lib/use-api';
+import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
 import { Forbidden } from './Forbidden';
 
@@ -52,11 +48,237 @@ function toApiMonth(text: string): string | null {
   return month >= 1 && month <= 12 ? `${match[2]}-${String(month).padStart(2, '0')}` : null;
 }
 
-function normalizedDisplayMonth(text: string): string | null {
-  const apiMonth = toApiMonth(text);
-  if (apiMonth === null) return null;
-  const [year, month] = apiMonth.split('-');
-  return `${month}/${year}`;
+const pad = (n: number) => String(n).padStart(2, '0');
+
+const monthName = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+
+/**
+ * Trạng thái của tháng `YYYY-MM` so với giờ chốt (GLOSSARY: Chốt tháng) và điều HR cần biết trước khi xuất. Giờ chốt là
+ * 10:30 ngày 1 tháng sau, như `monthClosesAt` của API.
+ */
+function monthState(month: string, today: string): { label: string; tone: string; text: string } {
+  const [year = 0, m = 0] = month.split('-').map(Number);
+  const closesAt = `${m === 12 ? `${year + 1}-01` : `${year}-${pad(m + 1)}`}-01T10:30:00+07:00`;
+  const at = formatDateTime(closesAt);
+  if (month > today.slice(0, 7)) {
+    return { label: 'Not started', tone: 'text-muted-foreground', text: 'This month has not started, so every shift in the file is blank.' };
+  }
+  if (Date.now() < Date.parse(closesAt)) {
+    return {
+      label: 'In progress',
+      tone: 'text-foreground',
+      text: `Covers every day up to today; shifts without a code yet show as Pending. The month closes on ${at}, and that file is sent to every Admin.`,
+    };
+  }
+  return {
+    label: 'Closed',
+    tone: 'text-info',
+    text: `Closed on ${at}. Export again if requests, leave, holidays or swap workdays changed after that. Edits made by hand in an earlier file are not included.`,
+  };
+}
+
+/** Một ngày trong file: đã có mã, Ngày lễ (mã `L`), chưa tới nên để trống, hoặc cuối tuần. */
+type DayKind = 'filled' | 'holiday' | 'ahead' | 'weekend';
+
+/** Các ngày của tháng `YYYY-MM`, xét cùng thứ tự với `excelCell` của API (`export/month-rows.ts`). */
+function daysOf(month: string, today: string, holidays: HolidayDto[], swapWorkdays: SwapWorkdayDto[]): DayKind[] {
+  return Array.from({ length: dayCount(month) }, (_, i) => {
+    const date = `${month}-${pad(i + 1)}`;
+    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+    if ((weekday === 0 || weekday === 6) && !swapWorkdays.some((s) => s.date === date)) return 'weekend';
+    if (date > today) return 'ahead';
+    return holidays.some((h) => h.date === date) ? 'holiday' : 'filled';
+  });
+}
+
+function dayCount(month: string): number {
+  const [year = 0, m = 0] = month.split('-').map(Number);
+  return new Date(Date.UTC(year, m, 0)).getUTCDate();
+}
+
+const MODULE: Record<DayKind, string> = {
+  filled: 'h-5 bg-info',
+  holiday: 'h-5 border border-info-border bg-info-soft',
+  ahead: 'h-5 bg-chart-track',
+  // Cuối tuần chỉ là một vạch, nên các tuần tách nhau như module của detector.
+  weekend: 'h-0.5 self-center bg-chart-track',
+};
+
+const LEGEND: [kind: DayKind, label: string][] = [
+  ['filled', 'Working days in the file'],
+  ['holiday', 'Holidays, coded L'],
+  ['ahead', 'Not reached yet'],
+  ['weekend', 'Weekend'],
+];
+
+/**
+ * Dải tháng: mỗi cột một ngày, hai hàng AM và PM, đúng các cột của sheet `Monthly_Detail`. Gạch dưới cột là hôm nay.
+ * `days = null`: chưa có tháng hoặc lịch nghỉ đang tải, vẽ rãnh trống cùng cỡ để trang không nhảy.
+ */
+function MonthStrip({ days, length, today }: { days: DayKind[] | null; length: number; today: number | null }) {
+  const cells = days ?? Array.from({ length }, (): DayKind => 'ahead');
+  return (
+    <div className="px-3.5 py-4" aria-busy={days === null || undefined}>
+      <div
+        aria-hidden="true"
+        className="grid gap-0.5"
+        style={{ gridTemplateColumns: `1.75rem repeat(${cells.length}, minmax(0, 1fr))` }}
+      >
+        {['AM', 'PM'].map((shift) => (
+          <Fragment key={shift}>
+            <span className="self-center font-mono text-[11px] text-muted-foreground">{shift}</span>
+            {cells.map((kind, i) => (
+              <span key={i} className={cn('rounded-sm motion-safe:transition-colors motion-safe:duration-150', MODULE[kind])} />
+            ))}
+          </Fragment>
+        ))}
+        <span />
+        {cells.map((_, i) => (
+          <span
+            key={i}
+            className={cn(
+              'flex justify-center border-t-2 border-transparent pt-0.5 font-mono text-[11px] leading-4 text-muted-foreground tabular-nums',
+              i + 1 === today && 'border-foreground text-foreground',
+            )}
+          >
+            {/* Panel hẹp chỉ đủ chỗ cho số đầu mỗi tuần. */}
+            <span className={cn(i % 7 !== 0 && 'invisible @xl:visible')}>{i + 1}</span>
+          </span>
+        ))}
+      </div>
+      <ul className={cn('mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-subtle-foreground', days === null && 'invisible')}>
+        {LEGEND.map(([kind, label]) => {
+          const count = cells.filter((k) => k === kind).length;
+          if (count === 0) return null;
+          return (
+            <li key={kind} className="flex items-baseline gap-2">
+              <span aria-hidden="true" className="flex size-2.5 items-center self-center">
+                <span className={cn('w-full rounded-sm', MODULE[kind], kind !== 'weekend' && 'h-full')} />
+              </span>
+              {label}
+              <span className="font-mono text-foreground tabular-nums">{count}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** Dải tháng theo lịch nghỉ của năm; đặt `key` theo năm. Không tải được lịch thì không vẽ, vì vẽ theo T2–T6 có thể sai. */
+function MonthCoverage({ month, today }: { month: string; today: string }) {
+  const year = month.slice(0, 4);
+  const holidays = useApi<HolidayDto[]>(`/api/holidays?year=${year}`);
+  const swapWorkdays = useApi<SwapWorkdayDto[]>(`/api/swap-workdays?year=${year}`);
+  if (holidays.state.status === 'error' || swapWorkdays.state.status === 'error') {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-4 text-sm text-muted-foreground">
+        Unable to load the holiday calendar. You can still export.
+        <Button
+          variant="outline"
+          className="h-11 md:h-9"
+          onClick={() => {
+            holidays.retry();
+            swapWorkdays.retry();
+          }}
+        >
+          Retry
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <MonthStrip
+      days={
+        holidays.state.status === 'ready' && swapWorkdays.state.status === 'ready'
+          ? daysOf(month, today, holidays.state.data, swapWorkdays.state.data)
+          : null
+      }
+      length={dayCount(month)}
+      today={today.startsWith(month) ? Number(today.slice(8)) : null}
+    />
+  );
+}
+
+/** Ba sheet của file, đúng tên trong `SHEET_NAMES` (`apps/api/src/export/columns.ts`). */
+const SHEETS = [
+  {
+    name: 'Attendance_Summary',
+    holds: 'One row per person: work total, days per code, late count, shortfall minutes and deducted work. Pending shifts are listed below.',
+  },
+  { name: 'Monthly_Detail', holds: 'One row per person, with the code of every AM and PM shift.' },
+  { name: 'Adjustment_Log', holds: 'Every change made to a recorded shift, then every request of the month.' },
+];
+
+/** File của tháng đang chọn gồm gì: trạng thái chốt, dải tháng và ba sheet. `month = null`: ô tháng chưa đúng dạng. */
+function FileContents({ month }: { month: string | null }) {
+  const headingId = useId();
+  const today = todayVn();
+  const state = month === null ? null : monthState(month, today);
+  return (
+    <section aria-labelledby={headingId} className="@container divide-y rounded-md border bg-card">
+      <div className="px-3.5 py-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id={headingId} className="text-lg leading-snug">
+            {month === null ? 'No month selected' : monthName.format(new Date(`${month}-01T00:00:00Z`))}
+          </h2>
+          {state !== null && <p className={cn('label-caps shrink-0', state.tone)}>{state.label}</p>}
+        </div>
+        <p className="mt-1 min-h-10 max-w-[70ch] text-sm text-muted-foreground">
+          {state === null ? 'Enter a month as MM/YYYY to see what the file covers.' : state.text}
+        </p>
+      </div>
+      {month === null ? (
+        <MonthStrip days={null} length={31} today={null} />
+      ) : (
+        <MonthCoverage key={month.slice(0, 4)} month={month} today={today} />
+      )}
+      <div className="px-3.5 py-3">
+        <h3 className="label-caps text-label">Sheets in the file</h3>
+        <dl className="mt-2 flex flex-col gap-3 text-sm @xl:gap-2">
+          {SHEETS.map((sheet) => (
+            <div key={sheet.name} className="grid gap-x-4 gap-y-0.5 @xl:grid-cols-[10rem_minmax(0,1fr)]">
+              <dt className="font-mono text-[13px] leading-5">{sheet.name}</dt>
+              <dd className="text-subtle-foreground">{sheet.holds}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+}
+
+/** Nút chọn nhanh một tháng: đang chọn thì viền Amber Edge, nền amber mềm như `FilterChip`. */
+function MonthButton({
+  label,
+  month,
+  pressed,
+  disabled,
+  onPick,
+}: {
+  label: string;
+  month: string;
+  pressed: boolean;
+  disabled: boolean;
+  onPick: (month: string) => void;
+}) {
+  return (
+    <Button
+      variant="outline"
+      aria-pressed={pressed}
+      disabled={disabled}
+      className={cn(
+        'h-11 flex-1 px-1.5 text-[13px] md:h-9',
+        pressed &&
+          'border-primary-edge bg-primary-soft text-primary-soft-foreground hover:bg-primary-soft hover:text-primary-soft-foreground',
+      )}
+      onClick={() => onPick(month)}
+    >
+      <span>
+        {label} <span className="font-mono text-xs tabular-nums">({month})</span>
+      </span>
+    </Button>
+  );
 }
 
 function ExportForm() {
@@ -69,12 +291,18 @@ function ExportForm() {
 
   const currentLabel = currentMonthLabel();
   const prevLabel = previousMonthLabel();
-  const parsedDisplay = normalizedDisplayMonth(month);
+  const apiMonth = toApiMonth(month);
+
+  // Kết quả là của tháng đã xuất: đổi tháng thì bỏ, để không đọc nhầm là tháng mới đã xuất.
+  const pick = (value: string) => {
+    setMonth(value);
+    setError(null);
+    setOutcome(null);
+  };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    const apiMonth = toApiMonth(month);
     if (apiMonth === null) {
       setError(BAD_MONTH);
       inputRef.current?.focus();
@@ -88,16 +316,8 @@ function ExportForm() {
     api
       .post<ActionResultDto>('/api/admin/export', { month: apiMonth })
       .then(
-        (result) => {
-          setOutcome({ round: next, result });
-          if (result.kind === 'view') toast.success('Timesheet file generated.');
-          else toast.error(result.text);
-        },
-        (err: unknown) => {
-          const msg = err instanceof Error ? err.message : String(err);
-          setOutcome({ round: next, error: msg });
-          toast.error(msg);
-        },
+        (result) => setOutcome({ round: next, result }),
+        (err: unknown) => setOutcome({ round: next, error: err instanceof Error ? err.message : String(err) }),
       )
       .finally(() => setBusy(false));
   };
@@ -110,140 +330,56 @@ function ExportForm() {
         : outcome.result.kind === 'message'
           ? outcome.result.text
           : null;
+  const view = outcome !== null && 'result' in outcome && outcome.result.kind === 'view' ? outcome.result.view : null;
 
   return (
-    <div className="grid max-w-4xl gap-6 lg:grid-cols-12">
-      <Card className="gap-5 py-5 shadow-2xs lg:col-span-7">
-        <CardHeader className="px-5">
-          <CardTitle className="text-base">Select timesheet period</CardTitle>
-          <CardDescription className="text-xs">
-            Quick-select a month or enter a period in MM/YYYY format to generate the Excel file.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="px-5">
-          <form onSubmit={submit} noValidate className="flex flex-col gap-5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Quick select:</span>
-              <Button
-                type="button"
-                variant={month.trim() === currentLabel ? 'secondary' : 'outline'}
-                size="sm"
-                onClick={() => {
-                  setMonth(currentLabel);
-                  setError(null);
-                }}
-              >
-                <CalendarIcon className="size-3.5" aria-hidden="true" />
-                This month ({currentLabel})
-              </Button>
-              <Button
-                type="button"
-                variant={month.trim() === prevLabel ? 'secondary' : 'outline'}
-                size="sm"
-                onClick={() => {
-                  setMonth(prevLabel);
-                  setError(null);
-                }}
-              >
-                Last month ({prevLabel})
-              </Button>
-            </div>
+    <div className="@container">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 sm:gap-4 @4xl:grid-cols-[22rem_minmax(0,1fr)] @4xl:gap-8">
+        <form onSubmit={submit} noValidate className="flex flex-col gap-4 rounded-md border border-primary-edge bg-card p-3.5">
+          <div role="group" aria-label="Quick select" className="flex flex-wrap gap-2">
+            <MonthButton label="This month" month={currentLabel} pressed={month.trim() === currentLabel} disabled={busy} onPick={pick} />
+            <MonthButton label="Last month" month={prevLabel} pressed={month.trim() === prevLabel} disabled={busy} onPick={pick} />
+          </div>
 
-            <FormField
-              label="Month (MM/YYYY)"
+          <FormField label="Month (MM/YYYY)" required error={error}>
+            <Input
+              ref={inputRef}
+              type="text"
+              name="month"
+              autoComplete="off"
+              inputMode="numeric"
               required
-              hint="Example: 11/2026 or 01/2027."
-              error={error}
-            >
-              <Input
-                ref={inputRef}
-                type="text"
-                name="month"
-                autoComplete="off"
-                inputMode="numeric"
-                required
-                placeholder="MM/YYYY"
-                value={month}
-                onChange={(e) => {
-                  setMonth(e.target.value);
-                  setError(null);
-                }}
-                className="font-mono tabular-nums"
-              />
-            </FormField>
+              readOnly={busy}
+              placeholder="MM/YYYY"
+              value={month}
+              onChange={(e) => pick(e.target.value)}
+              className="font-mono tabular-nums"
+            />
+          </FormField>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Button type="submit" size="lg" loading={busy} className="w-full sm:w-auto">
-                <DownloadIcon aria-hidden="true" />
-                Export timesheet
-              </Button>
-              {busy && (
-                <p role="status" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-                  <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-                  Generating…
-                </p>
-              )}
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+          {/* Xuất xong thì bước tiếp theo là mở file: nút amber chuyển sang link đó. */}
+          <Button type="submit" size="lg" variant={view === null ? 'default' : 'outline'} loading={busy} className="w-full">
+            <DownloadIcon aria-hidden="true" />
+            Export timesheet
+          </Button>
 
-      <div className="flex flex-col gap-4 lg:col-span-5">
-        <Card className="gap-4 py-5 shadow-2xs">
-          <CardHeader className="px-5">
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-              <FileSpreadsheetIcon className="size-4 text-primary-ink" aria-hidden="true" />
-              Export details
-            </CardTitle>
-            <CardDescription className="text-xs">Summary before generating the timesheet</CardDescription>
-          </CardHeader>
-          <Separator />
-          <CardContent className="px-5">
-            <dl className="flex flex-col gap-3 text-sm">
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Period</dt>
-                <dd className="font-semibold text-foreground tabular-nums">
-                  {parsedDisplay !== null ? parsedDisplay : 'Invalid format'}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">File format</dt>
-                <dd>
-                  <Badge variant="outline">Excel (.xlsx)</Badge>
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Scope</dt>
-                <dd className="font-medium text-foreground">All personnel</dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Status</dt>
-                <dd>
-                  {busy ? (
-                    <Badge variant="info">Generating</Badge>
-                  ) : outcome !== null && 'result' in outcome && outcome.result.kind === 'view' ? (
-                    <Badge variant="success">Exported</Badge>
-                  ) : (
-                    <Badge variant="secondary">Ready</Badge>
-                  )}
-                </dd>
-              </div>
-            </dl>
-          </CardContent>
-        </Card>
+          <div role="status" className="empty:hidden">
+            {busy && <p className="text-sm text-muted-foreground">Generating…</p>}
+            {outcome !== null && view !== null && (
+              <ViewCard key={outcome.round} view={view} returnTo="/admin/xuat-cong" onResult={noop} />
+            )}
+          </div>
+          {failure !== null && (
+            <Alert variant="destructive">
+              <AlertTriangleIcon aria-hidden="true" />
+              <AlertDescription className="min-w-0 wrap-anywhere">
+                <p>{failure}</p>
+              </AlertDescription>
+            </Alert>
+          )}
+        </form>
 
-        {failure !== null && (
-          <Alert variant="destructive">
-            <AlertTriangleIcon aria-hidden="true" />
-            <AlertDescription>
-              <p>{failure}</p>
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {outcome !== null && 'result' in outcome && outcome.result.kind === 'view' && (
-          <ViewCard key={outcome.round} view={outcome.result.view} returnTo="/admin/xuat-cong" onResult={noop} />
-        )}
+        <FileContents month={apiMonth} />
       </div>
     </div>
   );
@@ -254,6 +390,7 @@ function ExportForm() {
  * Nhóm Admin trên Teams, nên trang chỉ báo đã bắt đầu hoặc lỗi (đang có lượt sync chạy).
  */
 function TimesheetSyncCard() {
+  const headingId = useId();
   const [busy, setBusy] = useState(false);
 
   const sync = () => {
@@ -269,20 +406,23 @@ function TimesheetSyncCard() {
   };
 
   return (
-    <Card className="mt-6 max-w-4xl gap-4 py-5 shadow-2xs">
-      <CardHeader className="px-5">
-        <CardTitle className="text-base">Sync timesheet to SharePoint</CardTitle>
-        <CardDescription className="text-xs">
-          Runs automatically at 23:00 every day. Sync now to push changed rows from the start of last month to today.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="px-5">
-        <Button type="button" variant="outline" loading={busy} onClick={sync}>
+    <section aria-labelledby={headingId} className="@container mt-6 rounded-md border bg-card">
+      <div className="flex flex-col items-start gap-3 p-3.5 @xl:flex-row @xl:items-center @xl:justify-between @xl:gap-8">
+        <div>
+          <h2 id={headingId} className="text-[0.9375rem] leading-snug">
+            Sync timesheet to SharePoint
+          </h2>
+          <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">
+            Copies punch times and worked hours, not the Excel file. Runs every day at 23:00; sync now to push changed rows from the start of last
+            month to today.
+          </p>
+        </div>
+        <Button variant="outline" loading={busy} onClick={sync} className="h-11 shrink-0 md:h-9">
           <RefreshCwIcon aria-hidden="true" />
           Sync now
         </Button>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }
 
@@ -292,11 +432,7 @@ export function ExportPage() {
   if (!me.can.adminRights) return <Forbidden message={ADMIN_ONLY} />;
   return (
     <section>
-      <PageHeader
-        title="Export timesheet"
-        badge={<Badge variant="primary">HR Admin</Badge>}
-        description="Compile and download monthly detailed timesheets for payroll"
-      />
+      <PageHeader title="Export timesheet" description="Excel file with everyone's shift codes and work totals for one month" />
       <ExportForm />
       {me.timesheetSyncEnabled === true && <TimesheetSyncCard />}
     </section>
