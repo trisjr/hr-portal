@@ -12,11 +12,12 @@ import type {
   ShiftStatusDto,
 } from '@hr-portal/contract';
 import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
-import ArrowRightIcon from '~icons/solar/arrow-right-linear';
+import ArrowLeftIcon from '~icons/solar/alt-arrow-left-linear';
 import CheckCircle2Icon from '~icons/solar/check-circle-linear';
 import CheckIcon from '~icons/solar/check-linear';
 import ChevronDownIcon from '~icons/solar/alt-arrow-down-linear';
 import LockIcon from '~icons/solar/lock-keyhole-minimalistic-linear';
+import PlusIcon from '~icons/solar/add-linear';
 import SearchIcon from '~icons/solar/magnifier-linear';
 import TrashIcon from '~icons/solar/trash-bin-trash-linear';
 import UserCheckIcon from '~icons/solar/user-check-linear';
@@ -27,6 +28,7 @@ import { Link, useSearchParams } from 'react-router';
 
 import { ApiHttpError } from '@/api';
 import { FormField } from '@/components/FormField';
+import { ShiftBar } from '@/components/ShiftBar';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -39,7 +41,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { ErrorState, LoadingState } from '@/components/ui/states';
 import { Textarea } from '@/components/ui/textarea';
-import { formatDate, formatTime, todayVn } from '@/lib/format';
+import { formatDate, formatTime, minutesOf, todayVn, vnMinutes } from '@/lib/format';
 import { SHIFT_LABELS, SHIFT_STATUS_BADGES, SLOT_LABELS } from '@/lib/labels';
 import { useAction } from '@/lib/use-action';
 import { useApi } from '@/lib/use-api';
@@ -55,10 +57,18 @@ type InScopeDay = Extract<Row['days'][number], { outOfScope: false }>;
 /** Kết quả lượt gửi gần nhất: ghi xong (câu server trả), hoặc lời từ chối hay lỗi của server. */
 type Outcome = { kind: 'done'; slot: Slot; lines: string[] } | { kind: 'problem'; text: string };
 
+interface Shift {
+  name: ShiftName;
+  /** Tên ngắn khi bảng xếp chồng, như Attendance detail. */
+  short: 'AM' | 'PM';
+  hours: keyof Hours;
+  slots: [Slot, Slot];
+}
+
 /** Hai ca theo thứ tự trong ngày, mỗi ca một mốc In rồi một mốc Out. */
-const SHIFTS: { name: ShiftName; hours: keyof Hours; slots: [Slot, Slot] }[] = [
-  { name: 'MORNING', hours: 'morning', slots: ['inMorning', 'outMorning'] },
-  { name: 'AFTERNOON', hours: 'afternoon', slots: ['inAfternoon', 'outAfternoon'] },
+const SHIFTS: Shift[] = [
+  { name: 'MORNING', short: 'AM', hours: 'morning', slots: ['inMorning', 'outMorning'] },
+  { name: 'AFTERNOON', short: 'PM', hours: 'afternoon', slots: ['inAfternoon', 'outAfternoon'] },
 ];
 
 /** Ca nghỉ (P, Ô, KL, L): chấm hộ cho mọi người bỏ qua người nghỉ, nên họ không tính là thiếu mốc. */
@@ -68,6 +78,7 @@ const OFF_SHIFT: ReadonlySet<ShiftStatusDto> = new Set<ShiftStatusDto>([
   'KL',
   'L',
 ]);
+const isOff = (status: ShiftStatusDto | null): status is ShiftStatusDto => status !== null && OFF_SHIFT.has(status);
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const LIST_FOLD = 10;
@@ -82,10 +93,6 @@ const shortDay = (date: string) => `${WEEKDAYS[dayOfWeek(date)] ?? ''} ${formatD
 /** `Mon 07/12/2026`. */
 const longDay = (date: string) => `${WEEKDAYS[dayOfWeek(date)] ?? ''} ${formatDate(date)}`;
 const people = (n: number) => (n === 1 ? '1 person' : `${n} people`);
-const minutesOf = (hhmm: string) => {
-  const [h = 0, m = 0] = hhmm.split(':').map(Number);
-  return h * 60 + m;
-};
 /** Giờ VN lúc này, `HH:MM`; hàm riêng để không gọi đồng hồ ngay trong thân component. */
 const clockNow = () => formatTime(new Date().toISOString());
 
@@ -313,7 +320,7 @@ function PersonPicker({
 function Panels({ children, decision }: { children: ReactNode; decision: ReactNode }) {
   return (
     <div className="@container">
-      <div className="grid items-start gap-3 sm:gap-4 @4xl:grid-cols-[minmax(0,1fr)_22rem] @4xl:gap-8">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 sm:gap-4 @4xl:grid-cols-[minmax(0,1fr)_22rem] @4xl:gap-8">
         <div className="flex min-w-0 flex-col gap-3 sm:gap-4">{children}</div>
         {decision}
       </div>
@@ -321,63 +328,66 @@ function Panels({ children, decision }: { children: ReactNode; decision: ReactNo
   );
 }
 
-/** Panel ghi mốc: nhãn là việc sẽ làm, mô tả là người và ngày; viền Amber Edge khi đang mời bấm. */
+/** Panel ghi mốc: tiêu đề là việc sẽ làm, mô tả là người và ngày; viền Amber Edge khi đang mời bấm. */
 function DecisionPanel({
-  label,
+  title,
   description,
   invites = false,
   children,
 }: {
-  label: string;
-  description?: ReactNode;
+  title: string;
+  description: string;
   invites?: boolean;
   children: ReactNode;
 }) {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className={cn('rounded-md border bg-card @4xl:sticky @4xl:top-20', invites && 'border-primary-edge')}>
-      <div className="px-3.5 py-2">
-        <h2 id={headingId} className="label-caps text-label">
-          {label}
+      <div className="px-4 py-3.5">
+        <h2 id={headingId} className="text-lg leading-snug">
+          {title}
         </h2>
-        {description !== undefined && <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>}
+        <p className="mt-0.5 text-sm text-subtle-foreground">{description}</p>
       </div>
-      <div className="flex flex-col gap-3 border-t px-3.5 py-3.5">{children}</div>
+      <div className="flex flex-col gap-4 border-t p-4">{children}</div>
     </section>
   );
 }
 
-/** Panel mốc: nhãn kèm số đọc bên phải, một dòng mô tả, rồi thân panel. */
-function PunchPanel({ label, readout, description, children }: { label: string; readout?: string; description?: string; children: ReactNode }) {
+/** Chỗ của panel ghi mốc khi chưa chọn mốc nào: viền đứt, không nền, để không trông như một form. */
+function PickFirst({ children }: { children: ReactNode }) {
+  return <p className="rounded-md border border-dashed border-input px-4 py-6 text-center text-sm text-balance text-muted-foreground">{children}</p>;
+}
+
+/** Một phần của trang: tiêu đề, một dòng nói tình hình và bước tiếp theo, `aside` căn phải, rồi các panel. */
+function Section({ title, description, aside, children }: { title: string; description?: string; aside?: ReactNode; children: ReactNode }) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="@container rounded-md border bg-card">
-      <div className="px-3.5 py-2">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 id={headingId} className="label-caps text-label">
-            {label}
+    <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0">
+          <h2 id={headingId} className="text-lg leading-snug">
+            {title}
           </h2>
-          {readout !== undefined && <p className="label-caps shrink-0 text-muted-foreground">{readout}</p>}
+          {description !== undefined && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
         </div>
-        {description !== undefined && <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>}
+        {aside}
       </div>
       {children}
     </section>
   );
 }
 
-/** Hai khối ca (cạnh nhau khi panel rộng từ 42rem) trong một nhóm radio: mỗi mốc là một dòng chọn. */
-function SlotGroups({
-  hours,
+/** Mỗi ca một panel, cả hai trong một nhóm radio: `renderHead` ở trên, dưới là ô In bên trái và ô Out bên phải. */
+function ShiftPanels({
   value,
   onValue,
-  badges,
+  renderHead,
   renderSlot,
 }: {
-  hours: Hours;
   value: Slot | null;
   onValue: (slot: Slot) => void;
-  badges?: Partial<Record<ShiftName, ShiftStatusDto | null>>;
+  renderHead: (shift: Shift) => ReactNode;
   renderSlot: (slot: Slot) => ReactNode;
 }) {
   return (
@@ -387,62 +397,73 @@ function SlotGroups({
         if (isSlot(v)) onValue(v);
       }}
       aria-label="Punch"
-      className="grid gap-0 divide-y border-t @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0"
     >
-      {SHIFTS.map((shift) => {
-        const status = badges?.[shift.name] ?? null;
-        const h = hours[shift.hours];
-        return (
-          <div key={shift.name} role="group" aria-label={`${SHIFT_LABELS[shift.name]} shift`} className="min-w-0">
-            <div className="flex min-h-10 items-center justify-between gap-3 border-b px-3.5 py-2">
-              <p className="label-caps min-w-0 text-label">
-                {SHIFT_LABELS[shift.name]} shift
-                <span className="text-muted-foreground">
-                  {' · '}
-                  {h.start}–{h.end}
-                </span>
-              </p>
-              {status !== null && <Badge variant={SHIFT_STATUS_BADGES[status].variant}>{SHIFT_STATUS_BADGES[status].text}</Badge>}
-            </div>
-            <div className="divide-y">{shift.slots.map((slot) => renderSlot(slot))}</div>
-          </div>
-        );
-      })}
+      {SHIFTS.map((shift) => (
+        <div key={shift.name} role="group" aria-label={`${SHIFT_LABELS[shift.name]} shift`} className="flex min-w-0 flex-col gap-3 rounded-md border bg-card p-3.5 sm:p-4">
+          {renderHead(shift)}
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">{shift.slots.map((slot) => renderSlot(slot))}</div>
+        </div>
+      ))}
     </RadioGroup>
   );
 }
 
-/** Một mốc chọn được: cả dòng là vùng bấm của radio; đang chọn thì nền amber mềm, viền Amber Edge. */
-function SlotRow({
+/**
+ * Một mốc chọn được: cả ô là radio (phủ trong suốt lên trên). Chấm như Attendance detail: Track Cyan đã ghi, vòng rỗng còn
+ * thiếu, Amber Ink đang điền; góc phải là việc sẽ làm khi bấm, thành dấu check khi đang chọn.
+ */
+function SlotTile({
   slot,
   selected,
+  missing,
+  fresh = false,
   disabled = false,
+  verb,
   name,
   children,
 }: {
   slot: Slot;
   selected: boolean;
+  missing: boolean;
+  /** Vừa ghi ở trang này. */
+  fresh?: boolean;
   disabled?: boolean;
+  verb: string;
   /** Tên đọc cho trình đọc màn hình, đủ mốc, giờ và nguồn; phần hiện ra thì ẩn khỏi cây truy cập. */
   name: string;
   children: ReactNode;
 }) {
   return (
-    <label
+    <div
       className={cn(
-        'flex min-h-15 items-center gap-3 px-3.5 py-2.5 transition-colors duration-150 ease-out has-focus-visible:relative has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-inset',
-        disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-accent',
-        selected && 'bg-primary-soft ring-1 ring-primary-edge ring-inset hover:bg-primary-soft',
+        'relative min-w-0 rounded-md border px-3 py-2.5 transition-colors duration-150 ease-out has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring sm:px-3.5 sm:py-3',
+        disabled ? 'bg-muted/60' : 'border-input bg-card hover:bg-accent',
+        missing && !disabled && 'border-dashed',
+        fresh && 'border-info-border bg-info-soft hover:bg-info-soft',
+        selected && 'border-solid border-primary-edge bg-primary-soft ring-1 ring-primary-edge hover:bg-primary-soft',
       )}
     >
-      <RadioGroupItem value={slot} disabled={disabled} aria-label={name} />
-      <span aria-hidden="true" className={cn('label-caps w-8 shrink-0 text-muted-foreground', disabled && 'opacity-60')}>
-        {isIn(slot) ? 'In' : 'Out'}
-      </span>
-      <span aria-hidden="true" className="flex min-w-0 flex-col gap-0.5">
+      <RadioGroupItem
+        value={slot}
+        disabled={disabled}
+        aria-label={name}
+        className="absolute inset-0 aspect-auto size-full cursor-pointer rounded-md opacity-0 disabled:opacity-0"
+      />
+      <div aria-hidden="true" className="flex min-w-0 flex-col gap-1">
+        <div className="flex h-5 items-center gap-2 text-sm">
+          <span
+            className={cn('size-2 shrink-0 rounded-full', selected ? 'bg-primary-ink' : missing ? 'border border-muted-foreground' : 'bg-info')}
+          />
+          <span className="font-medium">{isIn(slot) ? 'In' : 'Out'}</span>
+          {selected ? (
+            <CheckIcon className="ml-auto size-4 shrink-0 text-primary-ink" />
+          ) : (
+            !disabled && <span className={cn('ml-auto text-[13px]', missing ? 'font-medium text-primary-ink' : 'text-muted-foreground')}>{verb}</span>
+          )}
+        </div>
         {children}
-      </span>
-    </label>
+      </div>
+    </div>
   );
 }
 
@@ -486,6 +507,13 @@ function PunchForm({
   const [errors, setErrors] = useState<{ time?: string; reason?: string }>({});
   const timeRef = useRef<HTMLInputElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Màn hẹp: form đứng dưới các ca, chọn mốc xong thì cuộn tới nó; form đang thấy đủ (desktop) thì không cuộn.
+  useEffect(() => {
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    formRef.current?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+  }, []);
 
   /** Kiểm ô lý do (và ô giờ nếu cần), báo lỗi ở ô đầu tiên thiếu; đủ thì `send`. */
   const check = (needsTime: boolean, send: () => void) => {
@@ -506,7 +534,7 @@ function PunchForm({
   };
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+    <form ref={formRef} onSubmit={submit} noValidate className="flex scroll-mt-40 scroll-mb-24 flex-col gap-4">
       <FormField label="Time" required hint={hint} error={errors.time}>
         <Input
           ref={timeRef}
@@ -517,7 +545,7 @@ function PunchForm({
             onTime(e.target.value);
             setErrors((prev) => ({ ...prev, time: undefined }));
           }}
-          className="font-mono tabular-nums"
+          className="h-12 font-mono text-xl font-semibold tabular-nums md:h-12 md:text-xl"
         />
       </FormField>
       {warning !== null && (
@@ -533,7 +561,7 @@ function PunchForm({
           ref={reasonRef}
           name="reason"
           maxLength={500}
-          rows={2}
+          rows={3}
           placeholder="What happened, and who confirmed it?"
           value={reason}
           onChange={(e) => {
@@ -557,13 +585,20 @@ function PunchForm({
       </Button>
       {note !== undefined && <p className="text-[13px] text-muted-foreground">{note}</p>}
       {remove !== undefined && (
-        <>
-          <Button type="button" variant="outline" size="lg" disabled={busy} className="w-full" onClick={() => check(false, remove.onRemove)}>
+        <div className="flex flex-col gap-2 border-t pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            disabled={busy}
+            className="w-full text-destructive hover:bg-destructive-soft hover:text-destructive-soft-foreground"
+            onClick={() => check(false, remove.onRemove)}
+          >
             <TrashIcon aria-hidden="true" />
             {remove.label}
           </Button>
           <p className="text-[13px] text-muted-foreground">Wrong time? Replace it with the right time instead of removing it.</p>
-        </>
+        </div>
       )}
     </form>
   );
@@ -591,25 +626,130 @@ const linkClass = 'font-medium text-primary-ink underline-offset-4 hover:underli
 const linesOf = (result: Extract<ActionResultDto, { kind: 'view' }>, fallback: string) =>
   result.view.kind === 'notice' && result.view.lines.length > 0 ? result.view.lines : [fallback];
 
-/** One person khi chưa chọn ai. */
-function NoPerson({ workDate }: { workDate: string }) {
+/** Các mốc một người còn thiếu trong ngày; bỏ ca nghỉ và ca hôm nay chưa có trạng thái (khung bấm còn mở). */
+function missingSlots(row: Row, workDate: string, today: string): Slot[] {
+  const day = dayOf(row);
+  if (day === null) return [];
+  return SHIFTS.flatMap((shift) => {
+    const status = day.shiftStatus[shift.name];
+    if (isOff(status) || (status === null && workDate === today)) return [];
+    return shift.slots.filter((s) => day.punches[s].time === null);
+  });
+}
+
+const HEAD = 'label-caps px-3 text-left whitespace-nowrap text-muted-foreground';
+/** Bảng xếp chồng khi hẹp dưới 42rem: tên một dòng, dưới là lưới hai cột In, Out của từng ca. */
+const STACK_CELL = '@max-2xl:flex @max-2xl:min-h-11 @max-2xl:items-center @max-2xl:justify-between @max-2xl:gap-2 @max-2xl:p-0';
+
+/** One person khi chưa chọn ai: những người còn thiếu mốc trong ngày, mỗi mốc thiếu là một link mở thẳng form ghi mốc đó. */
+function MissingPunches({ workDate, today, table }: { workDate: string; today: string; table: AttendanceTableDto }) {
+  const day = shortDay(workDate);
+  const title = `Missing punches on ${day}`;
+  const holiday = table.days[0]?.holiday === true;
+  const listed = table.rows.map((row) => ({ row, missing: missingSlots(row, workDate, today) })).filter((p) => p.missing.length > 0);
+  if (holiday || table.days[0]?.weekend === true || listed.length === 0) {
+    return (
+      <Section title={title}>
+        <p className="rounded-md border border-dashed border-input px-4 py-6 text-center text-sm text-balance text-muted-foreground">
+          {holiday
+            ? `${day} is a holiday, so nobody needs to punch.`
+            : table.days[0]?.weekend === true
+              ? `${day} falls on a weekend, so nobody needs to punch.`
+              : workDate === today
+                ? 'Nobody is missing a punch in the shifts that have closed today.'
+                : 'Nobody is missing a punch on this day.'}{' '}
+          To change someone’s punches anyway, search for them above.
+        </p>
+      </Section>
+    );
+  }
+  const href = (row: Row, slot?: Slot) =>
+    `?${new URLSearchParams({ personnelId: row.personnelId, workDate, ...(slot === undefined ? {} : { slot }) }).toString()}`;
   return (
-    <Panels
-      decision={
-        <DecisionPanel label="New punch">
-          <p className="text-sm text-muted-foreground">Pick an employee and a punch first.</p>
-        </DecisionPanel>
+    <Section
+      title={title}
+      description={`${listed.length === 1 ? '1 person has' : `${listed.length} people have`} punches to fill in. To change a recorded punch, search for the person above.`}
+      aside={
+        <Link to="/duyet" className={cn(linkClass, 'text-sm')}>
+          Absent shifts in Approvals
+        </Link>
       }
     >
-      <PunchPanel label="Punches">
-        <div className="flex flex-col gap-1.5 border-t px-3.5 py-3 text-sm">
-          <p className="text-muted-foreground">Pick an employee to see their punches on {shortDay(workDate)}.</p>
-          <Link to="/duyet" className={cn(linkClass, 'w-fit')}>
-            Or start from an absent shift in Approvals
-          </Link>
-        </div>
-      </PunchPanel>
-    </Panels>
+      <div className="@container overflow-hidden rounded-md border bg-card">
+        <table className="w-full text-sm @max-2xl:block">
+          <caption className="sr-only">{title}</caption>
+          <thead className="@max-2xl:sr-only">
+            <tr>
+              <th scope="col" rowSpan={2} className={cn(HEAD, 'pb-2 pl-4 align-bottom')}>
+                Employee
+              </th>
+              {SHIFTS.map((shift) => (
+                <th key={shift.name} scope="colgroup" colSpan={2} className={cn(HEAD, 'border-l pt-2.5 pb-1 text-label')}>
+                  {SHIFT_LABELS[shift.name]}
+                  <span className="text-muted-foreground">
+                    {' · '}
+                    {table.shifts[shift.hours].start}–{table.shifts[shift.hours].end}
+                  </span>
+                </th>
+              ))}
+            </tr>
+            <tr>
+              {SHIFTS.flatMap((shift) => shift.slots).map((s) => (
+                <th key={s} scope="col" className={cn(HEAD, 'pb-2', isIn(s) && 'border-l')}>
+                  {isIn(s) ? 'In' : 'Out'}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="@max-2xl:block">
+            {listed.map(({ row, missing }) => {
+              const punches = dayOf(row)!;
+              return (
+                <tr key={row.personnelId} className="border-t @max-2xl:grid @max-2xl:grid-cols-2 @max-2xl:gap-x-4 @max-2xl:gap-y-1.5 @max-2xl:px-3.5 @max-2xl:pt-1 @max-2xl:pb-3 @max-2xl:first:border-t-0">
+                  <th scope="row" className={cn('py-2 pr-3 pl-4 text-left font-normal @max-2xl:col-span-2', STACK_CELL)}>
+                    <Link
+                      to={href(row)}
+                      className="flex min-w-0 flex-wrap items-baseline gap-x-2 rounded-sm underline-offset-4 @max-2xl:py-3 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      <span className="font-medium">{row.fullName}</span>{' '}
+                      <span className="font-mono text-xs text-muted-foreground">{row.personnelId}</span>
+                    </Link>
+                  </th>
+                  {SHIFTS.map((shift) => {
+                    const status = punches.shiftStatus[shift.name];
+                    if (isOff(status)) {
+                      return (
+                        <td key={shift.name} colSpan={2} className={cn('border-l px-3 py-2 @max-2xl:col-span-2 @max-2xl:border-l-0', STACK_CELL)}>
+                          <span className="text-[13px] text-muted-foreground @2xl:hidden">{shift.short}</span>
+                          <Badge variant={SHIFT_STATUS_BADGES[status].variant}>{SHIFT_STATUS_BADGES[status].text}</Badge>
+                        </td>
+                      );
+                    }
+                    return shift.slots.map((s) => (
+                      <td key={s} className={cn('px-3 py-2', isIn(s) && 'border-l @max-2xl:border-l-0', STACK_CELL)}>
+                        <span className="text-[13px] whitespace-nowrap text-muted-foreground @2xl:hidden">
+                          {shift.short} {isIn(s) ? 'In' : 'Out'}
+                        </span>
+                        {missing.includes(s) ? (
+                          <Button asChild variant="secondary" size="sm" className="max-md:h-11">
+                            <Link to={href(row, s)} aria-label={`Record ${SLOT_LABELS[s]} for ${row.fullName}`}>
+                              <PlusIcon className="@max-2xl:hidden" aria-hidden="true" />
+                              Record
+                            </Link>
+                          </Button>
+                        ) : (
+                          <span className="font-mono text-subtle-foreground tabular-nums">{formatTime(punches.punches[s].time)}</span>
+                        )}
+                      </td>
+                    ));
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Section>
   );
 }
 
@@ -727,67 +867,84 @@ function OnePersonPanels({
 
   const description =
     recordedCount === 0
-      ? 'No punches recorded on this day. Pick the punch to add.'
+      ? 'No punches recorded on this day. Pick one to record.'
       : recordedCount === 4
         ? 'All 4 punches are recorded. Pick one to replace it.'
-        : 'Pick the punch to add or fix.';
+        : `${recordedCount} of 4 recorded. Pick one to record or replace it.`;
+
+  const renderHead = (shift: Shift) => {
+    const status = day?.shiftStatus[shift.name] ?? null;
+    const [inSlot, outSlot] = shift.slots;
+    return (
+      <>
+        <div className="flex min-h-6 items-center justify-between gap-3">
+          <h3 className="text-[0.9375rem]">{SHIFT_LABELS[shift.name]}</h3>
+          {status !== null && <Badge variant={SHIFT_STATUS_BADGES[status].variant}>{SHIFT_STATUS_BADGES[status].text}</Badge>}
+        </div>
+        <ShiftBar
+          hours={hours[shift.hours]}
+          status={status}
+          inAt={vnMinutes(bySlot(inSlot)?.time)}
+          outAt={vnMinutes(bySlot(outSlot)?.time)}
+          pending={
+            slot !== null && time !== '' && shift.slots.includes(slot) ? { side: isIn(slot) ? 'in' : 'out', at: minutesOf(time) } : undefined
+          }
+        />
+      </>
+    );
+  };
 
   const renderSlot = (s: Slot) => {
     const punch = bySlot(s);
-    const shown = punch?.time != null ? formatTime(punch.time) : null;
+    const recorded = punch?.time != null ? formatTime(punch.time) : null;
     const fresh = justRecorded?.slot === s ? justRecorded : null;
+    const shown = fresh?.time ?? recorded;
     const source = fresh !== null ? 'Proxy punch by you, just now' : sourceText(punch);
-    const name = [SLOT_LABELS[s], fresh?.time ?? shown ?? 'not recorded', fresh !== null || shown !== null ? source : null]
-      .filter(Boolean)
-      .join(', ');
+    const selected = slot === s;
     return (
-      <SlotRow key={s} slot={s} selected={slot === s} name={name}>
-        {slot === s ? (
-          <span className="flex items-center gap-2 font-mono text-lg leading-tight tabular-nums">
-            {shown !== null ? <s className="text-muted-foreground">{shown}</s> : <span className="text-muted-foreground">—</span>}
-            <ArrowRightIcon className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="font-semibold text-foreground">{time === '' ? '--:--' : time}</span>
-          </span>
-        ) : fresh !== null ? (
-          <span className="w-fit rounded-sm bg-info-soft px-1 font-mono text-lg leading-tight font-semibold text-info-soft-foreground tabular-nums">
-            {fresh.time}
-          </span>
-        ) : shown !== null ? (
-          <span className="font-mono text-lg leading-tight font-semibold text-info tabular-nums">{shown}</span>
-        ) : (
-          <span className="font-mono text-lg leading-tight text-muted-foreground">—</span>
-        )}
-        <span className="text-[13px] text-muted-foreground">{source}</span>
-      </SlotRow>
+      <SlotTile
+        key={s}
+        slot={s}
+        selected={selected}
+        missing={shown === null}
+        fresh={fresh !== null}
+        verb={shown === null ? 'Record' : 'Replace'}
+        name={[SLOT_LABELS[s], shown ?? 'not recorded', shown !== null ? source : null].filter(Boolean).join(', ')}
+      >
+        <span className={cn('font-mono text-2xl leading-8 font-semibold tabular-nums', !selected && shown === null && 'text-muted-foreground')}>
+          {selected ? time || '--:--' : (shown ?? '—')}
+        </span>
+        <span className="text-[13px] leading-snug text-muted-foreground">
+          {!selected ? source : shown === null ? 'Not saved yet' : `Replaces ${shown}, not saved yet`}
+        </span>
+      </SlotTile>
     );
   };
 
   const forWhom = `For ${fullName} on ${longDay(workDate)}`;
   const attendanceHref = `/chi-tiet-cham-cong?${new URLSearchParams({ date: workDate, person: personnelId }).toString()}`;
+  const missingHref = `?${new URLSearchParams({ workDate }).toString()}`;
   let decision: ReactNode;
   if (slot === null && outcome?.kind === 'done') {
     decision = (
-      <DecisionPanel label={SLOT_LABELS[outcome.slot]} description={forWhom}>
+      <DecisionPanel title={SLOT_LABELS[outcome.slot]} description={forWhom}>
         <DoneAlert lines={outcome.lines} />
-        <p className="text-sm text-muted-foreground">
-          Pick another punch to fix, or{' '}
-          <Link to={attendanceHref} className={linkClass}>
-            open Attendance detail
+        <div className="flex flex-col items-start gap-3 text-sm">
+          <Link to={missingHref} className={linkClass}>
+            Back to missing punches
           </Link>
-          .
-        </p>
+          <Link to={attendanceHref} className={linkClass}>
+            Open Attendance detail
+          </Link>
+        </div>
       </DecisionPanel>
     );
   } else if (slot === null) {
-    decision = (
-      <DecisionPanel label="New punch" description={forWhom}>
-        <p className="text-sm text-muted-foreground">Pick a punch first.</p>
-      </DecisionPanel>
-    );
+    decision = <PickFirst>Pick a punch to enter its time and reason.</PickFirst>;
   } else {
     const device = current?.device;
     decision = (
-      <DecisionPanel label={SLOT_LABELS[slot]} description={forWhom} invites>
+      <DecisionPanel title={`${old !== null ? 'Replace' : 'Record'} ${SLOT_LABELS[slot]}`} description={forWhom} invites>
         <PunchForm
           key={slot}
           hint={isIn(slot) ? 'Shift start. Change it if they arrived at another time.' : 'Shift end. Change it if they left at another time.'}
@@ -825,15 +982,18 @@ function OnePersonPanels({
 
   return (
     <Panels decision={decision}>
-      <PunchPanel label={`Punches on ${shortDay(workDate)}`} readout={`${recordedCount}/4 recorded`} description={description}>
-        <SlotGroups
-          hours={hours}
-          value={slot}
-          onValue={pick}
-          badges={day?.shiftStatus}
-          renderSlot={renderSlot}
-        />
-      </PunchPanel>
+      <Section
+        title={`Punches on ${shortDay(workDate)}`}
+        description={description}
+        aside={
+          <Link to={missingHref} className={cn(linkClass, 'inline-flex items-center gap-1 text-sm')}>
+            <ArrowLeftIcon className="size-4" aria-hidden="true" />
+            Missing punches
+          </Link>
+        }
+      >
+        <ShiftPanels value={slot} onValue={pick} renderHead={renderHead} renderSlot={renderSlot} />
+      </Section>
     </Panels>
   );
 }
@@ -848,30 +1008,27 @@ function slotPeople(rows: Row[], slot: Slot) {
     if (day === null) continue;
     const at = day.punches[slot].time;
     if (at !== null) recorded.push({ row, time: formatTime(at) });
-    else if (!OFF_SHIFT.has(day.shiftStatus[shift] as ShiftStatusDto)) missing.push(row);
+    else if (!isOff(day.shiftStatus[shift])) missing.push(row);
   }
   return { missing, recorded };
 }
 
 /** Danh sách ngắn nhiều cột (mẫu `ListSection` của báo cáo): quá 10 người thì gập còn 8. */
-function PeopleList({ label, items, empty }: { label: string; items: { key: string; name: string; extra: ReactNode }[]; empty: string }) {
+function PeopleList({ title, items, empty }: { title: string; items: { key: string; name: string; extra: ReactNode }[]; empty: string }) {
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
   const foldable = items.length > LIST_FOLD;
   const shown = foldable && !expanded ? items.slice(0, LIST_SHOWN) : items;
   return (
     <div>
-      <div className="flex items-baseline justify-between gap-3 px-3.5 py-2">
-        <h3 className="label-caps text-label">{label}</h3>
-        <p className="label-caps shrink-0 text-muted-foreground">{people(items.length)}</p>
-      </div>
+      <h3 className="px-3.5 pt-3 text-[0.9375rem] sm:px-4">{title}</h3>
       {items.length === 0 ? (
-        <p className="border-t px-3.5 py-2.5 text-sm text-muted-foreground">{empty}</p>
+        <p className="px-3.5 pt-1 pb-3 text-sm text-muted-foreground sm:px-4">{empty}</p>
       ) : (
-        <ul id={listId} className="grid gap-x-6 border-t px-3.5 py-2 @xl:grid-cols-2 @3xl:grid-cols-3">
+        <ul id={listId} className="grid gap-x-6 px-3.5 pt-1.5 pb-3 @xl:grid-cols-2 sm:px-4">
           {shown.map((item) => (
-            <li key={item.key} className="flex min-w-0 items-baseline gap-2 py-1 text-sm">
-              <span className="truncate text-foreground">{item.name}</span> {item.extra}
+            <li key={item.key} className="flex min-w-0 items-baseline justify-between gap-3 py-1 text-sm">
+              <span className="truncate">{item.name}</span> {item.extra}
             </li>
           ))}
         </ul>
@@ -949,7 +1106,7 @@ function Everyone({
   let decision: ReactNode;
   if (blocked) {
     decision = (
-      <DecisionPanel label="Punch for everyone" description={onDay}>
+      <DecisionPanel title="Punch for everyone" description={onDay}>
         <Alert variant="warning">
           <AlertTriangleIcon aria-hidden="true" />
           <AlertDescription>
@@ -964,7 +1121,7 @@ function Everyone({
     );
   } else if (chosen === null && outcome?.kind === 'done') {
     decision = (
-      <DecisionPanel label={`${SLOT_LABELS[outcome.slot]} for everyone`} description={onDay}>
+      <DecisionPanel title={`${SLOT_LABELS[outcome.slot]} for everyone`} description={onDay}>
         <DoneAlert lines={outcome.lines} />
         <Link to={`/chi-tiet-cham-cong?${new URLSearchParams({ date: workDate }).toString()}`} className={cn(linkClass, 'w-fit text-sm')}>
           Open Attendance detail for {shortDay(workDate)}
@@ -972,14 +1129,10 @@ function Everyone({
       </DecisionPanel>
     );
   } else if (chosen === null) {
-    decision = (
-      <DecisionPanel label="Punch for everyone" description={onDay}>
-        <p className="text-sm text-muted-foreground">Pick a punch first.</p>
-      </DecisionPanel>
-    );
+    decision = <PickFirst>Pick a punch to enter its time and reason.</PickFirst>;
   } else {
     decision = (
-      <DecisionPanel label={`${SLOT_LABELS[chosen]} for everyone`} description={`${onDay}, only for people missing it.`} invites>
+      <DecisionPanel title={`Record ${SLOT_LABELS[chosen]} for everyone`} description={`${onDay}, only for people missing it.`} invites>
         <PunchForm
           key={chosen}
           hint={isIn(chosen) ? 'Shift start. Everyone missing it gets this time.' : 'Shift end. Everyone missing it gets this time.'}
@@ -1000,51 +1153,66 @@ function Everyone({
   }
 
   const renderSlot = (s: Slot) => {
-    const { missing: m, recorded: r } = counts[s];
-    const open = m.length > 0;
-    const name = open
-      ? `${SLOT_LABELS[s]}, ${m.length} missing, ${r.length} recorded`
-      : `${SLOT_LABELS[s]}, all ${r.length} recorded`;
+    const m = counts[s].missing.length;
+    const r = counts[s].recorded.length;
+    const open = m > 0;
     return (
-      <SlotRow key={s} slot={s} selected={chosen === s} disabled={!open} name={name}>
-        {open ? (
-          <span className="flex flex-wrap items-baseline gap-x-3 text-[15px]">
-            <span className="font-medium text-foreground">{m.length} missing</span>
-            <span className="text-muted-foreground">{r.length} recorded</span>
-          </span>
-        ) : (
-          <span className="text-[15px] text-muted-foreground">All {r.length} recorded</span>
-        )}
-      </SlotRow>
+      <SlotTile
+        key={s}
+        slot={s}
+        selected={chosen === s}
+        missing={open}
+        disabled={!open}
+        verb="Record"
+        name={open ? `${SLOT_LABELS[s]}, ${m} missing, ${r} recorded` : `${SLOT_LABELS[s]}, all ${r} recorded`}
+      >
+        <span className={cn('flex items-baseline gap-1.5 leading-8', !open && 'text-muted-foreground')}>
+          <span className="font-mono text-2xl font-semibold tabular-nums">{m}</span>
+          <span className="text-sm">missing</span>
+        </span>
+        <span className="mt-0.5 h-1.5 overflow-hidden rounded-sm bg-chart-track">
+          <span className="block h-full bg-info" style={{ width: `${(r / Math.max(m + r, 1)) * 100}%` }} />
+        </span>
+        <span className="text-[13px] leading-snug text-muted-foreground">{open ? `${r} of ${m + r} recorded` : `All ${r} recorded`}</span>
+      </SlotTile>
     );
   };
 
+  const title = `Punches on ${shortDay(workDate)}`;
   return (
     <Panels decision={decision}>
-      {blocked ? (
-        <PunchPanel label={`Punches on ${shortDay(workDate)}`}>
-          <p className="border-t border-dashed px-3.5 py-3 text-sm text-muted-foreground">
-            {holiday ? `${shortDay(workDate)} is a holiday.` : `${shortDay(workDate)} falls on a weekend.`} Nobody needs to punch.
+      {blocked || rows.length === 0 ? (
+        <Section title={title}>
+          <p className="rounded-md border border-dashed border-input px-4 py-6 text-center text-sm text-balance text-muted-foreground">
+            {holiday
+              ? `${shortDay(workDate)} is a holiday, so nobody needs to punch.`
+              : blocked
+                ? `${shortDay(workDate)} falls on a weekend, so nobody needs to punch.`
+                : 'Nobody needs to punch on this day.'}
           </p>
-        </PunchPanel>
-      ) : rows.length === 0 ? (
-        <PunchPanel label={`Punches on ${shortDay(workDate)}`}>
-          <p className="border-t px-3.5 py-3 text-sm text-muted-foreground">Nobody needs to punch on {shortDay(workDate)}.</p>
-        </PunchPanel>
+        </Section>
       ) : (
-        <PunchPanel
-          label={`Punches on ${shortDay(workDate)}`}
-          readout={people(rows.length)}
-          description="Pick the punch to fill in for everyone missing it."
-        >
-          <SlotGroups hours={table.shifts} value={chosen} onValue={pick} renderSlot={renderSlot} />
-        </PunchPanel>
+        <Section title={title} description="Pick a punch to record it for everyone missing it.">
+          <ShiftPanels
+            value={chosen}
+            onValue={pick}
+            renderHead={(shift) => (
+              <h3 className="flex items-baseline gap-2 text-[0.9375rem]">
+                {SHIFT_LABELS[shift.name]}
+                <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">
+                  {table.shifts[shift.hours].start}–{table.shifts[shift.hours].end}
+                </span>
+              </h3>
+            )}
+            renderSlot={renderSlot}
+          />
+        </Section>
       )}
       {chosen !== null && (
-        <section aria-label={`Who gets ${SLOT_LABELS[chosen]}`} className="@container overflow-hidden rounded-md border bg-card">
+        <section aria-label={`Who gets ${SLOT_LABELS[chosen]}`} className="@container divide-y overflow-hidden rounded-md border bg-card">
           <PeopleList
             key={`missing-${chosen}`}
-            label={`Missing ${SLOT_LABELS[chosen]}`}
+            title={`${people(missing)} ${missing === 1 ? 'gets' : 'get'} ${SLOT_LABELS[chosen]} at ${time || '--:--'}`}
             empty="Nobody is missing it."
             items={counts[chosen].missing.map((row) => ({
               key: row.personnelId,
@@ -1052,19 +1220,17 @@ function Everyone({
               extra: <span className="shrink-0 font-mono text-xs text-muted-foreground">{row.personnelId}</span>,
             }))}
           />
-          <div className="border-t">
-            <PeopleList
-              key={`recorded-${chosen}`}
-              label="Already recorded"
-              empty="Nobody has it yet."
-              items={counts[chosen].recorded.map(({ row, time: at }) => ({
-                key: row.personnelId,
-                name: row.fullName,
-                extra: <span className="shrink-0 font-mono text-xs text-info tabular-nums">{at}</span>,
-              }))}
-            />
-          </div>
-          <p className="border-t px-3.5 py-2.5 text-[13px] text-muted-foreground">People on leave that day are skipped.</p>
+          <PeopleList
+            key={`recorded-${chosen}`}
+            title="Already recorded, no change"
+            empty="Nobody has it yet."
+            items={counts[chosen].recorded.map(({ row, time: at }) => ({
+              key: row.personnelId,
+              name: row.fullName,
+              extra: <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">{at}</span>,
+            }))}
+          />
+          <p className="px-3.5 py-2.5 text-[13px] text-muted-foreground sm:px-4">People on leave that day are skipped.</p>
         </section>
       )}
       {chosen !== null && (
@@ -1080,8 +1246,8 @@ function Everyone({
               </DialogDescription>
             </DialogHeader>
             <div className="rounded-md border px-3.5 py-2.5">
-              <p className="label-caps text-muted-foreground">Reason</p>
-              <p className="mt-1 text-sm break-words whitespace-pre-line text-foreground">{reason.trim()}</p>
+              <p className="text-[13px] text-muted-foreground">Reason</p>
+              <p className="mt-0.5 text-sm break-words whitespace-pre-line text-foreground">{reason.trim()}</p>
             </div>
             <DialogFooter className="gap-2 sm:gap-2">
               <Button variant="outline" size="lg" className="md:h-9" onClick={() => setConfirming(false)}>
@@ -1107,16 +1273,18 @@ function ProxyDay({
 }: Selection & { mode: Mode; personnelId: string; person: AdminEmployeeOptionDto | null }) {
   const { workDate } = selection;
   const { state, retry, refresh } = useApi<AttendanceTableDto>(`/api/attendance-detail?from=${workDate}&to=${workDate}`);
-  if (state.status === 'loading') return <LoadingState variant="proxy" />;
+  const noPerson = mode === 'one' && personnelId === '';
+  if (state.status === 'loading') return <LoadingState variant={noPerson ? 'proxy-list' : 'proxy'} />;
   if (state.status === 'error') return <ErrorState onRetry={retry}>{state.error.message}</ErrorState>;
+  if (noPerson) return <MissingPunches workDate={workDate} today={selection.today} table={state.data} />;
   if (mode === 'all') return <Everyone {...selection} table={state.data} refreshTable={refresh} />;
-  if (personnelId === '') return <NoPerson workDate={workDate} />;
   return <OnePerson key={personnelId} {...selection} personnelId={personnelId} person={person} table={state.data} refreshTable={refresh} />;
 }
 
 /**
  * Thanh công cụ và nội dung theo query: `mode=all` (Everyone), `personnelId`, `workDate` và `slot`; nút Chấm hộ
- * của ca vắng mở trang này kèm người, ngày và mốc. Đổi người, ngày hay mốc thì thay query tại chỗ, không thêm lịch sử.
+ * của ca vắng mở trang này kèm người, ngày và mốc. Đổi người, ngày hay mốc thì thay query tại chỗ, không thêm lịch sử;
+ * mở một người từ danh sách thiếu mốc là link thường nên Back về lại danh sách.
  */
 function ProxyScreen({ people }: { people: AdminEmployeeOptionDto[] | null }) {
   const [params, setParams] = useSearchParams();
@@ -1151,7 +1319,7 @@ function ProxyScreen({ people }: { people: AdminEmployeeOptionDto[] | null }) {
 
   return (
     <>
-      <div className="@container mb-4">
+      <div className="@container mb-6">
         <div className="flex flex-col gap-2 @4xl:flex-row @4xl:items-center @4xl:justify-between @4xl:gap-4">
           <div role="group" aria-label="Punch for" className="grid grid-cols-2 gap-1.5 @4xl:flex">
             <PeriodLink to={modeHref('one')} current={mode === 'one'}>

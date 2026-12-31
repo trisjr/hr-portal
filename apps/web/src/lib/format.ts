@@ -37,6 +37,12 @@ export function vnMinutes(iso: string | null | undefined): number | null {
   return p === null ? null : Number(p.hour) * 60 + Number(p.minute);
 }
 
+/** Phút trong ngày của `HH:MM`. */
+export function minutesOf(hhmm: string): number {
+  const [h = 0, m = 0] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+}
+
 /** `HH:MM:SS` theo giờ VN cho đồng hồ trực tiếp. */
 export function formatTimeSeconds(date: Date): string {
   const p = vnParts(date.toISOString());

@@ -126,7 +126,7 @@ test('chấm hộ một người: tìm nhân viên không cần dấu, xem 4 m�
   });
   renderRoute(`/admin/cham-ho?workDate=${DAY}`);
 
-  expect(await screen.findByText('Pick an employee to see their punches on Mon 07/12.')).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Missing punches on Mon 07/12' })).toBeInTheDocument();
   await waitFor(() => expect(employee()).toBeEnabled());
   fireEvent.click(employee());
   const search = screen.getByRole('combobox', { name: 'Search employees' });
@@ -144,10 +144,10 @@ test('chấm hộ một người: tìm nhân viên không cần dấu, xem 4 m�
     'Afternoon Out, 17:35, Self-punched',
   ]);
   expect(screen.getByText('Punches on Mon 07/12')).toBeInTheDocument();
-  expect(screen.getByText('3/4 recorded')).toBeInTheDocument();
+  expect(screen.getByText('3 of 4 recorded. Pick one to record or replace it.')).toBeInTheDocument();
   expect(screen.getByText('Late')).toBeInTheDocument();
   expect(screen.getByText('On time')).toBeInTheDocument();
-  expect(screen.getByText('Pick a punch first.')).toBeInTheDocument();
+  expect(screen.getByText('Pick a punch to enter its time and reason.')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('radio', { name: 'Morning Out, not recorded' }));
   expect(screen.getByLabelText('Time')).toHaveValue('12:00');
@@ -170,10 +170,66 @@ test('chấm hộ một người: tìm nhân viên không cần dấu, xem 4 m�
   await waitFor(() => expect(callsTo(mock, `GET /api/attendance-detail/${DAY}/P1`)).toHaveLength(2));
   expect(callsTo(mock, `GET ${tableUrl(DAY)}`)).toHaveLength(2);
   expect(screen.queryByRole('button', { name: /Record Morning Out/ })).not.toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'open Attendance detail' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Open Attendance detail' })).toHaveAttribute(
     'href',
     `/chi-tiet-cham-cong?date=${DAY}&person=P1`,
   );
+
+  fireEvent.click(screen.getByRole('link', { name: 'Back to missing punches' }));
+  expect(await screen.findByRole('heading', { name: 'Missing punches on Mon 07/12' })).toBeInTheDocument();
+  expect(employee()).toHaveAccessibleName('Employee Search by name or ID');
+});
+
+const recordLinks = () => screen.queryAllByRole('link', { name: /^Record / }).map((a) => a.getAttribute('aria-label'));
+
+test('chưa chọn ai: liệt kê người thiếu mốc, bỏ người đủ mốc và ca nghỉ; bấm mốc thiếu mở thẳng form ghi mốc đó', async () => {
+  const full = { inMorning: '07:58', outMorning: '12:02', inAfternoon: '13:26', outAfternoon: '17:34' };
+  setup({
+    [`GET ${tableUrl(DAY)}`]: () =>
+      json(
+        table([
+          P1_ROW,
+          row('P3', 'Trần Văn Đức', full, { MORNING: 'ON_TIME', AFTERNOON: 'ON_TIME' }),
+          row('P4', 'Phạm Thị Nghỉ', {}, { MORNING: 'P', AFTERNOON: 'P' }),
+          row('P5', 'Hoàng Văn E', {}, { MORNING: 'P', AFTERNOON: 'Ro' }),
+        ]),
+      ),
+  });
+  renderRoute(`/admin/cham-ho?workDate=${DAY}`);
+  expect(await screen.findByText(/^2 people have punches to fill in\./)).toBeInTheDocument();
+  expect(recordLinks()).toEqual([
+    'Record Morning Out for Nguyễn Văn A',
+    'Record Afternoon In for Hoàng Văn E',
+    'Record Afternoon Out for Hoàng Văn E',
+  ]);
+
+  fireEvent.click(screen.getByRole('link', { name: 'Record Morning Out for Nguyễn Văn A' }));
+  expect(await radio('Morning Out, not recorded')).toBeChecked();
+  expect(button('Record Morning Out at 12:00')).toBeEnabled();
+  expect(employee()).toHaveAccessibleName('Employee Nguyễn Văn A P1 Dev');
+});
+
+test('chưa chọn ai, xem hôm nay: ca chưa có trạng thái là khung bấm còn mở nên không tính là thiếu', async () => {
+  let rows = [row('P1', 'Nguyễn Văn A', { inMorning: '07:58' })];
+  setup({ [`GET ${tableUrl(DAY)}`]: () => json(table(rows)) }, new Date('2026-12-07T03:00:00.000Z')); // 10:00 đúng ngày DAY
+  const first = renderRoute(`/admin/cham-ho?workDate=${DAY}`);
+  expect(await screen.findByText(/^Nobody is missing a punch in the shifts that have closed today\./)).toBeInTheDocument();
+  expect(recordLinks()).toEqual([]);
+  first.unmount();
+
+  rows = [row('P1', 'Nguyễn Văn A', { inMorning: '07:58' }, { MORNING: 'Ro' })];
+  renderRoute(`/admin/cham-ho?workDate=${DAY}`);
+  expect(await screen.findByRole('link', { name: 'Record Morning Out for Nguyễn Văn A' })).toBeInTheDocument();
+  expect(recordLinks()).toHaveLength(1);
+});
+
+test('chưa chọn ai vào Ngày lễ: không liệt kê ai, vẫn chỉ cách chấm hộ một người', async () => {
+  setup({ [`GET ${tableUrl(DAY)}`]: () => json(table([row('P1', 'Nguyễn Văn A', {})], true)) });
+  renderRoute(`/admin/cham-ho?workDate=${DAY}`);
+  expect(
+    await screen.findByText('Mon 07/12 is a holiday, so nobody needs to punch. To change someone’s punches anyway, search for them above.'),
+  ).toBeInTheDocument();
+  expect(recordLinks()).toEqual([]);
 });
 
 test('link Chấm hộ từ ca vắng mở đúng người, ngày và mốc; ghi đè mốc tự bấm thì cảnh báo mất bản ghi thiết bị', async () => {
@@ -250,8 +306,7 @@ test('chưa có bản ghi thì cả 4 mốc thiếu; giờ lệch ca chỉ cản
     'POST /api/actions': () => json(notice('Proxy punch', ['Recorded Morning In at 15:00 on 07/12/2026 for Lê Thị B (P2).'])),
   });
   renderRoute(`/admin/cham-ho?personnelId=P2&workDate=${DAY}&slot=inMorning`);
-  expect(await screen.findByText('0/4 recorded')).toBeInTheDocument();
-  expect(screen.getByText('No punches recorded on this day. Pick the punch to add.')).toBeInTheDocument();
+  expect(await screen.findByText('No punches recorded on this day. Pick one to record.')).toBeInTheDocument();
   expect(slotNames()).toEqual([
     'Morning In, not recorded',
     'Morning Out, not recorded',
@@ -335,7 +390,7 @@ test('Everyone: mỗi mốc ghi số người thiếu và đã có, mốc đủ 
       ),
   });
   renderRoute(`/admin/cham-ho?mode=all&workDate=${DAY}`);
-  expect(await screen.findByText('5 people')).toBeInTheDocument();
+  expect(await screen.findByText('Pick a punch to record it for everyone missing it.')).toBeInTheDocument();
   expect(screen.queryByRole('combobox', { name: /^Employee/ })).not.toBeInTheDocument();
   expect(slotNames()).toEqual([
     'Morning In, 2 missing, 2 recorded',
@@ -353,6 +408,7 @@ test('Everyone: mỗi mốc ghi số người thiếu và đã có, mốc đủ 
     'Nguyễn Văn A 08:47',
     'Trần Văn Đức 07:58',
   ]);
+  expect(within(who).getByRole('heading', { name: '2 people get Morning In at 08:00' })).toBeInTheDocument();
   expect(within(who).getByText('People on leave that day are skipped.')).toBeInTheDocument();
   expect(screen.getByLabelText('Time')).toHaveValue('08:00');
   expect(screen.getByText('Shift start. Everyone missing it gets this time.')).toBeInTheDocument();
@@ -386,7 +442,7 @@ test('Everyone: mỗi mốc ghi số người thiếu và đã có, mốc đủ 
 test('Everyone vào Ngày lễ: nói lý do, nút bị khóa, không có mốc để chọn', async () => {
   setup({ [`GET ${tableUrl(DAY)}`]: () => json(table([], true)) });
   renderRoute(`/admin/cham-ho?mode=all&workDate=${DAY}&slot=inMorning`);
-  expect(await screen.findByText('Mon 07/12 is a holiday. Nobody needs to punch.')).toBeInTheDocument();
+  expect(await screen.findByText('Mon 07/12 is a holiday, so nobody needs to punch.')).toBeInTheDocument();
   expect(screen.getByText("Punches for everyone can't be recorded on holidays or weekends. Pick a working day.")).toBeInTheDocument();
   expect(button('Record punch for everyone')).toBeDisabled();
   expect(screen.queryByRole('radio')).not.toBeInTheDocument();
@@ -396,7 +452,7 @@ test('Everyone vào cuối tuần cũng bị khóa', async () => {
   const saturday = '2026-12-05';
   setup({ [`GET ${tableUrl(saturday)}`]: () => json(table([], false, saturday, true)) });
   renderRoute(`/admin/cham-ho?mode=all&workDate=${saturday}`);
-  expect(await screen.findByText('Sat 05/12 falls on a weekend. Nobody needs to punch.')).toBeInTheDocument();
+  expect(await screen.findByText('Sat 05/12 falls on a weekend, so nobody needs to punch.')).toBeInTheDocument();
   expect(button('Record punch for everyone')).toBeDisabled();
 });
 
@@ -405,8 +461,8 @@ test('Everyone vào Ngày làm thay Thứ 7 (API không gắn cờ weekend): ch�
   const rows = BULK_TABLE.rows.map((r) => ({ ...r, days: r.days.map((d) => ({ ...d, date: saturday })) }));
   setup({ [`GET ${tableUrl(saturday)}`]: () => json(table(rows, false, saturday)) });
   renderRoute(`/admin/cham-ho?mode=all&workDate=${saturday}`);
-  expect(await screen.findByText('5 people')).toBeInTheDocument();
-  expect(screen.queryByText('Sat 05/12 falls on a weekend. Nobody needs to punch.')).not.toBeInTheDocument();
+  expect(await screen.findByText('Pick a punch to record it for everyone missing it.')).toBeInTheDocument();
+  expect(screen.queryByText('Sat 05/12 falls on a weekend, so nobody needs to punch.')).not.toBeInTheDocument();
   expect(slotNames()).toEqual([
     'Morning In, 2 missing, 2 recorded',
     'Morning Out, 4 missing, 0 recorded',
