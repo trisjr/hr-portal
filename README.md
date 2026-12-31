@@ -11,7 +11,7 @@ pnpm monorepo:
 | `apps/api` | Service Node.js/TypeScript (Hono): domain chấm công, dữ liệu PostgreSQL, jobs, báo cáo, gửi thông báo Teams qua flow Power Automate, JSON `/api/*`, đăng nhập magic link (`/dang-nhap`, `/auth/*`), và phục vụ bản build của web |
 | `apps/web` | Site HR: Vite + React SPA, gọi `/api/*` (xem [apps/web/DESIGN.md](apps/web/DESIGN.md)) |
 | `packages/contract` | Kiểu DTO dùng chung giữa API và web |
-| `docs/` | Thiết kế, plan, [hướng dẫn triển khai](docs/deploy.md), [hướng dẫn dựng flow thông báo](docs/power-automate-flow.md), [hướng dẫn dựng List và flow Bảng giờ](docs/power-automate-timesheet-flow.md) |
+| `docs/` | Thiết kế, plan, [hướng dẫn triển khai](docs/deploy.md), [hướng dẫn dựng flow thông báo](docs/power-automate-flow.md), [hướng dẫn dựng List và flow Bảng giờ](docs/power-automate-timesheet-flow.md), [hướng dẫn dựng flow Mail nhắc đi muộn](docs/power-automate-late-reminder-flow.md) |
 
 ## Yêu cầu
 
