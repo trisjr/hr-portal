@@ -36,7 +36,8 @@ import { chipCount, FilterChip } from '@/components/ui/filter-chip';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { PeriodLink } from '@/components/ui/period-link';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { formatDate, formatLongDate, formatTime, todayVn, vnMinutes } from '@/lib/format';
 import { SHIFT_LABELS, SHIFT_STATUS_BADGES, SLOT_LABELS } from '@/lib/labels';
@@ -57,74 +58,73 @@ function isCalendarDate(date: string): boolean {
 
 const SHIFTS: ShiftName[] = ['MORNING', 'AFTERNOON'];
 
-const SOURCE: Record<PunchTriggerDto, { label: string; variant: 'info' | 'warning' | 'secondary' }> = {
-  self: { label: 'Self-punched', variant: 'info' },
-  proxy: { label: 'Proxy punch', variant: 'warning' },
-  unknown: { label: 'Recorded before device tracking', variant: 'secondary' },
-};
+/** Nguồn mốc: tự bấm là chuyện bình thường nên chỉ là chữ mờ, để Chấm hộ nổi lên; mốc cũ không rõ nguồn thì `DeviceInfo` ghi. */
+function SourceMark({ source }: { source: PunchTriggerDto }) {
+  if (source === 'proxy') return <Badge variant="warning">Proxy punch</Badge>;
+  if (source === 'self') return <span className="text-xs text-muted-foreground">Self-punched</span>;
+  return null;
+}
 
 /** Thiết bị bấm của một mốc: nhãn, IP và User-Agent thô (ẩn trong details); mốc chấm hộ và mốc cũ không có, mốc quá 3 tháng đã bị xóa. */
 function DeviceInfo({ slot }: { slot: AttendanceSlotDto }) {
   if (slot.device === 'expired') return <p className="text-sm text-muted-foreground">Device record no longer kept (over 3 months)</p>;
   if (slot.device !== null) {
     return (
-      <div className="flex flex-col gap-1 text-sm">
-        <p className="font-medium">{slot.device.label}</p>
-        <p className="font-mono text-muted-foreground">{slot.device.ip}</p>
-        <details>
-          <summary className="cursor-pointer text-muted-foreground">Show raw User-Agent</summary>
-          <p className="mt-1 font-mono text-xs break-all">{slot.device.userAgent ?? 'Not sent'}</p>
+      <div className="text-sm">
+        <p className="flex flex-wrap items-baseline gap-x-3">
+          <span>{slot.device.label}</span>
+          <span className="font-mono text-[0.93em] break-all text-muted-foreground">{slot.device.ip}</span>
+        </p>
+        <details className="group/ua -mb-2.5 md:-mb-1">
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-sm text-xs text-muted-foreground group-open/ua:text-foreground hover:text-foreground focus-visible:outline-offset-0 md:min-h-7 [&::-webkit-details-marker]:hidden">
+            <ChevronRightIcon className="size-3.5 transition-transform group-open/ua:rotate-90" aria-hidden="true" />
+            Show raw User-Agent
+          </summary>
+          <p className="mb-2.5 rounded-md bg-muted px-3 py-2 font-mono text-xs break-words">{slot.device.userAgent ?? 'Not sent'}</p>
         </details>
       </div>
     );
   }
   if (slot.source === 'proxy') return <p className="text-sm text-muted-foreground">No device: entered by Admin</p>;
+  if (slot.source === 'unknown') return <p className="text-sm text-muted-foreground">Recorded before device tracking</p>;
   return null;
 }
 
-/** Một mốc: giờ, nguồn, ghi chú mốc (nếu có) và thiết bị bấm. */
-function SlotPanel({ slot }: { slot: AttendanceSlotDto }) {
-  const headingId = useId();
-  return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3 rounded-md border bg-card px-4 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={headingId} className="label-caps text-label">
-          {SLOT_LABELS[slot.slot]}
-        </h2>
-        {slot.source !== null && <Badge variant={SOURCE[slot.source].variant}>{SOURCE[slot.source].label}</Badge>}
-      </div>
-      {slot.time === null ? (
-        <p className="text-sm text-muted-foreground">Not punched</p>
-      ) : (
-        <p className="font-mono text-2xl font-semibold tabular-nums">{formatTime(slot.time)}</p>
-      )}
-      {slot.note !== null && (
-        <div className="flex flex-col gap-1 text-sm">
-          <p className="text-muted-foreground">Note</p>
-          <p className="break-words whitespace-pre-line">{slot.note}</p>
-        </div>
-      )}
-      <DeviceInfo slot={slot} />
-    </section>
-  );
-}
+/** Khung một dòng mốc, dùng chung với skeleton: cột chấm và In / Out, cột nội dung. */
+const SLOT_ROW = 'grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-2 px-3.5 py-3';
 
-function DayDetail({ date, person }: { date: string; person: string }) {
-  const { state, retry } = useApi<AttendanceDetailDto>(`/api/attendance-detail/${date}/${encodeURIComponent(person)}`);
-  if (state.status === 'loading') return <LoadingState />;
-  if (state.status === 'error') {
-    if (state.error instanceof ApiHttpError && state.error.status === 403) return <Forbidden message={state.error.message} />;
-    if (state.error instanceof ApiHttpError && state.error.status === 404) {
-      return <ErrorState title="No attendance record found">This person has no attendance record on this day.</ErrorState>;
-    }
-    return <ErrorState onRetry={retry}>{state.error.message}</ErrorState>;
-  }
+/** Một mốc: giờ, nguồn, ghi chú mốc (nếu có) rồi thiết bị bấm. */
+function SlotRow({ slot, label }: { slot: AttendanceSlotDto; label: 'In' | 'Out' }) {
+  const punched = slot.time !== null;
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {state.data.slots.map((s) => (
-        <SlotPanel key={s.slot} slot={s} />
-      ))}
-    </div>
+    <section aria-label={SLOT_LABELS[slot.slot]} className={SLOT_ROW}>
+      <h3 className="flex h-7 items-center gap-2 font-sans text-sm font-medium tracking-normal">
+        <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', punched ? 'bg-info' : 'border border-muted-foreground')} />
+        {label}
+      </h3>
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-3">
+          {punched ? (
+            <time dateTime={slot.time!} className="text-lg leading-7 font-semibold">
+              {formatTime(slot.time)}
+            </time>
+          ) : (
+            <p className="text-sm text-muted-foreground">Not punched</p>
+          )}
+          {slot.source !== null && <SourceMark source={slot.source} />}
+        </div>
+        {slot.note !== null && (
+          <div className="my-1 flex gap-2 rounded-md bg-muted px-3 py-2 text-sm">
+            <MessageSquareTextIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <p className="min-w-0 break-words whitespace-pre-line">
+              <span className="sr-only">Note: </span>
+              <span>{slot.note}</span>
+            </p>
+          </div>
+        )}
+        <DeviceInfo slot={slot} />
+      </div>
+    </section>
   );
 }
 
@@ -203,11 +203,13 @@ interface Now {
   starts: Record<ShiftName, number>;
 }
 
+/** Phút trong ngày của `HH:MM`. */
+function minutesOf(hhmm: string): number {
+  const [h = 0, m = 0] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+}
+
 function nowFor(shifts: AttendanceTableDto['shifts']): Now {
-  const minutesOf = (hhmm: string) => {
-    const [h = 0, m = 0] = hhmm.split(':').map(Number);
-    return h * 60 + m;
-  };
   return {
     date: todayVn(),
     minutes: vnMinutes(new Date().toISOString()) ?? 0,
@@ -899,8 +901,149 @@ function AttendanceToolbar({ view, date, live, onDate }: { view: View; date: str
 }
 
 /**
- * Panel chi tiết một người một ngày: tên, mã · Unit · ngày, trạng thái hai ca như trên bảng, nút sang người trước, người sau
- * (theo thứ tự đang hiện trên bảng, bỏ người mà ngày đó thuộc Unit khác), rồi 4 mốc.
+ * Thanh giờ một ca: rãnh là giờ ca theo cấu hình, khe mỗi giờ tròn; phần Track Cyan là từ In tới Out (ca đang mở: tới giờ
+ * hiện tại), phần Signal Orange là từ đầu ca tới In khi ca Muộn. Chỉ có một mốc thì là một vạch. Mốc ngoài giờ ca nằm ở mép.
+ */
+function ShiftBar({
+  hours,
+  status,
+  inAt,
+  outAt,
+}: {
+  hours: { start: string; end: string };
+  status: ShiftStatusDto | null;
+  inAt: number | null;
+  outAt: number | null;
+}) {
+  const start = minutesOf(hours.start);
+  const end = minutesOf(hours.end);
+  const at = (minutes: number) => (Math.min(Math.max(minutes, start), end) - start) / (end - start);
+  const marks = [];
+  for (let m = Math.floor(start / 60) * 60 + 60; m < end; m += 60) marks.push(m);
+  const from = inAt ?? outAt;
+  const to = outAt ?? inAt;
+  return (
+    <div className="flex items-center gap-2.5 font-mono text-xs text-muted-foreground tabular-nums">
+      {hours.start}
+      <div aria-hidden="true" className="relative h-2 flex-1 overflow-hidden rounded-sm bg-chart-track">
+        {status === 'LATE' && inAt !== null && <span className="absolute inset-y-0 left-0 bg-warning" style={{ width: `${at(inAt) * 100}%` }} />}
+        {from !== null && to !== null && (
+          <span
+            className="absolute inset-y-0 min-w-0.5 bg-info"
+            style={{ left: `min(${at(from) * 100}%, 100% - 2px)`, width: `${Math.max(at(to) - at(from), 0) * 100}%` }}
+          />
+        )}
+        {marks.map((m) => (
+          <span key={m} className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-card" style={{ left: `${at(m) * 100}%` }} />
+        ))}
+      </div>
+      {hours.end}
+    </div>
+  );
+}
+
+/** Tên ca, trạng thái như trên bảng và thanh giờ: lấy từ bảng đã tải nên hiện ngay, không chờ chi tiết mốc. */
+function ShiftSummary({ table, day, shift }: { table: AttendanceTableDto; day: InScopeDay; shift: ShiftName }) {
+  const holiday = table.days.find((d) => d.date === day.date)?.holiday === true;
+  const now = nowFor(table.shifts);
+  const status = statusOf(day, shift, holiday);
+  const fact = openFact(day, shift, status, now);
+  const parts = SHIFT_PARTS[shift];
+  return (
+    <div className="flex flex-col gap-2 px-3.5 py-3">
+      <dl className="flex min-h-6 items-center justify-between gap-3">
+        <dt className="font-display text-[0.9375rem] font-semibold">{SHIFT_LABELS[shift]}</dt>
+        <dd className="flex">
+          <ShiftMark status={status} fact={fact} />
+        </dd>
+      </dl>
+      <ShiftBar
+        hours={table.shifts[parts.hours]}
+        status={status}
+        inAt={vnMinutes(day.punches[parts.in].time)}
+        outAt={vnMinutes(day.punches[parts.out].time) ?? (fact === 'Open' ? now.minutes : null)}
+      />
+    </div>
+  );
+}
+
+/** Lỗi khi tải 4 mốc của một người. */
+function DetailError({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  if (error instanceof ApiHttpError && error.status === 403) return <Forbidden message={error.message} />;
+  if (error instanceof ApiHttpError && error.status === 404) {
+    // Người nghỉ phép hoặc chưa bấm mốc nào: chuyện bình thường, không phải lỗi.
+    return <EmptyState title="No attendance record found">This person has no attendance record on this day.</EmptyState>;
+  }
+  return <ErrorState onRetry={onRetry}>{error.message}</ErrorState>;
+}
+
+/** Mỗi ca một panel: tóm tắt ca từ bảng (nếu người đó có trên bảng), rồi mốc In và Out tải riêng. */
+function DayDetail({ table, day, date, person }: { table: AttendanceTableDto | null; day: InScopeDay | null; date: string; person: string }) {
+  const { state, retry } = useApi<AttendanceDetailDto>(`/api/attendance-detail/${date}/${encodeURIComponent(person)}`);
+  return (
+    <>
+      {state.status === 'loading' && (
+        <p role="status" className="sr-only">
+          Loading
+        </p>
+      )}
+      {(day !== null || state.status !== 'error') &&
+        SHIFTS.map((shift) => (
+          <div key={shift} className="divide-y rounded-md border bg-card">
+            {table !== null && day !== null ? (
+              <ShiftSummary table={table} day={day} shift={shift} />
+            ) : (
+              <p className="px-3.5 py-3 font-display text-[0.9375rem] font-semibold">{SHIFT_LABELS[shift]}</p>
+            )}
+            {state.status !== 'error' &&
+              (['in', 'out'] as const).map((part) => {
+                const slot = state.status === 'ready' ? state.data.slots.find((s) => s.slot === SHIFT_PARTS[shift][part]) : undefined;
+                if (slot !== undefined) return <SlotRow key={part} slot={slot} label={part === 'in' ? 'In' : 'Out'} />;
+                return (
+                  <div key={part} className={SLOT_ROW}>
+                    <Skeleton className="my-1.5 h-4 w-10" />
+                    <Skeleton className="my-1 h-5 w-20" />
+                  </div>
+                );
+              })}
+          </div>
+        ))}
+      {state.status === 'error' && <DetailError error={state.error} onRetry={retry} />}
+    </>
+  );
+}
+
+/** Nút icon sang người trước hoặc người sau; tên người đó là tên đọc và tooltip. */
+function PersonStep({
+  label,
+  to,
+  onPerson,
+  children,
+}: {
+  label: string;
+  to: AttendanceTableRowDto | undefined;
+  onPerson: (personnelId: string) => void;
+  children: ReactNode;
+}) {
+  const name = to === undefined ? label : `${label}: ${personLabel(to)}`;
+  return (
+    <Button
+      variant="outline"
+      size="icon"
+      className="size-11 md:size-8"
+      disabled={to === undefined}
+      aria-label={name}
+      title={name}
+      onClick={() => to !== undefined && onPerson(to.personnelId)}
+    >
+      {children}
+    </Button>
+  );
+}
+
+/**
+ * Panel chi tiết một người một ngày. Phần đầu đứng yên: thanh sang người trước, người sau (theo thứ tự đang hiện trên bảng,
+ * bỏ người mà ngày đó thuộc Unit khác) và nút đóng, rồi tên, mã · Unit · ngày. Phần dưới cuộn: mỗi ca một panel.
  */
 function DetailSheet({
   table,
@@ -921,58 +1064,40 @@ function DetailSheet({
   const day = selected?.days.find((d) => d.date === date);
   const openable = order.filter((r) => r.days.some((d) => d.date === date && !d.outOfScope));
   const at = openable.findIndex((r) => r.personnelId === person);
-  const prev = at > 0 ? openable[at - 1] : undefined;
-  const next = at >= 0 ? openable[at + 1] : undefined;
-  const holiday = table?.days.find((d) => d.date === date)?.holiday === true;
   return (
     <Sheet open={person !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
-        <SheetHeader>
-          <SheetTitle>{selected?.fullName ?? person}</SheetTitle>
+      <SheetContent showCloseButton={false} className="w-full gap-0 sm:max-w-lg">
+        <SheetHeader className="gap-0 border-b px-4 pt-3 pb-4 sm:px-5">
+          <div className="mb-3 flex items-center gap-1.5">
+            {openable.length > 1 && at >= 0 && (
+              <>
+                <PersonStep label="Previous person" to={openable[at - 1]} onPerson={onPerson}>
+                  <ChevronLeftIcon className="size-4" aria-hidden="true" />
+                </PersonStep>
+                <PersonStep label="Next person" to={openable[at + 1]} onPerson={onPerson}>
+                  <ChevronRightIcon className="size-4" aria-hidden="true" />
+                </PersonStep>
+                <p className="ml-1.5 text-xs text-muted-foreground tabular-nums">
+                  {at + 1} of {openable.length}
+                </p>
+              </>
+            )}
+            <SheetClose asChild>
+              <Button variant="ghost" size="icon" aria-label="Close" className="-mr-2 ml-auto size-11 md:size-8">
+                <XIcon className="size-4" aria-hidden="true" />
+              </Button>
+            </SheetClose>
+          </div>
+          <SheetTitle className="text-xl leading-7">{selected?.fullName ?? person}</SheetTitle>
           <SheetDescription>
             {selected === undefined ? formatLongDate(date) : `${selected.personnelId} · ${selected.unit ?? NO_UNIT} · ${formatLongDate(date)}`}
           </SheetDescription>
-          {table !== null && day !== undefined && !day.outOfScope && (
-            <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-              {SHIFTS.map((shift) => {
-                const status = statusOf(day, shift, holiday);
-                return (
-                  <div key={shift} className="flex items-center gap-2">
-                    <dt className="label-caps text-label">{SHIFT_LABELS[shift]}</dt>
-                    <dd>
-                      <ShiftMark status={status} fact={openFact(day, shift, status, nowFor(table.shifts))} />
-                    </dd>
-                  </div>
-                );
-              })}
-            </dl>
-          )}
-          {openable.length > 1 && at >= 0 && (
-            <div className="mt-2 flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={prev === undefined}
-                aria-label={prev === undefined ? 'Previous person' : `Previous person: ${personLabel(prev)}`}
-                onClick={() => prev !== undefined && onPerson(prev.personnelId)}
-              >
-                <ChevronLeftIcon className="size-4" aria-hidden="true" />
-                Previous person
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={next === undefined}
-                aria-label={next === undefined ? 'Next person' : `Next person: ${personLabel(next)}`}
-                onClick={() => next !== undefined && onPerson(next.personnelId)}
-              >
-                Next person
-                <ChevronRightIcon className="size-4" aria-hidden="true" />
-              </Button>
-            </div>
-          )}
         </SheetHeader>
-        <div className="px-4 pb-4">{person !== null && <DayDetail key={`${date}:${person}`} date={date} person={person} />}</div>
+        <div className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto bg-background p-4 sm:px-5">
+          {person !== null && (
+            <DayDetail key={`${date}:${person}`} table={table} day={day === undefined || day.outOfScope ? null : day} date={date} person={person} />
+          )}
+        </div>
       </SheetContent>
     </Sheet>
   );
