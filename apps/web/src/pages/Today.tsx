@@ -1,9 +1,6 @@
 import type { LeaveType, TodayDto, ViewDto } from '@hr-portal/contract';
-import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
 import ArrowRightIcon from '~icons/solar/arrow-right-linear';
-import CheckCircle2Icon from '~icons/solar/check-circle-linear';
 import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
-import ClipboardCheckIcon from '~icons/solar/clipboard-check-linear';
 import InfoIcon from '~icons/solar/info-circle-linear';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link, Navigate } from 'react-router';
@@ -11,9 +8,8 @@ import { Link, Navigate } from 'react-router';
 import { DayRing, daySlots, type DaySlot } from '@/components/DayRing';
 import { UnknownViewer } from '@/components/UnknownViewer';
 import { ViewCard } from '@/components/ViewCard';
-import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/ui/page-header';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { ErrorState, LoadingState } from '@/components/ui/states';
 import { formatDate, formatLongDate, todayVn } from '@/lib/format';
 import { EXPIRED_NEXT_STEP, REQUEST_TITLE, SHIFT_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
@@ -58,7 +54,7 @@ function useWide(): boolean {
 
 function shiftStatus(slots: DaySlot[]): { text: string; tone: string } {
   const expired = slots.filter((s) => s.tone === 'expired').length;
-  if (expired > 0) return { text: `${expired} expired`, tone: 'text-destructive' };
+  if (expired > 0) return { text: `${expired} missing`, tone: 'text-destructive' };
   if (slots.some((s) => s.tone === 'open')) return { text: 'Open now', tone: 'text-foreground' };
   const recorded = slots.filter((s) => s.tone === 'recorded').length;
   if (recorded === slots.length) return { text: 'Complete', tone: 'text-info' };
@@ -118,9 +114,22 @@ function LeavePanel({ label, hours, type }: { label: string; hours: { start: str
   );
 }
 
-/** Tiêu đề khi cả ngày không có thẻ chấm công: lý do nếu server biết, không thì câu chung. */
-function emptyTitle(dayOff: TodayDto['dayOff']): string {
-  if (dayOff === null) return 'You have no attendance shifts today.';
+/** Cả ngày không có thẻ chấm công: cùng kiểu panel với `LeavePanel`, lý do chữ lớn vì là nội dung chính của trang. */
+function DayOffPanel({ dayOff }: { dayOff: TodayDto['dayOff'] }) {
+  return (
+    <section aria-label="Full day" className="rounded-md border border-dashed bg-muted/40">
+      <p className="label-caps px-3.5 py-2 text-muted-foreground">Full day</p>
+      <div className="border-t border-dashed px-3.5 py-3">
+        <p className="font-display text-lg font-semibold">{dayOffTitle(dayOff)}</p>
+        {dayOff !== null && <p className="text-sm text-muted-foreground">No punches needed today.</p>}
+      </div>
+    </section>
+  );
+}
+
+/** Lý do cả ngày không có thẻ chấm công nếu server biết, không thì câu chung. */
+function dayOffTitle(dayOff: TodayDto['dayOff']): string {
+  if (dayOff === null) return 'No shifts today';
   switch (dayOff.kind) {
     case 'holiday':
       return `Public holiday: ${dayOff.name}`;
@@ -146,27 +155,22 @@ function RowChevron() {
 }
 
 /**
- * Mọi việc người xem phải xử lý: đơn còn mở chờ Admin quyết (server chỉ gửi cho Admin và CEO, tối đa 5 đơn chờ lâu nhất
- * kèm "View all (n)"). Không có gì thì không hiện.
+ * Đơn còn mở chờ người xem quyết (server chỉ gửi cho Admin và CEO): tổng số ở dòng đầu, tối đa 5 đơn chờ lâu nhất, hơn 5
+ * thì thêm "View all". Không có đơn thì không hiện.
  */
-function NeedsActionPanel({ pending: approvals }: { pending: TodayDto['pending'] }) {
+function PendingApprovalsPanel({ pending: approvals }: { pending: TodayDto['pending'] }) {
   const total = approvals.length;
   if (total === 0) return null;
   return (
-    <section aria-label="Needs action" className="rounded-md border bg-card">
-      <div className="flex items-center justify-between gap-3 px-3.5 py-2">
-        <p className="label-caps flex items-center gap-2 text-warning">
-          <AlertTriangleIcon className="size-3.5" aria-hidden="true" />
-          Needs action
+    <section aria-label="Waiting for your approval" className="rounded-md border bg-card">
+      <div className="flex items-start justify-between gap-3 px-3.5 py-2">
+        <p className="label-caps min-w-0 text-label">Waiting for your approval</p>
+        <p className="label-caps shrink-0 text-muted-foreground tabular-nums">
+          {total} {total === 1 ? 'request' : 'requests'}
         </p>
-        <Badge variant="warning">{total}</Badge>
       </div>
       <div className="border-t">
-        <p className="label-caps flex items-center gap-2 px-3.5 pt-2.5 pb-1 text-label">
-          <ClipboardCheckIcon className="size-3.5" aria-hidden="true" />
-          Waiting for your approval
-        </p>
-        <ul aria-label="Waiting for your approval" className="divide-y">
+        <ul className="divide-y">
           {approvals.slice(0, PENDING_ROWS).map((r) => (
             <li key={r.requestId}>
               <Link to={`/duyet/${encodeURIComponent(r.requestId)}`} className={rowLink}>
@@ -185,7 +189,7 @@ function NeedsActionPanel({ pending: approvals }: { pending: TodayDto['pending']
         {total > PENDING_ROWS && (
           <div className="border-t px-3.5">
             <Link to="/duyet" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium">
-              View all ({total})
+              View all
               <ArrowRightIcon className="size-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -211,19 +215,14 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
       {data.punches.flatMap(({ view }, i) =>
         isPunch(view) ? [] : [<ViewCard key={i} view={view} returnTo="/" onResult={onChanged} onError={onChanged} />],
       )}
-      <NeedsActionPanel pending={data.pending} />
+      <PendingApprovalsPanel pending={data.pending} />
     </>
   );
 
   if (slots.length === 0 && data.shiftsOnLeave.length === 0) {
     return (
       <div className="flex max-w-3xl flex-col gap-4">
-        <EmptyState
-          title={emptyTitle(data.dayOff)}
-          icon={<CheckCircle2Icon className="size-5 text-info" aria-hidden="true" />}
-        >
-          {data.dayOff !== null ? 'No punches needed today.' : undefined}
-        </EmptyState>
+        <DayOffPanel dayOff={data.dayOff} />
         {extras}
       </div>
     );
@@ -236,7 +235,8 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
         aria-label="Shift clock"
         className="order-last rounded-md border bg-card py-1 lg:sticky lg:top-20 lg:order-none lg:border-0 lg:bg-transparent lg:py-0"
       >
-        <div className="hidden items-center justify-between gap-3 border-b pb-2 lg:flex">
+        {/* Viền trên trong suốt và đệm bằng dòng đầu của panel ca, để hai nhãn và hai đường kẻ thẳng hàng. */}
+        <div className="hidden items-center justify-between gap-3 border-y border-t-transparent py-2 lg:flex">
           <p className="label-caps text-label">Shift clock</p>
           <p className="label-caps text-muted-foreground tabular-nums">
             {slots.filter((s) => s.tone === 'recorded').length}/{slots.length} recorded
@@ -284,7 +284,7 @@ const RELOAD_MARGIN_MS = 3000;
 
 /**
  * Tải lại ngầm khi trang đổi theo giờ (`nextChangeAt` của server) và khi dữ liệu đổi ở nơi khác (tín hiệu `today` và
- * `approvals` cho Needs action, server chỉ gửi chủ đề người xem được nhận; tab hiện lại, có mạng lại, SSE nối lại:
+ * `approvals` cho khối đơn chờ duyệt, server chỉ gửi chủ đề người xem được nhận; tab hiện lại, có mạng lại, SSE nối lại:
  * `useLiveReload`).
  * Hẹn theo khoảng cách giữa hai giờ của server, nên đồng hồ máy lệch bao nhiêu cũng không ảnh hưởng.
  */
@@ -315,24 +315,23 @@ function PersonalToday() {
 }
 
 /** Trên điện thoại thanh trên đã ghi "Today": h1 chỉ còn cho trình đọc màn hình và header bớt khoảng trống, để nút chấm công lên cao. */
-function TodayHeader({ description }: { description: ReactNode }) {
+function TodayHeader() {
   return (
     <div className="max-sm:*:mb-3 max-sm:*:border-b-0 max-sm:*:pb-0 max-sm:[&_h1]:sr-only">
-      <PageHeader title="Today" description={description} />
+      <PageHeader title="Today" description={formatLongDate(todayVn())} />
     </div>
   );
 }
 
 export function TodayPage() {
   const me = useMe();
-  const longDate = formatLongDate(todayVn());
 
   if (me.employee === null) {
     // Owner không có hồ sơ chấm công: vào thẳng Overview.
     if (me.isOwner) return <Navigate to="/tong-quan" replace />;
     return (
       <section>
-        <TodayHeader description={longDate} />
+        <TodayHeader />
         <UnknownViewer />
       </section>
     );
@@ -340,15 +339,7 @@ export function TodayPage() {
 
   return (
     <section>
-      <TodayHeader
-        description={
-          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span>Hello, {me.employee.fullName}</span>
-            <span aria-hidden="true">·</span>
-            <span>{longDate}</span>
-          </span>
-        }
-      />
+      <TodayHeader />
       <PersonalToday />
     </section>
   );

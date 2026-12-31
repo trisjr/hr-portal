@@ -136,9 +136,9 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
       {variant === 'today' && (
         <div className="grid gap-3 sm:gap-4 lg:grid-cols-[24rem_minmax(0,1fr)] lg:items-start lg:gap-8 xl:grid-cols-[28rem_minmax(0,1fr)]">
           <div className="order-last rounded-md border bg-card py-3 lg:order-none lg:border-0 lg:bg-transparent lg:py-0">
-            <div className="hidden items-center justify-between gap-3 border-b pb-2 lg:flex">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="h-3 w-20" />
+            <div className="hidden items-center justify-between gap-3 border-y border-t-transparent py-2 lg:flex">
+              <Skeleton className="my-0.5 h-3 w-24" />
+              <Skeleton className="my-0.5 h-3 w-20" />
             </div>
             {/* Cùng khung với vòng ngày: điện thoại thấp, desktop vuông theo cột; vỏ vòng chiếm khoảng 86% bề rộng. */}
             <div className="flex items-center justify-center lg:mt-4 lg:aspect-square">

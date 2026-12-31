@@ -73,7 +73,7 @@ test('khung chưa mở hiện "Opens at 12:00" và không có nút', async () =>
 test('không có thẻ nào thì hiện không có ca', async () => {
   setup(today());
   renderRoute('/');
-  expect(await screen.findByText('You have no attendance shifts today.')).toBeInTheDocument();
+  expect(await screen.findByText('No shifts today')).toBeInTheDocument();
 });
 
 test.each(['P', 'Ô', 'KL'] as const)('ca sáng nghỉ phép %s hiện panel mờ ghi loại nghỉ, không có mốc', async (type) => {
@@ -105,7 +105,7 @@ test('nghỉ cả hai nửa ngày: hai panel nghỉ phép, không hiện không 
   renderRoute('/');
   expect(within(await screen.findByRole('region', { name: 'Morning shift' })).getByText('On leave (P)')).toBeInTheDocument();
   expect(within(screen.getByRole('region', { name: 'Afternoon shift' })).getByText('On leave (KL)')).toBeInTheDocument();
-  expect(screen.queryByText('You have no attendance shifts today.')).not.toBeInTheDocument();
+  expect(screen.queryByText('No shifts today')).not.toBeInTheDocument();
 });
 
 test.each([
@@ -118,7 +118,7 @@ test.each([
   setup(today({ dayOff }));
   renderRoute('/');
   expect(await screen.findByText(text)).toBeInTheDocument();
-  expect(screen.queryByText('You have no attendance shifts today.')).not.toBeInTheDocument();
+  expect(screen.queryByText('No shifts today')).not.toBeInTheDocument();
 });
 
 const PENDING: ApprovalListItemDto[] = [
@@ -129,14 +129,14 @@ const PENDING: ApprovalListItemDto[] = [
 const manyPending = (n: number): ApprovalListItemDto[] =>
   Array.from({ length: n }, (_, i) => ({ requestId: `R${i}`, requesterName: `Người ${i}`, type: 'MISSING_PUNCH', date: DAY, shift: 'AFTERNOON' }));
 
-const needsAction = async () => screen.findByRole('region', { name: 'Needs action' });
+const pendingApprovals = async () => screen.findByRole('region', { name: 'Waiting for your approval' });
 const linksIn = (list: HTMLElement) => within(list).getAllByRole('link');
 
-test('Needs action chỉ có đơn chờ duyệt: mỗi dòng ghi người nộp, loại đơn, ngày, ca và link tới đơn', async () => {
+test('khối đơn chờ duyệt: mỗi dòng ghi người nộp, loại đơn, ngày, ca và link tới đơn', async () => {
   setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], pending: PENDING }), adminMe);
   renderRoute('/');
-  const block = await needsAction();
-  const links = linksIn(within(block).getByRole('list', { name: 'Waiting for your approval' }));
+  const block = await pendingApprovals();
+  const links = linksIn(within(block).getByRole('list'));
   expect(links.map((a) => a.getAttribute('href'))).toEqual(['/duyet/R1', '/duyet/R%2F2']);
   expect(links[0]).toHaveTextContent('Lê Thị B');
   expect(links[0]).toHaveTextContent('Late grace request');
@@ -147,26 +147,28 @@ test('Needs action chỉ có đơn chờ duyệt: mỗi dòng ghi người nộp
   expect(within(block).queryByRole('link', { name: /View all/ })).not.toBeInTheDocument();
 });
 
-test('hơn 5 đơn chờ: hiện 5 đơn chờ lâu nhất và View all (n) tới Approvals', async () => {
+test('hơn 5 đơn chờ: ghi tổng số, hiện 5 đơn chờ lâu nhất và View all tới Approvals', async () => {
   setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], pending: manyPending(7) }), adminMe);
   renderRoute('/');
-  const block = await needsAction();
-  const links = linksIn(within(block).getByRole('list', { name: 'Waiting for your approval' }));
+  const block = await pendingApprovals();
+  const links = linksIn(within(block).getByRole('list'));
   expect(links.map((a) => a.getAttribute('href'))).toEqual(['/duyet/R0', '/duyet/R1', '/duyet/R2', '/duyet/R3', '/duyet/R4']);
-  expect(within(block).getByRole('link', { name: 'View all (7)' })).toHaveAttribute('href', '/duyet');
+  expect(within(block).getByText('7 requests')).toBeInTheDocument();
+  expect(within(block).getByRole('link', { name: 'View all' })).toHaveAttribute('href', '/duyet');
 });
 
-test('pending rỗng thì không hiện khối Needs action', async () => {
+test('pending rỗng thì không hiện khối đơn chờ duyệt', async () => {
   setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], pending: [] }), memberMe);
   renderRoute('/');
   await screen.findByRole('button', { name: 'Check in' });
-  expect(screen.queryByRole('region', { name: 'Needs action' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Waiting for your approval' })).not.toBeInTheDocument();
 });
 
 test('ca có hai mốc hết hạn: mỗi mốc ghi Not recorded, việc cần làm chỉ nói một lần', async () => {
   setup(today({ punches: [checkIn('MORNING', { kind: 'expired', inAt: null, outAt: null }), checkOut('MORNING', { kind: 'expired', outAt: null })] }));
   renderRoute('/');
   const region = within(await screen.findByRole('region', { name: 'Morning shift' }));
+  expect(region.getByText('2 missing')).toBeInTheDocument();
   expect(region.getAllByText('Not recorded')).toHaveLength(2);
   expect(region.getAllByText('Ask Admin to add the missing punch, or this shift stays incomplete.')).toHaveLength(1);
 });
@@ -175,15 +177,15 @@ test('đơn chờ duyệt lấy thẳng từ pending server gửi, web không l�
   // Server mới là nơi quyết ai nhận pending; web hiện đúng những gì nhận được.
   setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], pending: PENDING }), headMe);
   renderRoute('/');
-  const block = await needsAction();
-  const links = linksIn(within(block).getByRole('list', { name: 'Waiting for your approval' }));
+  const block = await pendingApprovals();
+  const links = linksIn(within(block).getByRole('list'));
   expect(links.map((a) => a.getAttribute('href'))).toEqual(['/duyet/R1', '/duyet/R%2F2']);
 });
 
-test('thẻ chấm công đứng trước Needs action', async () => {
+test('thẻ chấm công đứng trước khối đơn chờ duyệt', async () => {
   setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], pending: PENDING }), headMe);
   renderRoute('/');
-  const block = await needsAction();
+  const block = await pendingApprovals();
   const punch = screen.getByRole('button', { name: 'Check in' });
   expect(punch.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
@@ -307,7 +309,7 @@ test('sau lượt bấm tải lại /api/today và thẻ Check-out sáng hiện 
     },
   );
   renderRoute('/');
-  await screen.findByText('Not recorded');
+  await screen.findByText('Not recorded', { selector: 'p' });
   const buttons = screen.getAllByRole('button', { name: 'Check in' });
   fireEvent.click(buttons[0]!);
   expect(
@@ -329,7 +331,7 @@ test('bấm khi khung vừa đóng hiện hết hạn kèm các mốc đã ghi',
   });
   renderRoute('/');
   fireEvent.click(await screen.findByRole('button', { name: 'Check in' }));
-  expect(await screen.findByText('Not recorded')).toBeInTheDocument();
+  expect(await screen.findByText('Not recorded', { selector: 'p' })).toBeInTheDocument();
   expect(screen.getByText(/Checked in at/)).toBeInTheDocument();
   expect(mainButtons()).toHaveLength(0);
 });
@@ -838,7 +840,7 @@ describe('tải lại theo tín hiệu realtime', () => {
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
   });
 
-  test('Admin: tín hiệu approvals tải lại Needs action', async () => {
+  test('Admin: tín hiệu approvals tải lại khối đơn chờ duyệt', async () => {
     let calls = 0;
     const mock = setup(() => {
       calls++;
@@ -846,12 +848,12 @@ describe('tải lại theo tín hiệu realtime', () => {
     }, adminMe);
     renderRoute('/');
     await screen.findByRole('button', { name: 'Check in' });
-    expect(screen.queryByRole('region', { name: 'Needs action' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Waiting for your approval' })).not.toBeInTheDocument();
     act(() => {
       liveEvents().open();
       liveEvents().emit('approvals');
     });
-    expect(await within(await needsAction()).findByText('Lê Thị B')).toBeInTheDocument();
+    expect(await within(await pendingApprovals()).findByText('Lê Thị B')).toBeInTheDocument();
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
   });
 

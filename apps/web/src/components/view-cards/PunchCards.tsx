@@ -37,10 +37,11 @@ const DOT: Record<PunchTone, string> = {
 /** Dòng đầu của một mốc trong panel ca (trang Hôm nay): chấm trạng thái, tiêu đề, giá trị bên phải. */
 export function PunchHead({ title, tone, children }: { title: string; tone: PunchTone; children?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+    // Cao tối thiểu bằng dòng có giờ, để mọi mốc cao như nhau dù bên phải là giờ, chữ hay trống.
+    <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-2 gap-y-1">
       <div className="flex min-w-0 items-center gap-2.5">
         <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', DOT[tone])} />
-        <h2 className="font-display text-[15px] leading-snug font-semibold whitespace-nowrap">{title}</h2>
+        <h2 className="font-display text-[15px] leading-snug font-semibold tracking-normal whitespace-nowrap">{title}</h2>
       </div>
       {children !== undefined && <div className="ml-auto">{children}</div>}
     </div>
@@ -57,14 +58,7 @@ function NotOpenHead({ title, opensAt }: { title: string; opensAt: string }) {
 }
 
 function NotOpenLine({ opensAt }: { opensAt: string }) {
-  return (
-    <p className="text-[13px] text-muted-foreground">
-      <span className="font-medium">Opens at</span>{' '}
-      <time dateTime={opensAt} className="text-base font-bold text-foreground">
-        {formatTime(opensAt)}
-      </time>
-    </p>
-  );
+  return <Mark size="small" label="Opens at" iso={opensAt} className="text-[13px]" />;
 }
 
 const notOpenBadge = (
@@ -162,6 +156,7 @@ function TextNoteForm(p: {
   name: string;
   label: string;
   placeholder: string;
+  hint?: string;
   required?: boolean;
   autoFocus?: boolean;
   intro?: ReactNode;
@@ -179,7 +174,7 @@ function TextNoteForm(p: {
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 rounded-md border bg-muted/30 p-3.5">
       {p.intro}
-      <FormField label={p.label} required={p.required} counter={`${text.length}/500`}>
+      <FormField label={p.label} required={p.required} hint={p.hint} counter={`${text.length}/500`}>
         <Textarea
           name={p.name}
           autoFocus={p.autoFocus}
@@ -215,7 +210,7 @@ function LateReasonForm({ v, act, onDraft }: { v: CheckInViewDto; act: Act; onDr
       busyKey="reason"
       name="reason"
       label="Reason for being late"
-      placeholder="Briefly explain why you are late for Admin grace review..."
+      placeholder="What held you up?"
       onChange={onDraft}
       onSubmit={(reason) => {
         onDraft('');
@@ -238,7 +233,8 @@ function LateNoteForm({ v, act }: { v: CheckInViewDto; act: Act }) {
       busyKey="note"
       name="note"
       label="Note for Admin (optional)"
-      placeholder="Briefly explain why you are late. Admin reads this note; it does not request grace..."
+      placeholder="What held you up?"
+      hint="Admin reads this note. It does not request grace."
       onSubmit={(note) =>
         act.run('note', { verb: 'lateReason', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, reason: note })
       }
@@ -414,7 +410,7 @@ function EarlyOutForm({ base, endsAt, act }: { base: PunchBase; endsAt: string; 
       busyKey="early"
       name="note"
       label="Reason for leaving early"
-      placeholder="Briefly explain why you are leaving before the end of the shift..."
+      placeholder="What came up?"
       required
       autoFocus
       intro={
@@ -511,12 +507,7 @@ export function CheckOutCard({
         {s.kind === 'early' && (
           <>
             <PunchHead title={title} tone="upcoming">
-              <p className="text-[13px] text-muted-foreground">
-                <span className="font-medium">Shift ends at</span>{' '}
-                <time dateTime={s.endsAt} className="text-base font-bold text-foreground">
-                  {formatTime(s.endsAt)}
-                </time>
-              </p>
+              <Mark size="small" label="Shift ends at" iso={s.endsAt} className="text-[13px]" />
             </PunchHead>
             {early}
           </>
