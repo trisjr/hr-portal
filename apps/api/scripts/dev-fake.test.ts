@@ -197,7 +197,8 @@ describe('/dev-login', () => {
   });
 
   test('trang Late reminders có sẵn người đi muộn: ân hạn đã duyệt và đang chờ, có và không có CC (#335)', async () => {
-    const { app, deps } = createDevFakeApp(DEV_ENV);
+    const { app, deps, ready } = createDevFakeApp(DEV_ENV);
+    await ready;
     const cookie = sessionOf(await app.request('/dev-login?as=admin'));
     const res = await app.request('/api/admin/late-reminders/2026-12', { headers: { Cookie: cookie } });
     const { people } = (await res.json()) as LateReminderMonthDto;
@@ -207,7 +208,7 @@ describe('/dev-login', () => {
       ['TNM003', true, false, [47]],
       ['TNM010', false, false, [33]],
     ]);
-    expect(people[0]!.lines.map((l) => l.grace)).toEqual(['none', 'none', 'approved']);
+    expect(people[0]!.lines.map((l) => l.grace)).toEqual(['NONE', 'NONE', 'APPROVED']);
     // Bản ghi đã được tính công như khi bấm mốc thật, để các trang khác hiện đúng trạng thái ca.
     const record = await deps.attendance.get(recordIdOf(parseLocalDate('2026-12-04'), 'TNM003'));
     expect([record?.shift1Status, record?.shift2Status]).toEqual(['ON_TIME', 'Ro']);
@@ -273,7 +274,8 @@ describe('trạng thái công thật', () => {
 
 describe('/dev-timesheet', () => {
   test('chạy sync Bảng giờ của ngày đang giả vào List giả và trả các dòng List đang giữ', async () => {
-    const { app } = createDevFakeApp(DEV_ENV);
+    const { app, ready } = createDevFakeApp(DEV_ENV);
+    await ready;
     const rowsOf = async () => {
       const res = await app.request('/dev-timesheet');
       expect(res.status).toBe(200);
@@ -299,7 +301,8 @@ describe('/dev-timesheet', () => {
 
 describe('/dev-mails', () => {
   test('mail HR đã bấm Send hiện đủ người nhận, CC, tiêu đề và nội dung trong iframe sandbox; chưa gửi thì trang trống', async () => {
-    const { app } = createDevFakeApp(DEV_ENV);
+    const { app, ready } = createDevFakeApp(DEV_ENV);
+    await ready;
     const page = async () => (await app.request('/dev-mails')).text();
     expect(await page()).toContain('Chưa có mail nào');
 

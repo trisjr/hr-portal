@@ -18,7 +18,7 @@ const intents: Record<string, CardIntent> = {
   lateReminder: {
     kind: 'WEEKLY_LATE_REMINDER',
     workDate: parseLocalDate('2026-12-31'),
-    lines: [{ date: parseLocalDate('2026-12-29'), shift: 'MORNING', checkIn: new Date('2026-12-29T01:20:00Z'), lateMinutes: 20, grace: 'approved' }],
+    lines: [{ date: parseLocalDate('2026-12-29'), shift: 'MORNING', checkIn: new Date('2026-12-29T01:20:00Z'), lateMinutes: 20, grace: 'APPROVED' }],
   },
 };
 

@@ -1,4 +1,17 @@
 import type { LateReminderMessage } from '../ports/late-reminder-mail.js';
+import type { LocalDate } from '../time.js';
+import type { ShiftName } from './attendance.js';
+
+/** Một lần In sau giờ bắt đầu ca, để nhắc (Mail nhắc đi muộn, Tin nhắc đi muộn); không dùng để tính công. */
+export interface LateCheckIn {
+  date: LocalDate;
+  shift: ShiftName;
+  checkIn: Date;
+  /** Phút trọn từ giờ bắt đầu ca, từ 1; không về 0 trong khung đúng giờ như `shiftLateMinutes`. */
+  lateMinutes: number;
+  /** Đơn ân hạn của ca; bị từ chối thì `NONE`. */
+  grace: 'NONE' | 'PENDING' | 'APPROVED';
+}
 
 /** `SENDING`: đang chờ flow. `UNKNOWN`: không có câu trả lời, hoặc service dừng giữa chừng, nên mail có thể đã đi. */
 export type LateReminderSendResult = 'SENDING' | 'SENT' | 'FAILED' | 'UNKNOWN';

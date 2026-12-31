@@ -1,5 +1,6 @@
 import { ADMIN_ONLY } from '@hr-portal/contract';
 import type {
+  LateReminderContactDto,
   LateReminderLineDto,
   LateReminderMonthDto,
   LateReminderPersonDto,
@@ -11,7 +12,8 @@ import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
 import CheckCircleIcon from '~icons/solar/check-circle-linear';
 import ChevronLeftIcon from '~icons/solar/alt-arrow-left-linear';
 import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import LockIcon from '~icons/solar/lock-keyhole-minimalistic-linear';
+import { Fragment, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import { Link, useBlocker, useSearchParams } from 'react-router';
 
 import { api, ApiHttpError } from '@/api';
@@ -61,31 +63,36 @@ function addMonths(month: string, n: number): string {
 const monthLabel = (month: string) => `${month.slice(5)}/${month.slice(0, 4)}`;
 
 function GraceCell({ grace }: Pick<LateReminderLineDto, 'grace'>) {
-  if (grace === 'approved') return <Badge variant="success">Approved</Badge>;
-  if (grace === 'pending') return <Badge variant="warning">Pending</Badge>;
+  if (grace === 'APPROVED') return <Badge variant="success">Approved</Badge>;
+  if (grace === 'PENDING') return <Badge variant="warning">Pending</Badge>;
   return <span className="text-muted-foreground">—</span>;
 }
 
-const contactLabel = ({ fullName, email }: LateReminderPreviewDto['to']) => `${fullName} <${email}>`;
+const contactLabel = ({ fullName, email }: LateReminderContactDto) => `${fullName} <${email}>`;
+
+const CHECK_SENT_ITEMS = 'check Sent Items of the sending mailbox before sending again';
+const NOT_SET_UP = 'Sending is not set up yet.';
+
+type Tone = 'info' | 'success' | 'destructive' | 'warning';
 
 /** Nhãn ngắn trên panel và câu trong dialog cho kết quả của một lượt gửi. `sentence` nhận giờ bấm Send. */
 const SEND_RESULTS = {
-  SENDING: { badge: 'info', label: 'Sending mail', sentence: () => 'A mail is being sent right now.' },
-  SENT: { badge: 'success', label: 'Mail sent', sentence: (at) => `Mail sent ${at}.` },
-  FAILED: { badge: 'destructive', label: 'Mail failed', sentence: (at) => `Sending failed ${at}.` },
-  UNKNOWN: {
-    badge: 'warning',
-    label: 'Mail unconfirmed',
-    sentence: (at) =>
-      `No confirmation for the mail sent ${at}. It may already have gone out: check Sent Items of the sending mailbox before sending again.`,
+  SENDING: { variant: 'info', label: 'Sending mail', sentence: () => 'A mail is being sent right now.' },
+  SENT: { variant: 'success', label: 'Mail sent', sentence: (at) => `Mail sent ${at}.` },
+  // Flow báo lỗi cả khi Outlook đã nhận mail nhưng trả lời chậm (docs/power-automate-late-reminder-flow.md, mục 7).
+  FAILED: {
+    variant: 'destructive',
+    label: 'Mail failed',
+    sentence: (at) => `Sending failed ${at}. The mail may still have gone out: ${CHECK_SENT_ITEMS}.`,
   },
-} satisfies Record<
-  LateReminderSendDto['result'],
-  { badge: 'info' | 'success' | 'destructive' | 'warning'; label: string; sentence: (at: string) => string }
->;
+  UNKNOWN: {
+    variant: 'warning',
+    label: 'Mail unconfirmed',
+    sentence: (at) => `No confirmation for the mail sent ${at}. It may already have gone out: ${CHECK_SENT_ITEMS}.`,
+  },
+} satisfies Record<LateReminderSendDto['result'], { variant: Tone; label: string; sentence: (at: string) => string }>;
 
-const NO_ANSWER =
-  'No answer from the server. The mail may already have gone out: check Sent Items of the sending mailbox before sending again.';
+const NO_ANSWER = `No answer from the server. The mail may already have gone out: ${CHECK_SENT_ITEMS}.`;
 
 /** `refused`: server từ chối (4xx), chưa gửi gì. `lost`: mất kết nối hoặc 5xx, không biết mail đã đi chưa. */
 type SendAnswer = { kind: 'answered'; send: LateReminderSendDto } | { kind: 'refused'; reason: string } | { kind: 'lost' };
@@ -99,11 +106,21 @@ const sendMail = (month: string, personnelId: string, request: LateReminderSendR
   );
 
 /** `role="status"` thay cho `alert`: câu này có sẵn khi mở dialog, không phải lúc nào cũng là tin mới. */
-function Note({ variant, children }: { variant: 'info' | 'success' | 'destructive' | 'warning'; children: string }) {
+function Note({ id, variant, children }: { id?: string; variant: Tone; children: string }) {
   return (
-    <Alert variant={variant} role="status">
+    <Alert id={id} variant={variant} role="status">
       <AlertDescription>{children}</AlertDescription>
     </Alert>
+  );
+}
+
+/** Send khi chưa cấu hình flow: khóa hẳn, không để nút amber mờ. `reasonId`: khối ghi lý do. */
+function LockedSend({ reasonId, children }: { reasonId: string; children: string }) {
+  return (
+    <Button variant="outline" className="h-11 md:h-9" disabled aria-describedby={reasonId}>
+      <LockIcon aria-hidden="true" />
+      {children}
+    </Button>
   );
 }
 
@@ -168,6 +185,7 @@ function MailPreview({ month, personnelId, sendingEnabled, onSent }: MailPreview
   }
   const { to, cc, subject, html, version } = state.data;
   const last = outcome ?? state.data.lastSend;
+  const sendLabel = last === null ? 'Send' : 'Send again';
   const fields = [
     ['To', contactLabel(to)],
     ['CC', cc.length === 0 ? 'No CC' : cc.map(contactLabel).join(', ')],
@@ -177,7 +195,7 @@ function MailPreview({ month, personnelId, sendingEnabled, onSent }: MailPreview
     <>
       {problemNote}
       {last !== null && (
-        <Note variant={SEND_RESULTS[last.result].badge}>{SEND_RESULTS[last.result].sentence(formatDateTime(last.at))}</Note>
+        <Note variant={SEND_RESULTS[last.result].variant}>{SEND_RESULTS[last.result].sentence(formatDateTime(last.at))}</Note>
       )}
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
         {fields.map(([label, value]) => (
@@ -197,22 +215,22 @@ function MailPreview({ month, personnelId, sendingEnabled, onSent }: MailPreview
         </DialogFooter>
       ) : (
         outcome?.result !== 'SENT' && (
-          <DialogFooter className="sm:items-center">
+          <>
             {!sendingEnabled && (
-              <p id={reasonId} className="text-sm text-muted-foreground">
-                Sending is not set up yet.
-              </p>
+              <Note id={reasonId} variant="warning">
+                {NOT_SET_UP}
+              </Note>
             )}
-            <Button
-              className="h-11 md:h-9"
-              loading={busy}
-              disabled={!sendingEnabled}
-              aria-describedby={sendingEnabled ? undefined : reasonId}
-              onClick={() => send({ version, lastSendId: last?.id ?? null })}
-            >
-              {last === null ? 'Send' : 'Send again'}
-            </Button>
-          </DialogFooter>
+            <DialogFooter>
+              {sendingEnabled ? (
+                <Button className="h-11 md:h-9" loading={busy} onClick={() => send({ version, lastSendId: last?.id ?? null })}>
+                  {sendLabel}
+                </Button>
+              ) : (
+                <LockedSend reasonId={reasonId}>{sendLabel}</LockedSend>
+              )}
+            </DialogFooter>
+          </>
         )
       )}
     </>
@@ -373,9 +391,9 @@ function RunFollowUp({ run, counts, gone }: { run: Run; counts: ReturnType<typeo
   const notes = [
     run.status === 'stopped' &&
       `The server could not be reached, so sending stopped.${left === 0 ? '' : ` ${peopleWere(left)} not mailed and ${left === 1 ? 'is' : 'are'} still selected.`}`,
-    counts.FAILED > 0 && 'Failed mails were not sent. These people are still selected: press Send to try again.',
-    counts.UNKNOWN > 0 &&
-      'Unconfirmed mails may already have gone out: check Sent Items of the sending mailbox before sending again.',
+    counts.FAILED > 0 &&
+      `Failed mails may still have gone out: ${CHECK_SENT_ITEMS}. These people stay selected: unselect anyone whose mail is there.`,
+    counts.UNKNOWN > 0 && `Unconfirmed mails may already have gone out: ${CHECK_SENT_ITEMS}.`,
     counts.REFUSED > gone.length &&
       'Some people were not mailed for the reason shown at their name. Review them, and select them again if they should still get the mail.',
     ...gone,
@@ -405,37 +423,40 @@ function confirmText(targets: LateReminderPersonDto[], month: string): string {
     .join(' ');
 }
 
+const bulkSendLabel = (n: number) => (n === 0 ? 'Send' : `Send ${mails(n)}`);
+
 interface SendButtonProps {
   month: string;
   selected: LateReminderPersonDto[];
   sending: boolean;
-  /** Vì sao chưa gửi được; `null` là gửi được. */
-  blocked: string | null;
   /** Dòng tiến độ: nhận focus sau khi xác nhận, vì nút Send lúc đó bị khóa. */
   statusRef: RefObject<HTMLParagraphElement | null>;
   onSend: (targets: LateReminderPersonDto[]) => void;
 }
 
 /** Send của cả danh sách, có hỏi lại. Số người và bản gửi chốt lúc mở hộp hỏi, danh sách tải lại phía sau không đổi được. */
-function SendButton({ month, selected, sending, blocked, statusRef, onSend }: SendButtonProps) {
+function SendButton({ month, selected, sending, statusRef, onSend }: SendButtonProps) {
   const [targets, setTargets] = useState<LateReminderPersonDto[]>([]);
   const confirmed = useRef(false);
-  const reasonId = useId();
+  const hintId = useId();
+  /** Chưa chọn ai là còn thiếu dữ liệu, không phải bị chặn: nút viền như bị khóa nhưng không có icon khóa. */
+  const nobody = !sending && selected.length === 0;
   return (
     <AlertDialog onOpenChange={(open) => open && setTargets(selected)}>
-      {!sending && blocked !== null && (
-        <p id={reasonId} className="text-sm text-muted-foreground">
-          {blocked}
+      {nobody && (
+        <p id={hintId} className="text-sm text-muted-foreground">
+          Select at least one person to send.
         </p>
       )}
       <AlertDialogTrigger asChild>
         <Button
+          variant={nobody ? 'outline' : 'default'}
           className="h-11 md:h-9"
           loading={sending}
-          disabled={blocked !== null}
-          aria-describedby={blocked === null ? undefined : reasonId}
+          disabled={nobody}
+          aria-describedby={nobody ? hintId : undefined}
         >
-          {selected.length === 0 ? 'Send' : `Send ${mails(selected.length)}`}
+          {bulkSendLabel(selected.length)}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent
@@ -496,6 +517,24 @@ function PreviewButton({ month, person, sendingEnabled, onSent }: PersonProps) {
   );
 }
 
+/** Ô tick có label rộng hơn ô để chạm được bằng ngón tay (44px). */
+function TouchCheckbox(props: ComponentProps<typeof Checkbox>) {
+  return (
+    <label className="-my-2 -ml-3.5 flex size-11 shrink-0 cursor-pointer items-center justify-center has-disabled:cursor-not-allowed">
+      <Checkbox {...props} />
+    </label>
+  );
+}
+
+function WarningStrip({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-2 border-t bg-warning-soft px-3.5 py-2.5 text-sm text-warning-soft-foreground">
+      <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
 interface PersonPanelProps extends PersonProps {
   selected: boolean;
   onSelect: (on: boolean) => void;
@@ -521,15 +560,12 @@ function PersonPanel({ selected, onSelect, locked, sendingNow, outcome, ...props
     <section aria-labelledby={headingId} className="@container overflow-hidden rounded-md border bg-card">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1 px-3.5 py-3">
         <div className="flex min-w-0 items-start">
-          {/* Label rộng hơn ô tick để chạm được bằng ngón tay (44px). */}
-          <label className="-my-2 -ml-3.5 flex size-11 shrink-0 cursor-pointer items-center justify-center has-disabled:cursor-not-allowed">
-            <Checkbox
-              aria-label={`Send to ${person.fullName}`}
-              checked={selected}
-              disabled={locked || !hasEmail(person)}
-              onCheckedChange={(v) => onSelect(v === true)}
-            />
-          </label>
+          <TouchCheckbox
+            aria-label={`Send to ${person.fullName}`}
+            checked={selected}
+            disabled={locked || !hasEmail(person)}
+            onCheckedChange={(v) => onSelect(v === true)}
+          />
           <div className="min-w-0">
             <h2 id={headingId} className="font-display text-lg font-semibold">
               {person.fullName}
@@ -539,9 +575,11 @@ function PersonPanel({ selected, onSelect, locked, sendingNow, outcome, ...props
             </p>
             {result !== undefined && (
               <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                <Badge variant={SEND_RESULTS[result].badge}>{SEND_RESULTS[result].label}</Badge>
+                <Badge variant={SEND_RESULTS[result].variant}>{SEND_RESULTS[result].label}</Badge>
                 {!sendingNow && person.lastSend !== null && (
-                  <span className="tabular-nums">{formatDateTime(person.lastSend.at)}</span>
+                  <time dateTime={person.lastSend.at} className="text-[0.93em]">
+                    {formatDateTime(person.lastSend.at)}
+                  </time>
                 )}
               </p>
             )}
@@ -554,23 +592,15 @@ function PersonPanel({ selected, onSelect, locked, sendingNow, outcome, ...props
           <PreviewButton {...props} />
         </div>
       </div>
-      {problem !== null && (
-        <p className="flex items-start gap-2 border-t bg-warning-soft px-3.5 py-2.5 text-sm text-warning-soft-foreground">
-          <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>{problem}</span>
-        </p>
-      )}
+      {problem !== null && <WarningStrip>{problem}</WarningStrip>}
       {person.graceWaiting && (
-        <p className="flex items-start gap-2 border-t bg-warning-soft px-3.5 py-2.5 text-sm text-warning-soft-foreground">
-          <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>
-            A grace request is still pending. Decide it in{' '}
-            <Link to="/duyet" className="font-medium underline underline-offset-4">
-              Approvals
-            </Link>
-            .
-          </span>
-        </p>
+        <WarningStrip>
+          A grace request is still pending. Decide it in{' '}
+          <Link to="/duyet" className="font-medium underline underline-offset-4">
+            Approvals
+          </Link>
+          .
+        </WarningStrip>
       )}
       <DataTable
         stack
@@ -599,15 +629,13 @@ interface LateListProps {
 function LateList({ month, onSendingChange }: LateListProps) {
   const { state, retry, refresh, choices, select, outcomes, run, send } = useBulkSend(month, onSendingChange);
   const statusRef = useRef<HTMLParagraphElement>(null);
+  const notSetUpId = useId();
   if (state.status === 'loading') return <LoadingState />;
   if (state.status === 'error') return <ErrorState onRetry={retry}>{state.error.message}</ErrorState>;
   const { people, onTimeWindowMinutes, sendingEnabled } = state.data;
   const sending = run?.status === 'sending';
   const selectable = people.filter(hasEmail);
   const selected = people.filter((p) => isSelected(p, choices[p.personnelId]));
-  let blocked: string | null = null;
-  if (!sendingEnabled) blocked = 'Sending is not set up yet.';
-  else if (selected.length === 0) blocked = 'Select at least one person to send.';
   const counts = run === null ? null : countResults(run, outcomes, people);
   return (
     <div className="flex flex-col gap-3 sm:gap-4">
@@ -617,33 +645,39 @@ function LateList({ month, onSendingChange }: LateListProps) {
           minutes late. Their shorter delays are listed too.
         </p>
       )}
+      {people.length > 0 && !sendingEnabled && (
+        <Note id={notSetUpId} variant="warning">
+          {NOT_SET_UP}
+        </Note>
+      )}
       {(people.length > 0 || run !== null) && (
         // Dính dưới header của app (56px) để nút Send và tiến độ luôn trong tầm mắt khi cuộn danh sách.
         <div className="sticky top-14 z-10 rounded-md border bg-card px-3.5 py-2.5">
           {people.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <div className="flex items-center">
-                <label className="-my-2 -ml-3.5 flex size-11 shrink-0 cursor-pointer items-center justify-center has-disabled:cursor-not-allowed">
-                  <Checkbox
-                    aria-label="Select all"
-                    checked={selectable.length > 0 && selected.length === selectable.length}
-                    disabled={sending || selectable.length === 0}
-                    onCheckedChange={(v) => select(selectable, v === true)}
-                  />
-                </label>
+                <TouchCheckbox
+                  aria-label="Select all"
+                  checked={selectable.length > 0 && selected.length === selectable.length}
+                  disabled={sending || selectable.length === 0}
+                  onCheckedChange={(v) => select(selectable, v === true)}
+                />
                 <span className="text-sm font-medium tabular-nums">
                   {selected.length} of {people.length} selected
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <SendButton
-                  month={month}
-                  selected={selected}
-                  sending={sending}
-                  blocked={blocked}
-                  statusRef={statusRef}
-                  onSend={(targets) => void send(targets)}
-                />
+                {sendingEnabled ? (
+                  <SendButton
+                    month={month}
+                    selected={selected}
+                    sending={sending}
+                    statusRef={statusRef}
+                    onSend={(targets) => void send(targets)}
+                  />
+                ) : (
+                  <LockedSend reasonId={notSetUpId}>{bulkSendLabel(selected.length)}</LockedSend>
+                )}
               </div>
             </div>
           )}

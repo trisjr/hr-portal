@@ -5,7 +5,7 @@ import type {
   LateReminderPreviewDto,
   LateReminderSendDto,
 } from '@hr-portal/contract';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, mockApi, renderRoute } from '@/test-utils';
 import { adminMe, headMe, memberMe } from '@/testing/me';
@@ -28,7 +28,7 @@ const line = (over: Partial<LateReminderLineDto> = {}): LateReminderLineDto => (
   shift: 'MORNING',
   checkIn: '2026-12-08T01:22:00.000Z',
   lateMinutes: 22,
-  grace: 'none',
+  grace: 'NONE',
   ...over,
 });
 
@@ -64,9 +64,9 @@ test('mỗi người có mọi lần đi muộn: ngày, ca, giờ In, phút mu�
     person({
       graceWaiting: true,
       lines: [
-        line({ grace: 'approved' }),
+        line({ grace: 'APPROVED' }),
         line({ date: '2026-12-09', shift: 'AFTERNOON', checkIn: '2026-12-09T06:35:00.000Z', lateMinutes: 5 }),
-        line({ date: '2026-12-10', checkIn: '2026-12-10T01:18:00.000Z', lateMinutes: 18, grace: 'pending' }),
+        line({ date: '2026-12-10', checkIn: '2026-12-10T01:18:00.000Z', lateMinutes: 18, grace: 'PENDING' }),
       ],
     }),
   ]);
@@ -83,7 +83,7 @@ test('mỗi người có mọi lần đi muộn: ngày, ca, giờ In, phút mu�
 });
 
 test('người có đơn ân hạn đang chờ có cảnh báo kèm link sang Approvals; người khác thì không', async () => {
-  setup([person({ graceWaiting: true, lines: [line({ grace: 'pending' })] }), person({ personnelId: 'TNM002', fullName: 'Trần Thị B' })]);
+  setup([person({ graceWaiting: true, lines: [line({ grace: 'PENDING' })] }), person({ personnelId: 'TNM002', fullName: 'Trần Thị B' })]);
   renderRoute(PAGE);
 
   const waiting = await panel('Nguyễn Văn A');
@@ -161,7 +161,7 @@ test.each<[LateReminderSendDto['result'], string]>([
   renderRoute(PAGE);
   const a = await panel('Nguyễn Văn A');
   expect(within(a).getByText(label)).toBeInTheDocument();
-  expect(within(a).getByText(SENT_AT)).toBeInTheDocument();
+  expect(within(a).getByText(SENT_AT, { selector: 'time' })).toHaveAttribute('dateTime', '2026-12-31T04:30:00.000Z');
   expect(within(await panel('Trần Thị B')).queryByText(/mail (sent|failed|unconfirmed)|sending/i)).not.toBeInTheDocument();
 });
 
@@ -209,11 +209,15 @@ describe('gửi mail', () => {
     expect(callsTo(mock, SEND).map(bodyOf)).toEqual([{ version: 'v1', lastSendId: '7' }]);
   });
 
-  test('gửi lỗi: báo lỗi, không tự gửi lại; bấm Send again là một lượt mới', async () => {
+  test('gửi lỗi: báo lỗi và mail vẫn có thể đã đi, không tự gửi lại; bấm Send again là một lượt mới', async () => {
     const mock = setup([person()], { [PREVIEW]: () => json(mail()), [SEND]: () => json(attempt({ result: 'FAILED' })) });
     const dialog = await open();
     await send(dialog);
-    expect(await within(dialog).findByText(`Sending failed ${SENT_AT}.`)).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText(
+        `Sending failed ${SENT_AT}. The mail may still have gone out: check Sent Items of the sending mailbox before sending again.`,
+      ),
+    ).toBeInTheDocument();
     expect(callsTo(mock, SEND)).toHaveLength(1);
     await send(dialog, 'Send again');
     expect(callsTo(mock, SEND).map(bodyOf)[1]).toEqual({ version: 'v1', lastSendId: '7' });
@@ -330,6 +334,7 @@ describe('gửi mail', () => {
     const button = await within(dialog).findByRole('button', { name: 'Send' });
     expect(button).toBeDisabled();
     expect(button).toHaveAccessibleDescription('Sending is not set up yet.');
+    expect(button).toHaveAttribute('data-variant', 'outline');
     expect(within(dialog).getByTitle('Mail content')).toBeInTheDocument();
   });
 });
@@ -374,6 +379,7 @@ describe('gửi cho cả danh sách', () => {
     const none = await sendButton('Send');
     expect(none).toBeDisabled();
     expect(none).toHaveAccessibleDescription('Select at least one person to send.');
+    expect(none).toHaveAttribute('data-variant', 'outline');
 
     fireEvent.click(await box('Trần Thị B'));
     expect(await sendButton('Send 1 mail')).toBeEnabled();
@@ -400,6 +406,7 @@ describe('gửi cho cả danh sách', () => {
     const button = await sendButton('Send 1 mail');
     expect(button).toBeDisabled();
     expect(button).toHaveAccessibleDescription('Sending is not set up yet.');
+    expect(button).toHaveAttribute('data-variant', 'outline');
   });
 
   test('xác nhận ghi số người sẽ nhận, và bao nhiêu người đã gửi hoặc có thể đã gửi; Cancel thì không gửi gì', async () => {
@@ -447,6 +454,32 @@ describe('gửi cho cả danh sách', () => {
     expect(await sendButton('Send')).toBeDisabled();
   });
 
+  test('danh sách tải lại lúc đóng bản xem trước về chậm: không đè kết quả vừa có', async () => {
+    let slow: ((res: Response) => void) | null = null;
+    let loads = 0;
+    setup([], {
+      [`GET ${MONTH}`]: () =>
+        loads++ === 0 ? json(month([person(), person(B)])) : new Promise<Response>((resolve) => (slow = resolve)),
+      [PREVIEW]: () => json(mail()),
+      [sendKey('TNM001')]: () => json(attempt({ id: '8' })),
+      [sendKey('TNM002')]: pending,
+    });
+    const dialog = await open();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await vi.waitFor(() => expect(slow).not.toBeNull());
+    await sendAll('Send 2 mails');
+    await screen.findByText('Sending 2 of 2: Trần Thị B');
+
+    // Bản này server đọc lúc mail của A còn đang gửi.
+    await act(async () => {
+      slow!(json(month([person({ lastSend: attempt({ id: '8', result: 'SENDING' }) }), person(B)])));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    const a = await panel('Nguyễn Văn A');
+    expect(within(a).getByText('Mail sent')).toBeInTheDocument();
+    expect(within(a).queryByText('Sending mail')).not.toBeInTheDocument();
+  });
+
   test('người đầu đang gửi thì chưa gọi người sau; không đổi được tháng và không đổi được tick', async () => {
     const mock = setup([person(), person(B)], { [sendKey('TNM001')]: pending });
     renderRoute(`${PAGE}?month=2026-12`);
@@ -492,6 +525,7 @@ describe('gửi cho cả danh sách', () => {
     expect(within(c).getByText(reason)).toBeInTheDocument();
     expect(within(c).getByText('47 min')).toBeInTheDocument();
     expect(await box('Nguyễn Văn A')).toBeChecked();
+    expect(screen.getByText(/^Failed mails may still have gone out: check Sent Items/)).toBeInTheDocument();
     for (const name of ['Trần Thị B', 'Lê Văn C', 'Phạm Thị D']) expect(await box(name)).not.toBeChecked();
 
     // Không tự gửi lại; lượt sau chỉ có người lỗi, kèm id lượt lỗi.

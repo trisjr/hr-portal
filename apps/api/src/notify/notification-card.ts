@@ -116,7 +116,7 @@ function copyOf(intent: CardIntent): Copy {
           ...intent.lines.map(
             (l) =>
               `- ${formatDate(l.date)}, ${shiftWord(l.shift)} shift: ${formatTime(l.checkIn)}, ` +
-              `${l.lateMinutes} minute${l.lateMinutes === 1 ? '' : 's'} late${l.grace === 'none' ? '' : `, grace ${l.grace}`}`,
+              `${l.lateMinutes} minute${l.lateMinutes === 1 ? '' : 's'} late${l.grace === 'NONE' ? '' : `, grace ${l.grace.toLowerCase()}`}`,
           ),
         ],
         button: 'Open attendance page',

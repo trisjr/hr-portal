@@ -749,23 +749,30 @@ export interface AdminEmployeeOptionDto {
   label: string;
 }
 
-/** Một lần In sau giờ bắt đầu ca. `lateMinutes` là phút trọn, từ 1. `grace`: đơn ân hạn của ca, bị từ chối thì `none`. */
+/** Một lần In sau giờ bắt đầu ca. `lateMinutes` là phút trọn, từ 1. `grace`: đơn ân hạn của ca, bị từ chối thì `NONE`. */
 export interface LateReminderLineDto {
   date: LocalDateStr;
   shift: ShiftName;
   checkIn: IsoDateTime;
   lateMinutes: number;
-  grace: 'none' | 'pending' | 'approved';
+  grace: 'NONE' | 'PENDING' | 'APPROVED';
 }
 
 /**
- * Một lượt gửi Mail nhắc đi muộn. `SENDING`: flow chưa trả lời. `UNKNOWN`: không có câu trả lời, nên mail có thể đã đi.
+ * Một lượt gửi Mail nhắc đi muộn. `SENDING`: flow chưa trả lời. `FAILED`: flow báo lỗi. `UNKNOWN`: không có câu trả lời.
+ * Cả `FAILED` lẫn `UNKNOWN`, mail đều có thể đã đi.
  */
 export interface LateReminderSendDto {
   id: string;
   /** Lúc bấm Send. */
   at: IsoDateTime;
   result: 'SENDING' | 'SENT' | 'FAILED' | 'UNKNOWN';
+}
+
+/** Người nhận hoặc người được CC của Mail nhắc đi muộn. */
+export interface LateReminderContactDto {
+  fullName: string;
+  email: string;
 }
 
 /** Một người trên trang Late reminders, `lines` theo ngày rồi theo ca. */
@@ -775,7 +782,7 @@ export interface LateReminderPersonDto {
   unit: string | null;
   email: string;
   /** Head đang hoạt động của Unit hiện tại; rỗng là không có CC. */
-  cc: { fullName: string; email: string }[];
+  cc: LateReminderContactDto[];
   /** Có dòng đang chờ Admin quyết đơn ân hạn. */
   graceWaiting: boolean;
   lines: LateReminderLineDto[];
@@ -804,9 +811,9 @@ export interface LateReminderMonthDto {
  * (`GET /api/admin/late-reminders/:month/:personnelId/preview`). Người không đủ điều kiện trong tháng thì 404 kèm lý do.
  */
 export interface LateReminderPreviewDto {
-  to: { fullName: string; email: string };
+  to: LateReminderContactDto;
   /** Rỗng là không có CC. */
-  cc: { fullName: string; email: string }[];
+  cc: LateReminderContactDto[];
   subject: string;
   /** Cả tài liệu HTML của mail; chỉ hiện trong iframe `sandbox`. */
   html: string;

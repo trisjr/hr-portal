@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type {
+  LateReminderContactDto,
   LateReminderMonthDto,
   LateReminderPreviewDto,
   LateReminderSendDto,
@@ -33,7 +34,7 @@ function ccOf(person: Employee, employees: Employee[]): Employee[] {
   return employees.filter((e) => e.active && hasEmail(e) && e.role === 'Head' && sameUnit(e.unit, person.unit));
 }
 
-const contactOf = ({ fullName, email }: Employee) => ({ fullName, email });
+const contactOf = ({ fullName, email }: Employee): LateReminderContactDto => ({ fullName, email });
 
 /** `YYYY-MM`. */
 const monthKey = (month: MonthRef) => firstDayOf(month).slice(0, 7);
@@ -49,13 +50,24 @@ function versionOf({ employee, lines }: LatePerson, cc: Employee[], { morning, a
 
 const sendDto = ({ id, at, result }: LateReminderSend): LateReminderSendDto => ({ id, at: at.toISOString(), result });
 
-/** Trang Late reminders của tháng `month`. */
-export async function lateReminderMonth(deps: SiteDeps, month: MonthRef): Promise<LateReminderMonthDto> {
+/** Dữ liệu chung của trang và bản xem trước. */
+async function loadMonth(deps: SiteDeps, month: MonthRef) {
   const [people, employees, sends] = await Promise.all([
     latePeople(deps, firstDayOf(month), lastDayOf(month)),
     deps.employees.list(),
     deps.lateReminderSends.latest(monthKey(month)),
   ]);
+  /** Lượt gửi mới nhất trong tháng của một người. */
+  const lastSendOf = (personnelId: string): LateReminderSendDto | null => {
+    const last = sends.get(personnelId);
+    return last === undefined ? null : sendDto(last);
+  };
+  return { people, employees, lastSendOf };
+}
+
+/** Trang Late reminders của tháng `month`. */
+export async function lateReminderMonth(deps: SiteDeps, month: MonthRef): Promise<LateReminderMonthDto> {
+  const { people, employees, lastSendOf } = await loadMonth(deps, month);
   return {
     month: monthKey(month),
     onTimeWindowMinutes: deps.config.shifts.onTimeWindowMinutes,
@@ -63,17 +75,16 @@ export async function lateReminderMonth(deps: SiteDeps, month: MonthRef): Promis
     people: people.map((person) => {
       const { employee, lines } = person;
       const cc = ccOf(employee, employees);
-      const last = sends.get(employee.personnelId);
       return {
         personnelId: employee.personnelId,
         fullName: employee.fullName,
         unit: employee.unit?.name ?? null,
         email: employee.email,
         cc: cc.map(contactOf),
-        graceWaiting: lines.some((l) => l.grace === 'pending'),
+        graceWaiting: lines.some((l) => l.grace === 'PENDING'),
         lines: lines.map((l) => ({ ...l, checkIn: l.checkIn.toISOString() })),
         version: versionOf(person, cc, deps.config.shifts),
-        lastSend: last === undefined ? null : sendDto(last),
+        lastSend: lastSendOf(employee.personnelId),
       };
     }),
   };
@@ -86,13 +97,8 @@ export async function lateReminderPreview(
   personnelId: string,
 ): Promise<{ kind: 'ok'; value: LateReminderPreviewDto } | { kind: 'none'; reason: string }> {
   const { shifts } = deps.config;
-  const [first, last] = [firstDayOf(month), lastDayOf(month)];
-  const monthLabel = formatDate(first).slice(3);
-  const [people, employees, sends] = await Promise.all([
-    latePeople(deps, first, last),
-    deps.employees.list(),
-    deps.lateReminderSends.latest(monthKey(month)),
-  ]);
+  const monthLabel = formatDate(firstDayOf(month)).slice(3);
+  const { people, employees, lastSendOf } = await loadMonth(deps, month);
 
   const employee = employees.find((e) => e.personnelId === personnelId);
   if (employee === undefined) return { kind: 'none', reason: NO_EMPLOYEE };
@@ -107,13 +113,12 @@ export async function lateReminderPreview(
   const mail = renderLateReminderMail({
     fullName: employee.fullName,
     month: monthLabel,
-    asOf: today <= last ? today : null,
+    asOf: today <= lastDayOf(month) ? today : null,
     lines: person.lines,
     shifts,
     replyBy: await nextWorkingDay(deps, today),
   });
   const cc = ccOf(employee, employees);
-  const lastSend = sends.get(personnelId);
   return {
     kind: 'ok',
     value: {
@@ -121,7 +126,7 @@ export async function lateReminderPreview(
       cc: cc.map(contactOf),
       ...mail,
       version: versionOf(person, cc, shifts),
-      lastSend: lastSend === undefined ? null : sendDto(lastSend),
+      lastSend: lastSendOf(personnelId),
     },
   };
 }

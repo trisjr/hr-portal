@@ -104,7 +104,13 @@ async function seedLateSamples(deps: SiteDeps, employees: Employee[]): Promise<v
   );
 }
 
-export function createDevFakeApp(env: Record<string, string | undefined>): { app: Hono; deps: SiteDeps; baseUrl: string } {
+/** `ready`: xong khi mọi dữ liệu mẫu đã ghi, lỗi khi không ghi được. */
+export function createDevFakeApp(env: Record<string, string | undefined>): {
+  app: Hono;
+  deps: SiteDeps;
+  baseUrl: string;
+  ready: Promise<void>;
+} {
   assertDevelopment(env);
   const baseUrl = new URL(env.SITE_BASE_URL || DEFAULT_SITE_BASE_URL).origin;
   const startRaw = env.DEV_CLOCK_START;
@@ -194,7 +200,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     },
   );
 
-  void seedLateSamples(core.siteDeps, people);
+  const ready = seedLateSamples(core.siteDeps, people);
 
   const emailOf = (personnelId: string) => people.find((p) => p.personnelId === personnelId)!.email;
   const upns: Record<DevRole, string> = {
@@ -258,5 +264,5 @@ ${mails.length === 0 ? '<p>Chưa có mail nào. Bấm Send trên trang Late remi
 </html>`);
   });
   app.route('/', createServer(core.siteDeps, stubLogin, { distDir: webDistDir(env) }));
-  return { app, deps: core.siteDeps, baseUrl };
+  return { app, deps: core.siteDeps, baseUrl, ready };
 }

@@ -1,9 +1,9 @@
 // Mail nhắc đi muộn (ADR 0019): tiêu đề và HTML theo mẫu của HR (#336). Outlook bỏ qua `<style>` và bố cục không phải bảng,
 // nên mọi kiểu nằm ở thuộc tính `style`; khối `<style>` duy nhất là media query cho điện thoại.
-import type { LateCheckIn } from '../domain/late-check-ins.js';
 import { formatDate, formatTime } from '../shared/format.js';
 import { escapeHtml } from '../shared/html.js';
 import type { ShiftName } from '../shared/model/attendance.js';
+import type { LateCheckIn } from '../shared/model/late-reminder.js';
 import type { ShiftConfig } from '../shared/ports/attendance-rules.js';
 import type { LocalDate } from '../shared/time.js';
 
@@ -37,9 +37,9 @@ function badge(label: string, colors: string): string {
 }
 
 const GRACE: Record<LateCheckIn['grace'], string> = {
-  none: '&nbsp;',
-  approved: badge('Đã duyệt ân hạn', 'color: #065F46; background-color: #ECFDF5; border: 1px solid #A7F3D0;'),
-  pending: badge('Chờ duyệt ân hạn', 'color: #92400E; background-color: #FFFBEB; border: 1px solid #FDE68A;'),
+  NONE: '&nbsp;',
+  APPROVED: badge('Đã duyệt ân hạn', 'color: #065F46; background-color: #ECFDF5; border: 1px solid #A7F3D0;'),
+  PENDING: badge('Chờ duyệt ân hạn', 'color: #92400E; background-color: #FFFBEB; border: 1px solid #FDE68A;'),
 };
 
 function lineRow(line: LateCheckIn, index: number): string {

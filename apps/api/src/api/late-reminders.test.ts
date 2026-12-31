@@ -57,9 +57,9 @@ describe('ai có trong danh sách', () => {
     expect(dto.month).toBe('2026-12');
     expect(dto.people.map((p) => p.personnelId)).toEqual(['TNM001']);
     expect(dto.people[0]!.lines).toEqual([
-      { date: '2026-12-08', shift: 'MORNING', checkIn: vn('2026-12-08', '08:05').toISOString(), lateMinutes: 5, grace: 'none' },
-      { date: '2026-12-09', shift: 'MORNING', checkIn: vn('2026-12-09', '08:10').toISOString(), lateMinutes: 10, grace: 'none' },
-      { date: '2026-12-09', shift: 'AFTERNOON', checkIn: vn('2026-12-09', '13:52').toISOString(), lateMinutes: 22, grace: 'none' },
+      { date: '2026-12-08', shift: 'MORNING', checkIn: vn('2026-12-08', '08:05').toISOString(), lateMinutes: 5, grace: 'NONE' },
+      { date: '2026-12-09', shift: 'MORNING', checkIn: vn('2026-12-09', '08:10').toISOString(), lateMinutes: 10, grace: 'NONE' },
+      { date: '2026-12-09', shift: 'AFTERNOON', checkIn: vn('2026-12-09', '13:52').toISOString(), lateMinutes: 22, grace: 'NONE' },
     ]);
   });
 
@@ -185,9 +185,9 @@ describe('ân hạn', () => {
     const { people } = await s.list();
 
     expect(people.map((p) => [p.personnelId, p.graceWaiting, p.lines.map((l) => l.grace)])).toEqual([
-      ['TNM001', false, ['approved']],
-      ['TNM002', true, ['pending', 'none', 'pending']],
-      ['TNM003', false, ['none']],
+      ['TNM001', false, ['APPROVED']],
+      ['TNM002', true, ['PENDING', 'NONE', 'PENDING']],
+      ['TNM003', false, ['NONE']],
     ]);
   });
 });

@@ -1,8 +1,9 @@
 // Ai được nhắc đi muộn trong một khoảng ngày: Mail nhắc đi muộn (tháng) và Tin nhắc đi muộn (tuần) dùng chung quy tắc này.
 import type { BotDeps } from '../bot/deps.js';
-import { lateCheckIns, type LateCheckIn } from '../domain/late-check-ins.js';
+import { lateCheckIns } from '../domain/late-check-ins.js';
 import { loadCalendar } from '../shared/calendar.js';
 import type { Employee } from '../shared/model/employee.js';
+import type { LateCheckIn } from '../shared/model/late-reminder.js';
 import type { LocalDate } from '../shared/time.js';
 
 export type LatePeopleDeps = Pick<
