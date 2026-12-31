@@ -84,6 +84,9 @@ describe('với fetch giả', () => {
   test('câu lỗi không chứa URL và secret, kể cả khi flow hay lỗi mạng chép lại chúng', async () => {
     const answers = [
       () => new Response(`bad ${SECRET} at ${URL_}`, { status: 400 }),
+      // Power Automate trả lỗi dạng JSON, có thể escape dấu / hoặc chỉ nhắc tới chữ ký.
+      () => new Response(JSON.stringify({ uri: URL_ }).replaceAll('/', '\\/'), { status: 401 }),
+      () => new Response('{"error":"invalid signature SIGSECRET"}', { status: 401 }),
       () => {
         throw new TypeError(`fetch failed: ${URL_} secret=${SECRET}`);
       },
@@ -91,7 +94,8 @@ describe('với fetch giả', () => {
     for (const answer of answers) {
       const { error } = await failureOf(answer);
       expect(error).not.toContain(SECRET);
-      expect(error).not.toContain(URL_);
+      expect(error).not.toContain('prod.example.com');
+      expect(error).not.toContain('SIGSECRET');
       expect(error).toContain('***');
     }
   });
