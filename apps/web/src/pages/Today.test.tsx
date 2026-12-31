@@ -109,7 +109,7 @@ test('nghỉ cả hai nửa ngày: hai panel nghỉ phép, không hiện không 
 });
 
 test.each([
-  [{ kind: 'holiday', name: 'Giỗ Tổ Hùng Vương' }, 'Public holiday: Giỗ Tổ Hùng Vương'],
+  [{ kind: 'holiday', name: 'Giỗ Tổ Hùng Vương' }, 'Giỗ Tổ Hùng Vương'],
   [{ kind: 'weekend' }, 'Weekend'],
   [{ kind: 'leave', type: 'P' }, 'On leave (P)'],
   [{ kind: 'leave', type: 'Ô' }, 'On leave (Ô)'],
@@ -117,8 +117,69 @@ test.each([
 ] as const)('ngày nghỉ %o hiện "%s" thay cho không có ca', async (dayOff, text) => {
   setup(today({ dayOff }));
   renderRoute('/');
-  expect(await screen.findByText(text)).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: text })).toBeInTheDocument();
   expect(screen.queryByText('No shifts today')).not.toBeInTheDocument();
+  // Không biết đợt nghỉ dài tới đâu (`timeOff` null).
+  expect(screen.queryByRole('heading', { name: /^Back on/ })).not.toBeInTheDocument();
+});
+
+test('đợt nghỉ: dòng thời gian từ hôm nay tới ngày đi làm lại, và vòng đợt nghỉ', async () => {
+  setup(
+    today({
+      dayOff: { kind: 'holiday', name: 'Giỗ Tổ Hùng Vương' },
+      // Nghỉ phép sáng Thứ 6 04/12 nên vào ca 13:30; đang là 11:30 ngày 01/12 (giờ VN).
+      timeOff: {
+        from: DAY,
+        to: '2026-12-03',
+        ahead: [
+          { from: DAY, to: DAY, reason: { kind: 'holiday', name: 'Giỗ Tổ Hùng Vương' } },
+          { from: '2026-12-02', to: '2026-12-03', reason: { kind: 'leave', types: ['P', 'KL'] } },
+        ],
+        next: { startsAt: '2026-12-04T06:30:00.000Z', checkInOpensAt: '2026-12-04T06:15:00.000Z', shifts: ['AFTERNOON'] },
+      },
+      now: '2026-12-01T04:30:00.000Z',
+    }),
+  );
+  renderRoute('/');
+  const panel = within(await screen.findByRole('region', { name: 'Full day' }));
+  expect(panel.getByText('Back in 3 days')).toBeInTheDocument();
+  expect(panel.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'TodayGiỗ Tổ Hùng VươngPublic holiday. No punches or logwork needed today.',
+    'Wed 02/12 – Thu 03/12On leave (P, KL)',
+    'Fri 04/12Back on FridayAfternoon check-in opens at 13:15.Afternoon shift13:3017:30',
+  ]);
+  expect(screen.getByRole('img', { name: 'Time off: day 1 of 3, 3d 2h left. Next shift Fri 04/12 13:30' })).toBeInTheDocument();
+});
+
+test('Ngày lễ sắp tới: các ngày liền nhau cùng tên là một dòng, bỏ Ngày lễ đang nghỉ', async () => {
+  const days = (name: string, ...dates: string[]) => dates.map((date) => ({ date, name }));
+  setup(
+    today({
+      dayOff: { kind: 'holiday', name: 'Nghỉ bù' },
+      holidays: [
+        ...days('Nghỉ bù', DAY, '2026-12-02'),
+        ...days('Tết Nguyên Đán', '2027-02-05', '2027-02-06'),
+        ...days('Giỗ Tổ Hùng Vương', '2027-04-16'),
+      ],
+    }),
+  );
+  renderRoute('/');
+  const rows = within(await screen.findByRole('region', { name: 'Upcoming holidays' })).getAllByRole('listitem');
+  expect(rows.map((r) => r.textContent)).toEqual([
+    'Tết Nguyên ĐánFri 05/02 – Sat 06/022 days',
+    'Giỗ Tổ Hùng VươngFri 16/041 day',
+  ]);
+});
+
+test('chưa có Ngày lễ nào sắp tới: chỉ người nhập được Ngày lễ có link Add holidays', async () => {
+  setup(today({ dayOff: { kind: 'weekend' } }), adminMe);
+  const { unmount } = renderRoute('/');
+  expect(await screen.findByRole('link', { name: 'Add holidays' })).toHaveAttribute('href', '/admin/ngay-le');
+  unmount();
+  setup(today({ dayOff: { kind: 'weekend' } }));
+  renderRoute('/');
+  expect(await screen.findByText('None announced yet.')).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Add holidays' })).not.toBeInTheDocument();
 });
 
 const PENDING: ApprovalListItemDto[] = [
@@ -866,6 +927,36 @@ describe('tự tải lại theo giờ của server', () => {
     expect(await screen.findByRole('button', { name: 'Check in' })).toBeEnabled();
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
     visibility.mockRestore();
+  });
+
+  test('đợt nghỉ sang ngày mới: ngày ở đầu trang và số ngày còn lại đổi theo lần tải lại', async () => {
+    // 23:59 Thứ 3 01/12, rồi 00:00 Thứ 4 02/12 (giờ VN).
+    const BEFORE = '2026-12-01T16:59:00.000Z';
+    const MIDNIGHT = '2026-12-01T17:00:00.000Z';
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(BEFORE));
+    let calls = 0;
+    setup(() => {
+      calls++;
+      return json(
+        today({
+          dayOff: { kind: 'leave', type: 'P' },
+          timeOff: {
+            from: DAY,
+            to: '2026-12-02',
+            ahead: [{ from: calls === 1 ? DAY : '2026-12-02', to: '2026-12-02', reason: { kind: 'leave', types: ['P'] } }],
+            next: { startsAt: '2026-12-03T01:00:00.000Z', checkInOpensAt: '2026-12-03T00:45:00.000Z', shifts: ['MORNING', 'AFTERNOON'] },
+          },
+          ...(calls === 1 ? { now: BEFORE, nextChangeAt: MIDNIGHT } : { now: MIDNIGHT }),
+        }),
+      );
+    });
+    renderRoute('/');
+    expect(await screen.findByText('Back in 2 days')).toBeInTheDocument();
+    expect(screen.getByText('Tuesday, 01/12/2026')).toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(65_000);
+    expect(await screen.findByText('Back tomorrow')).toBeInTheDocument();
+    expect(screen.getByText('Wednesday, 02/12/2026')).toBeInTheDocument();
   });
 });
 

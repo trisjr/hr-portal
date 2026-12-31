@@ -426,6 +426,80 @@ describe('GET /api/today', () => {
     expect(today.shiftsOnLeave).toEqual([]);
   });
 
+  test('không phải chấm công hôm nay: không có đợt nghỉ, vẫn có Ngày lễ sắp tới', async () => {
+    const employees = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM001' ? { ...e, attendanceRequired: false } : e));
+    const { h, get } = setup('08:05', employees);
+    h.repos.holidays.seed([{ date: parseLocalDate('2026-12-31'), name: 'Tất niên' }]);
+    await h.cache.refresh();
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.timeOff).toBeNull();
+    expect(today.holidays).toEqual([{ date: '2026-12-31', name: 'Tất niên' }]);
+  });
+
+  test('ngày lễ Thứ 2: đợt nghỉ gồm cuối tuần liền trước và giờ vào ca Thứ 3; Ngày lễ từ hôm nay, xếp theo ngày', async () => {
+    const { h, get } = setup('08:05');
+    h.repos.holidays.seed([
+      { date: parseLocalDate('2027-02-05'), name: 'Tết Nguyên Đán' },
+      { date: D, name: 'Giỗ Tổ' },
+      { date: parseLocalDate('2026-12-02'), name: 'Đã qua' },
+    ]);
+    await h.cache.refresh();
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.timeOff).toEqual({
+      from: '2026-12-05',
+      to: DAY,
+      ahead: [{ from: DAY, to: DAY, reason: { kind: 'holiday', name: 'Giỗ Tổ' } }],
+      next: {
+        startsAt: vn('2026-12-08', '08:00').toISOString(),
+        checkInOpensAt: vn('2026-12-08', '07:45').toISOString(),
+        shifts: ['MORNING', 'AFTERNOON'],
+      },
+    });
+    expect(today.holidays).toEqual([
+      { date: DAY, name: 'Giỗ Tổ' },
+      { date: '2027-02-05', name: 'Tết Nguyên Đán' },
+    ]);
+  });
+
+  test('đợt nghỉ: các đoạn cùng lý do từ hôm nay (ngày lễ, nghỉ phép, cuối tuần), ngày đi làm lại chỉ còn ca chiều', async () => {
+    const { h, get } = setup('08:05');
+    const day = (dd: string) => parseLocalDate(`2026-12-${dd}`);
+    h.repos.holidays.seed([
+      { date: D, name: 'Giỗ Tổ' },
+      { date: day('08'), name: 'Giỗ Tổ' },
+    ]);
+    h.repos.leaves.seed([
+      { personnelId: 'TNM001', date: day('09'), type: 'P', half: 'FULL_DAY' },
+      { personnelId: 'TNM001', date: day('10'), type: 'P', half: 'MORNING' },
+      { personnelId: 'TNM001', date: day('10'), type: 'KL', half: 'AFTERNOON' },
+      { personnelId: 'TNM001', date: day('11'), type: 'P', half: 'FULL_DAY' },
+      { personnelId: 'TNM001', date: day('14'), type: 'P', half: 'MORNING' },
+    ]);
+    await h.cache.refresh();
+    const { timeOff } = (await (await get('/api/today')).json()) as TodayDto;
+    expect(timeOff!.ahead).toEqual([
+      { from: DAY, to: '2026-12-08', reason: { kind: 'holiday', name: 'Giỗ Tổ' } },
+      { from: '2026-12-09', to: '2026-12-09', reason: { kind: 'leave', types: ['P'] } },
+      { from: '2026-12-10', to: '2026-12-10', reason: { kind: 'leave', types: ['P', 'KL'] } },
+      { from: '2026-12-11', to: '2026-12-11', reason: { kind: 'leave', types: ['P'] } },
+      { from: '2026-12-12', to: '2026-12-13', reason: { kind: 'weekend' } },
+    ]);
+    expect(timeOff!.next).toEqual({
+      startsAt: vn('2026-12-14', '13:30').toISOString(),
+      checkInOpensAt: vn('2026-12-14', '13:15').toISOString(),
+      shifts: ['AFTERNOON'],
+    });
+  });
+
+  test('ngày có ca: không gửi đợt nghỉ và Ngày lễ sắp tới', async () => {
+    const { h, get } = setup('08:05');
+    h.repos.holidays.seed([{ date: parseLocalDate('2026-12-31'), name: 'Tất niên' }]);
+    await h.cache.refresh();
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.timeOff).toBeNull();
+    expect(today.holidays).toEqual([]);
+  });
+
   test('Admin: pending có mọi đơn còn mở (cả Tạm hoãn) của người khác, kể cả Admin kia; không có đơn của chính mình', async () => {
     const { h, get, newRequest } = setup();
     const grace = await newRequest({ type: 'LATE_GRACE', approver: 'TNM020' });
@@ -859,23 +933,26 @@ describe('GET /api/today: nextChangeAt', () => {
     expect(await nextOf(get)).toBeNull();
   });
 
-  test('ngày không có ca (ngày lễ, nghỉ cả ngày, cuối tuần) và người xem không quen: null', async () => {
+  test('ngày nghỉ cả ngày (ngày lễ, nghỉ phép, cuối tuần): lúc sang ngày mới', async () => {
+    const midnight = vn('2026-12-08', '00:00').toISOString();
     const holiday = setup('07:00');
     holiday.h.repos.holidays.seed([{ date: D, name: 'Giỗ Tổ' }]);
     await holiday.h.cache.refresh();
-    expect(await nextOf(holiday.get)).toBeNull();
+    expect(await nextOf(holiday.get)).toBe(midnight);
 
     const leave = setup('07:00');
     leave.h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type: 'P', half: 'FULL_DAY' }]);
     await leave.h.cache.refresh();
-    expect(await nextOf(leave.get)).toBeNull();
+    expect(await nextOf(leave.get)).toBe(midnight);
 
     const weekend = createHarness({ now: vn('2026-12-06', '07:00'), employees: FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL });
     const res = await createApi(weekend.siteDeps).request('/api/today', {
       headers: { Cookie: await sessionCookie(weekend.siteDeps, MEMBER) },
     });
-    expect(((await res.json()) as TodayDto).nextChangeAt).toBeNull();
+    expect(((await res.json()) as TodayDto).nextChangeAt).toBe(vn(DAY, '00:00').toISOString());
+  });
 
+  test('người xem không quen: null', async () => {
     expect(await nextOf(setup('07:00').get, STRANGER)).toBeNull();
   });
 });

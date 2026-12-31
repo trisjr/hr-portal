@@ -46,7 +46,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import { EntryBody, EntryRow, entryKey, LineDialog, LineForm } from '@/components/view-cards/LogworkEditor';
 import { busyProps, type Act } from '@/components/view-cards/shared';
-import { formatDate, formatDateTime, formatLongDate, isoWeekOf, plural, todayVn } from '@/lib/format';
+import { formatDate, formatDateTime, formatLongDate, formatShortDay, formatWeekday, isoWeekOf, plural, todayVn } from '@/lib/format';
 import { useAction } from '@/lib/use-action';
 import { type ApiState, useApi } from '@/lib/use-api';
 import { useLiveReload } from '@/lib/use-live-reload';
@@ -82,8 +82,6 @@ function mondayOfWeek(week: string): string | null {
 }
 
 const dayMonth = (date: string) => `${date.slice(8)}/${date.slice(5, 7)}`;
-const weekdayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' });
-const shortDay = (date: string) => `${weekdayFormatter.format(new Date(`${date}T00:00:00Z`))} ${dayMonth(date)}`;
 
 type DayTone = 'logged' | 'missing' | 'pending' | 'none' | 'leave' | 'off';
 
@@ -157,7 +155,7 @@ function MissingDays({ dates, person }: { dates: string[]; person: string | null
               to={logworkPath(isoWeekOf(d), person, `#day-${d}`)}
               className="inline-flex h-11 items-center rounded-sm border border-warning-border bg-warning-soft px-2.5 font-mono text-sm text-warning-soft-foreground tabular-nums transition-colors hover:border-current md:h-8"
             >
-              {shortDay(d)}
+              {formatShortDay(d)}
             </Link>
           </li>
         ))}
@@ -612,7 +610,7 @@ function WeekStrip({
           {dates.map((date) => {
             const day = byDate.get(date);
             const tone = toneOf(day, required);
-            const name = weekdayFormatter.format(new Date(`${date}T00:00:00Z`));
+            const name = formatWeekday(date);
             // Tên đọc cho trình đọc màn hình chứa đúng chữ hiện trên ô (thứ, số ngày), thêm tháng và trạng thái.
             const label = (status: string) => (
               <>

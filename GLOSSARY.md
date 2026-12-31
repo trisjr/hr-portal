@@ -100,6 +100,10 @@ _Avoid_: ngày nghỉ công ty, ngày lễ theo Unit
 Một ngày Thứ 7 hoặc Chủ nhật mà cả công ty đi làm như một ngày thường, thường để đổi lấy một Ngày lễ dài hơn. Đứng riêng, không bắt buộc gắn với Ngày lễ nào; công ty tự chọn có làm hay không theo từng đợt thông báo.
 _Avoid_: ngày làm bù (Làm bù là bù phút muộn cuối ngày), Thứ 7 làm việc
 
+**Đợt nghỉ** (`TimeOff`):
+Các ngày liền nhau mà một người thuộc lịch chấm công không có ca nào: Ngày lễ, cuối tuần và nghỉ phép cả ngày nối nhau, tới ngay trước ca đầu tiên người đó phải chấm công. Ngày làm thay cắt ngang đợt nghỉ; ngày chỉ nghỉ một ca không thuộc đợt nghỉ. Chỉ để xem, không ảnh hưởng cách tính công.
+_Avoid_: kỳ nghỉ lễ (đợt nghỉ gồm cả cuối tuần và nghỉ phép liền kề)
+
 **Giờ làm** (`WorkedHours`):
 Tổng thời gian từ In đến Out của các ca trong một ngày, cả ngày tính tối đa 8 giờ. In sớm hơn đầu ca thì tính từ đầu ca; Out theo giờ mốc thật, nên ở lại muộn ca này bù được giờ thiếu ca kia. Ca thiếu In hoặc Out tính 0 giờ. Chỉ để xem, không ảnh hưởng cách tính công.
 _Avoid_: giờ công, công (công tính theo ca, không theo giờ)

@@ -66,6 +66,14 @@ export function formatLongDate(date: string | null | undefined): string {
   return `${capitalized}, ${m[3]}/${m[2]}/${m[1]}`;
 }
 
+const shortWeekdayFormatter = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short' });
+
+/** Tên thứ ngắn (`Thu`) của ngày công `YYYY-MM-DD`. */
+export const formatWeekday = (date: string): string => shortWeekdayFormatter.format(new Date(`${date}T00:00:00Z`));
+
+/** `Thu 10/12` từ ngày công `YYYY-MM-DD`. */
+export const formatShortDay = (date: string): string => `${formatWeekday(date)} ${date.slice(8)}/${date.slice(5, 7)}`;
+
 /** `DD/MM/YYYY HH:MM` theo giờ VN; thiếu hoặc sai thì "—". */
 export function formatDateTime(iso: string | null | undefined): string {
   const p = vnParts(iso);
@@ -134,10 +142,13 @@ const GITHUB_LABELS: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^\/[^/]+\/[^/]+\/actions\/runs\/(\d+)(\/|$)/, (m) => `Run #${m[1]}`],
 ];
 
-/** Ngày hiện tại theo giờ VN, `YYYY-MM-DD`. */
-export function todayVn(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
+/** Ngày theo giờ VN của `now` (mặc định là lúc này), `YYYY-MM-DD`. */
+export function todayVn(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now);
 }
+
+/** Số ngày từ `from` tới `to` (`YYYY-MM-DD`), tính cả hai đầu. */
+export const dayCount = (from: string, to: string): number => (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
 
 /** Tuần ISO `YYYY-Www` chứa ngày `date` (`YYYY-MM-DD`): năm và số tuần lấy theo Thứ 5 cùng tuần. */
 export function isoWeekOf(date: string): string {
