@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import AlertCircleIcon from '~icons/solar/danger-circle-linear';
 import InboxIcon from '~icons/solar/inbox-linear';
 import RefreshCwIcon from '~icons/solar/refresh-linear';
@@ -370,42 +370,32 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
       )}
 
       {variant === 'report' && (
-        <div className="flex flex-col gap-6">
-          {/* Cùng khung với Report: dải snapshot (nhãn trên panel, ô ngăn Hairline, rộng theo số ô), rồi các list panel. */}
-          <div className="@container flex flex-wrap gap-x-4 gap-y-6">
-            {[2, 4].map((cells) => (
-              <div
-                key={cells}
-                style={{ '--cells': cells } as CSSProperties}
-                className="flex min-w-0 grow-(--cells) basis-[calc(var(--cells)*9rem)] flex-col gap-2 @3xl:max-w-[calc(var(--cells)*(100%_-_3rem)/4_+_(var(--cells)_-_1)*1rem)]"
-              >
-                <Skeleton className="my-0.5 h-3 w-36" />
-                <div className="flex flex-1 flex-wrap gap-px overflow-hidden rounded-md border bg-border">
-                  {Array.from({ length: cells }, (_, i) => (
-                    <div key={i} className="flex min-w-32 flex-1 basis-32 flex-col gap-2.5 bg-card px-3.5 py-3">
-                      <Skeleton className="h-3 w-20" />
-                      <Skeleton className="h-6 w-14" />
-                    </div>
-                  ))}
+        // Cùng khung với Report: khối đầu trang (tỷ lệ bên trái, cơ cấu ca bên phải), rồi sổ các dòng tiêu đề và nội dung.
+        <div className="@container flex flex-col gap-6">
+          <div className="divide-y rounded-md border bg-card @3xl:grid @3xl:grid-cols-[17rem_minmax(0,1fr)] @3xl:divide-x @3xl:divide-y-0">
+            <div className="grid content-start @md:grid-cols-2 @3xl:grid-cols-1">
+              {Array.from({ length: 2 }, (_, i) => (
+                <div key={i} className="flex flex-col gap-3 px-3.5 py-4">
+                  <Skeleton className="h-3.5 w-20" />
+                  <Skeleton className="h-8 w-28 max-w-full" />
+                  <Skeleton className="h-3.5 w-24" />
                 </div>
+              ))}
+            </div>
+            <div className="flex flex-col gap-4 px-3.5 py-4 @3xl:px-5">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-7 w-full" />
+              <Skeleton className="h-10 w-3/5" />
+            </div>
+          </div>
+          <div className="divide-y rounded-md border bg-card">
+            {Array.from({ length: 5 }, (_, i) => (
+              <div key={i} className="grid gap-x-6 gap-y-2 px-3.5 py-4 @3xl:grid-cols-[13rem_minmax(0,1fr)]">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className={cn('h-4', i % 2 === 0 ? 'w-3/5' : 'w-2/5')} />
               </div>
             ))}
           </div>
-          {[4, 2].map((rows) => (
-            <div key={rows} className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-3">
-                <Skeleton className="my-0.5 h-3 w-28" />
-                <Skeleton className="my-0.5 h-3 w-4" />
-              </div>
-              <div className="divide-y rounded-md border bg-card">
-                {Array.from({ length: rows }, (_, i) => (
-                  <div key={i} className="px-3.5 py-3">
-                    <Skeleton className={cn('h-4', i % 2 === 0 ? 'w-3/5' : 'w-2/5')} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
         </div>
       )}
     </div>

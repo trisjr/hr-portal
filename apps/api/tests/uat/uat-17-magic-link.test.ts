@@ -146,7 +146,7 @@ describe('UAT #17: flow chết và khởi động lại', () => {
     expect((await rows()).every((r) => r.attempts === 5)).toBe(true);
 
     const doc = await loadReport(s.service.siteDeps, { period: 'DAILY', audience: { role: 'Admin' }, date: D });
-    const failures = listOf(doc, 'Failed Notifications');
+    const failures = listOf(doc, 'Failed notifications');
     expect(failures).toEqual([
       `${MEMBER}: Check-in (Lỗi gọi flow: fetch failed)`,
       `${ADMIN}: Check-in (Lỗi gọi flow: fetch failed)`,

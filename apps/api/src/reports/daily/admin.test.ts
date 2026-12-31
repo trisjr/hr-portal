@@ -509,7 +509,7 @@ test('adminDaily: mục Thông báo gửi lỗi liệt kê thông báo Lỗi và
     { ...base, key: 'k4', recipient: 'dung@example.test', kind: 'CHECK_OUT', status: 'SENT', error: null, createdAt: new Date('2026-12-08T01:00:00Z') },
   );
   const doc = renderAdminDaily(adminDailyData(matrixInput({ dataset }), MATRIX_DATE));
-  const section = doc.sections.find((s) => s.heading === 'Failed Notifications');
+  const section = doc.sections.find((s) => s.heading === 'Failed notifications');
   expect(section?.kind === 'list' && section.items.map((i) => i.text)).toEqual([
     'an@example.test: Check-in (Teams 502)',
     'binh@example.test: Approval (not sent after 15 minutes)',
@@ -519,7 +519,7 @@ test('adminDaily: mục Thông báo gửi lỗi liệt kê thông báo Lỗi và
 
 test('adminDaily: mục Failed Notifications trống thì hiện "All notifications sent"', () => {
   const doc = renderAdminDaily(adminDailyData(matrixInput(), MATRIX_DATE));
-  const section = doc.sections.find((s) => s.heading === 'Failed Notifications');
+  const section = doc.sections.find((s) => s.heading === 'Failed notifications');
   expect(section).toMatchObject({ kind: 'list', emptyText: 'All notifications sent', items: [] });
 });
 

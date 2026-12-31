@@ -58,14 +58,12 @@ export function Meter({
 }
 
 /**
- * Sparkline 56×18: đường 1.5px màu chuỗi, chấm ở kỳ đang xem; điểm `null` làm đứt đường. Thang theo dữ liệu nhưng
- * khoảng tối thiểu 10% giá trị lớn nhất, để chênh lệch nhỏ không bị phóng thành vách.
+ * Sparkline (mặc định 56×18): đường 1.5px màu chuỗi, chấm ở kỳ đang xem; điểm `null` làm đứt đường. Thang theo dữ liệu
+ * nhưng khoảng tối thiểu 10% giá trị lớn nhất, để chênh lệch nhỏ không bị phóng thành vách.
  */
-export function Sparkline({ points }: { points: (number | null)[] }) {
+export function Sparkline({ points, width: W = 56, height: H = 18 }: { points: (number | null)[]; width?: number; height?: number }) {
   const known = points.filter((v): v is number => v !== null);
   if (known.length < 2) return null;
-  const W = 56;
-  const H = 18;
   const PAD = 2;
   let lo = Math.min(...known);
   let hi = Math.max(...known);
@@ -110,7 +108,7 @@ export function Sparkline({ points }: { points: (number | null)[] }) {
 }
 
 /**
- * Thanh xếp chồng cao 12px: các phần theo thứ tự, ngăn bằng khe 2px màu panel, phần `open` là rãnh trống ở cuối.
+ * Thanh xếp chồng, chiều cao theo `className`: các phần theo thứ tự, ngăn bằng khe 2px màu panel, phần `open` là rãnh trống ở cuối.
  * `scale` là tổng lớn nhất của các thanh cùng chart, để độ dài so được giữa các hàng.
  */
 export function StackedBar({
@@ -118,15 +116,17 @@ export function StackedBar({
   tones,
   open,
   scale,
+  className,
 }: {
   values: number[];
   tones: ReportTone[];
   open: number;
   scale: number;
+  className: string;
 }) {
   const total = values.reduce((sum, v) => sum + v, 0) + open;
   return (
-    <div aria-hidden="true" className="h-3 min-w-0">
+    <div aria-hidden="true" className={cn('min-w-0', className)}>
       <div className="flex h-full gap-0.5" style={{ width: share(total, scale) }}>
         {values.map((v, i) =>
           v > 0 ? (

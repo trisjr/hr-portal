@@ -184,7 +184,7 @@ describe('D1: kịch bản ngày', () => {
       expect(sent).toEqual(sorted([...on(fri, 'DAILY'), ...on(sat, 'DAILY'), ...on(sat, 'WEEKLY')]));
       // Báo cáo ngày của Thứ 7 tính 2 ca cho mỗi người phải chấm công (8 người, không ai bấm), như một ngày làm việc.
       const daily = await loadReport(h.siteDeps, { period: 'DAILY', audience: { role: 'Admin' }, date: sat });
-      expect(daily.sections.find((s) => s.heading === 'Shift Status')).toMatchObject({ summary: '16 scheduled shifts: 16 missing.' });
+      expect(daily.sections.find((s) => s.heading === 'Shift status')).toMatchObject({ summary: '16 scheduled shifts: 16 missing.' });
     });
 
     test('Thứ 7 thường: không báo cáo nào, báo cáo tuần vẫn 18:00 Thứ 6', async () => {
