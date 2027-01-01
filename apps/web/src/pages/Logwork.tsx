@@ -404,7 +404,7 @@ function DraftsPanel({
 }) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="@container mb-3 rounded-md border border-dashed border-input bg-muted/30 sm:mb-6">
+    <section aria-labelledby={headingId} className="@container mb-3 rounded-md border border-dashed border-input bg-(--row-bg) [--row-bg:color-mix(in_srgb,var(--muted)_30%,var(--background))] sm:mb-6">
       {/* Panel hẹp dưới 36rem: nút xuống dưới chữ, tràn ngang (như `ListSection`), để mô tả không bị ép thành cột hẹp. */}
       <div className="flex flex-col gap-2.5 px-3.5 py-2 @xl:flex-row @xl:items-center @xl:justify-between @xl:gap-3">
         <div className="min-w-0">
