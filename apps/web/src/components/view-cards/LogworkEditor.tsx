@@ -253,7 +253,7 @@ function LinkText({ label }: { label: string }) {
 /** Từ có gạch nối kèm số, "/" hoặc đuôi file (`AU-07`, `/quen-mat-khau`, `ui-tracking.md`), cả dấu câu dính liền. */
 const CODE_WORD = /((?=\S*-)(?=\S*(?:[\d/]|\.\w))\S+)/u;
 
-/** Chữ của Chi tiết: mã và đường dẫn có gạch nối xuống dòng nguyên cụm, chỉ cắt khi dài hơn cả dòng. */
+/** Chữ của nội dung và Chi tiết: mã và đường dẫn có gạch nối xuống dòng nguyên cụm, chỉ cắt khi dài hơn cả dòng. */
 function Words({ text }: { text: string }) {
   return text.split(CODE_WORD).map((part, i) =>
     i % 2 === 0 ? (
@@ -320,8 +320,8 @@ function List({ ordered, className, children }: { ordered: boolean; className?: 
 }
 
 /**
- * Phần chữ của một dòng logwork: giờ thêm (kèm ngày khi ghi bù), dự án, nội dung, link rút gọn, rồi nút "Details" và Chi
- * tiết (`DetailText`). Link đứng ngay dưới nội dung nên mở Chi tiết không đẩy link đi xa; nút nằm sát trên Chi tiết nó mở.
+ * Phần chữ của một dòng logwork: giờ thêm (kèm ngày khi ghi bù) và dự án là thông tin phụ, nội dung đậm là tiêu đề của dòng,
+ * các link rút gọn sau một icon chung, rồi nút "Details" và Chi tiết (`DetailText`). Link đứng ngay dưới nội dung nên mở Chi tiết không đẩy link đi xa; nút nằm sát trên Chi tiết nó mở.
  * Chi tiết mặc định thu gọn (có thể rất dài); dòng không có Chi tiết thì không có nút. Khi mở, nút dính dưới header trang
  * để đóng được từ giữa Chi tiết dài; đóng xong thì đầu dòng vẫn trong màn hình. Icon đầu dòng rộng 14px, chữ sau icon cách
  * mép trái 20px như ý của danh sách trong Chi tiết: cả dòng chỉ có hai lề trái.
@@ -341,32 +341,37 @@ export function EntryBody({ entry, workDate, actions }: { entry: LogworkEntryDto
         <time dateTime={entry.addedAt} className="font-mono text-xs text-muted-foreground tabular-nums">
           {formatLogworkStamp(workDate, entry.addedAt)}
         </time>
-        <span className="text-xs font-semibold text-foreground">{entry.project}</span>
+        <span className="text-xs font-medium text-subtle-foreground">{entry.project}</span>
         {/* Nút nằm cùng hàng giờ và dự án để nội dung dùng hết bề ngang; lề âm giữ vùng bấm 44px mà hàng không cao thêm. */}
         {actions !== undefined && <div className="-my-2 -mr-3.5 ml-auto flex shrink-0 md:-mr-2.5">{actions}</div>}
       </div>
-      <p className="text-sm break-words whitespace-pre-wrap text-foreground">{entry.content}</p>
+      <p className="text-sm leading-relaxed font-semibold break-words whitespace-pre-wrap text-foreground">
+        <Words text={entry.content} />
+      </p>
       {entry.links.length > 0 && (
-        <div className="flex flex-wrap gap-x-3 gap-y-1">
-          {entry.links.map((url, i) => (
-            <a
-              key={`${i}|${url}`}
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={url}
-              className="inline-flex min-w-0 items-center gap-1.5 text-xs break-words text-info underline-offset-2 hover:underline"
-            >
-              <LinkIcon className="size-3.5 shrink-0" aria-hidden="true" />
-              <LinkText label={linkLabel(url)} />
-            </a>
-          ))}
+        <div className="flex gap-1.5 text-xs text-info">
+          {/* Một icon cho cả nhóm, cao bằng hàng link đầu. Trên điện thoại mỗi link cao 24px để bấm không trúng link kề. */}
+          <LinkIcon className="h-6 w-3.5 shrink-0 md:h-5" aria-hidden="true" />
+          <div className="flex min-w-0 flex-wrap gap-x-4">
+            {entry.links.map((url, i) => (
+              <a
+                key={`${i}|${url}`}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={url}
+                className="min-w-0 py-1 break-words underline-offset-2 hover:underline md:py-0.5"
+              >
+                <LinkText label={linkLabel(url)} />
+              </a>
+            ))}
+          </div>
         </div>
       )}
-      {/* Khi đóng, lề dưới âm trên điện thoại: vùng bấm vẫn 44px mà dòng không cao thêm. Khi dính, nền đặc phủ hết bề ngang dòng;
+      {/* Lề âm trên điện thoại (dưới: chỉ khi đóng): vùng bấm vẫn 44px mà dòng không cao thêm. Khi dính, nền đặc che chữ trôi bên dưới;
           panel không phải nền card đặt `--row-bg`. Viền focus nằm trong nút vì header trang che mép trên. */}
       {entry.detail !== null && (
-        <div className={cn('-mx-3.5 px-3.5', showDetail ? 'sticky top-14 z-[1] bg-(--row-bg,var(--card))' : '-mb-2 md:mb-0')}>
+        <div className={cn('-mt-1 md:mt-0', showDetail ? 'sticky top-14 z-[1] bg-(--row-bg,var(--card))' : '-mb-2 md:mb-0')}>
           <button
             type="button"
             aria-expanded={showDetail}
