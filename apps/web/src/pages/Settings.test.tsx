@@ -1,7 +1,8 @@
-import type { MeDto } from '@hr-portal/contract';
-import { fireEvent, screen, within } from '@testing-library/react';
+import type { MeDto, PersonalAccessTokenCreatedDto, PersonalAccessTokenDto } from '@hr-portal/contract';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { json, mockApi, renderRoute } from '@/test-utils';
+import { NO_RIGHTS, OWNER_RIGHTS } from '@/test-permissions';
+import { bodyOf, callsTo, json, mockApi, renderRoute } from '@/test-utils';
 import { adminMe, ceoMe, headMe, meDto, memberMe, ownerMe } from '@/testing/me';
 
 afterEach(() => {
@@ -12,9 +13,9 @@ afterEach(() => {
 /** Không hồ sơ nhân viên, không quyền nào. */
 const unknownMe = meDto('Member', { employee: null });
 
-/** Mở trang thật tại `/cai-dat`. Chỉ khai báo `/api/me`: trang gọi thêm đường dẫn nào là lỗi. */
-async function openSettings(me: MeDto) {
-  const mock = mockApi({ 'GET /api/me': () => json(me) });
+/** Mở trang thật tại `/cai-dat`. Chỉ khai báo `/api/me` và `extra`: trang gọi thêm đường dẫn nào là lỗi. */
+async function openSettings(me: MeDto, extra: Parameters<typeof mockApi>[0] = {}) {
+  const mock = mockApi({ 'GET /api/me': () => json(me), ...extra });
   renderRoute('/cai-dat');
   await screen.findByRole('heading', { level: 1, name: 'Settings' });
   return mock;
@@ -60,9 +61,374 @@ describe('Giao diện', () => {
   });
 });
 
+describe('AI agents', () => {
+  const TOKENS = 'GET /api/personal-tokens';
+  const mcpMe = meDto('Member', { logworkMcpEnabled: true });
+  const token = (over: Partial<PersonalAccessTokenDto> = {}): PersonalAccessTokenDto => ({
+    id: 'T1',
+    name: 'Claude Code laptop',
+    createdAt: '2026-12-01T02:30:00.000Z',
+    expiresAt: '2027-03-01T02:30:00.000Z',
+    expired: false,
+    lastUsedAt: null,
+    canSendMessages: false,
+    canManageHolidays: false,
+    canManageProjects: false,
+    ...over,
+  });
+  const MCP_ON = { logworkMcpEnabled: true };
+  const panel = () => screen.getByRole('region', { name: 'AI agents' });
+  const findPanel = () => screen.findByRole('region', { name: 'AI agents' });
+
+  function setupAgent(tokens: PersonalAccessTokenDto[], extra: Parameters<typeof mockApi>[0] = {}) {
+    return mockApi({ 'GET /api/me': () => json(mcpMe), [TOKENS]: () => json(tokens), ...extra });
+  }
+
+  test.each([
+    ['Member', memberMe, ['Appearance', 'AI agents']],
+    ['Head', headMe, ['Appearance', 'AI agents']],
+    ['Admin', adminMe, ['Appearance', 'AI agents', 'Company']],
+    ['CEO', ceoMe, ['Appearance', 'AI agents', 'Company']],
+    ['owner', { ...ownerMe, employee: memberMe.employee }, ['Appearance', 'AI agents', 'Company']],
+  ])('%s có hồ sơ nhân viên: mục đứng ngay sau Appearance, danh sách token hiện sẵn', async (_, me, sections) => {
+    const mock = setupAgent([token()], { 'GET /api/me': () => json({ ...me, ...MCP_ON }) });
+    renderRoute('/cai-dat');
+    expect(await within(await findPanel()).findByText('Claude Code laptop')).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(sections);
+    expect(callsTo(mock, TOKENS)).toHaveLength(1);
+  });
+
+  test.each([
+    ['server tắt MCP', adminMe],
+    ['owner không có hồ sơ', { ...ownerMe, ...MCP_ON }],
+    ['người không hồ sơ, không quyền', { ...unknownMe, ...MCP_ON }],
+  ])('%s: không có mục, không gọi API token', async (_, me) => {
+    const mock = await openSettings(me);
+    expect(screen.queryByRole('region', { name: 'AI agents' })).not.toBeInTheDocument();
+    expect(callsTo(mock, TOKENS)).toHaveLength(0);
+  });
+
+  test('tải token lỗi: lỗi chỉ nằm trong mục này, các mục khác vẫn dùng được', async () => {
+    setupAgent([], { 'GET /api/me': () => json({ ...adminMe, ...MCP_ON }), [TOKENS]: () => json({ error: 'Database is down.' }, 500) });
+    renderRoute('/cai-dat');
+    await within(await findPanel()).findByRole('alert');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+    expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked();
+    expect(screen.getByRole('region', { name: 'Company' })).toBeInTheDocument();
+  });
+
+  test('liệt kê token: tên, lần dùng gần nhất ("Never used" khi chưa dùng), hạn và ngày tạo theo ngày giờ VN', async () => {
+    setupAgent([
+      token(),
+      // 18:00 UTC đã sang ngày hôm sau ở VN.
+      token({ id: 'T2', name: 'VS Code', createdAt: '2026-11-30T18:00:00.000Z', lastUsedAt: '2026-12-08T03:00:00.000Z' }),
+    ]);
+    renderRoute('/cai-dat');
+    const list = within(await within(await findPanel()).findByRole('list', { name: 'Your tokens' }));
+    const [first, second] = list.getAllByRole('listitem');
+    expect(within(first!).getByText('Claude Code laptop')).toBeInTheDocument();
+    expect(first).toHaveTextContent('Never used');
+    expect(first).toHaveTextContent('Expires 01/03/2027');
+    expect(first).toHaveTextContent('Created 01/12/2026');
+    expect(within(first!).queryByText('Expired', { selector: '[data-slot="badge"]' })).not.toBeInTheDocument();
+    expect(second).toHaveTextContent('Last used 08/12/2026 10:00');
+    expect(second).toHaveTextContent('Created 01/12/2026');
+    expect(within(panel()).queryByText('No tokens yet')).not.toBeInTheDocument();
+  });
+
+  test('chỉ token có quyền gửi Tin agent mang dấu "Can send messages" (#326)', async () => {
+    setupAgent([token({ canSendMessages: true }), token({ id: 'T2', name: 'VS Code' })]);
+    renderRoute('/cai-dat');
+    const list = within(await within(await findPanel()).findByRole('list', { name: 'Your tokens' }));
+    const [first, second] = list.getAllByRole('listitem');
+    expect(within(first!).getByText('Can send messages')).toBeInTheDocument();
+    expect(within(second!).queryByText('Can send messages')).not.toBeInTheDocument();
+  });
+
+  test('chỉ token có quyền quản lý Ngày lễ mang dấu "Can manage holidays" (#343)', async () => {
+    setupAgent([token({ canManageHolidays: true }), token({ id: 'T2', name: 'VS Code' })]);
+    renderRoute('/cai-dat');
+    const list = within(await within(await findPanel()).findByRole('list', { name: 'Your tokens' }));
+    const [first, second] = list.getAllByRole('listitem');
+    expect(within(first!).getByText('Can manage holidays')).toBeInTheDocument();
+    expect(within(second!).queryByText('Can manage holidays')).not.toBeInTheDocument();
+  });
+
+  test('chỉ token có quyền quản lý Dự án logwork mang dấu "Can manage projects" (#346)', async () => {
+    setupAgent([token({ canManageProjects: true }), token({ id: 'T2', name: 'VS Code', canSendMessages: true, canManageHolidays: true })]);
+    renderRoute('/cai-dat');
+    const list = within(await within(await findPanel()).findByRole('list', { name: 'Your tokens' }));
+    const [first, second] = list.getAllByRole('listitem');
+    expect(within(first!).getByText('Can manage projects')).toBeInTheDocument();
+    expect(within(second!).queryByText('Can manage projects')).not.toBeInTheDocument();
+  });
+
+  test('chưa có token: trạng thái trống mời tạo token', async () => {
+    setupAgent([]);
+    renderRoute('/cai-dat');
+    expect(await within(await findPanel()).findByText('No tokens yet')).toBeInTheDocument();
+    expect(within(panel()).getAllByRole('button', { name: 'Create token' }).length).toBeGreaterThan(0);
+  });
+
+  test('tải danh sách lỗi: báo lỗi kèm Retry, bấm Retry tải lại', async () => {
+    let calls = 0;
+    const mock = setupAgent([], { [TOKENS]: () => (calls++ === 0 ? json({ error: 'Database is down.' }, 500) : json([token()])) });
+    renderRoute('/cai-dat');
+    const alert = await within(await findPanel()).findByRole('alert');
+    expect(alert).toHaveTextContent('Database is down.');
+    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+    expect(await within(panel()).findByText('Claude Code laptop')).toBeInTheDocument();
+    expect(callsTo(mock, TOKENS)).toHaveLength(2);
+  });
+
+  describe('tạo và thu hồi', () => {
+    const SECRET = 'sEcReT-0123456789_abcdefghijklmnopqrstuv';
+    const created = (): PersonalAccessTokenCreatedDto => ({ token: token({ id: 'T9', name: 'Claude Code laptop' }), secret: SECRET });
+    const siteMcp = `${window.location.origin}/mcp`;
+
+    function openCreate() {
+      fireEvent.click(within(panel()).getAllByRole('button', { name: 'Create token' })[0]!);
+      return within(screen.getByRole('dialog', { name: 'Create token' }));
+    }
+
+    test('tạo token: gửi tên và hạn, hiện secret và cả hai cấu hình với URL site và secret thật', async () => {
+      let listed = 0;
+      const mock = setupAgent([], {
+        [TOKENS]: () => json(listed++ === 0 ? [] : [created().token]),
+        'POST /api/personal-tokens': () => json(created()),
+      });
+      renderRoute('/cai-dat');
+      await within(await findPanel()).findByText('No tokens yet');
+      const form = openCreate();
+      expect(form.getByRole('button', { name: 'Create' })).toBeDisabled();
+      fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: '  Claude Code laptop  ' } });
+      fireEvent.click(form.getByRole('button', { name: '60 days' }));
+      fireEvent.click(form.getByRole('button', { name: 'Create' }));
+
+      const dialog = within(await screen.findByRole('dialog', { name: 'Token created' }));
+      expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Claude Code laptop', days: 60, canSendMessages: false, canManageHolidays: false, canManageProjects: false });
+      expect(dialog.getByRole('textbox', { name: 'Token' })).toHaveValue(SECRET);
+      expect(dialog.getByRole('textbox', { name: 'Claude Code command' })).toHaveValue(
+        `claude mcp add --transport http --scope user hr-portal-logwork ${siteMcp} --header "Authorization: Bearer ${SECRET}"`,
+      );
+      expect(dialog.getByText(/Run this command in a terminal/)).toBeInTheDocument();
+      expect(
+        JSON.parse(dialog.getByRole<HTMLTextAreaElement>('textbox', { name: 'VS Code / Copilot entry (~/.copilot/mcp-config.json)' }).value),
+      ).toEqual({
+        mcpServers: {
+          'hr-portal-logwork': { type: 'http', url: siteMcp, headers: { Authorization: `Bearer ${SECRET}` }, tools: ['*'] },
+        },
+      });
+      expect(dialog.getByText(/Add this to your user-level file ~\/\.copilot\/mcp-config\.json/)).toBeInTheDocument();
+      expect(dialog.queryByText(/mcp\.json entry/)).not.toBeInTheDocument();
+      // Danh sách phía sau đã tải lại và có token mới.
+      await waitFor(() => expect(callsTo(mock, TOKENS)).toHaveLength(2));
+    });
+
+    test('quyền gửi Tin agent (#326): công tắc mặc định tắt, nói rõ tin mang tên mình; bật thì gửi true', async () => {
+      const mock = setupAgent([], { 'POST /api/personal-tokens': () => json(created()) });
+      renderRoute('/cai-dat');
+      await within(await findPanel()).findByText('No tokens yet');
+      const form = openCreate();
+      const send = form.getByRole('switch', { name: 'Send Teams messages' });
+      expect(send).not.toBeChecked();
+      expect(send).toHaveAccessibleDescription(/Every message carries your name/);
+      fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'Laptop' } });
+      fireEvent.click(send);
+      fireEvent.click(form.getByRole('button', { name: 'Create' }));
+      await screen.findByRole('dialog', { name: 'Token created' });
+      expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Laptop', days: 30, canSendMessages: true, canManageHolidays: false, canManageProjects: false });
+    });
+
+    test('quyền quản lý Ngày lễ (#343): người có quyền thấy công tắc mặc định tắt, bật thì gửi true', async () => {
+      const mock = setupAgent([], {
+        'GET /api/me': () => json(meDto('Member', { logworkMcpEnabled: true, can: meDto('Admin').can })),
+        'POST /api/personal-tokens': () => json(created()),
+      });
+      renderRoute('/cai-dat');
+      await within(await findPanel()).findByText('No tokens yet');
+      const form = openCreate();
+      const manage = form.getByRole('switch', { name: 'Manage holidays' });
+      expect(manage).not.toBeChecked();
+      expect(manage).toHaveAccessibleDescription(/for the whole company/);
+      fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'Laptop' } });
+      fireEvent.click(manage);
+      fireEvent.click(form.getByRole('button', { name: 'Create' }));
+      await screen.findByRole('dialog', { name: 'Token created' });
+      expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Laptop', days: 30, canSendMessages: false, canManageHolidays: true, canManageProjects: false });
+    });
+
+    test('quyền quản lý Ngày lễ (#343): người không có quyền không thấy công tắc', async () => {
+      setupAgent([]);
+      renderRoute('/cai-dat');
+      await within(await findPanel()).findByText('No tokens yet');
+      expect(openCreate().queryByRole('switch', { name: 'Manage holidays' })).not.toBeInTheDocument();
+    });
+
+    test('quyền quản lý Dự án logwork (#346): Admin và CEO thấy công tắc mặc định tắt, bật thì gửi true', async () => {
+      const mock = setupAgent([], {
+        'GET /api/me': () => json(meDto('Member', { logworkMcpEnabled: true, can: meDto('Admin').can })),
+        'POST /api/personal-tokens': () => json(created()),
+      });
+      renderRoute('/cai-dat');
+      await within(await findPanel()).findByText('No tokens yet');
+      const form = openCreate();
+      const manage = form.getByRole('switch', { name: 'Manage logwork projects' });
+      expect(manage).not.toBeChecked();
+      expect(manage).toHaveAccessibleDescription(/for the whole company\. You cannot change this later\./);
+      fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'Laptop' } });
+      fireEvent.click(manage);
+      fireEvent.click(form.getByRole('button', { name: 'Create' }));
+      await screen.findByRole('dialog', { name: 'Token created' });
+      expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Laptop', days: 30, canSendMessages: false, canManageHolidays: false, canManageProjects: true });
+    });
+
+    test.each([
+      ['Member', NO_RIGHTS],
+      ['owner không phải Admin, CEO', OWNER_RIGHTS],
+    ])('quyền quản lý Dự án logwork (#346): %s không thấy công tắc', async (_, can) => {
+      setupAgent([], {
+        'GET /api/me': () => json(meDto('Member', { logworkMcpEnabled: true, can })),
+      });
+      renderRoute('/cai-dat');
+      await within(await findPanel()).findByText('No tokens yet');
+      expect(openCreate().queryByRole('switch', { name: 'Manage logwork projects' })).not.toBeInTheDocument();
+    });
+
+    test.each([
+      ['Admin', adminMe, ['Send Teams messages', 'Manage holidays', 'Manage logwork projects']],
+      ['CEO', ceoMe, ['Send Teams messages', 'Manage holidays', 'Manage logwork projects']],
+      ['owner có hồ sơ', { ...ownerMe, employee: memberMe.employee }, ['Send Teams messages', 'Manage holidays']],
+      ['Head', headMe, ['Send Teams messages']],
+    ])('%s thấy đúng các công tắc quyền của mình', async (_, me, switches) => {
+      setupAgent([], { 'GET /api/me': () => json({ ...me, ...MCP_ON }) });
+      renderRoute('/cai-dat');
+      await within(await findPanel()).findByText('No tokens yet');
+      expect(openCreate().getAllByRole('switch').map((s) => s.closest('div')?.querySelector('label')?.textContent)).toEqual(switches);
+    });
+
+    test('đóng dialog: secret biến mất; tải lại trang cũng không có lại', async () => {
+      setupAgent([], { 'POST /api/personal-tokens': () => json(created()) });
+      const first = renderRoute('/cai-dat');
+      await within(await findPanel()).findByText('No tokens yet');
+      const form = openCreate();
+      fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'Claude Code laptop' } });
+      fireEvent.click(form.getByRole('button', { name: 'Create' }));
+      await screen.findByDisplayValue(SECRET);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Token created' })).not.toBeInTheDocument());
+      expect(screen.queryByDisplayValue(SECRET)).not.toBeInTheDocument();
+
+      first.unmount();
+      renderRoute('/cai-dat');
+      await within(await findPanel()).findByText('No tokens yet');
+      expect(screen.queryByDisplayValue(SECRET)).not.toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent(SECRET);
+    });
+
+    test('Copy chép cấu hình vào clipboard', async () => {
+      const writeText = vi.fn(() => Promise.resolve());
+      vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+      setupAgent([], { 'POST /api/personal-tokens': () => json(created()) });
+      renderRoute('/cai-dat');
+      await within(await findPanel()).findByText('No tokens yet');
+      const form = openCreate();
+      fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'Claude Code laptop' } });
+      fireEvent.click(form.getByRole('button', { name: 'Create' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Copy Claude Code command' }));
+      await waitFor(() =>
+        expect(writeText).toHaveBeenCalledWith(
+          `claude mcp add --transport http --scope user hr-portal-logwork ${siteMcp} --header "Authorization: Bearer ${SECRET}"`,
+        ),
+      );
+    });
+
+    test('tạo lỗi: báo lỗi kèm Retry trong dialog, Retry gửi lại', async () => {
+      let posts = 0;
+      const mock = setupAgent([], {
+        'POST /api/personal-tokens': () => (posts++ === 0 ? json({ error: 'Name must be 1 to 100 characters.' }, 400) : json(created())),
+      });
+      renderRoute('/cai-dat');
+      await within(await findPanel()).findByText('No tokens yet');
+      const form = openCreate();
+      fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'x' } });
+      fireEvent.click(form.getByRole('button', { name: 'Create' }));
+      const alert = await within(screen.getByRole('dialog')).findByRole('alert');
+      expect(alert).toHaveTextContent('Name must be 1 to 100 characters.');
+      fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+      expect(await screen.findByRole('dialog', { name: 'Token created' })).toBeInTheDocument();
+      expect(callsTo(mock, 'POST /api/personal-tokens')).toHaveLength(2);
+    });
+
+    test('thu hồi: token biến khỏi danh sách', async () => {
+      let revoked = false;
+      const mock = setupAgent([], {
+        [TOKENS]: () => json(revoked ? [token({ id: 'T2', name: 'VS Code' })] : [token(), token({ id: 'T2', name: 'VS Code' })]),
+        'DELETE /api/personal-tokens/T1': () => {
+          revoked = true;
+          return json({ id: 'T1' });
+        },
+      });
+      renderRoute('/cai-dat');
+      fireEvent.click(await within(await findPanel()).findByRole('button', { name: 'Revoke Claude Code laptop' }));
+      fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Revoke' }));
+      await waitFor(() => expect(within(panel()).queryByText('Claude Code laptop')).not.toBeInTheDocument());
+      expect(within(panel()).getByText('VS Code')).toBeInTheDocument();
+      expect(callsTo(mock, 'DELETE /api/personal-tokens/T1')).toHaveLength(1);
+    });
+
+    test('thu hồi: bấm Revoke mở hộp xác nhận nêu tên token, chưa gọi API', async () => {
+      const mock = setupAgent([token()]);
+      renderRoute('/cai-dat');
+      fireEvent.click(await within(await findPanel()).findByRole('button', { name: 'Revoke Claude Code laptop' }));
+      const dialog = await screen.findByRole('alertdialog');
+      expect(dialog).toHaveTextContent('Revoke Claude Code laptop?');
+      expect(dialog).toHaveTextContent('stop working immediately');
+      expect(callsTo(mock, 'DELETE /api/personal-tokens/T1')).toHaveLength(0);
+    });
+
+    test('thu hồi: Cancel không gọi API, token vẫn còn', async () => {
+      const mock = setupAgent([token()]);
+      renderRoute('/cai-dat');
+      fireEvent.click(await within(await findPanel()).findByRole('button', { name: 'Revoke Claude Code laptop' }));
+      fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(within(panel()).getByText('Claude Code laptop')).toBeInTheDocument();
+      expect(callsTo(mock, 'DELETE /api/personal-tokens/T1')).toHaveLength(0);
+    });
+
+    test('thu hồi lỗi: báo lỗi kèm Retry, token vẫn còn; Retry thu hồi lại', async () => {
+      let deletes = 0;
+      setupAgent([token()], {
+        'DELETE /api/personal-tokens/T1': () => (deletes++ === 0 ? json({ error: 'Not found.' }, 404) : json({ id: 'T1' })),
+      });
+      renderRoute('/cai-dat');
+      fireEvent.click(await within(await findPanel()).findByRole('button', { name: 'Revoke Claude Code laptop' }));
+      fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Revoke' }));
+      const alert = await within(panel()).findByRole('alert');
+      expect(alert).toHaveTextContent('Not found.');
+      expect(within(panel()).getByText('Claude Code laptop')).toBeInTheDocument();
+      fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+      await waitFor(() => expect(deletes).toBe(2));
+    });
+
+    test('token API báo hết hạn vẫn hiện, có badge "Expired" và ngày hết hạn', async () => {
+      setupAgent([token({ expiresAt: '2026-12-01T02:30:00.000Z', expired: true })]);
+      renderRoute('/cai-dat');
+      const row = await within(await findPanel()).findByRole('listitem');
+      expect(within(row).getByText('Expired', { selector: '[data-slot="badge"]' })).toBeInTheDocument();
+      expect(row).toHaveTextContent('Expired 01/12/2026');
+    });
+  });
+});
+
 describe('Kết nối hệ thống (Company)', () => {
   const ON = { clickUpArchiveEnabled: true, logworkMcpEnabled: true, timesheetSyncEnabled: true };
   const OFF = { clickUpArchiveEnabled: false, logworkMcpEnabled: false, timesheetSyncEnabled: false };
+  /** Người có hồ sơ còn thấy mục AI agents khi MCP bật, nên trang tải thêm danh sách token. */
+  const NO_TOKENS = { 'GET /api/personal-tokens': () => json([]) };
   const company = () => within(screen.getByRole('region', { name: 'Company' }));
   /** Tên và trạng thái của từng kết nối, theo thứ tự trên trang. */
   const states = () =>
@@ -79,8 +445,7 @@ describe('Kết nối hệ thống (Company)', () => {
     ['CEO', ceoMe, [UNITS, EXPORT]],
     ['owner', ownerMe, [UNITS]],
   ])('%s thấy cả ba kết nối đang bật và link tới trang mình vào được', async (_, me, expected) => {
-    const mock = await openSettings({ ...me, ...ON });
-    expect(mock).toHaveBeenCalledTimes(1);
+    await openSettings({ ...me, ...ON }, NO_TOKENS);
     expect(states()).toEqual([
       ['ClickUp archive', 'On'],
       ['AI agents (MCP)', 'On'],
@@ -94,7 +459,8 @@ describe('Kết nối hệ thống (Company)', () => {
     ['CEO', ceoMe],
     ['owner', ownerMe],
   ])('%s: cả ba đang tắt thì vẫn liệt kê đủ là Off, không có link', async (_, me) => {
-    await openSettings({ ...me, ...OFF });
+    const mock = await openSettings({ ...me, ...OFF });
+    expect(mock).toHaveBeenCalledTimes(1);
     expect(states()).toEqual([
       ['ClickUp archive', 'Off'],
       ['AI agents (MCP)', 'Off'],
@@ -110,7 +476,7 @@ describe('Kết nối hệ thống (Company)', () => {
   });
 
   test('nói chỉ người vận hành hệ thống bật tắt được, và không có công tắc', async () => {
-    await openSettings({ ...adminMe, ...ON });
+    await openSettings({ ...adminMe, ...ON }, NO_TOKENS);
     expect(company().getByText(/Only the system operator can turn these on or off/)).toBeInTheDocument();
     expect(company().queryByRole('switch')).not.toBeInTheDocument();
     expect(company().queryByRole('button')).not.toBeInTheDocument();
@@ -120,8 +486,8 @@ describe('Kết nối hệ thống (Company)', () => {
     ['Member', memberMe],
     ['Head', headMe],
     ['người không hồ sơ, không quyền', unknownMe],
-  ])('%s chỉ có Appearance, không có Company, và trang không gọi API nào khác', async (_, me) => {
-    const mock = await openSettings({ ...me, ...ON });
+  ])('%s, MCP tắt: chỉ có Appearance, không có Company, và trang không gọi API nào khác', async (_, me) => {
+    const mock = await openSettings({ ...me, ...ON, logworkMcpEnabled: false });
     expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Appearance']);
     expect(mock).toHaveBeenCalledTimes(1);
   });

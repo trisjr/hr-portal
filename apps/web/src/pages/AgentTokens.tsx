@@ -3,7 +3,6 @@ import {
   type PersonalAccessTokenCreatedDto,
   type PersonalAccessTokenDto,
 } from '@hr-portal/contract';
-import BotIcon from '~icons/solar/bot-linear';
 import CopyIcon from '~icons/solar/copy-linear';
 import KeyRoundIcon from '~icons/solar/key-minimalistic-linear';
 import PlusIcon from '~icons/solar/add-linear';
@@ -26,7 +25,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
@@ -308,11 +307,10 @@ function TokenRow({
 }
 
 /**
- * Nội dung dialog "Connect an AI agent" của trang Logwork (ADR 0010, ADR 0013): mọi người `Active` tạo, xem và thu hồi Token cá
- * nhân để agent AI của mình ghi logwork qua `/mcp`. Chỉ dựng khi dialog mở, nên danh sách token chỉ tải lúc đó. Đang tải thì
- * hiện skeleton; tải, tạo hay thu hồi lỗi thì báo lỗi kèm nút Retry.
+ * Nội dung mục AI agents của trang Settings (ADR 0010, ADR 0013): mọi người `Active` tạo, xem và thu hồi Token cá nhân để
+ * agent AI của mình ghi logwork qua `/mcp`. Đang tải thì hiện skeleton; tải, tạo hay thu hồi lỗi thì báo lỗi kèm nút Retry.
  */
-function AgentTokens() {
+export function AgentTokens() {
   const { state, retry, refresh } = useApi<PersonalAccessTokenDto[]>('/api/personal-tokens');
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<string | null>(null);
@@ -338,7 +336,7 @@ function AgentTokens() {
     );
   };
 
-  // Nút amber duy nhất của dialog: trạng thái trống và danh sách không bao giờ hiện cùng lúc.
+  // Nút amber duy nhất của trang: trạng thái trống và danh sách không bao giờ hiện cùng lúc.
   const createButton = (className: string) => (
     <Button size="sm" className={className} onClick={() => setCreating(true)}>
       <PlusIcon aria-hidden="true" />
@@ -419,31 +417,5 @@ function AgentTokens() {
       </AlertDialog>
       {creating && <CreateTokenDialog onClose={() => setCreating(false)} onCreated={refresh} />}
     </div>
-  );
-}
-
-/**
- * Nút "Connect an AI agent" trên header trang Logwork, mở dialog quản lý token. Kết nối agent là cài đặt làm một lần nên nằm
- * trong dialog, không chiếm chỗ cuối trang: tháng nhiều logwork thì không phải kéo xuống mới thấy.
- */
-export function AgentButton() {
-  return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button variant="outline" className="max-md:h-11">
-          <BotIcon aria-hidden="true" />
-          Connect an AI agent
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Connect an AI agent</DialogTitle>
-          <DialogDescription>
-            Let Claude Code or GitHub Copilot in VS Code read and add your logwork. Each agent connects with its own personal token.
-          </DialogDescription>
-        </DialogHeader>
-        <AgentTokens />
-      </DialogContent>
-    </Dialog>
   );
 }

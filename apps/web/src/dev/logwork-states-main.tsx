@@ -5,8 +5,6 @@ import type {
   LogworkDraftDto,
   LogworkEntryDto,
   LogworkMonthDto,
-  PersonalAccessTokenCreatedDto,
-  PersonalAccessTokenDto,
 } from '@hr-portal/contract';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -182,52 +180,16 @@ function write(fields: Extract<ActionRequestDto, { verb: 'addLogwork' | 'editLog
 
 const me = meDto('Member', {
   upn: 'anh@tenomad.vn',
-  logworkMcpEnabled: true,
   employee: { personnelId: 'TNM001', fullName: 'Nguyễn Văn Ánh', role: 'Member', unit: 'Kỹ thuật' },
 });
 
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
 
-/** Token cá nhân giả cho dialog "Connect an AI agent"; `?tokens=0` để xem trạng thái trống. Giờ tính lùi từ lúc mở trang. */
-const HOUR = 3_600_000;
-const ago = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString();
-let tokens: PersonalAccessTokenDto[] =
-  params.get('tokens') === '0'
-    ? []
-    : [
-        { id: 'T1', name: 'Claude Code laptop', createdAt: ago(26), expiresAt: ago(26 - 90 * 24), expired: false, lastUsedAt: ago(3), canSendMessages: true, canManageHolidays: true, canManageProjects: true },
-        { id: 'T2', name: 'VS Code on the shared build machine in the Hanoi office (Ubuntu 24.04)', createdAt: ago(85 * 24), expiresAt: ago(-5 * 24), expired: false, lastUsedAt: ago(50), canSendMessages: true, canManageHolidays: false, canManageProjects: false },
-        { id: 'T3', name: 'Copilot CLI', createdAt: ago(4), expiresAt: ago(4 - 30 * 24), expired: false, lastUsedAt: null, canSendMessages: false, canManageHolidays: false, canManageProjects: false },
-        { id: 'T4', name: 'Old laptop', createdAt: ago(40 * 24), expiresAt: ago(10 * 24), expired: true, lastUsedAt: ago(12 * 24), canSendMessages: false, canManageHolidays: false, canManageProjects: false },
-      ];
-
-function personalTokens(url: URL, init?: RequestInit): Promise<Response> {
-  if (init?.method === 'POST') {
-    const { days, ...rest } = JSON.parse(init.body as string) as {
-      name: string;
-      days: number;
-      canSendMessages: boolean;
-      canManageHolidays: boolean;
-      canManageProjects: boolean;
-    };
-    const token = { id: `T${++seq}`, ...rest, createdAt: ago(0), expiresAt: ago(-days * 24), expired: false, lastUsedAt: null };
-    tokens = [token, ...tokens];
-    return json({ token, secret: 'hrp_dev_0123456789abcdefghijklmnopqrstuv' } satisfies PersonalAccessTokenCreatedDto);
-  }
-  if (init?.method === 'DELETE') {
-    const id = decodeURIComponent(url.pathname.split('/').pop()!);
-    tokens = tokens.filter((t) => t.id !== id);
-    // Chậm một nhịp để thấy nút Revoke đang quay.
-    return new Promise((r) => setTimeout(r, 1500)).then(() => json({ id }));
-  }
-  return json(tokens);
-}
 let failures = 0;
 
 window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, window.location.origin);
   if (url.pathname === '/api/me') return json(me);
-  if (url.pathname.startsWith('/api/personal-tokens')) return personalTokens(url, init);
   if (url.pathname.startsWith('/api/logwork/')) {
     if (state === 'loading') return new Promise<Response>(() => undefined);
     // StrictMode ở dev gọi effect hai lần, nên hai lượt tải đầu cùng lỗi; Retry thì thành công.

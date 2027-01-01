@@ -53,7 +53,6 @@ import { useLiveReload } from '@/lib/use-live-reload';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
 import { Forbidden } from './Forbidden';
-import { AgentButton } from './LogworkAgentPanel';
 import { NotFoundPage } from './NotFound';
 
 /** `YYYY-MM`, khớp `parseMonth` của API. */
@@ -1072,14 +1071,10 @@ function LogworkLoader({
       ? [...people, { personnelId: shown.personnelId, label: `${shown.personnelId} - ${shown.fullName}` }]
       : people;
   // Thứ tự theo việc chính: bản nháp chờ xác nhận (không thuộc tuần nào) đứng trên hàng chọn người và tuần; panel ClickUp
-  // đi theo tuần đang xem; kết nối agent là cài đặt làm một lần nên mở bằng nút trên header.
+  // đi theo tuần đang xem.
   return (
     <section>
-      <PageHeader
-        title="Logwork"
-        description={current !== null ? description(current, own) : ABOUT}
-        actions={me.logworkMcpEnabled === true && own ? <AgentButton /> : undefined}
-      />
+      <PageHeader title="Logwork" description={current !== null ? description(current, own) : ABOUT} />
       {own && current.drafts.length > 0 && (
         <DraftsPanel
           drafts={current.drafts}
