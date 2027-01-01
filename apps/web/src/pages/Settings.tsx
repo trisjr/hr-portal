@@ -92,7 +92,7 @@ function systemIntegrationsFor(me: MeDto): SystemIntegration[] {
       name: 'ClickUp archive',
       description: "Copies each person's logwork to their Unit's ClickUp Folder, for people who turned it on.",
       on: clickUp,
-      link: clickUp ? { to: '/admin/don-vi', label: 'Units' } : undefined,
+      link: clickUp ? { to: '/admin/don-vi', label: 'Manage in Units' } : undefined,
     },
     {
       name: 'AI agents (MCP)',
@@ -122,7 +122,7 @@ function CompanySection() {
             </div>
             <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">{description}</p>
             {link !== undefined && (
-              <Button asChild variant="link" className="-mb-3 h-11 px-0 md:-mb-2 md:h-9">
+              <Button asChild variant="link" className="-mb-3 h-11 px-0 md:-mt-0.5 md:-mb-1.5 md:h-8">
                 <Link to={link.to}>{link.label}</Link>
               </Button>
             )}

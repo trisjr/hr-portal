@@ -88,9 +88,9 @@ export function ChoiceRow({ label, description, selected = false, className, chi
         className,
       )}
     >
-      <span className="mt-0.5 shrink-0">{children}</span>
+      <span className="mt-0.5 flex shrink-0">{children}</span>
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="font-medium leading-snug text-foreground">{label}</span>
+        <span className="font-medium leading-5 text-foreground">{label}</span>
         {description !== undefined && <span className="text-xs leading-relaxed text-muted-foreground">{description}</span>}
       </span>
     </label>

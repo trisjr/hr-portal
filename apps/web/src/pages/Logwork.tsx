@@ -842,7 +842,7 @@ function ClickUpSyncPanel({ week }: { week: string }) {
             action={
               data.canSync && (
                 <Button size="sm" variant="outline" className="h-11 md:h-8" disabled={busy} onClick={sync}>
-                  {busy ? 'Syncing…' : 'Sync to ClickUp'}
+                  {busy ? 'Syncing…' : `Sync ${week.slice(5)}`}
                 </Button>
               )
             }

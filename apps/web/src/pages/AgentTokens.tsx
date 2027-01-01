@@ -146,7 +146,7 @@ function CreateTokenDialog({ onClose, onCreated }: { onClose: () => void; onCrea
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-xl">
         {created === null ? (
           <>
             <DialogHeader>
@@ -293,7 +293,7 @@ function TokenRow({
       <Button
         size="icon"
         variant="ghost"
-        className="col-start-2 row-span-2 row-start-1 size-11 md:size-9"
+        className="col-start-2 row-span-2 row-start-1 -mr-3.5 size-11 md:-mr-2.5 md:size-9"
         disabled={busy}
         loading={revoking}
         aria-label={`Revoke ${token.name}`}

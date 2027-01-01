@@ -634,7 +634,7 @@ describe('Kết nối hệ thống (Company)', () => {
       .map((li) => [within(li).getByRole('heading').textContent, within(li).getByText(/^(On|Off)$/).textContent]);
   const links = () => company().queryAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]);
 
-  const UNITS = ['Units', '/admin/don-vi'];
+  const UNITS = ['Manage in Units', '/admin/don-vi'];
   const EXPORT = ['Export timesheet', '/admin/xuat-cong'];
 
   test.each([

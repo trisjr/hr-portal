@@ -922,7 +922,7 @@ describe('Sync ClickUp', () => {
   const panel = () => screen.getByRole('region', { name: 'Sync to ClickUp' });
   const findPanel = () => screen.findByRole('region', { name: 'Sync to ClickUp' });
   const noPanel = () => expect(screen.queryByRole('region', { name: 'Sync to ClickUp' })).not.toBeInTheDocument();
-  const syncButton = () => within(panel()).queryByRole('button', { name: 'Sync to ClickUp' });
+  const syncButton = () => within(panel()).queryByRole('button', { name: /^Sync W\d\d$/ });
   /** Chờ trang xử lý xong câu trả lời của API sync. */
   const settled = async (mock: ReturnType<typeof mockApi>, key = SYNC) => {
     await waitFor(() => expect(callsTo(mock, key)).toHaveLength(1));
@@ -1066,7 +1066,7 @@ describe('Sync ClickUp', () => {
         ...NOV,
       });
       renderRoute('/logwork?week=2026-W49');
-      fireEvent.click(await within(await findPanel()).findByRole('button', { name: 'Sync to ClickUp' }));
+      fireEvent.click(await within(await findPanel()).findByRole('button', { name: 'Sync W49' }));
       expect(await within(panel()).findByText('Synced 2026-W49 on 09/12/2026 12:00.')).toBeInTheDocument();
       expect(within(panel()).getByRole('link', { name: 'Dev' })).toHaveAttribute('href', 'https://app.clickup.com/t/task-9');
       expect(callsTo(mock, 'POST /api/clickup-sync/2026-W49')).toHaveLength(1);
@@ -1080,7 +1080,7 @@ describe('Sync ClickUp', () => {
       });
       setupSync(week({ enabled: true, canSync: true }), { 'POST /api/clickup-sync/2026-W50': () => json(failed) });
       renderRoute(`/logwork/${MONTH}`);
-      fireEvent.click(await within(await findPanel()).findByRole('button', { name: 'Sync to ClickUp' }));
+      fireEvent.click(await within(await findPanel()).findByRole('button', { name: 'Sync W50' }));
       expect(await within(panel()).findByText('MS: ClickUp 401 Token invalid')).toBeInTheDocument();
       expect(within(panel()).getByText('Sync failed on 09/12/2026 12:00.')).toBeInTheDocument();
     });
@@ -1091,7 +1091,7 @@ describe('Sync ClickUp', () => {
       });
       renderRoute(`/logwork/${MONTH}`);
       await findPanel();
-      fireEvent.click(within(panel()).getByRole('button', { name: 'Sync to ClickUp' }));
+      fireEvent.click(within(panel()).getByRole('button', { name: 'Sync W50' }));
       expect(await within(panel()).findByRole('alert')).toHaveTextContent('Turn on Sync to ClickUp first.');
     });
 
@@ -1104,7 +1104,7 @@ describe('Sync ClickUp', () => {
         'GET /api/clickup-sync/2026-W53': () => json(week({ week: '2026-W53', enabled: true, canSync: true })),
       });
       renderRoute(`/logwork/${MONTH}`);
-      expect(await within(await findPanel()).findByRole('button', { name: 'Sync to ClickUp' })).toBeEnabled();
+      expect(await within(await findPanel()).findByRole('button', { name: 'Sync W53' })).toBeEnabled();
       expect(screen.getByRole('main')).toHaveTextContent('W53 · 28/12 – 03/01');
       expect(callsTo(mock, 'GET /api/clickup-sync/2026-W53')).toHaveLength(1);
       expect(callsTo(mock, PAGE)).toHaveLength(1);
