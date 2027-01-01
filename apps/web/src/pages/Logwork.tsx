@@ -25,6 +25,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } 
 import { toast } from 'sonner';
 
 import { api, ApiHttpError } from '@/api';
+import { ClickUpSyncResult } from '@/components/ClickUpSyncResult';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   AlertDialog,
@@ -44,7 +45,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { EntryBody, EntryRow, entryKey, LineDialog, LineForm } from '@/components/view-cards/LogworkEditor';
 import { busyProps, type Act } from '@/components/view-cards/shared';
-import { lastSyncText } from '@/lib/clickup-sync';
 import { formatDate, formatDateTime, formatLongDate, formatShortDay, formatWeekday, isoWeekOf, plural, todayVn } from '@/lib/format';
 import { useAction } from '@/lib/use-action';
 import { type ApiState, useApi } from '@/lib/use-api';
@@ -837,15 +837,16 @@ function ClickUpSyncPanel({ week }: { week: string }) {
       )}
       {data !== null && (
         <div className="flex flex-col gap-1.5 border-t px-3.5 py-2.5 text-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className={data.lastSync?.outcome === 'failed' ? 'text-destructive' : 'text-subtle-foreground'}>{lastSyncText(data)}</p>
-            {data.canSync && (
-              <Button size="sm" variant="outline" className="h-11 md:h-8" disabled={busy} onClick={sync}>
-                {busy ? 'Syncing…' : 'Sync to ClickUp'}
-              </Button>
-            )}
-          </div>
-          {data.lastSync?.error != null && <p className="text-destructive">{data.lastSync.error}</p>}
+          <ClickUpSyncResult
+            sync={data}
+            action={
+              data.canSync && (
+                <Button size="sm" variant="outline" className="h-11 md:h-8" disabled={busy} onClick={sync}>
+                  {busy ? 'Syncing…' : 'Sync to ClickUp'}
+                </Button>
+              )
+            }
+          />
           {data.tasks.length > 0 && (
             <ul aria-label={`ClickUp tasks of ${data.week}`} className="flex flex-wrap gap-x-4 gap-y-1">
               {data.tasks.map((t) => (
