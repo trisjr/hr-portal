@@ -100,7 +100,7 @@ export function rightNowBlock(c: OverviewContext): OverviewRightNowDto {
     late: { total: late.length, graced: late.filter((l) => l.graced).length },
     absence: { P: leaveCount('P'), Ô: leaveCount('Ô'), KL: leaveCount('KL'), Ro: unexcusedAbsences(facts).length },
     // Ca thiếu mốc đếm theo ca trên đúng danh sách "Missing Data" của báo cáo ngày.
-    missingEntries: dailyMissingEntries(periods, c.isWorkingDay).reduce((n, m) => n + m.shifts.length, 0),
+    missingEntries: dailyMissingEntries(periods).reduce((n, m) => n + m.shifts.length, 0),
     openShifts: attendanceRate(facts).openShifts,
     notYetIn: notYetIn(phase, facts, notCheckedIn(facts, ctx.now, shifts)),
     // Ô chưa vào ca đang là Chưa check-in chiều: ca vắng sáng chờ quyết vẫn hiện ở ô riêng. Trước 14:00 chưa có ca vắng

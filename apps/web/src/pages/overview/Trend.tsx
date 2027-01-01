@@ -7,19 +7,21 @@ import { Block } from './Block';
 type Point = NonNullable<ReportFigureDto['trend']>[number];
 
 /**
- * Một tỷ lệ trên biểu đồ. Đường On-time là màu chuỗi, chấm đặc; Attendance là màu chữ chính, chấm rỗng, nên hai đường
- * phân biệt được cả khi không nhìn màu. Màu đi theo tỷ lệ: Head chỉ có On-time vẫn là màu đó.
+ * Một tỷ lệ trên biểu đồ. On-time là màu chuỗi, nét liền, chấm đặc; Attendance là màu chữ chính, nét đứt, vòng rỗng,
+ * vẽ sau. Hai tỷ lệ bằng nhau thì On-time vẫn lộ qua khe nét và trong lòng vòng, không đường nào mất. Màu đi theo tỷ lệ:
+ * Head chỉ có On-time vẫn là màu đó.
  */
 interface Series {
   label: string;
   points: Point[];
   note?: string;
   line: string;
+  dash?: string;
   dot: string;
 }
 
 const ON_TIME = { label: 'On-time', line: 'text-chart-series', dot: 'bg-chart-series' };
-const ATTENDANCE = { label: 'Attendance', line: 'text-chart-target', dot: 'border-2 border-chart-target bg-card' };
+const ATTENDANCE = { label: 'Attendance', line: 'text-chart-target', dash: '3 9', dot: 'border-2 border-chart-target' };
 
 /** Chấm của một đường, dùng cả trên biểu đồ lẫn làm chú thích. */
 const DOT = 'size-2.5 shrink-0 rounded-full';
@@ -52,6 +54,11 @@ function TrendChart({ series }: { series: Series[] }) {
   const x = (i: number) => ((i + 0.5) * 100) / days.length;
   const y = (v: number) => (1 - (v * 100 - lo) / (hi - lo)) * 100;
   const ticks = [hi, (hi + lo) / 2, lo];
+  const marks = series.flatMap((s) =>
+    s.points.flatMap((p, i) =>
+      p.value === null ? [] : { key: `${s.label} ${p.label}`, dot: s.dot, at: { left: `${x(i)}%`, top: `${y(p.value)}%` } },
+    ),
+  );
   return (
     <div className="min-w-0 flex-1">
       <div aria-hidden="true" className="flex py-2">
@@ -70,30 +77,28 @@ function TrendChart({ series }: { series: Series[] }) {
           {ticks.map((t) => (
             <span key={t} style={{ top: `${y(t / 100)}%` }} className="absolute inset-x-0 h-px bg-chart-track" />
           ))}
-          {series.map((s) => (
-            <div key={s.label} className={cn('absolute inset-0', s.line)}>
-              <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
-                <path
-                  d={pathOf(s.points, x, y)}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  vectorEffect="non-scaling-stroke"
-                />
-              </svg>
-              {s.points.map(
-                (p, i) =>
-                  p.value !== null && (
-                    <span
-                      key={p.label}
-                      style={{ left: `${x(i)}%`, top: `${y(p.value)}%` }}
-                      className={cn('absolute -translate-1/2 ring-2 ring-card', DOT, s.dot)}
-                    />
-                  ),
-              )}
-            </div>
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
+            {series.map((s) => (
+              <path
+                key={s.label}
+                d={pathOf(s.points, x, y)}
+                className={s.line}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeDasharray={s.dash}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
+          </svg>
+          {/* Nền của mọi chấm nằm dưới mọi chấm, nên chấm này không che chấm kia. */}
+          {marks.map((m) => (
+            <span key={m.key} style={m.at} className="absolute size-3.5 -translate-1/2 rounded-full bg-card" />
+          ))}
+          {marks.map((m) => (
+            <span key={m.key} style={m.at} className={cn('absolute -translate-1/2', DOT, m.dot)} />
           ))}
         </div>
       </div>
