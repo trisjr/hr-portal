@@ -67,8 +67,20 @@ describe('ngày và kỳ', () => {
     expect(recentWorkdays(d('2026-12-08'), workCalendar([], [d('2026-12-05')]))).toEqual(['2026-12-03', '2026-12-04', '2026-12-05', '2026-12-07', '2026-12-08']);
   });
 
-  test('recentWorkdays: date là cuối tuần thì vẫn là điểm cuối, 4 điểm trước là ngày làm việc', () => {
+  test('recentWorkdays: bỏ Ngày lễ, lùi thêm cho đủ 5 ngày', () => {
+    // Nghỉ Thứ 6 01/01, làm thay Thứ 7 02/01: Thứ 2 28/12 vẫn là một điểm.
+    expect(recentWorkdays(d('2027-01-02'), workCalendar([d('2027-01-01')], [d('2027-01-02')]))).toEqual([
+      '2026-12-28',
+      '2026-12-29',
+      '2026-12-30',
+      '2026-12-31',
+      '2027-01-02',
+    ]);
+  });
+
+  test('recentWorkdays: date là cuối tuần hoặc Ngày lễ thì vẫn là điểm cuối, 4 điểm trước là ngày làm việc', () => {
     expect(recentWorkdays(d('2026-12-12'), workCalendar([]))).toEqual(['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12']);
+    expect(recentWorkdays(d('2027-01-01'), workCalendar([d('2027-01-01')]))).toEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01']);
   });
 
   test('periodsByDate: nhóm fact theo ngày, đúng thứ tự dates', () => {

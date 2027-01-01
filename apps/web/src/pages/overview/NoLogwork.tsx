@@ -1,6 +1,6 @@
 import type { OverviewPersonDto } from '@hr-portal/contract';
 
-import { Block, EmptyLine } from './Block';
+import { EmptyLine, LedgerBlock } from './Block';
 
 const HEADING = 'No logwork yet';
 
@@ -10,18 +10,18 @@ const HEADING = 'No logwork yet';
  */
 export function NoLogworkBlock({ people }: { people: OverviewPersonDto[] }) {
   return (
-    <Block id="overview-no-logwork" heading={HEADING}>
+    <LedgerBlock id="overview-no-logwork" heading={HEADING}>
       {people.length === 0 ? (
         <EmptyLine>Everyone has logged work today</EmptyLine>
       ) : (
-        <ul aria-label={HEADING} className="@container grid gap-x-6 rounded-md border bg-card px-3.5 py-2 @xl:grid-cols-2 @3xl:grid-cols-4">
+        <ul aria-label={HEADING} className="grid gap-x-4 gap-y-1.5 text-sm leading-normal @lg:grid-cols-2 @3xl:grid-cols-3">
           {people.map((p) => (
-            <li key={p.personnelId} className="min-w-0 py-1 text-sm leading-normal text-foreground">
+            <li key={p.personnelId} className="min-w-0">
               {p.fullName}
             </li>
           ))}
         </ul>
       )}
-    </Block>
+    </LedgerBlock>
   );
 }

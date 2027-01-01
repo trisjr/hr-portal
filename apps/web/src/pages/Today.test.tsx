@@ -73,7 +73,7 @@ test('khung chưa mở hiện "Opens at 12:00" và không có nút', async () =>
 test('không có thẻ nào thì hiện không có ca', async () => {
   setup(today());
   renderRoute('/');
-  expect(await screen.findByText('You have no attendance shifts today.')).toBeInTheDocument();
+  expect(await screen.findByText('No shifts today')).toBeInTheDocument();
 });
 
 test.each(['P', 'Ô', 'KL'] as const)('ca sáng nghỉ phép %s hiện panel mờ ghi loại nghỉ, không có mốc', async (type) => {
@@ -105,11 +105,11 @@ test('nghỉ cả hai nửa ngày: hai panel nghỉ phép, không hiện không 
   renderRoute('/');
   expect(within(await screen.findByRole('region', { name: 'Morning shift' })).getByText('On leave (P)')).toBeInTheDocument();
   expect(within(screen.getByRole('region', { name: 'Afternoon shift' })).getByText('On leave (KL)')).toBeInTheDocument();
-  expect(screen.queryByText('You have no attendance shifts today.')).not.toBeInTheDocument();
+  expect(screen.queryByText('No shifts today')).not.toBeInTheDocument();
 });
 
 test.each([
-  [{ kind: 'holiday', name: 'Giỗ Tổ Hùng Vương' }, 'Public holiday: Giỗ Tổ Hùng Vương'],
+  [{ kind: 'holiday', name: 'Giỗ Tổ Hùng Vương' }, 'Giỗ Tổ Hùng Vương'],
   [{ kind: 'weekend' }, 'Weekend'],
   [{ kind: 'leave', type: 'P' }, 'On leave (P)'],
   [{ kind: 'leave', type: 'Ô' }, 'On leave (Ô)'],
@@ -117,8 +117,69 @@ test.each([
 ] as const)('ngày nghỉ %o hiện "%s" thay cho không có ca', async (dayOff, text) => {
   setup(today({ dayOff }));
   renderRoute('/');
-  expect(await screen.findByText(text)).toBeInTheDocument();
-  expect(screen.queryByText('You have no attendance shifts today.')).not.toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: text })).toBeInTheDocument();
+  expect(screen.queryByText('No shifts today')).not.toBeInTheDocument();
+  // Không biết đợt nghỉ dài tới đâu (`timeOff` null).
+  expect(screen.queryByRole('heading', { name: /^Back on/ })).not.toBeInTheDocument();
+});
+
+test('đợt nghỉ: dòng thời gian từ hôm nay tới ngày đi làm lại, và vòng đợt nghỉ', async () => {
+  setup(
+    today({
+      dayOff: { kind: 'holiday', name: 'Giỗ Tổ Hùng Vương' },
+      // Nghỉ phép sáng Thứ 6 04/12 nên vào ca 13:30; đang là 11:30 ngày 01/12 (giờ VN).
+      timeOff: {
+        from: DAY,
+        to: '2026-12-03',
+        ahead: [
+          { from: DAY, to: DAY, reason: { kind: 'holiday', name: 'Giỗ Tổ Hùng Vương' } },
+          { from: '2026-12-02', to: '2026-12-03', reason: { kind: 'leave', types: ['P', 'KL'] } },
+        ],
+        next: { startsAt: '2026-12-04T06:30:00.000Z', checkInOpensAt: '2026-12-04T06:15:00.000Z', shifts: ['AFTERNOON'] },
+      },
+      now: '2026-12-01T04:30:00.000Z',
+    }),
+  );
+  renderRoute('/');
+  const panel = within(await screen.findByRole('region', { name: 'Full day' }));
+  expect(panel.getByText('Back in 3 days')).toBeInTheDocument();
+  expect(panel.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'TodayGiỗ Tổ Hùng VươngPublic holiday. No punches or logwork needed today.',
+    'Wed 02/12 – Thu 03/12On leave (P, KL)',
+    'Fri 04/12Back on FridayAfternoon check-in opens at 13:15.Afternoon shift13:3017:30',
+  ]);
+  expect(screen.getByRole('img', { name: 'Time off: day 1 of 3, 3d 2h left. Next shift Fri 04/12 13:30' })).toBeInTheDocument();
+});
+
+test('Ngày lễ sắp tới: các ngày liền nhau cùng tên là một dòng, bỏ Ngày lễ đang nghỉ', async () => {
+  const days = (name: string, ...dates: string[]) => dates.map((date) => ({ date, name }));
+  setup(
+    today({
+      dayOff: { kind: 'holiday', name: 'Nghỉ bù' },
+      holidays: [
+        ...days('Nghỉ bù', DAY, '2026-12-02'),
+        ...days('Tết Nguyên Đán', '2027-02-05', '2027-02-06'),
+        ...days('Giỗ Tổ Hùng Vương', '2027-04-16'),
+      ],
+    }),
+  );
+  renderRoute('/');
+  const rows = within(await screen.findByRole('region', { name: 'Upcoming holidays' })).getAllByRole('listitem');
+  expect(rows.map((r) => r.textContent)).toEqual([
+    'Tết Nguyên ĐánFri 05/02 – Sat 06/022 days',
+    'Giỗ Tổ Hùng VươngFri 16/041 day',
+  ]);
+});
+
+test('chưa có Ngày lễ nào sắp tới: chỉ người nhập được Ngày lễ có link Add holidays', async () => {
+  setup(today({ dayOff: { kind: 'weekend' } }), adminMe);
+  const { unmount } = renderRoute('/');
+  expect(await screen.findByRole('link', { name: 'Add holidays' })).toHaveAttribute('href', '/admin/ngay-le');
+  unmount();
+  setup(today({ dayOff: { kind: 'weekend' } }));
+  renderRoute('/');
+  expect(await screen.findByText('None announced yet.')).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Add holidays' })).not.toBeInTheDocument();
 });
 
 const PENDING: ApprovalListItemDto[] = [
@@ -129,14 +190,14 @@ const PENDING: ApprovalListItemDto[] = [
 const manyPending = (n: number): ApprovalListItemDto[] =>
   Array.from({ length: n }, (_, i) => ({ requestId: `R${i}`, requesterName: `Người ${i}`, type: 'MISSING_PUNCH', date: DAY, shift: 'AFTERNOON' }));
 
-const needsAction = async () => screen.findByRole('region', { name: 'Needs action' });
+const pendingApprovals = async () => screen.findByRole('region', { name: 'Waiting for your approval' });
 const linksIn = (list: HTMLElement) => within(list).getAllByRole('link');
 
-test('Needs action chỉ có đơn chờ duyệt: mỗi dòng ghi người nộp, loại đơn, ngày, ca và link tới đơn', async () => {
+test('khối đơn chờ duyệt: mỗi dòng ghi người nộp, loại đơn, ngày, ca và link tới đơn', async () => {
   setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], pending: PENDING }), adminMe);
   renderRoute('/');
-  const block = await needsAction();
-  const links = linksIn(within(block).getByRole('list', { name: 'Waiting for your approval' }));
+  const block = await pendingApprovals();
+  const links = linksIn(within(block).getByRole('list'));
   expect(links.map((a) => a.getAttribute('href'))).toEqual(['/duyet/R1', '/duyet/R%2F2']);
   expect(links[0]).toHaveTextContent('Lê Thị B');
   expect(links[0]).toHaveTextContent('Late grace request');
@@ -147,26 +208,28 @@ test('Needs action chỉ có đơn chờ duyệt: mỗi dòng ghi người nộp
   expect(within(block).queryByRole('link', { name: /View all/ })).not.toBeInTheDocument();
 });
 
-test('hơn 5 đơn chờ: hiện 5 đơn chờ lâu nhất và View all (n) tới Approvals', async () => {
+test('hơn 5 đơn chờ: ghi tổng số, hiện 5 đơn chờ lâu nhất và View all tới Approvals', async () => {
   setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], pending: manyPending(7) }), adminMe);
   renderRoute('/');
-  const block = await needsAction();
-  const links = linksIn(within(block).getByRole('list', { name: 'Waiting for your approval' }));
+  const block = await pendingApprovals();
+  const links = linksIn(within(block).getByRole('list'));
   expect(links.map((a) => a.getAttribute('href'))).toEqual(['/duyet/R0', '/duyet/R1', '/duyet/R2', '/duyet/R3', '/duyet/R4']);
-  expect(within(block).getByRole('link', { name: 'View all (7)' })).toHaveAttribute('href', '/duyet');
+  expect(within(block).getByText('7 requests')).toBeInTheDocument();
+  expect(within(block).getByRole('link', { name: 'View all' })).toHaveAttribute('href', '/duyet');
 });
 
-test('pending rỗng thì không hiện khối Needs action', async () => {
+test('pending rỗng thì không hiện khối đơn chờ duyệt', async () => {
   setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], pending: [] }), memberMe);
   renderRoute('/');
   await screen.findByRole('button', { name: 'Check in' });
-  expect(screen.queryByRole('region', { name: 'Needs action' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Waiting for your approval' })).not.toBeInTheDocument();
 });
 
 test('ca có hai mốc hết hạn: mỗi mốc ghi Not recorded, việc cần làm chỉ nói một lần', async () => {
   setup(today({ punches: [checkIn('MORNING', { kind: 'expired', inAt: null, outAt: null }), checkOut('MORNING', { kind: 'expired', outAt: null })] }));
   renderRoute('/');
   const region = within(await screen.findByRole('region', { name: 'Morning shift' }));
+  expect(region.getByText('2 missing')).toBeInTheDocument();
   expect(region.getAllByText('Not recorded')).toHaveLength(2);
   expect(region.getAllByText('Ask Admin to add the missing punch, or this shift stays incomplete.')).toHaveLength(1);
 });
@@ -175,15 +238,15 @@ test('đơn chờ duyệt lấy thẳng từ pending server gửi, web không l�
   // Server mới là nơi quyết ai nhận pending; web hiện đúng những gì nhận được.
   setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], pending: PENDING }), headMe);
   renderRoute('/');
-  const block = await needsAction();
-  const links = linksIn(within(block).getByRole('list', { name: 'Waiting for your approval' }));
+  const block = await pendingApprovals();
+  const links = linksIn(within(block).getByRole('list'));
   expect(links.map((a) => a.getAttribute('href'))).toEqual(['/duyet/R1', '/duyet/R%2F2']);
 });
 
-test('thẻ chấm công đứng trước Needs action', async () => {
+test('thẻ chấm công đứng trước khối đơn chờ duyệt', async () => {
   setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], pending: PENDING }), headMe);
   renderRoute('/');
-  const block = await needsAction();
+  const block = await pendingApprovals();
   const punch = screen.getByRole('button', { name: 'Check in' });
   expect(punch.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
@@ -307,7 +370,7 @@ test('sau lượt bấm tải lại /api/today và thẻ Check-out sáng hiện 
     },
   );
   renderRoute('/');
-  await screen.findByText('Not recorded');
+  await screen.findByText('Not recorded', { selector: 'p' });
   const buttons = screen.getAllByRole('button', { name: 'Check in' });
   fireEvent.click(buttons[0]!);
   expect(
@@ -329,7 +392,7 @@ test('bấm khi khung vừa đóng hiện hết hạn kèm các mốc đã ghi',
   });
   renderRoute('/');
   fireEvent.click(await screen.findByRole('button', { name: 'Check in' }));
-  expect(await screen.findByText('Not recorded')).toBeInTheDocument();
+  expect(await screen.findByText('Not recorded', { selector: 'p' })).toBeInTheDocument();
   expect(screen.getByText(/Checked in at/)).toBeInTheDocument();
   expect(mainButtons()).toHaveLength(0);
 });
@@ -393,7 +456,14 @@ const checkOutResult = (lw: LogworkEditorDto): ActionResultDto => ({
   kind: 'view',
   view: checkOut('AFTERNOON', { kind: 'open' }, { logworkEditor: lw }).view,
 });
-const NO_LOGWORK_YET = 'No logwork for today yet. Add at least one line.';
+/** Mở dialog thêm dòng từ panel ca, trả form trong dialog. */
+async function openAddForm() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Add line' }));
+  return screen.findByRole('form', { name: 'Add logwork' });
+}
+/** Đóng dialog thêm dòng, về lại panel ca. */
+const closeAddForm = () => fireEvent.click(within(screen.getByRole('form', { name: 'Add logwork' })).getByRole('button', { name: 'Close' }));
+const NO_LOGWORK_YET = 'At least 1 line needed';
 const LINE = {
   lineId: 'L1',
   addedAt: '2026-12-01T02:10:00.000Z',
@@ -418,7 +488,9 @@ test('thêm dòng logwork gửi addLogwork với dự án, nội dung và link �
     'POST /api/actions': () => json(checkOutResult(added)),
   });
   renderRoute('/');
-  const form = await screen.findByRole('form', { name: 'Add logwork' });
+  await screen.findByRole('button', { name: 'Add line' });
+  expect(screen.queryByRole('form', { name: 'Add logwork' })).not.toBeInTheDocument();
+  const form = await openAddForm();
   fireEvent.keyDown(within(form).getByRole('combobox', { name: 'Project' }), { key: 'ArrowDown' });
   fireEvent.click(await screen.findByRole('option', { name: 'Review' }));
   fireEvent.change(within(form).getByRole('textbox', { name: 'Content' }), { target: { value: '  Fix login bug  ' } });
@@ -441,6 +513,12 @@ test('thêm dòng logwork gửi addLogwork với dự án, nội dung và link �
     links: '',
     detail: 'Session hết hạn\nĐã thêm refresh',
   });
+  // Dialog vẫn mở để ghi dòng tiếp: form trống, giữ dự án vừa chọn.
+  const next = within(screen.getByRole('form', { name: 'Add logwork' }));
+  expect(next.getByRole('textbox', { name: 'Content' })).toHaveValue('');
+  expect(next.getByRole('combobox', { name: 'Project' })).toHaveTextContent('Review');
+  closeAddForm();
+  expect(screen.queryByText('Not added yet:')).not.toBeInTheDocument();
   fireEvent.click(await screen.findByRole('button', { name: /Today's logwork/ }));
   const list = await screen.findByRole('list', { name: "Today's logwork" });
   expect(within(list).getByText('Fix login bug')).toBeInTheDocument();
@@ -448,7 +526,7 @@ test('thêm dòng logwork gửi addLogwork với dự án, nội dung và link �
   expect(screen.queryByText(NO_LOGWORK_YET)).not.toBeInTheDocument();
 });
 
-describe('Check-out chiều khi form Add logwork còn chữ chưa thêm', () => {
+describe('Check-out chiều khi dialog Add logwork đã đóng mà còn chữ chưa thêm', () => {
   const PUNCH = { verb: 'punch', personnelId: 'P1', workDate: DAY, shift: 'AFTERNOON', card: 'CHECK_OUT', choice: 'confirm' };
   const doneResult: ActionResultDto = {
     kind: 'view',
@@ -456,11 +534,72 @@ describe('Check-out chiều khi form Add logwork còn chữ chưa thêm', () => 
   };
 
   async function typeLine() {
-    const form = await screen.findByRole('form', { name: 'Add logwork' });
+    const form = await openAddForm();
     fireEvent.keyDown(within(form).getByRole('combobox', { name: 'Project' }), { key: 'ArrowDown' });
     fireEvent.click(await screen.findByRole('option', { name: 'Review' }));
     fireEvent.change(within(form).getByRole('textbox', { name: 'Content' }), { target: { value: '  Fix login bug  ' } });
+    closeAddForm();
   }
+
+  test('đóng dialog: panel báo dòng chưa thêm, mở lại còn nguyên và thêm được', async () => {
+    const mock = setup(afternoonCheckOut({ kind: 'open' }, editor()), memberMe, { 'POST /api/actions': () => json(doneResult) });
+    renderRoute('/');
+    await typeLine();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add line' })).toHaveFocus());
+    expect(screen.getByText('Not added yet:').parentElement).toHaveTextContent('Not added yet: Fix login bug');
+    expect(screen.getByText('Checking out adds this line too.')).toBeInTheDocument();
+    const form = await openAddForm();
+    expect(within(form).getByRole('textbox', { name: 'Content' })).toHaveValue('Fix login bug');
+    expect(within(form).getByRole('combobox', { name: 'Project' })).toHaveTextContent('Review');
+    fireEvent.click(within(form).getByRole('button', { name: 'Add line' }));
+    await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
+    expect(bodyOf(callsTo(mock, 'POST /api/actions')[0] as never)).toMatchObject({ verb: 'addLogwork', project: 'Review', content: 'Fix login bug' });
+  });
+
+  test('server từ chối dòng thêm ở dialog: lời báo hiện trong dialog, chữ còn nguyên, dự án vừa ngừng dùng rời danh sách', async () => {
+    const rejected: ActionResultDto = { kind: 'message', text: 'Choose a project from the list.' };
+    let lw = editor();
+    setup(() => json(afternoonCheckOut({ kind: 'open' }, lw)), memberMe, {
+      'POST /api/actions': () => {
+        lw = logworkEditor({ projects: lw.projects.filter((p) => p.name !== 'Review') });
+        return json(rejected);
+      },
+    });
+    renderRoute('/');
+    await typeLine();
+    const form = await openAddForm();
+    fireEvent.click(within(form).getByRole('button', { name: 'Add line' }));
+    expect(await within(screen.getByRole('dialog')).findByText(rejected.text)).toBeInTheDocument();
+    expect(screen.getAllByText(rejected.text)).toHaveLength(1);
+    expect(within(form).getByRole('textbox', { name: 'Content' })).toHaveValue('Fix login bug');
+    fireEvent.keyDown(within(form).getByRole('combobox', { name: 'Project' }), { key: 'ArrowDown' });
+    expect(await screen.findByRole('option', { name: 'Dev' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Review' })).not.toBeInTheDocument();
+  });
+
+  test('dòng khác vừa về thì dòng gõ dở còn; chính dòng đó về, như khi Check out lưu kèm, thì hết', async () => {
+    const other = { ...LINE, lineId: 'L9', content: 'Added by my agent' };
+    const mine = { ...LINE, lineId: 'L10', project: 'Review', content: 'Fix login bug' };
+    let entries: LogworkEditorDto['entries'] = [];
+    setup(() => json(afternoonCheckOut({ kind: 'open' }, editor(entries))), memberMe, {
+      'POST /api/actions': () => {
+        entries = [other, mine];
+        return json({ kind: 'view', view: checkOut('AFTERNOON', doneOut(), { logworkEditor: editor(entries) }).view } satisfies ActionResultDto);
+      },
+    });
+    renderRoute('/');
+    await typeLine();
+    entries = [other];
+    act(() => {
+      liveEvents().open();
+      liveEvents().emit('today');
+    });
+    expect(await screen.findByRole('button', { name: /Today's logwork/ })).toHaveTextContent('1 item');
+    expect(screen.getByText('Not added yet:')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Check out' }));
+    await waitFor(() => expect(screen.queryByText('Not added yet:')).not.toBeInTheDocument());
+  });
 
   test('Check out gửi một punch kèm dòng logwork đang gõ', async () => {
     const mock = setup(afternoonCheckOut({ kind: 'open' }, editor()), memberMe, { 'POST /api/actions': () => json(doneResult) });
@@ -497,20 +636,19 @@ describe('Check-out chiều khi form Add logwork còn chữ chưa thêm', () => 
     });
   });
 
-  test('server từ chối dòng đang gõ: thẻ giữ nguyên, chữ trong form còn', async () => {
+  test('server từ chối dòng gửi kèm Check out: lời báo ngay dưới nút, dòng gõ dở còn', async () => {
     const rejected: ActionResultDto = { kind: 'message', text: 'Not checked out. Your logwork line was not saved: Choose a project from the list.' };
     const mock = setup(afternoonCheckOut({ kind: 'open' }, editor()), memberMe, { 'POST /api/actions': () => json(rejected) });
     renderRoute('/');
     await typeLine();
     fireEvent.click(screen.getByRole('button', { name: 'Check out' }));
     await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
-    const form = await screen.findByRole('form', { name: 'Add logwork' });
-    expect(within(form).getByRole('textbox', { name: 'Content' })).toHaveValue('  Fix login bug  ');
     const button = screen.getByRole('button', { name: 'Check out' });
-    // Nút, rồi lời từ chối, rồi mới tới form logwork; panel ca không lặp lời báo ở toast.
+    // Nút, rồi lời từ chối, rồi mới tới hàng logwork; panel ca không lặp lời báo ở toast.
     const message = await screen.findByText(/Your logwork line was not saved/);
+    const leftover = screen.getByText('Not added yet:');
     expect(button.compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(message.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(message.compareDocumentPosition(leftover) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   test('form trống: Check out chỉ gửi punch, không có trường logwork', async () => {
@@ -529,7 +667,7 @@ test('form logwork của Check-out chiều: chọn dự án có mô tả thì m�
   ];
   setup(afternoonCheckOut({ kind: 'open' }, logworkEditor({ projects })));
   renderRoute('/');
-  const form = within(await screen.findByRole('form', { name: 'Add logwork' }));
+  const form = within(await openAddForm());
   const pick = async (name: string) => {
     fireEvent.keyDown(form.getByRole('combobox', { name: 'Project' }), { key: 'ArrowDown' });
     fireEvent.click(await screen.findByRole('option', { name }));
@@ -558,20 +696,21 @@ test('danh sách logwork mặc định thu gọn, bấm tiêu đề để mở v
   expect(screen.queryByRole('list', { name: "Today's logwork" })).not.toBeInTheDocument();
 });
 
-test('người ghi tự nguyện (required false), logwork trống: có form thêm dòng, không cảnh báo', async () => {
+test('người ghi tự nguyện (required false), logwork trống: có nút thêm dòng, không cảnh báo', async () => {
   setup(afternoonCheckOut({ kind: 'open' }, editor([], false)));
   renderRoute('/');
-  expect(await screen.findByRole('form', { name: 'Add logwork' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Add line' })).toBeEnabled();
+  expect(screen.getByText('0 items')).toBeInTheDocument();
   expect(screen.queryByText(NO_LOGWORK_YET)).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Check out' })).toBeEnabled();
 });
 
-test('logworkEditor null: không có form logwork, không cảnh báo, chỉ có nút Check-out', async () => {
+test('logworkEditor null: không thêm được logwork, không cảnh báo, chỉ có nút Check-out', async () => {
   setup(afternoonCheckOut({ kind: 'open' }, null));
   renderRoute('/');
   expect(await screen.findByRole('button', { name: 'Check out' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: 'Check logwork' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('form', { name: 'Add logwork' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Add line' })).not.toBeInTheDocument();
   expect(screen.queryByText(NO_LOGWORK_YET)).not.toBeInTheDocument();
 });
 
@@ -633,7 +772,7 @@ test('xóa dòng logwork gửi deleteLogwork với lineId sau khi xác nhận', 
 test('không có dự án đang dùng: form hiện thông báo, không thêm được dòng (#67)', async () => {
   setup(afternoonCheckOut({ kind: 'open' }, logworkEditor({ projects: [] })));
   renderRoute('/');
-  const form = await screen.findByRole('form', { name: 'Add logwork' });
+  const form = await openAddForm();
   expect(within(form).getByText('No logwork projects yet. Ask Admin to add one.')).toBeInTheDocument();
   expect(within(form).getByRole('combobox', { name: 'Project' })).toBeDisabled();
   expect(within(form).getByRole('button', { name: 'Add line' })).toBeDisabled();
@@ -664,7 +803,7 @@ test('đã check-out: khối logwork vẫn hiện để thêm dòng; dòng có g
   expect(within(list).getByText('Build the logwork form')).toBeInTheDocument();
   expect(within(list).getByText('09:10')).toBeInTheDocument();
   expect(within(list).getByRole('link', { name: 'PR #1118' })).toHaveAttribute('href', LINE.links[0]);
-  expect(screen.getByRole('form', { name: 'Add logwork' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Add line' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: 'Check out' })).not.toBeInTheDocument();
 });
 
@@ -719,7 +858,7 @@ describe('Out trước giờ hết ca kèm ghi chú mốc', () => {
     });
   });
 
-  test('Out sớm ca chiều: form logwork vẫn hiện cùng nút Out sớm', async () => {
+  test('Out sớm ca chiều: khối logwork vẫn hiện cùng nút Out sớm', async () => {
     setup(afternoonCheckOut({ kind: 'early', endsAt: '2026-12-01T10:30:00.000Z' }, editor()));
     renderRoute('/');
     expect(await screen.findByText(NO_LOGWORK_YET)).toBeInTheDocument();
@@ -789,6 +928,36 @@ describe('tự tải lại theo giờ của server', () => {
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
     visibility.mockRestore();
   });
+
+  test('đợt nghỉ sang ngày mới: ngày ở đầu trang và số ngày còn lại đổi theo lần tải lại', async () => {
+    // 23:59 Thứ 3 01/12, rồi 00:00 Thứ 4 02/12 (giờ VN).
+    const BEFORE = '2026-12-01T16:59:00.000Z';
+    const MIDNIGHT = '2026-12-01T17:00:00.000Z';
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(BEFORE));
+    let calls = 0;
+    setup(() => {
+      calls++;
+      return json(
+        today({
+          dayOff: { kind: 'leave', type: 'P' },
+          timeOff: {
+            from: DAY,
+            to: '2026-12-02',
+            ahead: [{ from: calls === 1 ? DAY : '2026-12-02', to: '2026-12-02', reason: { kind: 'leave', types: ['P'] } }],
+            next: { startsAt: '2026-12-03T01:00:00.000Z', checkInOpensAt: '2026-12-03T00:45:00.000Z', shifts: ['MORNING', 'AFTERNOON'] },
+          },
+          ...(calls === 1 ? { now: BEFORE, nextChangeAt: MIDNIGHT } : { now: MIDNIGHT }),
+        }),
+      );
+    });
+    renderRoute('/');
+    expect(await screen.findByText('Back in 2 days')).toBeInTheDocument();
+    expect(screen.getByText('Tuesday, 01/12/2026')).toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(65_000);
+    expect(await screen.findByText('Back tomorrow')).toBeInTheDocument();
+    expect(screen.getByText('Wednesday, 02/12/2026')).toBeInTheDocument();
+  });
 });
 
 describe('tải lại theo tín hiệu realtime', () => {
@@ -838,7 +1007,7 @@ describe('tải lại theo tín hiệu realtime', () => {
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
   });
 
-  test('Admin: tín hiệu approvals tải lại Needs action', async () => {
+  test('Admin: tín hiệu approvals tải lại khối đơn chờ duyệt', async () => {
     let calls = 0;
     const mock = setup(() => {
       calls++;
@@ -846,12 +1015,12 @@ describe('tải lại theo tín hiệu realtime', () => {
     }, adminMe);
     renderRoute('/');
     await screen.findByRole('button', { name: 'Check in' });
-    expect(screen.queryByRole('region', { name: 'Needs action' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Waiting for your approval' })).not.toBeInTheDocument();
     act(() => {
       liveEvents().open();
       liveEvents().emit('approvals');
     });
-    expect(await within(await needsAction()).findByText('Lê Thị B')).toBeInTheDocument();
+    expect(await within(await pendingApprovals()).findByText('Lê Thị B')).toBeInTheDocument();
     expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
   });
 

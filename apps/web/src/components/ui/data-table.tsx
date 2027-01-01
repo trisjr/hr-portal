@@ -11,8 +11,11 @@ export interface DataTableProps {
   rows: ReactNode[][];
   /** Ô đầu mỗi dòng là tiêu đề dòng (`<th scope="row">`). */
   rowHeader?: boolean;
-  /** Container hẹp (`< 36rem`): mỗi dòng thành một khối dọc có nhãn cột, ngăn bằng Hairline trong cùng panel. */
-  stack?: boolean;
+  /**
+   * Container hẹp (`< 36rem`): mỗi dòng thành một khối dọc có nhãn cột, ngăn bằng Hairline trong cùng panel. `compact` bỏ
+   * nhãn cột, tiêu đề dòng và cột thao tác đứng chung hàng đầu: cho dòng đọc hiểu được mà không cần tên cột.
+   */
+  stack?: boolean | 'compact';
   /**
    * Cột đầu (vẫn là `td`) dính bên trái khi bảng cuộn ngang. Bảng tràn thì có Hairline ngăn cột đầu và ô chevron ở mép
    * phải đầu bảng tới khi cuộn hết; container hẹp (`< 36rem`) thì nội dung cột đầu rộng tối đa 8rem, chữ dài xuống dòng.
@@ -107,6 +110,7 @@ export function DataTable({
         className={cn(
           'w-full border-separate border-spacing-0 caption-bottom text-sm tabular-nums',
           stack ? 'enterprise-table-stack' : 'min-w-max',
+          stack === 'compact' && 'enterprise-table-compact',
         )}
       >
         <caption className="sr-only">{caption}</caption>
@@ -134,7 +138,7 @@ export function DataTable({
         </TableHeader>
         <TableBody>
           {rows.map((row, r) => (
-            <TableRow key={r} className="group hover:bg-accent">
+            <TableRow key={r} className="group bg-card hover:bg-accent has-aria-expanded:bg-muted">
               {row.map((cell, i) => {
                 const label = columns[i] ?? '';
                 const isAction = label === '';
@@ -153,7 +157,7 @@ export function DataTable({
                       data-label={label}
                       className={cn(
                         cellClass,
-                        'sticky left-0 bg-card font-medium text-foreground group-hover:bg-accent',
+                        'sticky left-0 bg-inherit font-medium text-foreground',
                       )}
                     >
                       {cell}

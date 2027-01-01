@@ -74,7 +74,7 @@ test('dựng đủ ba loại section (KPI cards, danh sách và bảng)', async 
   expect(within(rows[2]!).getAllByRole('cell').map((c) => c.textContent)).toEqual(['Lê Thị B', 'QA', '2']);
 });
 
-test('list rỗng hiện emptyText', async () => {
+test('list rỗng không có khung riêng, emptyText gom về "Nothing to report"', async () => {
   setup(adminMe, {
     [DAY_KEY]: () =>
       json({
@@ -84,7 +84,10 @@ test('list rỗng hiện emptyText', async () => {
   });
   renderRoute(`/bao-cao/ngay/${DAY}`);
   expect(await screen.findByText('Không có đơn chờ.')).toBeInTheDocument();
-  expect(within(screen.getByRole('main')).queryByRole('list')).not.toBeInTheDocument();
+  expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+    'Nothing to report',
+  ]);
+  expect(within(screen.getByRole('main')).getAllByRole('listitem')).toHaveLength(1);
 });
 
 test('hiện báo cáo API trả, hỗ trợ chuyển nhanh ngày và tuần', async () => {
@@ -319,13 +322,13 @@ test('ô chỉ số có figure: số chính, chi tiết, so kỳ trước và xu
   setup(adminMe, { [DAY_KEY]: () => json(chartReport) });
   renderRoute(`/bao-cao/ngay/${DAY}`);
   expect(await screen.findByText('88.9%')).toBeInTheDocument();
-  expect(screen.getByText('(16/18)')).toBeInTheDocument();
+  expect(screen.getByText('16/18')).toBeInTheDocument();
   expect(screen.getByText('Prev. day 91.2%')).toBeInTheDocument();
   expect(screen.getByText('Trend: 26/11/2026 90.0%, 27/11/2026 91.2%, 30/11/2026 88.9%')).toBeInTheDocument();
   expect(within(screen.getByText('Data errors').parentElement!).getByText('2')).toHaveClass('text-destructive');
 });
 
-test('breakdown: legend có tên và tổng từng phần, summary là figcaption, Show table mở bảng số', async () => {
+test('breakdown: tên và số từng phần luôn hiện, summary là figcaption', async () => {
   setup(adminMe, { [DAY_KEY]: () => json(chartReport) });
   renderRoute(`/bao-cao/ngay/${DAY}`);
   const figure = (await screen.findByText(/^38 shifts:/)).closest('figure')!;
@@ -336,20 +339,36 @@ test('breakdown: legend có tên và tổng từng phần, summary là figcaptio
     'Missing2',
     'Open7',
   ]);
-  expect(screen.queryByRole('table', { name: 'Shift Status' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Show table' }));
-  const table = screen.getByRole('table', { name: 'Shift Status' });
-  expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
-    'Shift Status',
-    'On time',
-    'Late',
-    'Leave',
-    'Missing',
-    'Open',
-    'Total',
+});
+
+test('breakdown nhiều ngày: mỗi ngày một dòng đủ số từng phần và tổng', async () => {
+  const weekly: ReportDto = {
+    title: 'Báo cáo tuần',
+    sections: [
+      {
+        kind: 'breakdown',
+        heading: 'Shift status',
+        summary: '10 shifts: 7 on time, 3 late.',
+        emptyText: 'No shifts scheduled',
+        parts: [
+          { label: 'On time', tone: 'good' },
+          { label: 'Late', tone: 'warning' },
+        ],
+        openLabel: 'Open',
+        rows: [
+          { label: 'Mon 30/11', values: [4, 1], open: 0 },
+          { label: 'Tue 01/12', values: [3, 2], open: 0 },
+        ],
+      },
+    ],
+  };
+  setup(adminMe, { [DAY_KEY]: () => json(weekly) });
+  renderRoute(`/bao-cao/ngay/${DAY}`);
+  const figure = (await screen.findByText('10 shifts: 7 on time, 3 late.')).closest('figure')!;
+  expect(within(figure).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'Mon 30/114 On time1 LateTotal 5',
+    'Tue 01/123 On time2 LateTotal 5',
   ]);
-  expect(within(table).getAllByRole('row')[1]!.textContent).toBe('30/11/2026302427' + '45');
-  expect(screen.getByRole('button', { name: 'Hide table' })).toHaveAttribute('aria-expanded', 'true');
 });
 
 test('ranking: mỗi dòng có tên, ghi chú và số; matrix là bảng có tiêu đề dòng và nghĩa đầy đủ của ô', async () => {
@@ -357,8 +376,8 @@ test('ranking: mỗi dòng có tên, ghi chú và số; matrix là bảng có ti
   renderRoute(`/bao-cao/ngay/${DAY}`);
   const late = (await screen.findByText('2 late arrivals, longest 23 min.')).closest('figure')!;
   expect(within(late).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-    'Lê Văn Cmorning shift23 min',
-    'Trần Thị Bafternoon shift, graced6 min',
+    'Lê Văn C23 minmorning shift',
+    'Trần Thị B6 minafternoon shift, graced',
   ]);
 
   const grid = screen.getByRole('table', { name: 'Attendance Grid' });

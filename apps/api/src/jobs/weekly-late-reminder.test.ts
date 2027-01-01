@@ -259,7 +259,7 @@ test('qua NotificationSender thật: mỗi người một dòng trong hàng đ�
 
   s.h.repos.notifications.markFailed(items[0]!.key, 'Flow trả 502');
   const report = await loadReport(s.h.siteDeps, { period: 'DAILY', audience: { role: 'Admin' }, date: friday });
-  const failed = report.sections.find((x) => x.heading === 'Failed Notifications');
+  const failed = report.sections.find((x) => x.heading === 'Failed notifications');
   expect(JSON.stringify(failed)).toContain('Weekly late reminder');
   expect(JSON.stringify(failed)).toContain('Flow trả 502');
 });

@@ -43,7 +43,7 @@ export function RequestTypeMark({ type }: { type: RequestType }) {
   return <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-sm', REQUEST_TYPE_MARK[type])} />;
 }
 
-/** Hiển thị một mốc giờ đã ghi nhận, luôn dùng `tabular-nums` và không bao giờ hiện "Invalid Date". */
+/** Hiển thị nhãn kèm giờ của một mốc (đã ghi, giờ mở, giờ hết ca), luôn dùng `tabular-nums` và không bao giờ hiện "Invalid Date". */
 export function Mark({
   label,
   iso,
@@ -61,8 +61,8 @@ export function Mark({
       <time
         dateTime={iso ?? undefined}
         className={cn(
-          'font-bold tracking-tight tabular-nums',
-          size === 'large' ? 'text-2xl text-foreground sm:text-3xl' : 'text-base text-foreground',
+          'font-bold tabular-nums',
+          size === 'large' ? 'text-2xl tracking-tight text-foreground sm:text-3xl' : 'text-base text-foreground',
         )}
       >
         {formatTime(iso)}

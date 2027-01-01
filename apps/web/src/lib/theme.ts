@@ -3,6 +3,15 @@ import { useCallback, useEffect, useState } from 'react';
 export type ColorSchemePreference = 'system' | 'light' | 'dark';
 export type ResolvedColorScheme = 'light' | 'dark';
 
+/** Ba lựa chọn theme, dùng chung cho menu tài khoản và trang Settings; System ghi kèm theme hệ điều hành đang dùng. */
+export function colorSchemeOptions(systemScheme: ResolvedColorScheme): { value: ColorSchemePreference; label: string }[] {
+  return [
+    { value: 'system', label: `System (${systemScheme === 'dark' ? 'Dark' : 'Light'})` },
+    { value: 'light', label: 'Light' },
+    { value: 'dark', label: 'Dark' },
+  ];
+}
+
 const STORAGE_KEY = 'color-scheme';
 const CHANGE_EVENT = 'hr-color-scheme-change';
 

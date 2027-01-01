@@ -38,6 +38,16 @@ _Avoid_: Unit đã xóa (chỉ Unit chưa từng dùng mới xóa được)
 Một việc người dùng làm trên site để thay đổi dữ liệu, như tự bấm mốc, ghi logwork, duyệt đơn hay chấm hộ. Mỗi thao tác có một verb nói nó là việc gì.
 _Avoid_: lượt bấm (dễ lẫn với Mốc), action card
 
+## Cài đặt
+
+**Cài đặt cá nhân** (`PersonalSettings`):
+Những lựa chọn một người tự chỉnh cho riêng mình và giữ nguyên tới khi đổi lại: giao diện sáng tối, Token cá nhân, bật tắt Sync ClickUp. Không ai chỉnh hộ người khác.
+_Avoid_: cài đặt hệ thống, hồ sơ nhân viên (dữ liệu do HR nhập)
+
+**Kết nối hệ thống** (`SystemIntegration`):
+Một kết nối giữa HR Portal và bên ngoài, bật hay tắt chung cho cả công ty: bản lưu ClickUp, agent AI, Bảng giờ trên SharePoint. Admin, CEO và owner xem được trạng thái; chỉ người vận hành hệ thống bật tắt được, không làm trên site. Kết nối đang tắt thì không ai dùng được phần cài đặt cá nhân gắn với nó.
+_Avoid_: cài đặt cá nhân (đó là lựa chọn của từng người), plugin
+
 ## Chấm công
 
 **Ca** (`Shift`):
@@ -99,6 +109,10 @@ _Avoid_: ngày nghỉ công ty, ngày lễ theo Unit
 **Ngày làm thay** (`SwapWorkday`):
 Một ngày Thứ 7 hoặc Chủ nhật mà cả công ty đi làm như một ngày thường, thường để đổi lấy một Ngày lễ dài hơn. Đứng riêng, không bắt buộc gắn với Ngày lễ nào; công ty tự chọn có làm hay không theo từng đợt thông báo.
 _Avoid_: ngày làm bù (Làm bù là bù phút muộn cuối ngày), Thứ 7 làm việc
+
+**Đợt nghỉ** (`TimeOff`):
+Các ngày liền nhau mà một người thuộc lịch chấm công không có ca nào: Ngày lễ, cuối tuần và nghỉ phép cả ngày nối nhau, tới ngay trước ca đầu tiên người đó phải chấm công. Ngày làm thay cắt ngang đợt nghỉ; ngày chỉ nghỉ một ca không thuộc đợt nghỉ. Chỉ để xem, không ảnh hưởng cách tính công.
+_Avoid_: kỳ nghỉ lễ (đợt nghỉ gồm cả cuối tuần và nghỉ phép liền kề)
 
 **Giờ làm** (`WorkedHours`):
 Tổng thời gian từ In đến Out của các ca trong một ngày, cả ngày tính tối đa 8 giờ. In sớm hơn đầu ca thì tính từ đầu ca; Out theo giờ mốc thật, nên ở lại muộn ca này bù được giờ thiếu ca kia. Ca thiếu In hoặc Out tính 0 giờ. Chỉ để xem, không ảnh hưởng cách tính công.

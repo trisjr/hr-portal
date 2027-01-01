@@ -235,7 +235,7 @@ describe('Nhóm dự án (#328)', () => {
     await send(toProject('WEB'));
     await t.s.service.dispatcher.drain();
     const doc = await loadReport(t.s.service.siteDeps, { period: 'DAILY', audience: { role: 'Admin' }, date: D });
-    expect(listOf(doc, 'Failed Notifications')).toEqual([expect.stringContaining(`${CHAT}: Agent message`)]);
+    expect(listOf(doc, 'Failed notifications')).toEqual([expect.stringContaining(`${CHAT}: Agent message`)]);
   });
 });
 
@@ -491,7 +491,7 @@ describe('truy vết', () => {
       const doc = await loadReport(t.s.service.siteDeps, { period: 'DAILY', audience: { role: 'Admin' }, date: D });
       const overview = (await (await t.api('GET', '/api/overview', ADMIN)).json()) as OverviewDto;
       expect(JSON.stringify([doc, overview])).not.toContain(MESSAGE.content);
-      return { report: listOf(doc, 'Failed Notifications'), health: overview.health!.notificationFailures };
+      return { report: listOf(doc, 'Failed notifications'), health: overview.health!.notificationFailures };
     };
     await send();
     await t.s.service.dispatcher.drain();

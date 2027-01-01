@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import AlertCircleIcon from '~icons/solar/danger-circle-linear';
 import InboxIcon from '~icons/solar/inbox-linear';
 import RefreshCwIcon from '~icons/solar/refresh-linear';
@@ -88,10 +88,10 @@ export type LoadingVariant =
   | 'proxy'
   | 'proxy-list'
   | 'report'
+  | 'overview'
   | 'session'
   | 'logwork'
-  | 'attendance'
-  | 'clickup-sync';
+  | 'attendance';
 
 /** Skeleton đồng bộ bố cục từng màn hình; luôn công bố `role="status"` ("Đang tải") cho trình đọc màn hình. */
 export function LoadingState({ variant = 'block', lines = 3 }: { variant?: LoadingVariant; lines?: number }) {
@@ -136,9 +136,9 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
       {variant === 'today' && (
         <div className="grid gap-3 sm:gap-4 lg:grid-cols-[24rem_minmax(0,1fr)] lg:items-start lg:gap-8 xl:grid-cols-[28rem_minmax(0,1fr)]">
           <div className="order-last rounded-md border bg-card py-3 lg:order-none lg:border-0 lg:bg-transparent lg:py-0">
-            <div className="hidden items-center justify-between gap-3 border-b pb-2 lg:flex">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="h-3 w-20" />
+            <div className="hidden items-center justify-between gap-3 border-y border-t-transparent py-2 lg:flex">
+              <Skeleton className="my-0.5 h-3 w-24" />
+              <Skeleton className="my-0.5 h-3 w-20" />
             </div>
             {/* Cùng khung với vòng ngày: điện thoại thấp, desktop vuông theo cột; vỏ vòng chiếm khoảng 86% bề rộng. */}
             <div className="flex items-center justify-center lg:mt-4 lg:aspect-square">
@@ -257,27 +257,14 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
       )}
 
       {variant === 'logwork' && (
-        // Cùng khung với trang Logwork: dải tuần (cột trái từ `lg`), rồi panel các ngày, mỗi ngày một dòng đầu nền `muted`.
-        <div className="grid gap-3 sm:gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-x-8">
-          <div className="grid grid-cols-5 gap-1.5 rounded-md border bg-card px-3.5 py-3">
-            {Array.from({ length: 5 }, (_, i) => (
-              <Skeleton key={i} className="h-12 w-full md:h-11" />
-            ))}
-          </div>
-          <div className="divide-y overflow-hidden rounded-md border bg-card lg:col-start-2 lg:row-start-1">
-            {Array.from({ length: 3 }, (_, i) => (
-              <div key={i}>
-                <div className="flex min-h-14 flex-col justify-center gap-1.5 bg-muted/60 px-3.5 py-2">
-                  <Skeleton className="h-4 w-36" />
-                  <Skeleton className="h-3 w-16" />
-                </div>
-                <div className="flex flex-col gap-2 border-t px-3.5 py-3">
-                  <Skeleton className="h-3 w-20" />
-                  <Skeleton className="h-4 w-64 max-w-full" />
-                </div>
-              </div>
-            ))}
-          </div>
+        // Các ngày của trang Logwork (panel tuần hiện ngay, không chờ dữ liệu): mỗi ngày một panel đang gập.
+        <div className="flex flex-col gap-3 sm:gap-4">
+          {Array.from({ length: 3 }, (_, i) => (
+            <div key={i} className="flex min-h-14 flex-col justify-center gap-1.5 rounded-md border bg-card px-3.5 py-2">
+              <Skeleton className="h-4 w-36" />
+              <Skeleton className="h-3 w-16" />
+            </div>
+          ))}
         </div>
       )}
 
@@ -310,20 +297,6 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
             ))}
           </div>
         </div>
-      )}
-
-      {variant === 'clickup-sync' && (
-        // Phần dưới dòng tiêu đề của panel Sync ClickUp trên trang Logwork: dòng chọn tuần, rồi dòng kết quả sync.
-        <>
-          <div className="flex flex-wrap items-center gap-2 border-t px-3.5 py-2.5">
-            <Skeleton className="h-4 w-10" />
-            <Skeleton className="h-8 w-12" />
-            <Skeleton className="h-8 w-12" />
-          </div>
-          <div className="border-t px-3.5 py-2.5">
-            <Skeleton className="h-4 w-56 max-w-full" />
-          </div>
-        </>
       )}
 
       {variant === 'proxy' && (
@@ -369,43 +342,67 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
         </div>
       )}
 
+      {variant === 'overview' && (
+        // Cùng khung với Overview: điểm danh cạnh người chưa vào ca rồi các số của hôm nay, dưới là sổ và xu hướng.
+        <div className="@container flex flex-col gap-6">
+          <div className="divide-y rounded-md border bg-card">
+            <div className="grid divide-y @3xl:grid-cols-2 @3xl:divide-x @3xl:divide-y-0">
+              <div className="flex flex-col gap-4 px-3.5 py-4">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-10 w-52 max-w-full" />
+                <Skeleton className="h-8 w-full" />
+              </div>
+              <div className="flex flex-col gap-4 px-3.5 py-4">
+                <Skeleton className="h-8 w-40" />
+                <Skeleton className="h-4 w-4/5" />
+                <Skeleton className="h-4 w-3/5" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4 px-3.5 py-4 @2xl:grid-cols-5">
+              {Array.from({ length: 5 }, (_, i) => (
+                <Skeleton key={i} className="h-11 w-24" />
+              ))}
+            </div>
+          </div>
+          <div className="grid gap-x-6 gap-y-3 rounded-md border bg-card px-3.5 py-4 @3xl:grid-cols-[13rem_minmax(0,1fr)]">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-11 w-3/5" />
+          </div>
+          <div className="flex flex-col gap-4 rounded-md border bg-card px-3.5 py-4">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-8 w-48 max-w-full" />
+            <Skeleton className="h-32 w-full" />
+          </div>
+        </div>
+      )}
+
       {variant === 'report' && (
-        <div className="flex flex-col gap-6">
-          {/* Cùng khung với Report: dải snapshot (nhãn trên panel, ô ngăn Hairline, rộng theo số ô), rồi các list panel. */}
-          <div className="@container flex flex-wrap gap-x-4 gap-y-6">
-            {[2, 4].map((cells) => (
-              <div
-                key={cells}
-                style={{ '--cells': cells } as CSSProperties}
-                className="flex min-w-0 grow-(--cells) basis-[calc(var(--cells)*9rem)] flex-col gap-2 @3xl:max-w-[calc(var(--cells)*(100%_-_3rem)/4_+_(var(--cells)_-_1)*1rem)]"
-              >
-                <Skeleton className="my-0.5 h-3 w-36" />
-                <div className="flex flex-1 flex-wrap gap-px overflow-hidden rounded-md border bg-border">
-                  {Array.from({ length: cells }, (_, i) => (
-                    <div key={i} className="flex min-w-32 flex-1 basis-32 flex-col gap-2.5 bg-card px-3.5 py-3">
-                      <Skeleton className="h-3 w-20" />
-                      <Skeleton className="h-6 w-14" />
-                    </div>
-                  ))}
+        // Cùng khung với Report: khối đầu trang (tỷ lệ bên trái, cơ cấu ca bên phải), rồi sổ các dòng tiêu đề và nội dung.
+        <div className="@container flex flex-col gap-6">
+          <div className="divide-y rounded-md border bg-card @3xl:grid @3xl:grid-cols-[17rem_minmax(0,1fr)] @3xl:divide-x @3xl:divide-y-0">
+            <div className="grid content-start @md:grid-cols-2 @3xl:grid-cols-1">
+              {Array.from({ length: 2 }, (_, i) => (
+                <div key={i} className="flex flex-col gap-3 px-3.5 py-4">
+                  <Skeleton className="h-3.5 w-20" />
+                  <Skeleton className="h-8 w-28 max-w-full" />
+                  <Skeleton className="h-3.5 w-24" />
                 </div>
+              ))}
+            </div>
+            <div className="flex flex-col gap-4 px-3.5 py-4 @3xl:px-5">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-7 w-full" />
+              <Skeleton className="h-10 w-3/5" />
+            </div>
+          </div>
+          <div className="divide-y rounded-md border bg-card">
+            {Array.from({ length: 5 }, (_, i) => (
+              <div key={i} className="grid gap-x-6 gap-y-2 px-3.5 py-4 @3xl:grid-cols-[13rem_minmax(0,1fr)]">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className={cn('h-4', i % 2 === 0 ? 'w-3/5' : 'w-2/5')} />
               </div>
             ))}
           </div>
-          {[4, 2].map((rows) => (
-            <div key={rows} className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-3">
-                <Skeleton className="my-0.5 h-3 w-28" />
-                <Skeleton className="my-0.5 h-3 w-4" />
-              </div>
-              <div className="divide-y rounded-md border bg-card">
-                {Array.from({ length: rows }, (_, i) => (
-                  <div key={i} className="px-3.5 py-3">
-                    <Skeleton className={cn('h-4', i % 2 === 0 ? 'w-3/5' : 'w-2/5')} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
         </div>
       )}
     </div>

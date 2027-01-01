@@ -11,7 +11,7 @@ import { flushSync } from 'react-dom';
 import { toast } from 'sonner';
 
 import { api, ApiHttpError } from '@/api';
-import { ChoiceRow, FormField } from '@/components/FormField';
+import { FormField } from '@/components/FormField';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -118,6 +118,37 @@ interface EmployeeDialogProps {
   onSaved: () => void;
 }
 
+interface CheckRowProps {
+  label: string;
+  hint: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+/** Dòng checkbox ngăn bằng Hairline. Không tô nền như `ChoiceRow`: các ô này bật sẵn, tô hết thì amber lấn át nút lưu. */
+function CheckRow({ label, hint, checked, onChange }: CheckRowProps) {
+  const id = useId();
+  return (
+    <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2.5 last:pb-0">
+      <Checkbox
+        className="mt-0.5"
+        aria-labelledby={id}
+        aria-describedby={`${id}-hint`}
+        checked={checked}
+        onCheckedChange={(v) => onChange(v === true)}
+      />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span id={id} className="text-sm font-medium">
+          {label}
+        </span>
+        <span id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {hint}
+        </span>
+      </span>
+    </label>
+  );
+}
+
 function EmployeeDialog({ target, people, onClose, onSaved }: EmployeeDialogProps) {
   // Giữ target vừa mở để tiêu đề và form không đổi trong lúc dialog chạy hiệu ứng đóng.
   const [shown, setShown] = useState(target);
@@ -166,6 +197,10 @@ function EmployeeDialog({ target, people, onClose, onSaved }: EmployeeDialogProp
     ) : (
       fieldErrors.unitId
     );
+  const unitHint = form.role === 'Head' ? 'A Head must belong to a Unit.' : undefined;
+  const unitDescribedBy = [unitHint !== undefined && `${unitFieldId}-hint`, unitError !== undefined && `${unitFieldId}-error`]
+    .filter(Boolean)
+    .join(' ');
 
   const set = <K extends keyof NewEmployeeDto>(key: K, value: NewEmployeeDto[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -262,7 +297,7 @@ function EmployeeDialog({ target, people, onClose, onSaved }: EmployeeDialogProp
           </DialogDescription>
         </DialogHeader>
         <form ref={formRef} onSubmit={submit} noValidate>
-          <div className="flex flex-col gap-5 px-6 pb-6">
+          <div className="flex flex-col gap-6 px-6 pb-6">
             {serverError !== null && (
               <div ref={serverErrorRef} tabIndex={-1} className="rounded-md outline-none">
                 <ServerErrors {...serverError} />
@@ -278,7 +313,8 @@ function EmployeeDialog({ target, people, onClose, onSaved }: EmployeeDialogProp
                 <Input
                   value={form.personnelId}
                   onChange={(e) => set('personnelId', e.target.value)}
-                  placeholder="Enter employee ID"
+                  placeholder="E.g. TNM001"
+                  className="font-mono placeholder:font-sans"
                   disabled={editing}
                 />
               </FormField>
@@ -287,23 +323,25 @@ function EmployeeDialog({ target, people, onClose, onSaved }: EmployeeDialogProp
                   ref={fullNameRef}
                   value={form.fullName}
                   onChange={(e) => set('fullName', e.target.value)}
-                  placeholder="Enter full name"
+                  placeholder="E.g. Cao Minh Anh"
                   autoComplete="name"
                 />
               </FormField>
-              <FormField
-                label="Email"
-                required
-                error={fieldErrors.email}
-                hint="Used to sign in to HR Portal."
-                className="sm:col-span-2"
-              >
+              <FormField label="Email" required error={fieldErrors.email} hint="Used to sign in to HR Portal.">
                 <Input
                   type="email"
                   value={form.email}
                   onChange={(e) => set('email', e.target.value)}
-                  placeholder="name@tenomad.vn"
+                  placeholder="name@tenomad.com"
                   autoComplete="email"
+                />
+              </FormField>
+              <FormField label="Short name" error={fieldErrors.shortName} hint="Optional, no spaces.">
+                <Input
+                  value={form.shortName}
+                  onChange={(e) => set('shortName', e.target.value)}
+                  placeholder="E.g. TrisJr"
+                  autoComplete="off"
                 />
               </FormField>
               {/* Role đứng trước Unit: Role quyết định có được để No Unit hay không. */}
@@ -322,11 +360,7 @@ function EmployeeDialog({ target, people, onClose, onSaved }: EmployeeDialogProp
                   </SelectContent>
                 </Select>
               </FormField>
-              <FormField
-                label="Unit"
-                hint={form.role === 'Head' ? 'A Head must belong to a Unit.' : 'Choose No Unit for people outside any Unit.'}
-                error={unitError}
-              >
+              <FormField label="Unit" hint={unitHint} error={unitError}>
                 <Select
                   value={form.unitId === '' ? NO_UNIT : form.unitId}
                   onValueChange={(v) => set('unitId', v === NO_UNIT ? '' : v)}
@@ -337,7 +371,7 @@ function EmployeeDialog({ target, people, onClose, onSaved }: EmployeeDialogProp
                     id={unitFieldId}
                     className="w-full"
                     aria-invalid={unitError !== undefined || undefined}
-                    aria-describedby={`${unitFieldId}-hint${unitError !== undefined ? ` ${unitFieldId}-error` : ''}`}
+                    aria-describedby={unitDescribedBy || undefined}
                   >
                     <SelectValue placeholder="Select a unit" />
                   </SelectTrigger>
@@ -368,32 +402,39 @@ function EmployeeDialog({ target, people, onClose, onSaved }: EmployeeDialogProp
                   clearable
                 />
               </FormField>
-              <FormField label="Short name" error={fieldErrors.shortName} hint="Optional. No spaces, e.g. TrisJr.">
-                <Input
-                  value={form.shortName}
-                  onChange={(e) => set('shortName', e.target.value)}
-                  placeholder="Enter short name (optional)"
-                  autoComplete="off"
-                />
-              </FormField>
             </div>
             <FieldSet className="gap-0">
-              <FieldLegend className="label-caps mb-2 text-label">Tracking</FieldLegend>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <ChoiceRow label="Attendance required" description="Punches in and out each shift; counted in attendance reports.">
-                  <Checkbox checked={form.attendanceRequired} onCheckedChange={(v) => set('attendanceRequired', v === true)} />
-                </ChoiceRow>
-                <ChoiceRow label="Logwork required" description="Must log work for each workday.">
-                  <Checkbox checked={form.logworkRequired} onCheckedChange={(v) => set('logworkRequired', v === true)} />
-                </ChoiceRow>
+              <FieldLegend variant="label" className="mb-2">
+                Tracking
+              </FieldLegend>
+              <div className="divide-y border-t">
+                <CheckRow
+                  label="Attendance required"
+                  hint="Punches in and out each shift; counted in attendance reports."
+                  checked={form.attendanceRequired}
+                  onChange={(v) => set('attendanceRequired', v)}
+                />
+                <CheckRow
+                  label="Logwork required"
+                  hint="Must log work for each workday."
+                  checked={form.logworkRequired}
+                  onChange={(v) => set('logworkRequired', v)}
+                />
               </div>
             </FieldSet>
             {/* Active tách riêng: bỏ chọn là ngừng hoạt động một người, nặng hơn hẳn hai tùy chọn theo dõi. */}
             <FieldSet className="gap-0">
-              <FieldLegend className="label-caps mb-2 text-label">Status</FieldLegend>
-              <ChoiceRow label="Active" description="Can sign in to HR Portal and receives notifications.">
-                <Checkbox checked={form.active} onCheckedChange={(v) => set('active', v === true)} />
-              </ChoiceRow>
+              <FieldLegend variant="label" className="mb-2">
+                Status
+              </FieldLegend>
+              <div className="border-t">
+                <CheckRow
+                  label="Active"
+                  hint="Can sign in to HR Portal and receives notifications."
+                  checked={form.active}
+                  onChange={(v) => set('active', v)}
+                />
+              </div>
             </FieldSet>
           </div>
           <DialogFooter className="sticky bottom-0 border-t bg-popover px-6 py-4">
@@ -402,7 +443,7 @@ function EmployeeDialog({ target, people, onClose, onSaved }: EmployeeDialogProp
             </Button>
             <Button type="submit" className="h-11 md:h-9" loading={busy}>
               {editing ? <SaveIcon aria-hidden="true" /> : <UserPlusIcon aria-hidden="true" />}
-              {editing ? 'Save changes' : 'Save employee'}
+              {editing ? 'Save changes' : 'Add employee'}
             </Button>
           </DialogFooter>
         </form>

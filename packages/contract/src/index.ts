@@ -176,7 +176,8 @@ export interface LogworkMonthDto {
 
 /**
  * Một token cá nhân của người xem (`GET /api/personal-tokens`, ADR 0010). Không bao giờ có token hay hash của nó.
- * Token đã thu hồi không còn trong danh sách; token hết hạn vẫn còn tới khi chủ thu hồi.
+ * Token đã thu hồi không còn trong danh sách; token hết hạn vẫn còn tới khi chủ thu hồi. Các quyền `can*` chọn lúc tạo và
+ * là quyền đang có hiệu lực: chủ thôi giữ vai được phép thì quyền đó là `false`.
  */
 export interface PersonalAccessTokenDto {
   id: string;
@@ -465,6 +466,9 @@ export interface TodayPunchDto {
   view: ViewDto;
 }
 
+/** Lý do của một đoạn trong đợt nghỉ; nghỉ hai nửa ngày khác loại thì có hai loại. */
+export type TimeOffReasonDto = { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; types: LeaveType[] };
+
 export interface TodayDto {
   punches: TodayPunchDto[];
   /** Mọi đơn người xem duyệt được, đơn nộp sớm nhất trước. */
@@ -478,13 +482,26 @@ export interface TodayDto {
   dayOff: { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null;
   /** Ca nghỉ nửa ngày: không có thẻ chấm công cho ca đó. */
   shiftsOnLeave: { shift: ShiftName; type: LeaveType }[];
+  /**
+   * Đợt nghỉ chứa hôm nay (GLOSSARY). `ahead`: các đoạn liền nhau cùng lý do, từ hôm nay tới ngày cuối. `next`: ngày đi
+   * làm lại, gồm giờ bắt đầu ca đầu tiên, giờ mở khung In của ca đó và các ca phải chấm công. `null` khi `dayOff` là
+   * `null`, khi đợt nghỉ dài quá khoảng ngày API xét, hoặc khi sau đó người xem không còn phải chấm công.
+   */
+  timeOff: {
+    from: LocalDateStr;
+    to: LocalDateStr;
+    ahead: { from: LocalDateStr; to: LocalDateStr; reason: TimeOffReasonDto }[];
+    next: { startsAt: IsoDateTime; checkInOpensAt: IsoDateTime; shifts: ShiftName[] };
+  } | null;
+  /** Ngày lễ từ hôm nay tới một năm sau, sớm nhất trước. Chỉ gửi khi hôm nay không có ca nào; ngày có ca thì rỗng. */
+  holidays: { date: LocalDateStr; name: string }[];
   /** Giờ ca theo cấu hình, `HH:MM` giờ VN. */
   shifts: { morning: { start: string; end: string }; afternoon: { start: string; end: string } };
   /** Giờ server lúc trả trang. */
   now: IsoDateTime;
   /**
-   * Lần tới trang Today của người xem đổi theo giờ (khung mở hoặc đóng, ca thành ca vắng lúc 08:30 hoặc 14:00);
-   * `null` khi hôm nay không còn gì đổi. Web hẹn giờ tải lại lúc này.
+   * Lần tới trang Today của người xem đổi theo giờ (khung mở hoặc đóng, ca thành ca vắng lúc 08:30 hoặc 14:00; ngày
+   * nghỉ cả ngày thì nửa đêm); `null` khi hôm nay không còn gì đổi. Web hẹn giờ tải lại lúc này.
    */
   nextChangeAt: IsoDateTime | null;
 }

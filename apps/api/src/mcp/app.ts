@@ -1,7 +1,6 @@
 import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server';
 import { Hono } from 'hono';
-import { canManageEmployees } from '../api/employees.js';
-import { hasAdminRights } from '../shared/model/employee.js';
+import { effectiveTokenRights } from '../api/personal-access-tokens.js';
 import { canUsePersonalAccessTokens, hashPersonalAccessToken } from '../shared/model/personal-access-token.js';
 import type { PersonalAccessTokenStore } from '../shared/ports/personal-access-tokens.js';
 import type { SiteDeps } from '../site/deps.js';
@@ -35,13 +34,7 @@ async function authenticate(deps: SiteDeps, store: PersonalAccessTokenStore, hea
   if (!canUsePersonalAccessTokens(actor)) return null;
   await store.touch(token.id, now);
   const viewer = { upn: actor.email, employee: actor, isOwner: isOwnerEmail(deps, actor.email) };
-  return {
-    tokenId: token.id,
-    actor,
-    canSendMessages: token.canSendMessages,
-    canManageHolidays: token.canManageHolidays && canManageEmployees(viewer),
-    canManageProjects: token.canManageProjects && hasAdminRights(actor.role),
-  };
+  return { tokenId: token.id, actor, ...effectiveTokenRights(token, viewer) };
 }
 
 /**

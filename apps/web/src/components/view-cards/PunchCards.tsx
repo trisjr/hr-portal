@@ -1,4 +1,4 @@
-import type { ActionRequestDto, CheckInViewDto, CheckOutViewDto, LatePromptDto } from '@hr-portal/contract';
+import type { ActionRequestDto, CheckInViewDto, CheckOutViewDto, LatePromptDto, LogworkEntryDto } from '@hr-portal/contract';
 import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
 import CheckCircle2Icon from '~icons/solar/check-circle-linear';
 import StopwatchPauseIcon from '~icons/solar/stopwatch-pause-linear';
@@ -17,7 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { formatTime } from '@/lib/format';
 import { EXPIRED_TEXT } from '@/lib/labels';
 import { cn } from '@/lib/utils';
-import { LogworkEditorBlock, type LineFields } from './LogworkEditor';
+import { LogworkEditorBlock, useAddLine } from './LogworkEditor';
 import { busyProps, dateLine, Mark, shiftLabel, type Act, type PunchTone } from './shared';
 
 /** Phần chung của thao tác bấm mốc trên một thẻ; nút nào gửi thì thêm `choice` (và `note`). */
@@ -37,10 +37,11 @@ const DOT: Record<PunchTone, string> = {
 /** Dòng đầu của một mốc trong panel ca (trang Hôm nay): chấm trạng thái, tiêu đề, giá trị bên phải. */
 export function PunchHead({ title, tone, children }: { title: string; tone: PunchTone; children?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+    // Cao tối thiểu bằng dòng có giờ, để mọi mốc cao như nhau dù bên phải là giờ, chữ hay trống.
+    <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-2 gap-y-1">
       <div className="flex min-w-0 items-center gap-2.5">
         <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', DOT[tone])} />
-        <h2 className="font-display text-[15px] leading-snug font-semibold whitespace-nowrap">{title}</h2>
+        <h2 className="font-display text-[15px] leading-snug font-semibold tracking-normal whitespace-nowrap">{title}</h2>
       </div>
       {children !== undefined && <div className="ml-auto">{children}</div>}
     </div>
@@ -57,14 +58,7 @@ function NotOpenHead({ title, opensAt }: { title: string; opensAt: string }) {
 }
 
 function NotOpenLine({ opensAt }: { opensAt: string }) {
-  return (
-    <p className="text-[13px] text-muted-foreground">
-      <span className="font-medium">Opens at</span>{' '}
-      <time dateTime={opensAt} className="text-base font-bold text-foreground">
-        {formatTime(opensAt)}
-      </time>
-    </p>
-  );
+  return <Mark size="small" label="Opens at" iso={opensAt} className="text-[13px]" />;
 }
 
 const notOpenBadge = (
@@ -162,6 +156,7 @@ function TextNoteForm(p: {
   name: string;
   label: string;
   placeholder: string;
+  hint?: string;
   required?: boolean;
   autoFocus?: boolean;
   intro?: ReactNode;
@@ -179,7 +174,7 @@ function TextNoteForm(p: {
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 rounded-md border bg-muted/30 p-3.5">
       {p.intro}
-      <FormField label={p.label} required={p.required} counter={`${text.length}/500`}>
+      <FormField label={p.label} required={p.required} hint={p.hint} counter={`${text.length}/500`}>
         <Textarea
           name={p.name}
           autoFocus={p.autoFocus}
@@ -215,7 +210,7 @@ function LateReasonForm({ v, act, onDraft }: { v: CheckInViewDto; act: Act; onDr
       busyKey="reason"
       name="reason"
       label="Reason for being late"
-      placeholder="Briefly explain why you are late for Admin grace review..."
+      placeholder="What held you up?"
       onChange={onDraft}
       onSubmit={(reason) => {
         onDraft('');
@@ -238,7 +233,8 @@ function LateNoteForm({ v, act }: { v: CheckInViewDto; act: Act }) {
       busyKey="note"
       name="note"
       label="Note for Admin (optional)"
-      placeholder="Briefly explain why you are late. Admin reads this note; it does not request grace..."
+      placeholder="What held you up?"
+      hint="Admin reads this note. It does not request grace."
       onSubmit={(note) =>
         act.run('note', { verb: 'lateReason', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, reason: note })
       }
@@ -414,7 +410,7 @@ function EarlyOutForm({ base, endsAt, act }: { base: PunchBase; endsAt: string; 
       busyKey="early"
       name="note"
       label="Reason for leaving early"
-      placeholder="Briefly explain why you are leaving before the end of the shift..."
+      placeholder="What came up?"
       required
       autoFocus
       intro={
@@ -439,9 +435,11 @@ function PunchNoteLine({ note }: { note: string }) {
   );
 }
 
+const NO_ENTRIES: LogworkEntryDto[] = [];
+
 /**
- * Thẻ Check-out. `inPanel` như ở `CheckInCard`. Nút bấm mốc đứng trước khối logwork để không bị form dài đẩy khỏi màn hình
- * đầu. `feedback` là lời báo của lượt bấm mốc, đặt ngay dưới nút thay vì dưới form logwork.
+ * Thẻ Check-out. `inPanel` như ở `CheckInCard`. Nút bấm mốc đứng trước khối logwork. `feedback` là lời báo của lượt gửi:
+ * ngay dưới nút, hoặc trong dialog thêm dòng khi dialog đang mở.
  */
 export function CheckOutCard({
   view: v,
@@ -459,9 +457,9 @@ export function CheckOutCard({
   const s = v.state;
   // Thẻ còn thao tác được: khung Check-out đang mở, hoặc trước giờ hết ca mà ca đã có In (Out sớm).
   const actionable = s.kind === 'open' || s.kind === 'early';
-  // Dòng logwork còn gõ dở ở form thêm dòng: gửi kèm lượt Check-out, server lưu dòng trước rồi mới ghi Out.
-  const [pending, setPending] = useState<LineFields | null>(null);
-  const punchBase = { ...base, ...pending };
+  // Dòng logwork còn gõ dở ở dialog thêm dòng: gửi kèm lượt Check-out, server lưu dòng trước rồi mới ghi Out.
+  const line = useAddLine(v.logworkEditor?.entries ?? NO_ENTRIES);
+  const punchBase = { ...base, ...line.draft };
 
   const badge =
     s.kind === 'notOpen' ? (
@@ -490,8 +488,9 @@ export function CheckOutCard({
 
   // Một chỗ dựng chung cho mọi trạng thái, nên dòng đang gõ không mất khi thẻ đổi từ Out sớm sang mở khung.
   const logwork = v.logworkEditor !== null && (actionable || s.kind === 'done') && (
-    <LogworkEditorBlock v={v} editor={v.logworkEditor} act={act} onDraftChange={setPending} />
+    <LogworkEditorBlock v={v} editor={v.logworkEditor} act={act} line={line} sentWithCheckOut={actionable} feedback={feedback} />
   );
+  const cardFeedback = logwork !== false && line.open ? null : feedback;
 
   const checkOut = (
     <Button size="punch" onClick={() => act.run('confirm', { ...punchBase, choice: 'confirm' })} {...busyProps(act, 'confirm')}>
@@ -511,12 +510,7 @@ export function CheckOutCard({
         {s.kind === 'early' && (
           <>
             <PunchHead title={title} tone="upcoming">
-              <p className="text-[13px] text-muted-foreground">
-                <span className="font-medium">Shift ends at</span>{' '}
-                <time dateTime={s.endsAt} className="text-base font-bold text-foreground">
-                  {formatTime(s.endsAt)}
-                </time>
-              </p>
+              <Mark size="small" label="Shift ends at" iso={s.endsAt} className="text-[13px]" />
             </PunchHead>
             {early}
           </>
@@ -535,8 +529,8 @@ export function CheckOutCard({
             {s.outAt !== null && <Mark size="small" label="Checked out at" iso={s.outAt} />}
           </>
         )}
-        {feedback}
-        {logwork}
+        {cardFeedback}
+        {logwork !== false && <div className="-mx-3.5 border-t px-3.5 pt-2.5">{logwork}</div>}
       </div>
     );
   }
@@ -591,7 +585,7 @@ export function CheckOutCard({
             {s.note !== null && <PunchNoteLine note={s.note} />}
           </div>
         )}
-        {feedback}
+        {cardFeedback}
         {logwork}
       </CardContent>
     </Card>

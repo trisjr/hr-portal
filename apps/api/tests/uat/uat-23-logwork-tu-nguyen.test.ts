@@ -207,7 +207,7 @@ describe('Báo cáo tuần đếm dòng tự nguyện', () => {
 
     h.clock.set(vn('2026-12-11', '18:15'));
     const pixel = await loadReport(h.siteDeps, { period: 'WEEKLY', audience: { role: 'Head', unit: unitOf('Pixel') }, date: d('2026-12-11') });
-    expect(metricsOf(pixel, 'Logwork')).toEqual({ 'Logwork Lines': '2' });
+    expect(metricsOf(pixel, 'Logwork')).toEqual({ 'Logwork lines': '2' });
     const ceo = await loadReport(h.siteDeps, { period: 'WEEKLY', audience: { role: 'CEO' }, date: d('2026-12-11') });
     const ranking = sectionOf(ceo, 'Unit Ranking');
     expect(ranking.kind === 'table' && ranking.rows.map((r) => [r[1], r[4]])).toEqual(
@@ -218,6 +218,6 @@ describe('Báo cáo tuần đếm dòng tự nguyện', () => {
     );
 
     const before = await loadReport(h.siteDeps, { period: 'WEEKLY', audience: { role: 'Head', unit: unitOf('Pixel') }, date: d('2026-12-04') });
-    expect(metricsOf(before, 'Logwork')).toEqual({ 'Logwork Lines': '0' });
+    expect(metricsOf(before, 'Logwork')).toEqual({ 'Logwork lines': '0' });
   });
 });

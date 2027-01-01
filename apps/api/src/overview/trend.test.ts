@@ -74,10 +74,20 @@ describe('5-day trend: cùng xu hướng với báo cáo ngày', () => {
   test('Head: chỉ On-time của Unit mình, bằng figure của báo cáo ngày Head; không có Attendance', async () => {
     const s = await seededWeek('15:00');
     const trend = (await s.overview(HEAD)).trend;
-    expect(trend.onTime).toEqual(reportFigure(await s.report(HEAD), 'On-time', 'On-time Rate'));
+    expect(trend.onTime).toEqual(reportFigure(await s.report(HEAD), 'On-time', 'On-time rate'));
     // Ocean: TNM001, TNM010. Thứ 4 chỉ TNM001 vào sáng đúng giờ; Thứ 5 TNM010 đúng giờ cả hai ca.
     expect(trend.onTime.trend?.map((p) => p.display)).toEqual(['100.0%', '75.0%', '100.0%', '100.0%', '66.7%']);
     expect(trend).not.toHaveProperty('attendance');
+  });
+
+  test('Ngày lễ không phải một điểm: lùi thêm một ngày làm việc, hôm nay so với ngày làm việc liền trước', async () => {
+    const s = await seededWeek('15:00');
+    s.h.repos.holidays.seed([{ date: parseLocalDate(THU), name: 'Ngày lễ thử' }]);
+    await s.h.cache.refresh();
+    const { onTime } = (await s.overview()).trend;
+    expect(onTime.trend?.map((p) => p.label)).toEqual(['04/12/2026', '07/12/2026', '08/12/2026', '09/12/2026', '11/12/2026']);
+    expect(onTime.compare?.display).toBe('100.0%');
+    expect(onTime).toEqual(reportFigure(await s.report(), 'Rates', 'On-time'));
   });
 });
 
@@ -86,10 +96,10 @@ describe('5-day trend: Ca đang mở', () => {
     const s = await seededWeek('15:00');
     // 15:00: khung In chiều còn mở tới 17:30 nên ca chiều của cả 8 người phải chấm đều còn mở.
     expect((await s.overview()).trend.attendance!.openShifts).toBe(8);
-    expect(reportValue(await s.report(), 'Total Active Personnel', 'Open shifts')).toBe('8');
+    expect(reportValue(await s.report(), 'Active personnel', 'Open shifts')).toBe('8');
 
     s.h.clock.set(vn(FRI, '23:59'));
     expect((await s.overview()).trend.attendance!.openShifts).toBe(0);
-    expect(reportValue(await s.report(), 'Total Active Personnel', 'Open shifts')).toBe('0');
+    expect(reportValue(await s.report(), 'Active personnel', 'Open shifts')).toBe('0');
   });
 });

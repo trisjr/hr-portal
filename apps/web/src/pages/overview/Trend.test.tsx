@@ -39,15 +39,21 @@ async function show(me: MeDto, data: OverviewDto) {
 /** Ô có nhãn `label` của khối. */
 const cell = (block: HTMLElement, label: string) => within(block).getByText(label, { selector: 'dt' }).parentElement!;
 
-test('Admin thấy On-time và Attendance hôm nay, so hôm trước và xu hướng 5 ngày', async () => {
+/** Chữ của từng dòng trong bảng số theo ngày, kể cả dòng đầu cột. */
+const tableRows = (block: HTMLElement) =>
+  within(block)
+    .getAllByRole('row')
+    .map((row) => Array.from(row.children, (c) => c.textContent));
+
+test('Admin thấy On-time và Attendance hôm nay, và số của từng ngày trong 5 ngày', async () => {
   const block = await show(adminMe, overviewDto({ trend: companyTrend() }));
-  const onTime = cell(block, 'On-time');
-  expect(onTime).toHaveTextContent('66.7%');
-  expect(onTime).toHaveTextContent('Prev. day 75.0%');
-  expect(onTime).toHaveTextContent(
-    'Trend: 07/12/2026 75.0%, 08/12/2026 75.0%, 09/12/2026 100.0%, 10/12/2026 75.0%, 11/12/2026 66.7%',
-  );
+  expect(cell(block, 'On-time')).toHaveTextContent('66.7%');
   expect(cell(block, 'Attendance')).toHaveTextContent('92.5%');
+  expect(tableRows(block)).toEqual([
+    ['', 'Mon 07/12', 'Tue 08/12', 'Wed 09/12', 'Thu 10/12', 'Fri 11/12'],
+    ['On-time', '75.0%', '75.0%', '100.0%', '75.0%', '66.7%'],
+    ['Attendance', '80.0%', '85.0%', '90.0%', '95.0%', '92.5%'],
+  ]);
 });
 
 test('còn Ca đang mở thì ghi số ca chưa tính vào Attendance', async () => {
@@ -69,4 +75,10 @@ test('Head chỉ thấy On-time của Unit mình', async () => {
 test('hôm nay chưa có số (mẫu số 0) thì hiện —', async () => {
   const block = await show(adminMe, overviewDto({ trend: { ...companyTrend(), onTime: rate(['75.0%', '75.0%', '100.0%', '75.0%', '—']) } }));
   expect(within(cell(block, 'On-time')).getByText('—')).toBeInTheDocument();
+});
+
+test('cả 5 ngày chưa có số: chỉ còn —, không có biểu đồ', async () => {
+  const block = await show(headMe, overviewDto({ unit: 'Ocean', trend: { onTime: rate(['—', '—', '—', '—', '—']) } }));
+  expect(within(cell(block, 'On-time')).getByText('—')).toBeInTheDocument();
+  expect(within(block).queryByRole('table')).not.toBeInTheDocument();
 });

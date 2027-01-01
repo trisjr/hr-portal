@@ -23,7 +23,8 @@ async function show(me: MeDto, data: OverviewDto) {
   return screen.queryByRole('region', { name: 'Awaiting decision' });
 }
 
-const rows = (block: HTMLElement) => within(within(block).getByRole('list')).getAllByRole('listitem').map((li) => li.textContent);
+/** Mỗi loại việc: nhãn, số, rồi ngày công cũ nhất. */
+const rows = (block: HTMLElement) => within(block).queryAllByRole('term').map((dt) => dt.parentElement!.textContent);
 
 test('có adminRights: thấy số theo loại kèm ngày công cũ nhất, và nút mở Approvals', async () => {
   const block = (await show(adminMe, overviewDto({ awaitingDecision: QUEUE })))!;
@@ -53,7 +54,7 @@ test('hàng chờ rỗng: một dòng chữ', async () => {
   const empty = { lateGrace: { count: 0 }, absentShifts: { count: 0 }, missingLogwork: { count: 0 } };
   const block = (await show(adminMe, overviewDto({ awaitingDecision: empty })))!;
   expect(within(block).getByText('Nothing awaiting a decision')).toBeInTheDocument();
-  expect(within(block).queryByRole('list')).not.toBeInTheDocument();
+  expect(rows(block)).toEqual([]);
 });
 
 test('dòng chốt công tháng khi server gửi', async () => {

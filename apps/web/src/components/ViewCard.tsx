@@ -51,7 +51,6 @@ export function ViewCard({ view, onResult, onError, inPanel = false }: ViewCardP
   const [kept, setKept] = useState<{ from: ViewDto; view: ViewDto } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [punched, setPunched] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const action = useAction();
 
@@ -67,7 +66,6 @@ export function ViewCard({ view, onResult, onError, inPanel = false }: ViewCardP
       if (sent === null) return;
       setError(null);
       setMessage(null);
-      setPunched(payload.verb === 'punch');
       void sent.then((result) => {
         if (result.kind === 'error') {
           setError(result.text);
@@ -110,8 +108,8 @@ export function ViewCard({ view, onResult, onError, inPanel = false }: ViewCardP
       )}
     </>
   );
-  // Thẻ Check-out có form logwork dài dưới nút: lời báo của lượt bấm mốc nằm trong thẻ, ngay dưới nút.
-  const inside = punched && shown.kind === 'checkOut';
+  // Thẻ Check-out tự đặt lời báo: ngay dưới nút, hoặc trong dialog thêm dòng logwork khi dialog đang mở.
+  const inside = shown.kind === 'checkOut';
 
   return (
     <div

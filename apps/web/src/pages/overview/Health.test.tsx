@@ -41,19 +41,19 @@ test('thông báo gửi lỗi: cảnh báo với người nhận, loại, lỗi 
     }),
   );
   const warning = within(block()).getByRole('alert');
-  const list = within(warning).getByRole('list', { name: 'Failed notifications' });
+  const list = within(warning).getByRole('list', { name: '2 failed notifications' });
   expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
     'a@x.vn · Check-in · Recipient not found',
     'b@x.vn · Report · Not sent after 15 minutes',
   ]);
-  expect(within(warning).queryByRole('list', { name: 'Data errors' })).not.toBeInTheDocument();
+  expect(within(warning).queryByText(/data error/)).not.toBeInTheDocument();
   expect(within(warning).getByRole('link', { name: 'Daily report' })).toHaveAttribute('href', '/bao-cao/ngay/2026-12-09');
 });
 
 test('lỗi dữ liệu: cảnh báo kèm từng lỗi; owner cũng thấy khối và link', async () => {
   await show(ownerMe, overviewDto({ health: { notificationFailures: [], dataErrors: ['Unit Pixel has 2 active Head(s) (requires exactly 1)'] } }));
   const warning = within(block()).getByRole('alert');
-  const list = within(warning).getByRole('list', { name: 'Data errors' });
+  const list = within(warning).getByRole('list', { name: '1 data error' });
   expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Unit Pixel has 2 active Head(s) (requires exactly 1)']);
   expect(within(warning).getByRole('link', { name: 'Daily report' })).toHaveAttribute('href', '/bao-cao/ngay/2026-12-09');
 });

@@ -28,7 +28,7 @@ async function setup(options: { clickUpArchiveEnabled?: boolean } = {}) {
       headers: { Cookie: await sessionCookie(h.siteDeps, upn), Origin: origin, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-  /** Bật Sync ClickUp cho những người này (như họ tự bật trên trang Logwork). */
+  /** Bật Sync ClickUp cho những người này (như họ tự bật trên trang Settings). */
   const enable = async (...personnelIds: string[]) => {
     for (const id of personnelIds) h.repos.employees.update(h.people.find((p) => p.personnelId === id)!.id, { clickUpSyncEnabled: true });
     await h.cache.refresh();

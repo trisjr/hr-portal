@@ -3,15 +3,12 @@ import type {
   ClickUpSyncWeekDto,
   LogworkMonthDto,
   LogworkPersonDto,
-  PersonalAccessTokenCreatedDto,
-  PersonalAccessTokenDto,
 } from '@hr-portal/contract';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { routes } from '@/App';
 import { SessionProvider } from '@/session';
-import { NO_RIGHTS, OWNER_RIGHTS } from '@/test-permissions';
 import { bodyOf, callsTo, json, liveEvents, mockApi, renderRoute } from '@/test-utils';
 import { LOGWORK_PROJECTS } from '@/testing/logwork';
 import { meDto, memberMe } from '@/testing/me';
@@ -89,12 +86,17 @@ function setup(body: LogworkMonthDto = month(), extra: Parameters<typeof mockApi
 
 const day = (name: string) => screen.getByRole('region', { name });
 
+/** Mở ngày đang gập (chỉ hôm nay mở sẵn). */
+const openDay = (name: string) => fireEvent.click(within(day(name)).getByRole('button', { name, expanded: false }));
+
 test('liệt kê các ngày mới nhất trước: ngày có dòng, ngày chưa có logwork và ngày nghỉ phép', async () => {
   setup();
   renderRoute(`/logwork/${MONTH}`);
   await screen.findByRole('region', { name: DEC_9 });
+  expect(screen.getByText('Add or fix December logwork until 01/01/2027 10:30')).toBeInTheDocument();
   expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([DEC_9, DEC_8, DEC_7]);
 
+  openDay(DEC_8);
   const lines = within(day(DEC_8)).getByRole('list', { name: 'Logwork on 08/12/2026' });
   expect(within(lines).getByText('Build the logwork page')).toBeInTheDocument();
   expect(within(lines).getByText('Review the export PR')).toBeInTheDocument();
@@ -111,29 +113,58 @@ test('liệt kê các ngày mới nhất trước: ngày có dòng, ngày chưa 
   expect(screen.queryByRole('navigation', { name: /with no logwork/ })).not.toBeInTheDocument();
 });
 
-test('mọi ngày của tuần hiện sẵn các dòng, không có nút gập', async () => {
+test('chỉ hôm nay mở sẵn: ngày khác gập các dòng, bấm tiêu đề ngày thì mở rồi đóng; ngày chưa có dòng không có nút gập', async () => {
   const twoDays = month();
   twoDays.days[0] = { ...twoDays.days[1]!, date: '2026-12-09' };
   setup(twoDays);
   renderRoute('/logwork');
   await screen.findByRole('region', { name: DEC_8 });
+  expect(within(day(DEC_9)).getByRole('button', { name: DEC_9, expanded: true })).toBeInTheDocument();
   expect(within(day(DEC_9)).getByRole('list', { name: 'Logwork on 09/12/2026' })).toBeInTheDocument();
-  expect(within(day(DEC_8)).getByRole('list', { name: 'Logwork on 08/12/2026' })).toBeInTheDocument();
-  for (const name of [DEC_9, DEC_8]) expect(within(day(name)).queryByRole('button', { name })).not.toBeInTheDocument();
+
+  // Ngày gập vẫn hiện số dòng và nút thêm dòng.
+  const list = () => within(day(DEC_8)).queryByRole('list', { name: 'Logwork on 08/12/2026' });
+  expect(list()).not.toBeInTheDocument();
+  expect(within(day(DEC_8)).getByText('2 lines')).toBeInTheDocument();
+  expect(within(day(DEC_8)).getByRole('button', { name: 'Add line' })).toBeEnabled();
+  openDay(DEC_8);
+  expect(list()).toBeInTheDocument();
+  fireEvent.click(within(day(DEC_8)).getByRole('button', { name: DEC_8, expanded: true }));
+  expect(list()).not.toBeInTheDocument();
+
+  expect(within(day(DEC_7)).queryByRole('button', { name: DEC_7 })).not.toBeInTheDocument();
 });
 
-test('đường dẫn có #day-…: ngày đó mở sẵn', async () => {
+test('đường dẫn có #day-…: ngày đó mở sẵn; đóng lại rồi bấm ô của nó trên dải tuần thì mở ra', async () => {
   setup();
   renderRoute(`/logwork/${MONTH}#day-2026-12-08`);
   await screen.findByRole('region', { name: DEC_8 });
-  expect(within(day(DEC_8)).getByRole('list', { name: 'Logwork on 08/12/2026' })).toBeInTheDocument();
+  const list = () => within(day(DEC_8)).queryByRole('list', { name: 'Logwork on 08/12/2026' });
+  expect(list()).toBeInTheDocument();
+  fireEvent.click(within(day(DEC_8)).getByRole('button', { name: DEC_8, expanded: true }));
+  expect(list()).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('link', { name: 'Tue 8/12: 2 lines' }));
+  await waitFor(() => expect(list()).toBeInTheDocument());
+});
+
+test('thêm dòng vào ngày đang gập: ngày đó mở ra để thấy dòng mới', async () => {
+  setup(month(), { 'POST /api/actions': () => json(saved) });
+  renderRoute('/logwork');
+  fireEvent.click(within(await screen.findByRole('region', { name: DEC_8 })).getByRole('button', { name: 'Add line' }));
+  const form = within(screen.getByRole('dialog', { name: 'Add logwork' }));
+  fireEvent.keyDown(form.getByRole('combobox', { name: 'Project' }), { key: 'ArrowDown' });
+  fireEvent.click(await screen.findByRole('option', { name: 'Dev' }));
+  fireEvent.change(form.getByRole('textbox', { name: 'Content' }), { target: { value: 'Ghi bù' } });
+  fireEvent.click(form.getByRole('button', { name: 'Add line' }));
+  expect(await screen.findByRole('list', { name: 'Logwork on 08/12/2026', hidden: true })).toBeInTheDocument();
 });
 
 test('dải tuần: ngày thiếu trong tuần là ô dẫn tới ngày đó, ngày thiếu ở tuần khác dẫn tới tuần của nó', async () => {
   vi.setSystemTime(new Date('2026-12-10T05:00:00.000Z'));
   setup(month({ days: [{ date: '2026-12-02', onLeave: false, entries: [] }, ...month().days] }));
   renderRoute('/logwork');
-  const week = await screen.findByRole('navigation', { name: 'Days of W50' });
+  await screen.findByRole('region', { name: DEC_9 });
+  const week = screen.getByRole('navigation', { name: 'Days of W50' });
   const missing = within(week).getByRole('link', { name: 'Wed 9/12: no logwork' });
   expect(missing).toHaveAttribute('href', '/logwork?week=2026-W50#day-2026-12-09');
   expect(within(week).getByRole('link', { name: /^Thu 10\/12: / })).toHaveAttribute('aria-current', 'date');
@@ -141,7 +172,7 @@ test('dải tuần: ngày thiếu trong tuần là ô dẫn tới ngày đó, ng
   expect(within(week).queryByRole('link', { name: /^Fri 11\/12/ })).not.toBeInTheDocument();
   const others = screen.getByRole('navigation', { name: '1 day with no logwork in other weeks' });
   expect(within(others).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-    ['Wed 02/12', '/logwork?week=2026-W49#day-2026-12-02'],
+    ['Wed 2/12', '/logwork?week=2026-W49#day-2026-12-02'],
   ]);
   expect(within(day(DEC_9)).getByText('No logwork')).toBeInTheDocument();
   // Bấm ô thì đi tới ngày đó: focus vào ngày, bàn phím đi tiếp từ đây.
@@ -153,7 +184,8 @@ test('tháng đã chốt: chỉ xem, không có nút thêm, sửa, xóa', async 
   setup(month({ closed: true }));
   renderRoute(`/logwork/${MONTH}`);
   await screen.findByRole('region', { name: DEC_8 });
-  expect(screen.getByText('This month closed on 01/01/2027 10:30. Logwork can no longer be changed.')).toBeInTheDocument();
+  expect(screen.getByText('December logwork closed on 01/01/2027 10:30 and can no longer be changed')).toBeInTheDocument();
+  openDay(DEC_8);
   expect(within(day(DEC_8)).getByText('Build the logwork page')).toBeInTheDocument();
   const main = within(screen.getByRole('main'));
   for (const name of ['Add line', 'Edit line', 'Delete line']) expect(main.queryByRole('button', { name })).not.toBeInTheDocument();
@@ -241,7 +273,7 @@ describe('Chi tiết dòng logwork (#291)', () => {
     expect(form.getByRole('button', { name: 'Add line' })).toBeEnabled();
   });
 
-  test('dòng có Chi tiết mặc định thu gọn, bấm Details hiện Chi tiết theo từng dòng, gạch đầu dòng thành danh sách; dòng không có Chi tiết không có nút Details', async () => {
+  test('dòng có Chi tiết mặc định thu gọn, bấm Details hiện Chi tiết theo từng mục có tiêu đề, gạch đầu dòng thành danh sách; dòng không có Chi tiết không có nút Details', async () => {
     setup(withDetail());
     renderRoute(`/logwork/${MONTH}`);
     await screen.findByRole('region', { name: DEC_9 });
@@ -254,12 +286,17 @@ describe('Chi tiết dòng logwork (#291)', () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const shown = document.getElementById(toggle.getAttribute('aria-controls')!)!;
-    expect([...shown.children].map((c) => c.textContent)).toEqual(['Bước 1: dựng route', 'viết testchạy CI', 'Kết quả: chờ review']);
+    expect([...shown.children].map((c) => c.textContent)).toEqual(['Bước 1dựng routeviết testchạy CI', 'Kết quảchờ review']);
+    expect(within(shown).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Bước 1', 'Kết quả']);
     expect(within(shown).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['viết test', 'chạy CI']);
 
+    // Đóng từ giữa Chi tiết dài: dòng logwork phải còn trong màn hình.
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(withLine!.queryByText(/dựng route/)).not.toBeInTheDocument();
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+    scroll.mockRestore();
   });
 
   test('sửa dòng: ô Details điền sẵn; chỉ đổi Chi tiết cũng lưu được; xóa hết Chi tiết thì gửi detail rỗng', async () => {
@@ -388,6 +425,7 @@ test('mỗi dòng hiện giờ thêm (dòng ghi bù kèm ngày) và link rút g�
   setup();
   renderRoute(`/logwork/${MONTH}`);
   await screen.findByRole('region', { name: DEC_8 });
+  openDay(DEC_8);
   const lines = within(screen.getByRole('list', { name: 'Logwork on 08/12/2026' })).getAllByRole('listitem');
   const [first, second] = lines.map((l) => within(l));
   expect(first!.getByText('09:10')).toBeInTheDocument();
@@ -445,6 +483,7 @@ test('ghi tự nguyện (required false): liệt kê ngày và dòng, ghi chú l
   setup(month({ required: false }));
   renderRoute(`/logwork/${MONTH}`);
   expect(await screen.findByText(OPTIONAL)).toBeInTheDocument();
+  openDay(DEC_8);
   expect(within(day(DEC_8)).getByText('Build the logwork page')).toBeInTheDocument();
   expect(within(day(DEC_8)).getAllByRole('button', { name: 'Edit line' })).toHaveLength(2);
   expect(within(day(DEC_9)).getByRole('button', { name: 'Add line' })).toBeEnabled();
@@ -479,7 +518,8 @@ test('/logwork mở tuần này (tuần ISO như Bản lưu ClickUp); tuần nà
   renderRoute('/logwork');
   await screen.findByRole('region', { name: DEC_9 });
   expect(callsTo(mock, PAGE)).toHaveLength(1);
-  expect(screen.getByRole('main')).toHaveTextContent('W50 · 07/12 – 13/12');
+  expect(screen.getByRole('main')).toHaveTextContent('07/12 – 13/12');
+  expect(screen.getByRole('navigation', { name: 'Days of W50' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Previous week' })).toHaveAttribute('href', '/logwork?week=2026-W49');
   expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
   expect(screen.queryByRole('link', { name: 'This week' })).not.toBeInTheDocument();
@@ -493,10 +533,11 @@ test('link tháng cũ /logwork/2026-11 (agent MCP, bookmark): mở tuần cuối
   });
   renderRoute('/logwork/2026-11');
   expect(await screen.findByRole('link', { name: 'Next week' })).toHaveAttribute('href', '/logwork?week=2026-W50');
-  expect(screen.getByRole('main')).toHaveTextContent('W49 · 30/11 – 06/12');
+  expect(screen.getByRole('main')).toHaveTextContent('30/11 – 06/12');
+  expect(screen.getByRole('navigation', { name: 'Days of W49' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'This week' })).toHaveAttribute('href', '/logwork?week=2026-W50');
   expect(screen.getByRole('link', { name: 'Previous week' })).toHaveAttribute('href', '/logwork?week=2026-W48');
-  expect(await screen.findByText('This week has no working days to log yet.')).toBeInTheDocument();
+  expect(await screen.findByText('No working days to log')).toBeInTheDocument();
 });
 
 test('tháng sai định dạng: trang không tìm thấy, không gọi API', async () => {
@@ -538,9 +579,11 @@ describe('xem theo tuần', () => {
     expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(
       expect.arrayContaining([DEC_4, DEC_2, NOV_30]),
     );
+    openDay(NOV_30);
     expect(within(day(NOV_30)).getByText('Close November')).toBeInTheDocument();
     expect(within(day(NOV_30)).getByText('Closed')).toBeInTheDocument();
     for (const name of ['Add line', 'Edit line', 'Delete line']) expect(within(day(NOV_30)).queryByRole('button', { name })).not.toBeInTheDocument();
+    openDay('Tuesday, 01/12/2026');
     expect(within(day('Tuesday, 01/12/2026')).getByRole('button', { name: 'Edit line' })).toBeEnabled();
     expect(within(day(DEC_2)).getByText('No logwork')).toBeInTheDocument();
     expect(within(day(DEC_4)).getByText('No logwork needed')).toBeInTheDocument();
@@ -551,9 +594,38 @@ describe('xem theo tuần', () => {
     vi.setSystemTime(new Date('2026-12-14T05:00:00.000Z'));
     setup(month({ days: [{ date: '2026-12-12', onLeave: false, entries: [line('S1', '2026-12-12', 'Swap day work')] }, ...month().days] }));
     renderRoute('/logwork?week=2026-W50');
-    expect(within(await screen.findByRole('region', { name: 'Saturday, 12/12/2026' })).getByText('Swap day work')).toBeInTheDocument();
+    await screen.findByRole('region', { name: 'Saturday, 12/12/2026' });
+    openDay('Saturday, 12/12/2026');
+    expect(within(day('Saturday, 12/12/2026')).getByText('Swap day work')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Sunday, 13/12/2026' })).not.toBeInTheDocument();
     expect(within(day('Thursday, 10/12/2026')).getByText('No logwork needed')).toBeInTheDocument();
+  });
+
+  test('ngày làm thay Thứ 7 thiếu logwork ở tuần khác: có cột Thứ 7 cho nó, Thứ 7 tuần đang xem không phải link', async () => {
+    vi.setSystemTime(new Date('2026-12-14T05:00:00.000Z'));
+    setup(month({ days: [{ date: '2026-12-14', onLeave: false, entries: [] }, { date: '2026-12-12', onLeave: false, entries: [] }] }));
+    renderRoute('/logwork');
+    const others = await screen.findByRole('navigation', { name: '1 day with no logwork in other weeks' });
+    expect(within(others).getByRole('link', { name: 'Sat 12/12' })).toHaveAttribute('href', '/logwork?week=2026-W50#day-2026-12-12');
+    const strip = within(screen.getByRole('navigation', { name: 'Days of W51' }));
+    expect(strip.getAllByRole('listitem')).toHaveLength(6);
+    expect(strip.getAllByRole('link').map((a) => a.textContent)).toEqual(['Mon 14/12: no lines yet']);
+  });
+
+  test('đang tải hoặc tải lỗi: vẫn chuyển tuần được, dải tuần chưa có trạng thái và link', async () => {
+    let fail: (r: Response) => void = () => undefined;
+    setup(month(), { [PAGE]: () => new Promise<Response>((resolve) => (fail = resolve)) });
+    renderRoute('/logwork');
+    const strip = await screen.findByRole('navigation', { name: 'Days of W50' });
+    const plain = () => {
+      expect(within(strip).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Mon 7/12', 'Tue 8/12', 'Wed 9/12', 'Thu 10/12', 'Fri 11/12']);
+      expect(within(strip).queryByRole('link')).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Previous week' })).toHaveAttribute('href', '/logwork?week=2026-W49');
+    };
+    plain();
+    act(() => fail(json({ error: 'Server error.' }, 500)));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server error.');
+    plain();
   });
 
   test('Previous week, Next week đổi ?week=; Back của trình duyệt về lại tuần trước đó', async () => {
@@ -574,7 +646,7 @@ describe('xem theo tuần', () => {
     await act(() => router.navigate(-1));
     await screen.findByRole('region', { name: DEC_9 });
     expect(router.state.location.search).toBe('');
-    expect(screen.getByRole('main')).toHaveTextContent('W50 · 07/12 – 13/12');
+    expect(screen.getByRole('navigation', { name: 'Days of W50' })).toBeInTheDocument();
   });
 
   test('link tháng cũ có #day-… và ?person=: mở tuần của ngày đó, giữ #day và người', async () => {
@@ -639,6 +711,17 @@ test('có seeAttendanceDetail: có bộ chọn người, tải danh sách ngư�
   expect(callsTo(mock, 'GET /api/logwork-people')).toHaveLength(1);
 });
 
+test('danh sách người đang tải: ô Person đứng sẵn chỗ, khóa; tải lỗi thì không có bộ chọn', async () => {
+  let fail: (r: Response) => void = () => undefined;
+  const pending = new Promise<Response>(() => undefined);
+  mockApi({ 'GET /api/me': () => json(headMe), 'GET /api/logwork-people': () => new Promise<Response>((resolve) => (fail = resolve)), [PAGE]: () => pending });
+  renderRoute('/logwork');
+  expect(await screen.findByRole('combobox', { name: 'Person' })).toBeDisabled();
+  act(() => fail(json({ error: 'Server error.' }, 500)));
+  await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Person' })).not.toBeInTheDocument());
+  expect(screen.getByRole('link', { name: 'Previous week' })).toBeInTheDocument();
+});
+
 test('Head chọn người cùng Unit: tải logwork người đó, chỉ xem, đổi tuần giữ người', async () => {
   const mine = month({ person: { personnelId: 'H1', fullName: 'Phạm Head' } });
   const theirs = `GET /api/logwork/${MONTH}?person=P1`;
@@ -657,6 +740,7 @@ test('Head chọn người cùng Unit: tải logwork người đó, chỉ xem, �
   await waitFor(() => expect(callsTo(mock, theirs)).toHaveLength(1));
   expect(await screen.findByText("Nguyễn Văn A's logwork. You can view it but not change it.")).toBeInTheDocument();
   await screen.findByRole('region', { name: DEC_8 });
+  openDay(DEC_8);
   expect(within(day(DEC_8)).getByText('Build the logwork page')).toBeInTheDocument();
   const main = within(screen.getByRole('main'));
   for (const name of ['Add line', 'Edit line', 'Delete line']) expect(main.queryByRole('button', { name })).not.toBeInTheDocument();
@@ -777,7 +861,7 @@ describe('bản nháp logwork (ADR 0011)', () => {
         drafts: [draft('draft-1', '2026-12-08T14:00:00.000Z', 'Viết test buổi tối', DETAIL), draft('draft-2', '2026-12-08T15:00:00.000Z', 'Review PR')],
       });
 
-    test('bản nháp có Chi tiết mặc định thu gọn, bấm Details hiện Chi tiết theo từng dòng; bản nháp không có Chi tiết không có nút Details', async () => {
+    test('bản nháp có Chi tiết mặc định thu gọn, bấm Details hiện Chi tiết theo từng mục; bản nháp không có Chi tiết không có nút Details', async () => {
       setup(detailed());
       renderRoute(`/logwork/${MONTH}`);
       await screen.findByRole('region', { name: 'Awaiting confirmation' });
@@ -788,7 +872,7 @@ describe('bản nháp logwork (ADR 0011)', () => {
       expect(item.queryByText(/Cách làm/)).not.toBeInTheDocument();
       fireEvent.click(toggle);
       const shown = document.getElementById(toggle.getAttribute('aria-controls')!)!;
-      expect([...shown.children].map((c) => c.textContent)).toEqual(['Cách làm: tách gateway', 'Vướng: test cũ', 'Kết quả: chờ review']);
+      expect([...shown.children].map((c) => c.textContent)).toEqual(['Cách làmtách gateway', 'Vướngtest cũ', 'Kết quảchờ review']);
     });
 
     test('sửa bản nháp: ô Details điền sẵn kèm bộ đếm /5000; chỉ đổi Chi tiết cũng lưu được; xóa hết thì gửi detail rỗng, lưu xong dialog đóng', async () => {
@@ -923,119 +1007,95 @@ describe('Sync ClickUp', () => {
     ],
   });
   const panel = () => screen.getByRole('region', { name: 'Sync to ClickUp' });
+  const findPanel = () => screen.findByRole('region', { name: 'Sync to ClickUp' });
+  const noPanel = () => expect(screen.queryByRole('region', { name: 'Sync to ClickUp' })).not.toBeInTheDocument();
+  const syncButton = () => within(panel()).queryByRole('button', { name: /^Sync W\d\d$/ });
+  /** Chờ trang xử lý xong câu trả lời của API sync. */
+  const settled = async (mock: ReturnType<typeof mockApi>, key = SYNC) => {
+    await waitFor(() => expect(callsTo(mock, key)).toHaveLength(1));
+    await act(() => Promise.resolve());
+  };
 
   function setupSync(sync: ClickUpSyncWeekDto, extra: Parameters<typeof mockApi>[0] = {}) {
     return mockApi({ 'GET /api/me': () => json(clickUpMe), [PAGE]: () => json(month()), [SYNC]: () => json(sync), ...extra });
   }
 
-  test('server chưa bật bản lưu ClickUp: không có công tắc, không gọi API sync', async () => {
+  test('server chưa bật bản lưu ClickUp: không có panel, không gọi API sync', async () => {
     const mock = setup();
     renderRoute(`/logwork/${MONTH}`);
     await screen.findByRole('region', { name: DEC_8 });
-    expect(screen.queryByRole('switch', { name: 'Sync to ClickUp' })).not.toBeInTheDocument();
+    noPanel();
     expect(callsTo(mock, SYNC)).toHaveLength(0);
   });
 
-  test('bật: gửi enabled true, hiện kết quả sync của tuần và link các task', async () => {
-    const mock = setupSync(week(), { 'PUT /api/clickup-sync': () => json(synced) });
+  test('đang bật: kết quả sync, link các task, nút sync và link tới Settings; không có công tắc', async () => {
+    setupSync(synced);
     renderRoute(`/logwork/${MONTH}`);
-    const toggle = await screen.findByRole('switch', { name: 'Sync to ClickUp' });
-    expect(toggle).not.toBeChecked();
-    expect(within(panel()).queryByText(/synced/i)).not.toBeInTheDocument();
-    fireEvent.click(toggle);
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Sync to ClickUp' })).toBeChecked());
-    expect(bodyOf(callsTo(mock, 'PUT /api/clickup-sync')[0]!)).toEqual({ enabled: true });
-    expect(within(panel()).getByText('Synced 2026-W50 on 09/12/2026 10:00.')).toBeInTheDocument();
-    expect(within(panel()).getByRole('link', { name: 'Dev' })).toHaveAttribute('href', 'https://app.clickup.com/t/task-1');
-    expect(within(panel()).getByRole('link', { name: 'Review' })).toHaveAttribute('href', 'https://app.clickup.com/t/task-2');
+    const region = within(await findPanel());
+    expect(region.getByText('Synced W50 on 09/12/2026 10:00.')).toBeInTheDocument();
+    expect(region.getByRole('link', { name: 'Dev' })).toHaveAttribute('href', 'https://app.clickup.com/t/task-1');
+    expect(region.getByRole('link', { name: 'Review' })).toHaveAttribute('href', 'https://app.clickup.com/t/task-2');
+    expect(syncButton()).toBeEnabled();
+    expect(region.getByRole('link', { name: 'Manage in Settings' })).toHaveAttribute('href', '/cai-dat');
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
-  test('tắt: gửi enabled false', async () => {
-    const mock = setupSync(synced, { 'PUT /api/clickup-sync': () => json({ ...synced, enabled: false }) });
+  test('đang tắt mà tuần đã có kết quả sync: vẫn hiện kết quả và link, không có nút sync', async () => {
+    setupSync({ ...synced, enabled: false, canSync: false });
     renderRoute(`/logwork/${MONTH}`);
-    fireEvent.click(await screen.findByRole('switch', { name: 'Sync to ClickUp' }));
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Sync to ClickUp' })).not.toBeChecked());
-    expect(bodyOf(callsTo(mock, 'PUT /api/clickup-sync')[0]!)).toEqual({ enabled: false });
+    const region = within(await findPanel());
+    expect(region.getByText('Synced W50 on 09/12/2026 10:00.')).toBeInTheDocument();
+    expect(region.getByRole('link', { name: 'Dev' })).toBeInTheDocument();
+    expect(region.getByRole('link', { name: 'Manage in Settings' })).toBeInTheDocument();
+    expect(syncButton()).not.toBeInTheDocument();
   });
 
-  test('sync lỗi: công tắc vẫn bật, hiện lỗi', async () => {
+  test.each([
+    ['', null],
+    [', Unit chưa có Folder', 'Your Unit has no ClickUp Folder yet. Ask an Admin to set one.'],
+  ])('đang tắt và tuần chưa từng sync%s: không có panel', async (_, blockedReason) => {
+    const mock = setupSync(week({ blockedReason }));
+    renderRoute(`/logwork/${MONTH}`);
+    await screen.findByRole('region', { name: DEC_8 });
+    await settled(mock);
+    noPanel();
+  });
+
+  test('sync lỗi: hiện lỗi của lần sync gần nhất', async () => {
     setupSync(week({ enabled: true, lastSync: { at: '2026-12-09T03:00:00.000Z', outcome: 'failed', error: 'MS: No sprint list in the ClickUp Folder for this week.' } }));
     renderRoute(`/logwork/${MONTH}`);
-    expect(await screen.findByRole('switch', { name: 'Sync to ClickUp' })).toBeChecked();
-    expect(within(panel()).getByText('Sync failed on 09/12/2026 10:00.')).toBeInTheDocument();
-    expect(within(panel()).getByText('MS: No sprint list in the ClickUp Folder for this week.')).toBeInTheDocument();
+    const region = within(await findPanel());
+    expect(region.getByText('Sync failed on 09/12/2026 10:00.')).toBeInTheDocument();
+    expect(region.getByText('MS: No sprint list in the ClickUp Folder for this week.')).toBeInTheDocument();
   });
 
   test('Unit chưa có Folder lúc sync: hiện noFolder', async () => {
     setupSync(week({ enabled: true, lastSync: { at: '2026-12-09T03:00:00.000Z', outcome: 'noFolder', error: null } }));
     renderRoute(`/logwork/${MONTH}`);
-    await screen.findByRole('switch', { name: 'Sync to ClickUp' });
-    expect(within(panel()).getByText('Not synced on 09/12/2026 10:00: your Unit has no ClickUp Folder.')).toBeInTheDocument();
+    expect(within(await findPanel()).getByText('Not synced on 09/12/2026 10:00: your Unit has no ClickUp Folder.')).toBeInTheDocument();
   });
 
-  test('không có Unit hay Folder: công tắc khóa và ghi lý do', async () => {
-    setupSync(week({ blockedReason: 'Your Unit has no ClickUp Folder yet. Ask an Admin to set one.' }));
+  test('đang tải: không hiện gì', async () => {
+    const mock = setupSync(week(), { [SYNC]: () => new Promise<Response>(() => undefined) });
     renderRoute(`/logwork/${MONTH}`);
-    const toggle = await screen.findByRole('switch', { name: 'Sync to ClickUp' });
-    expect(toggle).toBeDisabled();
-    expect(toggle).toHaveAccessibleDescription('Your Unit has no ClickUp Folder yet. Ask an Admin to set one.');
-    // Rê chuột lên cả vùng công tắc (công tắc disabled không nhận hover) cũng thấy lý do.
-    expect(toggle.closest('label')).toHaveAttribute('title', 'Your Unit has no ClickUp Folder yet. Ask an Admin to set one.');
-    expect(toggle.closest('label')).toHaveTextContent('Off');
-  });
-
-  test('công tắc có chữ trạng thái cạnh nó: Off, bật xong thành On', async () => {
-    setupSync(week(), { 'PUT /api/clickup-sync': () => json(synced) });
-    renderRoute(`/logwork/${MONTH}`);
-    const toggle = await screen.findByRole('switch', { name: 'Sync to ClickUp' });
-    expect(toggle.closest('label')).toHaveTextContent('Off');
-    expect(toggle.closest('label')).not.toHaveAttribute('title');
-    fireEvent.click(toggle);
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Sync to ClickUp' }).closest('label')).toHaveTextContent('On'));
-  });
-
-  test('đang tải: panel hiện skeleton, chưa có công tắc', async () => {
-    setupSync(week(), { [SYNC]: () => new Promise<Response>(() => undefined) });
-    renderRoute(`/logwork/${MONTH}`);
-    const region = await screen.findByRole('region', { name: 'Sync to ClickUp' });
-    expect(within(region).getByRole('status')).toHaveTextContent('Loading');
-    expect(screen.queryByRole('switch', { name: 'Sync to ClickUp' })).not.toBeInTheDocument();
+    await screen.findByRole('region', { name: DEC_8 });
+    await settled(mock);
+    noPanel();
+    expect(within(screen.getByRole('main')).queryByRole('status')).not.toBeInTheDocument();
   });
 
   test('tải lỗi: báo lỗi trong panel, Retry tải lại', async () => {
     let loads = 0;
-    const mock = setupSync(week(), { [SYNC]: () => (loads++ === 0 ? json({ error: 'Server error.' }, 500) : json(week())) });
+    const mock = setupSync(synced, { [SYNC]: () => (loads++ === 0 ? json({ error: 'Server error.' }, 500) : json(synced)) });
     renderRoute(`/logwork/${MONTH}`);
-    const region = await screen.findByRole('region', { name: 'Sync to ClickUp' });
-    expect(await within(region).findByRole('alert')).toHaveTextContent('Server error.');
-    fireEvent.click(within(region).getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByRole('switch', { name: 'Sync to ClickUp' })).not.toBeChecked();
+    const region = within(await findPanel());
+    expect(region.getByRole('alert')).toHaveTextContent('Server error.');
+    fireEvent.click(region.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Synced W50 on 09/12/2026 10:00.')).toBeInTheDocument();
     expect(callsTo(mock, SYNC)).toHaveLength(2);
   });
 
-  test('đang bật mà Unit mất Folder: vẫn tắt được', async () => {
-    const reason = 'Your Unit has no ClickUp Folder yet. Ask an Admin to set one.';
-    const mock = setupSync(week({ enabled: true, blockedReason: reason }), {
-      'PUT /api/clickup-sync': () => json(week({ blockedReason: reason })),
-    });
-    renderRoute(`/logwork/${MONTH}`);
-    const toggle = await screen.findByRole('switch', { name: 'Sync to ClickUp' });
-    expect(toggle).toBeEnabled();
-    expect(within(panel()).getByText(reason)).toBeInTheDocument();
-    fireEvent.click(toggle);
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Sync to ClickUp' })).toBeDisabled());
-    expect(bodyOf(callsTo(mock, 'PUT /api/clickup-sync')[0]!)).toEqual({ enabled: false });
-  });
-
-  test('server từ chối bật: báo lỗi, công tắc giữ trạng thái cũ', async () => {
-    setupSync(week(), { 'PUT /api/clickup-sync': () => json({ error: 'Your Unit has no ClickUp Folder yet.' }, 400) });
-    renderRoute(`/logwork/${MONTH}`);
-    fireEvent.click(await screen.findByRole('switch', { name: 'Sync to ClickUp' }));
-    expect(await within(panel()).findByRole('alert')).toHaveTextContent('Your Unit has no ClickUp Folder yet.');
-    expect(screen.getByRole('switch', { name: 'Sync to ClickUp' })).not.toBeChecked();
-  });
-
-  test('xem logwork người khác: không có công tắc', async () => {
+  test('xem logwork người khác: không có panel, không gọi API sync', async () => {
     const other = month({ person: { personnelId: 'P2', fullName: 'Trần Thị B' } });
     const mock = mockApi({
       'GET /api/me': () => json(meDto('Member', { clickUpArchiveEnabled: true, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true } })),
@@ -1044,41 +1104,40 @@ describe('Sync ClickUp', () => {
     });
     renderRoute(`/logwork/${MONTH}?person=P2`);
     await screen.findByRole('region', { name: DEC_8 });
-    expect(screen.queryByRole('switch', { name: 'Sync to ClickUp' })).not.toBeInTheDocument();
+    noPanel();
     expect(callsTo(mock, SYNC)).toHaveLength(0);
   });
+
   describe('tuần đang xem', () => {
     const W49 = 'GET /api/clickup-sync/2026-W49';
     const w49 = (over: Partial<ClickUpSyncWeekDto> = {}) => week({ week: '2026-W49', enabled: true, ...over });
-    const syncButton = () => within(panel()).queryByRole('button', { name: 'Sync to ClickUp' });
 
     const NOV = { 'GET /api/logwork/2026-11': () => json(month({ month: '2026-11', closed: true, days: [] })) };
 
     test('panel theo tuần đang xem của trang: mặc định tuần này, sang tuần trước thì tải bản của tuần đó', async () => {
       const mock = setupSync(synced, { [W49]: () => json(w49()), ...NOV });
       renderRoute('/logwork');
-      await screen.findByRole('switch', { name: 'Sync to ClickUp' });
-      expect(within(panel()).getByText('Synced 2026-W50 on 09/12/2026 10:00.')).toBeInTheDocument();
+      expect(within(await findPanel()).getByText('Synced W50 on 09/12/2026 10:00.')).toBeInTheDocument();
       expect(within(panel()).queryByRole('group', { name: 'Week' })).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('link', { name: 'Previous week' }));
-      expect(await within(await screen.findByRole('region', { name: 'Sync to ClickUp' })).findByText('Never synced.')).toBeInTheDocument();
+      expect(await screen.findByText('Never synced.')).toBeInTheDocument();
       expect(callsTo(mock, W49)).toHaveLength(1);
     });
 
-    test('đổi tuần mà bản của tuần mới chưa về: panel hiện skeleton, chưa có công tắc', async () => {
-      setupSync(synced, { [W49]: () => new Promise<Response>(() => undefined), ...NOV });
-      renderRoute('/logwork?week=2026-W49');
-      const region = await screen.findByRole('region', { name: 'Sync to ClickUp' });
-      expect(within(region).getByRole('status')).toHaveTextContent('Loading');
-      expect(screen.queryByRole('switch', { name: 'Sync to ClickUp' })).not.toBeInTheDocument();
+    test('đổi tuần mà bản của tuần mới chưa về: không còn kết quả của tuần cũ', async () => {
+      const mock = setupSync(synced, { [W49]: () => new Promise<Response>(() => undefined), ...NOV });
+      renderRoute('/logwork');
+      await findPanel();
+      fireEvent.click(screen.getByRole('link', { name: 'Previous week' }));
+      await settled(mock, W49);
+      noPanel();
     });
 
     test('tuần không có dòng, không có bản lưu: không có nút Sync', async () => {
       setupSync(week({ enabled: true, canSync: false }));
       renderRoute(`/logwork/${MONTH}`);
-      await screen.findByRole('switch', { name: 'Sync to ClickUp' });
-      expect(within(panel()).getByText('Never synced.')).toBeInTheDocument();
+      expect(within(await findPanel()).getByText('Never synced.')).toBeInTheDocument();
       expect(syncButton()).not.toBeInTheDocument();
     });
 
@@ -1094,8 +1153,8 @@ describe('Sync ClickUp', () => {
         ...NOV,
       });
       renderRoute('/logwork?week=2026-W49');
-      fireEvent.click(await within(await screen.findByRole('region', { name: 'Sync to ClickUp' })).findByRole('button', { name: 'Sync to ClickUp' }));
-      expect(await within(panel()).findByText('Synced 2026-W49 on 09/12/2026 12:00.')).toBeInTheDocument();
+      fireEvent.click(await within(await findPanel()).findByRole('button', { name: 'Sync W49' }));
+      expect(await within(panel()).findByText('Synced W49 on 09/12/2026 12:00.')).toBeInTheDocument();
       expect(within(panel()).getByRole('link', { name: 'Dev' })).toHaveAttribute('href', 'https://app.clickup.com/t/task-9');
       expect(callsTo(mock, 'POST /api/clickup-sync/2026-W49')).toHaveLength(1);
     });
@@ -1108,7 +1167,7 @@ describe('Sync ClickUp', () => {
       });
       setupSync(week({ enabled: true, canSync: true }), { 'POST /api/clickup-sync/2026-W50': () => json(failed) });
       renderRoute(`/logwork/${MONTH}`);
-      fireEvent.click(await within(await screen.findByRole('region', { name: 'Sync to ClickUp' })).findByRole('button', { name: 'Sync to ClickUp' }));
+      fireEvent.click(await within(await findPanel()).findByRole('button', { name: 'Sync W50' }));
       expect(await within(panel()).findByText('MS: ClickUp 401 Token invalid')).toBeInTheDocument();
       expect(within(panel()).getByText('Sync failed on 09/12/2026 12:00.')).toBeInTheDocument();
     });
@@ -1118,26 +1177,9 @@ describe('Sync ClickUp', () => {
         'POST /api/clickup-sync/2026-W50': () => json({ error: 'Turn on Sync to ClickUp first.' }, 400),
       });
       renderRoute(`/logwork/${MONTH}`);
-      await screen.findByRole('switch', { name: 'Sync to ClickUp' });
-      fireEvent.click(within(panel()).getByRole('button', { name: 'Sync to ClickUp' }));
+      await findPanel();
+      fireEvent.click(within(panel()).getByRole('button', { name: 'Sync W50' }));
       expect(await within(panel()).findByRole('alert')).toHaveTextContent('Turn on Sync to ClickUp first.');
-    });
-
-    test('bật khi đang xem tuần trước: tải lại tuần đang xem', async () => {
-      let w49Loads = 0;
-      const mock = setupSync(week(), {
-        [W49]: () => json(w49Loads++ === 0 ? w49({ enabled: false }) : w49({ canSync: true })),
-        'PUT /api/clickup-sync': () => json(synced),
-        ...NOV,
-      });
-      renderRoute('/logwork?week=2026-W49');
-      await screen.findByRole('switch', { name: 'Sync to ClickUp' });
-      await waitFor(() => expect(callsTo(mock, W49)).toHaveLength(1));
-      fireEvent.click(screen.getByRole('switch', { name: 'Sync to ClickUp' }));
-      expect(await within(panel()).findByRole('button', { name: 'Sync to ClickUp' })).toBeInTheDocument();
-      expect(screen.getByRole('switch', { name: 'Sync to ClickUp' })).toBeChecked();
-      expect(within(panel()).getByText('Never synced.')).toBeInTheDocument();
-      expect(callsTo(mock, W49)).toHaveLength(2);
     });
 
     test('tháng đã chốt, xem từ năm sau: link tháng 12 mở 2026-W53 (28/12 – 03/01), vẫn sync được', async () => {
@@ -1149,8 +1191,9 @@ describe('Sync ClickUp', () => {
         'GET /api/clickup-sync/2026-W53': () => json(week({ week: '2026-W53', enabled: true, canSync: true })),
       });
       renderRoute(`/logwork/${MONTH}`);
-      expect(await within(await screen.findByRole('region', { name: 'Sync to ClickUp' })).findByRole('button', { name: 'Sync to ClickUp' })).toBeEnabled();
-      expect(screen.getByRole('main')).toHaveTextContent('W53 · 28/12 – 03/01');
+      expect(await within(await findPanel()).findByRole('button', { name: 'Sync W53' })).toBeEnabled();
+      expect(screen.getByRole('main')).toHaveTextContent('28/12 – 03/01');
+      expect(screen.getByRole('navigation', { name: 'Days of W53' })).toBeInTheDocument();
       expect(callsTo(mock, 'GET /api/clickup-sync/2026-W53')).toHaveLength(1);
       expect(callsTo(mock, PAGE)).toHaveLength(1);
       expect(callsTo(mock, 'GET /api/logwork/2027-01')).toHaveLength(1);
@@ -1158,363 +1201,22 @@ describe('Sync ClickUp', () => {
   });
 });
 
-describe('Connect an AI agent', () => {
-  const TOKENS = 'GET /api/personal-tokens';
-  const mcpMe = meDto('Member', { logworkMcpEnabled: true });
-  const token = (over: Partial<PersonalAccessTokenDto> = {}): PersonalAccessTokenDto => ({
-    id: 'T1',
-    name: 'Claude Code laptop',
-    createdAt: '2026-12-01T02:30:00.000Z',
-    expiresAt: '2027-03-01T02:30:00.000Z',
-    expired: false,
-    lastUsedAt: null,
-    canSendMessages: false,
-    canManageHolidays: false,
-    canManageProjects: false,
-    ...over,
-  });
-  const panel = () => screen.getByRole('dialog', { name: 'Connect an AI agent' });
-  /** Bấm nút trên header, chờ dialog quản lý token mở. */
-  async function openAgent() {
-    fireEvent.click(await screen.findByRole('button', { name: 'Connect an AI agent' }));
-    return screen.findByRole('dialog', { name: 'Connect an AI agent' });
-  }
+describe('Token cá nhân quản lý ở Settings', () => {
+  const MCP_ON = { logworkMcpEnabled: true };
 
-  function setupAgent(tokens: PersonalAccessTokenDto[], extra: Parameters<typeof mockApi>[0] = {}) {
-    return mockApi({ 'GET /api/me': () => json(mcpMe), [PAGE]: () => json(month()), [TOKENS]: () => json(tokens), ...extra });
-  }
-
-  test('tính năng tắt: không có nút, không gọi API token', async () => {
-    const mock = setupAgent([], { 'GET /api/me': () => json(memberMe) });
-    renderRoute(`/logwork/${MONTH}`);
-    await screen.findByRole('region', { name: DEC_9 });
-    expect(screen.queryByRole('button', { name: 'Connect an AI agent' })).not.toBeInTheDocument();
-    expect(callsTo(mock, TOKENS)).toHaveLength(0);
-  });
-
-  test('nút nằm trên header; danh sách token chỉ tải khi mở dialog', async () => {
-    const mock = setupAgent([token()]);
-    renderRoute(`/logwork/${MONTH}`);
-    await screen.findByRole('region', { name: DEC_9 });
-    expect(screen.getByRole('button', { name: 'Connect an AI agent' })).toBeInTheDocument();
-    expect(callsTo(mock, TOKENS)).toHaveLength(0);
-    expect(await within(await openAgent()).findByText('Claude Code laptop')).toBeInTheDocument();
-  });
-
-  test('người ghi tự nguyện (ADR 0013): có nút và danh sách token như người phải logwork', async () => {
-    const mock = setupAgent([token()], { [PAGE]: () => json(month({ required: false })) });
-    renderRoute(`/logwork/${MONTH}`);
-    await screen.findByText(OPTIONAL);
-    expect(await within(await openAgent()).findByText('Claude Code laptop')).toBeInTheDocument();
-    expect(callsTo(mock, TOKENS)).toHaveLength(1);
-  });
-
-  test('xem logwork người khác: không có nút, không gọi API token', async () => {
-    const other = month({ person: { personnelId: 'P2', fullName: 'Trần Thị B' } });
-    const mock = mockApi({
-      'GET /api/me': () => json(meDto('Member', { logworkMcpEnabled: true, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true } })),
+  test.each([
+    ['Member xem của mình', memberMe, ''],
+    ['Admin xem của mình', meDto('Admin', { employee: memberMe.employee }), ''],
+    ['Head xem người khác', meDto('Head'), '?person=P2'],
+  ])('%s: không có nút "Connect an AI agent", không gọi API token', async (_, me, query) => {
+    const mock = setup(month(), {
+      'GET /api/me': () => json({ ...me, ...MCP_ON }),
       'GET /api/logwork-people': () => json([]),
-      [`${PAGE}?person=P2`]: () => json(other),
+      [`${PAGE}?person=P2`]: () => json(month({ person: { personnelId: 'P2', fullName: 'Trần Thị B' } })),
     });
-    renderRoute(`/logwork/${MONTH}?person=P2`);
+    renderRoute(`/logwork${query}`);
     await screen.findByRole('region', { name: DEC_8 });
     expect(screen.queryByRole('button', { name: 'Connect an AI agent' })).not.toBeInTheDocument();
-    expect(callsTo(mock, TOKENS)).toHaveLength(0);
-  });
-
-  test('liệt kê token: tên, lần dùng gần nhất ("Never used" khi chưa dùng), hạn và ngày tạo theo ngày giờ VN', async () => {
-    setupAgent([
-      token(),
-      // 18:00 UTC đã sang ngày hôm sau ở VN.
-      token({ id: 'T2', name: 'VS Code', createdAt: '2026-11-30T18:00:00.000Z', lastUsedAt: '2026-12-08T03:00:00.000Z' }),
-    ]);
-    renderRoute(`/logwork/${MONTH}`);
-    const list = within(await within(await openAgent()).findByRole('list', { name: 'Your tokens' }));
-    const [first, second] = list.getAllByRole('listitem');
-    expect(within(first!).getByText('Claude Code laptop')).toBeInTheDocument();
-    expect(first).toHaveTextContent('Never used');
-    expect(first).toHaveTextContent('Expires 01/03/2027');
-    expect(first).toHaveTextContent('Created 01/12/2026');
-    expect(within(first!).queryByText('Expired', { selector: '[data-slot="badge"]' })).not.toBeInTheDocument();
-    expect(second).toHaveTextContent('Last used 08/12/2026 10:00');
-    expect(second).toHaveTextContent('Created 01/12/2026');
-    expect(within(panel()).queryByText('No tokens yet')).not.toBeInTheDocument();
-  });
-
-  test('chỉ token có quyền gửi Tin agent mang dấu "Can send messages" (#326)', async () => {
-    setupAgent([token({ canSendMessages: true }), token({ id: 'T2', name: 'VS Code' })]);
-    renderRoute(`/logwork/${MONTH}`);
-    const list = within(await within(await openAgent()).findByRole('list', { name: 'Your tokens' }));
-    const [first, second] = list.getAllByRole('listitem');
-    expect(within(first!).getByText('Can send messages')).toBeInTheDocument();
-    expect(within(second!).queryByText('Can send messages')).not.toBeInTheDocument();
-  });
-
-  test('chỉ token có quyền quản lý Ngày lễ mang dấu "Can manage holidays" (#343)', async () => {
-    setupAgent([token({ canManageHolidays: true }), token({ id: 'T2', name: 'VS Code' })]);
-    renderRoute(`/logwork/${MONTH}`);
-    const list = within(await within(await openAgent()).findByRole('list', { name: 'Your tokens' }));
-    const [first, second] = list.getAllByRole('listitem');
-    expect(within(first!).getByText('Can manage holidays')).toBeInTheDocument();
-    expect(within(second!).queryByText('Can manage holidays')).not.toBeInTheDocument();
-  });
-
-  test('chỉ token có quyền quản lý Dự án logwork mang dấu "Can manage projects" (#346)', async () => {
-    setupAgent([token({ canManageProjects: true }), token({ id: 'T2', name: 'VS Code', canSendMessages: true, canManageHolidays: true })]);
-    renderRoute(`/logwork/${MONTH}`);
-    const list = within(await within(await openAgent()).findByRole('list', { name: 'Your tokens' }));
-    const [first, second] = list.getAllByRole('listitem');
-    expect(within(first!).getByText('Can manage projects')).toBeInTheDocument();
-    expect(within(second!).queryByText('Can manage projects')).not.toBeInTheDocument();
-  });
-
-  test('chưa có token: trạng thái trống mời tạo token', async () => {
-    setupAgent([]);
-    renderRoute(`/logwork/${MONTH}`);
-    expect(await within(await openAgent()).findByText('No tokens yet')).toBeInTheDocument();
-    expect(within(panel()).getAllByRole('button', { name: 'Create token' }).length).toBeGreaterThan(0);
-  });
-
-  test('tải danh sách lỗi: báo lỗi kèm Retry, bấm Retry tải lại', async () => {
-    let calls = 0;
-    const mock = setupAgent([], { [TOKENS]: () => (calls++ === 0 ? json({ error: 'Database is down.' }, 500) : json([token()])) });
-    renderRoute(`/logwork/${MONTH}`);
-    const alert = await within(await openAgent()).findByRole('alert');
-    expect(alert).toHaveTextContent('Database is down.');
-    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
-    expect(await within(panel()).findByText('Claude Code laptop')).toBeInTheDocument();
-    expect(callsTo(mock, TOKENS)).toHaveLength(2);
-  });
-
-  describe('tạo và thu hồi', () => {
-    const SECRET = 'sEcReT-0123456789_abcdefghijklmnopqrstuv';
-    const created = (): PersonalAccessTokenCreatedDto => ({ token: token({ id: 'T9', name: 'Claude Code laptop' }), secret: SECRET });
-    const siteMcp = `${window.location.origin}/mcp`;
-
-    function openCreate() {
-      fireEvent.click(within(panel()).getAllByRole('button', { name: 'Create token' })[0]!);
-      return within(screen.getByRole('dialog', { name: 'Create token' }));
-    }
-
-    test('tạo token: gửi tên và hạn, hiện secret và cả hai cấu hình với URL site và secret thật', async () => {
-      let listed = 0;
-      const mock = setupAgent([], {
-        [TOKENS]: () => json(listed++ === 0 ? [] : [created().token]),
-        'POST /api/personal-tokens': () => json(created()),
-      });
-      renderRoute(`/logwork/${MONTH}`);
-      await within(await openAgent()).findByText('No tokens yet');
-      const form = openCreate();
-      expect(form.getByRole('button', { name: 'Create' })).toBeDisabled();
-      fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: '  Claude Code laptop  ' } });
-      fireEvent.click(form.getByRole('button', { name: '60 days' }));
-      fireEvent.click(form.getByRole('button', { name: 'Create' }));
-
-      const dialog = within(await screen.findByRole('dialog', { name: 'Token created' }));
-      expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Claude Code laptop', days: 60, canSendMessages: false, canManageHolidays: false, canManageProjects: false });
-      expect(dialog.getByRole('textbox', { name: 'Token' })).toHaveValue(SECRET);
-      expect(dialog.getByRole('textbox', { name: 'Claude Code command' })).toHaveValue(
-        `claude mcp add --transport http --scope user hr-portal-logwork ${siteMcp} --header "Authorization: Bearer ${SECRET}"`,
-      );
-      expect(dialog.getByText(/Run this command in a terminal/)).toBeInTheDocument();
-      expect(
-        JSON.parse(dialog.getByRole<HTMLTextAreaElement>('textbox', { name: 'VS Code / Copilot entry (~/.copilot/mcp-config.json)' }).value),
-      ).toEqual({
-        mcpServers: {
-          'hr-portal-logwork': { type: 'http', url: siteMcp, headers: { Authorization: `Bearer ${SECRET}` }, tools: ['*'] },
-        },
-      });
-      expect(dialog.getByText(/Add this to your user-level file ~\/\.copilot\/mcp-config\.json/)).toBeInTheDocument();
-      expect(dialog.queryByText(/mcp\.json entry/)).not.toBeInTheDocument();
-      // Danh sách phía sau đã tải lại và có token mới.
-      await waitFor(() => expect(callsTo(mock, TOKENS)).toHaveLength(2));
-    });
-
-    test('quyền gửi Tin agent (#326): công tắc mặc định tắt, nói rõ tin mang tên mình; bật thì gửi true', async () => {
-      const mock = setupAgent([], { 'POST /api/personal-tokens': () => json(created()) });
-      renderRoute(`/logwork/${MONTH}`);
-      await within(await openAgent()).findByText('No tokens yet');
-      const form = openCreate();
-      const send = form.getByRole('switch', { name: 'Send Teams messages' });
-      expect(send).not.toBeChecked();
-      expect(send).toHaveAccessibleDescription(/Every message carries your name/);
-      fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'Laptop' } });
-      fireEvent.click(send);
-      fireEvent.click(form.getByRole('button', { name: 'Create' }));
-      await screen.findByRole('dialog', { name: 'Token created' });
-      expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Laptop', days: 30, canSendMessages: true, canManageHolidays: false, canManageProjects: false });
-    });
-
-    test('quyền quản lý Ngày lễ (#343): người có quyền thấy công tắc mặc định tắt, bật thì gửi true', async () => {
-      const mock = setupAgent([], {
-        'GET /api/me': () => json(meDto('Member', { logworkMcpEnabled: true, can: meDto('Admin').can })),
-        'GET /api/logwork-people': () => json([]),
-        'POST /api/personal-tokens': () => json(created()),
-      });
-      renderRoute(`/logwork/${MONTH}`);
-      await within(await openAgent()).findByText('No tokens yet');
-      const form = openCreate();
-      const manage = form.getByRole('switch', { name: 'Manage holidays' });
-      expect(manage).not.toBeChecked();
-      expect(manage).toHaveAccessibleDescription(/for the whole company/);
-      fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'Laptop' } });
-      fireEvent.click(manage);
-      fireEvent.click(form.getByRole('button', { name: 'Create' }));
-      await screen.findByRole('dialog', { name: 'Token created' });
-      expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Laptop', days: 30, canSendMessages: false, canManageHolidays: true, canManageProjects: false });
-    });
-
-    test('quyền quản lý Ngày lễ (#343): người không có quyền không thấy công tắc', async () => {
-      setupAgent([]);
-      renderRoute(`/logwork/${MONTH}`);
-      await within(await openAgent()).findByText('No tokens yet');
-      expect(openCreate().queryByRole('switch', { name: 'Manage holidays' })).not.toBeInTheDocument();
-    });
-
-    test('quyền quản lý Dự án logwork (#346): Admin và CEO thấy công tắc mặc định tắt, bật thì gửi true', async () => {
-      const mock = setupAgent([], {
-        'GET /api/me': () => json(meDto('Member', { logworkMcpEnabled: true, can: meDto('Admin').can })),
-        'GET /api/logwork-people': () => json([]),
-        'POST /api/personal-tokens': () => json(created()),
-      });
-      renderRoute(`/logwork/${MONTH}`);
-      await within(await openAgent()).findByText('No tokens yet');
-      const form = openCreate();
-      const manage = form.getByRole('switch', { name: 'Manage logwork projects' });
-      expect(manage).not.toBeChecked();
-      expect(manage).toHaveAccessibleDescription(/for the whole company\. You cannot change this later\./);
-      fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'Laptop' } });
-      fireEvent.click(manage);
-      fireEvent.click(form.getByRole('button', { name: 'Create' }));
-      await screen.findByRole('dialog', { name: 'Token created' });
-      expect(bodyOf(callsTo(mock, 'POST /api/personal-tokens')[0] as never)).toEqual({ name: 'Laptop', days: 30, canSendMessages: false, canManageHolidays: false, canManageProjects: true });
-    });
-
-    test.each([
-      ['Member', NO_RIGHTS],
-      ['owner không phải Admin, CEO', OWNER_RIGHTS],
-    ])('quyền quản lý Dự án logwork (#346): %s không thấy công tắc', async (_, can) => {
-      setupAgent([], {
-        'GET /api/me': () => json(meDto('Member', { logworkMcpEnabled: true, can })),
-        'GET /api/logwork-people': () => json([]),
-      });
-      renderRoute(`/logwork/${MONTH}`);
-      await within(await openAgent()).findByText('No tokens yet');
-      expect(openCreate().queryByRole('switch', { name: 'Manage logwork projects' })).not.toBeInTheDocument();
-    });
-
-    test('đóng dialog: secret biến mất; tải lại trang cũng không có lại', async () => {
-      setupAgent([], { 'POST /api/personal-tokens': () => json(created()) });
-      const first = renderRoute(`/logwork/${MONTH}`);
-      await within(await openAgent()).findByText('No tokens yet');
-      const form = openCreate();
-      fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'Claude Code laptop' } });
-      fireEvent.click(form.getByRole('button', { name: 'Create' }));
-      await screen.findByDisplayValue(SECRET);
-
-      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Token created' })).not.toBeInTheDocument());
-      expect(screen.queryByDisplayValue(SECRET)).not.toBeInTheDocument();
-
-      first.unmount();
-      renderRoute(`/logwork/${MONTH}`);
-      await within(await openAgent()).findByText('No tokens yet');
-      expect(screen.queryByDisplayValue(SECRET)).not.toBeInTheDocument();
-      expect(document.body).not.toHaveTextContent(SECRET);
-    });
-
-    test('Copy chép cấu hình vào clipboard', async () => {
-      const writeText = vi.fn(() => Promise.resolve());
-      vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-      setupAgent([], { 'POST /api/personal-tokens': () => json(created()) });
-      renderRoute(`/logwork/${MONTH}`);
-      await within(await openAgent()).findByText('No tokens yet');
-      const form = openCreate();
-      fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'Claude Code laptop' } });
-      fireEvent.click(form.getByRole('button', { name: 'Create' }));
-      fireEvent.click(await screen.findByRole('button', { name: 'Copy Claude Code command' }));
-      await waitFor(() =>
-        expect(writeText).toHaveBeenCalledWith(
-          `claude mcp add --transport http --scope user hr-portal-logwork ${siteMcp} --header "Authorization: Bearer ${SECRET}"`,
-        ),
-      );
-    });
-
-    test('tạo lỗi: báo lỗi kèm Retry trong dialog, Retry gửi lại', async () => {
-      let posts = 0;
-      const mock = setupAgent([], {
-        'POST /api/personal-tokens': () => (posts++ === 0 ? json({ error: 'Name must be 1 to 100 characters.' }, 400) : json(created())),
-      });
-      renderRoute(`/logwork/${MONTH}`);
-      await within(await openAgent()).findByText('No tokens yet');
-      const form = openCreate();
-      fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'x' } });
-      fireEvent.click(form.getByRole('button', { name: 'Create' }));
-      const alert = await within(screen.getByRole('dialog')).findByRole('alert');
-      expect(alert).toHaveTextContent('Name must be 1 to 100 characters.');
-      fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
-      expect(await screen.findByRole('dialog', { name: 'Token created' })).toBeInTheDocument();
-      expect(callsTo(mock, 'POST /api/personal-tokens')).toHaveLength(2);
-    });
-
-    test('thu hồi: token biến khỏi danh sách', async () => {
-      let revoked = false;
-      const mock = setupAgent([], {
-        [TOKENS]: () => json(revoked ? [token({ id: 'T2', name: 'VS Code' })] : [token(), token({ id: 'T2', name: 'VS Code' })]),
-        'DELETE /api/personal-tokens/T1': () => {
-          revoked = true;
-          return json({ id: 'T1' });
-        },
-      });
-      renderRoute(`/logwork/${MONTH}`);
-      fireEvent.click(await within(await openAgent()).findByRole('button', { name: 'Revoke Claude Code laptop' }));
-      fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Revoke' }));
-      await waitFor(() => expect(within(panel()).queryByText('Claude Code laptop')).not.toBeInTheDocument());
-      expect(within(panel()).getByText('VS Code')).toBeInTheDocument();
-      expect(callsTo(mock, 'DELETE /api/personal-tokens/T1')).toHaveLength(1);
-    });
-
-    test('thu hồi: bấm Revoke mở hộp xác nhận nêu tên token, chưa gọi API', async () => {
-      const mock = setupAgent([token()]);
-      renderRoute(`/logwork/${MONTH}`);
-      fireEvent.click(await within(await openAgent()).findByRole('button', { name: 'Revoke Claude Code laptop' }));
-      const dialog = await screen.findByRole('alertdialog');
-      expect(dialog).toHaveTextContent('Revoke Claude Code laptop?');
-      expect(dialog).toHaveTextContent('stop working immediately');
-      expect(callsTo(mock, 'DELETE /api/personal-tokens/T1')).toHaveLength(0);
-    });
-
-    test('thu hồi: Cancel không gọi API, token vẫn còn', async () => {
-      const mock = setupAgent([token()]);
-      renderRoute(`/logwork/${MONTH}`);
-      fireEvent.click(await within(await openAgent()).findByRole('button', { name: 'Revoke Claude Code laptop' }));
-      fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
-      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
-      expect(within(panel()).getByText('Claude Code laptop')).toBeInTheDocument();
-      expect(callsTo(mock, 'DELETE /api/personal-tokens/T1')).toHaveLength(0);
-    });
-
-    test('thu hồi lỗi: báo lỗi kèm Retry, token vẫn còn; Retry thu hồi lại', async () => {
-      let deletes = 0;
-      setupAgent([token()], {
-        'DELETE /api/personal-tokens/T1': () => (deletes++ === 0 ? json({ error: 'Not found.' }, 404) : json({ id: 'T1' })),
-      });
-      renderRoute(`/logwork/${MONTH}`);
-      fireEvent.click(await within(await openAgent()).findByRole('button', { name: 'Revoke Claude Code laptop' }));
-      fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Revoke' }));
-      const alert = await within(panel()).findByRole('alert');
-      expect(alert).toHaveTextContent('Not found.');
-      expect(within(panel()).getByText('Claude Code laptop')).toBeInTheDocument();
-      fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
-      await waitFor(() => expect(deletes).toBe(2));
-    });
-
-    test('token API báo hết hạn vẫn hiện, có badge "Expired" và ngày hết hạn', async () => {
-      setupAgent([token({ expiresAt: '2026-12-01T02:30:00.000Z', expired: true })]);
-      renderRoute(`/logwork/${MONTH}`);
-      const row = await within(await openAgent()).findByRole('listitem');
-      expect(within(row).getByText('Expired', { selector: '[data-slot="badge"]' })).toBeInTheDocument();
-      expect(row).toHaveTextContent('Expired 01/12/2026');
-    });
+    expect(callsTo(mock, 'GET /api/personal-tokens')).toHaveLength(0);
   });
 });

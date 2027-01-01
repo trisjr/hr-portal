@@ -46,7 +46,12 @@ import { openEvents } from './events.js';
 import { lateReminderMonth, lateReminderPreview, sendLateReminder } from './late-reminders.js';
 import { canReadLogwork, logworkMonth, logworkPeople, parseMonth } from './logwork.js';
 import { permissionsOf } from './permissions.js';
-import { createPersonalAccessToken, listPersonalAccessTokens, PERSONAL_ACCESS_TOKENS_FORBIDDEN } from './personal-access-tokens.js';
+import {
+  createPersonalAccessToken,
+  listPersonalAccessTokens,
+  PERSONAL_ACCESS_TOKENS_FORBIDDEN,
+  type TokenOwner,
+} from './personal-access-tokens.js';
 import { CLICKUP_OWN_ONLY, clickUpWeek, currentIsoWeek, setClickUpSync, syncOwnWeek, type ClickUpSiteDeps } from './clickup-sync.js';
 import { addProject, PROJECT_NOT_FOUND, projectList, reorderProjects, updateProject, type ProjectWrite } from './logwork-projects.js';
 import {
@@ -169,6 +174,8 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
         pending: [],
         dayOff: null,
         shiftsOnLeave: [],
+        timeOff: null,
+        holidays: [],
         sources,
         ...day,
         nextChangeAt: null,
@@ -180,6 +187,15 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       pending: page.pending.map(listItem),
       dayOff: page.dayOff,
       shiftsOnLeave: page.shiftsOnLeave,
+      timeOff: page.timeOff && {
+        ...page.timeOff,
+        next: {
+          ...page.timeOff.next,
+          startsAt: page.timeOff.next.startsAt.toISOString(),
+          checkInOpensAt: page.timeOff.next.checkInOpensAt.toISOString(),
+        },
+      },
+      holidays: page.holidays.map(({ date, name }) => ({ date, name })),
       sources: page.sources,
       ...day,
       nextChangeAt: page.nextChangeAt?.toISOString() ?? null,
@@ -358,7 +374,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
 
   app.get('/api/personal-tokens', async (c) => {
     const store = deps.personalAccessTokens!;
-    const list: PersonalAccessTokenDto[] = await listPersonalAccessTokens({ store, clock: deps.clock }, c.get('viewer').employee!);
+    const list: PersonalAccessTokenDto[] = await listPersonalAccessTokens({ store, clock: deps.clock }, c.get('viewer') as TokenOwner);
     return c.json(list);
   });
 
@@ -366,8 +382,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     const body = await readJsonObject(c.req);
     if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
     const store = deps.personalAccessTokens!;
-    const viewer = c.get('viewer');
-    const result = await createPersonalAccessToken({ store, clock: deps.clock }, viewer.employee!, body, canManageEmployees(viewer));
+    const result = await createPersonalAccessToken({ store, clock: deps.clock }, c.get('viewer') as TokenOwner, body);
     if (result.kind === 'ok') return c.json(result.value);
     return c.json({ error: result.error } satisfies ApiError, result.kind === 'forbidden' ? 403 : 400);
   });
