@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useColorScheme, type ColorSchemePreference } from '@/lib/theme';
 import { useMe } from '@/session';
+import { AgentTokens } from './AgentTokens';
 
 /** Khung một mục của trang: tên và mô tả bên trái, nội dung bên phải; trang hẹp thì xếp chồng. */
 function SettingsSection({ title, description, children }: { title: string; description: ReactNode; children: ReactNode }) {
@@ -51,6 +52,18 @@ function AppearanceSection() {
           </ChoiceRow>
         ))}
       </RadioGroup>
+    </SettingsSection>
+  );
+}
+
+/** Token cá nhân (GLOSSARY) của người xem; chỉ dựng khi server bật MCP và người xem có hồ sơ nhân viên, nên lúc khác không gọi API token. */
+function AgentsSection() {
+  return (
+    <SettingsSection
+      title="AI agents"
+      description="Let Claude Code or GitHub Copilot in VS Code read and add your logwork. Each agent connects with its own personal token."
+    >
+      <AgentTokens />
     </SettingsSection>
   );
 }
@@ -120,6 +133,7 @@ export function SettingsPage() {
       <PageHeader title="Settings" />
       <div className="@container divide-y">
         <AppearanceSection />
+        {me.employee !== null && me.logworkMcpEnabled === true && <AgentsSection />}
         {me.can.manageHrData && <CompanySection />}
       </div>
     </section>
