@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { useColorScheme, type ColorSchemePreference } from '@/lib/theme';
+import { colorSchemeOptions, useColorScheme, type ColorSchemePreference } from '@/lib/theme';
 import { useMe } from '@/session';
 import { AgentTokens } from './AgentTokens';
 import { ClickUpSyncSwitch } from './ClickUpSyncSwitch';
@@ -34,11 +34,6 @@ function SettingsSection({ title, description, children }: { title: string; desc
 /** Cùng hook với menu tài khoản, nên hai nơi luôn hiện một giá trị. */
 function AppearanceSection() {
   const { preference, systemScheme, setPreference } = useColorScheme();
-  const options: [value: ColorSchemePreference, label: string][] = [
-    ['system', `System (${systemScheme === 'dark' ? 'Dark' : 'Light'})`],
-    ['light', 'Light'],
-    ['dark', 'Dark'],
-  ];
   return (
     <SettingsSection title="Appearance" description="Saved in this browser only.">
       <RadioGroup
@@ -47,7 +42,7 @@ function AppearanceSection() {
         aria-label="Appearance"
         className="gap-2 sm:grid-cols-3"
       >
-        {options.map(([value, label]) => (
+        {colorSchemeOptions(systemScheme).map(({ value, label }) => (
           <ChoiceRow key={value} label={label} selected={preference === value} className="bg-card p-3">
             <RadioGroupItem value={value} />
           </ChoiceRow>
@@ -81,7 +76,7 @@ function ClickUpSection() {
   );
 }
 
-interface Integration {
+interface SystemIntegration {
   name: string;
   description: string;
   on: boolean;
@@ -89,7 +84,7 @@ interface Integration {
   link?: { to: string; label: string };
 }
 
-function integrationsFor(me: MeDto): Integration[] {
+function systemIntegrationsFor(me: MeDto): SystemIntegration[] {
   const clickUp = me.clickUpArchiveEnabled === true;
   const timesheet = me.timesheetSyncEnabled === true;
   return [
@@ -119,7 +114,7 @@ function CompanySection() {
   return (
     <SettingsSection title="Company" description="Connections shared by the whole company. Only the system operator can turn these on or off.">
       <ul className="divide-y rounded-md border bg-card">
-        {integrationsFor(me).map(({ name, description, on, link }) => (
+        {systemIntegrationsFor(me).map(({ name, description, on, link }) => (
           <li key={name} className="px-3.5 py-3">
             <div className="flex items-start justify-between gap-3">
               <h3 className="text-[0.9375rem] leading-snug">{name}</h3>

@@ -443,6 +443,7 @@ describe('ClickUp', () => {
   const section = () => within(screen.getByRole('region', { name: 'ClickUp' }));
   const findToggle = () => screen.findByRole('switch', { name: 'Sync to ClickUp' });
   const toggle = () => screen.getByRole('switch', { name: 'Sync to ClickUp' });
+  const lock = () => screen.getByRole('button', { name: 'Off, locked: Sync to ClickUp' });
 
   function openSync(sync: ClickUpSyncWeekDto, extra: Parameters<typeof mockApi>[0] = {}, me: MeDto = memberMe) {
     return openSettings({ ...me, ...ARCHIVE_ON }, { [SYNC]: () => json(sync), ...extra });
@@ -523,19 +524,20 @@ describe('ClickUp', () => {
     expect(section().queryByText(/^Synced/)).not.toBeInTheDocument();
   });
 
-  test('không có Unit hay Folder: công tắc khóa và ghi lý do', async () => {
+  test('không có Unit hay Folder: icon khóa thay công tắc, lý do ở dòng chữ và ở tooltip khi focus', async () => {
     await openSync(week({ blockedReason: NO_FOLDER }));
-    expect(await findToggle()).toBeDisabled();
-    expect(toggle()).toHaveAccessibleDescription(NO_FOLDER);
-    // Rê chuột lên cả vùng công tắc (công tắc disabled không nhận hover) cũng thấy lý do.
-    expect(toggle().closest('label')).toHaveAttribute('title', NO_FOLDER);
-    expect(toggle().closest('label')).toHaveTextContent('Off');
+    expect(await section().findByText(NO_FOLDER)).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(lock()).toHaveAccessibleDescription(NO_FOLDER);
+    expect(section().getByText('Off')).toBeInTheDocument();
+    lock().focus();
+    expect(lock()).toHaveFocus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(`Off. ${NO_FOLDER}`);
   });
 
   test('công tắc có chữ trạng thái cạnh nó: Off, bật xong thành On', async () => {
     await openSync(week(), { [PUT]: () => json(synced) });
     expect((await findToggle()).closest('label')).toHaveTextContent('Off');
-    expect(toggle().closest('label')).not.toHaveAttribute('title');
     fireEvent.click(toggle());
     await waitFor(() => expect(toggle().closest('label')).toHaveTextContent('On'));
   });
@@ -547,7 +549,8 @@ describe('ClickUp', () => {
     expect(await findToggle()).toBeEnabled();
     expect(section().getByText(NO_FOLDER)).toBeInTheDocument();
     fireEvent.click(toggle());
-    await waitFor(() => expect(toggle()).toBeDisabled());
+    await waitFor(() => expect(lock()).toBeInTheDocument());
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     expect(bodyOf(callsTo(mock, PUT)[0]!)).toEqual({ enabled: false });
   });
 
@@ -556,6 +559,42 @@ describe('ClickUp', () => {
     fireEvent.click(await findToggle());
     expect(await section().findByRole('alert')).toHaveTextContent('Your Unit has no ClickUp Folder yet.');
     expect(toggle()).not.toBeChecked();
+  });
+
+  /** PUT lỗi; `GET` lần đầu trả `before`, các lần sau trả `reread`. */
+  function openFailedPut(before: ClickUpSyncWeekDto, reread: () => Response) {
+    let loads = 0;
+    return openSync(before, {
+      [SYNC]: () => (loads++ === 0 ? json(before) : reread()),
+      [PUT]: () => json({ error: 'Server error.' }, 500),
+    });
+  }
+
+  test('bật lỗi nhưng server đã lưu: đọc lại thấy đang bật, giữ lỗi, không coi lần sync cũ là kết quả mới', async () => {
+    const mock = await openFailedPut(week(), () => json(synced));
+    fireEvent.click(await findToggle());
+    expect(await section().findByRole('alert')).toHaveTextContent('Server error.');
+    expect(toggle()).toBeChecked();
+    expect(toggle().closest('label')).toHaveTextContent('On');
+    expect(section().queryByText(/^Synced/)).not.toBeInTheDocument();
+    expect(section().queryByText('Saving…')).not.toBeInTheDocument();
+    expect(callsTo(mock, SYNC)).toHaveLength(2);
+  });
+
+  test('bật lỗi, đọc lại thấy vừa bị khóa: hiện khóa kèm lý do và lỗi', async () => {
+    await openFailedPut(week(), () => json(week({ blockedReason: NO_FOLDER })));
+    fireEvent.click(await findToggle());
+    expect(await section().findByRole('alert')).toHaveTextContent('Server error.');
+    expect(lock()).toHaveAccessibleDescription(NO_FOLDER);
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  test('tắt lỗi và đọc lại cũng lỗi: giữ trạng thái trước và lỗi của lượt ghi', async () => {
+    await openFailedPut(synced, () => json({ error: 'Read failed.' }, 500));
+    fireEvent.click(await findToggle());
+    expect(await section().findByRole('alert')).toHaveTextContent('Server error.');
+    expect(toggle()).toBeChecked();
+    expect(section().queryByText('Read failed.')).not.toBeInTheDocument();
   });
 
   test('đang tải: mục hiện skeleton, chưa có công tắc', async () => {

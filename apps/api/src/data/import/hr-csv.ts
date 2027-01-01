@@ -143,7 +143,7 @@ export function parseEmployeeRows(table: string[][], units: CatalogUnit[] | null
       endDate: r.optionalDate('EndDate'),
       unitHistory: r.optional('UnitHistory'),
       shortName: r.optional('ShortName'),
-      // Không có cột trong file: người đó tự bật trên trang Logwork; import giữ giá trị cũ (`importEmployees`).
+      // Không có cột trong file: người đó tự bật trên trang Settings; import giữ giá trị cũ (`importEmployees`).
       clickUpSyncEnabled: false,
     };
     const first = seen.get(personnelId);
@@ -167,7 +167,7 @@ export function parseEmployeeRows(table: string[][], units: CatalogUnit[] | null
 
 /**
  * `import:hr` ghi đè người đã có theo `rows` (đọc từ `text`), nhưng giữ Sync ClickUp (file không bao giờ có cột này,
- * người đó tự bật trên trang Logwork) và giữ tên ngắn khi file không có cột `ShortName`. Người mới giữ nguyên dòng.
+ * người đó tự bật trên trang Settings) và giữ tên ngắn khi file không có cột `ShortName`. Người mới giữ nguyên dòng.
  */
 export function keepExistingFields(
   text: string,

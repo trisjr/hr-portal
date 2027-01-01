@@ -62,9 +62,15 @@ import {
 import { Toaster } from '@/components/ui/sonner';
 import { initialsOf } from '@/lib/format';
 import { ROLE_LABELS } from '@/lib/labels';
-import { useColorScheme, type ColorSchemePreference } from '@/lib/theme';
+import { colorSchemeOptions, useColorScheme, type ColorSchemePreference } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
+
+const COLOR_SCHEME_ICONS: Record<ColorSchemePreference, ComponentType<SVGProps<SVGSVGElement>>> = {
+  system: MonitorIcon,
+  light: SunIcon,
+  dark: MoonIcon,
+};
 
 export interface NavItem {
   to: string;
@@ -258,7 +264,6 @@ function MobileBottomNav({ items }: { items: NavItem[] }) {
 function UserProfileMenu({ me, displayName, roleText }: { me: MeDto; displayName: string; roleText: string }) {
   const { preference, systemScheme, setPreference } = useColorScheme();
   const initials = initialsOf(displayName);
-  const systemHint = systemScheme === 'dark' ? 'Dark' : 'Light';
 
   return (
     <DropdownMenu>
@@ -302,18 +307,15 @@ function UserProfileMenu({ me, displayName, roleText }: { me: MeDto; displayName
           value={preference}
           onValueChange={(value) => setPreference(value as ColorSchemePreference)}
         >
-          <DropdownMenuRadioItem value="system" className="gap-2">
-            <MonitorIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            <span>System ({systemHint})</span>
-          </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="light" className="gap-2">
-            <SunIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            <span>Light</span>
-          </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="dark" className="gap-2">
-            <MoonIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            <span>Dark</span>
-          </DropdownMenuRadioItem>
+          {colorSchemeOptions(systemScheme).map(({ value, label }) => {
+            const Icon = COLOR_SCHEME_ICONS[value];
+            return (
+              <DropdownMenuRadioItem key={value} value={value} className="gap-2">
+                <Icon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                <span>{label}</span>
+              </DropdownMenuRadioItem>
+            );
+          })}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
