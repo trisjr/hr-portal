@@ -26,32 +26,32 @@ async function renderShell(me: MeDto, path = '/') {
   return within(nav).getAllByRole('link').map((a) => a.textContent);
 }
 
-test('không có quyền nào: chỉ Today và Logwork khi có hồ sơ', async () => {
-  expect(await renderShell(viewer())).toEqual(['Today', 'Logwork']);
+test('không có quyền nào: chỉ Today, Logwork và Settings khi có hồ sơ', async () => {
+  expect(await renderShell(viewer())).toEqual(['Today', 'Logwork', 'Settings']);
 });
 
-test('không có quyền nào và không có hồ sơ: chỉ Today', async () => {
-  expect(await renderShell({ ...viewer(), employee: null })).toEqual(['Today']);
+test('không có quyền nào và không có hồ sơ: chỉ Today và Settings', async () => {
+  expect(await renderShell({ ...viewer(), employee: null })).toEqual(['Today', 'Settings']);
 });
 
 test('adminRights mở Approvals, Proxy punch, Export timesheet và Logwork projects', async () => {
-  expect(await renderShell(viewer({ adminRights: true }))).toEqual(['Today', 'Logwork', 'Approvals', 'Proxy punch', 'Export timesheet', 'Logwork projects']);
+  expect(await renderShell(viewer({ adminRights: true }))).toEqual(['Today', 'Logwork', 'Settings', 'Approvals', 'Proxy punch', 'Export timesheet', 'Logwork projects']);
 });
 
 test('manageHrData mở Employees, Units và Holidays', async () => {
-  expect(await renderShell(viewer({ manageHrData: true }))).toEqual(['Today', 'Logwork', 'Employees', 'Units', 'Holidays']);
+  expect(await renderShell(viewer({ manageHrData: true }))).toEqual(['Today', 'Logwork', 'Settings', 'Employees', 'Units', 'Holidays']);
 });
 
 test('seeReports mở Overview và Reports', async () => {
-  expect(await renderShell(viewer({ seeReports: true }))).toEqual(['Today', 'Logwork', 'Overview', 'Reports']);
+  expect(await renderShell(viewer({ seeReports: true }))).toEqual(['Today', 'Logwork', 'Settings', 'Overview', 'Reports']);
 });
 
 test('seeAttendanceDetail mở Attendance detail', async () => {
-  expect(await renderShell(viewer({ seeAttendanceDetail: true }))).toEqual(['Today', 'Logwork', 'Attendance detail']);
+  expect(await renderShell(viewer({ seeAttendanceDetail: true }))).toEqual(['Today', 'Logwork', 'Settings', 'Attendance detail']);
 });
 
-test('đủ mọi quyền: mười hai mục theo thứ tự nhóm', async () => {
-  expect(await renderShell(viewer(ALL))).toEqual(['Today', 'Logwork', 'Overview', 'Approvals', 'Attendance detail', 'Proxy punch', 'Export timesheet', 'Employees', 'Units', 'Holidays', 'Logwork projects', 'Reports']);
+test('đủ mọi quyền: mười ba mục theo thứ tự nhóm', async () => {
+  expect(await renderShell(viewer(ALL))).toEqual(['Today', 'Logwork', 'Settings', 'Overview', 'Approvals', 'Attendance detail', 'Proxy punch', 'Export timesheet', 'Employees', 'Units', 'Holidays', 'Logwork projects', 'Reports']);
 });
 
 test('Attendance detail trỏ tới /chi-tiet-cham-cong, breadcrumb Attendance detail', async () => {
@@ -64,7 +64,7 @@ test('Attendance detail trỏ tới /chi-tiet-cham-cong, breadcrumb Attendance d
 
 test('owner không có employee vẫn thấy Employees và Reports, hiện UPN thay tên', async () => {
   const names = await renderShell(ownerMe);
-  expect(names).toEqual(['Today', 'Overview', 'Employees', 'Units', 'Holidays', 'Reports']);
+  expect(names).toEqual(['Today', 'Settings', 'Overview', 'Employees', 'Units', 'Holidays', 'Reports']);
   expect(screen.getByText('owner@x.vn')).toBeInTheDocument();
 });
 
@@ -82,6 +82,12 @@ test('Logwork trỏ tới /logwork, đang chọn ở mọi tháng, breadcrumb Lo
   expect(link).toHaveAttribute('href', '/logwork');
   expect(link).toHaveAttribute('aria-current', 'page');
   expect(within(screen.getByRole('navigation', { name: 'breadcrumb' })).getByText('Logwork')).toBeInTheDocument();
+});
+
+test('Settings là mục cuối của nhóm Personal', async () => {
+  await renderShell(viewer(ALL));
+  const personal = screen.getByText('Personal').closest('[data-sidebar="group"]') as HTMLElement;
+  expect(within(personal).getAllByRole('link').map((a) => a.textContent)).toEqual(['Today', 'Logwork', 'Settings']);
 });
 
 test('mục của trang đang mở có aria-current, hiển thị breadcrumb và form Sign out POST /auth/logout', async () => {

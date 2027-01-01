@@ -12,6 +12,7 @@ import { LogworkMonthRedirect, LogworkPage } from './pages/Logwork';
 import { NotFoundPage } from './pages/NotFound';
 import { OverviewPage } from './pages/overview/OverviewPage';
 import { DayReportPage, ReportRedirect, WeekReportPage } from './pages/Report';
+import { SettingsPage } from './pages/Settings';
 import { TodayPage } from './pages/Today';
 import { UnitsPage } from './pages/Units';
 import { SessionProvider } from './session';
@@ -23,6 +24,7 @@ export const routes: RouteObject[] = [
       { path: '/', element: <TodayPage /> },
       { path: '/logwork', element: <LogworkPage /> },
       { path: '/logwork/:month', element: <LogworkMonthRedirect /> },
+      { path: '/cai-dat', element: <SettingsPage /> },
       { path: '/duyet', element: <ApprovalsPage /> },
       { path: '/duyet/:id', element: <ApprovalPage /> },
       { path: '/chi-tiet-cham-cong', element: <AttendanceDetailPage /> },
