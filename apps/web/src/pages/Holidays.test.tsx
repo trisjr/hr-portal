@@ -132,10 +132,9 @@ test('mở ở năm hiện tại; ngày liền nhau cùng tên gộp một dòng
   renderRoute(PATH);
   const rows = within(await table()).getAllByRole('row');
   expect(rows).toHaveLength(3);
-  expect(within(rows[1]!).getByText('30/04/2026 – 01/05/2026')).toBeInTheDocument();
+  expect(rows[1]).toHaveTextContent('Thu 30/04 – Fri 01/05');
   expect(within(rows[1]!).getByText('2 days')).toBeInTheDocument();
-  expect(within(rows[2]!).getByText('31/12/2026')).toBeInTheDocument();
-  expect(within(rows[2]!).getByText('1 day')).toBeInTheDocument();
+  expect(within(rows[2]!).getByText('Thu 31/12')).toBeInTheDocument();
   expect(screen.getByText('2026')).toBeInTheDocument();
   expect(callsTo(mock, 'GET /api/holidays?year=2026')).toHaveLength(1);
 });
@@ -145,20 +144,39 @@ test('cùng tên nhưng có khoảng trống giữa các ngày: hai dòng', asyn
   renderRoute(PATH);
   const rows = within(await table()).getAllByRole('row');
   expect(rows).toHaveLength(3);
-  expect(within(rows[1]!).getByText('29/12/2026')).toBeInTheDocument();
-  expect(within(rows[2]!).getByText('31/12/2026')).toBeInTheDocument();
+  expect(within(rows[1]!).getByText('Tue 29/12')).toBeInTheDocument();
+  expect(within(rows[2]!).getByText('Thu 31/12')).toBeInTheDocument();
 });
 
 test('dòng nhiều ngày mở ra liệt kê từng ngày; dòng một ngày không có nút mở', async () => {
   setup({ '2026': [day('2026-12-28', 'Tết'), day('2026-12-29', 'Tết'), day('2026-12-30', 'Tết'), day('2026-12-31', 'Tất niên')] });
   renderRoute(PATH);
-  const toggle = within(await rowOf('Tết')).getByRole('button', { name: 'Show days of Tết' });
+  const toggle = within(await rowOf('Tết')).getByRole('button', { name: 'Mon 28/12 – Wed 30/12 3 days' });
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  expect(screen.queryByText('Monday, 28/12/2026')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Delete Monday, 28/12/2026' })).not.toBeInTheDocument();
   fireEvent.click(toggle);
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  for (const d of ['Monday, 28/12/2026', 'Tuesday, 29/12/2026', 'Wednesday, 30/12/2026']) expect(screen.getByText(d)).toBeInTheDocument();
-  expect(within(await rowOf('Tất niên')).queryByRole('button', { name: /days of/ })).not.toBeInTheDocument();
+  for (const d of ['Monday, 28/12/2026', 'Tuesday, 29/12/2026', 'Wednesday, 30/12/2026']) {
+    expect(screen.getByRole('button', { name: `Delete ${d}` })).toBeInTheDocument();
+  }
+  expect(within(await rowOf('Tất niên')).queryByRole('button', { expanded: false })).not.toBeInTheDocument();
+});
+
+test('lịch tuần của dòng: ngày đầu đứng đúng cột thứ; ngày đã khóa chỉ đọc, ngày còn sửa được là nút xóa', async () => {
+  setup({ '2026': [day('2026-10-31', 'Nghỉ công ty', false), day('2026-11-01', 'Nghỉ công ty'), day('2026-11-02', 'Nghỉ công ty')] });
+  renderRoute(PATH);
+  const row = await rowOf('Nghỉ công ty');
+  expect(within(row).getByText('Partly read-only')).toBeInTheDocument();
+  fireEvent.click(within(row).getByRole('button', { name: /3 days/ }));
+  const days = within(row).getAllByRole('listitem');
+  expect(days).toHaveLength(3);
+  // 31/10/2026 là Thứ 7: cột 6 của lịch T2–CN.
+  expect(days[0]).toHaveStyle({ gridColumnStart: '6' });
+  expect(within(days[0]!).getByText('Saturday, 31/10/2026, read-only')).toBeInTheDocument();
+  expect(within(row).getAllByRole('button', { name: /^Delete/ }).map((b) => b.getAttribute('aria-label'))).toEqual([
+    'Delete Sunday, 01/11/2026',
+    'Delete Monday, 02/11/2026',
+  ]);
 });
 
 test('đổi năm tải Ngày lễ của năm đó', async () => {
@@ -181,12 +199,12 @@ test('năm không có Ngày lễ: EmptyState', async () => {
   expect(screen.queryByRole('region', { name: 'Holiday list' })).not.toBeInTheDocument();
 });
 
-test('dòng ngoài khung sửa được ghi Read-only kèm lý do; dòng còn sửa được thì không', async () => {
+test('dòng ngoài khung sửa được ghi Read-only, lý do ghi một lần dưới bảng; dòng còn sửa được thì không', async () => {
   setup({ '2026': [day('2026-09-02', 'Quốc khánh', false), day('2026-12-31', 'Tất niên')] });
   renderRoute(PATH);
   const locked = await rowOf('Quốc khánh');
   expect(within(locked).getByText('Read-only')).toBeInTheDocument();
-  expect(within(locked).getByText('Before the previous month. Attendance for these days is no longer recomputed.')).toBeInTheDocument();
+  expect(screen.getByText('Read-only days are before the previous month. Their attendance is no longer recomputed.')).toBeInTheDocument();
   expect(within(await rowOf('Tất niên')).queryByText('Read-only')).not.toBeInTheDocument();
 });
 
@@ -238,7 +256,7 @@ describe('thêm Ngày lễ', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(bodyOf(callsTo(mock, 'POST /api/holidays')[0]!)).toEqual({ from: '2026-12-24', to: '2026-12-25', name: 'Giáng sinh' });
     const row = await within(await table()).findByText('Giáng sinh');
-    expect(within(row.closest('tr')!).getByText('24/12/2026 – 25/12/2026')).toBeInTheDocument();
+    expect(row.closest('tr')).toHaveTextContent('Thu 24/12 – Fri 25/12');
   });
 
   test('lỗi của API hiện trong form, dialog vẫn mở', async () => {
@@ -387,15 +405,15 @@ describe('xóa Ngày lễ', () => {
   test('xóa một ngày trong dòng đã mở: chỉ gửi ngày đó, dòng tách làm hai', async () => {
     const mock = setup({ '2026': [day('2026-12-28', 'Tết'), day('2026-12-29', 'Tết'), day('2026-12-30', 'Tết')] });
     renderRoute(PATH);
-    fireEvent.click(within(await rowOf('Tết')).getByRole('button', { name: 'Show days of Tết' }));
+    fireEvent.click(within(await rowOf('Tết')).getByRole('button', { name: /3 days/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete Tuesday, 29/12/2026' }));
     const confirm = await screen.findByRole('alertdialog', { name: 'Delete Tết on 29/12/2026?' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(callsTo(mock, 'DELETE /api/holidays')).toHaveLength(1));
     expect(bodyOf(callsTo(mock, 'DELETE /api/holidays')[0]!)).toEqual({ dates: ['2026-12-29'] });
     await waitFor(() => expect(within(screen.getByRole('region', { name: 'Holiday list' })).getAllByRole('row')).toHaveLength(3));
-    expect(screen.getByText('28/12/2026')).toBeInTheDocument();
-    expect(screen.getByText('30/12/2026')).toBeInTheDocument();
+    expect(screen.getByText('Mon 28/12')).toBeInTheDocument();
+    expect(screen.getByText('Wed 30/12')).toBeInTheDocument();
   });
 
   test('có hôm nay hoặc ngày đã qua: hộp xác nhận nói rõ hệ quả và nhắc xuất lại tháng đã chốt; hủy thì không gửi', async () => {
@@ -436,11 +454,11 @@ describe('Ngày làm thay', () => {
     const rows = within(await swapTable()).getAllByRole('row');
     expect(rows).toHaveLength(3);
     const locked = await swapRow('Làm bù Quốc khánh');
-    expect(within(locked).getByText('Saturday, 10/10/2026')).toBeInTheDocument();
+    expect(within(locked).getByText('Sat 10/10')).toBeInTheDocument();
     expect(within(locked).getByText('Read-only')).toBeInTheDocument();
     expect(within(locked).queryByRole('button', { name: /Rename|Delete/ })).not.toBeInTheDocument();
     const open = await swapRow('Làm bù Tết');
-    expect(within(open).getByText('Saturday, 19/12/2026')).toBeInTheDocument();
+    expect(within(open).getByText('Sat 19/12')).toBeInTheDocument();
     expect(within(open).getByRole('button', { name: 'Rename Làm bù Tết' })).toBeInTheDocument();
   });
 
