@@ -2,12 +2,12 @@ import type { MeDto } from '@hr-portal/contract';
 import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { ChoiceRow } from '@/components/FormField';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { colorSchemeOptions, useColorScheme, type ColorSchemePreference } from '@/lib/theme';
+import { colorSchemeOptions, useColorScheme, type ColorSchemePreference, type ResolvedColorScheme } from '@/lib/theme';
+import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
 import { AgentTokens } from './AgentTokens';
 import { ClickUpSyncSwitch } from './ClickUpSyncSwitch';
@@ -31,6 +31,29 @@ function SettingsSection({ title, description, children }: { title: string; desc
   );
 }
 
+/** Trang Today thu nhỏ bằng token thật của `scheme`: menu, thanh hai ca (sáng đã ghi, chiều đang làm) và nút chấm công. */
+function ThemePreview({ scheme, className }: { scheme: ResolvedColorScheme; className?: string }) {
+  return (
+    <span data-theme-preview={scheme} className={cn('absolute inset-0 flex bg-background', className)}>
+      <span className="flex w-1/4 flex-col gap-1.5 border-r bg-sidebar p-2">
+        <span className="h-1 bg-primary-ink" />
+        <span className="h-1 w-3/4 bg-module" />
+        <span className="h-1 w-3/4 bg-module" />
+      </span>
+      <span className="flex flex-1 flex-col gap-1.5 p-2 sm:gap-2 sm:p-3">
+        <span className="h-1.5 w-2/5 bg-foreground" />
+        <span className="flex flex-1 flex-col justify-between rounded-sm border bg-card p-1.5 sm:p-2">
+          <span className="h-1 bg-info sm:h-1.5" />
+          <span className="flex h-1 bg-module sm:h-1.5">
+            <span className="w-2/5 bg-info" />
+          </span>
+          <span className="h-2 rounded-sm border border-primary-edge bg-primary sm:h-3" />
+        </span>
+      </span>
+    </span>
+  );
+}
+
 /** Cùng hook với menu tài khoản, nên hai nơi luôn hiện một giá trị. */
 function AppearanceSection() {
   const { preference, systemScheme, setPreference } = useColorScheme();
@@ -40,12 +63,23 @@ function AppearanceSection() {
         value={preference}
         onValueChange={(value) => setPreference(value as ColorSchemePreference)}
         aria-label="Appearance"
-        className="gap-2 sm:grid-cols-3"
+        className="grid-cols-3 gap-2 sm:gap-3"
       >
         {colorSchemeOptions(systemScheme).map(({ value, label }) => (
-          <ChoiceRow key={value} label={label} selected={preference === value} className="bg-card p-3">
-            <RadioGroupItem value={value} />
-          </ChoiceRow>
+          <label
+            key={value}
+            className="cursor-pointer overflow-hidden rounded-md border border-input bg-card transition-colors hover:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring has-data-[state=checked]:border-primary-edge has-data-[state=checked]:ring-1 has-data-[state=checked]:ring-primary-edge"
+          >
+            {/* System: nửa trái sáng, nửa phải tối, vì nó theo thiết bị. */}
+            <span aria-hidden="true" className="relative block h-16 border-b sm:h-24">
+              <ThemePreview scheme={value === 'dark' ? 'dark' : 'light'} />
+              {value === 'system' && <ThemePreview scheme="dark" className="[clip-path:inset(0_0_0_50%)]" />}
+            </span>
+            <span className="flex items-start gap-1.5 p-2 text-xs font-medium sm:gap-2.5 sm:px-3 sm:py-2.5 sm:text-sm">
+              <RadioGroupItem value={value} className="sm:mt-0.5" />
+              {label}
+            </span>
+          </label>
         ))}
       </RadioGroup>
     </SettingsSection>
