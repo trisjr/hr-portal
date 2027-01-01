@@ -163,14 +163,14 @@ test('sắp xếp: chuyển xuống gửi đủ id theo thứ tự mới; dòng 
 });
 
 describe('Mã ClickUp (#244)', () => {
-  test('danh sách có cột Code, trống khi dự án chưa có mã', async () => {
+  test('danh sách có cột Code, ghi "No code" khi dự án chưa có mã', async () => {
     setup([project('1', 'Backend Development', true, 'BE'), project('2', 'Internal')]);
     renderRoute(PATH);
     const t = await table();
     expect(within(t).getByRole('columnheader', { name: 'Code' })).toBeInTheDocument();
     const codeCell = (row: HTMLElement) => within(row).getAllByRole('cell')[0]!;
     expect(codeCell(await rowOf('Backend Development'))).toHaveTextContent(/^BE$/);
-    expect(codeCell(await rowOf('Internal'))).toHaveTextContent(/^$/);
+    expect(codeCell(await rowOf('Internal'))).toHaveTextContent(/^No code$/);
   });
 
   test('thêm dự án kèm mã: gửi tên và mã', async () => {

@@ -95,7 +95,7 @@ function ProjectDialog({ target, onClose, onSaved }: { target: ProjectTarget | n
           <DialogDescription>
             {editing
               ? 'Logwork lines already entered keep the old name.'
-              : 'New projects appear at the end of the list on the Check-out logwork form.'}
+              : 'New projects appear at the end of the list on the logwork form.'}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
@@ -139,6 +139,44 @@ function ProjectDialog({ target, onClose, onSaved }: { target: ProjectTarget | n
   );
 }
 
+/**
+ * Dạng xếp chồng gọn của bảng này: hàng đầu là tên kèm mô tả và công tắc, hàng dưới là mã, nhóm chat và các nút. Bốn cột
+ * lưới để cụm nút rộng hơn công tắc mà không ép tên.
+ */
+const STACK_GRID =
+  '@max-[36rem]:[&_tbody_tr]:grid-cols-[auto_minmax(0,1fr)_auto_auto]! @max-[36rem]:[&_tbody_tr]:gap-x-1.5! @max-[36rem]:[&_tbody_tr]:pb-1! ' +
+  '@max-[36rem]:[&_[data-label=Name]]:[grid-area:1/1/auto/4] ' +
+  '@max-[36rem]:[&_[data-label=Status]]:[grid-area:1/4]! ' +
+  '@max-[36rem]:[&_[data-label=Code]]:[grid-area:2/1]! @max-[36rem]:[&_[data-label=Code]]:self-center ' +
+  "@max-[36rem]:[&_[data-label='Teams_chat']]:[grid-area:2/2]! @max-[36rem]:[&_[data-label='Teams_chat']]:self-center @max-[36rem]:[&_[data-label='Teams_chat']]:truncate! " +
+  "@max-[36rem]:[&_td[data-label='']]:[grid-area:2/3/auto/5]!";
+
+/** Nút của dòng: icon Muted Gray để tên nổi lên; dạng xếp chồng thì vùng chạm 44px. */
+const ROW_ACTION = 'text-muted-foreground @max-[36rem]:size-11';
+
+/** Tên và mô tả. Ô tiêu đề dòng mang label-caps của TableHead nên đặt lại kiểu chữ: tên và tiếng Việt không in hoa. */
+function ProjectName({ project: p }: { project: LogworkProjectDto }) {
+  return (
+    <div className="font-sans text-sm font-medium tracking-normal whitespace-normal normal-case">
+      <span className="@max-[36rem]:font-display @max-[36rem]:text-base @max-[36rem]:leading-6 @max-[36rem]:font-semibold">{p.name}</span>
+      {p.description !== null && (
+        // Dài thì "...": một dòng trong bảng, hai dòng khi xếp chồng vì cảm ứng không rê chuột xem đủ được. Chữ đầy đủ vẫn
+        // nằm trong DOM nên trình đọc màn hình đọc hết.
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <p className="line-clamp-1 max-w-xl text-[13px] leading-5 font-normal text-muted-foreground @max-[36rem]:line-clamp-2">
+              {p.description}
+            </p>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" align="start" className="max-w-sm whitespace-pre-line">
+            {p.description}
+          </TooltipContent>
+        </Tooltip>
+      )}
+    </div>
+  );
+}
+
 function ProjectTable({
   projects,
   busy,
@@ -157,39 +195,56 @@ function ProjectTable({
       caption="Logwork projects"
       columns={['Name', 'Code', 'Teams chat', 'Status', '']}
       rowHeader
-      stack
+      stack="compact"
+      className={STACK_GRID}
       rows={projects.map((p, i) => [
-        <>
-          {p.name}
-          {p.description !== null && (
-            // Một dòng, dài thì "..."; rê chuột xem đủ. Chữ đầy đủ vẫn nằm trong DOM nên trình đọc màn hình đọc hết.
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <p className="max-w-md truncate text-xs font-normal text-muted-foreground">{p.description}</p>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" align="start" className="max-w-sm whitespace-pre-line">
-                {p.description}
-              </TooltipContent>
-            </Tooltip>
-          )}
-        </>,
-        p.code ?? '',
-        p.chatId === null ? '' : <Badge variant="secondary">Connected</Badge>,
-        <Switch checked={p.active} disabled={busy} aria-label={`Active: ${p.name}`} onCheckedChange={() => onToggle(p)} />,
-        <div className="flex justify-end gap-1">
-          <Button variant="ghost" size="icon" aria-label={`Move ${p.name} up`} disabled={busy || i === 0} onClick={() => onMove(i, -1)}>
+        <ProjectName project={p} />,
+        // Chưa có mã thì agent AI không ghi logwork vào dự án được, nên ghi rõ thay vì để trống.
+        p.code === null ? (
+          <span className="text-[13px] text-muted-foreground">No code</span>
+        ) : (
+          <span className="font-mono text-[13px]">{p.code}</span>
+        ),
+        // Xếp chồng thì không còn tên cột: có nhóm chat ghi "Teams chat" cạnh mã, chưa có thì không ghi gì.
+        p.chatId === null ? (
+          <span className="text-muted-foreground @max-[36rem]:hidden">—</span>
+        ) : (
+          <>
+            <Badge variant="secondary" className="@max-[36rem]:hidden">
+              Connected
+            </Badge>
+            <span className="hidden text-[13px] text-muted-foreground @max-[36rem]:inline">· Teams chat</span>
+          </>
+        ),
+        // Label bọc ngoài để vùng chạm cao 44px khi xếp chồng; lề âm để công tắc ngang dòng tên. Dạng này không có tên cột
+        // nên công tắc đang tắt có chữ đi kèm.
+        <label className="inline-flex cursor-pointer items-center gap-2 @max-[36rem]:-mt-2.5 @max-[36rem]:min-h-11 @max-[36rem]:pl-2">
+          {!p.active && <span className="hidden text-[13px] text-muted-foreground @max-[36rem]:inline">Inactive</span>}
+          <Switch checked={p.active} disabled={busy} aria-label={`Active: ${p.name}`} onCheckedChange={() => onToggle(p)} />
+        </label>,
+        // Lề âm: icon cuối thẳng mép phải với công tắc.
+        <div className="flex justify-end gap-1 @max-[36rem]:-mr-3.5 @max-[36rem]:gap-0">
+          <Button
+            variant="ghost"
+            size="icon"
+            className={ROW_ACTION}
+            aria-label={`Move ${p.name} up`}
+            disabled={busy || i === 0}
+            onClick={() => onMove(i, -1)}
+          >
             <ArrowUpIcon aria-hidden="true" />
           </Button>
           <Button
             variant="ghost"
             size="icon"
+            className={ROW_ACTION}
             aria-label={`Move ${p.name} down`}
             disabled={busy || i === projects.length - 1}
             onClick={() => onMove(i, 1)}
           >
             <ArrowDownIcon aria-hidden="true" />
           </Button>
-          <Button variant="ghost" size="icon" aria-label={`Edit ${p.name}`} disabled={busy} onClick={() => onEdit(p)}>
+          <Button variant="ghost" size="icon" className={ROW_ACTION} aria-label={`Edit ${p.name}`} disabled={busy} onClick={() => onEdit(p)}>
             <PencilIcon aria-hidden="true" />
           </Button>
         </div>,
@@ -234,9 +289,9 @@ function ProjectsContent() {
       <PageHeader
         title="Logwork projects"
         badge={state.status === 'ready' ? <Badge variant="secondary">{state.data.filter((p) => p.active).length} active</Badge> : undefined}
-        description="Projects employees choose from when they enter logwork on the Check-out screen. Inactive projects are hidden from the form; lines already entered keep them."
+        description="People pick from this list, in this order, when they enter logwork. Inactive projects are hidden; lines already entered keep their project."
         actions={
-          <Button onClick={() => setDialog({ kind: 'add' })}>
+          <Button className="max-md:h-11" onClick={() => setDialog({ kind: 'add' })}>
             <PlusIcon aria-hidden="true" />
             Add project
           </Button>
@@ -247,7 +302,7 @@ function ProjectsContent() {
       {state.status === 'ready' &&
         (state.data.length === 0 ? (
           <EmptyState title="No logwork projects yet" icon={<TagsIcon className="size-5" aria-hidden="true" />}>
-            Add a project so employees can enter logwork on the Check-out screen.
+            Add a project so employees can enter logwork.
           </EmptyState>
         ) : (
           <ProjectTable
