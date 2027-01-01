@@ -138,6 +138,17 @@ describe('tạo và liệt kê token', () => {
     expect(await (await api('GET', '/api/personal-tokens', ADMIN)).json()).toEqual([]);
   });
 
+  test('danh sách chỉ ghi quyền đang có hiệu lực: chủ thôi là Admin thì mất quyền Ngày lễ và dự án, giữ quyền gửi; là Admin lại thì có lại', async () => {
+    const { t, api, createToken } = await setupMcpServer({ now: NOW });
+    const { token } = await createToken(ADMIN, { canSendMessages: true, canManageHolidays: true, canManageProjects: true });
+    const list = async () => (await api('GET', '/api/personal-tokens', ADMIN)).json();
+    const admin = t.employee('TNM020');
+    t.repos.employees.update(admin.id, { role: 'Member' });
+    expect(await list()).toEqual([{ ...token, canManageHolidays: false, canManageProjects: false }]);
+    t.repos.employees.update(admin.id, { role: admin.role });
+    expect(await list()).toEqual([token]);
+  });
+
   test('token tới giờ hết hạn theo đồng hồ của service vẫn trong danh sách, có expired', async () => {
     const { t, api, createToken } = await setupMcpServer({ now: NOW });
     const created = await createToken(MEMBER, { days: 30 });

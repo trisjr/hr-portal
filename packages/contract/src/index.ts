@@ -176,7 +176,8 @@ export interface LogworkMonthDto {
 
 /**
  * Một token cá nhân của người xem (`GET /api/personal-tokens`, ADR 0010). Không bao giờ có token hay hash của nó.
- * Token đã thu hồi không còn trong danh sách; token hết hạn vẫn còn tới khi chủ thu hồi.
+ * Token đã thu hồi không còn trong danh sách; token hết hạn vẫn còn tới khi chủ thu hồi. Các quyền `can*` chọn lúc tạo và
+ * là quyền đang có hiệu lực: chủ thôi giữ vai được phép thì quyền đó là `false`.
  */
 export interface PersonalAccessTokenDto {
   id: string;
