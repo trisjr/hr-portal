@@ -1,22 +1,20 @@
 import type { OverviewHealthDto } from '@hr-portal/contract';
-import ArrowRightIcon from '~icons/solar/arrow-right-linear';
 import TriangleAlertIcon from '~icons/solar/danger-triangle-linear';
-import { Link } from 'react-router';
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { plural } from '@/lib/format';
-import { Block, EmptyLine } from './Block';
+import { BlockLink, EmptyLine, LedgerBlock } from './Block';
 
-/** Một nhóm lỗi có tên, đọc được như một danh sách có nhãn. */
+/** Một nhóm lỗi: số lỗi là tên nhóm, rồi từng lỗi. */
 function Group({ id, label, items }: { id: string; label: string; items: string[] }) {
   return (
     <div className="flex flex-col gap-1">
-      <p id={id} className="label-caps">
+      <p id={id} className="font-semibold">
         {label}
       </p>
       <ul aria-labelledby={id} className="flex flex-col gap-0.5">
         {items.map((text, i) => (
-          <li key={i} className="text-sm leading-normal">
+          <li key={i} className="text-sm leading-normal wrap-anywhere">
             {text}
           </li>
         ))}
@@ -32,38 +30,28 @@ function Group({ id, label, items }: { id: string; label: string; items: string[
 export function HealthBlock({ block, date }: { block: OverviewHealthDto; date: string }) {
   const failures = block.notificationFailures;
   const errors = block.dataErrors;
-  const healthy = failures.length === 0 && errors.length === 0;
   return (
-    <Block id="overview-health" heading="Operational health">
-      {healthy ? (
+    <LedgerBlock id="overview-health" heading="Operational health">
+      {failures.length === 0 && errors.length === 0 ? (
         <EmptyLine>Notifications and data OK</EmptyLine>
       ) : (
         <Alert variant="warning">
           <TriangleAlertIcon aria-hidden="true" />
-          <AlertTitle>
-            {[
-              failures.length > 0 && plural(failures.length, 'failed notification'),
-              errors.length > 0 && plural(errors.length, 'data error'),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </AlertTitle>
           <AlertDescription className="gap-3">
             {failures.length > 0 && (
               <Group
                 id="overview-health-notifications"
-                label="Failed notifications"
+                label={plural(failures.length, 'failed notification')}
                 items={failures.map((f) => `${f.recipient} · ${f.type} · ${f.error ?? 'Not sent after 15 minutes'}`)}
               />
             )}
-            {errors.length > 0 && <Group id="overview-health-data" label="Data errors" items={errors} />}
-            <Link to={`/bao-cao/ngay/${date}`} className="inline-flex items-center gap-1.5 text-sm font-medium">
+            {errors.length > 0 && <Group id="overview-health-data" label={plural(errors.length, 'data error')} items={errors} />}
+            <BlockLink to={`/bao-cao/ngay/${date}`} className="text-current">
               Daily report
-              <ArrowRightIcon className="size-3.5" aria-hidden="true" />
-            </Link>
+            </BlockLink>
           </AlertDescription>
         </Alert>
       )}
-    </Block>
+    </LedgerBlock>
   );
 }

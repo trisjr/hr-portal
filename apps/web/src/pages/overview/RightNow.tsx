@@ -1,109 +1,128 @@
 import type { OverviewDto, OverviewNotYetInDto } from '@hr-portal/contract';
-import ArrowRightIcon from '~icons/solar/arrow-right-linear';
-import { Link } from 'react-router';
 
-import { MetricStrip } from '@/components/metric-strip';
 import { formatTime, plural } from '@/lib/format';
 import { SHIFT_LABELS } from '@/lib/labels';
+import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
-import { Block, EmptyLine } from './Block';
+import { BLOCK_TITLE, BlockLink, Count, EmptyLine, LedgerBlock, PANEL } from './Block';
 
 type RightNow = OverviewDto['rightNow'];
 type Working = Extract<RightNow, { kind: 'working' }>;
 
-/** Nhãn ô chưa vào ca theo pha server gửi: ca vắng chờ quyết, hoặc Chưa check-in (kể cả trước khi khung In mở). */
-const notYetInLabel = (notYetIn: OverviewNotYetInDto) => (notYetIn.phase === 'absent' ? 'Absent shifts awaiting decision' : 'Not checked in');
+const HEADING_ID = 'overview-right-now';
+const HEADING = 'Right now';
+
+/** Nhãn phần chưa vào ca theo pha server gửi: ca vắng hôm nay chờ quyết, hoặc Chưa check-in. */
+const notYetInLabel = (notYetIn: OverviewNotYetInDto) => (notYetIn.phase === 'absent' ? 'Undecided absent shifts today' : 'Not checked in');
+
+const MORNING_ABSENCES_LABEL = 'Undecided absent shifts this morning';
 
 const ABSENCE_ORDER = ['P', 'Ô', 'KL', 'Ro'] as const;
 
-/** "(P 2 · KL 1 · Ro 1)"; Ô (nghỉ ốm) chỉ hiện khi có. Mã giữ nguyên như bảng công. */
-function absenceDetail(a: Working['absence']): string {
-  const parts = ABSENCE_ORDER.filter((code) => code !== 'Ô' || a[code] > 0).map((code) => `${code} ${a[code]}`);
-  return `(${parts.join(' · ')})`;
+/** "P 2 · KL 1 · Ro 1"; Ô (nghỉ ốm) chỉ hiện khi có. Mã giữ nguyên như bảng công; mã không bao giờ rời số của nó. */
+function AbsenceDetail({ absence }: { absence: Working['absence'] }) {
+  return ABSENCE_ORDER.filter((code) => code !== 'Ô' || absence[code] > 0).map((code, i) => (
+    <span key={code}>
+      {i > 0 && ' · '}
+      <span className="whitespace-nowrap">{`${code} ${absence[code]}`}</span>
+    </span>
+  ));
 }
 
-const MORNING_ABSENCES_LABEL = 'Morning absent shifts awaiting decision';
-
 /**
- * Danh sách ngắn (tối đa 8 tên server gửi) kèm "See all" sang Attendance detail khi người xem vào được trang đó. `label`
- * thay nhãn theo pha (ô ca vắng sáng riêng từ 13:15 tới 14:00).
+ * Dải điểm danh: mỗi người phải chấm công hôm nay là một module như trên vòng ngày, sáng Track Cyan khi đã check-in. Chỉ
+ * đếm số người, không gắn module với tên; số đã nói bằng chữ ngay trên dải nên hình ẩn với trình đọc màn hình.
  */
-function NotYetInList({ notYetIn, label: labelOverride }: { notYetIn: OverviewNotYetInDto; label?: string }) {
-  const me = useMe();
-  if (notYetIn.phase === 'beforeWindow') {
-    return <p className="text-sm text-muted-foreground">Check-in opens at {formatTime(notYetIn.opensAt)}</p>;
-  }
-  const label = labelOverride ?? notYetInLabel(notYetIn);
-  if (notYetIn.total === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {notYetIn.phase === 'absent' ? 'No absent shifts awaiting decision' : 'Everyone has checked in'}
-      </p>
-    );
-  }
-  const names =
-    notYetIn.phase === 'absent'
-      ? notYetIn.people.map((p) => ({ key: `${p.personnelId}-${p.shift}`, text: `${p.fullName} · ${SHIFT_LABELS[p.shift]}` }))
-      : notYetIn.people.map((p) => ({ key: p.personnelId, text: p.fullName }));
-  const more = notYetIn.total - names.length;
-  // Attendance detail cần hồ sơ nhân viên (Admin, CEO, Head): owner không có hồ sơ không có link.
-  const canOpenDetail = me.employee !== null;
+function RollCall({ mustPunch, checkedIn }: { mustPunch: number; checkedIn: number }) {
   return (
-    <div className="@container overflow-hidden rounded-md border bg-card">
-      <div className="flex items-baseline justify-between gap-3 border-b px-3.5 py-2">
-        <p className="label-caps text-label">{label}</p>
-        {notYetIn.phase === 'notCheckedIn' && (
-          <p className="label-caps text-muted-foreground tabular-nums">Becomes an absent shift at {formatTime(notYetIn.until)}</p>
-        )}
-      </div>
-      <ul aria-label={label} className="grid gap-x-6 px-3.5 py-2 @xl:grid-cols-2 @3xl:grid-cols-4">
-        {names.map((n) => (
-          <li key={n.key} className="min-w-0 py-1 text-sm leading-normal text-foreground">
-            {n.text}
-          </li>
-        ))}
-      </ul>
-      {(more > 0 || canOpenDetail) && (
-        <div className="flex items-center justify-between gap-3 border-t px-3.5 py-2.5">
-          <span className="text-sm text-muted-foreground tabular-nums">{more > 0 ? `+${more} more` : ''}</span>
-          {canOpenDetail && (
-            <Link to="/chi-tiet-cham-cong" className="inline-flex items-center gap-1.5 text-sm font-medium">
-              See all
-              <ArrowRightIcon className="size-3.5" aria-hidden="true" />
-            </Link>
-          )}
-        </div>
-      )}
+    <div aria-hidden="true" className="flex h-9 gap-1">
+      {Array.from({ length: mustPunch }, (_, i) => (
+        <span
+          key={i}
+          className={cn('max-w-4 min-w-px flex-1 rounded-[2px] transition-colors duration-300', i < checkedIn ? 'bg-info' : 'bg-module')}
+        />
+      ))}
     </div>
   );
 }
 
+/**
+ * Người chưa vào ca: số và danh sách ngắn (tối đa 8 tên server gửi), kèm "See all" sang Attendance detail khi người xem
+ * vào được trang đó. `label` thay nhãn theo pha (ca vắng sáng riêng từ 13:15 tới 14:00).
+ */
+function NotYetIn({ notYetIn, label = notYetInLabel(notYetIn) }: { notYetIn: OverviewNotYetInDto; label?: string }) {
+  const me = useMe();
+  if (notYetIn.phase === 'beforeWindow') return <EmptyLine>Check-in opens at {formatTime(notYetIn.opensAt)}</EmptyLine>;
+  if (notYetIn.total === 0) {
+    return <EmptyLine>{notYetIn.phase === 'absent' ? 'No undecided absent shifts today' : 'Everyone has checked in'}</EmptyLine>;
+  }
+  const names =
+    notYetIn.phase === 'absent'
+      ? notYetIn.people.map((p) => ({ key: `${p.personnelId}-${p.shift}`, fullName: p.fullName, shift: SHIFT_LABELS[p.shift] }))
+      : notYetIn.people.map((p) => ({ key: p.personnelId, fullName: p.fullName, shift: undefined }));
+  const more = notYetIn.total - names.length;
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex items-start justify-between gap-3">
+        <dl>
+          <Count
+            label={label}
+            value={notYetIn.total}
+            detail={notYetIn.phase === 'notCheckedIn' ? `Becomes an absent shift at ${formatTime(notYetIn.until)}` : undefined}
+          />
+        </dl>
+        {/* Attendance detail cần hồ sơ nhân viên (Admin, CEO, Head): owner không có hồ sơ không có link. */}
+        {me.employee !== null && <BlockLink to="/chi-tiet-cham-cong">See all</BlockLink>}
+      </div>
+      <ul aria-label={label} className="grid gap-x-4 gap-y-1.5 text-sm leading-normal @md:grid-cols-2">
+        {names.map((n) => (
+          <li key={n.key} className="min-w-0">
+            {n.fullName}
+            {n.shift !== undefined && <span className="text-muted-foreground"> · {n.shift}</span>}
+          </li>
+        ))}
+      </ul>
+      {more > 0 && <p className="text-sm text-muted-foreground tabular-nums">+{more} more</p>}
+    </div>
+  );
+}
+
+/** Ngày làm việc: dải điểm danh cạnh người chưa vào ca, dưới là các số còn lại của hôm nay. */
 function WorkingDay({ data }: { data: Working }) {
   const absenceTotal = data.absence.P + data.absence.Ô + data.absence.KL + data.absence.Ro;
+  const { morningAbsences } = data;
   return (
-    <>
-      <MetricStrip
-        items={[
-          { label: 'Must punch', value: String(data.mustPunch) },
-          {
-            label: 'Checked in',
-            value: `${data.checkedIn}/${data.mustPunch}`,
-            ...(data.mustPunch > 0 ? { figure: { value: data.checkedIn, max: data.mustPunch } } : {}),
-          },
-          { label: notYetInLabel(data.notYetIn), value: data.notYetIn.phase === 'beforeWindow' ? '—' : String(data.notYetIn.total) },
-          ...(data.morningAbsences ? [{ label: MORNING_ABSENCES_LABEL, value: String(data.morningAbsences.total) }] : []),
-          { label: 'Not checked out', value: String(data.notCheckedOut) },
-          { label: 'Late shifts', value: `${data.late.total} (${plural(data.late.graced, 'graced shift')})` },
-          { label: 'Leave and absence', value: `${absenceTotal} ${absenceDetail(data.absence)}` },
-          { label: 'Missing punches', value: String(data.missingEntries) },
-          { label: 'Open shifts', value: String(data.openShifts) },
-        ]}
-      />
-      <NotYetInList notYetIn={data.notYetIn} />
-      {data.morningAbsences && data.morningAbsences.total > 0 && (
-        <NotYetInList notYetIn={{ phase: 'absent', ...data.morningAbsences }} label={MORNING_ABSENCES_LABEL} />
-      )}
-    </>
+    <section aria-labelledby={HEADING_ID} className={PANEL}>
+      <div className="grid divide-y @3xl:grid-cols-2 @3xl:divide-x @3xl:divide-y-0">
+        <div className="flex flex-col gap-3.5 px-3.5 py-3.5">
+          <h2 id={HEADING_ID} className={BLOCK_TITLE}>
+            {HEADING}
+          </h2>
+          <dl className="flex flex-col gap-1">
+            <dt className="text-[13px] leading-5 text-subtle-foreground">Checked in</dt>
+            <dd className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-display text-[2.5rem] leading-none font-semibold tabular-nums">{data.checkedIn}</span>{' '}
+              <span className="text-sm text-subtle-foreground tabular-nums">of {data.mustPunch} who must punch</span>
+            </dd>
+          </dl>
+          {data.mustPunch > 0 && <RollCall mustPunch={data.mustPunch} checkedIn={data.checkedIn} />}
+        </div>
+        <div className="@container flex flex-col gap-5 px-3.5 py-3.5">
+          <NotYetIn notYetIn={data.notYetIn} />
+          {morningAbsences !== undefined && morningAbsences.total > 0 && (
+            <NotYetIn notYetIn={{ phase: 'absent', ...morningAbsences }} label={MORNING_ABSENCES_LABEL} />
+          )}
+        </div>
+      </div>
+      {/* Cột rộng theo nhãn để không nhãn nào xuống dòng, nên các số luôn thẳng hàng. */}
+      <dl className="grid grid-cols-2 gap-4 px-3.5 py-3.5 @2xl:grid-cols-[repeat(5,auto)]">
+        <Count label="Not checked out" value={data.notCheckedOut} />
+        <Count label="Late shifts" value={data.late.total} detail={data.late.total > 0 ? plural(data.late.graced, 'graced shift') : undefined} />
+        <Count label="Leave and absence" value={absenceTotal} detail={absenceTotal > 0 ? <AbsenceDetail absence={data.absence} /> : undefined} />
+        <Count label="Missing punches" value={data.missingEntries} />
+        <Count label="Open shifts" value={data.openShifts} />
+      </dl>
+    </section>
   );
 }
 
@@ -113,13 +132,16 @@ function nonWorkingLine(block: Extract<RightNow, { kind: 'nonWorking' }>): strin
 }
 
 /**
- * Khối "Right now": dải số của hôm nay rồi danh sách ngắn người chưa vào ca (Chưa check-in trước 08:30 / 14:00, ca vắng
- * chờ quyết sau đó). Ngày không làm việc là một dòng lý do. Chỉ đọc, không có nút quyết.
+ * Khối "Right now": dải điểm danh và người chưa vào ca (Chưa check-in trước 08:30 / 14:00, ca vắng chờ quyết sau đó), rồi
+ * các số của hôm nay. Ngày không làm việc là một dòng lý do. Chỉ đọc, không có nút quyết.
  */
 export function RightNowBlock({ block }: { block: RightNow }) {
+  if (block.kind === 'working') return <WorkingDay data={block} />;
   return (
-    <Block id="overview-right-now" heading="Right now">
-      {block.kind === 'working' ? <WorkingDay data={block} /> : <EmptyLine>{nonWorkingLine(block)}</EmptyLine>}
-    </Block>
+    <div className={PANEL}>
+      <LedgerBlock id={HEADING_ID} heading={HEADING}>
+        <EmptyLine>{nonWorkingLine(block)}</EmptyLine>
+      </LedgerBlock>
+    </div>
   );
 }

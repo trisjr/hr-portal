@@ -7,9 +7,11 @@ import { ErrorState, LoadingState } from '@/components/ui/states';
 import { formatLongDate, formatTime } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
 import { useLiveReload } from '@/lib/use-live-reload';
+import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
 import { Forbidden } from '../Forbidden';
 import { AwaitingDecisionBlock } from './AwaitingDecision';
+import { PANEL } from './Block';
 import { HealthBlock } from './Health';
 import { NoLogworkBlock } from './NoLogwork';
 import { RepeatViolatorsBlock } from './RepeatViolators';
@@ -19,17 +21,28 @@ import { UnitComparisonBlock } from './UnitComparison';
 
 const TITLE = 'Overview';
 
-/** Các khối theo thứ tự trên trang; khối vai người xem không có thì server không gửi trường đó. */
+/**
+ * Các khối theo thứ tự trên trang, gom thành bốn panel; khối vai người xem không có thì server không gửi trường đó. Xu
+ * hướng và so sánh Unit đứng cạnh nhau từ 56rem.
+ */
 function OverviewBody({ data }: { data: OverviewDto }) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="@container flex flex-col gap-6">
       <RightNowBlock block={data.rightNow} />
-      {data.awaitingDecision !== undefined && <AwaitingDecisionBlock block={data.awaitingDecision} />}
-      {data.health !== undefined && <HealthBlock block={data.health} date={data.date} />}
-      <TrendBlock block={data.trend} />
-      {data.unitComparison !== undefined && <UnitComparisonBlock block={data.unitComparison} />}
-      <RepeatViolatorsBlock people={data.repeatViolators} />
-      {data.noLogwork !== undefined && <NoLogworkBlock people={data.noLogwork} />}
+      {(data.awaitingDecision !== undefined || data.health !== undefined) && (
+        <div className={PANEL}>
+          {data.awaitingDecision !== undefined && <AwaitingDecisionBlock block={data.awaitingDecision} />}
+          {data.health !== undefined && <HealthBlock block={data.health} date={data.date} />}
+        </div>
+      )}
+      <div className={cn(PANEL, data.unitComparison !== undefined && '@4xl:grid @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @4xl:divide-x @4xl:divide-y-0')}>
+        <TrendBlock block={data.trend} />
+        {data.unitComparison !== undefined && <UnitComparisonBlock block={data.unitComparison} />}
+      </div>
+      <div className={PANEL}>
+        <RepeatViolatorsBlock people={data.repeatViolators} />
+        {data.noLogwork !== undefined && <NoLogworkBlock people={data.noLogwork} />}
+      </div>
     </div>
   );
 }
@@ -58,10 +71,18 @@ function OverviewContent() {
     <section>
       <PageHeader
         title={TITLE}
-        badge={data !== null && <span className="label-caps text-muted-foreground">{data.unit === null ? 'Whole company' : `Unit ${data.unit}`}</span>}
-        description={data !== null ? `${formatLongDate(data.date)} · Updated ${formatTime(data.generatedAt)}` : undefined}
+        compact
+        description={
+          data !== null ? (
+            <>
+              <span>{data.unit === null ? 'Whole company' : `Unit ${data.unit}`}</span>
+              {' · '}
+              <span>{`${formatLongDate(data.date)} · Updated ${formatTime(data.generatedAt)}`}</span>
+            </>
+          ) : undefined
+        }
       />
-      {state.status === 'loading' && <LoadingState variant="report" />}
+      {state.status === 'loading' && <LoadingState variant="overview" />}
       {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
       {data !== null && <OverviewBody data={data} />}
     </section>

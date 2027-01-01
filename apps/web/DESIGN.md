@@ -181,7 +181,7 @@ components:
 
 **Reference image:** `.impeccable/reference/scientific-notation-particle-detector-event-display-hero.webp` (tính từ gốc repo). Đây là hình duy nhất của thế giới này và là neo cho mọi lần build: màu, nhãn, khung panel và vòng detector lấy từ đây. Ảnh là một hero dashboard trên desktop; mọi thứ dưới đây là bản dịch của nó sang app thao tác hằng ngày, ưu tiên điện thoại.
 
-Mọi đường dẫn code trong tài liệu này tính từ `apps/web/`. Tài liệu ghi theo code đã ship ở màn Hôm nay (`src/pages/Today.tsx`), hai màn duyệt đơn (`src/pages/Approvals.tsx`, `src/components/view-cards/ApprovalCard.tsx`), màn Báo cáo (`src/pages/Report.tsx`) và màn Export timesheet (`src/pages/AdminExport.tsx`). Token gốc nằm ở `src/styles/tokens.css`; component nền ở `src/components/ui/`. Khi tài liệu và code lệch nhau, sửa một trong hai trong cùng PR, đừng để lệch tiếp.
+Mọi đường dẫn code trong tài liệu này tính từ `apps/web/`. Tài liệu ghi theo code đã ship ở màn Hôm nay (`src/pages/Today.tsx`), hai màn duyệt đơn (`src/pages/Approvals.tsx`, `src/components/view-cards/ApprovalCard.tsx`), màn Báo cáo (`src/pages/Report.tsx`), màn Overview (`src/pages/overview/`) và màn Export timesheet (`src/pages/AdminExport.tsx`). Token gốc nằm ở `src/styles/tokens.css`; component nền ở `src/components/ui/`. Khi tài liệu và code lệch nhau, sửa một trong hai trong cùng PR, đừng để lệch tiếp.
 
 ## Overview
 
@@ -198,7 +198,7 @@ Mật độ ở mức công cụ: bảng và báo cáo dày thông tin như bả
 - Panel phẳng, viền 1px, góc gần vuông; chiều sâu bằng lớp tông màu, không bóng đổ, không glow.
 - Ba giọng chữ: display vuông vức cho tiêu đề và nav, chữ nội dung dễ đọc tên tiếng Việt, mono in hoa cho nhãn và mono tabular cho mọi con số giờ.
 - Một màu hành động (Signal Amber); cyan, đỏ, cam, xanh lục chỉ mang trạng thái.
-- Vòng ngày là chữ ký duy nhất mượn hình detector, và mượn đủ lớp: thang giờ, cung module, calorimeter, track.
+- Vòng ngày là chữ ký duy nhất mượn hình detector, và mượn đủ lớp: thang giờ, cung module, calorimeter, track. Dải điểm danh của Overview mượn lại module của nó, mỗi module là một người.
 
 ## Colors
 
@@ -215,7 +215,7 @@ Theme sáng là giá trị của `:root`. Theme tối bật khi hệ điều hà
 ### Secondary
 - **Steel Blue** (`--steel`; tối #3F72A3 / sáng #1F63A8): viền nút phụ, chữ display cỡ lớn khi cần nhấn một chữ. Ở theme tối chỉ dùng cho chữ lớn và viền (khoảng 3.6:1 trên panel).
 - **Label Blue** (`--label`; tối #5B90BC / sáng trùng Steel Blue #1F63A8): nhãn mục in hoa (`LATEST EVENT`, `RUN SNAPSHOT` trong ảnh; `MORNING SHIFT`, `SHIFT CLOCK` trong app), nhãn nhóm nav, nhãn callout của vòng ngày, module còn lại của vòng đợt nghỉ, chữ nút phụ (tối 5.4:1 trên panel, 4.9:1 trên Raised Panel).
-- **Module Steel** (`--module`; tối #28567C / sáng #B4CADF): module chưa sáng của vòng ngày (cung ca, vòng thang giờ; phần thang giờ chưa tới vẽ ở độ mờ 45%) và module đã qua của vòng đợt nghỉ. Chỉ dùng trong hai vòng này, không dùng cho chữ.
+- **Module Steel** (`--module`; tối #28567C / sáng #B4CADF): module chưa sáng của vòng ngày (cung ca, vòng thang giờ; phần thang giờ chưa tới vẽ ở độ mờ 45%) và module đã qua của vòng đợt nghỉ; người chưa check-in trên dải điểm danh của Overview. Chỉ dùng trong ba chỗ này, không dùng cho chữ.
 
 ### Tertiary (trạng thái)
 - **Track Cyan** (`--info`; tối #06C0EA, lấy mẫu từ track muon của ảnh / sáng #00788A): mốc đã ghi, giờ vừa ghi, thông tin, dữ liệu đã nhận (tối 8.5:1 trên panel).
@@ -275,7 +275,7 @@ Cả ba có glyph tiếng Việt và tự host qua fontsource (`src/styles/index
 - **Punch** (Chakra Petch 600, 18px, letter-spacing 0.025em): chữ trên nút chấm công, sentence case.
 - **Body** (Be Vietnam Pro 400, 15px, line-height 1.55, dòng tối đa khoảng 70ch): nội dung, mô tả, lý do đi muộn. Chữ phụ và dòng trong panel 14px; dòng giờ ca nhỏ 13px. Tên người là Be Vietnam Pro 500.
 - **Label** (JetBrains Mono 500, 11px, line-height 16px, in hoa, letter-spacing 0.12em; utility `label-caps`): nhãn nhóm nav, nhãn mục và nhãn panel, tiêu đề cột bảng, chữ badge, mã trạng thái, callout vòng ngày.
-- **Data** (JetBrains Mono, `tabular-nums`): mọi `<time>` tự nhận font này qua `src/styles/base.css`. Giờ trong dòng mốc 16px bold; giờ lớn trên thẻ chấm công đầy đủ 24px, 30px từ `sm`, bold; đồng hồ lõi vòng ngày 14px (điện thoại) / 30px (desktop) semibold; giá trị callout 13–14px semibold; số chính của ô chỉ số Overview 24px semibold, phần ngoặc theo sau 12px Muted Gray; số đếm trong sổ báo cáo 15px semibold. Ở báo cáo, số nằm trong câu giữ font của câu (`tabular-nums`), chỉ ô bảng toàn số mới là mono. Tỷ lệ ở khối đầu trang báo cáo là con số tĩnh cỡ display nên dùng Chakra Petch 600, 32px, 40px từ 48rem.
+- **Data** (JetBrains Mono, `tabular-nums`): mọi `<time>` tự nhận font này qua `src/styles/base.css`. Giờ trong dòng mốc 16px bold; giờ lớn trên thẻ chấm công đầy đủ 24px, 30px từ `sm`, bold; đồng hồ lõi vòng ngày 14px (điện thoại) / 30px (desktop) semibold; giá trị callout 13–14px semibold; số đếm trong sổ báo cáo 15px semibold. Ở báo cáo và Overview, số nằm trong câu giữ font của câu (`tabular-nums`), chỉ ô bảng toàn số mới là mono. Tỷ lệ ở khối đầu trang báo cáo là con số tĩnh cỡ display nên dùng Chakra Petch 600, 32px, 40px từ 48rem; số của Overview cũng vậy: 40px cho số đã check-in, 32px cho tỷ lệ, 24px cho số đếm.
 
 ### Named Rules
 **The Selective Caps Rule.** In hoa giãn chữ chỉ dành cho tên sản phẩm và Label: nhãn nhóm nav, nhãn mục, tiêu đề cột, mã trạng thái. Mục điều hướng, nút, tiêu đề trang, nội dung và tên người luôn sentence case. Tên tiếng Việt không bao giờ in hoa.
@@ -323,9 +323,15 @@ Khối dựng chính của thế giới: panel nền Instrument Panel, viền Ha
 - Mã trạng thái màu theo nghĩa: Alarm Red cho hết hạn, Track Cyan cho xong, Muted Gray cho chưa tới, chữ chính cho đang mở; cảnh báo cần xử lý dùng Signal Orange kèm icon. Đơn chờ duyệt là hàng việc bình thường, không phải cảnh báo: nhãn Label Blue, tổng số Muted Gray (`6 REQUESTS`), không icon, không badge.
 - **Lệch đã biết:** `src/components/ui/card.tsx` (Card) góc 6px, lề 20px; panel mới dùng khung của Today, không dùng Card.
 
-### Dải snapshot (ô chỉ số)
-Bản dịch hàng "RUN SNAPSHOT" của ảnh cho các khối số của trang Overview. Mỗi khối là nhãn mục rồi một panel `dl`: các ô ngăn bằng Hairline (khe 1px trên nền `border`), ô lề ngang 14px, cao 12px trên dưới, rộng tối thiểu 8rem. Số chính của các ô cùng hàng luôn nằm trên một đường: dải rộng từ 48rem thì ô xếp hàng và nhãn không xuống dòng (ô giãn cho vừa nhãn); dải hẹp hơn thì panel là lưới hai cột đều, nhãn được xuống dòng, hàng nhãn và hàng số của các ô cùng hàng dùng chung track (subgrid), ô lẻ cuối trải hai cột. Trong ô, nhãn Label Muted Gray (`dt`) đứng trên; dưới là số chính mono 24px semibold chữ chính, không xuống dòng; phần ngoặc theo sau giá trị (`92.0% (46/50 shifts, 2 open)`) tách xuống dòng mono 12px Muted Gray; giá trị chữ (`Declining`, `Not available`) giữ cỡ 15px 500 Secondary Gray; giá trị trống là "—" Muted Gray. Ô có `figure` (số thô server gửi) thêm: sparkline 56×18 cạnh số chính (xem "Chart báo cáo"); meter dưới số; dưới meter là dòng so sánh mono 12px Muted Gray, mở đầu bằng vạch đứng 2px như vạch trên meter ("Prev. day 91.2%"); số chính đổi sang màu cảnh báo/nghiêm trọng khi `tone` là `warning`/`critical`. Màu trạng thái chỉ dùng khi dữ liệu mang tín hiệu (`tone` server gửi), không suy ra từ chữ.
-- **Mẫu:** `MetricStrip` trong `src/components/metric-strip.tsx`.
+### Trang Overview
+Trang `/tong-quan` trả lời hai câu: ai chưa vào ca, và việc gì đang chờ quyết. Các khối gom thành bốn panel cách nhau 24px, theo đúng thứ tự: Right now; Awaiting decision và Operational health; 5-day trend và Unit comparison; Repeat violators và No logwork yet. Tiêu đề khối là h2 Title sentence case như trang báo cáo, không dùng Label in hoa. Dòng mô tả của PageHeader (bản `compact`) ghi phạm vi, ngày và giờ cập nhật. Dải điểm danh là chỗ duy nhất có mảng màu; phần còn lại trầm để nó nổi.
+- **Dải điểm danh (`RollCall`):** mỗi người phải chấm công hôm nay là một module như trên cung ca của vòng ngày: cao 36px, rộng tối đa 16px, khe 4px, góc 2px, Module Steel khi chưa check-in, sáng Track Cyan khi đã có mốc In. Module chỉ đếm số người, không gắn với tên. Trên dải là số đã check-in (Chakra Petch 600, 40px) và "of 24 who must punch". Khi có người check-in, module đổi màu trong 300ms. Dải đếm người có mốc In ở ít nhất một ca trong ngày, nên khung In chiều nó vẫn gần đầy; người chưa vào ca chiều nằm ở danh sách bên cạnh.
+- **Chưa vào ca:** từ 48rem đứng cạnh dải, hẹp hơn thì ngay dưới. Số 24px, giờ thành ca vắng ("Becomes an absent shift at 08:30"), link "See all", rồi tối đa 8 tên xếp hai cột, ca đứng sau tên Muted Gray. Ca vắng ở đây chỉ của hôm nay nên nhãn là "Undecided absent shifts today", khác "Absent shifts" của Awaiting decision (mọi ngày).
+- **Số đếm (`Count`):** tên 13px Secondary Gray, dưới là số Chakra Petch 600, 24px, chi tiết 13px Muted Gray đứng ngay sau số trên cùng hàng, không ngoặc (số 3 rồi "1 graced shift"). Số 0 lùi về Muted Gray và không kèm chi tiết. Không tô màu trạng thái vì server không gửi `tone`.
+- **Dòng sổ (`LedgerBlock`):** cùng khung `LedgerRow` của trang báo cáo. Link của khối ("Open Approvals") nằm dưới tiêu đề ở lề trái, khi hẹp thì cùng hàng với tiêu đề, căn phải. Khối không có gì để báo vẫn giữ chỗ bằng một dòng Muted Gray: trang tự tải lại nên khối không được đổi chỗ. Operational health có lỗi thì là Alert `warning`, tên mỗi nhóm là số lỗi của nhóm.
+- **5-day trend:** hai tỷ lệ hôm nay (Chakra Petch 600, 32px), cạnh là biểu đồ đường 5 ngày chung một trục, dưới biểu đồ là bảng số từng ngày, cột của bảng thẳng với điểm của ngày đó. Xem "Chart báo cáo".
+- **Unit comparison:** `table` Unit, Attendance, On-time; mỗi ô là thanh 8px `chart-neutral` rồi số mono căn phải, để con số dẫn mắt. Từ 56rem bảng đứng cạnh 5-day trend (tỷ lệ 2:3).
+- **Mẫu:** `src/pages/overview/`; skeleton là biến thể `overview` của `LoadingState`.
 
 ### Trang báo cáo
 Một trang đọc từ trên xuống: tình hình chung, rồi các mục cần xem, cuối cùng là những gì không có gì để báo. Không đóng hộp từng section. Bố cục suy từ kiểu section server gửi (`layoutOf`), không từ chữ. Tiêu đề section là h2 Title (Chakra Petch 600, 15px, sentence case như server gửi).
@@ -338,8 +344,8 @@ Một trang đọc từ trên xuống: tình hình chung, rồi các mục cần
 
 ### Chart báo cáo
 Chart của báo cáo vẽ bằng HTML/SVG trong `src/components/charts.tsx`, không dùng thư viện, màu lấy thẳng từ token nên đổi theme không cần JS. Mark là khối màu đặc phẳng góc 2px, không viền, bóng, gradient hay animation. Màu theo `tone` server gửi: `good` Signal Green, `warning` cam cảnh báo, `critical` Alarm Red, `neutral` `chart-neutral`; không có tone thì là `chart-series` (Label Blue). Không có amber trong chart (The One Signal Rule). Phần trống, rãnh và ca đang mở là `chart-track` (Hairline); vạch so sánh là `chart-target` (màu chữ chính). Bốn token `chart-*` là bí danh của token sẵn có, không thêm màu mới; `chart-neutral` là Instrument Edge ở theme sáng và Muted Gray ở theme tối để đủ 3:1 trên panel. Màu luôn đi kèm chữ: legend có tên và số, ô lưới có mã chữ, mọi chart có câu `summary` trong `figcaption`.
-- **Meter:** rãnh 6px trong khung 12px, phần đầy theo `value / max`, vạch so sánh 2px cao 12px.
-- **Sparkline:** 56×18 (72×28 ở khối đầu trang báo cáo), đường 1.5px màu chuỗi, chấm 4.5px ở kỳ đang xem, điểm `null` làm đứt đường; thang theo dữ liệu với khoảng tối thiểu 10% giá trị lớn nhất. Hình `aria-hidden`, các điểm đọc bằng dòng "Trend: …" ẩn.
+- **Đường 5 ngày (Overview, `TrendChart` trong `src/pages/overview/Trend.tsx`):** cao 128px, đường 2px, chấm 10px viền 2px màu panel, ba vạch ngang Hairline với nhãn mono 11px. Trục tròn 10%, cao ít nhất 20 điểm phần trăm; điểm `null` làm đứt đường. On-time là `chart-series` chấm đặc, Attendance là `chart-target` chấm rỗng: `chart-neutral` quá gần Label Blue ở theme tối nên không dùng cho đường thứ hai. Màu đi theo tỷ lệ, không theo thứ tự. Số của mọi điểm nằm trong `table` ngay dưới nên không có tooltip.
+- **Sparkline:** 72×28 ở khối đầu trang báo cáo, đường 1.5px màu chuỗi, chấm 4.5px ở kỳ đang xem, điểm `null` làm đứt đường; thang theo dữ liệu với khoảng tối thiểu 10% giá trị lớn nhất. Hình `aria-hidden`, các điểm đọc bằng dòng "Trend: …" ẩn.
 - **Breakdown (`breakdown`):** thanh xếp chồng, các phần ngăn bằng khe 2px màu panel, phần `open` là rãnh ở cuối. Một hàng thì thanh cao 28px, dưới là từng phần: ô màu 10px, tên 13px Secondary Gray, số Chakra Petch 24px. Nhiều hàng (theo ngày) thì thanh cao 12px chung một thang, từ 36rem số từng phần đứng thành cột cạnh thanh với tên phần ở đầu cột và tổng ở cuối; hẹp hơn thì mỗi ngày ghi các phần khác 0 dưới thanh. Số luôn hiện nên không có nút mở bảng.
 - **Ranking (`ranking`):** `ol` trong sổ: tên | thanh 8px không rãnh (dài nhất 40% cột), giá trị 14px chữ chính ngay cuối thanh, rồi ghi chú 13px Muted Gray; giá trị 0 không có thanh. Dưới 36rem thì tên nằm trên thanh.
 - **Lưới (`matrix`):** `table` thật, tên là tiêu đề dòng dính trái (rộng 14rem, 8rem dưới 36rem), các cột ca rộng đều nhau, đầu cột gom theo nhóm (ngày, 13px 500) rồi nhãn cột 11px Muted Gray (AM/PM), Hairline dọc giữa các nhóm. Ô là mã mono 11px cao 24px, tràn bề ngang ô: ô bình thường (`good`) chỉ có chữ Secondary Gray, `neutral` nền `muted`, `warning`/`critical` nền mềm cùng chữ mềm, nên vấn đề nổi lên giữa lưới; nghĩa đầy đủ của ô đọc cho trình đọc màn hình và hiện khi rê chuột. `summary` cùng hàng với tiêu đề, legend ở chân panel.
@@ -464,7 +470,7 @@ Mô tả ở Overview. Hai cỡ: `compact` (356×166, trên điện thoại, tro
 - **Do** viết copy giao diện bằng tiếng Anh; tên người và dữ liệu giữ nguyên tiếng Việt.
 
 ### Don't:
-- **Don't** dùng hình detector, quỹ đạo hạt hay vòng đồng tâm làm nền hoặc trang trí bên ngoài vòng ngày và vòng đợt nghỉ. Bên trong hai vòng này, các lớp đồng tâm (thang giờ, cung ca, calorimeter, track) được dùng khi mỗi lớp mang dữ liệu hoặc thang giờ.
+- **Don't** dùng hình detector, quỹ đạo hạt hay vòng đồng tâm làm nền hoặc trang trí bên ngoài vòng ngày và vòng đợt nghỉ (module của dải điểm danh là dữ liệu, không phải trang trí). Bên trong hai vòng này, các lớp đồng tâm (thang giờ, cung ca, calorimeter, track) được dùng khi mỗi lớp mang dữ liệu hoặc thang giờ.
 - **Don't** in hoa nút, tiêu đề trang, nội dung hay tên người.
 - **Don't** dùng Signal Amber cho trạng thái hoặc cảnh báo.
 - **Don't** dùng Hairline làm viền duy nhất của control, hay đặt chữ Alarm Red trên Raised Panel.

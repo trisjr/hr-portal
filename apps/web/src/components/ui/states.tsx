@@ -88,6 +88,7 @@ export type LoadingVariant =
   | 'proxy'
   | 'proxy-list'
   | 'report'
+  | 'overview'
   | 'session'
   | 'logwork'
   | 'attendance';
@@ -337,6 +338,40 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
                 <Skeleton className="hidden h-4 w-96 sm:block" />
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {variant === 'overview' && (
+        // Cùng khung với Overview: điểm danh cạnh người chưa vào ca rồi các số của hôm nay, dưới là sổ và xu hướng.
+        <div className="@container flex flex-col gap-6">
+          <div className="divide-y rounded-md border bg-card">
+            <div className="grid divide-y @3xl:grid-cols-2 @3xl:divide-x @3xl:divide-y-0">
+              <div className="flex flex-col gap-4 px-3.5 py-4">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-10 w-52 max-w-full" />
+                <Skeleton className="h-8 w-full" />
+              </div>
+              <div className="flex flex-col gap-4 px-3.5 py-4">
+                <Skeleton className="h-8 w-40" />
+                <Skeleton className="h-4 w-4/5" />
+                <Skeleton className="h-4 w-3/5" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4 px-3.5 py-4 @2xl:grid-cols-5">
+              {Array.from({ length: 5 }, (_, i) => (
+                <Skeleton key={i} className="h-11 w-24" />
+              ))}
+            </div>
+          </div>
+          <div className="grid gap-x-6 gap-y-3 rounded-md border bg-card px-3.5 py-4 @3xl:grid-cols-[13rem_minmax(0,1fr)]">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-11 w-3/5" />
+          </div>
+          <div className="flex flex-col gap-4 rounded-md border bg-card px-3.5 py-4">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-8 w-48 max-w-full" />
+            <Skeleton className="h-32 w-full" />
           </div>
         </div>
       )}
