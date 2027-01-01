@@ -85,7 +85,7 @@ test('thêm nhân viên: thiếu trường bắt buộc thì báo cạnh ô, kh�
   fireEvent.click(await screen.findByRole('button', { name: 'Add employee' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add employee' });
   expect(within(dialog).queryByLabelText(/ClickUp/)).not.toBeInTheDocument();
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save employee' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Add employee' }));
   expect(within(dialog).getByText('Enter an employee ID.')).toBeInTheDocument();
   expect(within(dialog).getByText('Enter a full name.')).toBeInTheDocument();
   expect(within(dialog).getByText('Enter a valid login email.')).toBeInTheDocument();
@@ -119,7 +119,7 @@ test('thêm nhân viên: gửi đủ body, đóng dialog và tải lại danh s�
   renderRoute('/admin/nhan-vien');
   const dialog = await fillAdd();
   fireEvent.change(within(dialog).getByLabelText('Short name'), { target: { value: 'NguoiMoi' } });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save employee' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Add employee' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(bodyOf(callsTo(mock, 'POST /api/employees')[0]!)).toEqual({
     personnelId: 'P9',
@@ -141,7 +141,7 @@ test('thêm nhân viên: lỗi server hiện trong dialog, dialog vẫn mở', a
   setup([], { 'POST /api/employees': () => json({ error: 'Employee ID "P9" already exists.', errors: ['Employee ID "P9" already exists.'] }, 400) });
   renderRoute('/admin/nhan-vien');
   const dialog = await fillAdd();
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save employee' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Add employee' }));
   expect(await within(dialog).findByText('Employee ID "P9" already exists.')).toBeInTheDocument();
 });
 
@@ -155,8 +155,8 @@ test('sửa nhân viên: dialog điền sẵn, mã nhân viên khóa', async () 
   expect(within(dialog).getByLabelText('Full name')).toHaveValue('Người P2');
   expect(within(dialog).getByLabelText('Unit')).toHaveTextContent('No Unit');
   expect(within(dialog).queryByLabelText(/ClickUp/)).not.toBeInTheDocument();
-  expect(within(dialog).getByLabelText('Full name')).toHaveAttribute('placeholder', 'Enter full name');
-  expect(within(dialog).getByLabelText('Email')).toHaveAttribute('placeholder', 'name@tenomad.vn');
+  expect(within(dialog).getByLabelText('Full name')).toHaveAttribute('placeholder', 'E.g. Cao Minh Anh');
+  expect(within(dialog).getByLabelText('Email')).toHaveAttribute('placeholder', 'name@tenomad.com');
   expect(within(dialog).getByLabelText('Role')).toHaveTextContent('Head of Unit');
   expect(within(dialog).getByLabelText('End date')).toHaveTextContent('31/12/2026');
   expect(within(dialog).getByRole('checkbox', { name: /^Logwork required/ })).not.toBeChecked();
@@ -245,7 +245,7 @@ async function openAdd() {
   fireEvent.click(await screen.findByRole('button', { name: 'Add employee' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add employee' });
   const fill = (label: string, value: string) => fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
-  return { dialog, fill, save: () => fireEvent.click(within(dialog).getByRole('button', { name: 'Save employee' })) };
+  return { dialog, fill, save: () => fireEvent.click(within(dialog).getByRole('button', { name: 'Add employee' })) };
 }
 
 test('thêm nhân viên: lưu khi thiếu trường thì focus vào ô lỗi đầu tiên', async () => {
@@ -305,8 +305,10 @@ test('Head không có Unit thì báo ở ô Unit, focus vào đó, không gửi'
   fill('Employee ID', 'P9');
   fill('Full name', 'Người Mới');
   fill('Email', 'moi@x.vn');
+  expect(within(dialog).getByLabelText('Unit')).not.toHaveAccessibleDescription();
   fireEvent.keyDown(within(dialog).getByLabelText('Role'), { key: 'ArrowDown' });
   fireEvent.click(await screen.findByRole('option', { name: 'Head of Unit' }));
+  expect(within(dialog).getByLabelText('Unit')).toHaveAccessibleDescription('A Head must belong to a Unit.');
   save();
   expect(within(dialog).getByText('Choose a Unit for this Head.')).toBeInTheDocument();
   expect(within(dialog).getByLabelText('Unit')).toHaveFocus();
