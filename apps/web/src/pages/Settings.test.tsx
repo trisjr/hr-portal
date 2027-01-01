@@ -6,6 +6,7 @@ import { bodyOf, callsTo, json, mockApi, renderRoute } from '@/test-utils';
 import { adminMe, ceoMe, headMe, meDto, memberMe, ownerMe } from '@/testing/me';
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   window.localStorage.clear();
 });
@@ -118,18 +119,24 @@ describe('AI agents', () => {
     expect(screen.getByRole('region', { name: 'Company' })).toBeInTheDocument();
   });
 
-  test('liệt kê token: tên, lần dùng gần nhất ("Never used" khi chưa dùng), hạn và ngày tạo theo ngày giờ VN', async () => {
-    setupAgent([
+  /** Mở trang lúc `now` với `tokens`, trả các dòng của danh sách. */
+  async function openRows(tokens: PersonalAccessTokenDto[], now = '2026-12-10T03:00:00.000Z') {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(now));
+    setupAgent(tokens);
+    renderRoute('/cai-dat');
+    return within(await within(await findPanel()).findByRole('list', { name: 'Your tokens' })).getAllByRole('listitem');
+  }
+
+  test('liệt kê token: tên, lần dùng gần nhất ("Never used" khi chưa dùng), số ngày còn lại và ngày tạo theo ngày giờ VN', async () => {
+    const [first, second] = await openRows([
       token(),
       // 18:00 UTC đã sang ngày hôm sau ở VN.
       token({ id: 'T2', name: 'VS Code', createdAt: '2026-11-30T18:00:00.000Z', lastUsedAt: '2026-12-08T03:00:00.000Z' }),
     ]);
-    renderRoute('/cai-dat');
-    const list = within(await within(await findPanel()).findByRole('list', { name: 'Your tokens' }));
-    const [first, second] = list.getAllByRole('listitem');
-    expect(within(first!).getByText('Claude Code laptop')).toBeInTheDocument();
+    expect(within(first!).getByRole('heading', { name: 'Claude Code laptop' })).toBeInTheDocument();
     expect(first).toHaveTextContent('Never used');
-    expect(first).toHaveTextContent('Expires 01/03/2027');
+    expect(first).toHaveTextContent('Expires in 81 days, 01/03/2027');
     expect(first).toHaveTextContent('Created 01/12/2026');
     expect(within(first!).queryByText('Expired', { selector: '[data-slot="badge"]' })).not.toBeInTheDocument();
     expect(second).toHaveTextContent('Last used 08/12/2026 10:00');
@@ -137,31 +144,36 @@ describe('AI agents', () => {
     expect(within(panel()).queryByText('No tokens yet')).not.toBeInTheDocument();
   });
 
-  test('chỉ token có quyền gửi Tin agent mang dấu "Can send messages" (#326)', async () => {
-    setupAgent([token({ canSendMessages: true }), token({ id: 'T2', name: 'VS Code' })]);
-    renderRoute('/cai-dat');
-    const list = within(await within(await findPanel()).findByRole('list', { name: 'Your tokens' }));
-    const [first, second] = list.getAllByRole('listitem');
-    expect(within(first!).getByText('Can send messages')).toBeInTheDocument();
-    expect(within(second!).queryByText('Can send messages')).not.toBeInTheDocument();
+  test('dùng hôm nay (theo ngày VN) thì chỉ ghi giờ', async () => {
+    // 23:30 giờ VN ngày 09/12 và 00:10 giờ VN ngày 10/12 cùng là ngày 09/12 theo UTC.
+    const [yesterday, today] = await openRows(
+      [token({ lastUsedAt: '2026-12-09T16:30:00.000Z' }), token({ id: 'T2', lastUsedAt: '2026-12-09T17:10:00.000Z' })],
+      '2026-12-09T17:20:00.000Z',
+    );
+    expect(yesterday).toHaveTextContent('Last used 09/12/2026 23:30');
+    expect(today).toHaveTextContent('Last used today 00:10');
   });
 
-  test('chỉ token có quyền quản lý Ngày lễ mang dấu "Can manage holidays" (#343)', async () => {
-    setupAgent([token({ canManageHolidays: true }), token({ id: 'T2', name: 'VS Code' })]);
-    renderRoute('/cai-dat');
-    const list = within(await within(await findPanel()).findByRole('list', { name: 'Your tokens' }));
-    const [first, second] = list.getAllByRole('listitem');
-    expect(within(first!).getByText('Can manage holidays')).toBeInTheDocument();
-    expect(within(second!).queryByText('Can manage holidays')).not.toBeInTheDocument();
+  test.each([
+    ['còn 8 ngày', '2026-12-18T02:30:00.000Z', 'Expires in 8 days', false],
+    ['còn 7 ngày', '2026-12-17T02:30:00.000Z', 'Expires in 7 days', true],
+    ['còn 1 ngày', '2026-12-11T02:30:00.000Z', 'Expires in 1 day,', true],
+    ['hết hạn hôm nay', '2026-12-10T10:30:00.000Z', 'Expires today at 17:30', true],
+  ])('hạn %s: từ 7 ngày trở xuống là cảnh báo', async (_, expiresAt, text, warned) => {
+    const [row] = await openRows([token({ expiresAt })]);
+    expect(row).toHaveTextContent(text);
+    expect(row!.querySelector('.text-warning') !== null).toBe(warned);
   });
 
-  test('chỉ token có quyền quản lý Dự án logwork mang dấu "Can manage projects" (#346)', async () => {
-    setupAgent([token({ canManageProjects: true }), token({ id: 'T2', name: 'VS Code', canSendMessages: true, canManageHolidays: true })]);
-    renderRoute('/cai-dat');
-    const list = within(await within(await findPanel()).findByRole('list', { name: 'Your tokens' }));
-    const [first, second] = list.getAllByRole('listitem');
-    expect(within(first!).getByText('Can manage projects')).toBeInTheDocument();
-    expect(within(second!).queryByText('Can manage projects')).not.toBeInTheDocument();
+  test.each([
+    ['không có quyền thêm', {}, 'Logwork only'],
+    ['gửi Tin agent (#326)', { canSendMessages: true }, 'Logwork, messages'],
+    ['quản lý Ngày lễ (#343)', { canManageHolidays: true }, 'Logwork, holidays'],
+    ['quản lý Dự án logwork (#346)', { canManageProjects: true }, 'Logwork, projects'],
+    ['cả ba', { canSendMessages: true, canManageHolidays: true, canManageProjects: true }, 'Logwork, messages, holidays, projects'],
+  ])('quyền của token: %s', async (_, rights, text) => {
+    const [row] = await openRows([token(rights)]);
+    expect(within(row!).getByText(text)).toBeInTheDocument();
   });
 
   test('chưa có token: trạng thái trống mời tạo token', async () => {
@@ -276,7 +288,8 @@ describe('AI agents', () => {
       const form = openCreate();
       const manage = form.getByRole('switch', { name: 'Manage logwork projects' });
       expect(manage).not.toBeChecked();
-      expect(manage).toHaveAccessibleDescription(/for the whole company\. You cannot change this later\./);
+      expect(manage).toHaveAccessibleDescription(/for the whole company/);
+      expect(form.getByRole('group', { name: 'Also allow' })).toHaveAccessibleDescription('You cannot change these after the token is created.');
       fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'Laptop' } });
       fireEvent.click(manage);
       fireEvent.click(form.getByRole('button', { name: 'Create' }));
@@ -305,7 +318,9 @@ describe('AI agents', () => {
       setupAgent([], { 'GET /api/me': () => json({ ...me, ...MCP_ON }) });
       renderRoute('/cai-dat');
       await within(await findPanel()).findByText('No tokens yet');
-      expect(openCreate().getAllByRole('switch').map((s) => s.closest('div')?.querySelector('label')?.textContent)).toEqual(switches);
+      const shown = openCreate().getAllByRole('switch');
+      expect(shown).toHaveLength(switches.length);
+      switches.forEach((name, i) => expect(shown[i]).toHaveAccessibleName(name));
     });
 
     test('đóng dialog: secret biến mất; tải lại trang cũng không có lại', async () => {
@@ -326,6 +341,24 @@ describe('AI agents', () => {
       await within(await findPanel()).findByText('No tokens yet');
       expect(screen.queryByDisplayValue(SECRET)).not.toBeInTheDocument();
       expect(document.body).not.toHaveTextContent(SECRET);
+    });
+
+    test('Esc đóng form còn trống, không đóng form đã nhập tên hay hộp đang hiện secret', async () => {
+      setupAgent([], { 'POST /api/personal-tokens': () => json(created()) });
+      renderRoute('/cai-dat');
+      await within(await findPanel()).findByText('No tokens yet');
+      const escape = () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+      openCreate();
+      escape();
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+      const form = openCreate();
+      fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'Laptop' } });
+      escape();
+      fireEvent.click(form.getByRole('button', { name: 'Create' }));
+      await screen.findByDisplayValue(SECRET);
+      escape();
+      expect(screen.getByDisplayValue(SECRET)).toBeInTheDocument();
     });
 
     test('Copy chép cấu hình vào clipboard', async () => {
@@ -357,6 +390,8 @@ describe('AI agents', () => {
       fireEvent.click(form.getByRole('button', { name: 'Create' }));
       const alert = await within(screen.getByRole('dialog')).findByRole('alert');
       expect(alert).toHaveTextContent('Name must be 1 to 100 characters.');
+      // Chân dialog dính đáy nên form có thể đang cuộn: lỗi ở đầu form phải nhận focus để cuộn tới.
+      expect(alert.parentElement).toHaveFocus();
       fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
       expect(await screen.findByRole('dialog', { name: 'Token created' })).toBeInTheDocument();
       expect(callsTo(mock, 'POST /api/personal-tokens')).toHaveLength(2);
@@ -420,6 +455,11 @@ describe('AI agents', () => {
       const row = await within(await findPanel()).findByRole('listitem');
       expect(within(row).getByText('Expired', { selector: '[data-slot="badge"]' })).toBeInTheDocument();
       expect(row).toHaveTextContent('Expired 01/12/2026');
+      // Agent đã ngừng từ lúc hết hạn, nên hộp xác nhận không nói nó sắp ngừng.
+      fireEvent.click(within(row).getByRole('button', { name: 'Revoke Claude Code laptop' }));
+      const dialog = await screen.findByRole('alertdialog');
+      expect(dialog).toHaveTextContent('has already expired');
+      expect(dialog).not.toHaveTextContent('stop working');
     });
   });
 });

@@ -420,9 +420,9 @@ export function EntryRow({
             <Trash2Icon aria-hidden="true" />
           </Button>
         </AlertDialogTrigger>
-        <AlertDialogContent className="bg-popover shadow-none">
+        <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-display">Delete this logwork line?</AlertDialogTitle>
+            <AlertDialogTitle>Delete this logwork line?</AlertDialogTitle>
             <AlertDialogDescription className="break-words">
               {entry.project}: {entry.content}
             </AlertDialogDescription>

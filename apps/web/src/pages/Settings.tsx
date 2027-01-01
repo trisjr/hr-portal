@@ -91,7 +91,7 @@ function AgentsSection() {
   return (
     <SettingsSection
       title="AI agents"
-      description="Let Claude Code or GitHub Copilot in VS Code read and add your logwork. Each agent connects with its own personal token."
+      description="Let Claude Code or GitHub Copilot in VS Code read and add your logwork. Each agent connects with its own personal token, and you choose what else it can do."
     >
       <AgentTokens />
     </SettingsSection>
@@ -130,7 +130,7 @@ function systemIntegrationsFor(me: MeDto): SystemIntegration[] {
     },
     {
       name: 'AI agents (MCP)',
-      description: "Lets a person's AI agent read and write their own logwork.",
+      description: "Lets a person's AI agent read and write their own logwork, and do anything else their token allows.",
       on: me.logworkMcpEnabled === true,
     },
     {
