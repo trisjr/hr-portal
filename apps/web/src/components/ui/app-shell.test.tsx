@@ -1,5 +1,5 @@
 import type { MeDto } from '@hr-portal/contract';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import { SessionProvider } from '@/session';
@@ -90,7 +90,7 @@ test('Settings là mục cuối của nhóm Personal', async () => {
   expect(within(personal).getAllByRole('link').map((a) => a.textContent)).toEqual(['Today', 'Logwork', 'Settings']);
 });
 
-test('mục của trang đang mở có aria-current, hiển thị breadcrumb và form Sign out POST /auth/logout', async () => {
+test('mục của trang đang mở có aria-current, hiển thị breadcrumb', async () => {
   await renderShell(viewer(ALL), '/admin/cham-ho');
   const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
   expect(within(nav).getByRole('link', { name: 'Proxy punch' })).toHaveAttribute('aria-current', 'page');
@@ -98,7 +98,19 @@ test('mục của trang đang mở có aria-current, hiển thị breadcrumb và
   const breadcrumb = screen.getByRole('navigation', { name: 'breadcrumb' });
   expect(within(breadcrumb).getByText('HR Admin')).toBeInTheDocument();
   expect(within(breadcrumb).getByText('Proxy punch')).toBeInTheDocument();
-  const form = screen.getByRole('button', { name: 'Sign out' }).closest('form');
+});
+
+test('menu tài khoản: bấm Sign out thì gửi form POST /auth/logout', async () => {
+  await renderShell(viewer());
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Account and appearance' }), { key: 'Enter' });
+  const signOut = await screen.findByRole('menuitem', { name: 'Sign out' });
+  const form = signOut.closest('form') as HTMLFormElement;
   expect(form).toHaveAttribute('action', '/auth/logout');
   expect(form).toHaveAttribute('method', 'post');
+  // Menu đóng trước khi gửi thì form bị gỡ khỏi trang và trình duyệt hủy lượt gửi.
+  const submit = vi.fn((event: Event) => event.preventDefault());
+  form.addEventListener('submit', submit);
+  fireEvent.click(signOut);
+  expect(submit).toHaveBeenCalledOnce();
+  expect(form).toBeInTheDocument();
 });

@@ -23,7 +23,6 @@ import { Fragment, type ComponentType, type SVGProps } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { BrandMark } from '@/components/ui/brand-mark';
 import {
   Breadcrumb,
@@ -37,6 +36,7 @@ import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -285,11 +285,11 @@ function UserProfileMenu({ me, displayName, roleText }: { me: MeDto; displayName
         <Button
           variant="ghost"
           size="sm"
-          className="h-9 gap-2 rounded-md px-2 text-left hover:bg-accent"
+          className="-mr-2 h-11 shrink-0 px-2 text-left"
           aria-label="Account and appearance"
         >
           <Avatar className="size-7 border border-border">
-            <AvatarFallback className="bg-primary-soft text-xs font-semibold text-primary-soft-foreground">
+            <AvatarFallback className="bg-secondary text-xs font-semibold text-secondary-foreground">
               {initials}
             </AvatarFallback>
           </Avatar>
@@ -297,26 +297,22 @@ function UserProfileMenu({ me, displayName, roleText }: { me: MeDto; displayName
             <span className="max-w-36 truncate text-xs font-semibold text-foreground">{displayName}</span>
             <span className="max-w-36 truncate text-[11px] text-muted-foreground">{roleText}</span>
           </div>
-          <ChevronDownIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+          <ChevronDownIcon className="size-4 text-muted-foreground" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        <DropdownMenuLabel className="font-normal">
-          <div className="flex flex-col gap-1">
-            <span className="text-sm font-semibold text-foreground">{displayName}</span>
-            <span className="truncate text-xs text-muted-foreground">{me.upn}</span>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              <Badge variant="outline">{roleText}</Badge>
-              {me.employee !== null && (
-                <Badge variant="outline">
-                  {me.employee.personnelId}
-                </Badge>
-              )}
-            </div>
-          </div>
+      {/* Mép phải menu thẳng lề nội dung (bù -mr-2 của nút), mép trên nằm dưới đường kẻ của thanh trên. */}
+      <DropdownMenuContent align="end" alignOffset={8} sideOffset={10} className="w-72">
+        <DropdownMenuLabel className="flex flex-col gap-1 font-normal">
+          <span className="text-sm font-semibold wrap-break-word text-foreground">{displayName}</span>
+          {/* Không có hồ sơ nhân viên thì tên ở trên đã là email. */}
+          {me.employee !== null && <span className="truncate text-xs text-muted-foreground">{me.upn}</span>}
+          <span className="flex items-baseline justify-between gap-3 text-xs text-foreground">
+            {roleText}
+            {me.employee !== null && <span className="font-mono text-muted-foreground">{me.employee.personnelId}</span>}
+          </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Appearance</DropdownMenuLabel>
+        <DropdownMenuLabel className="text-xs text-muted-foreground">Appearance</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={preference}
           onValueChange={(value) => setPreference(value as ColorSchemePreference)}
@@ -324,13 +320,23 @@ function UserProfileMenu({ me, displayName, roleText }: { me: MeDto; displayName
           {colorSchemeOptions(systemScheme).map(({ value, label }) => {
             const Icon = COLOR_SCHEME_ICONS[value];
             return (
-              <DropdownMenuRadioItem key={value} value={value} className="gap-2">
-                <Icon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              <DropdownMenuRadioItem key={value} value={value} className="h-11 md:h-9">
+                <Icon className="text-muted-foreground" aria-hidden="true" />
                 <span>{label}</span>
               </DropdownMenuRadioItem>
             );
           })}
         </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <form method="post" action="/auth/logout">
+          {/* Giữ menu mở: menu đóng sẽ gỡ form khỏi trang trước khi trình duyệt kịp gửi. */}
+          <DropdownMenuItem asChild onSelect={(event) => event.preventDefault()} className="h-11 w-full md:h-9">
+            <button type="submit">
+              <LogOutIcon aria-hidden="true" />
+              Sign out
+            </button>
+          </DropdownMenuItem>
+        </form>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -380,16 +386,17 @@ function ShellLayout() {
       <div className="relative flex min-h-svh min-w-0 flex-1 flex-col bg-background">
         <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-4 lg:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
-            <SidebarTrigger className="-mr-2 -ml-3 size-11 text-muted-foreground md:mr-0 md:-ml-1 md:size-7 hover:text-foreground" aria-label="Toggle navigation sidebar" />
-            <Separator orientation="vertical" className="h-4" />
+            <SidebarTrigger className="-mr-2 -ml-3.5 size-11 text-muted-foreground md:mr-0 md:-ml-1 md:size-7 hover:text-foreground" aria-label="Toggle navigation sidebar" />
+            <Separator orientation="vertical" className="hidden data-[orientation=vertical]:h-4 md:block" />
             <Breadcrumb className="min-w-0">
               <BreadcrumbList className="flex-nowrap">
                 {crumbs.map((crumb, index) => {
                   const isLast = index === crumbs.length - 1;
+                  // Cấp cha không mở được trang nào (tên nhóm nav): ẩn trên điện thoại, nhường chỗ cho tên trang.
+                  const groupOnly = !isLast && crumb.to === undefined;
                   return (
                     <Fragment key={`${crumb.label}-${index}`}>
-                      {index > 0 && <BreadcrumbSeparator />}
-                      <BreadcrumbItem className="min-w-0">
+                      <BreadcrumbItem className={cn('min-w-0', groupOnly && 'max-sm:hidden')}>
                         {isLast ? (
                           <BreadcrumbPage className="truncate font-medium text-foreground">{crumb.label}</BreadcrumbPage>
                         ) : crumb.to ? (
@@ -402,6 +409,7 @@ function ShellLayout() {
                           <span className="truncate text-muted-foreground">{crumb.label}</span>
                         )}
                       </BreadcrumbItem>
+                      {!isLast && <BreadcrumbSeparator className={cn(groupOnly && 'max-sm:hidden')} />}
                     </Fragment>
                   );
                 })}
@@ -409,16 +417,7 @@ function ShellLayout() {
             </Breadcrumb>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            <UserProfileMenu me={me} displayName={displayName} roleText={roleText} />
-            <Separator orientation="vertical" className="hidden h-5 sm:block" />
-            <form method="post" action="/auth/logout">
-              <Button type="submit" variant="outline" size="sm" className="h-9 gap-1.5 px-2.5 sm:px-3">
-                <LogOutIcon className="size-3.5" aria-hidden="true" />
-                <span className="sr-only sm:not-sr-only">Sign out</span>
-              </Button>
-            </form>
-          </div>
+          <UserProfileMenu me={me} displayName={displayName} roleText={roleText} />
         </header>
 
         <main
@@ -437,7 +436,7 @@ function ShellLayout() {
 
 /**
  * Khung ứng dụng theo hướng Event Display (DESIGN.md).
- * - Desktop (`>= 768px`): Collapsible Sidebar bên trái + Sticky Topbar với Breadcrumb, Profile/Theme menu & Đăng xuất.
+ * - Desktop (`>= 768px`): Collapsible Sidebar bên trái + Sticky Topbar với Breadcrumb và menu tài khoản (theme, Đăng xuất).
  * - Mobile (`< 768px`): Topbar gọn + Drawer menu + Bottom Navigation bar vừa tầm ngón cái.
  */
 export function AppShell() {
