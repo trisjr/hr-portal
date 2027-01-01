@@ -15,11 +15,16 @@ const intents: Record<string, CardIntent> = {
   reportWeek: { kind: 'REPORT', workDate: parseLocalDate('2026-12-11'), period: 'WEEKLY', audience: { role: 'Admin' } },
   exportReady: { kind: 'EXPORT_READY', workDate, month: '11/2026', url: 'https://tenant.sharepoint.com/HR_Exports/a b.xlsx' },
   alert: { kind: 'ADMIN_ALERT', workDate, alertId: 'A1', message: 'Bot gặp lỗi <b>lạ</b>' },
+  lateReminder: {
+    kind: 'WEEKLY_LATE_REMINDER',
+    workDate: parseLocalDate('2026-12-31'),
+    lines: [{ date: parseLocalDate('2026-12-29'), shift: 'MORNING', checkIn: new Date('2026-12-29T01:20:00Z'), lateMinutes: 20, grace: 'APPROVED' }],
+  },
 };
 
 describe('linkFor', () => {
-  test('check-in, check-out, báo Check-in bằng điện thoại mở trang Hôm nay', () => {
-    for (const key of ['checkIn', 'checkOut', 'phoneCheckIn']) expect(linkFor(intents[key]!, BASE)).toBe('https://hr.example.com/');
+  test('check-in, check-out, báo Check-in bằng điện thoại, Tin nhắc đi muộn mở trang Hôm nay', () => {
+    for (const key of ['checkIn', 'checkOut', 'phoneCheckIn', 'lateReminder']) expect(linkFor(intents[key]!, BASE)).toBe('https://hr.example.com/');
   });
 
   test('đơn cần duyệt mở trang đơn, mã hóa requestId', () => {
@@ -121,6 +126,14 @@ describe('notificationCard', () => {
       button: 'Open file',
     });
     expect(view('alert')).toMatchObject({ title: 'Alert', button: "Open today's report" });
+    expect(view('lateReminder')).toMatchObject({
+      title: 'Late check-ins W53',
+      lines: [
+        'You checked in late in the week of 28/12/2026 to 03/01/2027:',
+        '- 29/12/2026, morning shift: 08:20, 20 minutes late, grace approved',
+      ],
+      button: 'Open attendance page',
+    });
   });
 
   test('body của ADMIN_ALERT chứa nguyên message', () => {

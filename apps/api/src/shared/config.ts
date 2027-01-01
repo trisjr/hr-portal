@@ -26,6 +26,8 @@ export interface Config {
   clickUp: { archiveToken: string | null };
   /** Flow Power Automate ghi Bảng giờ vào SharePoint List (ADR 0008). `null`: chưa đặt URL, sync chỉ ghi log. */
   timesheet: { flowUrl: string; flowSecret: string } | null;
+  /** Flow Power Automate gửi Mail nhắc đi muộn (ADR 0019). `null`: chưa đặt URL, trang chỉ xem được, không gửi được. */
+  lateReminder: { flowUrl: string; flowSecret: string } | null;
   /** Endpoint `/mcp` và API token cá nhân (ADR 0010). Mặc định tắt. */
   mcp: { enabled: boolean };
 }
@@ -137,6 +139,8 @@ const schema = z
     CLICKUP_ARCHIVE_TOKEN: required.optional(),
     TIMESHEET_FLOW_URL: required.optional(),
     TIMESHEET_FLOW_SECRET: required.optional(),
+    LATE_REMINDER_FLOW_URL: required.optional(),
+    LATE_REMINDER_FLOW_SECRET: required.optional(),
     MCP_ENABLED: z.enum(['true', 'false'], 'phải là true hoặc false').optional(),
     DEV_CLOCK_START: parsed(
       parseIsoInstant,
@@ -195,13 +199,13 @@ const schema = z
         ctx.addIssue({ code: 'custom', path: ['NOTIFY_ADMIN_CHAT_ID'], message: 'bắt buộc khi APP_ENV=production' });
       }
     }
-    // Bảng giờ (ADR 0008): không bắt buộc ở môi trường nào; đặt URL thì phải https và có secret riêng.
-    if (v.TIMESHEET_FLOW_URL !== undefined) {
-      if (!isHttps(v.TIMESHEET_FLOW_URL)) {
-        ctx.addIssue({ code: 'custom', path: ['TIMESHEET_FLOW_URL'], message: 'phải là URL https' });
-      }
-      if (v.TIMESHEET_FLOW_SECRET === undefined) {
-        ctx.addIssue({ code: 'custom', path: ['TIMESHEET_FLOW_SECRET'], message: 'bắt buộc khi đặt TIMESHEET_FLOW_URL' });
+    // Bảng giờ (ADR 0008), Mail nhắc đi muộn (ADR 0019): không bắt buộc ở môi trường nào; đặt URL thì phải https và có secret riêng.
+    for (const flow of ['TIMESHEET_FLOW', 'LATE_REMINDER_FLOW'] as const) {
+      const url = v[`${flow}_URL`];
+      if (url === undefined) continue;
+      if (!isHttps(url)) ctx.addIssue({ code: 'custom', path: [`${flow}_URL`], message: 'phải là URL https' });
+      if (v[`${flow}_SECRET`] === undefined) {
+        ctx.addIssue({ code: 'custom', path: [`${flow}_SECRET`], message: `bắt buộc khi đặt ${flow}_URL` });
       }
     }
     if (v.APP_ENV === 'production' && v.DEV_CLOCK_START !== undefined) {
@@ -264,6 +268,10 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       v.TIMESHEET_FLOW_URL === undefined || v.TIMESHEET_FLOW_SECRET === undefined
         ? null
         : { flowUrl: v.TIMESHEET_FLOW_URL, flowSecret: v.TIMESHEET_FLOW_SECRET },
+    lateReminder:
+      v.LATE_REMINDER_FLOW_URL === undefined || v.LATE_REMINDER_FLOW_SECRET === undefined
+        ? null
+        : { flowUrl: v.LATE_REMINDER_FLOW_URL, flowSecret: v.LATE_REMINDER_FLOW_SECRET },
     mcp: { enabled: v.MCP_ENABLED === 'true' },
   };
 }

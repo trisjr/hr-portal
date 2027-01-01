@@ -8,6 +8,7 @@ const port = Number(process.env.PORT || DEFAULT_PORT);
 let dev: ReturnType<typeof createDevFakeApp>;
 try {
   dev = createDevFakeApp(process.env);
+  await dev.ready;
 } catch (e) {
   console.error(e instanceof Error ? e.message : String(e));
   process.exit(1);

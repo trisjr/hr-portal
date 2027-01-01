@@ -3,7 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import type { ActionResultDto, HolidayDto, LogworkMonthDto, MeDto, SwapWorkdayDto, TodayDto, UnitDto } from '@hr-portal/contract';
+import type { ActionResultDto, HolidayDto, LateReminderMonthDto, LateReminderPreviewDto, LogworkMonthDto, MeDto, SwapWorkdayDto, TodayDto, UnitDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { vn } from '../src/bot/testing/fixtures.js';
 import { createHarness } from '../src/jobs/testing/harness.js';
@@ -196,6 +196,24 @@ describe('/dev-login', () => {
     expect(details[0]!.split('\n').length).toBeGreaterThan(2);
   });
 
+  test('trang Late reminders có sẵn người đi muộn: ân hạn đã duyệt và đang chờ, có và không có CC (#335)', async () => {
+    const { app, deps, ready } = createDevFakeApp(DEV_ENV);
+    await ready;
+    const cookie = sessionOf(await app.request('/dev-login?as=admin'));
+    const res = await app.request('/api/admin/late-reminders/2026-12', { headers: { Cookie: cookie } });
+    const { people } = (await res.json()) as LateReminderMonthDto;
+    expect(people.map((p) => [p.personnelId, p.cc.length > 0, p.graceWaiting, p.lines.map((l) => l.lateMinutes)])).toEqual([
+      ['TNM001', true, false, [5, 10, 22]],
+      ['TNM002', false, true, [18]],
+      ['TNM003', true, false, [47]],
+      ['TNM010', false, false, [33]],
+    ]);
+    expect(people[0]!.lines.map((l) => l.grace)).toEqual(['NONE', 'NONE', 'APPROVED']);
+    // Bản ghi đã được tính công như khi bấm mốc thật, để các trang khác hiện đúng trạng thái ca.
+    const record = await deps.attendance.get(recordIdOf(parseLocalDate('2026-12-04'), 'TNM003'));
+    expect([record?.shift1Status, record?.shift2Status]).toEqual(['ON_TIME', 'Ro']);
+  });
+
   test('SITE_BASE_URL đặt sẵn thì dùng; DEV_CLOCK_START đặt giờ', () => {
     const { baseUrl, deps } = createDevFakeApp({ ...DEV_ENV, SITE_BASE_URL: 'http://localhost:4000/', DEV_CLOCK_START: '2026-12-07T13:40:00+07:00' });
     expect(baseUrl).toBe('http://localhost:4000');
@@ -256,7 +274,8 @@ describe('trạng thái công thật', () => {
 
 describe('/dev-timesheet', () => {
   test('chạy sync Bảng giờ của ngày đang giả vào List giả và trả các dòng List đang giữ', async () => {
-    const { app } = createDevFakeApp(DEV_ENV);
+    const { app, ready } = createDevFakeApp(DEV_ENV);
+    await ready;
     const rowsOf = async () => {
       const res = await app.request('/dev-timesheet');
       expect(res.status).toBe(200);
@@ -277,6 +296,28 @@ describe('/dev-timesheet', () => {
     expect(punch.status).toBe(200);
 
     expect((await rowsOf()).rows.find((r) => r.key === 'ATT-20261207-TNM001')).toMatchObject({ morningIn: '08:05' });
+  });
+});
+
+describe('/dev-mails', () => {
+  test('mail HR đã bấm Send hiện đủ người nhận, CC, tiêu đề và nội dung trong iframe sandbox; chưa gửi thì trang trống', async () => {
+    const { app, ready } = createDevFakeApp(DEV_ENV);
+    await ready;
+    const page = async () => (await app.request('/dev-mails')).text();
+    expect(await page()).toContain('Chưa có mail nào');
+
+    const headers = { Cookie: sessionOf(await app.request('/dev-login?as=admin')), Origin: ORIGIN };
+    const path = '/api/admin/late-reminders/2026-12/TNM001';
+    const preview = (await (await app.request(`${path}/preview`, { headers })).json()) as LateReminderPreviewDto;
+    const body = JSON.stringify({ version: preview.version, lastSendId: null });
+    expect((await app.request(`${path}/send`, { method: 'POST', headers, body })).status).toBe(200);
+
+    const html = await page();
+    expect(html).toContain(preview.to.email);
+    expect(html).toContain(preview.cc[0]!.email);
+    expect(html).toContain(preview.subject);
+    expect(html.match(/<iframe sandbox="" /g)).toHaveLength(1);
+    expect(html).toContain('&lt;!DOCTYPE html&gt;');
   });
 });
 

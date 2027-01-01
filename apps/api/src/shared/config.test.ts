@@ -171,6 +171,42 @@ describe('loadConfig', () => {
     expect(e.variables).toEqual(['TIMESHEET_FLOW_SECRET']);
   });
 
+  test('LATE_REMINDER_FLOW_URL không bắt buộc ở mọi môi trường, kể cả production: để trống thì không gửi được Mail nhắc đi muộn', () => {
+    expect(loadConfig(valid).lateReminder).toBeNull();
+    expect(loadConfig({ ...valid, ...prodFlow }).lateReminder).toBeNull();
+    expect(loadConfig({ ...valid, ...prodFlow, LATE_REMINDER_FLOW_URL: '', LATE_REMINDER_FLOW_SECRET: '' }).lateReminder).toBeNull();
+  });
+
+  test('LATE_REMINDER_FLOW_URL kèm LATE_REMINDER_FLOW_SECRET thì gửi được, riêng với hai flow kia', () => {
+    const c = loadConfig({
+      ...valid,
+      ...prodFlow,
+      LATE_REMINDER_FLOW_URL: 'https://flow.example.com/late',
+      LATE_REMINDER_FLOW_SECRET: 'late-secret',
+    });
+    expect(c.lateReminder).toEqual({ flowUrl: 'https://flow.example.com/late', flowSecret: 'late-secret' });
+    expect(c.notify.flowSecret).toBe('flow-secret');
+    expect(c.timesheet).toBeNull();
+  });
+
+  test.each(['http://flow.example.com/late', 'khong-phai-url'])('LATE_REMINDER_FLOW_URL phải là https: %s bị từ chối, lỗi không chép lại URL', (url) => {
+    const e = errorOf({ ...valid, LATE_REMINDER_FLOW_URL: url, LATE_REMINDER_FLOW_SECRET: 'late-secret' });
+    expect(e.variables).toEqual(['LATE_REMINDER_FLOW_URL']);
+    expect(e.message).toContain('https');
+    expect(e.message).not.toContain(url);
+  });
+
+  test('có LATE_REMINDER_FLOW_URL mà thiếu LATE_REMINDER_FLOW_SECRET thì bị từ chối, không mượn secret của flow khác', () => {
+    const e = errorOf({
+      ...valid,
+      ...prodFlow,
+      TIMESHEET_FLOW_URL: 'https://flow.example.com/ts',
+      TIMESHEET_FLOW_SECRET: 'ts-secret',
+      LATE_REMINDER_FLOW_URL: 'https://flow.example.com/late',
+    });
+    expect(e.variables).toEqual(['LATE_REMINDER_FLOW_SECRET']);
+  });
+
   test('DATA_DIR mặc định ./data, DATABASE_URL giữ nguyên', () => {
     expect(loadConfig(valid).data).toEqual({ dir: './data', databaseUrl: valid.DATABASE_URL });
     expect(loadConfig({ ...valid, DATA_DIR: '/srv/hr' }).data.dir).toBe('/srv/hr');

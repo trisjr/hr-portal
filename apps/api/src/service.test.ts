@@ -4,8 +4,11 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { LateReminderPreviewDto } from '@hr-portal/contract';
 import { afterEach, describe, expect, test } from 'vitest';
+import { createApi } from './api/app.js';
 import { handlePunch } from './bot/handlers/punch.js';
+import { emptyRecord } from './bot/punches.js';
 import { vn } from './bot/testing/fixtures.js';
 import { createPgRepos } from './data/postgres/index.js';
 import { closeTestDatabases, openTestDatabase } from './data/testing/pglite.js';
@@ -21,6 +24,8 @@ import { recordIdOf } from './shared/model/attendance.js';
 import { parseLocalDate } from './shared/time.js';
 import { cardLabel, vnClock } from './jobs/testing/day.js';
 import { targetLabel } from './shared/ports/card-sender.js';
+import type { LateReminderMessage } from './shared/ports/late-reminder-mail.js';
+import { sessionCookie } from './site/testing.js';
 
 const D = parseLocalDate('2026-12-08');
 const OWNER = 'owner@tenomad.com';
@@ -223,6 +228,90 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
   expect(records.get('TNM002')).toMatchObject({ shift1Status: 'ON_TIME', shift2Status: 'Ro' });
   expect(records.get('TNM020')?.logworkStatus).toBe('NOT_REQUIRED');
   expect(await fresh.attendance.get(recordIdOf(D, 'TNM030'))).toBeNull();
+});
+
+// Mail nhắc đi muộn (issue #337): API, lịch sử trên Postgres và client flow thật với `fetch` giả.
+describe('gửi Mail nhắc đi muộn qua flow', () => {
+  const FLOW_URL = 'https://flow.example.com/late?sig=LATESIG';
+  const SECRET = 'late-flow-secret';
+  const PATH = '/api/admin/late-reminders/2026-12/TNM001';
+
+  /** Service lúc 18:00 ngày `D`, TNM001 In muộn 22 phút sáng hôm đó. */
+  async function setup(appEnv: Config['appEnv'], answer: () => Response | Promise<Response>) {
+    const { clock, pg, ports } = await pgWithPeople();
+    const bodies: string[] = [];
+    const fetch = (async (_url: string, init: RequestInit) => {
+      bodies.push(init.body as string);
+      return answer();
+    }) as unknown as typeof globalThis.fetch;
+    const lines: string[] = [];
+    const log = (msg: string, meta?: unknown) => void lines.push(`${msg} ${JSON.stringify(meta)}`);
+    const service = await buildService(
+      { ...config, appEnv, lateReminder: { flowUrl: FLOW_URL, flowSecret: SECRET } },
+      { ...ports, clock, lateReminderFetch: fetch, logger: { info: log, error: log } },
+    );
+    await service.cache.refresh();
+    const employee = (await service.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!;
+    const base = emptyRecord(employee, D);
+    await pg.repos.attendance.mutate(base.recordId, () => ({ ...base, inMorning: vn(D, '08:22') }));
+    clock.set(vn(D, '18:00'));
+    const app = createApi(service.siteDeps);
+    const headers = { Cookie: await sessionCookie(service.siteDeps, 'tnm020@tenomad.test'), Origin: BASE_URL };
+    const { version } = (await (await app.request(`${PATH}/preview`, { headers })).json()) as LateReminderPreviewDto;
+    return {
+      bodies,
+      lines,
+      send: async () => app.request(`${PATH}/send`, { method: 'POST', headers, body: JSON.stringify({ version, lastSendId: null }) }),
+      stored: async () => (await pg.db.query<{ html: string; result: string }>('SELECT * FROM late_reminder_sends')).rows,
+    };
+  }
+
+  test('10 lượt Send cùng lúc: flow nhận đúng một mail, một lượt được lưu đúng nguyên văn đã gửi, 9 lượt bị từ chối', async () => {
+    const s = await setup('production', () => new Response('{"ok":true}', { status: 200 }));
+
+    const statuses = (await Promise.all(Array.from({ length: 10 }, s.send))).map((r) => r.status);
+
+    expect(statuses.filter((status) => status === 200)).toHaveLength(1);
+    expect(statuses.filter((status) => status === 409)).toHaveLength(9);
+    expect(s.bodies).toHaveLength(1);
+    const body = JSON.parse(s.bodies[0]!) as LateReminderMessage;
+    expect(body).toMatchObject({ to: 'tnm001@tenomad.test', cc: ['tnm010@tenomad.test'] });
+    const { to, ...content } = body;
+    expect(await s.stored()).toMatchObject([
+      { personnel_id: 'TNM001', month: '2026-12', recipient: to, ...content, sent_by: 'TNM020', result: 'SENT' },
+    ]);
+  });
+
+  test('flow lỗi hoặc đứt kết nối kèm URL, secret: không lọt vào câu trả lời, log hay lịch sử', async () => {
+    const leak = `${FLOW_URL} ${SECRET}`;
+    const answers: [string, () => Response][] = [
+      ['FAILED', () => new Response(leak, { status: 502 })],
+      [
+        'UNKNOWN',
+        () => {
+          throw new TypeError(`fetch failed: ${leak}`);
+        },
+      ],
+    ];
+    for (const [result, answer] of answers) {
+      const s = await setup('production', answer);
+      const res = await s.send();
+      expect(res.status).toBe(200);
+      const text = await res.text();
+      expect(JSON.parse(text)).toMatchObject({ result });
+      const seen = [text, ...s.lines, JSON.stringify(await s.stored())].join('\n');
+      expect(seen).toContain('Gửi Mail nhắc đi muộn không thành công');
+      for (const secret of [FLOW_URL, 'LATESIG', SECRET]) expect(seen).not.toContain(secret);
+    }
+  });
+
+  test('development không gọi flow dù đã đặt URL: chỉ ghi log người nhận và tiêu đề', async () => {
+    const s = await setup('development', () => new Response('', { status: 200 }));
+    expect(await (await s.send()).json()).toMatchObject({ result: 'SENT' });
+    expect(s.bodies).toEqual([]);
+    expect(s.lines.join('\n')).toContain('tnm001@tenomad.test');
+    expect(await s.stored()).toMatchObject([{ result: 'SENT' }]);
+  });
 });
 
 // Bảng giờ (issue #151): service dựng client flow từ `config.timesheet` và đưa cho jobs; không có URL thì jobs không

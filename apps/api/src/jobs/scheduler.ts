@@ -16,6 +16,7 @@ import { syncTimesheet, type TimesheetSyncTrigger } from './timesheet-sync.js';
 import { candidateSlots, calendarWindow, isDue, isLastWorkingDayOfWeek, previousWorkingDay } from './schedule.js';
 import { clip, loadCardLog, sendAdminAlert, sendOnce, shortHash, type SendItem } from './send.js';
 import type { JobContext, JobDeps, Jobs, RunMode, Slot, SlotKind, TimesheetSyncStart } from './types.js';
+import { weeklyLateReminderItems } from './weekly-late-reminder.js';
 
 export interface SchedulerOptions {
   /** Nhịp `tick` của `start()`; ≤ 30 giây là cơ sở của "đúng giờ" (Q2). */
@@ -49,7 +50,7 @@ const SLOT_NAMES: Record<SlotKind, string> = {
   CHECK_OUT_AM: 'morning check-out cards',
   CHECK_IN_PM: 'afternoon check-in cards',
   CHECK_OUT_PM: 'afternoon check-out cards',
-  CHAIN_1800: '18:00 report',
+  CHAIN_1800: '18:00 reports (and weekly late reminders)',
   END_OF_DAY: '23:59 end-of-day job',
   ERASE_DEVICES: 'punch device erasure',
   TIMESHEET_SYNC: '23:00 timesheet sync',
@@ -119,10 +120,8 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     return candidateSlots({ now, calendar, shifts: config.shifts, checkOutReminderDelayMinutes, goLiveDate, rules });
   }
 
-  /** 18:00: báo cáo ngày, cộng báo cáo tuần ở ngày làm việc cuối tuần. */
-  async function reportPlans(slot: Slot): Promise<('DAILY' | 'WEEKLY')[]> {
-    const calendar = await loadCalendar(deps, slot.workDate, addDays(slot.workDate, 7));
-    return isLastWorkingDayOfWeek(slot.workDate, calendar, deps.rules) ? ['DAILY', 'WEEKLY'] : ['DAILY'];
+  async function endsWeek(date: LocalDate): Promise<boolean> {
+    return isLastWorkingDayOfWeek(date, await loadCalendar(deps, date, addDays(date, 7)), deps.rules);
   }
 
   /** Thẻ của slot, tính được mà không dựng báo cáo; dùng cho cả gửi lẫn phát hiện lỡ khung. */
@@ -138,7 +137,8 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
       case 'CHECK_OUT_PM':
         return punchCardItems(ctx, d, 'CHECK_OUT', 'AFTERNOON');
       case 'CHAIN_1800':
-        return reportItems(ctx, d, await reportPlans(slot));
+        // Báo cáo ngày, cộng báo cáo tuần ở ngày làm việc cuối tuần.
+        return reportItems(ctx, d, (await endsWeek(d)) ? ['DAILY', 'WEEKLY'] : ['DAILY']);
       default:
         return [];
     }
@@ -180,6 +180,8 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
         await runRescan(false);
         await refreshDay();
         await send(await plannedItems(slot));
+        // Không nằm trong `plannedItems`: chấm hộ sau 18:00 làm người nhận khác đi, khởi động lại sẽ báo lỡ khung nhầm.
+        if (await endsWeek(d)) await send(await weeklyLateReminderItems(ctx, d));
         break;
       case 'END_OF_DAY':
         await refreshCacheSafe();

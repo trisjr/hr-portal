@@ -1,4 +1,5 @@
 import type { ShiftName } from '../model/attendance.js';
+import type { LateCheckIn } from '../model/late-reminder.js';
 import type { LocalDate } from '../time.js';
 import type { ReportAudience } from './reports.js';
 
@@ -44,7 +45,9 @@ export type CardIntent =
       outcome: AbsentOutcome | null;
     }>
   /** Tin gộp gửi Head: ca vắng của Unit mình ở một lần kiểm (08:30 hoặc 14:00). `unit` là tên Unit. */
-  | WithDate<{ kind: 'ABSENT_DIGEST'; shift: ShiftName; unit: string; names: string[] }>;
+  | WithDate<{ kind: 'ABSENT_DIGEST'; shift: ShiftName; unit: string; names: string[] }>
+  /** Tin nhắc đi muộn: các lần In muộn của người nhận trong tuần chứa `workDate` (ngày gửi). */
+  | WithDate<{ kind: 'WEEKLY_LATE_REMINDER'; lines: LateCheckIn[] }>;
 
 export interface CardSender {
   /** Ném lỗi khi không gửi được, kể cả khi không tìm được email của người nhận. */
@@ -72,6 +75,8 @@ function discriminator(intent: CardIntent): string[] {
       return [intent.month];
     case 'ADMIN_ALERT':
       return [intent.alertId];
+    case 'WEEKLY_LATE_REMINDER':
+      return [];
   }
 }
 

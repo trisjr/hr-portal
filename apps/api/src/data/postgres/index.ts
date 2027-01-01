@@ -15,6 +15,7 @@ import { PgClickUpArchiveRepo } from './clickup-archive-repo.js';
 import { PgClickUpUserLinkRepo } from './clickup-user-link-repo.js';
 import type { Database } from './db.js';
 import { PgExportStore } from './export-store.js';
+import { PgLateReminderSendRepo } from './late-reminder-send-repo.js';
 import { PgLoginStore } from './login-store.js';
 import { PgLogworkProjectRepo } from './logwork-project-repo.js';
 import { PgLogworkDraftRepo } from './logwork-draft-repo.js';
@@ -68,6 +69,7 @@ export async function createPgRepos(o: {
       clickUpArchives: new PgClickUpArchiveRepo(db),
       clickUpUserLinks: new PgClickUpUserLinkRepo(db),
       timesheetHashes: new PgTimesheetHashRepo(db),
+      lateReminderSends: new PgLateReminderSendRepo(db, o.clock),
       botState: new PgBotStateRepo(db, o.clock),
       notifications,
       exportStore,

@@ -11,7 +11,7 @@ pnpm monorepo:
 | `apps/api` | Service Node.js/TypeScript (Hono): domain chấm công, dữ liệu PostgreSQL, jobs, báo cáo, gửi thông báo Teams qua flow Power Automate, JSON `/api/*`, đăng nhập magic link (`/dang-nhap`, `/auth/*`), và phục vụ bản build của web |
 | `apps/web` | Site HR: Vite + React SPA, gọi `/api/*` (xem [apps/web/DESIGN.md](apps/web/DESIGN.md)) |
 | `packages/contract` | Kiểu DTO dùng chung giữa API và web |
-| `docs/` | Thiết kế, plan, [hướng dẫn triển khai](docs/deploy.md), [hướng dẫn dựng flow thông báo](docs/power-automate-flow.md), [hướng dẫn dựng List và flow Bảng giờ](docs/power-automate-timesheet-flow.md) |
+| `docs/` | Thiết kế, plan, [hướng dẫn triển khai](docs/deploy.md), [hướng dẫn dựng flow thông báo](docs/power-automate-flow.md), [hướng dẫn dựng List và flow Bảng giờ](docs/power-automate-timesheet-flow.md), [hướng dẫn dựng flow Mail nhắc đi muộn](docs/power-automate-late-reminder-flow.md) |
 
 ## Yêu cầu
 
@@ -35,6 +35,8 @@ Mở `http://localhost:5173/dev-login?as=member` để đăng nhập giả rồi
 Đồng hồ giả đứng yên ở Thứ Hai 07/12/2026 08:05 (đổi giờ bắt đầu bằng `DEV_CLOCK_START`). Để thử trang Hôm nay tự mở, đóng khung theo giờ, mở `http://localhost:5173/dev-clock?at=07:59`: đồng hồ tua tới 07:59 giờ VN của ngày đang giả rồi chạy tiếp theo giờ thật, và trình duyệt về trang Hôm nay. `at` nhận `HH:MM` hoặc ISO đủ ngày giờ (vd `2026-12-07T13:29:50+07:00`). Route này chỉ có ở dev-fake như `/dev-login`.
 
 Dev-fake không chạy lịch jobs. Để xem sync Bảng giờ (job 23:00, ADR 0008), mở `http://localhost:5173/dev-timesheet`: route chạy đúng job đó cho ngày đang giả vào một List giả trong bộ nhớ và trả JSON các dòng List đang giữ. Bấm mốc trên trang Hôm nay rồi mở lại để thấy dòng đổi.
+
+Dev-fake không gửi mail thật. Bấm Send trên trang Late reminders xong, mở `http://localhost:5173/dev-mails` để xem các mail đáng lẽ đã gửi.
 
 Dữ liệu nằm trong bộ nhớ, tắt server là mất. Đồng hồ đứng yên ở Thứ Hai 07/12/2026 08:05 (giờ VN, trong khung check-in sáng); đặt `DEV_CLOCK_START=2026-12-07T13:40:00+07:00` để chạy ở giờ khác.
 
@@ -91,6 +93,8 @@ Nạp từ `apps/api/.env` khi chạy `pnpm dev:api` (mẫu: `apps/api/.env.exam
 | `CLICKUP_ARCHIVE_TOKEN` | không | Token ClickUp (`pk_...`) của tài khoản dịch vụ, ghi bản lưu logwork vào Folder ClickUp của Unit (ADR 0005). Để trống thì tắt hẳn tính năng; `CLICKUP_API_TOKEN` cũ không còn được đọc |
 | `TIMESHEET_FLOW_URL` | không | URL https của flow Power Automate `HR Portal - Timesheet`, ghi Bảng giờ vào SharePoint List `HR_Timesheet` lúc 23:00 mỗi đêm (ADR 0008, [hướng dẫn dựng](docs/power-automate-timesheet-flow.md)). Để trống thì job 23:00 chỉ ghi log, ở mọi môi trường kể cả production |
 | `TIMESHEET_FLOW_SECRET` | khi có `TIMESHEET_FLOW_URL` | Secret gửi trong header `X-HR-Secret` cho flow Bảng giờ, riêng với `NOTIFY_FLOW_SECRET` |
+| `LATE_REMINDER_FLOW_URL` | không | URL https của flow Power Automate `HR Portal - Late reminder`, gửi Mail nhắc đi muộn khi HR bấm Send (ADR 0019, [hướng dẫn dựng](docs/power-automate-late-reminder-flow.md)). Để trống thì trang Late reminders chỉ xem được danh sách và mail, nút Send bị khóa. Development không gọi flow dù có đặt: chỉ ghi log người nhận và tiêu đề |
+| `LATE_REMINDER_FLOW_SECRET` | khi có `LATE_REMINDER_FLOW_URL` | Secret gửi trong header `X-HR-Secret` cho flow Mail nhắc đi muộn, riêng với secret của hai flow kia |
 | `MCP_ENABLED` | không | `true` bật endpoint `/mcp` và bảng token cá nhân trên trang Settings, để agent AI (Claude Code, VS Code) đọc và ghi logwork của chính chủ (ADR 0010), và gửi tin Teams cho đồng nghiệp hoặc Nhóm dự án khi token được bật quyền gửi (ADR 0018, [thêm Nhóm dự án](docs/power-automate-flow.md#211-nhóm-dự-án)), và quản lý Ngày lễ, Ngày làm thay khi token của Admin, CEO hoặc owner được bật quyền đó (ADR 0020), và quản lý Dự án logwork khi token của Admin hoặc CEO được bật quyền đó (ADR 0021). Bỏ trống hoặc `false`: tắt, `/mcp` và API token trả 404 |
 | `DEV_CLOCK_START` | không | Chỉ dev: coi như service khởi động tại mốc ISO này. Dev-fake cũng nhận biến này |
 | `TRUST_PROXY` | không | `loopback` (mặc định): chỉ tin `X-Forwarded-For` khi kết nối từ loopback (Caddy cùng máy). `private`: tin cả kết nối từ mạng nội bộ (10/8, 172.16/12, 192.168/16, fc00::/7), dùng sau Traefik của Dokploy; image Docker đặt sẵn. Không mở cổng API ra ngoài khi dùng `private` |

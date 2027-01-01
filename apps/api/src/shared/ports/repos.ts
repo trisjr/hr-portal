@@ -3,6 +3,7 @@ import type { AttendanceRecord } from '../model/attendance.js';
 import type { CardLogEntry } from '../model/bot-state.js';
 import type { ClickUpArchive, ClickUpSyncStatus, ClickUpUserLink } from '../model/clickup-archive.js';
 import type { Employee } from '../model/employee.js';
+import type { LateReminderSend, LateReminderSendResult, NewLateReminderSend } from '../model/late-reminder.js';
 import type { Holiday, Leave, SwapWorkday } from '../model/leave.js';
 import type {
   LogworkProject,
@@ -221,6 +222,22 @@ export interface TimesheetHashRepo {
   get(keys: string[]): Promise<Map<string, string>>;
   /** Tạo, hoặc ghi đè dấu băm của từng khóa. */
   save(entries: TimesheetHash[]): Promise<void>;
+}
+
+/**
+ * Các lượt gửi Mail nhắc đi muộn, mỗi lần bấm Send một dòng (ADR 0019). Lượt `SENDING` quá `LATE_REMINDER_INTERRUPTED_MS`
+ * được ghi lại thành `UNKNOWN` ở lần `latest` hoặc `start` kế tiếp.
+ */
+export interface LateReminderSendRepo {
+  /** Lượt mới nhất trong `month` của từng người, theo mã nhân viên; người chưa được gửi thì không có trong Map. */
+  latest(month: string): Promise<Map<string, LateReminderSend>>;
+  /**
+   * Ghi lượt mới ở trạng thái `SENDING`. Không ghi gì khi người đó đang có lượt `SENDING` của tháng (`sending`), hoặc lượt
+   * mới nhất không phải `lastSeenId` (`newer`). Kiểm và ghi là một bước: các lượt cùng lúc chỉ một lượt được ghi.
+   */
+  start(send: NewLateReminderSend, lastSeenId: string | null): Promise<{ started: LateReminderSend } | { refused: 'sending' | 'newer' }>;
+  /** Ghi kết quả thật, kể cả khi lượt đã bị coi là `UNKNOWN`. */
+  finish(id: string, result: Exclude<LateReminderSendResult, 'SENDING'>): Promise<void>;
 }
 
 export interface RequestRepo {

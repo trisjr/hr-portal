@@ -4,6 +4,12 @@ import type { AttendanceRecord } from '../model/attendance.js';
 import type { CardLogEntry } from '../model/bot-state.js';
 import { isoWeekLabel, type ClickUpArchive, type ClickUpSyncStatus, type ClickUpUserLink } from '../model/clickup-archive.js';
 import type { Employee } from '../model/employee.js';
+import {
+  LATE_REMINDER_INTERRUPTED_MS,
+  type LateReminderSend,
+  type LateReminderSendResult,
+  type NewLateReminderSend,
+} from '../model/late-reminder.js';
 import type { Holiday, Leave, SwapWorkday } from '../model/leave.js';
 import {
   DRAFT_ID_PREFIX,
@@ -31,6 +37,7 @@ import type {
   EmployeeRepo,
   HolidayRepo,
   HolidayWriter,
+  LateReminderSendRepo,
   LeaveRepo,
   LogworkProjectAddFields,
   LogworkProjectConflict,
@@ -677,6 +684,43 @@ export class InMemoryTimesheetHashRepo implements TimesheetHashRepo {
   }
 }
 
+export class InMemoryLateReminderSendRepo implements LateReminderSendRepo {
+  /** Mọi lượt theo thứ tự ghi, kèm mail đã lưu: test đọc để kiểm lịch sử. */
+  readonly all: (LateReminderSend & NewLateReminderSend)[] = [];
+
+  constructor(private readonly clock: Clock) {}
+
+  latest(month: string): Promise<Map<string, LateReminderSend>> {
+    this.closeInterrupted();
+    return Promise.resolve(new Map(this.all.filter((s) => s.month === month).map((s) => [s.personnelId, this.toSend(s)])));
+  }
+
+  start(send: NewLateReminderSend, lastSeenId: string | null): Promise<{ started: LateReminderSend } | { refused: 'sending' | 'newer' }> {
+    this.closeInterrupted();
+    const last = this.all.findLast((s) => s.month === send.month && s.personnelId === send.personnelId);
+    if (last?.result === 'SENDING') return Promise.resolve({ refused: 'sending' });
+    if ((last?.id ?? null) !== lastSeenId) return Promise.resolve({ refused: 'newer' });
+    const added = { ...copy(send), id: String(this.all.length + 1), at: this.clock.now(), result: 'SENDING' as const };
+    this.all.push(added);
+    return Promise.resolve({ started: this.toSend(added) });
+  }
+
+  finish(id: string, result: Exclude<LateReminderSendResult, 'SENDING'>): Promise<void> {
+    const send = this.all.find((s) => s.id === id);
+    if (send !== undefined) send.result = result;
+    return Promise.resolve();
+  }
+
+  private toSend({ id, personnelId, at, result }: LateReminderSend): LateReminderSend {
+    return { id, personnelId, at, result };
+  }
+
+  private closeInterrupted(): void {
+    const cutoff = this.clock.now().getTime() - LATE_REMINDER_INTERRUPTED_MS;
+    for (const s of this.all) if (s.result === 'SENDING' && s.at.getTime() <= cutoff) s.result = 'UNKNOWN';
+  }
+}
+
 export function createInMemoryRepos(clock: Clock) {
   const units = new InMemoryUnitRepo();
   const employees = new InMemoryEmployeeRepo(units);
@@ -702,6 +746,7 @@ export function createInMemoryRepos(clock: Clock) {
     clickUpArchives: new InMemoryClickUpArchiveRepo(),
     clickUpUserLinks: new InMemoryClickUpUserLinkRepo(),
     timesheetHashes: new InMemoryTimesheetHashRepo(),
+    lateReminderSends: new InMemoryLateReminderSendRepo(clock),
   };
 }
 

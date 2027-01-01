@@ -3,7 +3,7 @@
 // Không có ô nhập, không có nút ghi dữ liệu.
 import type { CardIntent } from '../shared/ports/card-sender.js';
 import { formatDate, formatTime } from '../shared/format.js';
-import { isoWeekOf } from '../shared/time.js';
+import { addDays, isoWeekOf, mondayOfIsoWeek } from '../shared/time.js';
 
 export interface NotificationCard {
   type: 'AdaptiveCard';
@@ -19,6 +19,7 @@ export function linkFor(intent: CardIntent, baseUrl: string): string {
     case 'CHECK_IN':
     case 'CHECK_OUT':
     case 'PHONE_CHECK_IN':
+    case 'WEEKLY_LATE_REMINDER':
       return `${baseUrl}/`;
     case 'APPROVAL':
     case 'ABSENT_SHIFT':
@@ -105,6 +106,22 @@ function copyOf(intent: CardIntent): Copy {
         lines: [`Not checked in for the ${shiftWord(intent.shift)} shift on ${date}:`, ...intent.names.map((n) => `- ${n}`)],
         button: "Open today's report",
       };
+    case 'WEEKLY_LATE_REMINDER': {
+      const week = isoWeekOf(intent.workDate);
+      const monday = mondayOfIsoWeek(week);
+      return {
+        title: `Late check-ins W${String(week.week).padStart(2, '0')}`,
+        lines: [
+          `You checked in late in the week of ${formatDate(monday)} to ${formatDate(addDays(monday, 6))}:`,
+          ...intent.lines.map(
+            (l) =>
+              `- ${formatDate(l.date)}, ${shiftWord(l.shift)} shift: ${formatTime(l.checkIn)}, ` +
+              `${l.lateMinutes} minute${l.lateMinutes === 1 ? '' : 's'} late${l.grace === 'NONE' ? '' : `, grace ${l.grace.toLowerCase()}`}`,
+          ),
+        ],
+        button: 'Open attendance page',
+      };
+    }
   }
 }
 

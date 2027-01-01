@@ -43,6 +43,7 @@ import { adminClickUpSync } from './admin-clickup-sync.js';
 import { approvalDetailView } from './approvals.js';
 import { attendanceDetailDto, attendanceTable, attendanceScope, BAD_RANGE, parseRange } from './attendance-detail.js';
 import { openEvents } from './events.js';
+import { lateReminderMonth, lateReminderPreview, sendLateReminder } from './late-reminders.js';
 import { canReadLogwork, logworkMonth, logworkPeople, parseMonth } from './logwork.js';
 import { permissionsOf } from './permissions.js';
 import {
@@ -82,6 +83,7 @@ const BAD_ORIGIN = 'Invalid request.';
 const NOT_FOUND = 'Not found.';
 const BAD_BODY = 'Request body must be a JSON object.';
 const BAD_MONTH = 'Month must be in YYYY-MM format, e.g. 2026-11.';
+const BAD_SEND = 'Request body must have version and lastSendId.';
 const NO_FILE = 'No file selected.';
 const FILE_TOO_LARGE = 'File exceeds 2 MB.';
 const EMPLOYEE_NOT_FOUND = 'Employee not found.';
@@ -576,6 +578,34 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       case 'started':
         return c.json({ status: 'started' } satisfies AdminTimesheetSyncDto, 202);
     }
+  });
+
+  // Trang Late reminders (#335): ai đi muộn trong tháng, Admin và CEO qua middleware `/api/admin/*`.
+  app.get('/api/admin/late-reminders/:month', async (c) => {
+    const month = parseMonth(c.req.param('month'));
+    if (month === null) return c.json({ error: BAD_MONTH } satisfies ApiError, 400);
+    return c.json(await lateReminderMonth(deps, month));
+  });
+
+  app.get('/api/admin/late-reminders/:month/:personnelId/preview', async (c) => {
+    const month = parseMonth(c.req.param('month'));
+    if (month === null) return c.json({ error: BAD_MONTH } satisfies ApiError, 400);
+    const preview = await lateReminderPreview(deps, month, c.req.param('personnelId'));
+    return preview.kind === 'ok' ? c.json(preview.value) : c.json({ error: preview.reason } satisfies ApiError, 404);
+  });
+
+  // Gửi Mail nhắc đi muộn cho một người (ADR 0019): trả 200 kèm kết quả của lượt gửi, kể cả khi gửi lỗi.
+  app.post('/api/admin/late-reminders/:month/:personnelId/send', async (c) => {
+    const month = parseMonth(c.req.param('month'));
+    if (month === null) return c.json({ error: BAD_MONTH } satisfies ApiError, 400);
+    const { version, lastSendId } = (await readJsonObject(c.req)) ?? {};
+    if (typeof version !== 'string' || (typeof lastSendId !== 'string' && lastSendId !== null)) {
+      return c.json({ error: BAD_SEND } satisfies ApiError, 400);
+    }
+    const sentBy = c.get('viewer').employee!.personnelId;
+    const result = await sendLateReminder(deps, month, c.req.param('personnelId'), { version, lastSendId }, sentBy);
+    if (result.kind === 'ok') return c.json(result.value);
+    return c.json({ error: result.reason } satisfies ApiError, result.kind === 'none' ? 404 : 409);
   });
 
   // Dự án logwork (#67): chỉ Admin, qua middleware `/api/admin/*`.
