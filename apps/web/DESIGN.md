@@ -65,9 +65,8 @@ typography:
     lineHeight: 1.375
   nav:
     fontFamily: "Chakra Petch, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "0.8125rem"
+    fontSize: "0.875rem"
     fontWeight: 500
-    letterSpacing: "0.16em"
   punch:
     fontFamily: "Chakra Petch, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1.125rem"
@@ -171,7 +170,7 @@ components:
   nav-item-active:
     textColor: "{colors.amber-ink}"
     typography: "{typography.nav}"
-    height: "40px"
+    height: "36px"
   table-head:
     textColor: "{colors.muted-gray-light}"
     typography: "{typography.label}"
@@ -220,7 +219,7 @@ Theme sáng là giá trị của `:root`. Theme tối bật khi hệ điều hà
 
 ### Tertiary (trạng thái)
 - **Track Cyan** (`--info`; tối #06C0EA, lấy mẫu từ track muon của ảnh / sáng #00788A): mốc đã ghi, giờ vừa ghi, thông tin, dữ liệu đã nhận (tối 8.5:1 trên panel).
-- **Nominal Green** (`--success`; tối #2FBF80 / sáng #0A7C4D): đã duyệt, đủ công, hệ thống bình thường (chấm xanh ở khối trạng thái của sidebar).
+- **Nominal Green** (`--success`; tối #2FBF80 / sáng #0A7C4D): đã duyệt, đủ công.
 - **Alarm Red** (`--destructive`; tối #E5484D / sáng #C8202B; hover `--destructive-hover` tối #EC6A6E / sáng #A91A24): hết hạn, thiếu mốc, từ chối, lỗi, thao tác phá hủy.
 - **Signal Orange** (`--warning`; tối #F0883E / sáng #C2410C): cảnh báo (đi muộn, cần xử lý). Khác hẳn Signal Amber để "đi muộn" không trông giống nút hành động, và luôn đi kèm chữ.
 
@@ -272,14 +271,14 @@ Cả ba có glyph tiếng Việt và tự host qua fontsource (`src/styles/index
 ### Hierarchy
 - **Headline** (Chakra Petch 700, 24px, 30px từ `lg`, letter-spacing -0.01em): tiêu đề trang (h1 của PageHeader), sentence case. Mọi h1–h4 mặc định là Chakra Petch 600 (`src/styles/base.css`).
 - **Title** (Chakra Petch 600, 15px, line-height 1.375): tiêu đề mốc trong panel ca và tiêu đề card (h2), ví dụ "Morning Check-in". Tiêu đề trạng thái trống và lỗi dùng Chakra Petch 600, 18px.
-- **Nav** (Chakra Petch 500, 13px, in hoa, letter-spacing 0.16em; mục đang chọn 600): mục điều hướng sidebar, như cột nav của ảnh. Tên sản phẩm "HR PORTAL" là Chakra Petch 700, 14px, letter-spacing 0.3em.
+- **Nav** (Chakra Petch 500, 14px, sentence case; mục đang chọn 600): mục điều hướng sidebar, viết như tiêu đề trang và breadcrumb của trang nó mở. Tên sản phẩm "HR PORTAL" là Chakra Petch 700, 14px, in hoa, letter-spacing 0.3em.
 - **Punch** (Chakra Petch 600, 18px, letter-spacing 0.025em): chữ trên nút chấm công, sentence case.
 - **Body** (Be Vietnam Pro 400, 15px, line-height 1.55, dòng tối đa khoảng 70ch): nội dung, mô tả, lý do đi muộn. Chữ phụ và dòng trong panel 14px; dòng giờ ca nhỏ 13px. Tên người là Be Vietnam Pro 500.
 - **Label** (JetBrains Mono 500, 11px, line-height 16px, in hoa, letter-spacing 0.12em; utility `label-caps`): nhãn nhóm nav, nhãn mục và nhãn panel, tiêu đề cột bảng, chữ badge, mã trạng thái, callout vòng ngày.
 - **Data** (JetBrains Mono, `tabular-nums`): mọi `<time>` tự nhận font này qua `src/styles/base.css`. Giờ trong dòng mốc 16px bold; giờ lớn trên thẻ chấm công đầy đủ 24px, 30px từ `sm`, bold; đồng hồ lõi vòng ngày 14px (điện thoại) / 30px (desktop) semibold; giá trị callout 13–14px semibold; số chính của ô chỉ số Overview 24px semibold, phần ngoặc theo sau 12px Muted Gray; số đếm trong sổ báo cáo 15px semibold. Ở báo cáo, số nằm trong câu giữ font của câu (`tabular-nums`), chỉ ô bảng toàn số mới là mono. Tỷ lệ ở khối đầu trang báo cáo là con số tĩnh cỡ display nên dùng Chakra Petch 600, 32px, 40px từ 48rem.
 
 ### Named Rules
-**The Selective Caps Rule.** In hoa giãn chữ chỉ dành cho Nav và Label: mục điều hướng, nhãn mục, tiêu đề cột, mã trạng thái. Nút, tiêu đề trang, nội dung và tên người luôn sentence case. Tên tiếng Việt không bao giờ in hoa.
+**The Selective Caps Rule.** In hoa giãn chữ chỉ dành cho tên sản phẩm và Label: nhãn nhóm nav, nhãn mục, tiêu đề cột, mã trạng thái. Mục điều hướng, nút, tiêu đề trang, nội dung và tên người luôn sentence case. Tên tiếng Việt không bao giờ in hoa.
 
 **The Instrument Numerals Rule.** Giờ đang chạy và giờ trong bảng dùng JetBrains Mono để căn cột và không nhảy chữ khi đổi số. Chakra Petch chỉ cho con số tĩnh cỡ display.
 
@@ -289,7 +288,7 @@ Cả ba có glyph tiếng Việt và tự host qua fontsource (`src/styles/index
 
 **Khung app** (`src/components/ui/app-shell.tsx`), đổi ở `md` (768px):
 - Dưới 768px: thanh trên cùng cao 56px, dính khi cuộn (nút mở drawer nav rộng 18rem, breadcrumb, avatar, nút Sign out); thanh nav đáy cố định, mỗi mục cao ≥56px gồm icon 20px và nhãn ngắn 11px, mục đang chọn có chữ Amber Ink và gạch Amber Ink dày 2px rộng 32px ở mép trên. Nội dung chừa đáy `5.5rem` cộng safe area cho thanh nav đáy. Settings không bao giờ nằm ở thanh nav đáy và không được đếm khi xét nút More; mở nó từ drawer.
-- Từ 768px: sidebar trái rộng 16rem, thu về thanh icon 3rem, như cột nav của ảnh. Đầu sidebar cao 56px có BrandMark (logo Tenomad chữ M, vạch xám sáng lên ở theme tối) với "HR PORTAL" và nhãn `ATTENDANCE MANAGEMENT`. Nav chia nhóm (Personal, Management, HR Admin, Analytics), nhãn nhóm là Label in Label Blue, mục cao 40px. Settings (icon bánh răng) là mục cuối của nhóm Personal, ai đăng nhập cũng có. Đáy sidebar là khối trạng thái nhỏ viền Hairline: chấm Nominal Green, nhãn `VIETNAM TIME (GMT+7)`, vai trò và Unit. Thanh trên cùng giữ breadcrumb, menu tài khoản (kèm chọn theme) và Sign out.
+- Từ 768px: sidebar trái rộng 16rem, thu về thanh icon 3rem, như cột nav của ảnh. Đầu sidebar cao 56px có BrandMark (logo Tenomad chữ M, vạch xám sáng lên ở theme tối) với "HR PORTAL" và nhãn `ATTENDANCE MANAGEMENT`. Nav chia nhóm (Personal, Management, HR Admin, Analytics), nhãn nhóm là Label in Label Blue, cách nhóm trên 24px và mục đầu của nó 4px; mục cao 36px, cách nhau 2px, để 13 mục của Admin vừa cửa sổ cao 770px (trong drawer điện thoại mục cao 44px, liền nhau). Logo, nhãn nhóm, icon và dòng đáy thẳng một cột cách mép trái 20px. Settings (icon bánh răng) là mục cuối của nhóm Personal, ai đăng nhập cũng có. Đáy sidebar cao 40px, một dòng 12px Muted Gray "All times are Vietnam time (GMT+7)", ẩn khi sidebar thu gọn; vai trò và Unit chỉ nằm ở menu tài khoản. Thanh trên cùng giữ breadcrumb, menu tài khoản (kèm chọn theme) và Sign out.
 - Vùng nội dung: rộng tối đa 72rem (`max-w-6xl`), căn giữa, lề ngang 16px, 32px từ `lg` (1024px); lề trên 24px, 28px từ `lg`.
 
 **Bố cục trang** (mẫu: `src/pages/Today.tsx`): PageHeader, rồi lưới nội dung. Trang Hôm nay một cột trên điện thoại, vòng ngày đứng sau các panel ca để nút chấm công nằm trong màn hình đầu; từ `lg` chia hai cột: cột trái 24rem (28rem từ `xl`, 1280px) chứa vòng ngày dính khi cuộn (cách đỉnh 80px), cột phải co giãn. Cột phải là container: hai panel ca đứng cạnh nhau khi cột rộng từ 42rem (`@2xl`), theo bề rộng cột chứ không theo màn hình. Ngày không có ca giữ nguyên khung này: cột trái là vòng đợt nghỉ, cột phải là `DayOffPanel`, đơn chờ duyệt, rồi Ngày lễ sắp tới; không có đợt nghỉ để vẽ thì một cột rộng tối đa 48rem. Form và thẻ chấm công giới hạn bề rộng vừa đọc; bảng và báo cáo dùng hết bề rộng, có thể chia lưới panel như hàng "RUN SNAPSHOT" và "ACTIVE ALERTS" của ảnh. Trang chi tiết đơn (`/duyet/:id`) là container: từ 56rem (`@4xl`) chia cột trái co giãn (panel đơn, panel mốc) và cột phải 22rem (panel quyết định, dính khi cuộn cách đỉnh 80px), hai cột cách nhau 32px; hẹp hơn thì một cột, panel quyết định đứng sau phần cần đọc. Trang báo cáo (`src/pages/Report.tsx`) một cột, các khối cách nhau 24px: khối đầu trang, sổ, lưới và bảng, rồi dòng "Nothing to report" (mục Trang báo cáo ở Components).
@@ -442,7 +441,7 @@ Badge là mã trạng thái: chữ Label (mono in hoa 11px, 0.12em), góc 2px, v
 - **Lệch đã biết:** cỡ `default` (36px), `sm` (32px) và `xs` (28px) thấp hơn vùng chạm 44px của Layout; trên điện thoại dùng `lg` trở lên cho thao tác chính. Nút Sign out và nút menu tài khoản ở thanh trên cao 36px cả trên điện thoại.
 
 ### Navigation
-Sidebar desktop và nav đáy điện thoại như mô tả ở Layout. Mục sidebar: Chakra Petch 500 13px in hoa giãn 0.16em, icon 16px, cao 40px, chữ `sidebar-foreground` (Secondary Gray); hover nền Sky Tint; đang chọn chữ Amber Ink 600 và gạch Amber Ink 1px dưới mục, không đổi nền. Nhãn nhóm là Label in Label Blue. Breadcrumb ở thanh trên: trang hiện tại chữ chính 500, cấp trên Muted Gray.
+Sidebar desktop và nav đáy điện thoại như mô tả ở Layout. Mục sidebar: Chakra Petch 500 14px sentence case, icon 16px, cao 36px (44px trong drawer điện thoại), chữ `sidebar-foreground` (Secondary Gray); hover nền Sky Tint; đang chọn chữ Amber Ink 600 và gạch Amber Ink 1px dài bằng chữ ngay dưới nhãn (dưới icon khi sidebar thu gọn), không đổi nền. Nhãn nhóm là Label in Label Blue. Breadcrumb ở thanh trên: trang hiện tại chữ chính 500, cấp trên Muted Gray.
 - Thanh chọn kỳ của báo cáo (`ReportToolbar` trong `src/pages/Report.tsx`), ngay dưới PageHeader: bên trái nhóm hai link Daily / Weekly không icon (kỳ đang xem viền Amber Edge nền amber mềm, `aria-current`); bên phải nút viền kỳ trước, ô chọn ngày mono, nút viền kỳ sau, và nút secondary "Today" khi ngày đang xem khác hôm nay. Control cao 44px trên điện thoại, 36px từ `md`. Container hẹp dưới 48rem thì thành hai dòng: nhóm kỳ chia đôi, dòng dưới là cụm chuyển ngày với ô ngày co giãn; dưới 32rem nút trước/sau chỉ còn chevron 44×44, chữ giữ cho trình đọc màn hình. Link kỳ là `PeriodLink` trong `src/components/ui/period-link.tsx`; thanh công cụ Attendance detail dùng cùng khung (Daily / Weekly, nút "Today" khi khoảng đang xem không có hôm nay) nhưng nằm trong ô actions của PageHeader, cạnh tiêu đề, để bảng lên cao hơn; không đủ chỗ thì xuống dưới tiêu đề, nút trước/sau chỉ có chữ từ `2xl`. Ngày hoặc tuần đang xem ghi ở dòng mô tả của PageHeader.
 - **Mẫu:** `SidebarNav` và `MobileBottomNav` trong `src/components/ui/app-shell.tsx`.
 

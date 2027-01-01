@@ -1,7 +1,6 @@
 import type { MeDto } from '@hr-portal/contract';
 import BarChart3Icon from '~icons/solar/chart-2-linear';
 import Building2Icon from '~icons/solar/buildings-2-linear';
-import BuildingIcon from '~icons/solar/buildings-linear';
 import CalendarDaysIcon from '~icons/solar/calendar-date-linear';
 import ChevronDownIcon from '~icons/solar/alt-arrow-down-linear';
 import ClipboardCheckIcon from '~icons/solar/clipboard-check-linear';
@@ -18,6 +17,7 @@ import SunIcon from '~icons/solar/sun-linear';
 import TagsIcon from '~icons/solar/tag-linear';
 import UserCheckIcon from '~icons/solar/user-check-linear';
 import UsersIcon from '~icons/solar/users-group-rounded-linear';
+import OverviewIcon from '~icons/solar/widget-linear';
 import { Fragment, type ComponentType, type SVGProps } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
@@ -94,7 +94,7 @@ export function navItemsFor(me: MeDto): NavItem[] {
   }
   items.push({ to: '/cai-dat', label: 'Settings', shortLabel: 'Settings', group: 'Personal', Icon: SettingsIcon, sidebarOnly: true });
   if (can.seeReports) {
-    items.push({ to: '/tong-quan', label: 'Overview', shortLabel: 'Overview', group: 'Management', Icon: BuildingIcon });
+    items.push({ to: '/tong-quan', label: 'Overview', shortLabel: 'Overview', group: 'Management', Icon: OverviewIcon });
   }
   if (can.adminRights) {
     items.push({ to: '/duyet', label: 'Approvals', shortLabel: 'Approvals', group: 'Management', Icon: ClipboardCheckIcon });
@@ -170,14 +170,15 @@ function SidebarNav({ items }: { items: NavItem[] }) {
     .filter((g) => g.items.length > 0);
 
   return (
-    <nav aria-label={isMobile ? 'Navigation menu' : 'Primary navigation'} className="flex flex-1 flex-col gap-1">
+    <nav aria-label={isMobile ? 'Navigation menu' : 'Primary navigation'} className="flex flex-1 flex-col gap-6 group-data-[collapsible=icon]:gap-4">
       {grouped.map(({ group, items: groupItems }) => (
-        <SidebarGroup key={group} className="py-1.5">
-          <SidebarGroupLabel className="label-caps text-label">
+        <SidebarGroup key={group} className="py-0">
+          {/* Cỡ chữ ghi riêng để bỏ `text-xs` của SidebarGroupLabel, vốn đè cỡ 11px của label-caps. */}
+          <SidebarGroupLabel className="label-caps mb-1 h-4 text-(length:--text-label) text-label group-data-[collapsible=icon]:-mt-5">
             {group}
           </SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu>
+            <SidebarMenu className="gap-0 md:gap-0.5">
               {groupItems.map((item) => {
                 const active = isNavItemActive(pathname, item);
                 return (
@@ -187,14 +188,24 @@ function SidebarNav({ items }: { items: NavItem[] }) {
                       isActive={active}
                       tooltip={item.label}
                       className={cn(
-                        'relative h-10 font-display text-[0.8125rem] font-medium tracking-[0.16em] text-sidebar-foreground uppercase transition-colors',
+                        'relative h-11 font-display text-sm font-medium text-sidebar-foreground transition-colors md:h-9',
                         active &&
-                          'font-semibold text-primary-ink after:absolute after:inset-x-2 after:bottom-0.5 after:h-px after:bg-primary-ink hover:text-primary-ink data-[active=true]:bg-transparent data-[active=true]:text-primary-ink data-[active=true]:hover:bg-sidebar-accent',
+                          'text-primary-ink hover:text-primary-ink data-[active=true]:bg-transparent data-[active=true]:font-semibold data-[active=true]:text-primary-ink data-[active=true]:hover:bg-sidebar-accent',
+                        // Sidebar thu gọn không còn chữ: gạch chuyển xuống dưới icon.
+                        active &&
+                          'group-data-[collapsible=icon]:after:absolute group-data-[collapsible=icon]:after:inset-x-2 group-data-[collapsible=icon]:after:bottom-0.5 group-data-[collapsible=icon]:after:h-px group-data-[collapsible=icon]:after:bg-primary-ink',
                       )}
                     >
                       <NavLink to={item.to} end={item.end} onClick={() => setOpenMobile(false)}>
                         <item.Icon className="size-4 shrink-0" aria-hidden="true" />
-                        <span>{item.label}</span>
+                        <span
+                          className={cn(
+                            'relative leading-6',
+                            active && 'after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-primary-ink',
+                          )}
+                        >
+                          {item.label}
+                        </span>
                       </NavLink>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -340,7 +351,7 @@ function ShellLayout() {
       </a>
 
       <Sidebar collapsible="icon" className="border-r border-sidebar-border">
-        <SidebarHeader className="h-14 justify-center border-b border-sidebar-border px-3 py-0 group-data-[collapsible=icon]:px-2">
+        <SidebarHeader className="h-14 justify-center border-b border-sidebar-border px-4 py-0 group-data-[collapsible=icon]:px-2">
           <Link
             to="/"
             className="flex items-center gap-2.5 rounded-md px-1 py-0.5 text-foreground group-data-[collapsible=icon]:px-0 no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -353,18 +364,12 @@ function ShellLayout() {
           </Link>
         </SidebarHeader>
 
-        <SidebarContent className="px-1 py-2 group-data-[collapsible=icon]:px-0">
+        <SidebarContent className="px-1 py-4 group-data-[collapsible=icon]:px-0">
           <SidebarNav items={items} />
         </SidebarContent>
 
-        <SidebarFooter className="border-t border-sidebar-border p-3 group-data-[collapsible=icon]:p-2">
-          <div className="flex items-center gap-2 rounded-md border border-sidebar-border px-2.5 py-2 text-xs text-muted-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:p-0">
-            <span className="size-2 shrink-0 rounded-full bg-success" aria-hidden="true" />
-            <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-              <p className="label-caps truncate text-subtle-foreground">Vietnam Time (GMT+7)</p>
-              <p className="truncate text-[11px] text-muted-foreground">{roleText}</p>
-            </div>
-          </div>
+        <SidebarFooter className="h-10 shrink-0 justify-center border-t border-sidebar-border px-5 py-0 group-data-[collapsible=icon]:hidden">
+          <p className="truncate text-xs text-muted-foreground">All times are Vietnam time (GMT+7)</p>
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
