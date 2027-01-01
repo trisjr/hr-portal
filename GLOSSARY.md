@@ -38,6 +38,16 @@ _Avoid_: Unit đã xóa (chỉ Unit chưa từng dùng mới xóa được)
 Một việc người dùng làm trên site để thay đổi dữ liệu, như tự bấm mốc, ghi logwork, duyệt đơn hay chấm hộ. Mỗi thao tác có một verb nói nó là việc gì.
 _Avoid_: lượt bấm (dễ lẫn với Mốc), action card
 
+## Cài đặt
+
+**Cài đặt cá nhân** (`PersonalSettings`):
+Những lựa chọn một người tự chỉnh cho riêng mình và giữ nguyên tới khi đổi lại: giao diện sáng tối, Token cá nhân, bật tắt Sync ClickUp. Không ai chỉnh hộ người khác.
+_Avoid_: cài đặt hệ thống, hồ sơ nhân viên (dữ liệu do HR nhập)
+
+**Kết nối hệ thống** (`SystemIntegration`):
+Một kết nối giữa HR Portal và bên ngoài, bật hay tắt chung cho cả công ty: bản lưu ClickUp, agent AI, Bảng giờ trên SharePoint. Admin, CEO và owner xem được trạng thái; chỉ người vận hành hệ thống bật tắt được, không làm trên site. Kết nối đang tắt thì không ai dùng được phần cài đặt cá nhân gắn với nó.
+_Avoid_: cài đặt cá nhân (đó là lựa chọn của từng người), plugin
+
 ## Chấm công
 
 **Ca** (`Shift`):
