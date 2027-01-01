@@ -393,9 +393,9 @@ function DraftRow({
               <Trash2Icon aria-hidden="true" />
             </Button>
           </AlertDialogTrigger>
-          <AlertDialogContent className="bg-popover shadow-none">
+          <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle className="font-display">Discard this draft?</AlertDialogTitle>
+              <AlertDialogTitle>Discard this draft?</AlertDialogTitle>
               <AlertDialogDescription className="break-words">
                 {draft.project}: {draft.content}
               </AlertDialogDescription>
