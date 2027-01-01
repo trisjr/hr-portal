@@ -41,11 +41,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
-import { Switch } from '@/components/ui/switch';
 import { EntryBody, EntryRow, entryKey, LineDialog, LineForm } from '@/components/view-cards/LogworkEditor';
 import { busyProps, type Act } from '@/components/view-cards/shared';
+import { lastSyncText } from '@/lib/clickup-sync';
 import { formatDate, formatDateTime, formatLongDate, formatShortDay, formatWeekday, isoWeekOf, plural, todayVn } from '@/lib/format';
 import { useAction } from '@/lib/use-action';
 import { type ApiState, useApi } from '@/lib/use-api';
@@ -650,7 +649,7 @@ function WeekStrip({
 
 /**
  * Tuần đang xem: dải tuần (kèm ngày thiếu logwork ở tuần khác), các ngày của tuần mới nhất trước và `aside` (panel ClickUp
- * của tuần này). Hôm nay đứng riêng một panel, viền Amber Edge khi thêm dòng được; các ngày còn lại chung một panel. Điện
+ * của tuần này, có thể không hiện gì). Hôm nay đứng riêng một panel, viền Amber Edge khi thêm dòng được; các ngày còn lại chung một panel. Điện
  * thoại xếp một cột: dải tuần, các ngày, panel ClickUp; từ `lg` dải tuần dính ở cột trái 20rem, panel ClickUp ngay dưới.
  * Đường dẫn có `#day-…` thì cuộn tới ngày đó.
  */
@@ -743,7 +742,7 @@ function WeekDays({
             </>
           )}
         </div>
-        {aside !== null && <div className="lg:col-start-1 lg:row-start-2">{aside}</div>}
+        {aside}
       </div>
     </>
   );
@@ -787,139 +786,69 @@ function WeekToolbar({ week, monday, person }: { week: string; monday: string; p
 
 const ABOUT = 'Your working days and the work you logged on each.';
 
-/** Kết quả lần Sync ClickUp gần nhất của tuần, một câu. */
-function lastSyncText(s: ClickUpSyncWeekDto): string {
-  const last = s.lastSync;
-  if (last === null) return 'Never synced.';
-  const at = formatDateTime(last.at);
-  switch (last.outcome) {
-    case 'synced':
-      return `Synced ${s.week} on ${at}.`;
-    case 'failed':
-      return `Sync failed on ${at}.`;
-    case 'noFolder':
-      return `Not synced on ${at}: your Unit has no ClickUp Folder.`;
-  }
-}
-
 /**
- * Sync ClickUp của người xem (ADR 0005) cho tuần đang xem của trang: công tắc bật, tắt (khóa kèm lý do khi không có Unit
- * hay Folder), kết quả lần sync gần nhất của tuần, link các task và nút sync tay tuần đó. Bật thì server sync luôn tuần hiện tại; sync lỗi công tắc vẫn bật. Đang tải thì hiện skeleton trong khung
- * panel, tải lỗi thì báo lỗi kèm nút Retry trong panel; trang Logwork vẫn dùng được.
+ * Sync ClickUp của người xem (ADR 0005) cho tuần đang xem của trang: kết quả lần sync gần nhất, link các task, nút sync tay
+ * tuần đó và link tới công tắc ở Settings. Đang tắt mà tuần chưa từng sync thì không hiện; đang tải cũng không hiện gì, để
+ * panel không nháy ra với người đang tắt. Tự đặt mình vào ô dưới dải tuần của lưới `WeekDays`, nên không hiện thì không để
+ * lại ô trống. Tải lỗi thì báo lỗi kèm nút Retry trong panel; trang Logwork vẫn dùng được.
  */
 function ClickUpSyncPanel({ week }: { week: string }) {
   const { state, retry } = useApi<ClickUpSyncWeekDto>(`/api/clickup-sync/${week}`);
-  // Kết quả lượt ghi gần nhất của tuần (trang dựng lại panel khi đổi tuần).
+  // Kết quả lượt sync tay gần nhất của tuần (trang dựng lại panel khi đổi tuần).
   const [saved, setSaved] = useState<ClickUpSyncWeekDto | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const headingId = useId();
-  const reasonId = useId();
   const data = saved ?? (state.status === 'ready' ? state.data : null);
-  // Panel nằm trong cột 20rem từ `lg`: dòng đầu chỉ có nhãn và công tắc, mô tả xuống dưới tràn ngang.
-  const header = (control: ReactNode, reason?: ReactNode) => (
-    <div className="px-3.5 py-2">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id={headingId} className="label-caps text-label">
-          Sync to ClickUp
-        </h2>
-        {control}
-      </div>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Copies your logwork to your Unit&apos;s ClickUp Folder, one task per project each week.
-      </p>
-      {reason}
-    </div>
-  );
-  if (data === null) {
-    return (
-      <section aria-labelledby={headingId} className="rounded-md border bg-card">
-        {header(state.status !== 'error' && <Skeleton aria-hidden="true" className="my-1.5 h-5 w-16 shrink-0 md:my-0" />)}
-        {state.status === 'error' ? (
-          <div className="border-t p-3.5">
-            <ErrorState title="Unable to load ClickUp sync" onRetry={retry}>
-              {state.error.message}
-            </ErrorState>
-          </div>
-        ) : (
-          <LoadingState variant="clickup-sync" />
-        )}
-      </section>
-    );
-  }
-  const viewed = data.week === week ? data : null;
+  if (state.status === 'loading' || (data !== null && !data.enabled && data.lastSync === null)) return null;
 
-  /** Bật, tắt trả bản của tuần hiện tại: đang xem tuần khác thì tải lại tuần đang xem. */
-  const write = (request: Promise<ClickUpSyncWeekDto>) => {
+  const sync = () => {
     if (busy) return;
     setBusy(true);
     setError(null);
-    request
-      .then((next) => (next.week === week ? next : api.get<ClickUpSyncWeekDto>(`/api/clickup-sync/${week}`)))
-      .then(
-        (next) => {
-          setBusy(false);
-          setSaved(next);
-        },
-        (e: unknown) => {
-          setBusy(false);
-          setError(e instanceof Error ? e.message : String(e));
-        },
-      );
+    api.post<ClickUpSyncWeekDto>(`/api/clickup-sync/${week}`, {}).then(
+      (next) => {
+        setBusy(false);
+        setSaved(next);
+      },
+      (e: unknown) => {
+        setBusy(false);
+        setError(e instanceof Error ? e.message : String(e));
+      },
+    );
   };
-  const toggle = (enabled: boolean) => write(api.put<ClickUpSyncWeekDto>('/api/clickup-sync', { enabled }));
-  const sync = () => write(api.post<ClickUpSyncWeekDto>(`/api/clickup-sync/${week}`, {}));
-  const blocked = data.blockedReason !== null;
-  // Bị chặn (không có Unit hay Folder) chỉ cấm bật; người đang bật vẫn tắt được.
-  const locked = blocked && !data.enabled;
 
   return (
-    <section aria-labelledby={headingId} className="rounded-md border bg-card">
-      {header(
-        // Công tắc disabled không nhận hover; title đặt ở label bọc ngoài để chuột vẫn thấy lý do (như `UnitStatus`).
-        <label
-          className={cn('-my-1.5 inline-flex min-h-11 shrink-0 items-center gap-2.5 md:min-h-8', !locked && 'cursor-pointer')}
-          title={locked ? (data.blockedReason ?? undefined) : undefined}
-        >
-          <Switch
-            checked={data.enabled}
-            disabled={locked}
-            aria-label="Sync to ClickUp"
-            aria-describedby={blocked ? reasonId : undefined}
-            onCheckedChange={toggle}
-          />
-          <span aria-hidden="true" className={cn('text-sm', data.enabled ? 'text-foreground' : 'text-muted-foreground')}>
-            {data.enabled ? 'On' : 'Off'}
-          </span>
-          {locked && <LockIcon aria-hidden="true" className="size-3.5 text-muted-foreground" />}
-        </label>,
-        blocked && (
-          <p id={reasonId} className="mt-1 text-xs text-muted-foreground">
-            {data.blockedReason}
-          </p>
-        ),
-      )}
-      {viewed === null && (
-        <div className="border-t px-3.5 py-2.5">
-          <LoadingState variant="text" lines={1} />
+    <section aria-labelledby={headingId} className="rounded-md border bg-card lg:col-start-1 lg:row-start-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 px-3.5 md:py-1">
+        <h2 id={headingId} className="label-caps text-label">
+          Sync to ClickUp
+        </h2>
+        <Button asChild variant="link" size="sm" className="h-11 px-0 md:h-8">
+          <Link to="/cai-dat">Manage in Settings</Link>
+        </Button>
+      </div>
+      {state.status === 'error' && (
+        <div className="border-t p-3.5">
+          <ErrorState title="Unable to load ClickUp sync" onRetry={retry}>
+            {state.error.message}
+          </ErrorState>
         </div>
       )}
-      {viewed !== null && (viewed.enabled || viewed.lastSync !== null) && (
+      {data !== null && (
         <div className="flex flex-col gap-1.5 border-t px-3.5 py-2.5 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className={viewed.lastSync?.outcome === 'failed' ? 'text-destructive' : 'text-subtle-foreground'}>
-              {lastSyncText(viewed)}
-            </p>
-            {viewed.canSync && (
+            <p className={data.lastSync?.outcome === 'failed' ? 'text-destructive' : 'text-subtle-foreground'}>{lastSyncText(data)}</p>
+            {data.canSync && (
               <Button size="sm" variant="outline" className="h-11 md:h-8" disabled={busy} onClick={sync}>
                 {busy ? 'Syncing…' : 'Sync to ClickUp'}
               </Button>
             )}
           </div>
-          {viewed.lastSync?.error != null && <p className="text-destructive">{viewed.lastSync.error}</p>}
-          {viewed.tasks.length > 0 && (
-            <ul aria-label={`ClickUp tasks of ${viewed.week}`} className="flex flex-wrap gap-x-4 gap-y-1">
-              {viewed.tasks.map((t) => (
+          {data.lastSync?.error != null && <p className="text-destructive">{data.lastSync.error}</p>}
+          {data.tasks.length > 0 && (
+            <ul aria-label={`ClickUp tasks of ${data.week}`} className="flex flex-wrap gap-x-4 gap-y-1">
+              {data.tasks.map((t) => (
                 <li key={t.project}>
                   <a href={t.url} target="_blank" rel="noreferrer" className="text-info underline-offset-4 hover:underline">
                     {t.project}
