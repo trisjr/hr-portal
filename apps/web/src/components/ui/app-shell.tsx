@@ -13,6 +13,7 @@ import LogOutIcon from '~icons/solar/logout-2-linear';
 import MenuIcon from '~icons/solar/hamburger-menu-linear';
 import MonitorIcon from '~icons/solar/monitor-linear';
 import MoonIcon from '~icons/solar/moon-linear';
+import SettingsIcon from '~icons/solar/settings-linear';
 import SunIcon from '~icons/solar/sun-linear';
 import TagsIcon from '~icons/solar/tag-linear';
 import UserCheckIcon from '~icons/solar/user-check-linear';
@@ -72,6 +73,8 @@ export interface NavItem {
   group: 'Personal' | 'Management' | 'HR Admin' | 'Analytics';
   Icon: ComponentType<SVGProps<SVGSVGElement>>;
   end?: boolean;
+  /** Chỉ có ở sidebar và drawer: thanh dưới không hiện và không đếm mục này khi xét nút More. */
+  sidebarOnly?: boolean;
 }
 
 export function navItemsFor(me: MeDto): NavItem[] {
@@ -83,6 +86,7 @@ export function navItemsFor(me: MeDto): NavItem[] {
   if (me.employee !== null) {
     items.push({ to: '/logwork', label: 'Logwork', shortLabel: 'Logwork', group: 'Personal', Icon: ClipboardListIcon });
   }
+  items.push({ to: '/cai-dat', label: 'Settings', shortLabel: 'Settings', group: 'Personal', Icon: SettingsIcon, sidebarOnly: true });
   if (can.seeReports) {
     items.push({ to: '/tong-quan', label: 'Overview', shortLabel: 'Overview', group: 'Management', Icon: BuildingIcon });
   }
@@ -120,6 +124,7 @@ interface Crumb {
 function breadcrumbsFor(pathname: string): Crumb[] {
   if (pathname === '/') return [{ label: 'Today' }];
   if (pathname === '/logwork' || pathname.startsWith('/logwork/')) return [{ label: 'Logwork' }];
+  if (pathname === '/cai-dat') return [{ label: 'Settings' }];
   if (pathname === '/tong-quan') return [{ label: 'Overview' }];
   if (pathname === '/duyet') return [{ label: 'Approvals' }];
   if (pathname.startsWith('/duyet/')) return [{ label: 'Approvals', to: '/duyet' }, { label: 'Request details' }];
@@ -414,7 +419,7 @@ function ShellLayout() {
         </main>
       </div>
 
-      <MobileBottomNav items={items} />
+      <MobileBottomNav items={items.filter((item) => !item.sidebarOnly)} />
       <Toaster />
     </>
   );
