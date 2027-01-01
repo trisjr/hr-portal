@@ -9,6 +9,7 @@ import type {
 import AlertCircleIcon from '~icons/solar/danger-circle-linear';
 import CheckCheckIcon from '~icons/solar/check-read-linear';
 import CheckIcon from '~icons/solar/check-linear';
+import ChevronDownIcon from '~icons/solar/alt-arrow-down-linear';
 import ChevronLeftIcon from '~icons/solar/alt-arrow-left-linear';
 import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
 import ClipboardListIcon from '~icons/solar/clipboard-list-linear';
@@ -195,6 +196,7 @@ function AddLine({
   act,
   notice,
   emphasis,
+  onAdd,
 }: {
   day: LogworkDayDto;
   required: boolean;
@@ -203,6 +205,8 @@ function AddLine({
   act: Act;
   notice: Notice | null;
   emphasis: AddEmphasis;
+  /** Vừa gửi một dòng mới: mở ngày đang gập để thấy dòng đó. */
+  onAdd: () => void;
 }) {
   const quiet = emphasis === 'quiet';
   const [open, setOpen] = useState(false);
@@ -240,6 +244,7 @@ function AddLine({
           onSubmit={(fields) => {
             setProject(fields.project);
             act.run(busyKey, { verb: 'addLogwork', ...base, ...fields });
+            onAdd();
           }}
           onCancel={() => setOpen(false)}
         />
@@ -428,8 +433,9 @@ function DraftsPanel({
 
 /**
  * Panel một ngày của tuần: tiêu đề ngày (năm chỉ cho trình đọc màn hình), mã trạng thái, nút thêm dòng và các dòng logwork
- * luôn mở. Chỉ ngày thiếu logwork có icon và màu ở mã trạng thái, để nó nổi giữa các ngày bình thường. Hôm nay viền Amber
- * Edge khi thêm dòng được.
+ * gập lại được: bấm tiêu đề ngày để mở hay đóng. Thông báo của lượt ghi nằm ngoài phần gập nên ngày đóng vẫn thấy. Chỉ
+ * ngày thiếu logwork có icon và màu ở mã trạng thái, để nó nổi giữa các ngày bình thường. Hôm nay viền Amber Edge khi thêm
+ * dòng được.
  */
 function DaySection({
   date,
@@ -442,6 +448,8 @@ function DaySection({
   act,
   notice,
   addEmphasis,
+  open,
+  onOpenChange,
 }: {
   date: string;
   /** `undefined`: không phải ngày nhập logwork (lễ, trước ngày vào làm). */
@@ -454,12 +462,24 @@ function DaySection({
   act: Act;
   notice: Notice | null;
   addEmphasis: AddEmphasis;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const headingId = useId();
+  const listId = useId();
   const tone = toneOf(day, required);
   const today = date === todayVn();
   const long = formatLongDate(date);
   const canAdd = !readOnly && day !== undefined;
+  // Ngày chưa có dòng không có gì để gập.
+  const hasLines = day !== undefined && day.entries.length > 0;
+  const title = (
+    // `time` mặc định là mono (base.css): tiêu đề ngày giữ chữ display như tiêu đề panel.
+    <time dateTime={date} className="font-display">
+      {long.slice(0, -5)}
+      <span className="sr-only">{long.slice(-5)}</span>
+    </time>
+  );
 
   return (
     <section
@@ -473,15 +493,31 @@ function DaySection({
       )}
     >
       <div className="flex min-h-14 items-center gap-3 px-3.5 py-2">
-        <div className="min-w-0 flex-1">
+        <div className="relative min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             {/* Bỏ năm cho tiêu đề gọn, trình đọc màn hình vẫn đọc đủ. */}
             <h2 id={headingId} className="text-[0.9375rem] leading-snug">
-              {/* `time` mặc định là mono (base.css): tiêu đề ngày giữ chữ display như tiêu đề panel. */}
-              <time dateTime={date} className="font-display">
-                {long.slice(0, -5)}
-                <span className="sr-only">{long.slice(-5)}</span>
-              </time>
+              {hasLines ? (
+                // Vùng bấm phủ cả dòng đầu của ngày, tới nút thêm dòng.
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={open ? listId : undefined}
+                  onClick={() => onOpenChange(!open)}
+                  className="group/toggle flex cursor-pointer items-center gap-1.5 rounded-sm text-left after:absolute after:-inset-y-2 after:right-0 after:-left-3.5"
+                >
+                  {title}
+                  <ChevronDownIcon
+                    aria-hidden="true"
+                    className={cn(
+                      'size-4 shrink-0 text-muted-foreground transition-[color,rotate] duration-150 ease-out group-hover/toggle:text-foreground motion-reduce:transition-none',
+                      open && 'rotate-180',
+                    )}
+                  />
+                </button>
+              ) : (
+                title
+              )}
             </h2>
             {today && <Badge variant="secondary">Today</Badge>}
           </div>
@@ -507,11 +543,12 @@ function DaySection({
             act={act}
             notice={notice}
             emphasis={addEmphasis}
+            onAdd={() => onOpenChange(true)}
           />
         )}
       </div>
-      {day !== undefined && day.entries.length > 0 && (
-        <ul aria-label={`Logwork on ${formatDate(date)}`} className="divide-y border-t">
+      {hasLines && open && (
+        <ul id={listId} aria-label={`Logwork on ${formatDate(date)}`} className="divide-y border-t">
           {/* Khóa theo cả nội dung: sửa thành công thì dòng dựng lại và đóng form sửa. */}
           {day.entries.map((e) => (
             <EntryRow key={entryKey(e)} entry={e} projects={projects} base={base} act={act} readOnly={readOnly} />
@@ -697,7 +734,10 @@ function WeekPanel({
   );
 }
 
-/** Các ngày của tuần đang xem, mới nhất trước, mỗi ngày một panel. Đường dẫn có `#day-…` thì cuộn tới ngày đó. */
+/**
+ * Các ngày của tuần đang xem, mới nhất trước, mỗi ngày một panel. Chỉ hôm nay mở sẵn, ngày khác gập các dòng để trang ngắn.
+ * Đường dẫn có `#day-…` thì mở và cuộn tới ngày đó.
+ */
 function WeekDays({
   monday,
   months,
@@ -711,6 +751,13 @@ function WeekDays({
   writes: ReturnType<typeof useLogworkWrites>;
 }) {
   const { hash, key } = useLocation();
+  // Ngày người xem đã mở hay đóng; ngày chưa đụng tới theo mặc định. Theo cả `key` như lượt cuộn bên dưới.
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const [seenKey, setSeenKey] = useState<string | null>(null);
+  if (key !== seenKey) {
+    setSeenKey(key);
+    if (hash.startsWith('#day-')) setToggled({ ...toggled, [hash.slice(5)]: true });
+  }
   // Đi tới ngày (dải tuần, ngày thiếu ở tuần khác, link cũ): cuộn tới và đưa focus vào ngày đó, để bàn phím và trình đọc
   // màn hình đi tiếp từ đây. Theo cả `key`: bấm lại ô của ngày đang có trên URL vẫn cuộn tới.
   useEffect(() => {
@@ -750,6 +797,8 @@ function WeekDays({
         act={writes.actFor(date)}
         notice={writes.notice?.date === date ? writes.notice : null}
         addEmphasis={date === today ? (current.drafts.length > 0 ? 'secondary' : 'primary') : missing ? 'secondary' : 'quiet'}
+        open={toggled[date] ?? date === today}
+        onOpenChange={(open) => setToggled((t) => ({ ...t, [date]: open }))}
       />
     );
   };
