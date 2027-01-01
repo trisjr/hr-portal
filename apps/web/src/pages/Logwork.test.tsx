@@ -86,12 +86,17 @@ function setup(body: LogworkMonthDto = month(), extra: Parameters<typeof mockApi
 
 const day = (name: string) => screen.getByRole('region', { name });
 
+/** Mở ngày đang gập (chỉ hôm nay mở sẵn). */
+const openDay = (name: string) => fireEvent.click(within(day(name)).getByRole('button', { name, expanded: false }));
+
 test('liệt kê các ngày mới nhất trước: ngày có dòng, ngày chưa có logwork và ngày nghỉ phép', async () => {
   setup();
   renderRoute(`/logwork/${MONTH}`);
   await screen.findByRole('region', { name: DEC_9 });
+  expect(screen.getByText('Add or fix December logwork until 01/01/2027 10:30')).toBeInTheDocument();
   expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([DEC_9, DEC_8, DEC_7]);
 
+  openDay(DEC_8);
   const lines = within(day(DEC_8)).getByRole('list', { name: 'Logwork on 08/12/2026' });
   expect(within(lines).getByText('Build the logwork page')).toBeInTheDocument();
   expect(within(lines).getByText('Review the export PR')).toBeInTheDocument();
@@ -108,29 +113,58 @@ test('liệt kê các ngày mới nhất trước: ngày có dòng, ngày chưa 
   expect(screen.queryByRole('navigation', { name: /with no logwork/ })).not.toBeInTheDocument();
 });
 
-test('mọi ngày của tuần hiện sẵn các dòng, không có nút gập', async () => {
+test('chỉ hôm nay mở sẵn: ngày khác gập các dòng, bấm tiêu đề ngày thì mở rồi đóng; ngày chưa có dòng không có nút gập', async () => {
   const twoDays = month();
   twoDays.days[0] = { ...twoDays.days[1]!, date: '2026-12-09' };
   setup(twoDays);
   renderRoute('/logwork');
   await screen.findByRole('region', { name: DEC_8 });
+  expect(within(day(DEC_9)).getByRole('button', { name: DEC_9, expanded: true })).toBeInTheDocument();
   expect(within(day(DEC_9)).getByRole('list', { name: 'Logwork on 09/12/2026' })).toBeInTheDocument();
-  expect(within(day(DEC_8)).getByRole('list', { name: 'Logwork on 08/12/2026' })).toBeInTheDocument();
-  for (const name of [DEC_9, DEC_8]) expect(within(day(name)).queryByRole('button', { name })).not.toBeInTheDocument();
+
+  // Ngày gập vẫn hiện số dòng và nút thêm dòng.
+  const list = () => within(day(DEC_8)).queryByRole('list', { name: 'Logwork on 08/12/2026' });
+  expect(list()).not.toBeInTheDocument();
+  expect(within(day(DEC_8)).getByText('2 lines')).toBeInTheDocument();
+  expect(within(day(DEC_8)).getByRole('button', { name: 'Add line' })).toBeEnabled();
+  openDay(DEC_8);
+  expect(list()).toBeInTheDocument();
+  fireEvent.click(within(day(DEC_8)).getByRole('button', { name: DEC_8, expanded: true }));
+  expect(list()).not.toBeInTheDocument();
+
+  expect(within(day(DEC_7)).queryByRole('button', { name: DEC_7 })).not.toBeInTheDocument();
 });
 
-test('đường dẫn có #day-…: ngày đó mở sẵn', async () => {
+test('đường dẫn có #day-…: ngày đó mở sẵn; đóng lại rồi bấm ô của nó trên dải tuần thì mở ra', async () => {
   setup();
   renderRoute(`/logwork/${MONTH}#day-2026-12-08`);
   await screen.findByRole('region', { name: DEC_8 });
-  expect(within(day(DEC_8)).getByRole('list', { name: 'Logwork on 08/12/2026' })).toBeInTheDocument();
+  const list = () => within(day(DEC_8)).queryByRole('list', { name: 'Logwork on 08/12/2026' });
+  expect(list()).toBeInTheDocument();
+  fireEvent.click(within(day(DEC_8)).getByRole('button', { name: DEC_8, expanded: true }));
+  expect(list()).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('link', { name: 'Tue 8/12: 2 lines' }));
+  await waitFor(() => expect(list()).toBeInTheDocument());
+});
+
+test('thêm dòng vào ngày đang gập: ngày đó mở ra để thấy dòng mới', async () => {
+  setup(month(), { 'POST /api/actions': () => json(saved) });
+  renderRoute('/logwork');
+  fireEvent.click(within(await screen.findByRole('region', { name: DEC_8 })).getByRole('button', { name: 'Add line' }));
+  const form = within(screen.getByRole('dialog', { name: 'Add logwork' }));
+  fireEvent.keyDown(form.getByRole('combobox', { name: 'Project' }), { key: 'ArrowDown' });
+  fireEvent.click(await screen.findByRole('option', { name: 'Dev' }));
+  fireEvent.change(form.getByRole('textbox', { name: 'Content' }), { target: { value: 'Ghi bù' } });
+  fireEvent.click(form.getByRole('button', { name: 'Add line' }));
+  expect(await screen.findByRole('list', { name: 'Logwork on 08/12/2026', hidden: true })).toBeInTheDocument();
 });
 
 test('dải tuần: ngày thiếu trong tuần là ô dẫn tới ngày đó, ngày thiếu ở tuần khác dẫn tới tuần của nó', async () => {
   vi.setSystemTime(new Date('2026-12-10T05:00:00.000Z'));
   setup(month({ days: [{ date: '2026-12-02', onLeave: false, entries: [] }, ...month().days] }));
   renderRoute('/logwork');
-  const week = await screen.findByRole('navigation', { name: 'Days of W50' });
+  await screen.findByRole('region', { name: DEC_9 });
+  const week = screen.getByRole('navigation', { name: 'Days of W50' });
   const missing = within(week).getByRole('link', { name: 'Wed 9/12: no logwork' });
   expect(missing).toHaveAttribute('href', '/logwork?week=2026-W50#day-2026-12-09');
   expect(within(week).getByRole('link', { name: /^Thu 10\/12: / })).toHaveAttribute('aria-current', 'date');
@@ -138,7 +172,7 @@ test('dải tuần: ngày thiếu trong tuần là ô dẫn tới ngày đó, ng
   expect(within(week).queryByRole('link', { name: /^Fri 11\/12/ })).not.toBeInTheDocument();
   const others = screen.getByRole('navigation', { name: '1 day with no logwork in other weeks' });
   expect(within(others).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-    ['Wed 02/12', '/logwork?week=2026-W49#day-2026-12-02'],
+    ['Wed 2/12', '/logwork?week=2026-W49#day-2026-12-02'],
   ]);
   expect(within(day(DEC_9)).getByText('No logwork')).toBeInTheDocument();
   // Bấm ô thì đi tới ngày đó: focus vào ngày, bàn phím đi tiếp từ đây.
@@ -150,7 +184,8 @@ test('tháng đã chốt: chỉ xem, không có nút thêm, sửa, xóa', async 
   setup(month({ closed: true }));
   renderRoute(`/logwork/${MONTH}`);
   await screen.findByRole('region', { name: DEC_8 });
-  expect(screen.getByText('This month closed on 01/01/2027 10:30. Logwork can no longer be changed.')).toBeInTheDocument();
+  expect(screen.getByText('December logwork closed on 01/01/2027 10:30 and can no longer be changed')).toBeInTheDocument();
+  openDay(DEC_8);
   expect(within(day(DEC_8)).getByText('Build the logwork page')).toBeInTheDocument();
   const main = within(screen.getByRole('main'));
   for (const name of ['Add line', 'Edit line', 'Delete line']) expect(main.queryByRole('button', { name })).not.toBeInTheDocument();
@@ -385,6 +420,7 @@ test('mỗi dòng hiện giờ thêm (dòng ghi bù kèm ngày) và link rút g�
   setup();
   renderRoute(`/logwork/${MONTH}`);
   await screen.findByRole('region', { name: DEC_8 });
+  openDay(DEC_8);
   const lines = within(screen.getByRole('list', { name: 'Logwork on 08/12/2026' })).getAllByRole('listitem');
   const [first, second] = lines.map((l) => within(l));
   expect(first!.getByText('09:10')).toBeInTheDocument();
@@ -442,6 +478,7 @@ test('ghi tự nguyện (required false): liệt kê ngày và dòng, ghi chú l
   setup(month({ required: false }));
   renderRoute(`/logwork/${MONTH}`);
   expect(await screen.findByText(OPTIONAL)).toBeInTheDocument();
+  openDay(DEC_8);
   expect(within(day(DEC_8)).getByText('Build the logwork page')).toBeInTheDocument();
   expect(within(day(DEC_8)).getAllByRole('button', { name: 'Edit line' })).toHaveLength(2);
   expect(within(day(DEC_9)).getByRole('button', { name: 'Add line' })).toBeEnabled();
@@ -476,7 +513,8 @@ test('/logwork mở tuần này (tuần ISO như Bản lưu ClickUp); tuần nà
   renderRoute('/logwork');
   await screen.findByRole('region', { name: DEC_9 });
   expect(callsTo(mock, PAGE)).toHaveLength(1);
-  expect(screen.getByRole('main')).toHaveTextContent('W50 · 07/12 – 13/12');
+  expect(screen.getByRole('main')).toHaveTextContent('07/12 – 13/12');
+  expect(screen.getByRole('navigation', { name: 'Days of W50' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Previous week' })).toHaveAttribute('href', '/logwork?week=2026-W49');
   expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
   expect(screen.queryByRole('link', { name: 'This week' })).not.toBeInTheDocument();
@@ -490,10 +528,11 @@ test('link tháng cũ /logwork/2026-11 (agent MCP, bookmark): mở tuần cuối
   });
   renderRoute('/logwork/2026-11');
   expect(await screen.findByRole('link', { name: 'Next week' })).toHaveAttribute('href', '/logwork?week=2026-W50');
-  expect(screen.getByRole('main')).toHaveTextContent('W49 · 30/11 – 06/12');
+  expect(screen.getByRole('main')).toHaveTextContent('30/11 – 06/12');
+  expect(screen.getByRole('navigation', { name: 'Days of W49' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'This week' })).toHaveAttribute('href', '/logwork?week=2026-W50');
   expect(screen.getByRole('link', { name: 'Previous week' })).toHaveAttribute('href', '/logwork?week=2026-W48');
-  expect(await screen.findByText('This week has no working days to log yet.')).toBeInTheDocument();
+  expect(await screen.findByText('No working days to log')).toBeInTheDocument();
 });
 
 test('tháng sai định dạng: trang không tìm thấy, không gọi API', async () => {
@@ -535,9 +574,11 @@ describe('xem theo tuần', () => {
     expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(
       expect.arrayContaining([DEC_4, DEC_2, NOV_30]),
     );
+    openDay(NOV_30);
     expect(within(day(NOV_30)).getByText('Close November')).toBeInTheDocument();
     expect(within(day(NOV_30)).getByText('Closed')).toBeInTheDocument();
     for (const name of ['Add line', 'Edit line', 'Delete line']) expect(within(day(NOV_30)).queryByRole('button', { name })).not.toBeInTheDocument();
+    openDay('Tuesday, 01/12/2026');
     expect(within(day('Tuesday, 01/12/2026')).getByRole('button', { name: 'Edit line' })).toBeEnabled();
     expect(within(day(DEC_2)).getByText('No logwork')).toBeInTheDocument();
     expect(within(day(DEC_4)).getByText('No logwork needed')).toBeInTheDocument();
@@ -548,9 +589,38 @@ describe('xem theo tuần', () => {
     vi.setSystemTime(new Date('2026-12-14T05:00:00.000Z'));
     setup(month({ days: [{ date: '2026-12-12', onLeave: false, entries: [line('S1', '2026-12-12', 'Swap day work')] }, ...month().days] }));
     renderRoute('/logwork?week=2026-W50');
-    expect(within(await screen.findByRole('region', { name: 'Saturday, 12/12/2026' })).getByText('Swap day work')).toBeInTheDocument();
+    await screen.findByRole('region', { name: 'Saturday, 12/12/2026' });
+    openDay('Saturday, 12/12/2026');
+    expect(within(day('Saturday, 12/12/2026')).getByText('Swap day work')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Sunday, 13/12/2026' })).not.toBeInTheDocument();
     expect(within(day('Thursday, 10/12/2026')).getByText('No logwork needed')).toBeInTheDocument();
+  });
+
+  test('ngày làm thay Thứ 7 thiếu logwork ở tuần khác: có cột Thứ 7 cho nó, Thứ 7 tuần đang xem không phải link', async () => {
+    vi.setSystemTime(new Date('2026-12-14T05:00:00.000Z'));
+    setup(month({ days: [{ date: '2026-12-14', onLeave: false, entries: [] }, { date: '2026-12-12', onLeave: false, entries: [] }] }));
+    renderRoute('/logwork');
+    const others = await screen.findByRole('navigation', { name: '1 day with no logwork in other weeks' });
+    expect(within(others).getByRole('link', { name: 'Sat 12/12' })).toHaveAttribute('href', '/logwork?week=2026-W50#day-2026-12-12');
+    const strip = within(screen.getByRole('navigation', { name: 'Days of W51' }));
+    expect(strip.getAllByRole('listitem')).toHaveLength(6);
+    expect(strip.getAllByRole('link').map((a) => a.textContent)).toEqual(['Mon 14/12: no lines yet']);
+  });
+
+  test('đang tải hoặc tải lỗi: vẫn chuyển tuần được, dải tuần chưa có trạng thái và link', async () => {
+    let fail: (r: Response) => void = () => undefined;
+    setup(month(), { [PAGE]: () => new Promise<Response>((resolve) => (fail = resolve)) });
+    renderRoute('/logwork');
+    const strip = await screen.findByRole('navigation', { name: 'Days of W50' });
+    const plain = () => {
+      expect(within(strip).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Mon 7/12', 'Tue 8/12', 'Wed 9/12', 'Thu 10/12', 'Fri 11/12']);
+      expect(within(strip).queryByRole('link')).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Previous week' })).toHaveAttribute('href', '/logwork?week=2026-W49');
+    };
+    plain();
+    act(() => fail(json({ error: 'Server error.' }, 500)));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server error.');
+    plain();
   });
 
   test('Previous week, Next week đổi ?week=; Back của trình duyệt về lại tuần trước đó', async () => {
@@ -571,7 +641,7 @@ describe('xem theo tuần', () => {
     await act(() => router.navigate(-1));
     await screen.findByRole('region', { name: DEC_9 });
     expect(router.state.location.search).toBe('');
-    expect(screen.getByRole('main')).toHaveTextContent('W50 · 07/12 – 13/12');
+    expect(screen.getByRole('navigation', { name: 'Days of W50' })).toBeInTheDocument();
   });
 
   test('link tháng cũ có #day-… và ?person=: mở tuần của ngày đó, giữ #day và người', async () => {
@@ -636,6 +706,17 @@ test('có seeAttendanceDetail: có bộ chọn người, tải danh sách ngư�
   expect(callsTo(mock, 'GET /api/logwork-people')).toHaveLength(1);
 });
 
+test('danh sách người đang tải: ô Person đứng sẵn chỗ, khóa; tải lỗi thì không có bộ chọn', async () => {
+  let fail: (r: Response) => void = () => undefined;
+  const pending = new Promise<Response>(() => undefined);
+  mockApi({ 'GET /api/me': () => json(headMe), 'GET /api/logwork-people': () => new Promise<Response>((resolve) => (fail = resolve)), [PAGE]: () => pending });
+  renderRoute('/logwork');
+  expect(await screen.findByRole('combobox', { name: 'Person' })).toBeDisabled();
+  act(() => fail(json({ error: 'Server error.' }, 500)));
+  await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Person' })).not.toBeInTheDocument());
+  expect(screen.getByRole('link', { name: 'Previous week' })).toBeInTheDocument();
+});
+
 test('Head chọn người cùng Unit: tải logwork người đó, chỉ xem, đổi tuần giữ người', async () => {
   const mine = month({ person: { personnelId: 'H1', fullName: 'Phạm Head' } });
   const theirs = `GET /api/logwork/${MONTH}?person=P1`;
@@ -654,6 +735,7 @@ test('Head chọn người cùng Unit: tải logwork người đó, chỉ xem, �
   await waitFor(() => expect(callsTo(mock, theirs)).toHaveLength(1));
   expect(await screen.findByText("Nguyễn Văn A's logwork. You can view it but not change it.")).toBeInTheDocument();
   await screen.findByRole('region', { name: DEC_8 });
+  openDay(DEC_8);
   expect(within(day(DEC_8)).getByText('Build the logwork page')).toBeInTheDocument();
   const main = within(screen.getByRole('main'));
   for (const name of ['Add line', 'Edit line', 'Delete line']) expect(main.queryByRole('button', { name })).not.toBeInTheDocument();
@@ -945,7 +1027,7 @@ describe('Sync ClickUp', () => {
     setupSync(synced);
     renderRoute(`/logwork/${MONTH}`);
     const region = within(await findPanel());
-    expect(region.getByText('Synced 2026-W50 on 09/12/2026 10:00.')).toBeInTheDocument();
+    expect(region.getByText('Synced W50 on 09/12/2026 10:00.')).toBeInTheDocument();
     expect(region.getByRole('link', { name: 'Dev' })).toHaveAttribute('href', 'https://app.clickup.com/t/task-1');
     expect(region.getByRole('link', { name: 'Review' })).toHaveAttribute('href', 'https://app.clickup.com/t/task-2');
     expect(syncButton()).toBeEnabled();
@@ -957,7 +1039,7 @@ describe('Sync ClickUp', () => {
     setupSync({ ...synced, enabled: false, canSync: false });
     renderRoute(`/logwork/${MONTH}`);
     const region = within(await findPanel());
-    expect(region.getByText('Synced 2026-W50 on 09/12/2026 10:00.')).toBeInTheDocument();
+    expect(region.getByText('Synced W50 on 09/12/2026 10:00.')).toBeInTheDocument();
     expect(region.getByRole('link', { name: 'Dev' })).toBeInTheDocument();
     expect(region.getByRole('link', { name: 'Manage in Settings' })).toBeInTheDocument();
     expect(syncButton()).not.toBeInTheDocument();
@@ -1004,7 +1086,7 @@ describe('Sync ClickUp', () => {
     const region = within(await findPanel());
     expect(region.getByRole('alert')).toHaveTextContent('Server error.');
     fireEvent.click(region.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('Synced 2026-W50 on 09/12/2026 10:00.')).toBeInTheDocument();
+    expect(await screen.findByText('Synced W50 on 09/12/2026 10:00.')).toBeInTheDocument();
     expect(callsTo(mock, SYNC)).toHaveLength(2);
   });
 
@@ -1030,7 +1112,7 @@ describe('Sync ClickUp', () => {
     test('panel theo tuần đang xem của trang: mặc định tuần này, sang tuần trước thì tải bản của tuần đó', async () => {
       const mock = setupSync(synced, { [W49]: () => json(w49()), ...NOV });
       renderRoute('/logwork');
-      expect(within(await findPanel()).getByText('Synced 2026-W50 on 09/12/2026 10:00.')).toBeInTheDocument();
+      expect(within(await findPanel()).getByText('Synced W50 on 09/12/2026 10:00.')).toBeInTheDocument();
       expect(within(panel()).queryByRole('group', { name: 'Week' })).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('link', { name: 'Previous week' }));
@@ -1067,7 +1149,7 @@ describe('Sync ClickUp', () => {
       });
       renderRoute('/logwork?week=2026-W49');
       fireEvent.click(await within(await findPanel()).findByRole('button', { name: 'Sync W49' }));
-      expect(await within(panel()).findByText('Synced 2026-W49 on 09/12/2026 12:00.')).toBeInTheDocument();
+      expect(await within(panel()).findByText('Synced W49 on 09/12/2026 12:00.')).toBeInTheDocument();
       expect(within(panel()).getByRole('link', { name: 'Dev' })).toHaveAttribute('href', 'https://app.clickup.com/t/task-9');
       expect(callsTo(mock, 'POST /api/clickup-sync/2026-W49')).toHaveLength(1);
     });
@@ -1105,7 +1187,8 @@ describe('Sync ClickUp', () => {
       });
       renderRoute(`/logwork/${MONTH}`);
       expect(await within(await findPanel()).findByRole('button', { name: 'Sync W53' })).toBeEnabled();
-      expect(screen.getByRole('main')).toHaveTextContent('W53 · 28/12 – 03/01');
+      expect(screen.getByRole('main')).toHaveTextContent('28/12 – 03/01');
+      expect(screen.getByRole('navigation', { name: 'Days of W53' })).toBeInTheDocument();
       expect(callsTo(mock, 'GET /api/clickup-sync/2026-W53')).toHaveLength(1);
       expect(callsTo(mock, PAGE)).toHaveLength(1);
       expect(callsTo(mock, 'GET /api/logwork/2027-01')).toHaveLength(1);

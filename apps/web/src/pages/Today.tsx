@@ -446,16 +446,9 @@ function PersonalToday() {
   );
 }
 
-/**
- * Trên điện thoại thanh trên đã ghi "Today": h1 chỉ còn cho trình đọc màn hình và header bớt khoảng trống, để nút chấm công lên cao.
- * Ngày lấy từ giờ server của lần tải gần nhất, để tab mở qua đêm không ghi ngày cũ trên dữ liệu mới.
- */
+/** Ngày lấy từ giờ server của lần tải gần nhất, để tab mở qua đêm không ghi ngày cũ trên dữ liệu mới. */
 function TodayHeader({ now }: { now?: string }) {
-  return (
-    <div className="max-sm:*:mb-3 max-sm:*:border-b-0 max-sm:*:pb-0 max-sm:[&_h1]:sr-only">
-      <PageHeader title="Today" description={formatLongDate(todayVn(now === undefined ? undefined : new Date(now)))} />
-    </div>
-  );
+  return <PageHeader compact title="Today" description={formatLongDate(todayVn(now === undefined ? undefined : new Date(now)))} />;
 }
 
 export function TodayPage() {

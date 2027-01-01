@@ -517,7 +517,7 @@ describe('ClickUp', () => {
     expect(await findToggle()).not.toBeChecked();
     expect(section().queryByText(/synced/i)).not.toBeInTheDocument();
     fireEvent.click(toggle());
-    expect(await section().findByText('Synced 2026-W50 on 09/12/2026 10:00.')).toBeInTheDocument();
+    expect(await section().findByText('Synced W50 on 09/12/2026 10:00.')).toBeInTheDocument();
     expect(toggle()).toBeChecked();
     expect(bodyOf(callsTo(mock, PUT)[0]!)).toEqual({ enabled: true });
   });
