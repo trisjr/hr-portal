@@ -33,30 +33,6 @@ export const TONE_CHIP: Record<ReportTone, string> = {
 
 const share = (n: number, max: number) => `${max > 0 ? Math.min(Math.max(n / max, 0), 1) * 100 : 0}%`;
 
-/** Meter: rãnh 6px, phần đầy theo `value / max`; `compare` là vạch đứng 2px màu chữ chính (vd kỳ trước). */
-export function Meter({
-  value,
-  max,
-  tone,
-  compare,
-}: {
-  value: number | null;
-  max: number;
-  tone?: ReportTone;
-  compare?: number;
-}) {
-  return (
-    <div aria-hidden="true" className="relative flex h-3 items-center">
-      <div className="h-1.5 w-full overflow-hidden rounded-[2px] bg-chart-track">
-        {value !== null && <div className={cn('h-full rounded-[2px]', fillOf(tone))} style={{ width: share(value, max) }} />}
-      </div>
-      {compare !== undefined && (
-        <div className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-chart-target" style={{ left: share(compare, max) }} />
-      )}
-    </div>
-  );
-}
-
 /**
  * Sparkline (mặc định 56×18): đường 1.5px màu chuỗi, chấm ở kỳ đang xem; điểm `null` làm đứt đường. Thang theo dữ liệu
  * nhưng khoảng tối thiểu 10% giá trị lớn nhất, để chênh lệch nhỏ không bị phóng thành vách.

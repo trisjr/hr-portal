@@ -27,11 +27,12 @@ test('Admin thấy mỗi Unit một dòng theo thứ tự server, kèm Attendanc
   show(adminMe, overviewDto({ unitComparison: comparison }));
   const block = await screen.findByRole('region', { name: 'Unit comparison' });
   expect(within(block).getByText('This week so far')).toBeInTheDocument();
-  const rows = within(block).getAllByRole('listitem');
-  expect(rows.map((r) => r.textContent)).toEqual([
-    'OceanAttendance100.0%On-time90.0%',
-    'PixelAttendance61.5%On-time87.5%',
-    'MountainAttendance—On-time—',
+  const rows = within(block).getAllByRole('row');
+  expect(rows.map((row) => Array.from(row.children, (c) => c.textContent))).toEqual([
+    ['Unit', 'Attendance', 'On-time'],
+    ['Ocean', '100.0%', '90.0%'],
+    ['Pixel', '61.5%', '87.5%'],
+    ['Mountain', '—', '—'],
   ]);
 });
 

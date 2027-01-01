@@ -1,6 +1,6 @@
 import type { OverviewRepeatViolatorDto } from '@hr-portal/contract';
 
-import { Block, EmptyLine } from './Block';
+import { EmptyLine, LedgerBlock } from './Block';
 
 const HEADING = 'Repeat violators this week';
 
@@ -10,19 +10,19 @@ const HEADING = 'Repeat violators this week';
  */
 export function RepeatViolatorsBlock({ people }: { people: OverviewRepeatViolatorDto[] }) {
   return (
-    <Block id="overview-repeat-violators" heading={HEADING}>
+    <LedgerBlock id="overview-repeat-violators" heading={HEADING}>
       {people.length === 0 ? (
         <EmptyLine>No repeat violators this week</EmptyLine>
       ) : (
-        <ul aria-label={HEADING} className="divide-y overflow-hidden rounded-md border bg-card">
+        <ul aria-label={HEADING} className="grid gap-x-4 gap-y-1.5 text-sm leading-normal @lg:grid-cols-2 @3xl:grid-cols-3">
           {people.map((p) => (
-            <li key={p.personnelId} className="flex items-baseline justify-between gap-3 px-3.5 py-2 text-sm">
-              <span className="min-w-0 text-foreground">{p.fullName}</span>
-              <span className="font-mono text-muted-foreground tabular-nums whitespace-nowrap">{p.count} violations</span>
+            <li key={p.personnelId} className="flex items-baseline gap-2">
+              <span className="min-w-0">{p.fullName}</span>
+              <span className="whitespace-nowrap text-muted-foreground tabular-nums">{p.count} violations</span>
             </li>
           ))}
         </ul>
       )}
-    </Block>
+    </LedgerBlock>
   );
 }
