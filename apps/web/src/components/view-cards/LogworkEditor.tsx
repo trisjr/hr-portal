@@ -4,7 +4,8 @@ import LinkIcon from '~icons/solar/link-linear';
 import PencilIcon from '~icons/solar/pen-linear';
 import PlusIcon from '~icons/solar/add-linear';
 import Trash2Icon from '~icons/solar/trash-bin-trash-linear';
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 
 import { FormField } from '@/components/FormField';
 import {
@@ -249,62 +250,67 @@ function LinkText({ label }: { label: string }) {
   );
 }
 
-/** Nhãn đầu dòng của Chi tiết đậm màu chữ chính, phần sau giữ màu chữ phụ. */
-function LeadText({ lead, text }: { lead: string | null; text: string }) {
-  if (lead === null) return text;
-  return (
-    <>
-      <span className="font-semibold text-foreground">{lead}</span>
-      {text !== '' && ` ${text}`}
-    </>
+/** Từ có gạch nối kèm số, "/" hoặc đuôi file (`AU-07`, `/quen-mat-khau`, `ui-tracking.md`), cả dấu câu dính liền. */
+const CODE_WORD = /((?=\S*-)(?=\S*(?:[\d/]|\.\w))\S+)/u;
+
+/** Chữ của Chi tiết: mã và đường dẫn có gạch nối xuống dòng nguyên cụm, chỉ cắt khi dài hơn cả dòng. */
+function Words({ text }: { text: string }) {
+  return text.split(CODE_WORD).map((part, i) =>
+    i % 2 === 0 ? (
+      part
+    ) : (
+      <span key={i} className="inline-block">
+        {part}
+      </span>
+    ),
   );
 }
 
-/** Vạch ngang 1px từ rãnh tới chữ của một mục, đặt trên tâm dòng đầu của mục. */
-const ITEM_TICK = 'before:absolute before:top-[calc(0.5lh-0.5px)] before:-left-3 before:h-px before:bg-input/60';
-/** Mỗi bậc thụt (ý con của nhãn, mục thụt lề) đẩy chữ vào 16px và vạch ngang dài thêm 16px. */
-const INDENT = ['before:w-2', 'pl-4 before:w-6', 'pl-8 before:w-10'] as const;
+/** Chấm vuông 4px của một gạch đầu dòng, tâm thẳng tâm mũi tên của nút Details. */
+const BULLET = 'relative pl-5 before:absolute before:top-[calc(0.5lh-2px)] before:left-[5px] before:size-1 before:rounded-[1px] before:bg-input';
 
 /**
- * Chi tiết khi mở (`parseDetail`): một rãnh dọc 1px thẳng mũi tên của nút Details, chữ cách rãnh 20px. Dòng mở bằng nhãn
- * (`Kết quả:`) là một mục, có ô vuông Label Blue trên rãnh; gạch đầu dòng và mục đánh số là danh sách, mỗi mục nối vào rãnh
- * bằng một vạch ngang, chữ xuống dòng thẳng hàng với chữ đầu mục; danh sách ngay sau dòng có nhãn là ý con nên
- * thụt thêm một bậc. Các khối cách nhau 4px, dòng trống thành 10px.
+ * Chi tiết khi mở (`parseDetail`): mỗi nhãn (`Kết quả:`) là tiêu đề Label Blue của một mục, chữ của mục ở ngay dưới. Chữ và
+ * tiêu đề ở lề trái của dòng logwork; ý của danh sách lùi 20px, thẳng chữ "Details", nhãn đầu ý màu chữ chính nhưng nhạt
+ * hơn tiêu đề một bậc. Các mục cách nhau 16px, các khối trong mục 6px, dòng trống thành 10px.
  */
 function DetailText({ id, detail }: { id: string; detail: string }) {
   return (
     <div
       id={id}
-      className="relative flex flex-col gap-1 pl-5 text-sm leading-relaxed break-words whitespace-pre-wrap text-subtle-foreground before:absolute before:inset-y-1 before:left-[7px] before:w-px before:bg-input/60 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-200"
+      className="flex flex-col gap-4 pt-1 pb-1.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-subtle-foreground motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-200"
     >
-      {parseDetail(detail).map((b, i) =>
-        b.kind === 'line' ? (
-          <p
-            key={i}
-            className={cn(
-              'relative',
-              b.lead !== null &&
-                'before:absolute before:top-[calc(0.5lh-3.5px)] before:-left-4 before:size-[7px] before:rounded-[1px] before:bg-label',
-              b.gapBefore && 'mt-1.5',
-            )}
-          >
-            <LeadText lead={b.lead} text={b.text} />
-          </p>
-        ) : (
-          <List key={i} ordered={b.ordered} className={cn('flex flex-col gap-1', b.gapBefore && 'mt-1.5')}>
-            {b.items.map((it, j) => (
-              <li key={j} className={cn('relative flex items-baseline gap-1.5', ITEM_TICK, INDENT[(b.underLead ? 1 : 0) + (it.nested ? 1 : 0)])}>
-                {it.marker !== null && (
-                  <span className="shrink-0 font-mono text-[0.93em] text-muted-foreground tabular-nums">{it.marker}</span>
-                )}
-                <span className="min-w-0">
-                  <LeadText lead={it.lead} text={it.text} />
-                </span>
-              </li>
-            ))}
-          </List>
-        ),
-      )}
+      {parseDetail(detail).map((s, i) => (
+        <div key={i} className="flex flex-col gap-1.5">
+          {s.label !== null && <h3 className="-mb-1 font-sans tracking-normal text-label">{s.label}</h3>}
+          {s.blocks.map((b, j) =>
+            b.kind === 'line' ? (
+              <p key={j} className={cn(b.gapBefore && 'mt-1')}>
+                <Words text={b.text} />
+              </p>
+            ) : (
+              <List key={j} ordered={b.ordered} className={cn('flex flex-col gap-1.5', b.gapBefore && 'mt-1')}>
+                {b.items.map((it, k) => (
+                  <li key={k} className={cn(it.marker === null ? BULLET : 'flex items-baseline', it.nested && 'ml-5')}>
+                    {it.marker !== null && (
+                      <span className="min-w-5 shrink-0 pr-1 font-mono text-[0.93em] text-muted-foreground tabular-nums">{it.marker}</span>
+                    )}
+                    <span className="min-w-0">
+                      {it.lead !== null && (
+                        <span className="font-medium text-foreground">
+                          <Words text={it.lead} />
+                        </span>
+                      )}
+                      {it.lead !== null && it.text !== '' && ' '}
+                      <Words text={it.text} />
+                    </span>
+                  </li>
+                ))}
+              </List>
+            ),
+          )}
+        </div>
+      ))}
     </div>
   );
 }
@@ -316,15 +322,21 @@ function List({ ordered, className, children }: { ordered: boolean; className?: 
 /**
  * Phần chữ của một dòng logwork: giờ thêm (kèm ngày khi ghi bù), dự án, nội dung, link rút gọn, rồi nút "Details" và Chi
  * tiết (`DetailText`). Link đứng ngay dưới nội dung nên mở Chi tiết không đẩy link đi xa; nút nằm sát trên Chi tiết nó mở.
- * Chi tiết mặc định thu gọn (có thể rất dài); dòng không có Chi tiết thì không có nút. Icon đầu dòng rộng 14px, chữ sau
- * icon cách mép trái 20px như chữ của Chi tiết: cả dòng chỉ có hai lề trái, icon đúng tâm rãnh.
+ * Chi tiết mặc định thu gọn (có thể rất dài); dòng không có Chi tiết thì không có nút. Khi mở, nút dính dưới header trang
+ * để đóng được từ giữa Chi tiết dài; đóng xong thì đầu dòng vẫn trong màn hình. Icon đầu dòng rộng 14px, chữ sau icon cách
+ * mép trái 20px như ý của danh sách trong Chi tiết: cả dòng chỉ có hai lề trái.
  * `actions`: các nút icon của dòng, đứng trong dòng lề ngang 14px (`px-3.5`); lề phải âm để icon cuối thẳng lề đó.
  */
 export function EntryBody({ entry, workDate, actions }: { entry: LogworkEntryDto; workDate: string; actions?: ReactNode }) {
   const [showDetail, setShowDetail] = useState(false);
   const detailId = useId();
+  const rowRef = useRef<HTMLDivElement>(null);
+  const toggleDetail = () => {
+    flushSync(() => setShowDetail(!showDetail));
+    if (showDetail) rowRef.current?.scrollIntoView({ block: 'nearest' });
+  };
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-1 pt-1">
+    <div ref={rowRef} className="flex min-w-0 flex-1 scroll-mt-20 flex-col gap-1 pt-1">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <time dateTime={entry.addedAt} className="font-mono text-xs text-muted-foreground tabular-nums">
           {formatLogworkStamp(workDate, entry.addedAt)}
@@ -351,21 +363,25 @@ export function EntryBody({ entry, workDate, actions }: { entry: LogworkEntryDto
           ))}
         </div>
       )}
-      {/* Lề dưới âm trên điện thoại: vùng bấm vẫn 44px mà Chi tiết không cách nút xa hơn ở desktop. */}
+      {/* Khi đóng, lề dưới âm trên điện thoại: vùng bấm vẫn 44px mà dòng không cao thêm. Khi dính, nền đặc phủ hết bề ngang dòng;
+          panel không phải nền card đặt `--row-bg`. Viền focus nằm trong nút vì header trang che mép trên. */}
       {entry.detail !== null && (
-        <button
-          type="button"
-          aria-expanded={showDetail}
-          aria-controls={showDetail ? detailId : undefined}
-          onClick={() => setShowDetail((s) => !s)}
-          className="-mx-1.5 -mb-2 flex min-h-11 items-center gap-1.5 self-start rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors duration-150 ease-out hover:bg-accent hover:text-foreground aria-expanded:text-foreground md:mb-0 md:min-h-7"
-        >
-          <ChevronDownIcon
-            aria-hidden="true"
-            className={cn('size-3.5 transition-transform duration-150 ease-out motion-reduce:transition-none', !showDetail && '-rotate-90')}
-          />
-          Details
-        </button>
+        <div className={cn('-mx-3.5 px-3.5', showDetail ? 'sticky top-14 z-[1] bg-(--row-bg,var(--card))' : '-mb-2 md:mb-0')}>
+          <button
+            type="button"
+            aria-expanded={showDetail}
+            aria-controls={showDetail ? detailId : undefined}
+            onClick={toggleDetail}
+            className="-mx-1.5 flex min-h-11 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors duration-150 ease-out hover:bg-accent hover:text-foreground focus-visible:-outline-offset-2 aria-expanded:text-foreground md:min-h-7"
+          >
+            <ChevronDownIcon
+              aria-hidden="true"
+              className={cn('size-3.5 transition-transform duration-150 ease-out motion-reduce:transition-none', !showDetail && '-rotate-90')}
+            />
+            Details
+          </button>
+          {showDetail && <div aria-hidden="true" className="h-px bg-border" />}
+        </div>
       )}
       {entry.detail !== null && showDetail && <DetailText id={detailId} detail={entry.detail} />}
     </div>
