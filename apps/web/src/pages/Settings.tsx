@@ -10,6 +10,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useColorScheme, type ColorSchemePreference } from '@/lib/theme';
 import { useMe } from '@/session';
 import { AgentTokens } from './AgentTokens';
+import { ClickUpSyncSwitch } from './ClickUpSyncSwitch';
 
 /** Khung một mục của trang: tên và mô tả bên trái, nội dung bên phải; trang hẹp thì xếp chồng. */
 function SettingsSection({ title, description, children }: { title: string; description: ReactNode; children: ReactNode }) {
@@ -64,6 +65,18 @@ function AgentsSection() {
       description="Let Claude Code or GitHub Copilot in VS Code read and add your logwork. Each agent connects with its own personal token."
     >
       <AgentTokens />
+    </SettingsSection>
+  );
+}
+
+/** Sync ClickUp (GLOSSARY) của người xem; chỉ dựng khi server bật bản lưu ClickUp và người xem có hồ sơ nhân viên, nên lúc khác không gọi API sync. */
+function ClickUpSection() {
+  return (
+    <SettingsSection
+      title="ClickUp"
+      description="Copies your logwork to your Unit's ClickUp Folder, one task per project each week."
+    >
+      <ClickUpSyncSwitch />
     </SettingsSection>
   );
 }
@@ -134,6 +147,7 @@ export function SettingsPage() {
       <div className="@container divide-y">
         <AppearanceSection />
         {me.employee !== null && me.logworkMcpEnabled === true && <AgentsSection />}
+        {me.employee !== null && me.clickUpArchiveEnabled === true && <ClickUpSection />}
         {me.can.manageHrData && <CompanySection />}
       </div>
     </section>

@@ -1,4 +1,4 @@
-import type { MeDto, PersonalAccessTokenCreatedDto, PersonalAccessTokenDto } from '@hr-portal/contract';
+import type { ClickUpSyncWeekDto, MeDto, PersonalAccessTokenCreatedDto, PersonalAccessTokenDto } from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { NO_RIGHTS, OWNER_RIGHTS } from '@/test-permissions';
@@ -424,11 +424,169 @@ describe('AI agents', () => {
   });
 });
 
+describe('ClickUp', () => {
+  const SYNC = 'GET /api/clickup-sync';
+  const PUT = 'PUT /api/clickup-sync';
+  const ARCHIVE_ON = { clickUpArchiveEnabled: true };
+  const NO_FOLDER = 'Your Unit has no ClickUp Folder yet. Ask an Admin to set one.';
+  const week = (over: Partial<ClickUpSyncWeekDto> = {}): ClickUpSyncWeekDto => ({
+    week: '2026-W50',
+    enabled: false,
+    blockedReason: null,
+    canSync: false,
+    lastSync: null,
+    tasks: [],
+    ...over,
+  });
+  const enabledWith = (lastSync: ClickUpSyncWeekDto['lastSync']) => week({ enabled: true, canSync: true, lastSync });
+  const synced = enabledWith({ at: '2026-12-09T03:00:00.000Z', outcome: 'synced', error: null });
+  const section = () => within(screen.getByRole('region', { name: 'ClickUp' }));
+  const findToggle = () => screen.findByRole('switch', { name: 'Sync to ClickUp' });
+  const toggle = () => screen.getByRole('switch', { name: 'Sync to ClickUp' });
+
+  function openSync(sync: ClickUpSyncWeekDto, extra: Parameters<typeof mockApi>[0] = {}, me: MeDto = memberMe) {
+    return openSettings({ ...me, ...ARCHIVE_ON }, { [SYNC]: () => json(sync), ...extra });
+  }
+
+  test.each([
+    ['Member', memberMe, ['Appearance', 'AI agents', 'ClickUp']],
+    ['Head', headMe, ['Appearance', 'AI agents', 'ClickUp']],
+    ['Admin', adminMe, ['Appearance', 'AI agents', 'ClickUp', 'Company']],
+    ['CEO', ceoMe, ['Appearance', 'AI agents', 'ClickUp', 'Company']],
+    ['owner', { ...ownerMe, employee: memberMe.employee }, ['Appearance', 'AI agents', 'ClickUp', 'Company']],
+  ])('%s có hồ sơ nhân viên: mục đứng sau AI agents, trước Company', async (_, me, sections) => {
+    const mock = await openSync(week(), { 'GET /api/personal-tokens': () => json([]) }, { ...me, logworkMcpEnabled: true });
+    await findToggle();
+    expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(sections);
+    expect(callsTo(mock, SYNC)).toHaveLength(1);
+  });
+
+  test.each([
+    ['server tắt bản lưu ClickUp', adminMe],
+    ['owner không có hồ sơ', { ...ownerMe, ...ARCHIVE_ON }],
+    ['người không hồ sơ, không quyền', { ...unknownMe, ...ARCHIVE_ON }],
+  ])('%s: không có mục, không gọi API sync', async (_, me) => {
+    const mock = await openSettings(me);
+    expect(screen.queryByRole('region', { name: 'ClickUp' })).not.toBeInTheDocument();
+    expect(callsTo(mock, SYNC)).toHaveLength(0);
+  });
+
+  test('bật: gửi enabled true, hiện kết quả sync cạnh công tắc', async () => {
+    const mock = await openSync(week(), { [PUT]: () => json(synced) });
+    expect(await findToggle()).not.toBeChecked();
+    expect(section().queryByText(/synced/i)).not.toBeInTheDocument();
+    fireEvent.click(toggle());
+    expect(await section().findByText('Synced 2026-W50 on 09/12/2026 10:00.')).toBeInTheDocument();
+    expect(toggle()).toBeChecked();
+    expect(bodyOf(callsTo(mock, PUT)[0]!)).toEqual({ enabled: true });
+  });
+
+  test('bật mà sync lỗi: công tắc vẫn bật, hiện lỗi', async () => {
+    const error = 'MS: No sprint list in the ClickUp Folder for this week.';
+    await openSync(week(), { [PUT]: () => json(enabledWith({ at: '2026-12-09T03:00:00.000Z', outcome: 'failed', error })) });
+    fireEvent.click(await findToggle());
+    expect(await section().findByText('Sync failed on 09/12/2026 10:00.')).toBeInTheDocument();
+    expect(section().getByText(error)).toBeInTheDocument();
+    expect(toggle()).toBeChecked();
+  });
+
+  test('bật mà Unit không có Folder lúc sync: công tắc vẫn bật, hiện noFolder', async () => {
+    await openSync(week(), { [PUT]: () => json(enabledWith({ at: '2026-12-09T03:00:00.000Z', outcome: 'noFolder', error: null })) });
+    fireEvent.click(await findToggle());
+    expect(await section().findByText('Not synced on 09/12/2026 10:00: your Unit has no ClickUp Folder.')).toBeInTheDocument();
+    expect(toggle()).toBeChecked();
+  });
+
+  test('đang bật: báo đang ghi, bấm thêm không gửi lần nữa', async () => {
+    let finish: (r: Response) => void = () => undefined;
+    const mock = await openSync(week(), { [PUT]: () => new Promise<Response>((resolve) => (finish = resolve)) });
+    fireEvent.click(await findToggle());
+    expect(await section().findByText('Saving…')).toBeInTheDocument();
+    fireEvent.click(toggle());
+    finish(json(synced));
+    expect(await section().findByText(/^Synced/)).toBeInTheDocument();
+    expect(section().queryByText('Saving…')).not.toBeInTheDocument();
+    expect(callsTo(mock, PUT)).toHaveLength(1);
+  });
+
+  test('mở Settings lúc khác: chỉ có công tắc, không có kết quả sync cũ', async () => {
+    await openSync(enabledWith({ at: '2026-12-09T03:00:00.000Z', outcome: 'failed', error: 'MS: ClickUp 401 Token invalid' }));
+    expect(await findToggle()).toBeChecked();
+    expect(section().queryByText(/sync failed|401/i)).not.toBeInTheDocument();
+  });
+
+  test('tắt: gửi enabled false, không hiện kết quả sync', async () => {
+    const mock = await openSync(synced, { [PUT]: () => json({ ...synced, enabled: false }) });
+    fireEvent.click(await findToggle());
+    await waitFor(() => expect(toggle()).not.toBeChecked());
+    expect(bodyOf(callsTo(mock, PUT)[0]!)).toEqual({ enabled: false });
+    expect(section().queryByText(/^Synced/)).not.toBeInTheDocument();
+  });
+
+  test('không có Unit hay Folder: công tắc khóa và ghi lý do', async () => {
+    await openSync(week({ blockedReason: NO_FOLDER }));
+    expect(await findToggle()).toBeDisabled();
+    expect(toggle()).toHaveAccessibleDescription(NO_FOLDER);
+    // Rê chuột lên cả vùng công tắc (công tắc disabled không nhận hover) cũng thấy lý do.
+    expect(toggle().closest('label')).toHaveAttribute('title', NO_FOLDER);
+    expect(toggle().closest('label')).toHaveTextContent('Off');
+  });
+
+  test('công tắc có chữ trạng thái cạnh nó: Off, bật xong thành On', async () => {
+    await openSync(week(), { [PUT]: () => json(synced) });
+    expect((await findToggle()).closest('label')).toHaveTextContent('Off');
+    expect(toggle().closest('label')).not.toHaveAttribute('title');
+    fireEvent.click(toggle());
+    await waitFor(() => expect(toggle().closest('label')).toHaveTextContent('On'));
+  });
+
+  test('đang bật mà Unit mất Folder: vẫn tắt được', async () => {
+    const mock = await openSync(week({ enabled: true, blockedReason: NO_FOLDER }), {
+      [PUT]: () => json(week({ blockedReason: NO_FOLDER })),
+    });
+    expect(await findToggle()).toBeEnabled();
+    expect(section().getByText(NO_FOLDER)).toBeInTheDocument();
+    fireEvent.click(toggle());
+    await waitFor(() => expect(toggle()).toBeDisabled());
+    expect(bodyOf(callsTo(mock, PUT)[0]!)).toEqual({ enabled: false });
+  });
+
+  test('server từ chối bật: báo lỗi, công tắc giữ trạng thái cũ', async () => {
+    await openSync(week(), { [PUT]: () => json({ error: 'Your Unit has no ClickUp Folder yet.' }, 400) });
+    fireEvent.click(await findToggle());
+    expect(await section().findByRole('alert')).toHaveTextContent('Your Unit has no ClickUp Folder yet.');
+    expect(toggle()).not.toBeChecked();
+  });
+
+  test('đang tải: mục hiện skeleton, chưa có công tắc', async () => {
+    await openSync(week(), { [SYNC]: () => new Promise<Response>(() => undefined) });
+    expect(section().getByRole('status')).toHaveTextContent('Loading');
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  test('tải lỗi: lỗi và Retry chỉ nằm trong mục này, các mục khác vẫn dùng được', async () => {
+    let loads = 0;
+    const mock = await openSync(week(), { [SYNC]: () => (loads++ === 0 ? json({ error: 'Server error.' }, 500) : json(week())) }, adminMe);
+    expect(await section().findByRole('alert')).toHaveTextContent('Server error.');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+    expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked();
+    expect(screen.getByRole('region', { name: 'Company' })).toBeInTheDocument();
+    fireEvent.click(section().getByRole('button', { name: 'Retry' }));
+    expect(await findToggle()).not.toBeChecked();
+    expect(callsTo(mock, SYNC)).toHaveLength(2);
+  });
+});
+
 describe('Kết nối hệ thống (Company)', () => {
   const ON = { clickUpArchiveEnabled: true, logworkMcpEnabled: true, timesheetSyncEnabled: true };
   const OFF = { clickUpArchiveEnabled: false, logworkMcpEnabled: false, timesheetSyncEnabled: false };
-  /** Người có hồ sơ còn thấy mục AI agents khi MCP bật, nên trang tải thêm danh sách token. */
-  const NO_TOKENS = { 'GET /api/personal-tokens': () => json([]) };
+  /** Người có hồ sơ còn thấy mục AI agents và ClickUp khi kết nối bật, nên trang tải thêm hai API này. */
+  const PERSONAL = {
+    'GET /api/personal-tokens': () => json([]),
+    'GET /api/clickup-sync': () =>
+      json({ week: '2026-W50', enabled: false, blockedReason: null, canSync: false, lastSync: null, tasks: [] } satisfies ClickUpSyncWeekDto),
+  };
   const company = () => within(screen.getByRole('region', { name: 'Company' }));
   /** Tên và trạng thái của từng kết nối, theo thứ tự trên trang. */
   const states = () =>
@@ -445,7 +603,7 @@ describe('Kết nối hệ thống (Company)', () => {
     ['CEO', ceoMe, [UNITS, EXPORT]],
     ['owner', ownerMe, [UNITS]],
   ])('%s thấy cả ba kết nối đang bật và link tới trang mình vào được', async (_, me, expected) => {
-    await openSettings({ ...me, ...ON }, NO_TOKENS);
+    await openSettings({ ...me, ...ON }, PERSONAL);
     expect(states()).toEqual([
       ['ClickUp archive', 'On'],
       ['AI agents (MCP)', 'On'],
@@ -476,7 +634,7 @@ describe('Kết nối hệ thống (Company)', () => {
   });
 
   test('nói chỉ người vận hành hệ thống bật tắt được, và không có công tắc', async () => {
-    await openSettings({ ...adminMe, ...ON }, NO_TOKENS);
+    await openSettings({ ...adminMe, ...ON }, PERSONAL);
     expect(company().getByText(/Only the system operator can turn these on or off/)).toBeInTheDocument();
     expect(company().queryByRole('switch')).not.toBeInTheDocument();
     expect(company().queryByRole('button')).not.toBeInTheDocument();
@@ -486,8 +644,8 @@ describe('Kết nối hệ thống (Company)', () => {
     ['Member', memberMe],
     ['Head', headMe],
     ['người không hồ sơ, không quyền', unknownMe],
-  ])('%s, MCP tắt: chỉ có Appearance, không có Company, và trang không gọi API nào khác', async (_, me) => {
-    const mock = await openSettings({ ...me, ...ON, logworkMcpEnabled: false });
+  ])('%s, MCP và bản lưu ClickUp tắt: chỉ có Appearance, không có Company, và trang không gọi API nào khác', async (_, me) => {
+    const mock = await openSettings({ ...me, ...OFF, timesheetSyncEnabled: true });
     expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Appearance']);
     expect(mock).toHaveBeenCalledTimes(1);
   });
