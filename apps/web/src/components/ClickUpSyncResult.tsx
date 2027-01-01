@@ -9,7 +9,7 @@ function lastSyncText(s: ClickUpSyncWeekDto): string {
   const at = formatDateTime(last.at);
   switch (last.outcome) {
     case 'synced':
-      return `Synced ${s.week} on ${at}.`;
+      return `Synced ${s.week.slice(5)} on ${at}.`;
     case 'failed':
       return `Sync failed on ${at}.`;
     case 'noFolder':
@@ -17,11 +17,14 @@ function lastSyncText(s: ClickUpSyncWeekDto): string {
   }
 }
 
-/** Kết quả lần Sync ClickUp gần nhất của tuần: một câu, rồi lỗi nếu có. `action` đứng cùng dòng với câu đó, căn phải. */
+/**
+ * Kết quả lần Sync ClickUp gần nhất của tuần: một câu, rồi lỗi nếu có. `action` đứng cạnh câu đó, căn phải: cột hẹp thì câu
+ * xuống dòng, nút vẫn ở chỗ cũ.
+ */
 export function ClickUpSyncResult({ sync, action }: { sync: ClickUpSyncWeekDto; action?: ReactNode }) {
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <p className={sync.lastSync?.outcome === 'failed' ? 'text-destructive' : 'text-subtle-foreground'}>{lastSyncText(sync)}</p>
         {action}
       </div>

@@ -256,27 +256,22 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
       )}
 
       {variant === 'logwork' && (
-        // Cùng khung với trang Logwork: dải tuần (cột trái từ `lg`), rồi panel các ngày, mỗi ngày một dòng đầu nền `muted`.
-        <div className="grid gap-3 sm:gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-x-8">
-          <div className="grid grid-cols-5 gap-1.5 rounded-md border bg-card px-3.5 py-3">
-            {Array.from({ length: 5 }, (_, i) => (
-              <Skeleton key={i} className="h-12 w-full md:h-11" />
-            ))}
-          </div>
-          <div className="divide-y overflow-hidden rounded-md border bg-card lg:col-start-2 lg:row-start-1">
-            {Array.from({ length: 3 }, (_, i) => (
-              <div key={i}>
-                <div className="flex min-h-14 flex-col justify-center gap-1.5 bg-muted/60 px-3.5 py-2">
-                  <Skeleton className="h-4 w-36" />
-                  <Skeleton className="h-3 w-16" />
-                </div>
+        // Các ngày của trang Logwork (panel tuần hiện ngay, không chờ dữ liệu): mỗi ngày một panel, ngày đầu chưa có dòng.
+        <div className="flex flex-col gap-3 sm:gap-4">
+          {Array.from({ length: 3 }, (_, i) => (
+            <div key={i} className="rounded-md border bg-card">
+              <div className="flex min-h-14 flex-col justify-center gap-1.5 px-3.5 py-2">
+                <Skeleton className="h-4 w-36" />
+                <Skeleton className="h-3 w-16" />
+              </div>
+              {i > 0 && (
                 <div className="flex flex-col gap-2 border-t px-3.5 py-3">
                   <Skeleton className="h-3 w-20" />
                   <Skeleton className="h-4 w-64 max-w-full" />
                 </div>
-              </div>
-            ))}
-          </div>
+              )}
+            </div>
+          ))}
         </div>
       )}
 

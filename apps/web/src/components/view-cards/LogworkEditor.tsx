@@ -63,7 +63,7 @@ function isHttpLink(s: string): boolean {
  * `http(s)`, Chi tiết quá 5.000 ký tự sau khi cắt khoảng trắng (báo lỗi dưới ô, không cắt bớt chữ đã dán), hoặc chưa đổi
  * gì so với `initial`. Gửi nội dung đã cắt khoảng trắng và các link không trống, mỗi link một dòng.
  * Luôn gửi `detail` đã cắt khoảng trắng, kể cả `""` khi xóa hết: server chỉ giữ Chi tiết cũ khi thiếu khóa.
- * Là thân của `LineDialog`, nút gửi amber ở chân.
+ * Là thân của `LineDialog`, nút gửi ở chân: amber khi gửi được, nút viền khi còn khóa (amber chỉ cho thứ đang mời bấm).
  * `draft`: chữ gõ dở lần mở trước, điền sẵn vào các ô; vẫn so với `initial` để biết đã đổi gì chưa.
  * `onDraftChange`: nhận các ô đã cắt khoảng trắng khi nội dung, link hoặc Chi tiết có chữ, `null` khi không (cả lúc form dựng lại rỗng).
  */
@@ -193,7 +193,7 @@ export function LineForm({
         <Button variant="ghost" size="lg" onClick={onCancel} disabled={busy.disabled}>
           {cancelLabel}
         </Button>
-        <Button type="submit" size="lg" loading={busy.loading} disabled={busy.disabled || !ready}>
+        <Button type="submit" variant={ready ? 'default' : 'outline'} size="lg" loading={busy.loading} disabled={busy.disabled || !ready}>
           {submitLabel}
         </Button>
       </DialogFooter>
@@ -316,7 +316,9 @@ function List({ ordered, className, children }: { ordered: boolean; className?: 
 /**
  * Phần chữ của một dòng logwork: giờ thêm (kèm ngày khi ghi bù), dự án, nội dung, link rút gọn, rồi nút "Details" và Chi
  * tiết (`DetailText`). Link đứng ngay dưới nội dung nên mở Chi tiết không đẩy link đi xa; nút nằm sát trên Chi tiết nó mở.
- * Chi tiết mặc định thu gọn (có thể rất dài); dòng không có Chi tiết thì không có nút.
+ * Chi tiết mặc định thu gọn (có thể rất dài); dòng không có Chi tiết thì không có nút. Icon đầu dòng rộng 14px, chữ sau
+ * icon cách mép trái 20px như chữ của Chi tiết: cả dòng chỉ có hai lề trái, icon đúng tâm rãnh.
+ * `actions`: các nút icon của dòng, đứng trong dòng lề ngang 14px (`px-3.5`); lề phải âm để icon cuối thẳng lề đó.
  */
 export function EntryBody({ entry, workDate, actions }: { entry: LogworkEntryDto; workDate: string; actions?: ReactNode }) {
   const [showDetail, setShowDetail] = useState(false);
@@ -329,7 +331,7 @@ export function EntryBody({ entry, workDate, actions }: { entry: LogworkEntryDto
         </time>
         <span className="text-xs font-semibold text-foreground">{entry.project}</span>
         {/* Nút nằm cùng hàng giờ và dự án để nội dung dùng hết bề ngang; lề âm giữ vùng bấm 44px mà hàng không cao thêm. */}
-        {actions !== undefined && <div className="-my-2 ml-auto flex shrink-0">{actions}</div>}
+        {actions !== undefined && <div className="-my-2 -mr-3.5 ml-auto flex shrink-0 md:-mr-2.5">{actions}</div>}
       </div>
       <p className="text-sm break-words whitespace-pre-wrap text-foreground">{entry.content}</p>
       {entry.links.length > 0 && (
@@ -341,9 +343,9 @@ export function EntryBody({ entry, workDate, actions }: { entry: LogworkEntryDto
               target="_blank"
               rel="noopener noreferrer"
               title={url}
-              className="inline-flex min-w-0 items-center gap-1 text-xs break-words text-info underline-offset-2 hover:underline"
+              className="inline-flex min-w-0 items-center gap-1.5 text-xs break-words text-info underline-offset-2 hover:underline"
             >
-              <LinkIcon className="size-3 shrink-0" aria-hidden="true" />
+              <LinkIcon className="size-3.5 shrink-0" aria-hidden="true" />
               <LinkText label={linkLabel(url)} />
             </a>
           ))}
@@ -356,7 +358,7 @@ export function EntryBody({ entry, workDate, actions }: { entry: LogworkEntryDto
           aria-expanded={showDetail}
           aria-controls={showDetail ? detailId : undefined}
           onClick={() => setShowDetail((s) => !s)}
-          className="-mx-1.5 -mb-2 flex min-h-11 items-center gap-1 self-start rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors duration-150 ease-out hover:bg-accent hover:text-foreground aria-expanded:text-foreground md:mb-0 md:min-h-7"
+          className="-mx-1.5 -mb-2 flex min-h-11 items-center gap-1.5 self-start rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors duration-150 ease-out hover:bg-accent hover:text-foreground aria-expanded:text-foreground md:mb-0 md:min-h-7"
         >
           <ChevronDownIcon
             aria-hidden="true"
@@ -369,6 +371,9 @@ export function EntryBody({ entry, workDate, actions }: { entry: LogworkEntryDto
     </div>
   );
 }
+
+/** Nút icon phụ của một dòng (sửa, xóa): Muted Gray để nội dung nổi hơn, 44px trên điện thoại. */
+export const ROW_ACTION = 'size-11 text-muted-foreground md:size-9';
 
 /** Một dòng logwork (`EntryBody`): sửa trong dialog, xóa sau khi xác nhận, nút ở hàng giờ và dự án. `readOnly`: không có nút. */
 export function EntryRow({
@@ -394,7 +399,7 @@ export function EntryRow({
       <Button
         variant="ghost"
         size="icon"
-        className="size-11 md:size-9"
+        className={ROW_ACTION}
         aria-label="Edit line"
         onClick={() => setEditing(true)}
         disabled={act.busy !== null}
@@ -416,7 +421,7 @@ export function EntryRow({
       </LineDialog>
       <AlertDialog>
         <AlertDialogTrigger asChild>
-          <Button variant="ghost" size="icon" className="size-11 md:size-9" aria-label="Delete line" {...busyProps(act, deleteKey)}>
+          <Button variant="ghost" size="icon" className={ROW_ACTION} aria-label="Delete line" {...busyProps(act, deleteKey)}>
             <Trash2Icon aria-hidden="true" />
           </Button>
         </AlertDialogTrigger>
@@ -442,7 +447,7 @@ export function EntryRow({
   );
 
   return (
-    <li className={cn('flex py-2 pl-3', readOnly ? 'pr-3' : 'pr-1.5')}>
+    <li className="flex px-3.5 py-2">
       <EntryBody entry={entry} workDate={base.workDate} actions={actions} />
     </li>
   );
