@@ -377,14 +377,16 @@ test('adminDaily: ca chiều thiếu Out của ngày làm việc trước (Ro l�
   expect(L.missingLine('A', ['afternoon Check-out'], '07/12/2026')).toBe('A: missing afternoon Check-out on 07/12/2026');
 });
 
-test('adminDaily: ngày làm việc trước là ngày lễ thì lấy ca chiều thiếu Out của ngày làm việc trước đó nữa', () => {
+test.each([
+  ['một ngày lễ', ['2026-12-08'], '2026-12-09'],
+  ['đợt lễ 5 ngày làm việc', ['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14'], '2026-12-15'],
+])('adminDaily: ngày đầu đi làm lại sau %s thì lấy ca chiều thiếu Out của ngày làm việc trước lễ', (_, holidays, back) => {
   const monday = '2026-12-07';
-  const wednesday = d('2026-12-09');
   const rules = matrixRules((input) =>
     input.workDate === d(monday) && input.employee.personnelId === id('an') ? scriptedDay(SHIFT.onTime, SHIFT.absent) : undefined,
   );
   const dataset = matrixDataset();
-  dataset.holidays = [{ id: 'HOL-1', date: MATRIX_DATE, name: 'Ngày lễ thử' }];
+  dataset.holidays = holidays.map((date) => ({ id: `HOL-${date}`, date: d(date), name: 'Ngày lễ thử' }));
   dataset.records.push(
     makeRecord(id('an'), monday, {
       inMorning: punch(monday, '08:00'),
@@ -392,7 +394,7 @@ test('adminDaily: ngày làm việc trước là ngày lễ thì lấy ca chiề
       inAfternoon: punch(monday, '13:30'),
     }),
   );
-  const data = adminDailyData(matrixInput({ dataset, rules, ctx: ctxAt('2026-12-09T11:00:00Z') }), wednesday);
+  const data = adminDailyData(matrixInput({ dataset, rules, ctx: ctxAt(`${back}T11:00:00Z`) }), d(back));
   expect(data.missing.map((m) => [m.person.fullName, m.date, m.missingPunches])).toContainEqual([
     PEOPLE.an.fullName,
     d(monday),

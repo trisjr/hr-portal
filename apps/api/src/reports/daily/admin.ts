@@ -90,8 +90,7 @@ export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyD
       .filter((p) => p.request.type === type)
       .sort((a, b) => a.request.workDate.localeCompare(b.request.workDate) || a.requesterName.localeCompare(b.requesterName));
   const pending = open.filter((p) => !OWN_SECTION.includes(p.request.type));
-  const calendar = datasetCalendar(dataset);
-  const missing = dailyMissingEntries(periods, (d) => rules.isWorkingDay(d, calendar));
+  const missing = dailyMissingEntries(periods);
 
   const actionItems = [
     ...missing.map((m) => L.actionMissing(m.person.fullName, m.missingPunches)),

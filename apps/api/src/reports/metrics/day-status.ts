@@ -115,13 +115,13 @@ export function missingEntries(facts: DayFact[], include: (s: ShiftFact) => bool
 }
 
 /**
- * Ca thiếu mốc của báo cáo ngày, với kỳ cuối của `periods` là ngày đang xem: của ngày đó, cộng Out chiều còn thiếu của
- * ngày làm việc liền trước. Ca chiều thành Ro lúc 23:59, sau báo cáo 18:00 của ngày đó, nên báo ở ngày làm việc kế tiếp.
+ * Ca thiếu mốc của báo cáo ngày, với `periods` theo `recentWorkdays` của ngày đang xem: của ngày đó, cộng Out chiều còn
+ * thiếu của ngày làm việc liền trước. Ca chiều thành Ro lúc 23:59, sau báo cáo 18:00 của ngày đó, nên báo ở ngày làm
+ * việc kế tiếp.
  */
-export function dailyMissingEntries(periods: Period<LocalDate>[], isWorkingDay: (date: LocalDate) => boolean): MissingEntry[] {
+export function dailyMissingEntries(periods: Period<LocalDate>[]): MissingEntry[] {
   const day = periods[periods.length - 1]?.facts ?? [];
-  // Ngày làm việc trước gần nhất: bỏ ngày lễ (`recentWorkdays` chỉ bỏ cuối tuần).
-  const previous = periods.slice(0, -1).findLast((p) => isWorkingDay(p.at))?.facts ?? [];
+  const previous = periods[periods.length - 2]?.facts ?? [];
   return [...missingEntries(previous, (s) => s.shift === 'AFTERNOON' && s.hasIn), ...missingEntries(day)];
 }
 

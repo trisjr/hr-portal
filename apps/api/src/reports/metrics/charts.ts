@@ -1,4 +1,4 @@
-import { isWeekend, type WorkCalendar } from '../../shared/calendar.js';
+import { isWorkingDay, type WorkCalendar } from '../../shared/calendar.js';
 import type { ShiftName } from '../../shared/model/attendance.js';
 import type { ReportFigure, ReportSection, ReportTone } from '../../shared/ports/reports.js';
 import { addDays, dayOfWeek, type LocalDate } from '../../shared/time.js';
@@ -40,11 +40,11 @@ export interface RatePeriod<K> {
   rate: RateValue;
 }
 
-/** `date` và các ngày không phải cuối tuần theo `calendar` liền trước nó, cũ trước; `date` luôn là phần tử cuối. */
+/** `date` và các ngày làm việc theo `calendar` liền trước nó, cũ trước; `date` luôn là phần tử cuối, kể cả khi là ngày nghỉ. */
 export function recentWorkdays(date: LocalDate, calendar: WorkCalendar, count = 5): LocalDate[] {
   const days: LocalDate[] = [date];
   for (let d = addDays(date, -1); days.length < count; d = addDays(d, -1)) {
-    if (!isWeekend(d, calendar)) days.unshift(d);
+    if (isWorkingDay(d, calendar)) days.unshift(d);
   }
   return days;
 }

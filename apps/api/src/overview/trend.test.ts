@@ -79,6 +79,16 @@ describe('5-day trend: cùng xu hướng với báo cáo ngày', () => {
     expect(trend.onTime.trend?.map((p) => p.display)).toEqual(['100.0%', '75.0%', '100.0%', '100.0%', '66.7%']);
     expect(trend).not.toHaveProperty('attendance');
   });
+
+  test('Ngày lễ không phải một điểm: lùi thêm một ngày làm việc, hôm nay so với ngày làm việc liền trước', async () => {
+    const s = await seededWeek('15:00');
+    s.h.repos.holidays.seed([{ date: parseLocalDate(THU), name: 'Ngày lễ thử' }]);
+    await s.h.cache.refresh();
+    const { onTime } = (await s.overview()).trend;
+    expect(onTime.trend?.map((p) => p.label)).toEqual(['04/12/2026', '07/12/2026', '08/12/2026', '09/12/2026', '11/12/2026']);
+    expect(onTime.compare?.display).toBe('100.0%');
+    expect(onTime).toEqual(reportFigure(await s.report(), 'Rates', 'On-time'));
+  });
 });
 
 describe('5-day trend: Ca đang mở', () => {
