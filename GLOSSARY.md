@@ -130,6 +130,14 @@ _Avoid_: bảng công (đó là file mã ca theo tháng), nguồn chấm công
 Lúc 10:30 ngày 1 tháng sau, bảng công của tháng được xuất và gửi Admin; từ đó logwork, chấm hộ và xóa mốc của tháng chỉ còn xem. Riêng Ngày lễ và Ngày làm thay vẫn sửa được: công ngày đó được tính lại và bảng công phải xuất lại bằng tay. Sai sót mốc phát hiện sau khi chốt được HR sửa trên bảng công đã xuất, không sửa trong HR Portal.
 _Avoid_: khóa sổ, đóng tháng
 
+**Công của tôi** (`MyMonth`):
+Trang mỗi người phải chấm công xem công của chính mình theo tháng: số công, phút thiếu hụt lũy kế, công bị trừ, các điểm cần xử lý và từng ngày. Không ai mở được trang này của người khác. Chỉ để xem; với tháng đã chốt, bảng công HR giữ mới là bản cuối.
+_Avoid_: tổng quan (đó là trang tình hình công ty hoặc Unit), bảng công, chi tiết chấm công
+
+**Điểm cần xử lý** (`AttendanceIssue`):
+Một ca hoặc một ngày của một người mà kết quả còn sửa được trước khi chốt tháng: ca thiếu mốc, ca vắng Admin chưa quyết, ngày thiếu logwork Admin chưa quyết (kể cả Pending). Đi muộn, về sớm và việc Admin đã quyết không phải điểm cần xử lý.
+_Avoid_: vi phạm (ca thiếu mốc không phải vi phạm), đơn chờ duyệt (đó là việc của Admin)
+
 ## Vi phạm và trừ công
 
 **Phút thiếu hụt** (`Shortfall`):
