@@ -2,7 +2,7 @@ import type { LeaveType, TodayDto, ViewDto } from '@hr-portal/contract';
 import ArrowRightIcon from '~icons/solar/arrow-right-linear';
 import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
 import InfoIcon from '~icons/solar/info-circle-linear';
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate } from 'react-router';
 
 import { DayRing, daySlots, type DaySlot } from '@/components/DayRing';
@@ -12,6 +12,7 @@ import { UnknownViewer } from '@/components/UnknownViewer';
 import { ViewCard } from '@/components/ViewCard';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState, LoadingState } from '@/components/ui/states';
+import { useWide } from '@/hooks/use-wide';
 import { dayCount, formatDate, formatLongDate, formatShortDay, formatTime, plural, todayVn } from '@/lib/format';
 import { runsOf } from '@/lib/holidays';
 import { EXPIRED_NEXT_STEP, REQUEST_TITLE, SHIFT_LABELS } from '@/lib/labels';
@@ -41,19 +42,6 @@ function useServerNow(serverIso: string): Date {
 }
 
 const TODAY_SIGNALS = ['today', 'approvals'] as const;
-
-const WIDE = '(min-width: 64rem)';
-
-function subscribeWide(onChange: () => void): () => void {
-  const mql = window.matchMedia(WIDE);
-  mql.addEventListener('change', onChange);
-  return () => mql.removeEventListener('change', onChange);
-}
-
-/** Từ `lg` vòng ngày có cột riêng bên trái, đủ chỗ cho bản cao hơn. */
-function useWide(): boolean {
-  return useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => false);
-}
 
 function shiftStatus(slots: DaySlot[]): { text: string; tone: string } {
   const expired = slots.filter((s) => s.tone === 'expired').length;
@@ -334,6 +322,7 @@ function RingLayout({ label, readout, ring, children }: { label: string; readout
 
 function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => void }) {
   const now = useServerNow(data.now);
+  // Từ `lg` vòng ngày có cột riêng bên trái, đủ chỗ cho bản cao hơn.
   const wide = useWide();
   const slots = daySlots(data.punches, data.shifts);
   const { timeOff } = data;

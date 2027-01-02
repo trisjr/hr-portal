@@ -150,6 +150,20 @@ export function todayVn(now: Date = new Date()): string {
 /** Số ngày từ `from` tới `to` (`YYYY-MM-DD`), tính cả hai đầu. */
 export const dayCount = (from: string, to: string): number => (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
 
+/** `YYYY-MM-DD` cộng `n` ngày (tính theo UTC để không lệch múi giờ). */
+export const addDays = (date: string, n: number): string => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Thứ của ngày `date`, tính từ 0 là Thứ 2. */
+export const weekdayIndex = (date: string): number => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+
+/** Thứ 2 của tuần chứa `date` (Chủ nhật thuộc tuần kết thúc hôm đó). */
+export const mondayOf = (date: string): string => addDays(date, -weekdayIndex(date));
+
+const monthFormatter = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+
+/** `December 2026` từ tháng `YYYY-MM`. */
+export const formatMonth = (month: string): string => monthFormatter.format(new Date(`${month}-01T00:00:00Z`));
+
 /** Tuần ISO `YYYY-Www` chứa ngày `date` (`YYYY-MM-DD`): năm và số tuần lấy theo Thứ 5 cùng tuần. */
 export function isoWeekOf(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);

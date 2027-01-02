@@ -40,7 +40,7 @@ import { PeriodLink } from '@/components/ui/period-link';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
-import { formatDate, formatLongDate, formatTime, minutesOf, todayVn, vnMinutes } from '@/lib/format';
+import { addDays, formatDate, formatLongDate, formatTime, minutesOf, mondayOf, todayVn, vnMinutes } from '@/lib/format';
 import { SHIFT_LABELS, SHIFT_STATUS_BADGES, SLOT_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
 import { useLiveReload } from '@/lib/use-live-reload';
@@ -739,18 +739,6 @@ function WeekTable({
 }
 
 type View = 'day' | 'week';
-
-/** `YYYY-MM-DD` cộng `n` ngày (tính theo UTC để không lệch múi giờ). */
-function addDays(date: string, n: number): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-
-/** Thứ 2 của tuần chứa `date` (Chủ nhật thuộc tuần kết thúc hôm đó). */
-function mondayOf(date: string): string {
-  return addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
-}
 
 /** Khoảng ngày cần tải: một ngày ở Day, Thứ 2 đến CN của tuần chứa `date` ở Week (Week chỉ hiện ngày không phải cuối tuần). */
 function rangeOf(view: View, date: string): { from: string; to: string } {

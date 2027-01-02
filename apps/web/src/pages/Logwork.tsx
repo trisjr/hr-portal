@@ -43,7 +43,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { EntryBody, EntryRow, entryKey, LineDialog, LineForm, ROW_ACTION } from '@/components/view-cards/LogworkEditor';
 import { busyProps, type Act } from '@/components/view-cards/shared';
-import { formatDate, formatDateTime, formatLongDate, formatWeekday, isoWeekOf, plural, todayVn } from '@/lib/format';
+import { addDays, formatDate, formatDateTime, formatLongDate, formatWeekday, isoWeekOf, mondayOf, plural, todayVn, weekdayIndex } from '@/lib/format';
 import { useAction } from '@/lib/use-action';
 import { type ApiState, useApi } from '@/lib/use-api';
 import { useLiveReload } from '@/lib/use-live-reload';
@@ -65,12 +65,6 @@ const personQuery = (person: string | null) => (person === null ? '' : `?person=
 /** Trang Logwork của tuần `week`; `person` `null` là của chính người xem. */
 const logworkPath = (week: string, person: string | null, hash = '') =>
   `/logwork?week=${week}${person === null ? '' : `&person=${encodeURIComponent(person)}`}${hash}`;
-
-const DAY_MS = 86_400_000;
-const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
-/** Thứ của ngày `date`, tính từ 0 là Thứ 2. */
-const weekdayIndex = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
-const mondayOf = (date: string) => addDays(date, -weekdayIndex(date));
 
 /** Thứ 2 của tuần ISO `week`; `null` khi không có tuần đó (sai định dạng, W53 của năm chỉ có 52 tuần). */
 function mondayOfWeek(week: string): string | null {

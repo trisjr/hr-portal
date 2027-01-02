@@ -13,7 +13,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
-import { formatDateTime, todayVn } from '@/lib/format';
+import { formatDateTime, formatMonth, todayVn } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
@@ -49,8 +49,6 @@ function toApiMonth(text: string): string | null {
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
-
-const monthName = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 
 /**
  * Trạng thái của tháng `YYYY-MM` so với giờ chốt (GLOSSARY: Chốt tháng) và điều HR cần biết trước khi xuất. Giờ chốt là
@@ -220,7 +218,7 @@ function FileContents({ month }: { month: string | null }) {
       <div className="px-3.5 py-3">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id={headingId} className="text-lg leading-snug">
-            {month === null ? 'No month selected' : monthName.format(new Date(`${month}-01T00:00:00Z`))}
+            {month === null ? 'No month selected' : formatMonth(month)}
           </h2>
           {state !== null && <p className={cn('label-caps shrink-0', state.tone)}>{state.label}</p>}
         </div>
