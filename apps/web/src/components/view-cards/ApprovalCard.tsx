@@ -84,7 +84,7 @@ function RejectDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Reject request</DialogTitle>
-          <DialogDescription>The note will be saved with this request and sent to the employee. Optional.</DialogDescription>
+          <DialogDescription>The note will be saved with this request and shown to the employee. Optional.</DialogDescription>
         </DialogHeader>
         <FormField label="Rejection note (optional)" counter={`${note.length}/500`}>
           <Textarea

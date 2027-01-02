@@ -68,6 +68,17 @@ describe('GET /api/events: today khi Admin quyết đơn của người đó', (
     expect(y.signals).toEqual(['today']);
     await Promise.all([x.close(), y.close()]);
   });
+
+  test('Admin mở lại đơn đã quyết của X: stream của X nhận today', async () => {
+    const { open, act, lateGrace, decide } = await setup();
+    const requestId = await lateGrace('TNM001');
+    await decide(requestId, 'reject');
+    const x = await open('TNM001');
+    await act(ADMIN, { verb: 'reopen', requestId, reason: 'Xem lại', version: '1' });
+    await x.waitFor();
+    expect(x.signals).toContain('today');
+    await x.close();
+  });
 });
 
 describe('GET /api/events: today khi dòng Logwork đổi', () => {

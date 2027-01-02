@@ -9,6 +9,7 @@ import { useWide } from '@/hooks/use-wide';
 import { addDays, formatMonth, formatShortDay, formatTime, isoWeekOf, mondayOf } from '@/lib/format';
 import { SHIFT_LABELS, SHIFT_STATUS_BADGES } from '@/lib/labels';
 import { cn } from '@/lib/utils';
+import { DecisionList, DecisionMark } from './Decisions';
 
 const SHIFTS: ShiftName[] = ['MORNING', 'AFTERNOON'];
 
@@ -130,34 +131,49 @@ function DaysTable({ weeks }: { weeks: Week[] }) {
                 {week.label}
               </th>
             </tr>
-            {week.days.map((day) => (
-              <tr key={day.date}>
-                <th scope="row" className={cn(CELL, 'pl-3.5 text-left font-medium whitespace-nowrap tabular-nums')}>
-                  {formatShortDay(day.date)}
-                </th>
-                {SHIFTS.map((name) => {
-                  const shift = day.shifts[name];
-                  return (
-                    <Fragment key={name}>
-                      <td className={cn(CELL, 'border-l pr-1')}>
-                        <PunchTime punch={shift.in} />
-                        <Minutes value={shift.lateMinutes} kind="late" />
-                        <PunchExtras punch={shift.in} />
+            {week.days.map((day) => {
+              // Điều Admin đã quyết nằm ở một dòng thứ hai của cùng ngày, chỉ khi có.
+              const rows = day.decisions.length > 0 ? 2 : 1;
+              return (
+                <Fragment key={day.date}>
+                  <tr>
+                    <th scope="row" rowSpan={rows} className={cn(CELL, 'pl-3.5 text-left font-medium whitespace-nowrap tabular-nums')}>
+                      {formatShortDay(day.date)}
+                    </th>
+                    {SHIFTS.map((name) => {
+                      const shift = day.shifts[name];
+                      return (
+                        <Fragment key={name}>
+                          <td className={cn(CELL, 'border-l pr-1')}>
+                            <PunchTime punch={shift.in} />
+                            <Minutes value={shift.lateMinutes} kind="late" />
+                            <PunchExtras punch={shift.in} />
+                          </td>
+                          <td className={cn(CELL, 'pr-1')}>
+                            <PunchTime punch={shift.out} />
+                            <Minutes value={shift.earlyMinutes} kind="early" />
+                            <PunchExtras punch={shift.out} />
+                          </td>
+                          <td className={CELL}>
+                            <CodeMark code={shift.code} />
+                          </td>
+                        </Fragment>
+                      );
+                    })}
+                    <td rowSpan={rows} className={cn(CELL, 'border-l pr-3.5 text-right tabular-nums')}>
+                      {measuredMinutes(day) > 0 && `${day.shortfallMinutes} min`}
+                    </td>
+                  </tr>
+                  {rows === 2 && (
+                    <tr>
+                      <td colSpan={6} className="border-l px-3 pb-2.5">
+                        <DecisionList day={day} />
                       </td>
-                      <td className={cn(CELL, 'pr-1')}>
-                        <PunchTime punch={shift.out} />
-                        <Minutes value={shift.earlyMinutes} kind="early" />
-                        <PunchExtras punch={shift.out} />
-                      </td>
-                      <td className={CELL}>
-                        <CodeMark code={shift.code} />
-                      </td>
-                    </Fragment>
-                  );
-                })}
-                <td className={cn(CELL, 'border-l pr-3.5 text-right tabular-nums')}>{measuredMinutes(day) > 0 && `${day.shortfallMinutes} min`}</td>
-              </tr>
-            ))}
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
           </tbody>
         ))}
       </table>
@@ -181,19 +197,19 @@ function SlotLine({ label, punch }: { label: string; punch: MyMonthPunchDto }) {
 const ROW_GRID = 'grid grid-cols-[6rem_minmax(0,1fr)_minmax(0,1fr)_1rem] gap-x-2 px-3.5';
 
 /**
- * Một ngày trên điện thoại: một dòng có ngày, mã từng ca và phút của ca đó; bấm để mở 4 mốc. Số phút tính nằm dưới ngày, chỉ
- * khi khác tổng phút muộn và về sớm.
+ * Một ngày trên điện thoại: một dòng có ngày, mã từng ca và phút của ca đó; bấm để mở 4 mốc và điều Admin đã quyết. Số phút
+ * tính nằm dưới ngày, chỉ khi khác tổng phút muộn và về sớm.
  */
 function DayRow({ day }: { day: MyMonthDayDto }) {
   const [open, setOpen] = useState(false);
-  const slotsId = useId();
+  const detailsId = useId();
   const date = formatShortDay(day.date);
   return (
     <li className="border-t">
       <button
         type="button"
         aria-expanded={open}
-        aria-controls={open ? slotsId : undefined}
+        aria-controls={open ? detailsId : undefined}
         onClick={() => setOpen((o) => !o)}
         className={cn(
           ROW_GRID,
@@ -201,7 +217,10 @@ function DayRow({ day }: { day: MyMonthDayDto }) {
         )}
       >
         {/* Các `{' '}` để tên đọc của nút không dính chữ; lưới bỏ qua khoảng trắng giữa các ô. */}
-        <span className="leading-6 font-medium tabular-nums">{date}</span>{' '}
+        <span className="leading-6 font-medium tabular-nums">
+          {date}
+          <DecisionMark decisions={day.decisions} />
+        </span>{' '}
         {SHIFTS.map((name) => {
           const shift = day.shifts[name];
           return (
@@ -219,14 +238,17 @@ function DayRow({ day }: { day: MyMonthDayDto }) {
         )}
       </button>
       {open && (
-        <ul id={slotsId} aria-label={`Punches on ${date}`} className="border-t border-dashed bg-muted/50 px-3.5 py-1.5">
-          {SHIFTS.map((name) => (
-            <Fragment key={name}>
-              <SlotLine label={`${SHIFT_LABELS[name]} In`} punch={day.shifts[name].in} />
-              <SlotLine label={`${SHIFT_LABELS[name]} Out`} punch={day.shifts[name].out} />
-            </Fragment>
-          ))}
-        </ul>
+        <div id={detailsId} className="divide-y divide-dashed border-t border-dashed bg-muted/50 px-3.5">
+          <ul aria-label={`Punches on ${date}`} className="py-1.5">
+            {SHIFTS.map((name) => (
+              <Fragment key={name}>
+                <SlotLine label={`${SHIFT_LABELS[name]} In`} punch={day.shifts[name].in} />
+                <SlotLine label={`${SHIFT_LABELS[name]} Out`} punch={day.shifts[name].out} />
+              </Fragment>
+            ))}
+          </ul>
+          <DecisionList day={day} className="py-1.5" />
+        </div>
       )}
     </li>
   );

@@ -3,7 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '@/App';
-import { dayDto, myMonthDto, NO_PUNCH, punch } from '@/pages/my-month/testing';
+import { dayDto, decision, myMonthDto, NO_PUNCH, punch } from '@/pages/my-month/testing';
 import { SessionProvider } from '@/session';
 import { meDto } from '@/testing/me';
 import '@/styles/index.css';
@@ -27,8 +27,13 @@ const blank = (day: number, morning: MyMonthShiftDto['code'], afternoon = mornin
 
 /** Mới nhất trước. */
 const DAYS: MyMonthDayDto[] = [
-  // Hôm nay: ca chiều đang mở.
-  dayDto(d(22), { morning: { in: punch(d(22), '08:15') }, afternoon: { code: 'Pending', out: NO_PUNCH } }),
+  // Hôm nay: ca sáng chờ Admin xét Ân hạn, ca chiều đang mở.
+  dayDto(d(22), {
+    morning: { code: 'Pending', lateMinutes: 20, in: punch(d(22), '08:20') },
+    afternoon: { code: 'Pending', out: NO_PUNCH },
+    shortfallMinutes: 20,
+    decisions: [decision('GRACE_WAITING', 'MORNING')],
+  }),
   // Ca vắng sáng chờ Admin quyết.
   dayDto(d(21), { morning: { code: 'Pending', in: NO_PUNCH, out: NO_PUNCH } }),
   // Mọi thứ cùng lúc: số lớn, chấm hộ, ghi chú dài.
@@ -41,24 +46,42 @@ const DAYS: MyMonthDayDto[] = [
     },
     afternoon: { lateMinutes: 16, earlyMinutes: 125, in: punch(d(18), '13:46', { proxyPunch: true }), out: punch(d(18), '15:25', { proxyPunch: true }) },
     shortfallMinutes: 365,
+    decisions: [
+      decision('NO_LOGWORK', null, 'Ngày này có làm việc cho hai dự án nhưng không ghi dòng nào.\nĐã nhắc hai lần trong tuần, lần sau nhớ ghi trước khi về.'),
+    ],
   }),
   // Muộn được Ân hạn, Làm bù thiếu 3 phút.
-  dayDto(d(17), { morning: { lateMinutes: 20, in: punch(d(17), '08:20') }, afternoon: { out: punch(d(17), '17:47') }, shortfallMinutes: 3 }),
-  blank(16, 'Ro'),
-  blank(15, 'KL'),
+  dayDto(d(17), {
+    morning: { lateMinutes: 20, in: punch(d(17), '08:20') },
+    afternoon: { out: punch(d(17), '17:47') },
+    shortfallMinutes: 3,
+    decisions: [decision('GRACE_APPROVED', 'MORNING')],
+  }),
+  // Ca vắng: quyết Ro cả ngày; hôm trước quyết KL cả ngày kèm vi phạm nội quy thời gian.
+  { ...blank(16, 'Ro'), decisions: [decision('ABSENT_UNEXCUSED')] },
+  { ...blank(15, 'KL'), decisions: [decision('LEAVE_KL'), decision('TIME_RULE_BREACH')] },
   blank(14, 'L'),
   // Thứ 7 làm thay.
   dayDto(d(12)),
   dayDto(d(11), { morning: { in: punch(d(11), '07:52') } }),
   dayDto(d(10), { afternoon: { earlyMinutes: 25, out: punch(d(10), '17:05', { note: 'Đón con' }) }, shortfallMinutes: 25 }),
   dayDto(d(9), { morning: { code: 'Ô', in: NO_PUNCH, out: NO_PUNCH } }),
-  dayDto(d(8), { afternoon: { out: punch(d(8), '17:30', { proxyPunch: true }) } }),
+  dayDto(d(8), { morning: { in: punch(d(8), '08:15') }, afternoon: { out: punch(d(8), '17:30', { proxyPunch: true }) } }),
   // Ca sáng thành Ro vì thiếu Out.
   dayDto(d(7), { morning: { code: 'Ro', lateMinutes: 72, in: punch(d(7), '09:12'), out: NO_PUNCH } }),
   blank(4, 'P'),
   // Muộn được Ân hạn, Làm bù đủ.
-  dayDto(d(3), { morning: { lateMinutes: 20, in: punch(d(3), '08:20') }, afternoon: { out: punch(d(3), '17:55') } }),
-  dayDto(d(2), { morning: { lateMinutes: 16, in: punch(d(2), '08:16') }, shortfallMinutes: 16 }),
+  dayDto(d(3), {
+    morning: { lateMinutes: 20, in: punch(d(3), '08:20') },
+    afternoon: { out: punch(d(3), '17:55') },
+    decisions: [decision('GRACE_APPROVED', 'MORNING')],
+  }),
+  // Muộn bị từ chối Ân hạn, có ghi chú của Admin.
+  dayDto(d(2), {
+    morning: { lateMinutes: 16, in: punch(d(2), '08:16') },
+    shortfallMinutes: 16,
+    decisions: [decision('GRACE_REJECTED', 'MORNING', 'Lý do này không báo trước')],
+  }),
   dayDto(d(1)),
 ];
 
