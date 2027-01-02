@@ -270,22 +270,39 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
       )}
 
       {variant === 'my-month' && (
-        // Cùng khung với danh sách ngày của My month: đầu cột, dòng tuần, rồi các dòng ngày; desktop có thêm cột của từng mốc.
-        <div className="divide-y overflow-hidden rounded-md border bg-card">
-          <div className="px-3.5 py-2.5 lg:py-5">
-            <Skeleton className="h-3 w-24" />
-          </div>
-          <div className="bg-muted px-3.5 py-2.5">
-            <Skeleton className="h-3 w-36" />
-          </div>
-          {Array.from({ length: 5 }, (_, i) => (
-            <div key={i} className="flex h-11 items-center gap-8 px-3.5">
-              <Skeleton className="h-4 w-20" />
-              <Skeleton className="h-4 w-12" />
-              <Skeleton className="h-4 w-12" />
-              <Skeleton className="hidden h-4 w-80 lg:block" />
+        <div className="@container flex flex-col gap-3 sm:gap-4">
+          {/* Cùng khung với tóm tắt tháng của My month: dòng đầu, rồi ô số công và ba ô số. */}
+          <div className="overflow-hidden rounded-md border bg-card">
+            <div className="px-3.5 py-3">
+              <Skeleton className="h-4 w-52" />
             </div>
-          ))}
+            <div className="grid grid-cols-2 gap-px border-t bg-border @3xl:grid-cols-5">
+              {['col-span-2', '', '', 'col-span-2 @3xl:col-span-1'].map((span, i) => (
+                <div key={i} className={cn('flex flex-col gap-2 bg-card px-3.5 py-4', span)}>
+                  <Skeleton className="h-3.5 w-20" />
+                  <Skeleton className={i === 0 ? 'h-10 w-28' : 'h-6 w-16'} />
+                  <Skeleton className="h-3.5 w-28" />
+                </div>
+              ))}
+            </div>
+          </div>
+          {/* Cùng khung với danh sách ngày của My month: đầu cột, dòng tuần, rồi các dòng ngày; desktop có thêm cột của từng mốc. */}
+          <div className="divide-y overflow-hidden rounded-md border bg-card">
+            <div className="px-3.5 py-2.5 lg:py-5">
+              <Skeleton className="h-3 w-24" />
+            </div>
+            <div className="bg-muted px-3.5 py-2.5">
+              <Skeleton className="h-3 w-36" />
+            </div>
+            {Array.from({ length: 5 }, (_, i) => (
+              <div key={i} className="flex h-11 items-center gap-8 px-3.5">
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="h-4 w-12" />
+                <Skeleton className="h-4 w-12" />
+                <Skeleton className="hidden h-4 w-80 lg:block" />
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

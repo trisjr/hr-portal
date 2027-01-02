@@ -47,7 +47,7 @@ describe('điện thoại', () => {
 
   test('mới nhất trước, nhóm theo tuần', async () => {
     await renderDays(dayDto('2026-12-08'), dayDto(MON), dayDto('2026-12-04'));
-    expect(main().getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['W50 · 07/12 – 13/12', 'W49 · 30/11 – 06/12']);
+    expect(main().getAllByRole('heading', { level: 2, name: /^W\d/ }).map((h) => h.textContent)).toEqual(['W50 · 07/12 – 13/12', 'W49 · 30/11 – 06/12']);
     const week = (name: string) => within(main().getByRole('region', { name }));
     expect(week('W50 · 07/12 – 13/12').getAllByRole('button').map((b) => b.textContent)).toEqual([expect.stringContaining('Tue 08/12'), expect.stringContaining('Mon 07/12')]);
     expect(week('W49 · 30/11 – 06/12').getAllByRole('button')).toHaveLength(1);

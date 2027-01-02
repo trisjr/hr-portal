@@ -10,6 +10,7 @@ import type { Viewer } from '../site/viewer.js';
 import type { MyMonthContext } from './context.js';
 import { daysBlock } from './days.js';
 import { issuesBlock } from './issues.js';
+import { summaryBlock } from './summary.js';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -28,20 +29,24 @@ export async function loadMyMonth(deps: SiteDeps, employee: Employee, month: Mon
   const { rules } = deps;
   const window = monthlyWindow(month, now);
   const dataset = { ...(await deps.loader.load(window.from, window.to)), employees: [employee] };
+  const closesAt = monthClosesAt(month);
+  const closed = now >= closesAt;
   const c: MyMonthContext = {
     employee,
+    month,
+    now,
+    closed,
     dataset,
     timesheet: buildMonthRows({ dataset, month, now, rules, shifts, goLiveDate }),
     facts: buildFacts({ dataset, dates: daysOfMonth(month), ctx: { now, goLiveDate }, rules, shifts }),
   };
-  const closesAt = monthClosesAt(month);
   const key = `${month.year}-${pad(month.month)}`;
-  const closed = now >= closesAt;
   return {
     month: key,
     firstMonth: (employee.startDate > goLiveDate ? employee.startDate : goLiveDate).slice(0, 7),
     closesAt: closesAt.toISOString(),
     closed,
+    summary: await summaryBlock(deps, c),
     issues: closed ? undefined : await issuesBlock(deps, employee, key, now),
     days: daysBlock(c),
   };

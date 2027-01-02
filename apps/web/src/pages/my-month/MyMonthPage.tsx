@@ -17,6 +17,7 @@ import { Forbidden } from '../Forbidden';
 import { NotFoundPage } from '../NotFound';
 import { DaysBlock } from './Days';
 import { IssuesBlock } from './Issues';
+import { SummaryBlock } from './Summary';
 
 const PATH = '/cong-cua-toi';
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -108,6 +109,7 @@ function MyMonthContent({ month }: { month: string }) {
       />
       {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
       {state.status !== 'error' && data === null && <LoadingState variant="my-month" />}
+      {data !== null && data.summary !== null && <SummaryBlock summary={data.summary} closed={data.closed} closesAt={data.closesAt} />}
       {data?.issues !== undefined && <IssuesBlock month={month} closesAt={data.closesAt} groups={data.issues} />}
       {data !== null && <DaysBlock month={month} days={data.days} />}
     </section>

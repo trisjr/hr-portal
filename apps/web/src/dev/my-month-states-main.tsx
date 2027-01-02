@@ -3,7 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '@/App';
-import { dayDto, decision, myMonthDto, NO_PUNCH, punch } from '@/pages/my-month/testing';
+import { dayDto, decision, myMonthDto, NO_PUNCH, punch, summaryDto } from '@/pages/my-month/testing';
 import { SessionProvider } from '@/session';
 import { meDto } from '@/testing/me';
 import '@/styles/index.css';
@@ -86,6 +86,22 @@ const DAYS: MyMonthDayDto[] = [
   dayDto(d(1)),
 ];
 
+/** Khớp với `DAYS`; tháng trống thì mọi số là 0. Tháng đã chốt không có số phút tới bậc sau và Ân hạn. */
+const summary = (empty: boolean) =>
+  summaryDto({
+    ...(empty
+      ? { workdays: { X: 0, P: 0, 'Ô': 0, KL: 0, L: 0, Ro: 0 } }
+      : {
+          workdays: { X: 10.5, P: 1, 'Ô': 0.5, KL: 1, L: 1, Ro: 1.5 },
+          pendingShifts: 3,
+          monthlyShortfall: 429,
+          monthlyDeduction: 1,
+          minutesToNextDeduction: 111,
+          weeklyGrace: 'WAITING' as const,
+        }),
+    ...(state === 'closed' ? { minutesToNextDeduction: null, weeklyGrace: null } : {}),
+  });
+
 /** Khớp các ngày ở trên: ca vắng chờ quyết, ngày thiếu logwork, ca thiếu Out. */
 const ISSUES: AttendanceIssueGroupDto[] = [
   {
@@ -103,6 +119,7 @@ const ISSUES: AttendanceIssueGroupDto[] = [
 const FIRST_DAY: MyMonthDto = myMonthDto({
   month: '2027-01',
   closesAt: '2027-02-01T03:30:00.000Z',
+  summary: { ...summary(true), pendingShifts: 2 },
   issues: [
     {
       month: MONTH,
@@ -132,6 +149,7 @@ const page = (month: string): MyMonthDto => {
   return myMonthDto({
     month,
     closed: state === 'closed',
+    summary: summary(!hasDays),
     issues: state === 'closed' ? undefined : hasDays ? ISSUES : [],
     days: hasDays ? DAYS : [],
   });
