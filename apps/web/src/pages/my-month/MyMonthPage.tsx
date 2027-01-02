@@ -16,6 +16,7 @@ import { useMe } from '@/session';
 import { Forbidden } from '../Forbidden';
 import { NotFoundPage } from '../NotFound';
 import { DaysBlock } from './Days';
+import { IssuesBlock } from './Issues';
 import { SummaryBlock } from './Summary';
 
 const PATH = '/cong-cua-toi';
@@ -108,12 +109,9 @@ function MyMonthContent({ month }: { month: string }) {
       />
       {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
       {state.status !== 'error' && data === null && <LoadingState variant="my-month" />}
-      {data !== null && (
-        <div className="flex flex-col gap-6">
-          {data.summary !== null && <SummaryBlock summary={data.summary} closed={data.closed} closesAt={data.closesAt} />}
-          <DaysBlock month={month} days={data.days} />
-        </div>
-      )}
+      {data !== null && data.summary !== null && <SummaryBlock summary={data.summary} closed={data.closed} closesAt={data.closesAt} />}
+      {data?.issues !== undefined && <IssuesBlock month={month} closesAt={data.closesAt} groups={data.issues} />}
+      {data !== null && <DaysBlock month={month} days={data.days} />}
     </section>
   );
 }

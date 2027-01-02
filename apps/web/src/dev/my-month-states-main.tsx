@@ -1,4 +1,4 @@
-import type { MyMonthDayDto, MyMonthDto, MyMonthShiftDto } from '@hr-portal/contract';
+import type { AttendanceIssueGroupDto, MyMonthDayDto, MyMonthDto, MyMonthShiftDto } from '@hr-portal/contract';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -11,7 +11,8 @@ import '@/styles/index.css';
 /**
  * Điểm vào chỉ dùng ở dev (`/my-month-states.html?state=<tên>&theme=light|dark`): dựng trang My month thật với dữ liệu giả
  * của tháng 12/2026, xem lại được tới tháng 10 (hai tháng đó trống). Trạng thái: `open` (đang chạy tới 22/12), `closed`,
- * `empty`, `loading`, `error`. Không nằm trong bản build vì Vite build chỉ lấy `index.html`.
+ * `empty`, `first-day` (sáng 01/01, tháng 12 chưa chốt), `loading`, `error`. Không nằm trong bản build vì Vite build chỉ
+ * lấy `index.html`.
  */
 const params = new URLSearchParams(window.location.search);
 const state = params.get('state') ?? 'open';
@@ -71,9 +72,57 @@ const summary = (empty: boolean) =>
     ...(state === 'closed' ? { minutesToNextDeduction: null, weeklyGrace: null } : {}),
   });
 
+/** Khớp các ngày ở trên: ca vắng chờ quyết, ngày thiếu logwork, ca thiếu Out. */
+const ISSUES: AttendanceIssueGroupDto[] = [
+  {
+    month: MONTH,
+    closesAt: '2027-01-01T03:30:00.000Z',
+    items: [
+      { kind: 'absentShift', date: d(21), shift: 'MORNING', checkInClosesAt: null },
+      { kind: 'missingLogwork', date: d(10) },
+      { kind: 'missingEntry', date: d(7), shift: 'MORNING', slots: ['outMorning'] },
+    ],
+  },
+];
+
+/** 09:00 ngày 01/01/2027: tháng 12 chưa chốt, hôm nay có ca vắng sáng còn bấm In được. */
+const FIRST_DAY: MyMonthDto = myMonthDto({
+  month: '2027-01',
+  closesAt: '2027-02-01T03:30:00.000Z',
+  summary: { ...summary(true), pendingShifts: 2 },
+  issues: [
+    {
+      month: MONTH,
+      closesAt: '2027-01-01T03:30:00.000Z',
+      items: [
+        { kind: 'missingEntry', date: d(31), shift: 'AFTERNOON', slots: ['outAfternoon'] },
+        { kind: 'missingEntry', date: d(30), shift: 'AFTERNOON', slots: ['inAfternoon', 'outAfternoon'] },
+      ],
+    },
+    {
+      month: '2027-01',
+      closesAt: '2027-02-01T03:30:00.000Z',
+      items: [{ kind: 'absentShift', date: '2027-01-01', shift: 'MORNING', checkInClosesAt: '2027-01-01T05:00:00.000Z' }],
+    },
+  ],
+  days: [
+    dayDto('2027-01-01', {
+      morning: { code: 'Pending', in: NO_PUNCH, out: NO_PUNCH },
+      afternoon: { code: 'Pending', in: NO_PUNCH, out: NO_PUNCH },
+    }),
+  ],
+});
+
 const page = (month: string): MyMonthDto => {
-  const empty = month !== MONTH || state === 'empty';
-  return myMonthDto({ month, closed: state === 'closed', summary: summary(empty), days: empty ? [] : DAYS });
+  if (state === 'first-day' && month === FIRST_DAY.month) return FIRST_DAY;
+  const hasDays = month === MONTH && state !== 'empty';
+  return myMonthDto({
+    month,
+    closed: state === 'closed',
+    summary: summary(!hasDays),
+    issues: state === 'closed' ? undefined : hasDays ? ISSUES : [],
+    days: hasDays ? DAYS : [],
+  });
 };
 
 const me = meDto('Member', {
@@ -97,7 +146,7 @@ window.fetch = (input: RequestInfo | URL) => {
   return json({ error: 'Not found.' }, 404);
 };
 
-const router = createMemoryRouter(routes, { initialEntries: [`/cong-cua-toi?month=${MONTH}`] });
+const router = createMemoryRouter(routes, { initialEntries: [`/cong-cua-toi?month=${state === 'first-day' ? FIRST_DAY.month : MONTH}`] });
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>

@@ -52,7 +52,7 @@ export interface DayFact {
 }
 
 export interface FactsInput {
-  dataset: ReportDataset;
+  dataset: Pick<ReportDataset, 'employees' | 'records' | 'leaves' | 'holidays' | 'swapWorkdays' | 'requests'>;
   dates: LocalDate[];
   ctx: ReportContext;
   rules: AttendanceRules;

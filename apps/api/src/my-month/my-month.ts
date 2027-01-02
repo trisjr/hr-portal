@@ -9,6 +9,7 @@ import type { SiteDeps } from '../site/deps.js';
 import type { Viewer } from '../site/viewer.js';
 import type { MyMonthContext } from './context.js';
 import { daysBlock } from './days.js';
+import { issuesBlock } from './issues.js';
 import { summaryBlock } from './summary.js';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -20,7 +21,7 @@ export function canSeeMyMonth(viewer: Viewer): viewer is Viewer & { employee: Em
 
 /**
  * Trang Công của tôi của `employee` trong `month`. Mỗi khối dựng ở module riêng từ cùng một `MyMonthContext`; thêm khối là
- * thêm một trường ở đây.
+ * thêm một trường ở đây. Riêng Điểm cần xử lý tự đọc dữ liệu: khoảng ngày của nó không phải `month`, và Today dùng chung.
  */
 export async function loadMyMonth(deps: SiteDeps, employee: Employee, month: MonthRef): Promise<MyMonthDto> {
   const now = deps.clock.now();
@@ -39,12 +40,14 @@ export async function loadMyMonth(deps: SiteDeps, employee: Employee, month: Mon
     timesheet: buildMonthRows({ dataset, month, now, rules, shifts, goLiveDate }),
     facts: buildFacts({ dataset, dates: daysOfMonth(month), ctx: { now, goLiveDate }, rules, shifts }),
   };
+  const key = `${month.year}-${pad(month.month)}`;
   return {
-    month: `${month.year}-${pad(month.month)}`,
+    month: key,
     firstMonth: (employee.startDate > goLiveDate ? employee.startDate : goLiveDate).slice(0, 7),
     closesAt: closesAt.toISOString(),
     closed,
     summary: await summaryBlock(deps, c),
+    issues: closed ? undefined : await issuesBlock(deps, employee, key, now),
     days: daysBlock(c),
   };
 }

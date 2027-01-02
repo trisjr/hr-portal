@@ -270,7 +270,7 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
       )}
 
       {variant === 'my-month' && (
-        <div className="@container flex flex-col gap-6">
+        <div className="@container flex flex-col gap-3 sm:gap-4">
           {/* Cùng khung với tóm tắt tháng của My month: dòng đầu, rồi ô số công và ba ô số. */}
           <div className="overflow-hidden rounded-md border bg-card">
             <div className="px-3.5 py-3">

@@ -63,7 +63,7 @@ export function SummaryBlock({ summary, closed, closesAt }: { summary: MyMonthSu
   const headingId = useId();
   const grace = summary.weeklyGrace === null ? null : GRACE[summary.weeklyGrace];
   return (
-    <section aria-labelledby={headingId} className="@container overflow-hidden rounded-md border bg-card">
+    <section aria-labelledby={headingId} className="@container mb-3 overflow-hidden rounded-md border bg-card sm:mb-4">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3.5 py-2.5">
         <h2 id={headingId} className="text-[0.9375rem] leading-snug">
           Month summary

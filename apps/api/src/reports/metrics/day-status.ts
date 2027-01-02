@@ -92,9 +92,12 @@ const punchLabel = (kind: 'In' | 'Out', shift: ShiftName) =>
   LABELS.common.punch(kind, shift === 'MORNING' ? LABELS.common.morning : LABELS.common.afternoon);
 
 /**
- * Ca `Ro` vì thiếu mốc khi khung bấm đã đóng: các mốc còn thiếu của từng ca. Ca vắng (chưa quyết, Pending, hay đã quyết
- * Vắng không phép) không thuộc đây.
+ * Ca thiếu mốc: ca `Ro` vì thiếu mốc khi khung bấm đã đóng. Ca vắng (chưa quyết, Pending, hay đã quyết Vắng không phép)
+ * không thuộc đây.
  */
+export const isMissingEntry = (s: ShiftFact): boolean => s.status === 'Ro' && !s.absenceCovered && !(s.hasIn && s.hasOut);
+
+/** Các Ca thiếu mốc (`isMissingEntry`), mỗi người mỗi ngày một mục, kèm các mốc còn thiếu của từng ca. */
 export function missingEntries(facts: DayFact[], include: (s: ShiftFact) => boolean = () => true): MissingEntry[] {
   const entries: MissingEntry[] = [];
   for (const f of facts) {
@@ -102,9 +105,7 @@ export function missingEntries(facts: DayFact[], include: (s: ShiftFact) => bool
     const missingPunches: string[] = [];
     const shifts: ShiftName[] = [];
     for (const s of f.shifts) {
-      if (!include(s) || s.status !== 'Ro') continue;
-      if (s.absenceCovered) continue;
-      if (s.hasIn && s.hasOut) continue;
+      if (!include(s) || !isMissingEntry(s)) continue;
       if (!s.hasIn) missingPunches.push(punchLabel('In', s.shift));
       if (!s.hasOut) missingPunches.push(punchLabel('Out', s.shift));
       shifts.push(s.shift);
