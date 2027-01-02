@@ -1058,6 +1058,27 @@ export interface MyMonthShiftDto {
   out: MyMonthPunchDto;
 }
 
+/** Kết quả của một việc Admin xử lý. Chỉ có kết quả: không có tên Admin, giờ quyết hay lý do. */
+export interface MyMonthDecisionDto {
+  /**
+   * `GRACE_*`: đơn ân hạn. `LEAVE_*`, `ABSENT_UNEXCUSED`: ca vắng quyết P, KL, Ro; `TIME_RULE_BREACH` đi kèm khi Admin đánh
+   * dấu. `NO_LOGWORK`: ngày thiếu logwork bị từ chối.
+   */
+  result:
+    | 'GRACE_WAITING'
+    | 'GRACE_APPROVED'
+    | 'GRACE_REJECTED'
+    | 'LEAVE_P'
+    | 'LEAVE_KL'
+    | 'ABSENT_UNEXCUSED'
+    | 'TIME_RULE_BREACH'
+    | 'NO_LOGWORK';
+  /** `null`: của cả ngày, như ca vắng quyết "Full day" và ngày thiếu logwork. */
+  shift: ShiftName | null;
+  /** Ghi chú từ chối của đúng lần từ chối đang có hiệu lực; `null` khi không có. */
+  note: string | null;
+}
+
 /**
  * Một ngày trên trang Công của tôi. `shortfallMinutes` là Phút thiếu hụt của ngày: khác tổng phút muộn và về sớm khi có
  * Làm bù cho phút được Ân hạn, hoặc khi ca thành Ro.
@@ -1066,6 +1087,8 @@ export interface MyMonthDayDto {
   date: LocalDateStr;
   shifts: Record<ShiftName, MyMonthShiftDto>;
   shortfallMinutes: number;
+  /** Điều Admin đã quyết về ngày này; rỗng khi không có. */
+  decisions: MyMonthDecisionDto[];
 }
 
 /** Một Điểm cần xử lý: mỗi ca tối đa một, mỗi ngày tối đa một ngày thiếu logwork. */

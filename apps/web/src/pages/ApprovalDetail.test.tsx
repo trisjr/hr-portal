@@ -91,6 +91,7 @@ test('từ chối gửi decision=reject kèm note', async () => {
   renderRoute(PATH);
   fireEvent.click(await screen.findByRole('button', { name: 'Reject' }));
   const dialog = await screen.findByRole('dialog');
+  expect(dialog).toHaveAccessibleDescription(/shown to the employee/);
   const note = within(dialog).getByLabelText('Rejection note (optional)');
   expect(note).toHaveAttribute('maxlength', '500');
   fireEvent.change(note, { target: { value: 'Thiếu minh chứng' } });

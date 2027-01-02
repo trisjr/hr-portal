@@ -3,6 +3,7 @@ import { cellKey } from '../export/columns.js';
 import type { ShiftFact } from '../reports/facts.js';
 import { punchNoteOf, type AttendanceRecord, type PunchSlot } from '../shared/model/attendance.js';
 import type { MyMonthContext } from './context.js';
+import { decisionsOf } from './decisions.js';
 
 function punchDto(record: AttendanceRecord | undefined, slot: PunchSlot): MyMonthPunchDto {
   return {
@@ -38,7 +39,12 @@ export function daysBlock(c: MyMonthContext): MyMonthDayDto[] {
     const morning = shiftDto(fact.shifts[0], 'inMorning', 'outMorning');
     const afternoon = shiftDto(fact.shifts[1], 'inAfternoon', 'outAfternoon');
     if (morning === null || afternoon === null) continue;
-    days.push({ date: fact.date, shifts: { MORNING: morning, AFTERNOON: afternoon }, shortfallMinutes: fact.shortfallMinutes });
+    days.push({
+      date: fact.date,
+      shifts: { MORNING: morning, AFTERNOON: afternoon },
+      shortfallMinutes: fact.shortfallMinutes,
+      decisions: decisionsOf(fact, c.dataset.logs),
+    });
   }
   return days.reverse();
 }

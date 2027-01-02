@@ -1,10 +1,10 @@
 // Khối các ngày của trang My month (#377): nhóm theo tuần, mã, phút và 4 mốc, ở điện thoại và desktop.
 import type { MyMonthDayDto } from '@hr-portal/contract';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { json, mockApi, renderRoute } from '@/test-utils';
+import { json, liveEvents, mockApi, renderRoute } from '@/test-utils';
 import { memberMe } from '@/testing/me';
-import { dayDto, myMonthDto, NO_PUNCH, punch } from './testing';
+import { dayDto, decision, myMonthDto, NO_PUNCH, punch } from './testing';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -21,6 +21,10 @@ function onDesktop() {
   const original = window.matchMedia.bind(window);
   vi.stubGlobal('matchMedia', (query: string) => ({ ...original(query), matches: query === '(min-width: 64rem)' }));
 }
+
+/** Các dòng kết quả đang hiện của ngày `date`. */
+const decisionsOn = (date: string) =>
+  within(main().getByRole('list', { name: `Admin decisions on ${date}` })).getAllByRole('listitem').map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
 
 const MON = '2026-12-07';
 /** Muộn 20 phút được Ân hạn, Làm bù thiếu 3 phút; Out sáng có ghi chú, In chiều chấm hộ. */
@@ -86,6 +90,49 @@ describe('điện thoại', () => {
     fireEvent.click(row(/Mon 07\/12/));
     expect(main().queryByText('08:20')).not.toBeInTheDocument();
   });
+
+  test.each([
+    ['Morning Waiting for Admin Grace request', decision('GRACE_WAITING', 'MORNING')],
+    ['Morning Grace approved', decision('GRACE_APPROVED', 'MORNING')],
+    ['Afternoon Grace rejected', decision('GRACE_REJECTED', 'AFTERNOON')],
+    ['Afternoon Grace rejected Note from Admin: Báo trước nhé', decision('GRACE_REJECTED', 'AFTERNOON', 'Báo trước nhé')],
+    ['Morning Leave (P)', decision('LEAVE_P', 'MORNING')],
+    ['Full day Unpaid leave (KL)', decision('LEAVE_KL')],
+    ['Full day Unexcused absence', decision('ABSENT_UNEXCUSED')],
+    ['Morning Time-rule breach', decision('TIME_RULE_BREACH', 'MORNING')],
+    ['Full day Missing logwork Rejected by Admin', decision('NO_LOGWORK')],
+  ])('mở ngày thấy điều Admin đã quyết: %s', async (text, d) => {
+    await renderDays(dayDto(MON, { decisions: [d] }));
+    fireEvent.click(row(/Mon 07\/12/));
+    expect(decisionsOn('Mon 07/12')).toEqual([text]);
+  });
+
+  test('ngày có điều Admin đã quyết được đánh dấu khi chưa mở; ngày không có thì không thêm gì', async () => {
+    await renderDays(dayDto('2026-12-08', { decisions: [decision('GRACE_APPROVED', 'MORNING'), decision('NO_LOGWORK')] }), dayDto(MON));
+    expect(row(/Tue 08\/12/)).toHaveAccessibleName('Tue 08/12 Grace approved, Missing logwork Morning X Afternoon X');
+    expect(row(/Mon 07\/12/)).toHaveAccessibleName('Mon 07/12 Morning X Afternoon X');
+    fireEvent.click(row(/Mon 07\/12/));
+    expect(main().queryByRole('list', { name: /Admin decisions/ })).not.toBeInTheDocument();
+  });
+
+  test('Admin quyết rồi mở lại trong lúc trang đang mở: kết quả đổi theo, ngày vẫn mở', async () => {
+    const results = [decision('GRACE_WAITING', 'MORNING'), decision('GRACE_REJECTED', 'MORNING', 'Chưa rõ lý do'), decision('GRACE_WAITING', 'MORNING')];
+    let calls = 0;
+    mockApi({
+      'GET /api/me': () => json(memberMe),
+      'GET /api/my-month/2026-12': () => json(myMonthDto({ days: [dayDto(MON, { decisions: [results[calls++]!] })] })),
+    });
+    renderRoute('/cong-cua-toi?month=2026-12');
+    fireEvent.click(await screen.findByRole('button', { name: /Mon 07\/12/ }));
+    expect(decisionsOn('Mon 07/12')).toEqual(['Morning Waiting for Admin Grace request']);
+    act(() => {
+      liveEvents().open();
+      liveEvents().emit('today');
+    });
+    await vi.waitFor(() => expect(decisionsOn('Mon 07/12')).toEqual(['Morning Grace rejected Note from Admin: Chưa rõ lý do']));
+    act(() => liveEvents().emit('today'));
+    await vi.waitFor(() => expect(decisionsOn('Mon 07/12')).toEqual(['Morning Waiting for Admin Grace request']));
+  });
 });
 
 describe('desktop', () => {
@@ -106,6 +153,13 @@ describe('desktop', () => {
     ]);
     expect(row('Tue 08/12').getAllByRole('cell').map((td) => td.textContent)).toEqual(['—', '—', 'Pending', '—', '—', 'Pending', '']);
     expect(main().queryByRole('button', { name: /07\/12/ })).not.toBeInTheDocument();
+  });
+
+  test('điều Admin đã quyết có sẵn dưới dòng ngày, không phải bấm mở; ngày không có thì không có gì', async () => {
+    onDesktop();
+    await renderDays(dayDto('2026-12-08', { decisions: [decision('GRACE_REJECTED', 'AFTERNOON', 'Báo trước 8 giờ nhé')] }), dayDto(MON));
+    expect(decisionsOn('Tue 08/12')).toEqual(['Afternoon Grace rejected Note from Admin: Báo trước 8 giờ nhé']);
+    expect(main().queryByRole('list', { name: 'Admin decisions on Mon 07/12' })).not.toBeInTheDocument();
   });
 
   test('ngày không muộn, không về sớm: không có số phút nào', async () => {
