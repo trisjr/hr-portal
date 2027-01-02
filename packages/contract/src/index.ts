@@ -1086,6 +1086,24 @@ export interface MyMonthDayDto {
   decisions: MyMonthDecisionDto[];
 }
 
+/** Một Điểm cần xử lý: mỗi ca tối đa một, mỗi ngày tối đa một ngày thiếu logwork. */
+export type AttendanceIssueDto =
+  /** Ca thiếu mốc; `slots` là các mốc còn thiếu của ca `shift`. */
+  | { kind: 'missingEntry'; date: LocalDateStr; shift: ShiftName; slots: PunchSlotDto[] }
+  /** Ca vắng Admin chưa quyết (kể cả Pending). `checkInClosesAt`: lúc khung In của ca đóng, `null` khi đã đóng. */
+  | { kind: 'absentShift'; date: LocalDateStr; shift: ShiftName; checkInClosesAt: IsoDateTime | null }
+  /** Ngày thiếu logwork Admin chưa quyết (kể cả Pending). */
+  | { kind: 'missingLogwork'; date: LocalDateStr };
+
+/** Các Điểm cần xử lý của một tháng chưa chốt, mới nhất trước; luôn có ít nhất một điểm. */
+export interface AttendanceIssueGroupDto {
+  /** `YYYY-MM`. */
+  month: string;
+  /** Giờ chốt công của tháng này. */
+  closesAt: IsoDateTime;
+  items: AttendanceIssueDto[];
+}
+
 /**
  * Trang Công của tôi (`GET /api/my-month/:month`, `month` dạng `YYYY-MM`): luôn là tháng của chính người xem. Mỗi khối của
  * trang là một trường.
@@ -1099,6 +1117,11 @@ export interface MyMonthDto {
   closesAt: IsoDateTime;
   /** Đã qua `closesAt`: bảng công của HR là bản cuối cùng. */
   closed: boolean;
+  /**
+   * Điểm cần xử lý, tháng chốt sớm hơn trước; rỗng khi không có gì phải sửa. Trang tháng này kèm cả tháng trước khi tháng đó
+   * chưa chốt. Không có trường này với tháng đã chốt.
+   */
+  issues?: AttendanceIssueGroupDto[];
   /** Các ngày bảng công có mã hoặc ca `Pending`, mới nhất trước. */
   days: MyMonthDayDto[];
 }
