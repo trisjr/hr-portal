@@ -286,6 +286,10 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
               ))}
             </div>
           </div>
+          {/* Điểm cần xử lý của My month khi không có gì để sửa: panel một dòng. */}
+          <div className="rounded-md border bg-card px-3.5 py-2.5">
+            <Skeleton className="h-5 w-60" />
+          </div>
           {/* Cùng khung với danh sách ngày của My month: đầu cột, dòng tuần, rồi các dòng ngày; desktop có thêm cột của từng mốc. */}
           <div className="divide-y overflow-hidden rounded-md border bg-card">
             <div className="px-3.5 py-2.5 lg:py-5">

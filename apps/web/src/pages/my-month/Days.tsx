@@ -76,16 +76,20 @@ function PunchExtras({ punch }: { punch: MyMonthPunchDto }) {
   );
 }
 
-const PANEL = 'overflow-hidden rounded-md border bg-card';
+/** `clip` chứ không `hidden`: vẫn bo góc nhưng không thành vùng cuộn, nên đầu bảng bên trong dính được theo trang. */
+const PANEL = 'overflow-clip rounded-md border bg-card';
 const WEEK_LABEL = 'label-caps bg-muted px-3.5 py-2 text-left text-label';
 const HEAD = 'label-caps px-3 py-2 text-left whitespace-nowrap text-muted-foreground';
 const CELL = 'border-t px-3 py-2.5 align-top';
 
-/** Từ `lg`: mỗi ngày một dòng bảng có sẵn 4 mốc, phút muộn nằm dưới mốc In, phút về sớm dưới mốc Out. */
+/**
+ * Từ `lg`: mỗi ngày một dòng bảng có sẵn 4 mốc, phút muộn nằm dưới mốc In, phút về sớm dưới mốc Out. Cuộn trang thì đầu
+ * bảng dính ngay dưới thanh trên cùng (cao `3.5rem`). Viền tách theo ô để đường kẻ của đầu bảng đi theo nó.
+ */
 function DaysTable({ weeks }: { weeks: Week[] }) {
   return (
     <div className={PANEL}>
-      <table className="w-full table-fixed text-sm">
+      <table className="w-full table-fixed border-separate border-spacing-0 text-sm">
         <caption className="sr-only">Attendance by day, newest first</caption>
         <colgroup>
           <col className="w-28" />
@@ -98,9 +102,9 @@ function DaysTable({ weeks }: { weeks: Week[] }) {
           ))}
           <col className="w-22" />
         </colgroup>
-        <thead>
+        <thead className="sticky top-14 z-10 bg-card">
           <tr>
-            <th rowSpan={2} scope="col" className={cn(HEAD, 'pl-3.5 align-bottom')}>
+            <th rowSpan={2} scope="col" className={cn(HEAD, 'border-b pl-3.5 align-bottom')}>
               Day
             </th>
             {SHIFTS.map((shift) => (
@@ -108,24 +112,24 @@ function DaysTable({ weeks }: { weeks: Week[] }) {
                 {SHIFT_LABELS[shift]}
               </th>
             ))}
-            <th rowSpan={2} scope="col" className={cn(HEAD, 'border-l pr-3.5 text-right align-bottom')}>
+            <th rowSpan={2} scope="col" className={cn(HEAD, 'border-b border-l pr-3.5 text-right align-bottom')}>
               Counted
             </th>
           </tr>
           <tr>
             {SHIFTS.map((shift) =>
               ['In', 'Out', 'Code'].map((label, i) => (
-                <th key={`${shift}-${label}`} scope="col" className={cn(HEAD, i === 0 && 'border-l')}>
+                <th key={`${shift}-${label}`} scope="col" className={cn(HEAD, 'border-b', i === 0 && 'border-l')}>
                   {label}
                 </th>
               )),
             )}
           </tr>
         </thead>
-        {weeks.map((week) => (
+        {weeks.map((week, i) => (
           <tbody key={week.label}>
             <tr>
-              <th colSpan={8} scope="rowgroup" className={cn(WEEK_LABEL, 'border-t')}>
+              <th colSpan={8} scope="rowgroup" className={cn(WEEK_LABEL, i > 0 && 'border-t')}>
                 {week.label}
               </th>
             </tr>
