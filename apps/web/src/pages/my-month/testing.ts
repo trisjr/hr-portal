@@ -29,13 +29,14 @@ export function dayDto(
   };
 }
 
-/** Tháng 12/2026, chưa chốt, xem lại được tới tháng 10/2026, có một ngày công. */
+/** Tháng 12/2026, chưa chốt, xem lại được tới tháng 10/2026, có một ngày công, không có gì để sửa. */
 export function myMonthDto(over: Partial<MyMonthDto> = {}): MyMonthDto {
   return {
     month: '2026-12',
     firstMonth: '2026-10',
     closesAt: '2027-01-01T03:30:00.000Z',
     closed: false,
+    issues: [],
     days: [dayDto('2026-12-09')],
     ...over,
   };
