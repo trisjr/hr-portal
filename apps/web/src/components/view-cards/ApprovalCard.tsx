@@ -278,7 +278,7 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
               {detailRows.map(([label, value]) => (
                 <div key={label} className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-baseline gap-3 px-3.5 py-2.5 @md:grid-cols-[8rem_minmax(0,1fr)]">
                   <dt className="label-caps text-muted-foreground">{label}</dt>
-                  <dd className={cn('text-sm font-medium whitespace-pre-line', value === '—' ? 'text-muted-foreground' : 'text-foreground')}>
+                  <dd className={cn('text-sm font-medium wrap-anywhere whitespace-pre-line', value === '—' ? 'text-muted-foreground' : 'text-foreground')}>
                     {value}
                   </dd>
                 </div>
