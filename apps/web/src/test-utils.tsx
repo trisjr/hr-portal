@@ -42,6 +42,12 @@ export function bodyOf(call: [input: RequestInfo | URL, init?: RequestInit | und
 /** Nút trong vùng nội dung chính, không tính nút Đăng xuất của khung. */
 export const mainButtons = () => within(screen.getByRole('main')).queryAllByRole('button');
 
+/** Màn rộng từ 64rem; các truy vấn khác (điện thoại, theme tối) vẫn không khớp. Gỡ bằng `vi.unstubAllGlobals()`. */
+export function onDesktop() {
+  const original = window.matchMedia.bind(window);
+  vi.stubGlobal('matchMedia', (query: string) => ({ ...original(query), matches: query === '(min-width: 64rem)' }));
+}
+
 /** Dựng toàn bộ route thật của app tại `path`, với `/api/me` trả `me`. */
 export function renderRoute(path: string) {
   return render(

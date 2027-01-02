@@ -64,6 +64,15 @@ describe('Ca vắng', () => {
     expect(await issues(s)).toEqual([{ kind: 'missingEntry', date: MON, shift: 'MORNING', slots: ['outMorning'] }]);
   });
 
+  test('In được chấm hộ sau khi khung In đóng: hết ca vắng, thành ca thiếu mốc vì còn thiếu Out', async () => {
+    const s = myMonthSetup(MON, '08:30');
+    await s.h.jobs.tick();
+    await s.at('13:30');
+    expect(await issues(s)).toEqual([absent(null)]);
+    await s.proxy(MON, 'inMorning', '08:00', 'quên bấm');
+    expect(await issues(s)).toEqual([{ kind: 'missingEntry', date: MON, shift: 'MORNING', slots: ['outMorning'] }]);
+  });
+
   test('HR thêm Ngày lễ hoặc nghỉ phép cho ngày đó: hết, dù Admin chưa quyết', async () => {
     const s = myMonthSetup(MON, '08:30');
     await s.h.jobs.tick();
@@ -145,6 +154,16 @@ describe('tháng', () => {
   const forgotOut = { kind: 'missingEntry', date: '2026-12-31', shift: 'AFTERNOON', slots: ['outAfternoon'] };
   const absentToday = { kind: 'absentShift', date: '2027-01-01', shift: 'MORNING', checkInClosesAt: '2027-01-01T05:00:00.000Z' };
   const groupsOf = async (s: MyMonthSetup, month: string) => (await s.myMonth(month)).issues;
+
+  test('quên Out chiều ngày cuối tháng: 23:58 chưa có, 23:59 có', async () => {
+    const s = myMonthSetup('2026-12-31', '07:55', { goLiveDate: '2026-12-31' });
+    await s.punchDay('2026-12-31', { inMorning: '08:00', outMorning: '12:00', inAfternoon: '13:30' });
+    await addLogwork(s, '2026-12-31');
+    await s.jumpTo('2026-12-31', '23:58');
+    expect(await groupsOf(s, '2026-12')).toEqual([]);
+    await s.jumpTo('2026-12-31', '23:59');
+    expect(await groupsOf(s, '2026-12')).toEqual([{ ...DEC, items: [forgotOut] }]);
+  });
 
   test('ngày 1 trước 10:30: trang tháng này kèm điểm của tháng trước với giờ chốt riêng; từ 10:30 thì hết', async () => {
     const s = myMonthSetup('2026-12-31', '07:55', { goLiveDate: '2026-12-30' });

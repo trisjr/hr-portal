@@ -36,6 +36,16 @@ test('quên Out chiều: sáng hôm sau Today ghi 1 điểm kèm giờ chốt, A
   expect((await today(s)).issues).toBeNull();
 });
 
+test('quên Out chiều ngày cuối tháng: 23:58 chưa có điểm, 23:59 có', async () => {
+  const s = myMonthSetup('2026-12-31', '07:55', { goLiveDate: '2026-12-31' });
+  await s.punchDay('2026-12-31', { inMorning: '08:00', outMorning: '12:00', inAfternoon: '13:30' });
+  await addLogwork(s, '2026-12-31');
+  await s.jumpTo('2026-12-31', '23:58');
+  expect((await today(s)).issues).toBeNull();
+  await s.jumpTo('2026-12-31', '23:59');
+  expect((await today(s)).issues).toEqual({ count: 1, closesAt: DEC_CLOSES_AT });
+});
+
 test('ngày 1 trước 10:30: đếm cả điểm tháng trước như trang Công của tôi, ghi giờ chốt gần nhất; từ 10:30 chỉ còn tháng này', async () => {
   const s = myMonthSetup('2026-12-31', '07:55', { goLiveDate: '2026-12-31' });
   /** Số điểm trang Công của tôi của tháng này đang liệt kê. */

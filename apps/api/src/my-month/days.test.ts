@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import { FIXTURE_EMPLOYEES, vn } from '../bot/testing/fixtures.js';
 import { ADMIN, HEAD, MEMBER } from '../overview/testing.js';
+import type { PunchSlot } from '../shared/model/attendance.js';
 import { parseLocalDate } from '../shared/time.js';
 import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
 import { FULL_DAY, myMonthSetup, type MyMonthSetup } from './testing.js';
@@ -22,6 +23,12 @@ describe('ngày nào có dòng', () => {
   test('mới nhất trước, tới hôm nay; không có cuối tuần thường và ngày trước GoLiveDate', async () => {
     const s = myMonthSetup('2026-12-15', '09:00', { goLiveDate: TUE });
     expect(await dates(s)).toEqual(['2026-12-15', '2026-12-14', '2026-12-11', THU, WED, TUE]);
+  });
+
+  test('cuối tuần thường có mốc chấm hộ vẫn không có dòng', async () => {
+    const s = myMonthSetup('2026-12-14', '09:00', { goLiveDate: THU });
+    for (const [slot, t] of Object.entries(FULL_DAY)) await s.proxy(SAT, slot as PunchSlot, t, 'làm thêm');
+    expect(await dates(s)).toEqual(['2026-12-14', '2026-12-11', THU]);
   });
 
   test('không có ngày ngoài thời gian làm việc của người xem', async () => {

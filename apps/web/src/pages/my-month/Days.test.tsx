@@ -2,7 +2,7 @@
 import type { MyMonthDayDto } from '@hr-portal/contract';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { json, liveEvents, mockApi, renderRoute } from '@/test-utils';
+import { json, liveEvents, mockApi, onDesktop, renderRoute } from '@/test-utils';
 import { memberMe } from '@/testing/me';
 import { dayDto, decision, myMonthDto, NO_PUNCH, punch } from './testing';
 
@@ -14,12 +14,6 @@ async function renderDays(...days: MyMonthDayDto[]) {
   mockApi({ 'GET /api/me': () => json(memberMe), 'GET /api/my-month/2026-12': () => json(myMonthDto({ days })) });
   renderRoute('/cong-cua-toi?month=2026-12');
   await vi.waitFor(() => expect(main().queryByRole('status')).not.toBeInTheDocument());
-}
-
-/** Màn rộng từ 64rem; các truy vấn khác (điện thoại, theme tối) vẫn không khớp. */
-function onDesktop() {
-  const original = window.matchMedia.bind(window);
-  vi.stubGlobal('matchMedia', (query: string) => ({ ...original(query), matches: query === '(min-width: 64rem)' }));
 }
 
 /** Các dòng kết quả đang hiện của ngày `date`. */

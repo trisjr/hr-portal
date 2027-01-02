@@ -12,7 +12,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { act } from 'react';
 import { toast } from 'sonner';
-import { bodyOf, callsTo, json, liveEvents, mainButtons, mockApi, renderRoute } from '@/test-utils';
+import { bodyOf, callsTo, json, liveEvents, mainButtons, mockApi, onDesktop, renderRoute } from '@/test-utils';
 import { logworkEditor } from '@/testing/logwork';
 import { adminMe, headMe, meDto, memberMe, ownerMe } from '@/testing/me';
 import { checkIn, checkOut, doneIn, doneOut, notOpen, todayDto as today } from '@/testing/today';
@@ -256,7 +256,8 @@ describe('Điểm cần xử lý', () => {
   const DEC_CLOSES_AT = '2027-01-01T03:30:00.000Z';
   const fixLink = () => screen.queryByRole('link', { name: /to fix before/ });
 
-  test('một dòng dưới các thẻ chấm công ghi số điểm và giờ chốt, mở My month', async () => {
+  test.each(['điện thoại', 'desktop'])('%s: một dòng dưới các thẻ chấm công ghi số điểm và giờ chốt, mở My month', async (width) => {
+    if (width === 'desktop') onDesktop();
     setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], issues: { count: 2, closesAt: DEC_CLOSES_AT } }));
     renderRoute('/');
     const punch = await screen.findByRole('button', { name: 'Check in' });
