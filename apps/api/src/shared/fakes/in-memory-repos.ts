@@ -218,9 +218,11 @@ export class InMemoryAttendanceRepo implements AttendanceRepo {
     return Promise.resolve(r ? this.read(r) : null);
   }
 
-  listInRange(from: LocalDate, to: LocalDate): Promise<AttendanceRecord[]> {
+  listInRange(from: LocalDate, to: LocalDate, personnelId?: string): Promise<AttendanceRecord[]> {
     return Promise.resolve(
-      [...this.records.values()].filter((r) => inRange(r.workDate, from, to)).map((r) => this.read(r)),
+      [...this.records.values()]
+        .filter((r) => inRange(r.workDate, from, to) && (personnelId === undefined || r.personnelId === personnelId))
+        .map((r) => this.read(r)),
     );
   }
 

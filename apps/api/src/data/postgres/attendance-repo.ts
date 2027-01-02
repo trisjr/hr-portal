@@ -120,10 +120,11 @@ export class PgAttendanceRepo implements AttendanceRepo {
     return read(this.db, recordId);
   }
 
-  async listInRange(from: LocalDate, to: LocalDate): Promise<AttendanceRecord[]> {
+  async listInRange(from: LocalDate, to: LocalDate, personnelId?: string): Promise<AttendanceRecord[]> {
+    const person = personnelId === undefined ? [] : [personnelId];
     const { rows } = await this.db.query<Row>(
-      `${SELECT_RECORDS} WHERE a.work_date BETWEEN $1 AND $2 ORDER BY a.work_date, a.record_id COLLATE "C"`,
-      [from, to],
+      `${SELECT_RECORDS} WHERE a.work_date BETWEEN $1 AND $2${person.length > 0 ? ' AND a.personnel_id = $3' : ''} ORDER BY a.work_date, a.record_id COLLATE "C"`,
+      [from, to, ...person],
     );
     return rows.map(toRecord);
   }

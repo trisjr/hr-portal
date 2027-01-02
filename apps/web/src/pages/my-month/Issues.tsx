@@ -5,11 +5,8 @@ import { useId } from 'react';
 import { Link } from 'react-router';
 
 import { Button } from '@/components/ui/button';
-import { formatDayMonth, formatMonth, formatShortDay, formatTime, isoWeekOf, plural } from '@/lib/format';
+import { formatDeadline, formatMonth, formatShortDay, formatTime, isoWeekOf, plural } from '@/lib/format';
 import { SHIFT_LABELS } from '@/lib/labels';
-
-/** `10:30, 01/01` từ giờ chốt của tháng. */
-const deadline = (closesAt: string) => `${formatTime(closesAt)}, ${formatDayMonth(closesAt)}`;
 
 /** Chuyện gì, rồi việc người đó làm được. Ngày thiếu logwork có nút riêng nên câu chỉ nói chuyện gì. */
 function textOf(issue: AttendanceIssueDto): string {
@@ -55,7 +52,7 @@ function IssueGroup({ group, otherMonth }: { group: AttendanceIssueGroupDto; oth
         <h2 id={headingId} className="label-caps flex min-w-0 gap-1.5 text-warning">
           <AlertTriangleIcon className="size-4 shrink-0" aria-hidden="true" />
           <span>
-            {otherMonth && `${formatMonth(group.month)} · `}To fix before <span className="whitespace-nowrap">{deadline(group.closesAt)}</span>
+            {otherMonth && `${formatMonth(group.month)} · `}To fix before <span className="whitespace-nowrap">{formatDeadline(group.closesAt)}</span>
           </span>
         </h2>
         <p className="label-caps shrink-0 text-muted-foreground tabular-nums">{plural(group.items.length, 'item')}</p>
@@ -78,7 +75,7 @@ export function IssuesBlock({ month, closesAt, groups }: { month: string; closes
     return (
       <p className="mb-3 flex items-center gap-2 rounded-md border bg-card px-3.5 py-2.5 text-sm text-subtle-foreground sm:mb-4">
         <CheckCircle2Icon className="size-4 shrink-0 text-success" aria-hidden="true" />
-        Nothing to fix before {deadline(closesAt)}.
+        Nothing to fix before {formatDeadline(closesAt)}.
       </p>
     );
   }

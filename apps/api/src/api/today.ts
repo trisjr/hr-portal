@@ -1,8 +1,10 @@
+import type { TodayDto } from '@hr-portal/contract';
 import { punchCardOf, type PunchCard } from '../bot/punch-card.js';
 import type { View } from '../bot/view.js';
 import { isScheduled, leaveFor, timeOffAround } from '../domain/schedule.js';
 import { shiftStart } from '../domain/shift.js';
 import { calendarWindow, endOfDay } from '../jobs/schedule.js';
+import { loadAttendanceIssues } from '../my-month/issues.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { Holiday, LeaveType } from '../shared/model/leave.js';
@@ -40,7 +42,8 @@ const HOLIDAYS_AHEAD_DAYS = 365;
 /**
  * Các thẻ chấm công hôm nay, lý do ngày hoặc ca không có thẻ, nguồn mốc hôm nay, đơn chờ `employee` duyệt tại `now`
  * (đơn nộp sớm nhất trước, kèm tên người nộp, rơi về mã nhân viên nếu không tìm thấy) và lần tới trang đổi theo giờ.
- * Đợt nghỉ và Ngày lễ sắp tới chỉ đọc khi hôm nay không có ca nào, để lượt mở trang của ngày có ca không đọc thêm.
+ * Đợt nghỉ và Ngày lễ sắp tới chỉ đọc khi hôm nay không có ca nào, để lượt mở trang của ngày có ca không đọc thêm. Riêng Điểm
+ * cần xử lý phải đọc ở mọi lượt của người phải chấm công: đọc song song với phần còn lại, và chỉ bản ghi của người đó.
  */
 export async function todayPage(
   deps: SiteDeps,
@@ -54,17 +57,19 @@ export async function todayPage(
   holidays: Holiday[];
   pending: { request: HrRequest; requesterName: string }[];
   sources: TodaySources;
+  issues: TodayDto['issues'];
   nextChangeAt: Date | null;
 }> {
   const today = localDateOf(now);
   const { goLiveDate } = deps.config;
-  const [holidays, swapWorkdays, leaves, requests, own, pending] = await Promise.all([
+  const [holidays, swapWorkdays, leaves, requests, own, pending, issueGroups] = await Promise.all([
     deps.holidays.listInRange(today, today),
     deps.swapWorkdays.listInRange(today, today),
     deps.leaves.listInRange(today, today),
     deps.requests.listInRange(today, today),
     deps.attendance.get(recordIdOf(today, employee.personnelId)),
     pendingForViewer(deps, employee, today),
+    employee.attendanceRequired ? loadAttendanceIssues(deps, employee, now) : [],
   ]);
   const pid = employee.personnelId;
   const calendar = workCalendar(
@@ -124,6 +129,11 @@ export async function todayPage(
     holidays: upcoming.sort((a, b) => a.date.localeCompare(b.date)),
     pending,
     sources,
+    // Nhóm đầu là tháng chốt sớm nhất.
+    issues:
+      issueGroups.length === 0
+        ? null
+        : { count: issueGroups.reduce((n, g) => n + g.items.length, 0), closesAt: issueGroups[0]!.closesAt },
     // Ngày nghỉ cả ngày: sang ngày mới là hôm nay thành ngày nghỉ kế tiếp, hoặc ngày đi làm lại.
     nextChangeAt: dayOff === null ? nextChangeOf(cards, now) : endOfDay(today),
   };

@@ -40,7 +40,7 @@ export async function loadAttendanceIssues(deps: SiteDeps, employee: Employee, n
   const { goLiveDate, shifts } = config;
   const { from, to } = openRange(now, goLiveDate);
   const [records, leaves, holidays, swapWorkdays, requests] = await Promise.all([
-    deps.attendance.listInRange(from, to),
+    deps.attendance.listInRange(from, to, employee.personnelId),
     deps.leaves.listInRange(from, to),
     deps.holidays.listInRange(from, to),
     deps.swapWorkdays.listInRange(from, to),

@@ -480,6 +480,11 @@ export interface TodayDto {
    * theo bản ghi, không theo từng mốc. Chưa có bản ghi thì `false`.
    */
   sources: { hasProxyPunch: boolean };
+  /**
+   * Số Điểm cần xử lý của người xem, bằng số điểm trang Công của tôi liệt kê cùng lúc, và giờ chốt công gần nhất trong các
+   * tháng có điểm. `null` khi không có điểm nào.
+   */
+  issues: { count: number; closesAt: IsoDateTime } | null;
   /** Lý do cả ngày không có thẻ chấm công; `null` là ngày làm việc bình thường hoặc người xem không phải chấm công hôm nay. */
   dayOff: { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null;
   /** Ca nghỉ nửa ngày: không có thẻ chấm công cho ca đó. */

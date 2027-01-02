@@ -178,6 +178,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
         timeOff: null,
         holidays: [],
         sources,
+        issues: null,
         ...day,
         nextChangeAt: null,
       } satisfies TodayDto);
@@ -198,6 +199,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       },
       holidays: page.holidays.map(({ date, name }) => ({ date, name })),
       sources: page.sources,
+      issues: page.issues,
       ...day,
       nextChangeAt: page.nextChangeAt?.toISOString() ?? null,
     };

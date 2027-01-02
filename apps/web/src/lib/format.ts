@@ -92,6 +92,9 @@ export function formatDayMonth(iso: string | null | undefined): string {
   return p === null ? DASH : `${p.day}/${p.month}`;
 }
 
+/** Giờ chốt công `HH:MM, DD/MM` theo giờ VN, như "10:30, 01/01". */
+export const formatDeadline = (iso: string): string => `${formatTime(iso)}, ${formatDayMonth(iso)}`;
+
 /** "1 absent shift", "2 absent shifts": số kèm danh từ tiếng Anh, thêm `s` khi khác 1. */
 export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 

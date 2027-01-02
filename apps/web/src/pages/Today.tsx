@@ -1,6 +1,7 @@
 import type { LeaveType, TodayDto, ViewDto } from '@hr-portal/contract';
 import ArrowRightIcon from '~icons/solar/arrow-right-linear';
 import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
+import AlertTriangleIcon from '~icons/solar/danger-triangle-linear';
 import InfoIcon from '~icons/solar/info-circle-linear';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate } from 'react-router';
@@ -13,7 +14,7 @@ import { ViewCard } from '@/components/ViewCard';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState, LoadingState } from '@/components/ui/states';
 import { useWide } from '@/hooks/use-wide';
-import { dayCount, formatDate, formatLongDate, formatShortDay, formatTime, plural, todayVn } from '@/lib/format';
+import { dayCount, formatDate, formatDeadline, formatLongDate, formatShortDay, formatTime, plural, todayVn } from '@/lib/format';
 import { runsOf } from '@/lib/holidays';
 import { EXPIRED_NEXT_STEP, REQUEST_TITLE, SHIFT_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
@@ -252,6 +253,22 @@ function RowChevron() {
   );
 }
 
+/** Một dòng mở My month khi người xem còn Điểm cần xử lý, kèm giờ chốt gần nhất. Không có điểm thì không hiện. */
+function IssuesLink({ issues }: Pick<TodayDto, 'issues'>) {
+  if (issues === null) return null;
+  return (
+    <Link to="/cong-cua-toi" className={cn(rowLink, 'rounded-md border bg-card')}>
+      <span className="flex min-w-0 gap-2">
+        <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+        <span className="tabular-nums">
+          {plural(issues.count, 'item')} to fix before <span className="whitespace-nowrap">{formatDeadline(issues.closesAt)}</span>
+        </span>
+      </span>
+      <RowChevron />
+    </Link>
+  );
+}
+
 /**
  * Đơn còn mở chờ người xem quyết (server chỉ gửi cho Admin và CEO): tổng số ở dòng đầu, tối đa 5 đơn chờ lâu nhất, hơn 5
  * thì thêm "View all". Không có đơn thì không hiện.
@@ -335,6 +352,7 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
           Some punches were recorded by Admin
         </p>
       )}
+      <IssuesLink issues={data.issues} />
       {data.punches.flatMap(({ view }, i) =>
         isPunch(view) ? [] : [<ViewCard key={i} view={view} returnTo="/" onResult={onChanged} onError={onChanged} />],
       )}

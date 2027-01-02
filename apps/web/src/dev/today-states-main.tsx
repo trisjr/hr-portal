@@ -15,7 +15,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '@/App';
-import { todayVn } from '@/lib/format';
+import { addDays, todayVn } from '@/lib/format';
 import { SessionProvider } from '@/session';
 import { logworkEditor } from '@/testing/logwork';
 import { meDto } from '@/testing/me';
@@ -62,6 +62,8 @@ const notOpenAt = (hhmm: string) => build.notOpen(at(hhmm));
 
 /** Ngày cách hôm nay `n` ngày. */
 const day = (n: number) => new Date(Date.parse(DAY) + n * 86_400_000).toISOString().slice(0, 10);
+/** Tháng sau, `YYYY-MM`: công của tháng này chốt ngày 1 của tháng đó. */
+const nextMonth = addDays(`${DAY.slice(0, 7)}-28`, 4).slice(0, 7);
 type Ahead = NonNullable<TodayDto['timeOff']>['ahead'];
 /** Đợt nghỉ từ `from` (số ngày tính từ hôm nay), rồi các đoạn từ hôm nay: số ngày và lý do. Vào ca 08:00 ngày kế tiếp. */
 const timeOff = (from: number, ...parts: [days: number, reason: Ahead[number]['reason']][]): TodayDto['timeOff'] => {
@@ -108,6 +110,7 @@ interface Scene {
   timeOff?: TodayDto['timeOff'];
   holidays?: TodayDto['holidays'];
   sources?: TodayDto['sources'];
+  issues?: TodayDto['issues'];
   /** Người xem của cảnh; mặc định là `memberMe`. */
   viewer?: MeDto;
 }
@@ -138,6 +141,17 @@ const SCENES: Record<string, Scene> = {
       checkIn('AFTERNOON', notOpenAt('13:30')),
       checkOut('AFTERNOON', notOpenAt('17:30')),
     ],
+  },
+  // Hôm qua quên Out chiều và chưa ghi logwork.
+  issues: {
+    now: '07:50',
+    punches: [
+      checkIn('MORNING', OPEN),
+      checkOut('MORNING', notOpenAt('12:00')),
+      checkIn('AFTERNOON', notOpenAt('13:30')),
+      checkOut('AFTERNOON', notOpenAt('17:30')),
+    ],
+    issues: { count: 2, closesAt: new Date(`${nextMonth}-01T10:30:00+07:00`).toISOString() },
   },
   'checked-in': {
     now: '09:10',
@@ -215,9 +229,11 @@ const SCENES: Record<string, Scene> = {
     sources: { hasProxyPunch: true },
   },
   empty: { now: '09:00', punches: [], holidays: HOLIDAYS },
+  // Sáng ngày 1 là Ngày lễ: còn một điểm của tháng trước phải xong trước 10:30.
   holiday: {
     now: '09:00',
     punches: [],
+    issues: { count: 1, closesAt: at('10:30') },
     dayOff: { kind: 'holiday', name: 'Tết Dương lịch' },
     timeOff: timeOff(0, [1, { kind: 'holiday', name: 'Tết Dương lịch' }], [2, { kind: 'weekend' }]),
     holidays: [...holidayRun('Tết Dương lịch', 0, 1), ...HOLIDAYS],
@@ -260,6 +276,7 @@ const today = (): TodayDto =>
     timeOff: scene.timeOff ?? null,
     holidays: scene.holidays ?? [],
     sources: scene.sources ?? { hasProxyPunch: false },
+    issues: scene.issues ?? null,
     now: at(scene.now),
     // Cảnh chụp màn hình đứng yên: không hẹn giờ tải lại.
     nextChangeAt: null,

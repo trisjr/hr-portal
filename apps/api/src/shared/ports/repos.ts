@@ -79,7 +79,8 @@ export interface SwapWorkdayWriter {
 
 export interface AttendanceRepo {
   get(recordId: string): Promise<AttendanceRecord | null>;
-  listInRange(from: LocalDate, to: LocalDate): Promise<AttendanceRecord[]>;
+  /** Có `personnelId` thì chỉ bản ghi của người đó, cho trang tải nhiều lần mà chỉ cần một người. */
+  listInRange(from: LocalDate, to: LocalDate, personnelId?: string): Promise<AttendanceRecord[]>;
   /**
    * Cách ghi duy nhất. Các lượt cùng `recordId` chạy tuần tự.
    * `fn` phải thuần, không sửa `current`, và có thể bị gọi lại nhiều lần khi thử lại.

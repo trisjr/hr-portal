@@ -162,6 +162,7 @@ describe('contract DTO types', () => {
       },
       holidays: [{ date: DAY, name: 'Tết' }],
       sources: { hasProxyPunch: false },
+      issues: { count: 2, closesAt: ISO },
       shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
       now: ISO,
       nextChangeAt: null,

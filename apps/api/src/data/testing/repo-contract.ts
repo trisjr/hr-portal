@@ -341,6 +341,15 @@ export function describeRepoContract(
       expect(got.map((r) => r.workDate).sort()).toEqual(['2026-12-01', '2026-12-31']);
     });
 
+    test('listInRange của một người: chỉ bản ghi của người đó trong khoảng', async () => {
+      const { attendance } = await make();
+      for (const [day, person] of [['2026-11-30', 'TNM001'], ['2026-12-01', 'TNM001'], ['2026-12-01', 'TNM002'], ['2026-12-31', 'TNM001']] as const) {
+        await attendance.mutate(recordIdOf(d(day), person), () => record(d(day), person));
+      }
+      const got = await attendance.listInRange(d('2026-12-01'), d('2026-12-31'), 'TNM001');
+      expect(got.map((r) => r.recordId).sort()).toEqual([recordIdOf(d('2026-12-01'), 'TNM001'), recordIdOf(d('2026-12-31'), 'TNM001')]);
+    });
+
     test('25 lượt song song cùng bản ghi trong một instance không mất lượt nào', async () => {
       const { attendance } = await make();
       await Promise.all(

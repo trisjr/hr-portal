@@ -251,6 +251,42 @@ test('thẻ chấm công đứng trước khối đơn chờ duyệt', async () 
   expect(punch.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
+describe('Điểm cần xử lý', () => {
+  // 03:30Z = 10:30 giờ VN
+  const DEC_CLOSES_AT = '2027-01-01T03:30:00.000Z';
+  const fixLink = () => screen.queryByRole('link', { name: /to fix before/ });
+
+  test('một dòng dưới các thẻ chấm công ghi số điểm và giờ chốt, mở My month', async () => {
+    setup(today({ punches: [checkIn('MORNING', { kind: 'open' })], issues: { count: 2, closesAt: DEC_CLOSES_AT } }));
+    renderRoute('/');
+    const punch = await screen.findByRole('button', { name: 'Check in' });
+    const link = screen.getByRole('link', { name: '2 items to fix before 10:30, 01/01' });
+    expect(link).toHaveAttribute('href', '/cong-cua-toi');
+    expect(punch.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  test('ngày nghỉ vẫn có dòng này; một điểm ghi "1 item"', async () => {
+    setup(today({ dayOff: { kind: 'holiday', name: 'Tết Dương lịch' }, issues: { count: 1, closesAt: DEC_CLOSES_AT } }));
+    renderRoute('/');
+    await screen.findByRole('heading', { name: 'Tết Dương lịch' });
+    expect(screen.getByRole('link', { name: '1 item to fix before 10:30, 01/01' })).toBeInTheDocument();
+  });
+
+  test('Admin chấm hộ xong, tín hiệu today tới: dòng này mất mà không phải tải lại trang', async () => {
+    let calls = 0;
+    setup(() => json(today({ punches: [checkIn('MORNING', { kind: 'open' })], issues: calls++ === 0 ? { count: 1, closesAt: DEC_CLOSES_AT } : null })));
+    renderRoute('/');
+    await screen.findByRole('button', { name: 'Check in' });
+    expect(fixLink()).toBeInTheDocument();
+    act(() => {
+      liveEvents().open();
+      liveEvents().emit('today');
+    });
+    await waitFor(() => expect(fixLink()).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Check in' })).toBeInTheDocument();
+  });
+});
+
 test('employee null hiện lời nhắn liên hệ HR', async () => {
   const mock = setup(today(), meDto('Member', { upn: 'la@x.vn', employee: null }));
   renderRoute('/');

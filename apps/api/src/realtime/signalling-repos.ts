@@ -10,7 +10,7 @@ export type SignalledPorts = Pick<AppRepos, 'attendance' | 'requests' | 'logwork
 function signallingAttendance(repo: AttendanceRepo, hub: EventPublisher): AttendanceRepo {
   return {
     get: (recordId) => repo.get(recordId),
-    listInRange: (from, to) => repo.listInRange(from, to),
+    listInRange: (from, to, personnelId) => repo.listInRange(from, to, personnelId),
     mutate: async (recordId, fn) => {
       const record = await repo.mutate(recordId, fn);
       hub.publish(todayTopic(record.personnelId));
