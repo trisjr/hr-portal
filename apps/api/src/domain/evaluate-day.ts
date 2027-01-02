@@ -113,11 +113,11 @@ function evalWorkShift(input: DayInput, shift: ShiftName): ShiftEval {
 }
 
 /**
- * Ca vắng phủ ca `shift`: ca vắng của chính ca đó, hoặc ca sáng đã quyết "Full day". Ca vắng đã hủy (người đó bấm In)
- * không tính.
+ * Ca vắng phủ ca `shift` trong các đơn một ngày của một người: ca vắng của chính ca đó, hoặc ca sáng đã quyết "Full day".
+ * Ca vắng đã hủy (người đó bấm In) không tính.
  */
-function absenceFor(input: DayInput, shift: ShiftName): HrRequest | null {
-  const absences = input.requests.filter((r) => r.type === 'ABSENT_SHIFT' && (isOpenRequest(r.status) || r.status === 'ACCEPTED'));
+export function absenceFor(requests: HrRequest[], shift: ShiftName): HrRequest | null {
+  const absences = requests.filter((r) => r.type === 'ABSENT_SHIFT' && (isOpenRequest(r.status) || r.status === 'ACCEPTED'));
   return (
     absences.find((r) => r.shift === shift) ??
     absences.find((r) => shift === 'AFTERNOON' && isFullDayAbsence(r)) ??
@@ -131,7 +131,7 @@ function absenceFor(input: DayInput, shift: ShiftName): HrRequest | null {
  * quyết hoặc Pending: không có công, ca đã đóng thì ô là `PENDING`. `null`: không có ca vắng, tính như ca làm.
  */
 function evalAbsentShift(input: DayInput, shift: ShiftName): ShiftEval | null {
-  const absence = absenceFor(input, shift);
+  const absence = absenceFor(input.requests, shift);
   if (absence === null || punchesOf(input, shift).punchIn !== null) return null;
   const decision = absence.absence;
   if (absence.status !== 'ACCEPTED' || decision === null) {

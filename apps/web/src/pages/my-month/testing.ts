@@ -1,5 +1,5 @@
 // Chỉ test dùng: dữ liệu mẫu cho các test của trang My month, mỗi khối một file test.
-import type { MyMonthDayDto, MyMonthDto, MyMonthPunchDto, MyMonthShiftDto, MyMonthSummaryDto } from '@hr-portal/contract';
+import type { MyMonthDayDto, MyMonthDecisionDto, MyMonthDto, MyMonthPunchDto, MyMonthShiftDto, MyMonthSummaryDto } from '@hr-portal/contract';
 
 /** Mốc lúc `hhmm` giờ VN ngày `date`. */
 export const punch = (date: string, hhmm: string, over: Partial<MyMonthPunchDto> = {}): MyMonthPunchDto => ({
@@ -12,12 +12,24 @@ export const punch = (date: string, hhmm: string, over: Partial<MyMonthPunchDto>
 /** Mốc chưa bấm. */
 export const NO_PUNCH: MyMonthPunchDto = { time: null, proxyPunch: false, note: null };
 
+/** Một điều Admin đã quyết; `shift` là `null` khi của cả ngày. */
+export const decision = (result: MyMonthDecisionDto['result'], shift: MyMonthDecisionDto['shift'] = null, note: string | null = null): MyMonthDecisionDto => ({
+  result,
+  shift,
+  note,
+});
+
 const shift = (over: Partial<MyMonthShiftDto>): MyMonthShiftDto => ({ code: 'X', lateMinutes: 0, earlyMinutes: 0, in: NO_PUNCH, out: NO_PUNCH, ...over });
 
-/** Một ngày đủ 4 mốc đúng giờ; `over` đè từng ca và phút thiếu hụt của ngày. */
+/** Một ngày đủ 4 mốc đúng giờ; `over` đè từng ca, phút thiếu hụt và điều Admin đã quyết của ngày. */
 export function dayDto(
   date: string,
-  over: { morning?: Partial<MyMonthShiftDto>; afternoon?: Partial<MyMonthShiftDto>; shortfallMinutes?: number } = {},
+  over: {
+    morning?: Partial<MyMonthShiftDto>;
+    afternoon?: Partial<MyMonthShiftDto>;
+    shortfallMinutes?: number;
+    decisions?: MyMonthDecisionDto[];
+  } = {},
 ): MyMonthDayDto {
   return {
     date,
@@ -26,6 +38,7 @@ export function dayDto(
       AFTERNOON: shift({ in: punch(date, '13:30'), out: punch(date, '17:30'), ...over.afternoon }),
     },
     shortfallMinutes: over.shortfallMinutes ?? 0,
+    decisions: over.decisions ?? [],
   };
 }
 
