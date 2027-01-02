@@ -20,6 +20,10 @@ _Avoid_: dùng "HR" để chỉ người duyệt đơn
 Role trưởng một Unit. Không duyệt đơn; nhận cảnh báo và báo cáo của Unit mình. Mỗi Unit có Member hoặc Head đang hoạt động phải có đúng 1 Head đang hoạt động; Unit chỉ có Admin hoặc CEO thì không cần Head.
 _Avoid_: leader, trưởng nhóm
 
+**Người phải chấm công** (`AttendanceRequired`):
+Người có 4 mốc mỗi ngày làm việc và được tính công, bất kể role: Head và Admin cũng có thể là người phải chấm công. Người còn lại không có ca, không bị trừ công và không có dòng trên bảng công.
+_Avoid_: nhân viên bình thường, Member (đó là một role)
+
 **Unit**:
 Một đơn vị của công ty (ví dụ Mountain, Ocean, Pixel, Moon Nomad), nằm trong danh mục Unit do Admin, CEO và owner quản lý. Head bắt buộc thuộc 1 Unit trong danh mục; Member, Admin và CEO có thể không thuộc Unit nào; Admin và CEO thuộc một Unit chỉ để xếp nhóm, không có thêm quyền gì. Member không thuộc Unit nào chỉ do Admin và CEO theo dõi, không Head nào nhận cảnh báo hay báo cáo về người đó. Head của Unit là người có role Head thuộc Unit đó, không phải thuộc tính của Unit. Đổi tên Unit là sửa tên của cùng Unit đó, áp dụng cả cho các ngày đã qua. Unit có thể có một nơi lưu ClickUp (một Folder trên ClickUp) chứa các bản lưu ClickUp của người thuộc Unit; không có thì người thuộc Unit không bật được Sync ClickUp.
 _Avoid_: team, phòng ban
@@ -135,6 +139,10 @@ _Avoid_: phút phạt, penalty
 **Phút thiếu hụt lũy kế** (`MonthlyShortfall`):
 Tổng phút thiếu hụt của mọi ngày trong tháng. Đây là con số tính ra, không phải một bộ đếm riêng.
 _Avoid_: bộ đếm lũy kế, counter
+
+**Công bị trừ** (`MonthlyDeduction`):
+Số công trừ vào cuối tháng theo bậc của phút thiếu hụt lũy kế: đủ 60 phút trừ 0.25 công, rồi cứ thêm 120 phút trừ thêm 0.25 công. Tháng chưa chốt thì chỉ là tạm tính, có thể tăng hoặc giảm. Không gồm công mất vì ca Ro.
+_Avoid_: tiền phạt, KL (đó là nghỉ không lương)
 
 **Nghỉ phép** (`Leave`):
 Ca người đó được nghỉ với mã P, Ô hoặc KL. Có hai nguồn: dòng nghỉ phép HR nhập, và ca vắng Admin quyết P hoặc KL. Người nghỉ ca nào thì không phải chấm công ca đó.
