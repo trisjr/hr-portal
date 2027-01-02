@@ -3,6 +3,7 @@ import {
   ADMIN_ONLY,
   ATTENDANCE_DETAIL_FORBIDDEN,
   EMPLOYEES_FORBIDDEN,
+  MY_MONTH_FORBIDDEN,
   OVERVIEW_FORBIDDEN,
   REPORT_FORBIDDEN,
 } from '@hr-portal/contract';
@@ -18,6 +19,7 @@ import type {
   EmployeeErrorDto,
   LogworkMonthDto,
   MeDto,
+  MyMonthDto,
   OverviewDto,
   PersonalAccessTokenDto,
   ReportDto,
@@ -68,6 +70,7 @@ import {
   UNKNOWN_VIEWER,
 } from './messages.js';
 import { toActionDto, toDto } from './serialize.js';
+import { canSeeMyMonth, loadMyMonth } from '../my-month/my-month.js';
 import { loadOverview } from '../overview/overview.js';
 import { clientIp } from '../site/client-ip.js';
 import { recordIdOf } from '../shared/model/attendance.js';
@@ -235,6 +238,16 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     const overview: OverviewDto | null = await loadOverview(deps, c.get('viewer'));
     if (overview === null) return c.json({ error: OVERVIEW_FORBIDDEN } satisfies ApiError, 403);
     return c.json(overview);
+  });
+
+  // Trang Công của tôi (#377): chỉ tháng của chính người xem, không có cách hỏi người khác.
+  app.get('/api/my-month/:month', async (c) => {
+    const viewer = c.get('viewer');
+    if (!canSeeMyMonth(viewer)) return c.json({ error: MY_MONTH_FORBIDDEN } satisfies ApiError, 403);
+    const month = parseMonth(c.req.param('month'));
+    if (month === null) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
+    const page: MyMonthDto = await loadMyMonth(deps, viewer.employee, month);
+    return c.json(page);
   });
 
   // Bộ chọn người của trang Logwork (#60).

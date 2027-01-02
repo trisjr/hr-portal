@@ -495,7 +495,7 @@ test('ghi tự nguyện (required false): liệt kê ngày và dòng, ghi chú l
 
 test('ghi tự nguyện, xem logwork người khác: ghi chú nêu tên người đó', async () => {
   mockApi({
-    'GET /api/me': () => json(meDto('Member', { can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true } })),
+    'GET /api/me': () => json(meDto('Member', { can: { ...memberMe.can, seeAttendanceDetail: true } })),
     'GET /api/logwork-people': () => json([]),
     [`${PAGE}?person=P2`]: () => json(month({ required: false, person: { personnelId: 'P2', fullName: 'Trần Thị B' } })),
   });
@@ -1098,7 +1098,7 @@ describe('Sync ClickUp', () => {
   test('xem logwork người khác: không có panel, không gọi API sync', async () => {
     const other = month({ person: { personnelId: 'P2', fullName: 'Trần Thị B' } });
     const mock = mockApi({
-      'GET /api/me': () => json(meDto('Member', { clickUpArchiveEnabled: true, can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true } })),
+      'GET /api/me': () => json(meDto('Member', { clickUpArchiveEnabled: true, can: { ...memberMe.can, seeAttendanceDetail: true } })),
       'GET /api/logwork-people': () => json([]),
       [`${PAGE}?person=P2`]: () => json(other),
     });

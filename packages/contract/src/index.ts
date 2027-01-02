@@ -42,6 +42,8 @@ export interface ViewerPermissions {
   seeReports: boolean;
   /** Xem Attendance detail: Admin, CEO, Head (Head không có Unit thấy danh sách rỗng). */
   seeAttendanceDetail: boolean;
+  /** Có trang Công của tôi: người phải chấm công, bất kể vai. */
+  seeMyMonth: boolean;
 }
 
 export interface MeDto {
@@ -591,6 +593,7 @@ export const EMPLOYEES_FORBIDDEN = 'Only owner, Admin and CEO can access this pa
 export const REPORT_FORBIDDEN = 'You do not have permission to view this report.';
 export const OVERVIEW_FORBIDDEN = 'You do not have permission to view the overview.';
 export const ATTENDANCE_DETAIL_FORBIDDEN = 'You do not have permission to view attendance details.';
+export const MY_MONTH_FORBIDDEN = 'My month is only for people who must punch in and out.';
 
 /** Một dòng của `GET /api/approvals`; `date` là ngày công của đơn. */
 export interface ApprovalListItemDto {
@@ -1029,4 +1032,50 @@ export interface OverviewDto {
 export interface OverviewRepeatViolatorDto extends OverviewPersonDto {
   /** Số vi phạm trong tuần tới hôm nay. */
   count: number;
+}
+
+/** Một mốc trên trang Công của tôi. Không có lý do chấm hộ, tên Admin hay Thiết bị bấm. */
+export interface MyMonthPunchDto {
+  time: IsoDateTime | null;
+  proxyPunch: boolean;
+  /** Ghi chú mốc (ADR 0009); `null` khi mốc không có ghi chú. */
+  note: string | null;
+}
+
+/** Một ca trên trang Công của tôi. */
+export interface MyMonthShiftDto {
+  /** Mã của ca trong bảng công; `Pending`: ca còn mở hoặc chờ quyết. */
+  code: 'X' | 'P' | 'Ô' | 'KL' | 'L' | 'Ro' | 'Pending';
+  /** Phút muộn đo từ mốc In, 0 khi trong 15 phút đầu ca. */
+  lateMinutes: number;
+  earlyMinutes: number;
+  in: MyMonthPunchDto;
+  out: MyMonthPunchDto;
+}
+
+/**
+ * Một ngày trên trang Công của tôi. `shortfallMinutes` là Phút thiếu hụt của ngày: khác tổng phút muộn và về sớm khi có
+ * Làm bù cho phút được Ân hạn, hoặc khi ca thành Ro.
+ */
+export interface MyMonthDayDto {
+  date: LocalDateStr;
+  shifts: Record<ShiftName, MyMonthShiftDto>;
+  shortfallMinutes: number;
+}
+
+/**
+ * Trang Công của tôi (`GET /api/my-month/:month`, `month` dạng `YYYY-MM`): luôn là tháng của chính người xem. Mỗi khối của
+ * trang là một trường.
+ */
+export interface MyMonthDto {
+  /** `YYYY-MM`. */
+  month: string;
+  /** Tháng đầu tiên xem được, `YYYY-MM`: tháng muộn hơn giữa `GoLiveDate` và ngày bắt đầu làm việc. */
+  firstMonth: string;
+  /** Giờ chốt công của tháng: 10:30 ngày 1 tháng sau. */
+  closesAt: IsoDateTime;
+  /** Đã qua `closesAt`: bảng công của HR là bản cuối cùng. */
+  closed: boolean;
+  /** Các ngày bảng công có mã hoặc ca `Pending`, mới nhất trước. */
+  days: MyMonthDayDto[];
 }

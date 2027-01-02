@@ -91,6 +91,7 @@ export type LoadingVariant =
   | 'overview'
   | 'session'
   | 'logwork'
+  | 'my-month'
   | 'attendance';
 
 /** Skeleton đồng bộ bố cục từng màn hình; luôn công bố `role="status"` ("Đang tải") cho trình đọc màn hình. */
@@ -263,6 +264,26 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
             <div key={i} className="flex min-h-14 flex-col justify-center gap-1.5 rounded-md border bg-card px-3.5 py-2">
               <Skeleton className="h-4 w-36" />
               <Skeleton className="h-3 w-16" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {variant === 'my-month' && (
+        // Cùng khung với danh sách ngày của My month: đầu cột, dòng tuần, rồi các dòng ngày; desktop có thêm cột của từng mốc.
+        <div className="divide-y overflow-hidden rounded-md border bg-card">
+          <div className="px-3.5 py-2.5 lg:py-5">
+            <Skeleton className="h-3 w-24" />
+          </div>
+          <div className="bg-muted px-3.5 py-2.5">
+            <Skeleton className="h-3 w-36" />
+          </div>
+          {Array.from({ length: 5 }, (_, i) => (
+            <div key={i} className="flex h-11 items-center gap-8 px-3.5">
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-4 w-12" />
+              <Skeleton className="h-4 w-12" />
+              <Skeleton className="hidden h-4 w-80 lg:block" />
             </div>
           ))}
         </div>

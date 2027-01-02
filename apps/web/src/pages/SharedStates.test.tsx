@@ -6,7 +6,7 @@ import { adminMe, meDto, memberMe } from '@/testing/me';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const ALL: MeDto['can'] = { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true };
+const ALL: MeDto['can'] = { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true, seeMyMonth: true };
 
 function expectNotFound() {
   expect(screen.getByRole('heading', { level: 1, name: 'Not found' })).toBeInTheDocument();
@@ -85,6 +85,7 @@ test.each([
   ['/tong-quan', 'seeReports', 'You do not have permission to view the overview.'],
   ['/bao-cao/ngay/2026-11-30', 'seeReports', 'You do not have permission to view this report.'],
   ['/chi-tiet-cham-cong?date=2026-12-07', 'seeAttendanceDetail', 'You do not have permission to view attendance details.'],
+  ['/cong-cua-toi?month=2026-12', 'seeMyMonth', 'My month is only for people who must punch in and out.'],
 ] satisfies [string, keyof MeDto['can'], string][])('%s thiếu quyền %s: Forbidden ngay, không gọi API của trang', async (path, flag, message) => {
   const mock = mockApi({ 'GET /api/me': () => json(meDto('Admin', { can: { ...ALL, [flag]: false } })) });
   renderRoute(path);

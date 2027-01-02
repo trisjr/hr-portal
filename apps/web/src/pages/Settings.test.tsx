@@ -741,12 +741,12 @@ describe('Điện thoại', () => {
     }));
 
   test.each([
-    ['Member', memberMe, ['Today', 'Logwork']],
-    ['Head', headMe, ['Today', 'Logwork', 'Overview', 'Attendance', 'Reports']],
-    ['Admin', adminMe, ['Today', 'Logwork', 'Overview', 'Approvals', 'More']],
+    ['Member', memberMe, ['Today', 'Logwork', 'My month']],
+    ['Head', headMe, ['Today', 'Logwork', 'My month', 'Overview', 'More']],
+    ['Admin', adminMe, ['Today', 'Logwork', 'My month', 'Overview', 'More']],
     ['CEO', ceoMe, ['Today', 'Logwork', 'Overview', 'Approvals', 'More']],
     ['owner', ownerMe, ['Today', 'Overview', 'Employees', 'Units', 'More']],
-  ])('thanh dưới của %s giữ nguyên, không có Settings', async (_, me, items) => {
+  ])('thanh dưới của %s: trang cá nhân trước, mục thừa nằm sau More, không có Settings', async (_, me, items) => {
     phone();
     await openSettings(me);
     expect(within(primaryNav()).getAllByRole('listitem').map((li) => li.textContent)).toEqual(items);

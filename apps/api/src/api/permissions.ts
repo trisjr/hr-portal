@@ -1,4 +1,5 @@
 import type { ViewerPermissions } from '@hr-portal/contract';
+import { canSeeMyMonth } from '../my-month/my-month.js';
 import { hasAdminRights } from '../shared/model/employee.js';
 import { audienceFor } from '../site/reports.js';
 import type { Viewer } from '../site/viewer.js';
@@ -12,5 +13,6 @@ export function permissionsOf(viewer: Viewer): ViewerPermissions {
     manageHrData: canManageEmployees(viewer),
     seeReports: audienceFor(viewer) !== null,
     seeAttendanceDetail: attendanceScope(viewer.employee) !== null,
+    seeMyMonth: canSeeMyMonth(viewer),
   };
 }

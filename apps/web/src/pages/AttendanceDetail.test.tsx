@@ -358,7 +358,7 @@ test('Head thấy trang và trạng thái trống khi ngày không có ai thuộ
 
 test('Head không có Unit (chỉ có seeAttendanceDetail): có mục trong nav và trạng thái trống, không phải Forbidden', async () => {
   const headNoUnitMe = meDto('Head', {
-    can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true },
+    can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true, seeMyMonth: true },
     employee: { personnelId: 'TNM011', fullName: 'Võ Head', role: 'Head', unit: null },
   });
   mockApi({ 'GET /api/me': () => json(headNoUnitMe), [range(DAY)]: () => json(EMPTY) });

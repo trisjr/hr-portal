@@ -1,6 +1,7 @@
 import type { MeDto } from '@hr-portal/contract';
 import BarChart3Icon from '~icons/solar/chart-2-linear';
 import Building2Icon from '~icons/solar/buildings-2-linear';
+import CalendarCheckIcon from '~icons/solar/calendar-check-linear';
 import CalendarDaysIcon from '~icons/solar/calendar-date-linear';
 import ChevronDownIcon from '~icons/solar/alt-arrow-down-linear';
 import ClipboardCheckIcon from '~icons/solar/clipboard-check-linear';
@@ -92,6 +93,9 @@ export function navItemsFor(me: MeDto): NavItem[] {
   if (me.employee !== null) {
     items.push({ to: '/logwork', label: 'Logwork', shortLabel: 'Logwork', group: 'Personal', Icon: ClipboardListIcon });
   }
+  if (can.seeMyMonth) {
+    items.push({ to: '/cong-cua-toi', label: 'My month', shortLabel: 'My month', group: 'Personal', Icon: CalendarCheckIcon });
+  }
   items.push({ to: '/cai-dat', label: 'Settings', shortLabel: 'Settings', group: 'Personal', Icon: SettingsIcon, sidebarOnly: true });
   if (can.seeReports) {
     items.push({ to: '/tong-quan', label: 'Overview', shortLabel: 'Overview', group: 'Management', Icon: OverviewIcon });
@@ -130,6 +134,7 @@ interface Crumb {
 function breadcrumbsFor(pathname: string): Crumb[] {
   if (pathname === '/') return [{ label: 'Today' }];
   if (pathname === '/logwork' || pathname.startsWith('/logwork/')) return [{ label: 'Logwork' }];
+  if (pathname === '/cong-cua-toi') return [{ label: 'My month' }];
   if (pathname === '/cai-dat') return [{ label: 'Settings' }];
   if (pathname === '/tong-quan') return [{ label: 'Overview' }];
   if (pathname === '/duyet') return [{ label: 'Approvals' }];

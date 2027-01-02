@@ -9,6 +9,7 @@ import { AttendanceDetailPage } from './pages/AttendanceDetail';
 import { EmployeesPage } from './pages/Employees';
 import { HolidaysPage } from './pages/Holidays';
 import { LogworkMonthRedirect, LogworkPage } from './pages/Logwork';
+import { MyMonthPage } from './pages/my-month/MyMonthPage';
 import { NotFoundPage } from './pages/NotFound';
 import { OverviewPage } from './pages/overview/OverviewPage';
 import { DayReportPage, ReportRedirect, WeekReportPage } from './pages/Report';
@@ -24,6 +25,7 @@ export const routes: RouteObject[] = [
       { path: '/', element: <TodayPage /> },
       { path: '/logwork', element: <LogworkPage /> },
       { path: '/logwork/:month', element: <LogworkMonthRedirect /> },
+      { path: '/cong-cua-toi', element: <MyMonthPage /> },
       { path: '/cai-dat', element: <SettingsPage /> },
       { path: '/duyet', element: <ApprovalsPage /> },
       { path: '/duyet/:id', element: <ApprovalPage /> },

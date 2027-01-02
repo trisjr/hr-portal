@@ -1,7 +1,7 @@
 // `MeDto` mẫu theo người xem, dùng chung cho test và các trang dev ở `src/dev`. Chỉ `import type` từ contract, không
 // import thư viện test và không đọc đồng hồ, để trang dev dùng được.
 import type { MeDto } from '@hr-portal/contract';
-import { ALL_RIGHTS, HEAD_RIGHTS, NO_RIGHTS, OWNER_RIGHTS } from '@/test-permissions';
+import { ALL_RIGHTS, CEO_RIGHTS, HEAD_RIGHTS, MEMBER_RIGHTS, OWNER_RIGHTS } from '@/test-permissions';
 
 /** Người xem: vai trong hồ sơ nhân viên, hoặc owner không có hồ sơ. */
 export type Viewer = 'Member' | 'Head' | 'Admin' | 'CEO' | 'owner';
@@ -10,7 +10,7 @@ const DEFAULTS: Record<Viewer, MeDto> = {
   Member: {
     upn: 'a@x.vn',
     isOwner: false,
-    can: NO_RIGHTS,
+    can: MEMBER_RIGHTS,
     employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Member', unit: null },
   },
   Head: {
@@ -28,7 +28,7 @@ const DEFAULTS: Record<Viewer, MeDto> = {
   CEO: {
     upn: 'ceo@x.vn',
     isOwner: false,
-    can: ALL_RIGHTS,
+    can: CEO_RIGHTS,
     employee: { personnelId: 'TNM030', fullName: 'Ngô CEO', role: 'CEO', unit: null },
   },
   // Owner không có hồ sơ nhân viên: không có SSE, không quyết được đơn, không vào được Attendance detail.

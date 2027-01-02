@@ -28,13 +28,13 @@ describe('contract DTO types', () => {
     const owner: MeDto = {
       upn: 'a@b.c',
       isOwner: true,
-      can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false },
+      can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false, seeMyMonth: false },
       employee: null,
     };
     const member: MeDto = {
       upn: 'a@b.c',
       isOwner: false,
-      can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true },
+      can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: true, seeMyMonth: true },
       employee: { personnelId: 'E1', fullName: 'A', role: 'Head', unit: null },
     };
     expectTypeOf(owner.employee).toEqualTypeOf<MeDto['employee']>();
@@ -46,6 +46,7 @@ describe('contract DTO types', () => {
       manageHrData: boolean;
       seeReports: boolean;
       seeAttendanceDetail: boolean;
+      seeMyMonth: boolean;
     }>();
   });
 

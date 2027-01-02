@@ -33,7 +33,7 @@ Công cụ nội bộ viết riêng cho quy tắc tính công của Tenomad (ca,
 
 ## Capabilities and Constraints
 
-- Trang hiện có: Hôm nay (chấm công), Duyệt đơn và chi tiết đơn, Chấm hộ, Xuất công, Nhân viên (thêm, sửa, nhập CSV/Excel), Báo cáo ngày và tuần, 403, 404. Mỗi trang chỉ hiện theo vai.
+- Trang hiện có: Hôm nay (chấm công), Công của tôi (công của chính mình theo tháng, chỉ xem), Duyệt đơn và chi tiết đơn, Chấm hộ, Xuất công, Nhân viên (thêm, sửa, nhập CSV/Excel), Báo cáo ngày và tuần, 403, 404. Mỗi trang chỉ hiện theo vai.
 - Chấm công phải xong trong một chạm; không chèn bước phụ cản việc bấm mốc.
 - Copy giao diện chỉ viết tiếng Anh. Route URL và tài liệu nội bộ vẫn là tiếng Việt.
 - Chỉ dùng nội bộ Tenomad: một công ty, không đa tenant, không bán.

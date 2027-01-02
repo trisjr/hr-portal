@@ -8,8 +8,8 @@ import { AppShell } from './app-shell';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const NONE: MeDto['can'] = { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false };
-const ALL: MeDto['can'] = { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true };
+const NONE: MeDto['can'] = { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false, seeMyMonth: false };
+const ALL: MeDto['can'] = { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true, seeMyMonth: true };
 
 /** Người xem có hồ sơ nhân viên, mô tả bằng quyền server gửi; vai trong hồ sơ không ảnh hưởng nav. */
 const viewer = (can: Partial<MeDto['can']> = {}): MeDto => meDto('Member', { can: { ...NONE, ...can } });
@@ -50,8 +50,16 @@ test('seeAttendanceDetail mở Attendance detail', async () => {
   expect(await renderShell(viewer({ seeAttendanceDetail: true }))).toEqual(['Today', 'Logwork', 'Settings', 'Attendance detail']);
 });
 
-test('đủ mọi quyền: mười ba mục theo thứ tự nhóm', async () => {
-  expect(await renderShell(viewer(ALL))).toEqual(['Today', 'Logwork', 'Settings', 'Overview', 'Approvals', 'Attendance detail', 'Proxy punch', 'Export timesheet', 'Employees', 'Units', 'Holidays', 'Logwork projects', 'Reports']);
+test('seeMyMonth mở My month ngay sau Logwork, trỏ tới /cong-cua-toi', async () => {
+  expect(await renderShell(viewer({ seeMyMonth: true }), '/cong-cua-toi?month=2026-11')).toEqual(['Today', 'Logwork', 'My month', 'Settings']);
+  const link = within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('link', { name: 'My month' });
+  expect(link).toHaveAttribute('href', '/cong-cua-toi');
+  expect(link).toHaveAttribute('aria-current', 'page');
+  expect(within(screen.getByRole('navigation', { name: 'breadcrumb' })).getByText('My month')).toBeInTheDocument();
+});
+
+test('đủ mọi quyền: mười bốn mục theo thứ tự nhóm', async () => {
+  expect(await renderShell(viewer(ALL))).toEqual(['Today', 'Logwork', 'My month', 'Settings', 'Overview', 'Approvals', 'Attendance detail', 'Proxy punch', 'Export timesheet', 'Employees', 'Units', 'Holidays', 'Logwork projects', 'Reports']);
 });
 
 test('Attendance detail trỏ tới /chi-tiet-cham-cong, breadcrumb Attendance detail', async () => {
@@ -87,7 +95,7 @@ test('Logwork trỏ tới /logwork, đang chọn ở mọi tháng, breadcrumb Lo
 test('Settings là mục cuối của nhóm Personal', async () => {
   await renderShell(viewer(ALL));
   const personal = screen.getByText('Personal').closest('[data-sidebar="group"]') as HTMLElement;
-  expect(within(personal).getAllByRole('link').map((a) => a.textContent)).toEqual(['Today', 'Logwork', 'Settings']);
+  expect(within(personal).getAllByRole('link').map((a) => a.textContent)).toEqual(['Today', 'Logwork', 'My month', 'Settings']);
 });
 
 test('mục của trang đang mở có aria-current, hiển thị breadcrumb', async () => {

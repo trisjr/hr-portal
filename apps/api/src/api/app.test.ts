@@ -42,7 +42,7 @@ test('GET /api/me với owner không có trong HR_Employees: isOwner true, emplo
     clickUpArchiveEnabled: false,
     logworkMcpEnabled: false,
     timesheetSyncEnabled: false,
-    can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false },
+    can: { adminRights: false, manageHrData: true, seeReports: true, seeAttendanceDetail: false, seeMyMonth: false },
     employee: null,
   });
 });
@@ -50,16 +50,18 @@ test('GET /api/me với owner không có trong HR_Employees: isOwner true, emplo
 describe('GET /api/me: quyền của người xem (can)', () => {
   const OWNER_MEMBER = 'tnm001@tenomad.test';
   const HEAD_NO_UNIT = 'tnm019@tenomad.test';
-  const none = { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false };
+  const none = { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false, seeMyMonth: false };
+  // CEO của fixture không phải chấm công, nên không có Công của tôi.
+  const all = { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true };
 
   test.each([
-    ['Member', 'tnm003@tenomad.test', none],
-    ['Head có Unit', 'tnm010@tenomad.test', { ...none, seeReports: true, seeAttendanceDetail: true }],
-    ['Head không có Unit', HEAD_NO_UNIT, { ...none, seeAttendanceDetail: true }],
-    ['Admin', 'tnm020@tenomad.test', { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true }],
-    ['CEO', 'tnm030@tenomad.test', { adminRights: true, manageHrData: true, seeReports: true, seeAttendanceDetail: true }],
+    ['Member', 'tnm003@tenomad.test', { ...none, seeMyMonth: true }],
+    ['Head có Unit', 'tnm010@tenomad.test', { ...none, seeReports: true, seeAttendanceDetail: true, seeMyMonth: true }],
+    ['Head không có Unit', HEAD_NO_UNIT, { ...none, seeAttendanceDetail: true, seeMyMonth: true }],
+    ['Admin', 'tnm020@tenomad.test', { ...all, seeMyMonth: true }],
+    ['CEO', 'tnm030@tenomad.test', { ...all, seeMyMonth: false }],
     ['owner không có hồ sơ nhân viên', OWNER_EMAIL, { ...none, manageHrData: true, seeReports: true }],
-    ['owner có hồ sơ Member', OWNER_MEMBER, { ...none, manageHrData: true, seeReports: true }],
+    ['owner có hồ sơ Member', OWNER_MEMBER, { ...none, manageHrData: true, seeReports: true, seeMyMonth: true }],
   ])('%s', async (_viewer, upn, can) => {
     const head = FIXTURE_EMPLOYEES.find((e) => e.personnelId === 'TNM010')!;
     const headNoUnit = { ...head, personnelId: 'TNM019', fullName: 'Head không Unit', email: HEAD_NO_UNIT, unit: null };
@@ -122,7 +124,7 @@ test('GET /api/me với UPN không khớp ai và không phải owner: employee n
     clickUpArchiveEnabled: false,
     logworkMcpEnabled: false,
     timesheetSyncEnabled: false,
-    can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false },
+    can: { adminRights: false, manageHrData: false, seeReports: false, seeAttendanceDetail: false, seeMyMonth: false },
     employee: null,
   });
 });
