@@ -14,9 +14,9 @@ import { logworkDraftDto, logworkEntryDto } from './serialize.js';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Tháng `YYYY-MM` trên đường dẫn; sai định dạng thì `null`. */
+/** Tháng `YYYY-MM` trên đường dẫn; sai định dạng, hay năm ngoài 2000–2099 (hàm ngày và Postgres không tính được mọi năm), thì `null`. */
 export function parseMonth(s: string): MonthRef | null {
-  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(s);
+  const m = /^(20\d{2})-(0[1-9]|1[0-2])$/.exec(s);
   return m === null ? null : { year: Number(m[1]), month: Number(m[2]) };
 }
 

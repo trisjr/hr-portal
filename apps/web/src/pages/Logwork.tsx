@@ -53,9 +53,9 @@ import { Forbidden } from './Forbidden';
 import { NotFoundPage } from './NotFound';
 
 /** `YYYY-MM`, khớp `parseMonth` của API. */
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const MONTH = /^20\d{2}-(0[1-9]|1[0-2])$/;
 /** `YYYY-Www`: tuần ISO, cùng tuần với Bản lưu ClickUp. */
-const WEEK = /^\d{4}-W\d{2}$/;
+const WEEK = /^20\d{2}-W\d{2}$/;
 
 const thisWeek = () => isoWeekOf(todayVn());
 

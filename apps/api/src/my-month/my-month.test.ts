@@ -29,11 +29,13 @@ describe('GET /api/my-month/:month: ai xem được', () => {
 });
 
 describe('GET /api/my-month/:month: tháng', () => {
-  test('tháng sai dạng: 404', async () => {
+  test('tháng sai dạng hoặc năm ngoài 2000–2099: 404, Logwork cũng vậy', async () => {
     const s = myMonthSetup('2026-12-07', '09:00');
-    for (const month of ['2026-13', '2026-1', '12-2026', 'abc']) {
+    for (const month of ['2026-13', '2026-1', '12-2026', 'abc', '0000-05', '1999-12', '2100-01', '9999-12']) {
       expect((await s.get(`/api/my-month/${month}`, MEMBER)).status).toBe(404);
+      expect((await s.get(`/api/logwork/${month}`, MEMBER)).status).toBe(404);
     }
+    for (const month of ['2000-01', '2099-12']) expect((await s.myMonth(month)).days).toEqual([]);
   });
 
   test('tháng đầu xem được là tháng muộn hơn giữa GoLiveDate và ngày bắt đầu làm việc', async () => {

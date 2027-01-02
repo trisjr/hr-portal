@@ -20,7 +20,8 @@ import { IssuesBlock } from './Issues';
 import { SummaryBlock } from './Summary';
 
 const PATH = '/cong-cua-toi';
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+/** `YYYY-MM`, khớp `parseMonth` của API. */
+const MONTH = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const SIGNALS = ['today'] as const;
 
 const previousMonth = (month: string) => addDays(`${month}-01`, -1).slice(0, 7);

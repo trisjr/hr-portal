@@ -104,7 +104,7 @@ test('không tiến quá tháng này; tháng cũ có link về tháng này', asy
   expect(main().queryByRole('link', { name: 'This month' })).not.toBeInTheDocument();
 });
 
-test.each(['2026-13', '2026-1', 'abc'])('tháng sai dạng %s: trang Not found, không gọi API', async (month) => {
+test.each(['2026-13', '2026-1', 'abc', '0000-05', '9999-12'])('tháng sai dạng %s: trang Not found, không gọi API', async (month) => {
   const mock = setup({});
   renderAt(`/cong-cua-toi?month=${month}`);
   expect(await screen.findByRole('heading', { level: 1, name: 'Not found' })).toBeInTheDocument();
