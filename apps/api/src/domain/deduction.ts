@@ -6,3 +6,8 @@ const DEDUCTION_PER_TIER = 0.25;
 export function monthlyDeduction(totalShortfallMinutes: number): number {
   return Math.floor((totalShortfallMinutes + TIER_MINUTES / 2) / TIER_MINUTES) * DEDUCTION_PER_TIER;
 }
+
+/** Số phút thiếu hụt còn được thêm trước khi `monthlyDeduction` lên bậc sau; thêm đúng chừng đó là lên bậc. */
+export function minutesToNextDeduction(totalShortfallMinutes: number): number {
+  return TIER_MINUTES - ((totalShortfallMinutes + TIER_MINUTES / 2) % TIER_MINUTES);
+}

@@ -3,7 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '@/App';
-import { dayDto, myMonthDto, NO_PUNCH, punch } from '@/pages/my-month/testing';
+import { dayDto, myMonthDto, NO_PUNCH, punch, summaryDto } from '@/pages/my-month/testing';
 import { SessionProvider } from '@/session';
 import { meDto } from '@/testing/me';
 import '@/styles/index.css';
@@ -62,7 +62,19 @@ const DAYS: MyMonthDayDto[] = [
   dayDto(d(1)),
 ];
 
-const page = (month: string): MyMonthDto => myMonthDto({ month, closed: state === 'closed', days: month === MONTH && state !== 'empty' ? DAYS : [] });
+/** Khớp với `DAYS`; tháng trống thì mọi số là 0. Tháng đã chốt không có số phút tới bậc sau và Ân hạn. */
+const summary = (empty: boolean) =>
+  summaryDto({
+    ...(empty
+      ? { workdays: { X: 0, P: 0, 'Ô': 0, KL: 0, L: 0, Ro: 0 } }
+      : { workdays: { X: 11, P: 1, 'Ô': 0.5, KL: 1, L: 1, Ro: 1.5 }, pendingShifts: 2, monthlyShortfall: 409, monthlyDeduction: 0.75, minutesToNextDeduction: 11 }),
+    ...(state === 'closed' ? { minutesToNextDeduction: null, weeklyGrace: null } : {}),
+  });
+
+const page = (month: string): MyMonthDto => {
+  const empty = month !== MONTH || state === 'empty';
+  return myMonthDto({ month, closed: state === 'closed', summary: summary(empty), days: empty ? [] : DAYS });
+};
 
 const me = meDto('Member', {
   upn: 'anh@tenomad.vn',

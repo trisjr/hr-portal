@@ -1,5 +1,6 @@
 import type { MonthRows } from '../export/columns.js';
 import type { DayFact } from '../reports/facts.js';
+import type { MonthRef } from '../reports/weeks.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { ReportDataset } from '../shared/ports/reports.js';
 
@@ -8,6 +9,10 @@ import type { ReportDataset } from '../shared/ports/reports.js';
  */
 export interface MyMonthContext {
   employee: Employee;
+  month: MonthRef;
+  now: Date;
+  /** Đã qua giờ chốt của `month`. */
+  closed: boolean;
   /**
    * Dữ liệu của bảng công tháng đó. `employees` chỉ có `employee`; bản ghi, đơn và log vẫn là của mọi người, nên khối đọc
    * thẳng từ đây phải lọc theo `employee`.

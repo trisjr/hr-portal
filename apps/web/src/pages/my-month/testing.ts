@@ -1,5 +1,5 @@
 // Chỉ test dùng: dữ liệu mẫu cho các test của trang My month, mỗi khối một file test.
-import type { MyMonthDayDto, MyMonthDto, MyMonthPunchDto, MyMonthShiftDto } from '@hr-portal/contract';
+import type { MyMonthDayDto, MyMonthDto, MyMonthPunchDto, MyMonthShiftDto, MyMonthSummaryDto } from '@hr-portal/contract';
 
 /** Mốc lúc `hhmm` giờ VN ngày `date`. */
 export const punch = (date: string, hhmm: string, over: Partial<MyMonthPunchDto> = {}): MyMonthPunchDto => ({
@@ -29,6 +29,19 @@ export function dayDto(
   };
 }
 
+/** Tóm tắt của tháng có một ngày công đủ, không thiếu phút nào, Ân hạn tuần này còn. */
+export function summaryDto(over: Partial<MyMonthSummaryDto> = {}): MyMonthSummaryDto {
+  return {
+    workdays: { X: 1, P: 0, 'Ô': 0, KL: 0, L: 0, Ro: 0 },
+    pendingShifts: 0,
+    monthlyShortfall: 0,
+    monthlyDeduction: 0,
+    minutesToNextDeduction: 60,
+    weeklyGrace: 'AVAILABLE',
+    ...over,
+  };
+}
+
 /** Tháng 12/2026, chưa chốt, xem lại được tới tháng 10/2026, có một ngày công. */
 export function myMonthDto(over: Partial<MyMonthDto> = {}): MyMonthDto {
   return {
@@ -36,6 +49,7 @@ export function myMonthDto(over: Partial<MyMonthDto> = {}): MyMonthDto {
     firstMonth: '2026-10',
     closesAt: '2027-01-01T03:30:00.000Z',
     closed: false,
+    summary: summaryDto(),
     days: [dayDto('2026-12-09')],
     ...over,
   };

@@ -1063,6 +1063,22 @@ export interface MyMonthDayDto {
   shortfallMinutes: number;
 }
 
+/** Số của tháng trên trang Công của tôi: đúng dòng của người xem trong bảng công nếu xuất lúc này. */
+export interface MyMonthSummaryDto {
+  /** Số công theo mã, mỗi ca 0.5. `X` là công đi làm, chưa trừ `monthlyDeduction`. */
+  workdays: Record<'X' | 'P' | 'Ô' | 'KL' | 'L' | 'Ro', number>;
+  /** Số ca `Pending`: chưa vào mã nào ở `workdays`. */
+  pendingShifts: number;
+  /** Phút thiếu hụt lũy kế: tổng `shortfallMinutes` của các ngày. */
+  monthlyShortfall: number;
+  /** Công bị trừ, bội số của 0.25. */
+  monthlyDeduction: number;
+  /** Số phút còn lại tới bậc trừ công sau; `null` khi tháng đã chốt. */
+  minutesToNextDeduction: number | null;
+  /** Ân hạn của tuần chứa hôm nay: còn, đơn đang chờ Admin quyết, hay đã dùng; `null` khi không xem tháng này. */
+  weeklyGrace: 'AVAILABLE' | 'WAITING' | 'USED' | null;
+}
+
 /**
  * Trang Công của tôi (`GET /api/my-month/:month`, `month` dạng `YYYY-MM`): luôn là tháng của chính người xem. Mỗi khối của
  * trang là một trường.
@@ -1076,6 +1092,8 @@ export interface MyMonthDto {
   closesAt: IsoDateTime;
   /** Đã qua `closesAt`: bảng công của HR là bản cuối cùng. */
   closed: boolean;
+  /** `null`: bảng công của tháng không có dòng của người xem (tháng trước ngày vào làm). */
+  summary: MyMonthSummaryDto | null;
   /** Các ngày bảng công có mã hoặc ca `Pending`, mới nhất trước. */
   days: MyMonthDayDto[];
 }
