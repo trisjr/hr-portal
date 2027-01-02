@@ -29,9 +29,11 @@ export function daysBlock(c: MyMonthContext): MyMonthDayDto[] {
     const shiftDto = (shift: ShiftFact): MyMonthShiftDto | null => {
       const code = cells[cellKey(Number(fact.date.slice(8)), shift.shift)]?.code ?? null;
       if (code === null || code === '—') return null;
+      // Ca nghỉ phép không có phút muộn nào để tính, dù có mốc In; `earlyMinutes` của ca đó vốn đã là 0.
+      const onLeave = code === 'P' || code === 'Ô' || code === 'KL';
       return {
         code: code === 'Pending' ? 'PENDING' : code,
-        lateMinutes: shift.lateMinutes,
+        lateMinutes: onLeave ? 0 : shift.lateMinutes,
         earlyMinutes: shift.earlyMinutes,
         in: punchDto(record, slotOf('CHECK_IN', shift.shift)),
         out: punchDto(record, slotOf('CHECK_OUT', shift.shift)),

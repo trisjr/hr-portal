@@ -124,6 +124,19 @@ test('tháng đã chốt ghi giờ chốt và bảng công của HR là bản cu
   expect(screen.queryByText(/final version/)).not.toBeInTheDocument();
 });
 
+test('tháng đã chốt mà không có ngày nào vẫn ghi giờ chốt; tháng trước tháng đầu tiên xem được thì không', async () => {
+  const empty = { closed: true, closesAt: '2026-11-01T03:30:00.000Z', issues: undefined, days: [] };
+  setup({
+    'GET /api/my-month/2026-10': () => json(monthOf('2026-10', empty)),
+    'GET /api/my-month/2026-09': () => json(monthOf('2026-09', { ...empty, closesAt: '2026-10-01T03:30:00.000Z', summary: null })),
+  });
+  const router = renderAt('/cong-cua-toi?month=2026-10');
+  expect(await screen.findByText("October 2026 closed on 01/11/2026 10:30. HR's timesheet is the final version.")).toBeInTheDocument();
+  await act(() => router.navigate('/cong-cua-toi?month=2026-09'));
+  await screen.findByText('No attendance in September 2026');
+  expect(screen.queryByText(/final version/)).not.toBeInTheDocument();
+});
+
 test('tín hiệu today, tab hiện lại và có mạng lại: tải lại ngầm', async () => {
   const days = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'].map((d) => myMonthDto({ days: [dayDto(d)] }));
   let calls = 0;

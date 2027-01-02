@@ -100,7 +100,7 @@ function MyMonthContent({ month }: { month: string }) {
         title="My month"
         compact
         description={
-          data !== null && data.closed && data.days.length > 0
+          data !== null && data.closed && month >= data.firstMonth
             ? `${formatMonth(month)} closed on ${formatDateTime(data.closesAt)}. HR's timesheet is the final version.`
             : "Your own attendance, with the same codes and minutes as HR's timesheet."
         }

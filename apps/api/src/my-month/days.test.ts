@@ -119,6 +119,16 @@ describe('số phút của ngày', () => {
     expect(await codes(s, MON)).toEqual(['Ro', 'X']);
     expect(await minutes(s, MON)).toEqual({ morning: [40, 0], afternoon: [0, 30], shortfallMinutes: 30 });
   });
+
+  test.each(['P', 'Ô', 'KL'] as const)('ca đã bấm mốc rồi thành nghỉ phép %s: giữ giờ thật, không có phút muộn hay về sớm', async (type) => {
+    const s = myMonthSetup(MON, '08:00');
+    await s.punchDay(MON, { ...FULL_DAY, inMorning: '08:40', outMorning: '11:30' }, { outMorning: 'Mệt' });
+    s.h.repos.leaves.seed([{ personnelId: 'TNM001', date: parseLocalDate(MON), type, half: 'MORNING' }]);
+    await s.h.cache.refresh();
+    expect(await codes(s, MON)).toEqual([type, 'X']);
+    expect((await s.day(MON)).shifts.MORNING.in.time).toBe(vn(MON, '08:40').toISOString());
+    expect(await minutes(s, MON)).toEqual({ morning: [0, 0], afternoon: [0, 0], shortfallMinutes: 0 });
+  });
 });
 
 describe('mốc', () => {
