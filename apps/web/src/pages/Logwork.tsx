@@ -43,7 +43,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { EntryBody, EntryRow, entryKey, LineDialog, LineForm, ROW_ACTION } from '@/components/view-cards/LogworkEditor';
 import { busyProps, type Act } from '@/components/view-cards/shared';
-import { addDays, formatDate, formatDateTime, formatLongDate, formatWeekday, isoWeekOf, mondayOf, plural, todayVn, weekdayIndex } from '@/lib/format';
+import { addDays, formatDate, formatDateTime, formatLongDate, formatShortDate, formatWeekday, isoWeekOf, mondayOf, plural, todayVn, weekdayIndex } from '@/lib/format';
 import { useAction } from '@/lib/use-action';
 import { type ApiState, useApi } from '@/lib/use-api';
 import { useLiveReload } from '@/lib/use-live-reload';
@@ -72,8 +72,6 @@ function mondayOfWeek(week: string): string | null {
   const monday = addDays(mondayOf(`${week.slice(0, 4)}-01-04`), (Number(week.slice(6)) - 1) * 7);
   return isoWeekOf(monday) === week ? monday : null;
 }
-
-const dayMonth = (date: string) => `${date.slice(8)}/${date.slice(5, 7)}`;
 
 type DayTone = 'logged' | 'missing' | 'pending' | 'none' | 'leave' | 'off';
 
@@ -592,7 +590,7 @@ function WeekPager({ week, monday, person }: { week: string; monday: string; per
         </Link>
       </Button>
       <p className="px-1.5 font-mono text-sm font-semibold whitespace-nowrap tabular-nums">
-        {dayMonth(monday)} – {dayMonth(addDays(monday, 6))}
+        {formatShortDate(monday)} – {formatShortDate(addDays(monday, 6))}
       </p>
       {week < current ? (
         <Button asChild variant="outline" size="icon" className={pager}>

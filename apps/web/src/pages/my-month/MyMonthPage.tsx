@@ -9,7 +9,7 @@ import { ApiHttpError } from '@/api';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState, LoadingState } from '@/components/ui/states';
-import { addDays, formatDateTime, formatMonth, todayVn } from '@/lib/format';
+import { addDays, formatDateTime, formatMonth, nextMonth, todayVn } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
 import { useLiveReload } from '@/lib/use-live-reload';
 import { useMe } from '@/session';
@@ -24,7 +24,6 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const SIGNALS = ['today'] as const;
 
 const previousMonth = (month: string) => addDays(`${month}-01`, -1).slice(0, 7);
-const nextMonth = (month: string) => addDays(`${month}-28`, 4).slice(0, 7);
 
 /** Nút sang tháng `to`; `null` là hết chỗ đi: nút vẫn đứng đó nhưng khóa. */
 function PagerButton({ to, label, children }: { to: string | null; label: string; children: ReactNode }) {

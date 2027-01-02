@@ -76,7 +76,7 @@ describe('ca vắng', () => {
 
   test('quyết Ro: vắng không phép, khác với ca thiếu mốc cũng ra Ro', async () => {
     const absent = await absentDay('Ro');
-    expect(await absent.codes()).toEqual(['Ro', 'Pending']);
+    expect(await absent.codes()).toEqual(['Ro', 'PENDING']);
     expect(await absent.decisions()).toEqual([{ result: 'ABSENT_UNEXCUSED', shift: 'MORNING', note: null }]);
 
     const missing = setup();
@@ -135,7 +135,7 @@ describe('ca vắng', () => {
 
   test('chưa quyết, để Pending, hoặc mở lại: chưa có kết quả nào', async () => {
     const s = await absentDay('pending');
-    expect(await s.codes()).toEqual(['Pending', 'Pending']);
+    expect(await s.codes()).toEqual(['PENDING', 'PENDING']);
     expect(await s.decisions()).toEqual([]);
     const absent = await s.request('ABSENT_SHIFT', 'MORNING');
     await s.decideAbsentShift(absent, 'Ro', { fullDay: true });
@@ -157,7 +157,7 @@ describe('ca vắng', () => {
     const s = await absentDay('Ro');
     await s.proxy(MON, 'inMorning', '08:00', 'quên bấm');
     await s.proxy(MON, 'outMorning', '12:00', 'quên bấm');
-    expect(await s.codes()).toEqual(['X', 'Pending']);
+    expect(await s.codes()).toEqual(['X', 'PENDING']);
     expect(await s.decisions()).toEqual([]);
   });
 });

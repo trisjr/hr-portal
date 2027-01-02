@@ -1,20 +1,15 @@
 import type { AttendanceIssueDto, AttendanceIssueGroupDto } from '@hr-portal/contract';
+import { slotOf } from '../bot/punches.js';
 import { punchClosesAt } from '../domain/shift.js';
 import { monthClosesAt, monthOf, openRange } from '../jobs/schedule.js';
 import { datasetCalendar } from '../reports/dataset-loader.js';
 import { buildFacts, type DayFact, type ShiftFact } from '../reports/facts.js';
 import { isMissingEntry } from '../reports/metrics/day-status.js';
-import type { PunchSlot, ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import { isOpenRequest } from '../shared/model/request.js';
 import type { ShiftConfig } from '../shared/ports/attendance-rules.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
-
-const SLOTS: Record<ShiftName, { in: PunchSlot; out: PunchSlot }> = {
-  MORNING: { in: 'inMorning', out: 'outMorning' },
-  AFTERNOON: { in: 'inAfternoon', out: 'outAfternoon' },
-};
 
 /** Điểm của một ca, `null` khi không có: ca vắng Admin chưa quyết, không thì ca thiếu mốc. */
 function shiftIssue(f: DayFact, s: ShiftFact, now: Date, shifts: ShiftConfig): AttendanceIssueDto | null {
@@ -26,8 +21,8 @@ function shiftIssue(f: DayFact, s: ShiftFact, now: Date, shifts: ShiftConfig): A
     return { kind: 'absentShift', date, shift, checkInClosesAt: now < closesAt ? closesAt.toISOString() : null };
   }
   if (!isMissingEntry(s)) return null;
-  const slots = SLOTS[shift];
-  return { kind: 'missingEntry', date, shift, slots: [...(s.hasIn ? [] : [slots.in]), ...(s.hasOut ? [] : [slots.out])] };
+  const slots = [...(s.hasIn ? [] : [slotOf('CHECK_IN', shift)]), ...(s.hasOut ? [] : [slotOf('CHECK_OUT', shift)])];
+  return { kind: 'missingEntry', date, shift, slots };
 }
 
 /**

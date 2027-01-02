@@ -68,14 +68,14 @@ describe('ngày nào có dòng', () => {
 });
 
 describe('ca chưa có mã', () => {
-  test('ca còn mở hôm nay và ca vắng chờ Admin quyết là Pending', async () => {
+  test('ca còn mở hôm nay và ca vắng chờ Admin quyết là PENDING', async () => {
     const s = myMonthSetup(MON, '08:00');
     await s.punchDay(MON, { inMorning: '08:00', outMorning: '12:00' });
     await s.jumpTo(MON, '14:30');
-    expect(await codes(s, MON)).toEqual(['X', 'Pending']);
+    expect(await codes(s, MON)).toEqual(['X', 'PENDING']);
     await s.jumpTo(TUE, '09:00');
-    expect(await codes(s, MON)).toEqual(['X', 'Pending']);
-    expect(await codes(s, TUE)).toEqual(['Pending', 'Pending']);
+    expect(await codes(s, MON)).toEqual(['X', 'PENDING']);
+    expect(await codes(s, TUE)).toEqual(['PENDING', 'PENDING']);
   });
 });
 

@@ -6,7 +6,7 @@ import { Fragment, useId, useState, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/states';
 import { useWide } from '@/hooks/use-wide';
-import { addDays, formatMonth, formatShortDay, formatTime, isoWeekOf, mondayOf } from '@/lib/format';
+import { addDays, formatMonth, formatShortDate, formatShortDay, formatTime, isoWeekOf, mondayOf } from '@/lib/format';
 import { SHIFT_LABELS, SHIFT_STATUS_BADGES } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import { DecisionList, DecisionMark } from './Decisions';
@@ -19,14 +19,12 @@ interface Week {
   days: MyMonthDayDto[];
 }
 
-const dayMonth = (date: string) => `${date.slice(8)}/${date.slice(5, 7)}`;
-
 /** Gom `days` (mới nhất trước) theo tuần ISO, giữ thứ tự. */
 function weeksOf(days: MyMonthDayDto[]): Week[] {
   const weeks: Week[] = [];
   for (const day of days) {
     const monday = mondayOf(day.date);
-    const label = `${isoWeekOf(day.date).slice(5)} · ${dayMonth(monday)} – ${dayMonth(addDays(monday, 6))}`;
+    const label = `${isoWeekOf(day.date).slice(5)} · ${formatShortDate(monday)} – ${formatShortDate(addDays(monday, 6))}`;
     const last = weeks.at(-1);
     if (last?.label === label) last.days.push(day);
     else weeks.push({ label, days: [day] });
@@ -40,7 +38,7 @@ const measuredMinutes = ({ shifts }: MyMonthDayDto) => SHIFTS.reduce((sum, s) =>
 /** Mã của ca như bảng công; ca chưa có mã ghi bằng chữ "Pending". */
 function CodeMark({ code }: { code: MyMonthShiftDto['code'] }) {
   if (code === 'X') return <Badge variant="quiet">X</Badge>;
-  if (code === 'Pending') return <Badge variant="outline">Pending</Badge>;
+  if (code === 'PENDING') return <Badge variant="outline">Pending</Badge>;
   return <Badge variant={SHIFT_STATUS_BADGES[code].variant}>{code}</Badge>;
 }
 

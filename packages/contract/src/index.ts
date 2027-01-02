@@ -1049,9 +1049,9 @@ export interface MyMonthPunchDto {
 
 /** Một ca trên trang Công của tôi. */
 export interface MyMonthShiftDto {
-  /** Mã của ca trong bảng công; `Pending`: ca còn mở hoặc chờ quyết. */
-  code: 'X' | 'P' | 'Ô' | 'KL' | 'L' | 'Ro' | 'Pending';
-  /** Phút muộn đo từ mốc In, 0 khi trong 15 phút đầu ca. */
+  /** Mã của ca trong bảng công; `PENDING`: ca còn mở hoặc chờ quyết (bảng công ghi chữ `Pending`). */
+  code: 'X' | 'P' | 'Ô' | 'KL' | 'L' | 'Ro' | 'PENDING';
+  /** Phút muộn đo từ mốc In; 0 khi trong 15 phút đầu ca, và ở ca nghỉ phép. */
   lateMinutes: number;
   earlyMinutes: number;
   in: MyMonthPunchDto;
@@ -1095,7 +1095,7 @@ export interface MyMonthDayDto {
 export interface MyMonthSummaryDto {
   /** Số công theo mã, mỗi ca 0.5. `X` là công đi làm, chưa trừ `monthlyDeduction`. */
   workdays: Record<'X' | 'P' | 'Ô' | 'KL' | 'L' | 'Ro', number>;
-  /** Số ca `Pending`: chưa vào mã nào ở `workdays`. */
+  /** Số ca `PENDING`: chưa vào mã nào ở `workdays`. */
   pendingShifts: number;
   /** Phút thiếu hụt lũy kế: tổng `shortfallMinutes` của các ngày. */
   monthlyShortfall: number;

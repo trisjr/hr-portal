@@ -30,13 +30,13 @@ const blank = (day: number, morning: MyMonthShiftDto['code'], afternoon = mornin
 const DAYS: MyMonthDayDto[] = [
   // Hôm nay: ca sáng chờ Admin xét Ân hạn, ca chiều đang mở.
   dayDto(d(22), {
-    morning: { code: 'Pending', lateMinutes: 20, in: punch(d(22), '08:20') },
-    afternoon: { code: 'Pending', out: NO_PUNCH },
+    morning: { code: 'PENDING', lateMinutes: 20, in: punch(d(22), '08:20') },
+    afternoon: { code: 'PENDING', out: NO_PUNCH },
     shortfallMinutes: 20,
     decisions: [decision('GRACE_WAITING', 'MORNING')],
   }),
   // Ca vắng sáng chờ Admin quyết.
-  dayDto(d(21), { morning: { code: 'Pending', in: NO_PUNCH, out: NO_PUNCH } }),
+  dayDto(d(21), { morning: { code: 'PENDING',in: NO_PUNCH, out: NO_PUNCH } }),
   // Mọi thứ cùng lúc: số lớn, chấm hộ, ghi chú dài.
   dayDto(d(18), {
     morning: {
@@ -137,8 +137,8 @@ const FIRST_DAY: MyMonthDto = myMonthDto({
   ],
   days: [
     dayDto('2027-01-01', {
-      morning: { code: 'Pending', in: NO_PUNCH, out: NO_PUNCH },
-      afternoon: { code: 'Pending', in: NO_PUNCH, out: NO_PUNCH },
+      morning: { code: 'PENDING', in: NO_PUNCH, out: NO_PUNCH },
+      afternoon: { code: 'PENDING', in: NO_PUNCH, out: NO_PUNCH },
     }),
   ],
 });

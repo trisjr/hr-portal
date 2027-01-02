@@ -71,8 +71,11 @@ const shortWeekdayFormatter = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC'
 /** Tên thứ ngắn (`Thu`) của ngày công `YYYY-MM-DD`. */
 export const formatWeekday = (date: string): string => shortWeekdayFormatter.format(new Date(`${date}T00:00:00Z`));
 
+/** `10/12` từ ngày công `YYYY-MM-DD`. */
+export const formatShortDate = (date: string): string => `${date.slice(8)}/${date.slice(5, 7)}`;
+
 /** `Thu 10/12` từ ngày công `YYYY-MM-DD`. */
-export const formatShortDay = (date: string): string => `${formatWeekday(date)} ${date.slice(8)}/${date.slice(5, 7)}`;
+export const formatShortDay = (date: string): string => `${formatWeekday(date)} ${formatShortDate(date)}`;
 
 /** `DD/MM/YYYY HH:MM` theo giờ VN; thiếu hoặc sai thì "—". */
 export function formatDateTime(iso: string | null | undefined): string {
@@ -161,6 +164,9 @@ export const weekdayIndex = (date: string): number => (new Date(`${date}T00:00:0
 
 /** Thứ 2 của tuần chứa `date` (Chủ nhật thuộc tuần kết thúc hôm đó). */
 export const mondayOf = (date: string): string => addDays(date, -weekdayIndex(date));
+
+/** Tháng `YYYY-MM` liền sau `month`. */
+export const nextMonth = (month: string): string => addDays(`${month}-28`, 4).slice(0, 7);
 
 const monthFormatter = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 

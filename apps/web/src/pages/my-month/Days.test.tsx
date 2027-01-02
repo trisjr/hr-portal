@@ -34,7 +34,7 @@ const MIXED = dayDto(MON, {
   shortfallMinutes: 23,
 });
 /** Cả ngày chưa có mã, chưa có mốc. */
-const PENDING = dayDto('2026-12-08', { morning: { code: 'Pending', in: NO_PUNCH, out: NO_PUNCH }, afternoon: { code: 'Pending', in: NO_PUNCH, out: NO_PUNCH } });
+const PENDING = dayDto('2026-12-08', { morning: { code: 'PENDING', in: NO_PUNCH, out: NO_PUNCH }, afternoon: { code: 'PENDING', in: NO_PUNCH, out: NO_PUNCH } });
 
 test('tháng không có công: trạng thái rỗng, không phải lỗi', async () => {
   await renderDays();

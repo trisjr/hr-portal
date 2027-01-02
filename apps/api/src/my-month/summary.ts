@@ -19,11 +19,11 @@ async function weeklyGrace(deps: SiteDeps, c: MyMonthContext): Promise<MyMonthSu
 
 /** Tóm tắt tháng: số của tháng chép từ dòng của người xem trong bảng công, không cộng lại. */
 export async function summaryBlock(deps: SiteDeps, c: MyMonthContext): Promise<MyMonthSummaryDto | null> {
-  const row = c.timesheet.summary[0];
+  const row = c.monthRows.summary[0];
   if (row === undefined) return null;
   return {
     workdays: { X: row.x, P: row.p, 'Ô': row.sick, KL: row.kl, L: row.l, Ro: row.ro },
-    pendingShifts: c.timesheet.pendingShifts.length,
+    pendingShifts: c.monthRows.pendingShifts.length,
     monthlyShortfall: row.shortfallMinutes,
     monthlyDeduction: row.deduction,
     minutesToNextDeduction: c.closed ? null : minutesToNextDeduction(row.shortfallMinutes),

@@ -135,7 +135,7 @@ test('đi muộn, về sớm và đơn Ân hạn đang chờ không phải đi�
   await s.jumpTo(MON, '23:59');
   const day = await s.day(MON);
   expect([day.shifts.MORNING.lateMinutes, day.shifts.AFTERNOON.lateMinutes, day.shifts.AFTERNOON.earlyMinutes]).toEqual([20, 20, 30]);
-  expect(day.shifts.MORNING.code).toBe('Pending');
+  expect(day.shifts.MORNING.code).toBe('PENDING');
   expect(await issues(s)).toEqual([]);
 });
 

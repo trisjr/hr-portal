@@ -19,7 +19,7 @@ export interface MyMonthContext {
    */
   dataset: ReportDataset;
   /** Bảng công nếu xuất lúc này, chỉ có dòng của `employee`: mã từng ca và số của tháng lấy ở đây, không tính lại. */
-  timesheet: MonthRows;
+  monthRows: MonthRows;
   /** Mọi ngày của tháng, cũ nhất trước, từ cùng hàm bảng công dùng. */
   facts: DayFact[];
 }
